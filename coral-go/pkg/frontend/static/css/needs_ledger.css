@@ -638,7 +638,7 @@
         flex-basis: 18px;
     }
 
-    .nl-group-head .nl-side>.nl-icon {
+    .nl-group-head .nl-group-chevron .nl-icon {
         font-size: var(--fs-lg);
         height: 18px;
     }
@@ -777,14 +777,14 @@
     .nl-question > .nl-side { padding-right: 0; }
     .nl-group-head > .nl-side {
         display: grid;
-        grid-template-columns: 44px 18px;
+        grid-template-columns: 44px 44px;
         grid-template-rows: auto 44px;
         align-items: center;
         gap: 0;
     }
     .nl-group-head > .nl-side .nl-when { grid-column: 1 / -1; }
     .nl-group-head > .nl-side .nl-more { grid-column: 1; grid-row: 2; margin: 0; }
-    .nl-group-head > .nl-side > .nl-icon { grid-column: 2; grid-row: 2; }
+    .nl-group-head > .nl-side > .nl-group-chevron { grid-column: 2; grid-row: 2; }
 }
 
 .nl-phone-title { font-size: var(--fs-xl); color: var(--text-primary); }
@@ -863,3 +863,6 @@
 @media(max-width:767px) { .needs-ledger-toolbar .nl-visible-group > button { max-width:100%; white-space:normal; } }
 
 @media(max-width:767px) { .needs-ledger .nl-menu { left:auto!important; right:8px!important; max-width:calc(100vw - 16px); box-sizing:border-box; } }
+
+/* The header chevron folds the same group as its title; keep a phone-sized hit target. */
+.needs-ledger .nl-group-chevron { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
