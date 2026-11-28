@@ -97,7 +97,7 @@ const id = n => n.toString(16).padStart(64, '0');
         await waitFor(`!!document.querySelector('dialog.inbox-deny-dialog[open]')`, 'the deny dialog', 4000);
         await ev(`document.querySelector('.inbox-deny-confirm').click(); true`);
         await waitFor(`window.__decisions.length >= 3`, 'the deny and the older versions', 8000);
-        assert.deepEqual((await decisions()).sort(), ['deny:3', 'tags:1', 'tags:2'], 'the newest denied; the older two had their for-review tag taken off');
+        assert.deepEqual((await decisions()).sort(), ['deny:3', 'tags:1', 'tags:2', 'tags:3'], 'the newest denied (the viewer also tags it denied); the older two had their for-review tag taken off');
         await refresh();
         assert.deepEqual(await needs(), [], 'nothing of the denied file is left in Needs you');
 
