@@ -72,7 +72,7 @@
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: none; } /* Wake and Sleep are in the row's ⋯ (nothing rides on a hover here) */
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper, :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within) .sidebar-kebab-wrapper { display: block; }
     :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .session-time { display: inline; }
-    :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 44px; height: 44px; margin: -11px 0; background: transparent; color: var(--text-secondary); }
+    :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 44px; height: 44px; margin: -11px 0; background: transparent; color: var(--text-primary); }
     :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header .group-kebab-btn { opacity: 1; }
     :is(#live-sessions-list, #mobile-session-list) .archived-summary-row .row-btn { min-height: 44px; } /* a finger's target (phone_layout: it was 18 high) */
 }
