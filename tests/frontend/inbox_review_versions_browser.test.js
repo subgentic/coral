@@ -56,11 +56,28 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
             const design = rows.find(newest);
             check(!!design, at + 'the row of design.md is the NEWEST version and names it, "version 4": ' + JSON.stringify(rows.map(r => r.text.slice(0, 50))));
             check(!rows.some(r => /design\.md\s*version [123]/.test(r.text)), at + 'no older version is a row of its own');
-            check(rows.some(r => /earlier version/.test(r.text)), at + 'PRODUCT FINDING (task #22234): the v19 file row has no "N earlier versions" link (earlierLink is drawn only on the sent-back card, inbox_sidebar.js:1706); the viewer has no version list or Restore either (the list is artifact_version_list.js, opened from that link and from team_artifacts_page.js:612)');
+            check(rows.filter(r => /earlier version/.test(r.text)).length === 0, at + 'the v19 file row draws no "N earlier versions" link (the mock has none): the link is in the viewer header (#22258)');
             check(await ev(`(() => { const c = [...document.querySelectorAll('.view-list-item')].filter(r => /Needs you$/.test((r.querySelector('.view-list-label') || {}).textContent || '')).map(r => (r.querySelector('.view-list-count') || {}).textContent); return c.length > 0 && c.every(x => x === '6'); })()`) || mobile, at + 'the sidebar count follows the rows (6)');
             await shot(`inbox-review-versions-${w}`);
             if (!mobile) {
-                // retired with the row link (finding above): the version list (v1 to v4 oldest first, Open, Restore with its confirm, 'Sent to <agent>') cannot be reached from a v19 row
+                // "3 earlier versions" is a link in the viewer's header: the list of v1 to v4, oldest first, the newest marked, with Open and (the uploader being known) Restore, which asks first (#15285, #22258)
+                await openDesign(4); check(/^3 earlier versions$/.test(await ev(`(document.querySelector('.artifact-viewer .artifact-review-earlier:not([hidden])') || {}).textContent || ''`)), at + 'the viewer header says "3 earlier versions"'); await ev(`document.querySelector('.artifact-viewer .artifact-review-earlier').click(); true`);
+                await waitFor(`!!document.querySelector('.version-list-dialog[open] .version-list-entry')`, at + 'the version list opens', 10000);
+                await shot(`inbox-versions-list-${w}`); // the list as the approved design draws it (#19824)
+                const items = await ev(`[...document.querySelectorAll('.version-list-dialog[open] .version-list-entry')].map(li => ({ n: li.dataset.version, name: li.querySelector('.version-list-name').textContent, current: li.getAttribute('aria-current') === 'true', who: li.querySelector('.version-list-who').textContent + ' ' + (li.querySelector('.version-list-who').title || ''), open: !!li.querySelector('.version-list-open'), restore: !!li.querySelector('.version-list-restore') }))`);
+                const notes = await ev(`[...document.querySelectorAll('.version-list-dialog[open] .version-list-entry')].map(li => ({ n: li.dataset.version, note: li.querySelector('.version-list-note')?.textContent || null, markup: !!li.querySelector('.version-list-note b') }))`);
+                check(notes[0].note === null && notes[1].note === 'added a Copy all button' && notes[2].note === '<b>bold</b> & cut the footer' && notes[3].note === null && !notes[2].markup, at + 'each version that has a note shows it as text under its line, the others show none: ' + JSON.stringify(notes));
+                check(items.length === 4 && items.map(i => i.n).join() === '1,2,3,4' && items[3].current && /newest|Latest/.test(items[3].name) && !items[0].current, at + 'v1 to v4, oldest first, the newest marked: ' + JSON.stringify(items));
+                check(items.every(i => i.open && /Security Reviewer, an agent/.test(i.who)) && items.slice(0, 3).every(i => i.restore) && !items[3].restore, at + 'each has Open and who made it; Restore on the older ones only: ' + JSON.stringify(items));
+                await ev(`document.querySelector('.version-list-dialog[open] [data-version="2"] .version-list-restore').click(); true`);
+                await waitFor(`!!document.querySelector('.version-list-restore-confirm')`, at + 'Restore asks first', 5000);
+                check((await ev(`window.__rv.calls.filter(c => c.route === 'review')`)).length === 0, at + 'nothing is sent before the person says yes');
+                await ev(`document.querySelector('.version-list-restore-confirm').click(); true`);
+                await waitFor(`window.__rv.calls.some(c => c.route === 'review')`, at + 'Restore sends the request', 8000);
+                const sent = (await ev(`window.__rv.calls.filter(c => c.route === 'review')`))[0];
+                check(sent.id === hex(4) && sent.body.decision === 'changes' && /v2/.test(JSON.stringify(sent.body)) && JSON.stringify(sent.body).includes(hex(2)), at + 'the uploader is asked to put v2 back, on the newest version: ' + JSON.stringify(sent));
+                check(/Sent to Security Reviewer/.test(await ev(`document.querySelector('.version-list-dialog[open]').textContent`)), at + 'it says "Sent to <agent>"');
+                await ev(`window.__rv.calls = []; document.querySelector('.version-list-dialog[open] .inbox-ask-buttons button').click(); document.querySelector('.artifact-viewer-close').click(); true`);
                 // a file sent again by name, with no series, is version 4 in its line, not "version 1" every time
                 await ev(`(() => { const a = window.__rv.items[3]; a.file_id = 'f'.repeat(32); a.version_line = 'version 1 of design.md (file ' + a.file_id + ')'; return import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true); })()`);
                 const line = await ev(`import(${S} + 'inbox_reviews.js').then(m => (m.reviewItems().find(a => a.hex === '${hex(4)}') || {}).version_line)`);
