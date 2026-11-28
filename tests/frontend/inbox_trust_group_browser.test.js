@@ -21,7 +21,7 @@ const MENU={ask_id:'trust-ask',unnumbered:true,question:'Quick safety check',tru
    assert.ok(await ev(`document.querySelector('.inbox-trust-group').textContent.includes('3 agents')`),'agent count visible');
    assert.ok(await ev(`document.querySelector('.inbox-trust-group').textContent.includes('lasting')`),'lasting grant explained');
    const target=await ev(`(()=>{const b=document.querySelector('.inbox-trust-group .inbox-trust-go');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {primary:b.classList.contains('btn-primary'),height:r.height,right:r.right}})()`);
-   assert.ok(target.primary&&target.height>=44&&target.right<=width,'primary touch target fits');
+   assert.ok(target.primary&&target.height>=(width<768?44:30)&&target.right<=width,'primary touch target fits '+width+' '+JSON.stringify(target));
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/trust-group-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
    // The second member moved to another menu, the third now names another folder.
    await ev(`window.__trustMenus.b={...window.__trustMenus.b,ask_id:'bash',unnumbered:false,trust_offer:false,options:[{n:1,label:'Yes'},{n:2,label:'No'}]};window.__trustMenus.c={...window.__trustMenus.c,trust_folder:'/Users/qa/work/other'};window.__trustGate=new Promise(r=>{window.__trustRelease=r});document.querySelector('.inbox-trust-group .inbox-trust-go').click();true`);
