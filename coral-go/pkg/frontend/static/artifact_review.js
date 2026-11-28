@@ -168,16 +168,18 @@ export async function unignoreRow(team, row) { const h = begin(); const out = aw
 /** Save for later (#11641): out of Needs you and its counts, kept in Saved with its decisions; nobody is told. Move to Needs you (unsave) puts it back as it was. */
 export async function saveRow(team, row) { const h = begin(); const out = await decide(team, row, 'save'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'save', undefined, undefined, false, '', true)); settled(row, h); return out; }
 export async function unsaveRow(team, row) { const h = begin(); const out = await decide(team, row, 'unsave'); out.earlier = await onEarlier(row, e => decide(e.team, e, 'unsave', undefined, undefined, false, '', true)); importOnce('./inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); return m.refreshReviews(true); }).catch(() => {}).then(() => finish(h)); return out; }
+/** A Needs you row's notice, one at a time (#22175): the next takes the place of the one before it (needs_toast.js, lazy). */
+const sayOne = (words, opts) => importOnce('./needs_toast.js').then(m => m.needsToast(words, false, undefined, opts), () => showToast(words, false, undefined, opts));
 export function saySaved(team, row, out) {
     const words = `Saved for later: ${shown(row.name)}.${earlierFailure(out)}`;
-    showToast(words, false, undefined, { action: { label: 'Undo', onClick: () => unsaveRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
+    sayOne(words, { action: { label: 'Undo', onClick: () => unsaveRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
 
 /** Say what an Dismiss did: a toast with Undo (30 s, the notices' rule for a toast with an action) and the same words read out politely. */
 export function sayIgnored(team, row, out) {
     const words = `Dismissed: ${shown(row.name)}.${earlierFailure(out)}`;
-    showToast(words, false, undefined, { action: { label: 'Undo', onClick: () => unignoreRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
+    sayOne(words, { action: { label: 'Undo', onClick: () => unignoreRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
 export function sayDenied(name, out) { showToast(savedWords(out, `Denied ${shown(name)}. ${fromWords(out)}${earlierFailure(out)}`.trim()), !!out.pictures_not_saved); }
