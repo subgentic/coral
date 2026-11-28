@@ -27,12 +27,12 @@ const { coralReady } = require('./helpers/wait');
             window.__m.entry = a => ({ ...entry(a), board_project: a.session_id === 'qa-id' ? ${JSON.stringify(B)} : null, board_job_title: { 'rev-id': 'Reviewer', 'qa-id': 'QA Engineer' }[a.session_id] || '', waiting_for_input: waiting.includes(a.session_id), waiting_kind: waiting.includes(a.session_id) ? 'permission' : null, waiting_summary: a.session_id === 'qa-id' ? 'Run npm test in the frontend folder' : '', working_directory: a.session_id === 'qa-id' ? '/work/coral/tests/frontend' : '/work/coral/coral-go' });
             window.__m.add('rev', 'R', 4, { sleeping: false, session_id: 'rev-id' }); window.__m.add('qa', 'Q', 4, { sleeping: false, session_id: 'qa-id' }); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 2`, 'two agents waiting', 10000);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
         // Needs you: the folder beside the agent, the team where there is one, the question under the name when there is one (#9486: no Waiting for column)
-        const needs = await ev(`(() => { const th = [...document.querySelectorAll('#group-table-view thead th')].map(h => h.textContent.replace(/[↑↓↕]/g, '').trim()); const c = (tr, h) => th.includes(h) ? tr.cells[th.indexOf(h)].textContent.trim() : ''; return [...document.querySelectorAll('#group-table-view tbody tr')].map(tr => ({ name: tr.querySelector('.dt-primary').textContent, folder: c(tr, 'Folder'), team: c(tr, 'Team').replace(/^\u2014none$/, ''), ask: (tr.querySelector('.dt-subtitle') || { textContent: '' }).textContent.trim() })); })()`);
-        const qa = needs.find(n => n.name === 'qa'), rev = needs.find(n => n.name === 'rev');
-        assert.ok(qa && qa.folder === 'frontend' && qa.team && qa.ask === 'Run npm test in the frontend folder', 'the qa row says its folder, team and question: ' + JSON.stringify(needs));
-        assert.ok(rev && rev.folder === 'coral-go' && rev.team === '', 'the rev row says its folder (no team, no question): ' + JSON.stringify(needs));
+        const needs = await ev(`([...document.querySelectorAll('#group-table-view .nl-row')].map(r=>({name:r.querySelector('.nl-meta .agent-name')?.textContent,team:r.querySelector('.nl-meta')?.textContent||'',ask:r.querySelector('.nl-command')?.textContent||''})))`);
+        const qa = needs.find(n=>n.name==='qa'), rev = needs.find(n=>n.name==='rev');
+        assert.ok(qa && qa.team.includes(B) && qa.ask==='Run npm test in the frontend folder','the qa row names its team and whole command: '+JSON.stringify(needs));
+        assert.ok(rev && !rev.team.includes(B),'the unassigned agent has no invented team: '+JSON.stringify(needs));
         // Tasks: priority first, a High chip, the count of high ones on the tab
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('tasks')); true`);
         await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 3`, 'three tasks', 10000);

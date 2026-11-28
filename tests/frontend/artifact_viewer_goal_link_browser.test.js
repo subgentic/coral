@@ -11,7 +11,7 @@ const id = n => n.toString(16).padStart(64, '0');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const api = (method, path, body) => ev(`fetch('/api/board/${team}' + ${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }))`);
-    const rowOf = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r => r.textContent.includes(${JSON.stringify(name)}))`;
+    const rowOf = name => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(name)}))`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
@@ -34,13 +34,13 @@ const id = n => n.toString(16).padStart(64, '0');
                     if (u.pathname === '/api/board/${team}/artifacts' && (opts.method || 'GET') === 'GET') { const t = u.searchParams.get('tag'); return json({ project: '${team}', artifacts: window.__items.filter(a => !t || a.tags.includes(t)), has_more: false }); }
                     if (u.pathname.startsWith('/api/artifacts/') && /^[0-9a-f]{64}$/.test(u.pathname.split('/')[3]) && (u.pathname.split('/').length === 4 || u.pathname.split('/')[4] === 'content')) return Promise.resolve(new Response('preview text', { headers: { 'Content-Type': 'text/plain' } }));
                     return R(url, opts); };
-                window.switchNavTab('hub-inbox'); true`);
+                localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`);
             await waitFor(`!!(${rowOf('With goal.md')}) && !!(${rowOf('No goal.md')})`, at + 'both files are rows', 15000);
 
             // a file with a goal: the opened view has the link, with the goal's title
-            await ev(`(${rowOf('With goal.md')}).querySelector('.dt-primary, .inbox-review-name').click(); true`);
+            await ev(`(${rowOf('With goal.md')}).querySelector('.nl-file-open').click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer:not([hidden])')`, at + 'the viewer opens', 8000);
             await waitFor(`!!document.querySelector('.artifact-viewer-goal:not([hidden]) a, .artifact-viewer-goal:not([hidden]) button')`, at + 'the goal link is in the opened view', 5000);
             assert.equal(await ev(`(() => { const b = document.querySelector('.artifact-viewer-goal'); return !b || b.getClientRects().length === 0; })()`), true, at + 'closed, the header is one line: the goal is behind Details (#12725)');
@@ -58,9 +58,9 @@ const id = n => n.toString(16).padStart(64, '0');
             await waitFor(`!!document.querySelector('.goals-page, .goal-main, .goals-body') && /Ship the pilot/.test(document.body.innerText)`, at + 'the goal page shows the goal', 8000);
 
             // a file with no goal: no goal line at all
-            await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
+            await ev(`localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`!!(${rowOf('No goal.md')})`, at + 'back in Needs you', 10000);
-            await ev(`(${rowOf('No goal.md')}).querySelector('.dt-primary, .inbox-review-name').click(); true`);
+            await ev(`(${rowOf('No goal.md')}).querySelector('.nl-file-open').click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer:not([hidden])')`, at + 'the second file opens', 8000);
             await waitFor(`/No goal/.test(document.querySelector('.artifact-viewer-title').textContent)`, at + 'it is the second file', 5000);
             assert.equal(await ev(`(() => { const b = document.querySelector('.artifact-viewer-goal'); return !b || b.hidden || !b.textContent.trim(); })()`), true, at + 'a file with no goal shows no goal line');

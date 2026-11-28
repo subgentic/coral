@@ -9,8 +9,8 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'review-inbox-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
-    const rows = `document.querySelectorAll('#group-table-view [data-review-artifact]')`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
+    const rows = `document.querySelectorAll('#group-table-view .nl-file')`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
         for (const width of [1440,1600,390]) {
@@ -42,30 +42,24 @@ const { coralReady } = require('./helpers/wait');
                         return original(url,opts);
                     };return true;
                 })()`);
-                await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));window.switchNavTab('hub-inbox');true`); // this list is read oldest first: with newest first, a list over the page's 12 rows shows File 01 last, behind "more" (#11552)
+                await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox');true`); // this list is read oldest first: with newest first, a list over the page's 12 rows shows File 01 last, behind "more" (#11552)
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
                 await waitFor(`!!(${row('Review file 01.txt')})`,'for-review artifact in Needs you',15000);
                 // the row has no goal, no task link and no Goal column (the operator's approved row, #11719): they are in the opened file and in the Filters
-                const gone = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view tbody tr')]; return { rows: rows.length, goalCells: rows.filter(r => r.querySelector('.inbox-review-goal, [data-goal-link], [data-task-link]')).length, noGoalText: rows.filter(r => /No goal/.test(r.textContent)).length, goalHead: [...document.querySelectorAll('#group-table-view th')].filter(h => getComputedStyle(h).display !== 'none').some(h => h.textContent.replace(/[\u2191\u2193\u2195]/g, '').trim() === 'Goal') }; })()`);
+                const gone = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .nl-row')]; return { rows: rows.length, goalCells: rows.filter(r => r.querySelector('.inbox-review-goal, [data-goal-link], [data-task-link]')).length, noGoalText: rows.filter(r => /No goal/.test(r.textContent)).length, goalHead: [...document.querySelectorAll('#group-table-view th')].filter(h => getComputedStyle(h).display !== 'none').some(h => h.textContent.replace(/[\u2191\u2193\u2195]/g, '').trim() === 'Goal') }; })()`);
                 assert.ok(gone.rows >= 9 && gone.goalCells === 0 && gone.noGoalText === 0 && !gone.goalHead, 'a review row shows no goal, task link or Goal column: ' + JSON.stringify(gone));
-                // the card's pills (#16576, the Operator's Option B): a goal pill and a task pill only where the file really has one
-                const pillsOf = n => ev(`(() => { const r = ${row('Review file ' + n + '.txt')}; return r ? [...r.querySelectorAll('.inbox-pill')].map(p => p.textContent) : null; })()`);
-                assert.deepEqual(await pillsOf('01'), ['Goal #7', 'Task #11'], 'a file with a goal and a task has both pills');
-                assert.deepEqual(await pillsOf('04'), ['Goal #8', 'Task #12'], 'the Docs sweep file has its goal and task pills');
-                assert.deepEqual(await pillsOf('05'), ['Task #13'], 'a file with a task and no goal has only the task pill');
-                assert.deepEqual(await pillsOf('10'), [], 'a file with neither has no pill');
-                // the card's anatomy (#16678, Option B): the subject is the headline, with the kind, the sender and the pills on a meta line under it (a computer's card)
-                if (width >= 768) {
-                    const anat = await ev(`(() => { const r = ${row('Review file 01.txt')}, name = r.querySelector('.inbox-review-name'), meta = r.querySelector('.inbox-meta'); if (!name || !meta) return null; const n = name.getBoundingClientRect(), m = meta.getBoundingClientRect(); return { kind: meta.querySelector('.inbox-kind') && meta.querySelector('.inbox-kind').textContent, from: !!meta.querySelector('.inbox-review-from'), pills: meta.querySelectorAll('.inbox-pill').length, under: m.top >= n.bottom - 1, nameFirst: name.compareDocumentPosition(meta) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false }; })()`);
-                    assert.ok(anat && anat.kind === 'For review' && anat.from && anat.pills === 2 && anat.under && anat.nameFirst, 'the card has the title, then a meta line with the kind, the sender and the pills: ' + JSON.stringify(anat));
+                // v19 files use a subject, review question and author icon; goal/task facts stay in Details below.
+                for(const name of ['01','04','05','10']) {
+                    assert.ok(await ev(`(()=>{const r=${row('Review file '+name+'.txt')};return !!r?.querySelector('.nl-file-open')&&!!r.querySelector('.goal-decision-agent-icon')&&!r.querySelector('.inbox-pill');})()`),'ledger anatomy for file '+name);
                 }
+                if(width===390)await ev(`document.querySelector('.nl-phone-count').click();true`);
                 // the Filters panel's Goal field
                 await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`);
                 await waitFor(`!document.querySelector('.inbox-folder-toolbar .list-bar-menu').hidden`, 'the Filters panel', 6000);
                 const opts = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-menu select')].filter(s => /^Goal/.test((s.labels[0] || {}).textContent || s.getAttribute('aria-label') || '')).map(s => [...s.options].map(o => o.textContent))[0]`);
                 assert.deepEqual(opts, ['Any goal', 'Docs sweep (#8 · This computer)', 'Ship the installer (#7 · This computer)', 'No goal'], 'the Goal field offers the goals, No goal last: ' + JSON.stringify(opts));
                 await ev(`(() => { const s = [...document.querySelectorAll('.inbox-folder-toolbar .list-bar-menu select')].find(x => /^Goal/.test((x.labels[0] || {}).textContent || '')); s.value = [...s.options].find(o => o.textContent === 'Docs sweep (#8 · This computer)').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-                await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length === 1`, 'the filter narrows to one goal', 6000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-file').length === 1`, 'the filter narrows to one goal', 6000);
                 assert.match(await ev(`document.querySelector('.inbox-folder-toolbar').textContent`), /Goal: Docs sweep/, 'the chip says the goal');
                 await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`);
                 const dir = process.env.CORAL_SCREENSHOT_DIR || (process.env.RUNNER_TEMP && path.join(process.env.RUNNER_TEMP, 'out'));
@@ -73,10 +67,10 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`window.__resetNeeds = true; localStorage.removeItem('coral-inbox-needs-filters'); true`);
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
                 await ev(`(() => { const x = [...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip')].find(c => /Goal/.test(c.textContent)); if (x) x.click(); return true; })()`);
-                await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length >= 12`, 'the filter cleared', 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-file').length >= 12`, 'the filter cleared', 8000);
                 if (dir) { fs.mkdirSync(dir, { recursive: true }); for (const theme of ['light', 'dark']) { await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); fs.writeFileSync(path.join(dir, `inbox-review-goal-${width}-${theme}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
                 // the goal and the task are in the opened file's Details (#11751): they left the row, the viewer says them
-                await ev(`[...document.querySelectorAll('#group-table-view tbody tr button')].find(b => b.getAttribute('aria-label') === 'Open Review file 01.txt').click(); true`);
+                await ev(`(${row('Review file 01.txt')}).querySelector('.nl-file-open').click(); true`);
                 await waitFor(`!!document.querySelector('.artifact-viewer .details-toggle:not([hidden])')`, 'the viewer has a Details button', 10000);
                 await ev(`(() => { const b = document.querySelector('.artifact-viewer .details-toggle'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
                 await waitFor(`/Ship the installer/.test((document.querySelector('.artifact-viewer .detail-details') || {}).textContent || '')`, 'the Details name the goal', 6000).catch(() => {});

@@ -130,7 +130,7 @@ module.exports.run = GROUP => (async () => {
                 return original(u, o); };
             window.__m.add('Orchestrator', 'O', 1, { sleeping: false, board_project: '${B}', session_id: 'orch-w-id' });
             window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => s.session_id === 'orch-w-id' ? { ...s, agent_type: 'claude', board_job_title: 'Orchestrator', working_dir: '/work/coral-hub', waiting_for_input: true, waiting_kind: 'needs_input', waiting_summary: 'Wants to know: None of the above', waiting_since: new Date(Date.now() - 40 * 60000).toISOString() } : s); `;
-        surfaces.push({ name: 'needs (live, the operator\'s mix)', root: '#group-table-view', mixes: ['mixed'], live: true, phoneW: 390, mount: async (mix, w) => { await openLive(w, 'needs', NEEDS_STUBS); await rowsOn(4, 'looks done'); return true; } });
+        surfaces.push({ needsLedger: true, name: 'needs (live, the operator\'s mix)', root: '#group-table-view', mixes: ['mixed'], live: true, phoneW: 390, mount: async (mix, w) => { await openLive(w, 'needs', NEEDS_STUBS); await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 4`, 'mixed Needs ledger rows', 10000); return true; } });
         // The Inbox's Artifacts folder, the operator's file rows (as inbox_artifacts_browser stubs the merged team list), with a long name among them.
         const ART_STUBS = `const real = window.fetch; const at = m => new Date(Date.now() - m * 60000).toISOString();
             const A = [['beta-notes.txt', 'text/plain', 'beta', 5], ['alpha-report.md', 'text/markdown', 'alpha', 20], ['beta-data.json', 'application/json', 'beta', 40], ['a-very-long-file-name-that-goes-on-and-on-past-any-sensible-column-width-in-the-list.md', 'text/markdown', 'alpha', 60], ['alpha-chart.png', 'image/png', 'alpha', 90], ['alpha-plan.md', 'text/markdown', 'alpha', 120]]
@@ -171,6 +171,19 @@ module.exports.run = GROUP => (async () => {
             const kind = S.name, root = S.root, fixedAt = {}; measuring = S.name;
             // #21846 replaced the Inbox Goals table with a decision ledger. Audit its
             // real controls and responsive bounds; never wait for obsolete table rows.
+            if (S.needsLedger) {
+                for (const w of [1440,1280,1024,900,390]) for (const text of [100,200]) {
+                    await S.mount('mixed',w);
+                    await ev(`document.documentElement.style.fontSize='${text===200?'32px':''}';true`);
+                    const sample=await ev(`(()=>{const root=document.querySelector('.needs-ledger'),R=n=>n.getBoundingClientRect(),rows=[...root.querySelectorAll('.nl-row')];return {overflow:document.documentElement.scrollWidth-innerWidth,rows:rows.length,kinds:[...root.querySelectorAll('.nl-row>.nl-icon')].map(n=>n.getAttribute('aria-label')),bounded:rows.every(n=>{const r=R(n);return r.left>=-1&&r.right<=innerWidth+1}),titles:rows.every(n=>!!n.querySelector('.nl-title')?.textContent.trim()),handles:root.querySelectorAll('.dt-resize').length};})()`);
+                    assert.ok(sample.rows>=4&&sample.titles,'the seeded mixed rows keep their titles');
+                    assert.ok(sample.overflow<=1&&sample.bounded,`Needs ledger ${w}/${text} stays inside the viewport: `+JSON.stringify(sample));
+                    assert.equal(sample.handles,0,'the ledger replaces resizable table columns');
+                    report.checked++;(report.samples||={})[kind+' '+w+'/'+text]=sample;
+                    await ev(`document.documentElement.style.fontSize='';true`);
+                }
+                continue;
+            }
             if (S.ledger) {
                 for (const w of [1440, 1280, 1024, 900, 390]) for (const text of [100, 200]) {
                     await S.mount('mixed', w);
