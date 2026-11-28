@@ -4,11 +4,6 @@ import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
-import { groupActions } from './data_table.js';
-function registerGroupControl(node, key, control, run) {
-    Object.assign(node.dataset, { groupKey: key, groupControl: control });
-    groupActions.set(`${key}|${control}`, run);
-}
 import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
@@ -219,8 +214,7 @@ export function needsLedger(cfg) {
                 const questions = ordered(g.rows.filter(question)), files = ordered(g.rows.filter(r => r.review)), other = ordered(g.rows.filter(r => !question(r) && !r.review));
                 const openNow = cfg.searching || (folds.has(g.key) ? folds.get(g.key) : questions.length > 0 || groups.length === 1), head = el('div', 'nl-group-head'), groupBody = el('div', 'nl-group-body');
                 head.classList.toggle('nl-goal', !!g.a.goalId); if (g.a.goalId) head.append(checkbox(g.rows, `Select ${safe(g.a.goalTitle || 'Goal')}`)); else { const select = checkbox(g.rows, 'Select items not tied to a goal'); select.classList.add('nl-direct-check'); head.append(select); } head.append(icon(g.a.goalId ? 'flag' : 'radio_button_unchecked', g.a.goalId ? 'Goal' : 'Not tied to a goal')); if (!g.a.goalId) { head.lastChild.classList.add('nl-direct-icon'); head.lastChild.replaceChildren(); }
-                const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => {});
-                registerGroupControl(toggle, 'needs:'+g.key, 'toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); syncChevron(); });
+                const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); });
                 toggle.setAttribute('aria-expanded', String(openNow)); const title = el('span', 'nl-title'); if (g.a.goalId) title.append(el('span', 'nl-goal-id', `#${g.a.goalId}`), document.createTextNode(' '+safe(g.a.goalTitle || 'Goal'))); else title.textContent = 'Not tied to a goal'; toggle.append(title); main.append(toggle);
                 const counts = [questions.length ? `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` : '', files.length ? `${files.length} to review` : '', other.length ? `${other.length} other items` : ''].filter(Boolean).join(' · '), detail = el('div', 'nl-meta'); detail.append(el('strong', '', counts));
                 const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); if (g.a.goalId) { detail.append(document.createTextNode(' · ')); detail.append(teamLink(g.rows[0])); } main.append(detail); head.append(main);
