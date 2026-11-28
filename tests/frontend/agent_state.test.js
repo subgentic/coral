@@ -82,23 +82,23 @@ const STUB = `
     return window.__origFetch(url, opts); };`;
 
 const EXPECT = {
-    [ID.working]: { state: 'working', label: 'Working', dot: 'working', pill: null, attention: false },
-    [ID.idle]: { state: 'idle', label: 'Idle', dot: 'stale', pill: null, attention: false },
-    [ID.needs]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: 'Needs input', attention: true },
-    [ID.asks]: { state: 'needs_input', label: 'Needs input · Question', dot: 'waiting', pill: 'Needs input', attention: true },
-    [ID.screenPrompt]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: 'Needs input', attention: true },
-    [ID.oddKind]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: 'Needs input', attention: true },
-    [ID.check]: { state: 'check_terminal', label: 'Check terminal', dot: 'waiting', pill: 'Check terminal', attention: true },
-    [ID.stuck]: { state: 'stuck', label: 'Stuck', dot: 'stuck', pill: 'Stuck', attention: true },
-    [ID.turnSolo]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, attention: false },
-    [ID.sleeping]: { state: 'sleeping', label: 'Sleeping', dot: 'sleeping', pill: 'Sleeping', attention: false }, // a sleeping agent is a row like any other with its one quiet chip (#10062)
-    [ID.turnMember]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, attention: false },
-    [ID.turnOrch]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, attention: false },
-    [ID.taskIdle]: { state: 'task_idle', label: 'Task assigned · idle', dot: 'task-idle', pill: null, attention: false },
-    [ID.waiter]: { state: 'waiting_on', label: 'Waiting on Lead Developer', dot: 'task-idle', pill: null, attention: false },
-    [ID.waiterAsks]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: 'Needs input', attention: true },
-    [ID.twinHere]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, attention: false },
-    [ID.twinThere]: { state: 'waiting_on', label: 'Waiting on task #5', dot: 'task-idle', pill: null, attention: false },
+    [ID.working]: { state: 'working', label: 'Working', dot: 'working', pill: null, mark: 'work', attention: false },
+    [ID.idle]: { state: 'idle', label: 'Idle', dot: 'stale', pill: null, mark: 'idle', attention: false },
+    [ID.needs]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.asks]: { state: 'needs_input', label: 'Needs input · Question', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.screenPrompt]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.oddKind]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.check]: { state: 'check_terminal', label: 'Check terminal', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.stuck]: { state: 'stuck', label: 'Stuck', dot: 'stuck', pill: null, mark: 'need', attention: true },
+    [ID.turnSolo]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, mark: 'idle', attention: false },
+    [ID.sleeping]: { state: 'sleeping', label: 'Sleeping', dot: 'sleeping', pill: null, mark: 'sleep', attention: false }, // a sleeping agent is a row like any other with its one quiet chip (#10062)
+    [ID.turnMember]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, mark: 'idle', attention: false },
+    [ID.turnOrch]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, mark: 'idle', attention: false },
+    [ID.taskIdle]: { state: 'task_idle', label: 'Task assigned · idle', dot: 'task-idle', pill: null, mark: 'idle', attention: false },
+    [ID.waiter]: { state: 'waiting_on', label: 'Waiting on Lead Developer', dot: 'task-idle', pill: null, mark: 'idle', attention: false },
+    [ID.waiterAsks]: { state: 'needs_input', label: 'Needs input', dot: 'waiting', pill: null, mark: 'need', attention: true },
+    [ID.twinHere]: { state: 'your_turn', label: 'Ready for input', dot: 'your-turn', pill: null, mark: 'idle', attention: false },
+    [ID.twinThere]: { state: 'waiting_on', label: 'Waiting on task #5', dot: 'task-idle', pill: null, mark: 'idle', attention: false },
 };
 
 async function run() {
@@ -134,7 +134,7 @@ async function run() {
         const range = document.createRange(); range.selectNodeContents(name); const rects = range.getClientRects(); const nx = rects.length ? rects[0].left : null;
         const pills = Array.from(li.querySelectorAll('.session-state-pill')).map(p => ({ text: p.textContent.trim(), cls: p.className, transform: getComputedStyle(p).textTransform }));
         const chip = q('.session-unread-chip'); const mchip = q('.session-status-chip');
-        return [li.dataset.sessionId, { state: li.getAttribute('data-state'), aria: li.getAttribute('aria-label'), dotCls: dot ? dot.className : null, dotHidden: dcs ? dcs.visibility === 'hidden' : null, dotBg: dcs ? dcs.backgroundColor : null, dotAnim: dcs ? dcs.animationName : null, dotGlyph: dot ? getComputedStyle(dot, '::before').content : null, dotTitle: dot ? dot.getAttribute('title') : null, dotRing: dcs ? dcs.boxShadow : null, rowBg: getComputedStyle(li).backgroundColor,
+        return [li.dataset.sessionId, { state: li.getAttribute('data-state'), aria: li.getAttribute('aria-label'), dotCls: dot ? dot.className : null, dotHidden: dcs ? dcs.visibility === 'hidden' : null, dotBg: dcs ? dcs.backgroundColor : null, dotAnim: dcs ? dcs.animationName : null, dotGlyph: dot ? getComputedStyle(dot, '::before').content : null, dotTitle: dot ? dot.getAttribute('title') : null, dotRing: dcs ? dcs.boxShadow : null, dotBorder: dcs ? [parseFloat(dcs.borderTopWidth), dcs.borderTopColor, dcs.borderTopStyle] : null, rowBg: getComputedStyle(li).backgroundColor,
             pills, ctxPill: q('.session-ctx-pill') ? q('.session-ctx-pill').textContent.trim() : null, attention: li.classList.contains('needs-attention'), isStuck: li.classList.contains('is-stuck'), done: li.classList.contains('session-done'),
             unread: chip ? { text: chip.textContent.trim(), title: chip.getAttribute('title'), shown: getComputedStyle(chip).display !== 'none' } : null, mobileChip: mchip ? mchip.textContent.trim() : null, banner: q('.session-mobile-banner') ? q('.session-mobile-banner').textContent.trim() : null,
             nameX: nx, h: li.getBoundingClientRect().height, labelDecoration: getComputedStyle(name).textDecorationLine }]; })); })()`;
@@ -154,22 +154,23 @@ async function run() {
         // ── E/D: one vocabulary per state on row attr, dot, pill, aria, tooltip ──
         for (const [sid, exp] of Object.entries(EXPECT)) {
             const r = rows[sid]; const nm = SESSIONS.find(s => s.session_id === sid).display_name;
-            check(`state ${exp.state} (${nm}): data-state, dot class, pill, aria label`, !!r && r.state === exp.state && new RegExp('\\b' + exp.dot + '\\b').test(r.dotCls || '') && (exp.pill === null ? r.pills.length === 0 : (r.pills.length === 1 && r.pills[0].text === exp.pill && r.pills[0].transform !== 'uppercase')) && new RegExp('^' + nm + ', ' + exp.label + '(,|$)').test(r.aria || '') && r.attention === exp.attention, JSON.stringify(r && { state: r.state, dot: r.dotCls, pills: r.pills.map(p => p.text), aria: r.aria, attention: r.attention }));
+            check(`state ${exp.state} (${nm}): data-state, dot class, mark (mock v2, #22105), no state pill, aria label`, !!r && r.state === exp.state && new RegExp('\\bmk-' + exp.mark + '\\b').test(r.dotCls || '') && new RegExp('\\b' + exp.dot + '\\b').test(r.dotCls || '') && (exp.pill === null ? r.pills.length === 0 : (r.pills.length === 1 && r.pills[0].text === exp.pill && r.pills[0].transform !== 'uppercase')) && new RegExp('^' + nm + ', ' + exp.label + '(,|$)').test(r.aria || '') && r.attention === exp.attention, JSON.stringify(r && { state: r.state, dot: r.dotCls, pills: r.pills.map(p => p.text), aria: r.aria, attention: r.attention }));
         }
         // #3227: yellow is for urgent states only. Task assigned · idle: muted ring, neutral pill, no amber tint.
         const warn = await ev(`getComputedStyle(document.documentElement).getPropertyValue('--warning').trim()`);
         const ti = rows[ID.taskIdle], nd = rows[ID.needs];
-        check('#3227 task_idle: hollow muted ring (not the yellow of Needs input), no chip (the dot says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && /inset/.test(ti.dotRing || '') && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
-        check('#3227 (#9822) a row dot has no native title: the hover tip\'s State row and the row\'s own name say the state, and a native title covered the next row', Object.entries(EXPECT).every(([sid, exp]) => rows[sid] && !rows[sid].dotTitle), JSON.stringify(Object.fromEntries(Object.entries(EXPECT).map(([sid, e]) => [e.state, rows[sid] && rows[sid].dotTitle]))));
+        check('#3227 task_idle: a hollow ring, the idle mark (mock v2, #22105), not the amber of Needs input; no chip (the mark says it, #9686), no needs-attention tint (#5123: no row carries a tint now, Needs input included)', !!ti && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.dotBg) && (ti.dotBorder?.[0] >= 1.5 || /inset/.test(ti.dotRing || '')) && ti.dotBorder?.[1] !== nd.dotBg && ti.dotBg !== nd.dotBg && ti.pills.length === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(ti.rowBg || '') && /rgba\(0, 0, 0, 0\)|transparent/.test(nd.rowBg || ''), JSON.stringify({ warn, ti: ti && { bg: ti.dotBg, ring: ti.dotRing, border: ti.dotBorder, pills: ti.pills.length, row: ti.rowBg }, needs: { bg: nd.dotBg, row: nd.rowBg } }));
+        const MARK_WORD = { work: 'Working', idle: 'Awake, waiting', need: 'Needs you', sleep: 'Asleep' };
+        check('#3227 (#22105) a row mark\'s tip is its meaning in the approved mock v2\'s four words (Working, Awake, waiting, Needs you, Asleep); the row\'s own name and the hover tip\'s State row keep the full state', Object.entries(EXPECT).every(([sid, exp]) => rows[sid] && rows[sid].dotTitle === MARK_WORD[exp.mark]), JSON.stringify(Object.fromEntries(Object.entries(EXPECT).map(([sid, e]) => [e.state, rows[sid] && rows[sid].dotTitle]))));
         const tipStates = await ev(`Object.fromEntries(window._coralGetLiveSessions().map(s => [s.session_id, String(window.buildSessionTooltip(s)).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ')]))`);
         check('tooltip State row uses the same words', Object.entries(EXPECT).every(([sid, exp]) => new RegExp('State\\s+' + exp.label).test(tipStates[sid] || '')), JSON.stringify(Object.fromEntries(Object.entries(EXPECT).map(([sid, e]) => [e.state, (tipStates[sid] || '').slice(0, 40)]))));
-        check('Ready for input rows render NO pill while attention rows still do', [ID.turnSolo, ID.turnMember, ID.turnOrch].every(id => rows[id].pills.length === 0) && /session-attention-pill/.test(rows[ID.needs].pills[0].cls) && /session-attention-pill/.test(rows[ID.check].pills[0].cls) && /stuck/.test(rows[ID.stuck].pills[0].cls) && rows[ID.stuck].isStuck, JSON.stringify({ turn: rows[ID.turnSolo].pills, needs: rows[ID.needs].pills[0].cls, stuck: rows[ID.stuck].pills[0].cls }));
+        check('no row renders a state pill (mock v2, #22105); the attention rows are the amber mark and the stuck row keeps its class', Object.values(rows).every(r => r.pills.length === 0) && [ID.needs, ID.check, ID.stuck].every(id => /\bmk-need\b/.test(rows[id].dotCls)) && rows[ID.stuck].isStuck, JSON.stringify({ pills: Object.values(rows).flatMap(r => r.pills.map(p => p.text)), needs: rows[ID.needs].dotCls, check: rows[ID.check].dotCls, stuck: rows[ID.stuck].dotCls }));
         // K/J: green only means Working; your turn is a hollow neutral ring; idle hidden; glyph states
         check('K Ready for input is never green and is hollow (transparent fill); working is the only filled green/blue dot', /rgba\(0, 0, 0, 0\)|transparent/.test(rows[ID.turnSolo].dotBg) && rows[ID.working].dotBg !== rows[ID.turnSolo].dotBg && !/rgba\(0, 0, 0, 0\)/.test(rows[ID.working].dotBg), JSON.stringify({ turn: rows[ID.turnSolo].dotBg, working: rows[ID.working].dotBg }));
         // #5140: a working, needing-input or stuck dot flashes by opacity only (no expanding ring); every other dot, idle and sleeping included, does not move.
-        const FLASH = { working: 'pulse-working', needs_input: 'pulse-waiting', check_terminal: 'pulse-waiting', stuck: 'pulse-stuck' };
-        const dotRule = Object.values(rows).every(r => r.dotAnim === (FLASH[r.state] || 'none'));
-        check('J idle dot is drawn (grey: a row with no dot has no state, #9784), sleeping shows a glyph, a working/waiting/stuck dot flashes by opacity only and no other dot moves', rows[ID.idle].dotHidden === false && rows[ID.sleeping].dotGlyph && rows[ID.sleeping].dotGlyph !== 'none' && dotRule, JSON.stringify({ idleHidden: rows[ID.idle].dotHidden, sleepingGlyph: rows[ID.sleeping].dotGlyph, anims: Object.values(rows).map(r => r.state + ':' + r.dotAnim) }));
+        // mock v2 (#22105) retires the flashing dots and the sleeping glyph: every mark is still, and Asleep is a dotted ring
+        const dotRule = Object.values(rows).every(r => r.dotAnim === 'none');
+        check('J idle mark is drawn (a row with no mark has no state, #9784), sleeping is a dotted ring with no glyph, and no mark moves (mock v2, #22105)', rows[ID.idle].dotHidden === false && rows[ID.sleeping].dotBorder?.[2] === 'dotted' && rows[ID.sleeping].dotBorder?.[0] >= 1.5 && (!rows[ID.sleeping].dotGlyph || rows[ID.sleeping].dotGlyph === 'none') && dotRule, JSON.stringify({ idleHidden: rows[ID.idle].dotHidden, sleeping: rows[ID.sleeping].dotBorder, sleepingGlyph: rows[ID.sleeping].dotGlyph, anims: Object.values(rows).map(r => r.state + ':' + r.dotAnim) }));
         const CONTRAST = `(() => { const parse = c => { let m = /rgba?\\(([^)]+)\\)/.exec(c); if (m) { const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; } m = /color\\(srgb ([^)]+)\\)/.exec(c); if (m) { const p = m[1].split(/[ \\/]+/).filter(Boolean).map(Number); return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p[3] === undefined ? 1 : p[3] }; } return { r: 0, g: 0, b: 0, a: 0 }; };
             const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
             const bgOf = el => { const chain = []; for (let n = el; n; n = n.parentElement) chain.push(parse(getComputedStyle(n).backgroundColor)); let acc = { r: 255, g: 255, b: 255, a: 1 }; for (const c of chain.reverse()) if (c.a > 0) acc = over(c, acc); return acc; };
@@ -177,7 +178,7 @@ async function run() {
             const ratio = el => { const bg = bgOf(el); const fg = over(parse(getComputedStyle(el).color), bg); const a = lum(fg), b = lum(bg); return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100; };
             const out = {}; document.querySelectorAll('#live-sessions-list .session-state-pill, #live-sessions-list .session-unread-chip').forEach(el => { out[el.className.replace(/badge |waiting-badge |session-state-pill /g, '') + ':' + el.textContent.trim()] = ratio(el); }); return out; })()`;
         const contrast = await ev(CONTRAST);
-        check('J state pills text contrast >= 4.5:1', Object.keys(contrast).length >= 3 && !Object.keys(contrast).some(k => /turn/i.test(k)) && Object.values(contrast).every(v => v >= 4.5), JSON.stringify(contrast));
+        check('J any chip left on a row reads at 4.5:1 or more (mock v2 draws no state pills, #22105: the mark says the state)', !Object.keys(contrast).some(k => /turn/i.test(k)) && Object.values(contrast).every(v => v >= 4.5), JSON.stringify(contrast));
         check('no-sort: row order equals payload order (sleeping agents last in their group)', Object.keys(rows).join(',') === EXPECTED_ORDER);
 
         // ── G: context collisions ──
@@ -220,7 +221,7 @@ async function run() {
             await diff(Object.assign({}, P, patch)); await nextFrame(); const r = await stateOf();
             seq.push({ want, got: r.state, dx: Math.abs(r.nameX - x0), h: r.h, focus: await ev(`(document.activeElement.dataset || {}).sessionId === '${ID.idle}'`), order: (await ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(l => l.dataset.sessionId).join(',')`)) === EXPECTED_ORDER });
         }
-        check('F Idle -> Working -> Ready for input -> Needs input -> Working: state, name x ±0.5px, 36px (one line), focus kept, order kept', seq.every(s => s.want === s.got && s.dx <= 0.5 && Math.abs(s.h - 36) <= 1 && s.focus && s.order), JSON.stringify(seq));
+        check('F Idle -> Working -> Ready for input -> Needs input -> Working: state, name x ±0.5px, one line (33 px in mock v2, #22105), focus kept, order kept', seq.every(s => s.want === s.got && s.dx <= 0.5 && s.h >= 32.5 && s.h <= 38 && s.focus && s.order), JSON.stringify(seq));
 
         // ── I: notifications ──
         // Fresh page: the first full update already contains Needs input rows.
@@ -245,7 +246,7 @@ async function run() {
         await ev(`window.selectLiveSession('coral-go', 'claude', '${ID.needs}'); true`); await selected(ID.needs);
         rows = await ev(ROWS('live-sessions-list'));
         const hdr = await ev(`(() => { const d = document.getElementById('terminal-status-dot'); return { cls: d ? d.className : null }; })()`);
-        check('selected attention row keeps pill + dot; workspace header dot uses the same state class', rows[ID.needs].pills.length === 1 && rows[ID.needs].pills[0].text === 'Needs input' && rows[ID.needs].dotHidden === false && /waiting/.test(hdr.cls || ''), JSON.stringify({ pills: rows[ID.needs].pills.map(p => p.text), hdr: hdr.cls }));
+        check('selected attention row keeps its amber mark and its name\'s state; workspace header dot uses the same state class', /\bmk-need\b/.test(rows[ID.needs].dotCls) && /, Needs input/.test(rows[ID.needs].aria) && rows[ID.needs].dotHidden === false && /waiting/.test(hdr.cls || ''), JSON.stringify({ dot: rows[ID.needs].dotCls, aria: rows[ID.needs].aria, hdr: hdr.cls }));
 
         // toast suppression while the operator is typing into the selected session
         await ev(`window.selectLiveSession('coral-go', 'claude', '${ID.idle}'); true`); await selected(ID.idle);
@@ -273,10 +274,10 @@ async function run() {
         await boot(390, 844, true, false);
         const m = await ev(ROWS('mobile-session-list'));
         const words = { [ID.working]: 'Working', [ID.idle]: 'Idle', [ID.needs]: 'Needs input', [ID.sleeping]: 'Sleeping' };
-        const banners = { [ID.check]: 'Check terminal', [ID.stuck]: 'Stuck' }; // one chip per state (#9464, #9723): these two are a word on the row, in the one chip, and the phone row has no banner line (#9686)
-        const chipOf = sid => m[sid] ? m[sid].pills.map(x => x.text) : null;
-        check('mobile: the one chip is for a state that needs you (and the quiet Sleeping of a sleeping agent, #10062), in the same sentence-case words; every other state is the dot (#9686)', Object.entries(words).every(([sid, w]) => { const c = chipOf(sid); return c && (w === 'Needs input' || w === 'Sleeping' ? c.length === 1 && c[0] === w : c.length === 0); }), JSON.stringify(Object.fromEntries(Object.entries(words).map(([sid, w]) => [w, chipOf(sid)]))));
-        check('a mobile Check terminal or Stuck card has the one chip and no banner line (one chip per state)', Object.entries(banners).every(([sid, w]) => { const c = chipOf(sid); return c && c.length === 1 && c[0] === w && m[sid].banner === null; }), JSON.stringify(Object.fromEntries(Object.entries(banners).map(([sid, w]) => [w, m[sid] && { chip: chipOf(sid), banner: m[sid].banner }]))));
+        const banners = { [ID.check]: 'Check terminal', [ID.stuck]: 'Stuck' }; // the phone row has no banner line for these (#9686)
+        const said = sid => (m[sid]?.aria || '').split(', ')[1];
+        check('mobile: no row has a state chip (mock v2, #22105); the mark is the state and the row\'s name says it in the same words', Object.values(m).every(r => r.pills.length === 0 && r.mobileChip === null) && Object.entries({ ...words, ...banners }).every(([sid, w]) => said(sid) === w && new RegExp('\\bmk-' + EXPECT[sid].mark + '\\b').test(m[sid].dotCls || '')), JSON.stringify(Object.fromEntries(Object.entries({ ...words, ...banners }).map(([sid, w]) => [w, m[sid] && { pills: m[sid].pills.map(p => p.text), chip: m[sid].mobileChip, said: said(sid), dot: m[sid].dotCls }]))));
+        check('a mobile Check terminal or Stuck row has no banner line (#9686)', Object.keys(banners).every(sid => m[sid] && m[sid].banner === null), JSON.stringify(Object.keys(banners).map(sid => m[sid] && m[sid].banner)));
         check('mobile Ready for input rows render no status chip; the dot and aria-label still say Ready for input', [ID.turnSolo, ID.turnMember, ID.turnOrch].every(id => m[id] && m[id].mobileChip === null && m[id].pills.length === 0 && /your-turn/.test(m[id].dotCls || '') && m[id].dotHidden === false && /, Ready for input(,|$)/.test(m[id].aria || '')), JSON.stringify([ID.turnSolo, ID.turnMember, ID.turnOrch].map(id => m[id] && { chip: m[id].mobileChip, dot: m[id].dotCls, dotHidden: m[id].dotHidden, aria: m[id].aria })));
         check('mobile clone: same data-state per row, idle dot drawn, unread chip hidden in favour of the meta pill', Object.entries(EXPECT).every(([sid, e]) => m[sid] && m[sid].state === e.state) && m[ID.idle].dotHidden === false && (!m[ID.turnMember].unread || !m[ID.turnMember].unread.shown), JSON.stringify({ idle: m[ID.idle] && m[ID.idle].dotHidden, unread: m[ID.turnMember] && m[ID.turnMember].unread }));
     } finally {

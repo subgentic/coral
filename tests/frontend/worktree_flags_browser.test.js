@@ -94,7 +94,8 @@ const BASE = require('./test_base').BASE;
             await waitFor(`/worktree was kept/.test(document.getElementById('group-table-view').textContent)`, `${at}: the Activity row`, 10000);
             const text = await ev(`document.getElementById('group-table-view').textContent.replace(/\\s+/g, ' ')`);
             assert.ok(text.includes('#398 was archived, but its worktree was kept') && text.includes(KEPT), `${at}: the row says which worker and why: ${text.slice(0, 300)}`);
-            assert.equal(await ev(`[...document.querySelectorAll('#group-table-view button')].some(b => b.textContent.trim() === 'Open worker')`), true, `${at}: the row's button says Open worker (it opens the worker's page, not a folder)`);
+            { const opens = await ev(`[...document.querySelectorAll('#group-table-view .al-row button[aria-label], #group-table-view .al-row summary[aria-label]')].map(b => b.getAttribute('aria-label'))`); // the approved Activity mock (#22100): no Open button, the title opens the row (an agent row opens that agent) and its name says what it opens: the worker #398
+              assert.ok(opens.some(n => /\bOpen #398\b/.test(n)) && !opens.some(n => /folder/i.test(n)), `${at}: the row opens the worker (its page lists its Files), not a folder: ${JSON.stringify(opens)}`); }
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true, `${at}: no sideways scroll`);
             await ev(framesJs(3)); await shot(`activity-${width}-${theme}`, '#group-table-view .al-row');
         }
