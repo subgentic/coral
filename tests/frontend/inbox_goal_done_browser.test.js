@@ -102,7 +102,7 @@ const B = 'goal-done-' + Date.now().toString(36);
             catch (e) { assert.fail('the mixed list did not appear; rows: ' + JSON.stringify(await ev(`[...document.querySelectorAll('${T} .nl-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80))`))); }
         const mixed = await ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.dataset.needsKey.includes('goal_done:')), box = tr.querySelector('.inbox-goaldone-actions'), td = box.closest('.nl-body'), R = e => e.getBoundingClientRect(), bs = [...box.querySelectorAll(':scope > button, :scope > .inbox-row-more > button')].filter(b => R(b).width > 0), cell = R(td), c = e => (R(e).top + R(e).bottom) / 2;
             return { n: bs.length, inside: bs.every(b => R(b).left >= cell.left - 1 && R(b).right <= cell.right + 1), spread: Math.max(...bs.map(c)) - Math.min(...bs.map(c)), cellW: Math.round(cell.width), fits: box.scrollWidth <= box.clientWidth + 1, align: getComputedStyle(td).verticalAlign }; })()`);
-        assert.ok(mixed.n >= 2 && mixed.inside && mixed.spread <= 1 && mixed.fits && mixed.cellW > 0, 'with a review row listed too, the goal row keeps its controls inside the cell, on one line, centred, in a 17rem column: ' + JSON.stringify(mixed));
+        assert.ok(mixed.n >= 2 && mixed.inside && mixed.spread <= 1 && mixed.fits && mixed.cellW > 0, 'with a review row listed too, the goal row keeps its controls inside the cell, on one line, aligned within its ledger row: ' + JSON.stringify(mixed));
         } finally { await Page.removeScriptToEvaluateOnNewDocument({ identifier: stubId }); }
         await Emulation.setEmulatedMedia({ features: [] });
         await openNeeds();
@@ -172,7 +172,7 @@ const B = 'goal-done-' + Date.now().toString(36);
         await require('./helpers/wait').settle(ev, 600, 300); // the goals were read again when the list opened
         assert.equal((await doneRows()).length, 0, 'gone when the goal closes');
         assert.ok(!(await root('GET', '/api/needs-you?limit=50')).json.items.some(i => i.id === `goal_done:${B}:${gid}`), 'and from the phone-push read');
-        // #12029 (the Mobile Beta Tester): on a phone the row has its title; a long press selects it, and the bar offers Mark read / Mark unread and Dismiss (a phone's Needs you row has no buttons: tap opens, long press selects)
+        // Phone selection uses the approved Select mode and checkbox; existing goal actions retain their owners.
         {
             const gid2 = await mk('Customers sign up without help', 'Ten customers sign up with no support message'); await task(gid2, true);
             await root('PUT', '/api/settings', { goal_done_hidden: '[]', goal_done_read: '[]', goal_done_quiet_minutes: '0' });
@@ -189,10 +189,10 @@ const B = 'goal-done-' + Date.now().toString(36);
             assert.ok(shown.w > 40 && shown.h >= 10 && shown.inView && shown.onTop, 'the title is drawn on a phone, not clipped away: ' + JSON.stringify(shown));
             const touch = (type, p) => client.Input.dispatchTouchEvent({ type, touchPoints: type === 'touchEnd' ? [] : [{ x: p.x, y: p.y, id: 1 }] });
             const point = () => ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row')].find(r => r.dataset.needsKey.includes('goal_done:')); r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return { x: b.left + b.width * 0.35, y: b.top + b.height * 0.5 }; })()`);
-            const press = async () => { await ev(`document.querySelector('.nl-phone-select').click(); document.querySelector('.nl-row[data-needs-key*="goal_done:"] .nl-check').click(); true`); }; // sleep-ok: a long press is a held finger
+            const press = async () => { await ev(`document.querySelector('.nl-phone-select').click(); document.querySelector('.nl-row[data-needs-key*="goal_done:"] .nl-check').click(); true`); };
             await press();
             const bar = await ev(`(() => { const b = document.querySelector('.nl-summary'); return b ? { count: (b.querySelector('.nl-summary strong') || b).textContent.replace(/\\s+/g, ' ').trim(), actions: [...b.querySelectorAll('button')].map(x => ({ label: (x.getAttribute('aria-label') || x.textContent).trim(), off: x.disabled })) } : null; })()`);
-            assert.ok(bar && /1 selected/.test(bar.count), 'a long press selects the goal row: ' + JSON.stringify(bar));
+            assert.ok(bar && /1 selected/.test(bar.count), 'Select mode and its checkbox select the goal row: ' + JSON.stringify(bar));
             const act = label => (bar.actions || []).find(a => a.label === label);
             assert.ok(act('Dismiss') && !act('Dismiss').off, 'Dismiss is on the bar: ' + JSON.stringify(bar.actions));
             assert.ok(!act('Changes') && !act('Approve') && !act('Save for later'), 'a selected goal is not offered the file actions (Changes, Approve, Save for later) (#12401): ' + JSON.stringify(bar.actions.map(a => a.label)));
@@ -210,7 +210,7 @@ const B = 'goal-done-' + Date.now().toString(36);
             await openNeeds();
             await waitFor(`[...document.querySelectorAll('${T} .nl-row')].filter(r => r.dataset.needsKey.includes('goal_done:')).length >= 2`, 'two goals that look done on a phone', 20000);
             const rowAt = i => ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row')].filter(r => r.dataset.needsKey.includes('goal_done:'))[${i}]; r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return { x: b.left + b.width * 0.35, y: b.top + b.height * 0.5 }; })()`);
-            const holdRow = async i => { await ev(`if(!document.querySelector('.needs-ledger').classList.contains('nl-selection-active'))document.querySelector('.nl-phone-select').click(); [...document.querySelectorAll('.nl-row[data-needs-key*="goal_done:"]')][${i}].querySelector('.nl-check').click(); true`); }; // sleep-ok: a long press is a held finger
+            const holdRow = async i => { await ev(`if(!document.querySelector('.needs-ledger').classList.contains('nl-selection-active'))document.querySelector('.nl-phone-select').click(); [...document.querySelectorAll('.nl-row[data-needs-key*="goal_done:"]')][${i}].querySelector('.nl-check').click(); true`); };
             await holdRow(0);
             await menuItem('Mark done');
             assert.ok(await ev(`!![...document.querySelectorAll('dialog[open], .modal')].find(d => d.getClientRects().length && /Close goal/i.test(d.textContent) && /Done/.test(d.textContent))`), 'Close goal from the bar opens the Close dialog, set to Done');
