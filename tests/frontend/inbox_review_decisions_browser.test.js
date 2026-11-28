@@ -98,7 +98,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(framesJs(6)); const afterIgnore = await state();
             const ignored = await calls();
             check(ignored.length === 1 && ignored[0].path.endsWith('/review') && ignored[0].body.decision === 'ignore' && !('reason' in ignored[0].body), at + 'one call: ignore, nothing else (no message, no comment): ' + JSON.stringify(ignored));
-            check(!afterIgnore.names.includes(name(15)) && Math.abs(afterIgnore.top - b2.top) <= 80 && afterIgnore.focusRow === name(16), at + 'Dismiss keeps the place: scroll ' + b2.top + ' to ' + afterIgnore.top + ', focus on ' + JSON.stringify(afterIgnore.focusRow));
+            check(!afterIgnore.names.includes(name(15)) && Math.abs(afterIgnore.top - b2.top) <= 80 && afterIgnore.focusRow === name(14), at + 'Dismiss keeps the place: scroll ' + b2.top + ' to ' + afterIgnore.top + ', focus on ' + JSON.stringify(afterIgnore.focusRow));
             const toast = await ev(`(() => { const t = [...document.querySelectorAll('.toast')].find(x => /^Dismissed 1/.test(x.textContent.trim())); return t ? { undo: !!([...t.querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo')) } : null; })()`);
             check(!!toast && toast.undo, at + 'a toast says "Dismissed 1" with Undo: ' + JSON.stringify(toast));
             await ev(`[...document.querySelectorAll('.toast')].find(x => /^Dismissed 1/.test(x.textContent.trim())).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); }); true`);
