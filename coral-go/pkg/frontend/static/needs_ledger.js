@@ -8,6 +8,7 @@ import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
 const folds = new Map();
+let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
 const button = (label, cls, run) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; };
@@ -175,8 +176,11 @@ export function needsLedger(cfg) {
                 const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); if (g.a.goalId) { detail.append(document.createTextNode(' · ')); detail.append(teamLink(g.rows[0])); } main.append(detail); head.append(main);
                 const side = el('div', 'nl-side'); side.append(el('time', 'nl-when', cfg.when(ordered(g.rows)[0])));
                 if (g.a.goalId) { const openGoal = () => cfg.openGoal(g.a); const hover = button('Open goal', 'btn btn-small btn-quiet nl-hover-actions', openGoal); side.prepend(hover); more(side, [{ label: 'Open goal', run: openGoal }], g.a.goalTitle); }
-                const chev = icon(openNow ? 'expand_less' : 'expand_more'); side.append(chev); toggle.addEventListener('click', () => { chev.textContent = groupBody.hidden ? 'expand_more' : 'expand_less'; }); head.append(side); head.classList.toggle('nl-open', openNow); groupBody.hidden = !openNow;
-                const set = open => { keepFold(g.key, open); groupBody.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); head.classList.toggle('nl-open', open); chev.textContent = open ? 'expand_less' : 'expand_more'; };
+                const chev = button('', 'btn btn-quiet btn-icon nl-group-chevron', () => toggle.click()), mark = icon('expand_more'); chev.append(mark);
+                groupBody.id = `needs-goal-body-${++groupBodyId}`; for (const b of [toggle, chev]) b.setAttribute('aria-controls', groupBody.id);
+                const syncChevron = () => { const expanded = !groupBody.hidden; chev.setAttribute('aria-expanded', String(expanded)); chev.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} ${g.a.goalId ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'items not tied to a goal'}`); mark.textContent = expanded ? 'expand_less' : 'expand_more'; };
+                side.append(chev); toggle.addEventListener('click', syncChevron); head.append(side); head.classList.toggle('nl-open', openNow); groupBody.hidden = !openNow; syncChevron();
+                const set = open => { keepFold(g.key, open); groupBody.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); head.classList.toggle('nl-open', open); syncChevron(); };
                 controllers.push({ body: groupBody, set }); toggle.addEventListener('click', () => cfg.onFoldChange?.());
                 const add = (label, items) => { if (!items.length) return; const h = el('h4', 'nl-subhead', label); h.append(el('span', 'nl-count', String(items.length))); groupBody.append(h); for (const row of items) groupBody.append(rowNode(row)); };
                 add('Questions', questions); add('To review', files); add('Other items', other); box.append(head, groupBody);
