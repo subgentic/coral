@@ -20,10 +20,15 @@ export function needsGroupButton(value, change) {
     const box = sharedMenu('needs-group-by', ['goal', 'none'].map(mode => ({ label: mode === 'goal' ? 'Goal' : 'None', pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: 'task-more nl-visible-group' });
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', value === 'none' ? 'None' : 'Goal'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
 }
+const OPEN = '.agent-name, .nl-file-open'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
 export function needsLedger(cfg) {
     const { rows, state, keyOf, about, unread, name, source, actions, open, agentLink, teamLink, goalLink, taskLink, bulkActions, eligible } = cfg;
     const root = el('section', 'needs-ledger'); root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
     const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, lists);
+    { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
+        if (was) queueMicrotask(() => { const a = document.activeElement; if (!root.isConnected || was.el.isConnected || (a && a !== document.body && a.isConnected)) return; const rows = [...root.querySelectorAll('.nl-row')], same = rows.find(n => n.dataset.needsKey === was.key), r = same || rows[Math.min(was.at, rows.length - 1)]; ((same && [...same.querySelectorAll(`.${CSS.escape(was.el.classList[0] || 'x')}`)].find(n => JSON.stringify(n.dataset) === was.data)) || r?.querySelector(OPEN) || r)?.focus({ preventScroll: true }); }); }
+    root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r && { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) }; });
+    root.addEventListener('focusout', e => { if (e.relatedTarget) { if (!root.contains(e.relatedTarget)) held = null; } else queueMicrotask(() => { if (e.target.isConnected && !e.target.disabled && held?.el === e.target) held = null; }); }); // moved away, or clicked away; a control taken out (its blur comes before it goes) or disabled by its own press keeps the record
     const phoneHeader = document.getElementById('top-phone-bar'), phoneSummary = phoneHeader?.querySelector('.nl-phone-summary') || el('span', 'nl-phone-summary'); if (phoneSummary.parentElement !== phoneHeader) phoneHeader?.append(phoneSummary);
     let selecting = state.select || state.selected.size > 0;
     const checks = [], groups = [], controllers = [];

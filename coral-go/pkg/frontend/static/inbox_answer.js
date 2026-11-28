@@ -144,7 +144,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
     cell._sig = null; lastRead.delete(`${sessionServer(s)}:${s.session_id}`); // the choices drawn again after this click come from a new reading, never the old one
     const buttons = [...cell.querySelectorAll('button')];
     const had = cell.contains(document.activeElement); // the keyboard is on a choice: it must still be on something when the cell is drawn again or says Answered (#10560)
-    const keep = () => { if (had) (cell.querySelector(`.inbox-answer[data-n="${Number(o.n)}"]`) || cell.querySelector('.inbox-answer') || (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, button, a[href]'))?.focus({ preventScroll: true }); };
+    const keep = () => { if (!had) return; const c = cell.querySelector(`.inbox-answer[data-n="${Number(o.n)}"]`) || cell.querySelector('.inbox-answer'); (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); c?.focus({ preventScroll: true }); }; // the row's Open first: a ledger row shows its choices only while it has the focus (#22291)
     buttons.forEach(b => { b.disabled = true; });
     const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the Answer began: it is the one redrawn when this row leaves (#14408)
     try {
@@ -179,7 +179,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         read.delete(askKey(s));
         cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${o.label}` }));
-        if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, button, a[href]')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
+        if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
         showToast(`Answered: ${o.label} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it
         document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, server: sessionServer(s), began, said: `Answered: ${o.label} for ${resolveSessionIdentity(s)}.` } })); // the list says it too when the row has gone (#10720)
     } catch {
