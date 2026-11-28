@@ -47,7 +47,7 @@ const { framesJs } = require('./helpers/wait');
                     assert.equal(r.b1.chip, null, `${at(zoom)}: no state pill on the row, the mark says it: ${JSON.stringify(r.b1)}`);
                     assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: the mark is the needs-you mark: ${r.b1.dotClass}`);
                 } else {
-                    assert.equal(r.b1.status, 'Blocked: Codex refuses its model', `${at(zoom)}: a phone's status line says it without the model name (the name is in the row's label): ${JSON.stringify(r.b1)}`);
+                    assert.equal(r.b1.chip, null, `${at(zoom)}: a phone's row has no state pill or status line either (the mock): the mark and the label say it: ${JSON.stringify(r.b1)}`); assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: the mark is the needs-you mark: ${r.b1.dotClass}`);
                     if (!zoom) assert.ok(r.b1.h <= 100, `${at(zoom)}: the row stays one card (${r.b1.h} px)`);
                 }
                 assert.equal(r.b3.state, 'needs_input', `${at(zoom)}: a question the agent asks wins over the block: ${JSON.stringify(r.b3)}`);
