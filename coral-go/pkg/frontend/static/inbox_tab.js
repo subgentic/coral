@@ -13,7 +13,7 @@ import { reportInboxOpened } from './dashboard_analytics.js';
 import { unreadReviewItems, refreshReviews, reviewAttentionCount, setReviewCounter } from './ask_filter.js';
 import { failedUnread, refreshRuns, onRunsChanged } from './automation_runs.js';
 import { pendingProposals, refreshProposals, onProposalsChanged } from './proposals_state.js';
-import { goalDoneCount, closedByAgentCount, welcomeCount } from './goal_done.js';
+import { goalDoneCount, closedByAgentCount } from './goal_done.js';
 import { skillCount } from './needs_skills.js';
 import { operatorAsks, refreshOperatorAsks, onOperatorAsksChanged } from './operator_asks.js';
 import { isCloud, nativeInbox, nativeNeeds, sessionServer } from './server_base.js';
@@ -36,8 +36,9 @@ export function waitingCount() {
 }
 
 /** The ONE number of things that need the person: the tab's badge, the sidebar's Needs you count and the page header all read it, so they cannot disagree (#15380 D). Only what is live is counted: rows kept from a computer that is offline are shown, not counted (#15380 C). */
+let welcomeN = 0; // Getting started items
 export function needsCount(reviews = reviewAttentionCount().value) {
-    return (_hooks.extra?.() || 0) + (state.grantN || 0) + waitingCount() + reviews + failedUnread().length + pendingProposals().length + operatorAsks().length + goalDoneCount() + welcomeCount() + closedByAgentCount() + skillCount();
+    return (_hooks.extra?.() || 0) + (state.grantN || 0) + waitingCount() + reviews + failedUnread().length + pendingProposals().length + operatorAsks().length + goalDoneCount() + welcomeN + closedByAgentCount() + skillCount();
 }
 
 /** Something has waited for the person 5 minutes with alerts still off: the offer comes back once (alerts_offer.js decides whether this browser may be offered again). */
@@ -73,14 +74,13 @@ export function updateInboxTab() {
     refreshReviews();
     scheduleReviewCounts();
     if (!isCloud() || nativeNeeds()) refreshOperatorAsks(); // Coral's own Needs you table on the Hub reads them from each online computer too (#13450); the questions asked of the Operator are read from this Coral too (#11417)
-    if (state.settings?.inbox_welcome === 'on') importOnce('./welcome_items.js').then(m => m.syncWelcome()).catch(() => {}); // onboarding completion stays off the startup graph; read current state when loaded
+    if (state.settings?.inbox_welcome === 'on') importOnce('./welcome_items.js').then(m => { m.syncWelcome(); const n = m.welcomeRows().length; if (n !== welcomeN) { welcomeN = n; updateInboxTab(); } }).catch(() => {}); // onboarding completion stays off the startup graph; read current state when loaded
     refreshProposals(); // after the Inbox was first opened, and at most once in 20 seconds (proposals_state.js)
     if (!isCloud()) refreshRuns(); // the runs are read from this Coral only, and only once the Inbox or Automations has been shown
     const reviewCount = reviewAttentionCount();
-    const n = needsCount(reviewCount.value); // a goal that looks done is one item (#11825); a review artifact the operator has read stays listed but is not counted (#9277); a failed run nobody has opened is (#9296)
+    const n = needsCount(reviewCount.value);
     const text = n > 99 ? '99+' : n ? `${n}${reviewCount.complete ? '' : '+'}` : ''; // "5", or "5+" when more are not read yet: the same number as the title, the strip and the sidebar (#17450)
-    // Only what changed is written: nav_tabs.js redraws the row on any change to it, and this runs for every message of the feed (setting hidden to
-    // the value it has is still a change to a MutationObserver).
+    // Only what changed is written (nav_tabs.js redraws on any change).
     for (const counter of [badge, document.getElementById('phone-nav-inbox-badge')]) {
         if (!counter) continue;
         if (counter.textContent !== text) counter.textContent = text;

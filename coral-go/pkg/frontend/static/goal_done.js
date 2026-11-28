@@ -21,11 +21,6 @@ let closedCounted = 0;
 export const closedByAgentCount = () => closedCounted;
 export const setClosedByAgentCount = n => { closedCounted = n; };
 
-let welcomeCounted = 0;
-/** The Getting started rows open now, told by welcome_items.js itself, so the badge and the sidebar count them on a page that never loaded the Inbox sidebar (Activity, Artifacts: Beta Tester 3 walk). */
-export const welcomeCount = () => welcomeCounted;
-export const setWelcomeCounted = n => { welcomeCounted = n; };
-
 export const SETTING = 'goal_done_hidden';
 const MAX = 100;
 const keyOf = (team, g) => `${team}|${g.id}|${allTasksOf(g.rollup)}`;
