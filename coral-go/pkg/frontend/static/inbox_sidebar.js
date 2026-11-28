@@ -323,7 +323,7 @@ const earlierLink = s => {
     return b;
 };
 const needsName = s => s.grantNotice ? s.display_name : s.waitItem ? (s.waitItem.agent?.name || 'Unknown agent') : s.skillReview ? skillName(s.skillReview) : s.goalDone ? `Goal #${s.goalDone.id}` : s.proposal ? markedText(s.proposal.proposer) : s.review ? s.review.produced_by || 'Unknown agent' : s.autorun ? s.autorun.name : s.operatorAsk ? s.operatorAsk.asker : s.welcome ? s.welcome.title : s.unrecorded ? s.display_name : resolveSessionIdentity(s);
-const needsAgentName = s => s.waitItem ? (s.waitItem.agent?.name || 'Unknown agent') : s.proposal ? markedText(s.proposal.proposer) : s.review ? s.review.produced_by || 'Unknown agent' : s.operatorAsk ? s.operatorAsk.asker : s.unrecorded ? s.display_name : s.grantNotice || s.grantNotice || s.skillReview || s.goalDone || s.autorun || s.welcome || s.goalClosed ? '' : resolveSessionIdentity(s);
+const needsAgentName = s => s.waitItem ? (s.waitItem.agent?.name || 'Unknown agent') : s.proposal ? markedText(s.proposal.proposer) : s.review ? s.review.produced_by || 'Unknown agent' : s.operatorAsk ? s.operatorAsk.asker : s.unrecorded ? s.display_name : s.welcome ? 'Coral' : s.grantNotice || s.grantNotice || s.skillReview || s.goalDone || s.autorun || s.goalClosed ? '' : resolveSessionIdentity(s);
 // With a filter on, the file rows are what the computers answer for it (#13162, Stage 1): the first 50 matches of each team with Show more; until the answer is in, the rows of the whole list the page already holds, matched as before.
 const plainTeam = t => { for (const c of ['This computer', ...(state.servers || []).map(sv => serverLabel(sv.id))]) if (c && t.endsWith(` · ${c}`)) return t.slice(0, -(c.length + 3)); return t; }; // a team the list names with its computer ('skyline · This computer', #8774): the reviews' own query knows only the team's name
 const reviewFilters = () => { const f = NF.clean(activeNeedsTeam ? { ...needsFilters, team: splitKey(activeNeedsTeam).name, server: splitKey(activeNeedsTeam).server } : needsFilters.team ? { ...needsFilters, team: plainTeam(needsFilters.team) } : needsFilters); return reviewQueryKey(f) ? f : null; };
@@ -791,7 +791,7 @@ function runActions(run) {
 let quietTimer = 0;
 document.addEventListener('coral:welcome-changed', () => syncGoalDoneCount()); // a Getting started item done or dismissed lowers the number (#20017)
 function syncGoalDoneCount() {
-    setGoalDoneCount(goalDoneRows().filter(needsUnread).length + welcomeRows().length); /* Getting started rows count in the badge too, as they do on the tab (#20017) */ setClosedByAgentCount(closedByAgentRows().filter(needsUnread).length); updateInboxTab(); // a goal the person made that an agent closed counts until they dismiss or reopen it (#16753)
+    setGoalDoneCount(goalDoneRows().filter(needsUnread).length); /* Getting started rows count in the badge too, as they do on the tab (#20017) */ setClosedByAgentCount(closedByAgentRows().filter(needsUnread).length); updateInboxTab(); // a goal the person made that an agent closed counts until they dismiss or reopen it (#16753)
     clearTimeout(quietTimer); // a goal still in its quiet period (#12161) is drawn when the period ends, with no refresh needed
     const due = nextQuietEnd(goals, goalTeamHere);
     if (due !== null) quietTimer = setTimeout(() => { syncGoalDoneCount(); renderInboxNav(true); }, Math.min(due, 2 ** 31 - 1) + 250);

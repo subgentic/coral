@@ -171,6 +171,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
                 const next = await readAsk(s).catch(() => null); // a multi-question dialog moves to its next question or to "Ready to submit": that screen's choices are drawn, so the dialog is answered from here to its end (#11981)
                 if (next && next.picks.length && next.ask && next.ask !== ask) { read.set(askKey(s), Promise.resolve({ ...next, later: true })); fill(s, cell).then(keep); return; }
                 cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Sent: ${o.label}. Still waiting: check the agent.` }));
+                showToast(`Sent ${o.label} to ${resolveSessionIdentity(s)}, but its question is still open. It stays in Needs you until the agent moves on.`, true, 10000); // said, not only drawn in the row (Beta Tester 3 walk)
                 return;
             }
             throw new Error(why.error || 'HTTP 409'); // nothing was sent (the selection did not move, Submit was not reached): the buttons stay, and the person is told
