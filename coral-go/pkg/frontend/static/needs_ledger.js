@@ -165,7 +165,7 @@ export function needsLedger(cfg) {
                 await new Promise(r => requestAnimationFrame(r)); }
         }, () => { node?.classList.remove('nl-saving'); if (mark?.isConnected) { mark.removeAttribute('aria-disabled'); mark.querySelector('.nl-icon').textContent = 'bookmark_border'; } });
     }
-    const newest = list => Math.max(0, ...list.map(timeOf)), ordered = list => [...list].sort((a, b) => timeOf(b) - timeOf(a) || keyOf(a).localeCompare(keyOf(b)));
+    const newest = list => Math.max(0, ...list.map(timeOf)), ordered = list => [...list].sort((a, b) => timeOf(b) - timeOf(a) || (timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // items with no time (the welcome items) keep the order they were given: the guide first (#18825)
     const prompts = ordered(rows.filter(permission)), rest = rows.filter(r => !permission(r));
     const section = (label, count) => { const h = el('h3', 'nl-section', label); h.append(el('span', 'nl-count', String(count))); lists.append(h); const box = el('div', 'nl-list'); lists.append(box); return box; };
     if (!cfg.grouped) { const box = el('div', 'nl-list'); lists.append(box); for (const row of ordered(rows)) box.append(rowNode(row, true)); }
