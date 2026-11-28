@@ -61,7 +61,7 @@ export function subjectRows(files, questions, { team, stateOf, openFile, openQue
         body.append(nameLink(title, href, open));
         const version = Number(a.version_number || a.version || a.file_latest_n || 0); if (!question && version > 1) body.append(el('span', 'gl-version', `(version ${version})`));
         const text = question ? state === 'answered' ? a.answer_text ? `You: “${clean(a.answer_text)}”` : '' : a.preview || a.text : a.review_note || a.review_question ? `“${a.review_note || a.review_question}”` : '';
-        if (text) body.append(el('span', 'gl-preview', clean(text)));
+        if (text && (!question || clean(text).trim() !== clean(title).trim())) body.append(el('span', 'gl-preview', clean(text)));
         const status = question ? state === 'answered' ? 'Answered' : a.unread === false ? 'Question' : 'New' : ({ review: 'To review', approved: 'Approved', sentback: 'Asked for changes', denied: 'Denied' }[state] || '');
         const actions = question && !done ? [{ label: 'Answer', run: open }, ...(dismissQuestion ? [{ label: 'Dismiss', run: () => dismissQuestion(a) }] : [])] : [{ label: 'Open', run: open }];
         const icon = question ? glyph('waving_hand') : glyph(/image/.test(a.media_type || '') ? 'image' : 'description'); icon.setAttribute('aria-hidden', 'true');
