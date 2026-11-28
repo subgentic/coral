@@ -52,7 +52,7 @@ const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
-const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalsReadFailed, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
+const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
 const { closedGoalRows, madeByPerson } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)
 const WA = await importOnce('./inbox_waiting_agent.js'); // the Operator's answered asks and sent comments, still waiting on an agent (#19904, #19916)
 const AW = await importOnce('./inbox_agent_wait.js'), { stillWaitingOnAgent } = AW; // what Waiting on an agent says of the agent (#19904)
@@ -988,9 +988,10 @@ function inboxGoalsToolbar() {
     const drivers = [...new Set(goals.map(g => g.driver).filter(Boolean))].sort();
     GF.setTeamNames(new Map(teams.map(t => [t, goalTeam({ board_id: t })])));
     const rows = goals.filter(g => GF.matches(g, { ...goalFilters, state: '' }, goalTeam, { withDone: true })); // every state, finished goals too: the pills count them
-    const counts = GF.STATES.map(key => rows.filter(g => String(g.state || '').toLowerCase() === key).length);
+    const totals = goalStateTotals(); // the server's true count per state (the goals read is a page: its length is not the total, #22180)
+    const counts = GF.STATES.map(key => totals && Number.isFinite(totals[key]) ? totals[key] : rows.filter(g => String(g.state || '').toLowerCase() === key).length);
     const stateChoices = { label: 'Show goals that are', current: goalFilters.state || 'all',
-            items: [{ key: 'all', label: 'All', count: rows.length }, /* #21846: All includes closed goals through one existing multi-state read. */ ...GF.STATES.map((key, i) => ({ key, label: GF.STATE_LABEL[key], count: GF.CLOSED.includes(key) && !closedKnown[key] ? undefined : counts[i] }))],
+            items: [{ key: 'all', label: 'All', count: totals ? counts.reduce((a, b) => a + b, 0) : rows.length }, /* #21846: All includes closed goals through one existing multi-state read. */ ...GF.STATES.map((key, i) => ({ key, label: GF.STATE_LABEL[key], count: !totals && GF.CLOSED.includes(key) && !closedKnown[key] ? undefined : counts[i] }))],
             onPick: key => { const was = goalFilters.state; goalFilters = { ...goalFilters, state: key === 'all' ? '' : key }; GF.saveFilters(goalFilters); renderInboxNav(true); if (was !== goalFilters.state && (!goalFilters.state || GF.CLOSED.includes(was) || GF.CLOSED.includes(goalFilters.state))) refreshGoals(); /* the Done and Dropped pills read their own goals again (one read each) */ } };
     const node = goalBar.draw({
         filters: goalFilters,
@@ -998,7 +999,7 @@ function inboxGoalsToolbar() {
         action: newGoalAction(),
     });
     { const row = node.querySelector('.list-bar-search-row'); row?.querySelector('.goals-fold-all')?.remove(); if (row) row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } // expand all / collapse all goals, beside New goal (#22056)
-    importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const rows = await listInboxGoals('all', goalFilters.archived); if (goalsReadFailed()) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', rows.length], ...GF.STATES.map(k => [k, rows.filter(g => g.state === k).length])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
+    importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
     if (!node.querySelector('.agent-copy')) { const row = node.querySelector('.list-bar-search-row'); row?.insertBefore(agentCopyButton('goal', 'Goals list: run coral-board goal list.'), row.querySelector('.team-tb-action')); }
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
