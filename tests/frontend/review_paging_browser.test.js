@@ -107,11 +107,12 @@ function installReviews() {
         assert.equal(await ev(`window.__R.reviewItems().length`), 100, 'append failure preserves loaded rows');
         await ev(`window.__failReviewMore = false; document.querySelector('[data-review-more="box-b"][data-review-stream="review"]').focus(); document.querySelector('[data-review-more="box-b"][data-review-stream="review"]').click(); true`);
         await waitFor(`window.__R.reviewItems().length === 115`, 'only the selected computer appends its next page');
+        await waitFor(`document.activeElement.id==='group-table-title'`, 'exhausted paging button returns focus to the heading before inspecting Kind');
         await waitForKind(ev, waitFor, 'For review 113+', 'Show more updates the pill to 113+ (115 loaded, 2 sent back) because the local computer still has another page');
         assert.equal(await ev(`window.__R.reviewPages().find(p => p.server === 'local').next_cursor`), 'local:50');
         assert.ok(await ev(`window.__reviewRequests.filter(r => r.cursor).every(r => r.server === 'box-b' && r.cursor === 'box-b:50')`), 'failure and retry reuse only the selected source cursor');
         await ev(framesJs(2));
-        assert.equal(await ev(`document.activeElement.id`), 'group-table-title', 'exhausting a keyboard paging button preserves a useful focus target');
+
         await ev(`(() => { const q = document.getElementById('inbox-search'); q.value = 'Entry 064'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await waitFor(`window.__R.reviewQueryState()?.shown === 2`, 'off-page search is answered by the computers, not a loaded-page filter');
         await waitForKind(ev, waitFor, 'For review 2', 'filtered pill counts both listed matches, including the read document');

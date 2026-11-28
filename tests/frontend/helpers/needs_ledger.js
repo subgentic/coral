@@ -13,11 +13,13 @@ async function kindItems(ev, waitFor) {
     await openKinds(ev, waitFor);
     const words = await ev(`[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].map(b=>b.textContent.trim())`);
     await ev(`document.querySelector('.inbox-kind-control>button').click();true`);
+    await waitFor(`document.querySelector('.inbox-kind-control [role=menu]')?.hidden===true`, 'Kind menu closes');
     return words;
 }
 async function pickKind(ev, waitFor, label) {
     await openKinds(ev, waitFor);
     await ev(`(()=>{const b=[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].find(b=>b.textContent.trim()===${JSON.stringify(label)}||b.textContent.trim().startsWith(${JSON.stringify(label+' ')}));if(!b)throw Error('Kind missing: '+${JSON.stringify(label)});b.click();return true})()`);
+    await waitFor(`document.querySelector('.inbox-kind-control [role=menu]')?.hidden===true`, 'Kind choice closes its menu');
 }
 async function waitForKind(ev, waitFor, label) {
     await ev(`window.__kindFocusBefore=document.activeElement;true`);

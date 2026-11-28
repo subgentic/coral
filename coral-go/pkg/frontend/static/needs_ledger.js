@@ -4,25 +4,10 @@ import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
+import { registerGroupControl } from './data_table.js';
 import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
-// A drag across a wide goal heading is not a tap, even when released over that same button.
-// Keep the gesture outside the rendered list, which may be replaced while the pointer is down.
-let goalPress = null;
-const goalControl = target => target?.closest?.('.needs-ledger .nl-group-toggle, .needs-ledger .nl-group-chevron');
-document.addEventListener('pointerdown', e => {
-    goalPress = e.button === 0 && e.isPrimary !== false && goalControl(e.target) ? { x: e.clientX, y: e.clientY, moved: false, at: e.timeStamp } : null;
-}, true);
-document.addEventListener('pointermove', e => { if (goalPress && Math.hypot(e.clientX - goalPress.x, e.clientY - goalPress.y) > 12) goalPress.moved = true; }, true);
-document.addEventListener('pointerup', e => { if (goalPress && Math.hypot(e.clientX - goalPress.x, e.clientY - goalPress.y) > 12) goalPress.moved = true; }, true);
-document.addEventListener('pointercancel', () => { goalPress = null; }, true);
-document.addEventListener('click', e => {
-    const held = goalPress;
-    if (!goalControl(e.target) || (!e.detail && e.isTrusted)) return;
-    goalPress = null;
-    if (held?.moved && e.timeStamp - held.at < 1500) { e.preventDefault(); e.stopImmediatePropagation(); }
-}, true);
 const folds = new Map();
 let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
@@ -230,7 +215,8 @@ export function needsLedger(cfg) {
                 const questions = ordered(g.rows.filter(question)), files = ordered(g.rows.filter(r => r.review)), other = ordered(g.rows.filter(r => !question(r) && !r.review));
                 const openNow = cfg.searching || (folds.has(g.key) ? folds.get(g.key) : questions.length > 0 || groups.length === 1), head = el('div', 'nl-group-head'), groupBody = el('div', 'nl-group-body');
                 head.classList.toggle('nl-goal', !!g.a.goalId); if (g.a.goalId) head.append(checkbox(g.rows, `Select ${safe(g.a.goalTitle || 'Goal')}`)); else { const select = checkbox(g.rows, 'Select items not tied to a goal'); select.classList.add('nl-direct-check'); head.append(select); } head.append(icon(g.a.goalId ? 'flag' : 'radio_button_unchecked', g.a.goalId ? 'Goal' : 'Not tied to a goal')); if (!g.a.goalId) { head.lastChild.classList.add('nl-direct-icon'); head.lastChild.replaceChildren(); }
-                const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); });
+                const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => {});
+                registerGroupControl(toggle, 'needs:'+g.key, 'toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); syncChevron(); });
                 toggle.setAttribute('aria-expanded', String(openNow)); const title = el('span', 'nl-title'); if (g.a.goalId) title.append(el('span', 'nl-goal-id', `#${g.a.goalId}`), document.createTextNode(' '+safe(g.a.goalTitle || 'Goal'))); else title.textContent = 'Not tied to a goal'; toggle.append(title); main.append(toggle);
                 const counts = [questions.length ? `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` : '', files.length ? `${files.length} to review` : '', other.length ? `${other.length} other items` : ''].filter(Boolean).join(' · '), detail = el('div', 'nl-meta'); detail.append(el('strong', '', counts));
                 const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); if (g.a.goalId) { detail.append(document.createTextNode(' · ')); detail.append(teamLink(g.rows[0])); } main.append(detail); head.append(main);

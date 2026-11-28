@@ -31,6 +31,11 @@ let lastTap = { id: '', at: -1e9 }; // the last group-heading tap the pointer pa
 // and the action that is current for that id (registered at every draw, by whichever table drew last) runs. The press state lives here, outside every table, so it outlives the table that saw the press. A lift over another group, or
 // after a drag past the tap distance, is not a tap; a click that follows a tap this path already took is not a second one; a keyboard press (a click with no pointer) is taken by the click path.
 const groupActions = new Map(); let pressedGroup = null; // `${groupKey}|${toggle|story}` -> the action of the control as it was last drawn
+// Other grouped lists share the same press/lift identity and redraw-safe activation.
+export function registerGroupControl(node, key, control, run) {
+    node.dataset.groupKey = key; node.dataset.groupControl = control;
+    groupActions.set(`${key}|${control}`, run);
+}
 const TAP_DISTANCE = 12;
 const controlOf = e => { const b = e.target && e.target.closest && e.target.closest('[data-group-control]'); return b && b.dataset.groupKey ? b : null; };
 const controlId = b => `${b.dataset.groupKey}|${b.dataset.groupControl}`;

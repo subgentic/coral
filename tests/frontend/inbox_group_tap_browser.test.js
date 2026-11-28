@@ -151,7 +151,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             const goal = n=>`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.querySelector('.nl-goal-id')?.textContent==='#${n}')`;
             const expanded = n=>`${goal(n)}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')`;
             const point = n=>ev(`(()=>{const b=${goal(n)}.querySelector('.nl-group-toggle');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.left+20,y:r.top+r.height/2}})()`);
-            const redraw = ()=>ev(`import((window.__coralStatic||'/static/')+'sidebar_groups.js').then(m=>{m.openGroupTable('hub-inbox','needs');return true})`);
+            const redraw = async()=>{await ev(`window.__goalBeforeRedraw=document.querySelector('.needs-ledger');import((window.__coralStatic||'/static/')+'sidebar_groups.js').then(m=>{m.openGroupTable('hub-inbox','needs');return true})`);await waitFor(`!window.__goalBeforeRedraw.isConnected&&document.querySelectorAll('.needs-ledger .nl-goal').length===2`,'the actual goal list was replaced');};
             const toggle = async (replace=false)=>{const before=await ev(expanded(1)),q=await point(1);await press(q);if(replace)await redraw();await lift(q);await waitFor(`${expanded(1)}!==${JSON.stringify(before)}`,at+'first goal tap takes once'+(replace?' through redraw':''));};
             await toggle();await toggle();await toggle(true);await toggle(true);
             const sameGoals = async(label,gesture)=>{const before=await ev(`[${expanded(1)},${expanded(2)}]`);await gesture();await ev(require('./helpers/wait').framesJs(4));assert.deepEqual(await ev(`[${expanded(1)},${expanded(2)}]`),before,at+label);};
