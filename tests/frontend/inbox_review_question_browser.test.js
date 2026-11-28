@@ -30,29 +30,29 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     return json({ project: 'qn', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false }); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === 4`, at + 'four review rows', 15000);
-            const rowText = n => ev(`(() => { const r = [...document.querySelectorAll('${T} tbody tr')].find(x => x.textContent.includes(${JSON.stringify(n)})); const sub = r.querySelector('.dt-subtitle'), meta = r.querySelector('.inbox-review-metadata'); return { all: r.textContent.replace(/\\s+/g, ' '), sub: sub ? sub.textContent : '', meta: meta ? meta.textContent : '', ask: (r.querySelector('.inbox-review-question') || {}).textContent || '', shown: [r.querySelector('.inbox-review-from'), sub].filter(x => x && getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().width > 1 && x.getBoundingClientRect().height > 1).map(x => x.textContent).join(' | ') }; })()`);
+            await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file').length === 4`, at + 'four review rows', 15000); // Needs you is the ledger (#22094): a file row's question is the quoted line under its name, its uploader the avatar at its side
+            const rowText = n => ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row.nl-file')].find(x => x.textContent.includes(${JSON.stringify(n)})); const sub = r.querySelector('.nl-file-open .nl-meta, .nl-file-question'), from = r.querySelector('.nl-side .agent-name'), seen = x => x && getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().width > 1 && x.getBoundingClientRect().height > 1; return { all: r.textContent.replace(/\\s+/g, ' '), sub: sub ? sub.textContent.replace(/^"|"$/g, '') : '', ask: sub ? sub.textContent : '', kind: (r.querySelector('.nl-icon') || {}).getAttribute?.('aria-label') || '', from: seen(from) ? from.getAttribute('title') || from.textContent : '', shown: [sub].filter(seen).map(x => x.textContent).join(' | ') }; })()`);
             const a = await rowText('plan-a.md'), b = await rowText('plan-b.md'), c = await rowText('plan-c.md');
             if (mobile) {
-                check(/Writer/.test(a.shown) && /Which port should the test server use\?/.test(a.shown) && !/For review/.test(a.shown), at + 'a phone row has the uploader on its top line and the question under it, not "For review": ' + JSON.stringify(a.shown));
-                check(!/For review/.test(c.shown) && !c.ask, at + 'a file with no question has no "For review" line on a phone either (the icon names the kind, #13795): ' + JSON.stringify(c.shown));
+                check(a.from === 'Writer' && /Which port should the test server use\?/.test(a.shown) && !/For review/.test(a.shown), at + 'a phone row has the uploader beside it and the question under the name, not "For review": ' + JSON.stringify(a));
+                check(!/For review/.test(c.shown) && !c.ask && c.kind === 'File for review', at + 'a file with no question has no "For review" line on a phone either (the icon names the kind, #13795): ' + JSON.stringify(c));
             } else {
-                check(a.sub === 'Which port should the test server use?', at + 'the two lines under the name are the question (the uploader is on the top line, #11719): ' + JSON.stringify(a.sub));
-                check(c.sub === 'For review', at + 'a file with no question says For review under the name: ' + JSON.stringify(c.sub));
+                check(a.sub === 'Which port should the test server use?' && a.from === 'Writer', at + 'the line under the name is the question, and the uploader stays beside it (Security\'s condition, #11719): ' + JSON.stringify(a));
+                check(!c.ask && c.kind === 'File for review', at + 'a file with no question has no question line; the icon says it is a file for review (the ledger, #22094, as a phone, #13795): ' + JSON.stringify(c));
             }
             check(/<U\+202E>/.test(b.all) && !b.all.includes('\u202e'), at + 'a hidden character in a question is written out, never drawn raw: ' + JSON.stringify(b.all.slice(0, 160)));
 
             if (!mobile) { // a coral://artifacts link in a question is a link that opens that file (#15338, walk 23)
-                const link = await ev(`(() => { const r = [...document.querySelectorAll('${T} tbody tr')].find(x => x.textContent.includes('plan-d.md')), l = r.querySelector('.dt-subtitle .inbox-question-link'); return l ? { text: l.textContent, tag: l.tagName, title: l.title, sub: r.querySelector('.dt-subtitle').textContent } : null; })()`);
-                check(!!link && link.tag === 'BUTTON' && link.title === 'coral://artifacts/' + '0'.repeat(63) + '9' && /^Read file 0{8} first$/.test(link.sub), at + 'the question\'s coral://artifacts reference is a link: ' + JSON.stringify(link));
-                await ev(`[...document.querySelectorAll('${T} tbody tr')].find(x => x.textContent.includes('plan-d.md')).querySelector('.inbox-question-link').click(); true`);
+                const link = await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row.nl-file')].find(x => x.textContent.includes('plan-d.md')), l = r.querySelector('.nl-file-question .inbox-question-link'); return l ? { text: l.textContent, tag: l.tagName, title: l.title, inButton: !!l.closest('.nl-file-open'), sub: r.querySelector('.nl-file-question').textContent.replace(/^"|"$/g, '') } : null; })()`);
+                check(!!link && link.tag === 'BUTTON' && !link.inButton && link.title === 'coral://artifacts/' + '0'.repeat(63) + '9' && /^Read file 0{8} first$/.test(link.sub), at + 'the question\'s coral://artifacts reference is a link: ' + JSON.stringify(link));
+                await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].find(x => x.textContent.includes('plan-d.md')).querySelector('.inbox-question-link').click(); true`);
                 await waitFor(`!!document.querySelector('.artifact-viewer-close')`, at + 'the link opens the file in the viewer', 8000);
                 await waitFor(`!!document.querySelector('.ac-card[data-id="9"]')`, at + 'linked file comment loaded', 8000);
                 check(await ev(`!!document.querySelector('.ac-card[data-id="9"] .ac-ask-open')`), at + 'the question file link keeps its team so Send to agent is offered');
                 await ev(`document.querySelector('.artifact-viewer-close')?.click(); true`);
             }
             // the viewer says it too
-            await ev(`[...document.querySelectorAll('${T} tbody tr')].find(x => x.textContent.includes('plan-a.md')).querySelector('.inbox-review-name').click(); true`);
+            await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].find(x => x.textContent.includes('plan-a.md')).querySelector('.nl-file-open').click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer-from') && !document.querySelector('.artifact-viewer-from').hidden`, at + 'the viewer opens with its from line', 8000);
             const from = await ev(`document.querySelector('.artifact-viewer-from').textContent`);
             check(/Which port should the test server use\?/.test(from) && /from Writer/.test(from), at + 'the viewer\'s line under the title has the question and the uploader: ' + JSON.stringify(from));

@@ -2,6 +2,7 @@
 // "alpha · Box Two"), in the Team column and in the Team filter's choices and chips; Tasks has the Team filter. The goals, the tasks and the waiting agents are stood in (this computer's and the remote's
 // at /api/remote/box-2/...). 1280 and 390. Drives Chrome over CDP against the isolated dev server.
 const { connect } = require('./agent_view_harness');
+const { showTasksTab } = require('./helpers/tasks_tab'); // the Inbox Tasks tab is out for now (#22109); the test build shows it for this suite
 const BASE = require('./test_base').BASE;
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,7 +30,7 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
         return [...document.querySelectorAll('#group-table-view tbody tr')].filter(r => r.querySelector('.dt-primary, td')).map(r => (r.children[th] || {}).textContent.replace(/\\s+/g, ' ').trim()); })()`);
     const teamChoices = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar select[id$="-team"] option')].map(o => [o.value, o.textContent.trim()])`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await showTasksTab(Page);
         for (const [label, w, h, mobile] of [['1280', 1280, 900, false], ['390', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
@@ -89,8 +90,8 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
                 window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, waiting_for_input: true, waiting_kind: 'permission', waiting_since: ago(5) }));
                 (await import(S + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
             await open('needs');
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length >= 2`, `${label}: two waiting agents`, 10000);
-            const nteams = mobile ? await ev(`[...document.querySelectorAll('#group-table-view tr.dt-mailed')].map(tr => (tr.querySelector('.dt-mail-team') || {}).textContent || '').map(t => t.replace(/^ - /, ''))`) : await column('Team'); // a phone's Needs you row names the team after the agent (UI/UX #9654): the computer joins it where a hub has several
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 2`, `${label}: two waiting agents`, 10000);
+            const nteams = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => (r.querySelector('.team-label') || {}).textContent || '').map(t => t.trim())`); // Needs you is the ledger (#22094): each row names the team after the agent, at 1280 and 390, and the computer joins it where a hub has several
             // Saved: a bookmark of each computer's alpha
             await open('saved');
             await waitFor(`document.querySelectorAll('#group-table-view .dt-primary, #group-table-view .dt-person').length >= 2 || /Local note/.test(document.getElementById('group-table-view').textContent) && /Remote note/.test(document.getElementById('group-table-view').textContent)`, `${label}: two saved messages`, 10000); await settle(400);
@@ -128,7 +129,7 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
             check(`${label}: the Computer filter stays in the Artifacts Filters panel while the Computer column is hidden (UI/UX's condition on #8839; 'Server' became 'Computer' in #11217)`, alabels.includes('Computer'), JSON.stringify(alabels));
             const achoices = await teamChoices();
             check(`${label}: Artifacts' Team filter lists the two teams by their computer, each with its count`, achoices.filter(([v]) => v).length === 2 && achoices.some(([v, t]) => v === '@box-2/alpha' && /alpha · Box Two \(1\)/.test(t)) && achoices.some(([v, t]) => v === 'alpha' && /alpha · This computer \(1\)/.test(t)), JSON.stringify(achoices));
-            check(`${label}: Needs you's ${mobile ? 'rows name the team after the agent' : 'Team column'}: the two alpha teams are told apart`, nteams && nteams.length === 2 && nteams[0] !== nteams[1] && nteams.some(t => /alpha.*This computer/.test(t)) && nteams.some(t => /alpha.*Box Two/.test(t)), JSON.stringify(nteams));
+            check(`${label}: Needs you's rows name the team after the agent: the two alpha teams are told apart`, nteams && nteams.length === 2 && nteams[0] !== nteams[1] && nteams.some(t => /alpha.*This computer/.test(t)) && nteams.some(t => /alpha.*Box Two/.test(t)), JSON.stringify(nteams));
         }
     } finally { await client.close(); }
     if (results.some(r => !r)) { console.error(`${results.filter(r => !r).length} of ${results.length} failed`); process.exit(1); }
