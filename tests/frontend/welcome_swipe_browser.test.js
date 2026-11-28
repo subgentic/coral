@@ -1,4 +1,4 @@
-// #18764: the Getting started items are ordinary Needs rows; one Dismiss removes one and tells no agent (review swipes: needs_phone_rows).
+// #18764: the Getting started items are ordinary Needs rows; one Dismiss removes one and tells no agent (the ledger, #22094, has no swipe: needs_phone_rows).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -16,13 +16,14 @@ const { installGuard, reached } = require('./helpers/silent_dismiss');
         };T.state.settings={...T.state.settings,inbox_welcome:'on',inbox_welcome_done:''};T.state.liveSessions=[];T.state.servers=[];true`);
         await installGuard(ev);
         await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>{m.updateInboxTab();return m.selectInboxTab('needs');}).then(()=>true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length===5`,'five Getting started rows',8000);
+        // #22094: the items are Needs ledger rows (article.nl-row keyed welcome:<id>); the ledger retired the row swipe by design (needs_phone_rows), so a dismissible row is one whose More menu has Dismiss.
+        const W = '#group-table-view .nl-row[data-needs-key*="welcome:"]';
+        await waitFor(`document.querySelectorAll('${W}').length===5`,'five Getting started rows',8000);
         assert.equal(await ev(`!document.querySelector('.inbox-getting-started') && !document.querySelector('button[aria-label="Dismiss Getting started"]')`),true,'no separate block and no Dismiss all');
-        assert.equal(await ev(`document.querySelectorAll('#group-table-view tbody tr[data-welcome-id]').length`),4,'each row with a Dismiss declares its id, so a swipe dismisses it like its Dismiss (the welcome row has none)');
+        assert.equal(await ev(`[...document.querySelectorAll('${W}')].filter(r=>[...r.querySelectorAll('.nl-menu .menu-item')].some(b=>b.textContent.trim()==='Dismiss')).length`),4,'each row but the welcome has its own Dismiss');
         // Dismiss on one row: that item is remembered done, the other four stay, and the count follows. Nothing is sent to an agent.
-        await ev(`document.querySelector('#group-table-view tbody tr[data-welcome-id="asks"] .inbox-row-more-toggle, #group-table-view tbody tr[data-welcome-id="asks"] button[aria-label^="More"]')?.click();true`);
-        await ev(`(document.querySelector('#group-table-view tbody tr[data-welcome-id="asks"] [aria-label^="Dismiss"]') || [...document.querySelectorAll('.menu-item')].find(b=>b.textContent==='Dismiss')).click();true`);
-        await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length===4`,'one row dismissed',8000);
+        await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row[data-needs-key$="welcome:asks"]'); r.querySelector('.nl-more-toggle').click(); [...r.querySelectorAll('.nl-menu .menu-item')].find(b=>b.textContent.trim()==='Dismiss').click(); return true; })()`);
+        await waitFor(`document.querySelectorAll('${W}').length===4`,'one row dismissed',8000);
         assert.equal(await ev(`window.__puts.some(x=>/asks/.test(x.inbox_welcome_done||''))`),true,'the dismissal is remembered in the settings');
         assert.deepEqual(await reached(ev),[],'dismissal sends nothing to an agent');
         assert.equal(await ev(`window.__puts.some(x=>/asks/.test(x.inbox_welcome_dismissed||''))`),true,'the dismissal is also on the dismissed list (#17410): Settings > Inbox lists it, and the Activity row names it');

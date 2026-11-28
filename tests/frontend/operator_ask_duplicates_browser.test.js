@@ -31,7 +31,7 @@ const BASE = require('./test_base').BASE;
                 };
                 window.switchNavTab('hub-inbox'); await window.__m.refreshOperatorAsks(true);return true;
             })()`);
-            await waitFor(`document.querySelector('#group-table-view tbody tr')`, 'question rows', 8000);
+            await waitFor(`document.querySelector('#group-table-view .nl-row')`, 'question rows', 8000); // the Needs ledger (#22094)
             if (process.env.CORAL_DUPLICATE_SHOTS) {
                 const shot = await Page.captureScreenshot({ format: 'png' });
                 fs.mkdirSync(process.env.CORAL_DUPLICATE_SHOTS, { recursive: true });
