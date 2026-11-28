@@ -63,8 +63,9 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tr:not(.dt-group))').length === 1`, 'one review before Save', 10000);
             await ev(`Promise.all([import(${S}+'artifact_review.js'),import(${S}+'inbox_reviews.js')]).then(([a,m])=>{const r=m.reviewItems().find(x=>x.name==='plan-1.md');return a.saveRow(r.team,r);}).then(()=>true)`);
             await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tr:not(.dt-group))').length === 0`, 'no rows after Save', 10000);
-            const all = await ev(`document.querySelector('.nl-summary>strong').textContent`);
-            assert.equal(all,'0 items','Save leaves a plain zero listed items, with no unexplained denominator');
+            const empty = await ev(`({line:document.querySelector('#group-table-view .empty-state-line')?.textContent,badge:document.getElementById('nav-tab-hub-inbox-badge').textContent})`);
+            assert.equal(empty.line, 'You’re all caught up', 'Save leaves the approved empty Inbox instead of an unexplained denominator');
+            assert.equal(empty.badge, '', 'Save clears the unread count with the last listed review');
         } finally { await ev(`fetch('/api/board/${team}',{method:'DELETE'})`).catch(()=>{}); }
         assert.deepEqual(failures, []);
         console.log('inbox_chip_rows_browser: ok');
