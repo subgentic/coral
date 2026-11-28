@@ -115,6 +115,7 @@ module.exports.run = GROUP => (async () => {
         const openLive = async (w, folder, stubs) => {
             await seed(); await size(w, w < 600);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await ev(SPECS); // the page is new: the auditor goes in again
+            if (folder === 'needs') await ev(`localStorage.setItem('coral.needs.group','none'); true`);
             if (stubs) await ev(`(() => { ${stubs} return true; })()`);
             await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('${folder}')).then(() => true)`);
