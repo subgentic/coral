@@ -35,6 +35,10 @@ const AGENT_WORDS = {
             await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM); await settle(400);
             for (const [kind, prefix, words] of [['team', 'More actions for ' + TEAM, TEAM_WORDS], ['agent', 'More actions for Orchestrator', AGENT_WORDS]]) {
                 await ev(`window.closeSidebarKebabs && window.closeSidebarKebabs(); true`);
+                if(kind==='agent') {
+                    const box=await ev(`(()=>{const row=[...document.querySelectorAll('#live-sessions-list li.session-group-item')].find(r=>r.textContent.includes('Orchestrator'));if(!row)return null;row.scrollIntoView({block:'center'});const b=row.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`);
+                    if(box)await client.Input.dispatchMouseEvent({type:'mouseMoved',...box});
+                }
                 const sel = await ev(`(() => { const A = window.__na; const t = [...document.querySelectorAll('[aria-haspopup="menu"][aria-controls]')].filter(A.vis).find(x => A.name(x).startsWith(${JSON.stringify(prefix)})); if (!t) return null; t.id = 'mh-toggle-' + ${JSON.stringify(kind)}; return '#' + t.id; })()`);
                 if (!sel) { problems.push(`${mobile ? 'touch' : 'mouse'} ${width}px: no "${prefix}" button; toggles: ` + await ev(`[...document.querySelectorAll('[aria-haspopup="menu"][aria-controls]')].map(x => window.__na.name(x).slice(0, 30) + (window.__na.vis(x) ? '' : ' (hidden)')).join(' | ')`)); continue; }
                 await ev(`document.querySelector(${JSON.stringify(sel)}).click(); true`);

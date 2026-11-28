@@ -1,3 +1,4 @@
+const { expandGoals } = require('./helpers/needs_ledger');
 // #19904 (the approved two-tab mock): Needs you has two tabs. Waiting on you (default) holds what waits on the Operator; Waiting on an agent holds the files the Operator sent back, each with its agent's state (Awake, Asleep, Archived), Wake for an asleep one and Start agent for an archived one, and the quiet actions in place of Approve / Request changes. Only the first tab is counted in the badge. 1280 and 390, light and dark.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -8,7 +9,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'sent-back-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
+    const row = name => `[...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const marker = name => ev(`!![...(${row(name)}).querySelectorAll('.inbox-new-comments')].find(t => /[1-9][0-9]* new comments?/.test(t.textContent))`);
     try {
@@ -58,14 +59,15 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
 
                 await waitFor(`!!(${row('Quiet file.txt')})`, 'the quiet file is on Waiting on you', 15000);
+                await expandGoals(ev, waitFor);
                 const tabs = () => ev(`[...document.querySelectorAll('.inbox-needs-tab')].map(b => ({ key: b.dataset.needsTab, text: b.firstChild.textContent, n: b.querySelector('.inbox-needs-tab-count').textContent, on: b.getAttribute('aria-selected') === 'true', dot: !!b.querySelector('.inbox-needs-tab-dot') }))`);
                 const t0 = await tabs();
                 assert.deepEqual(t0.map(t => [t.key, t.text, t.n, t.on]), [['you', 'Waiting on you', '1', true], ['agent', 'Waiting on an agent', '3', false]], 'two tabs, the first on, each with its count: ' + JSON.stringify(t0));
                 assert.equal(t0[1].dot, true, 'the amber dot says an asleep or archived agent is among them');
                 assert.equal(await ev(`!${row('Awake file.txt')} && !document.querySelector('.inbox-needs-results .dt-group')`), true, 'no sent-back file and no divider on Waiting on you');
                 assert.equal(await badge(), '1', 'the badge counts only Waiting on you');
-                if (width === 1280) { const ord = await ev(`(() => { const tr = ${row('Quiet file.txt')}, bar = tr && tr.querySelector('.inbox-review-actions'), dots = bar && bar.querySelector('[data-slot="dots"]'), star = bar && bar.querySelector('.inbox-review-star'); return { dots: !!dots, star: !!star, starThenMore: !!dots && !!star && !!(star.compareDocumentPosition(dots) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`); // #20239: Save, Star, then More
-                    assert.ok(ord.dots && ord.star && ord.starThenMore, 'the row buttons end Star, then More: ' + JSON.stringify(ord)); }
+                { const controls = await ev(`(()=>{const r=${row('Quiet file.txt')};return {file:!!r.querySelector('.nl-file-open'),save:!!r.querySelector('.nl-save-later'),inline:!!r.querySelector('.inbox-main-action:not([hidden])'),fresh:!!r.querySelector('.nl-new')};})()`);
+                  assert.ok(controls.file&&controls.save&&controls.fresh&&!controls.inline, 'Waiting on you uses the v19 file entry, Save for later and New; decisions are in the viewer: '+JSON.stringify(controls)); }
                 const shot = async (name) => { if (!process.env.CORAL_SCREENSHOT_DIR) return; for (const theme of ['light', 'dark']) { await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); await new Promise(r => setTimeout(r, 250)); require('fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('fs').writeFileSync(require('path').join(process.env.CORAL_SCREENSHOT_DIR, `two-tabs-${name}-${width}-${theme}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }; // sleep-ok: the menu opening, the repaint after a theme change, before a picture
                 const clashes = () => ev(`(() => { const bad = []; for (const it of document.querySelectorAll('#group-table-view tr.inbox-kind-row .inbox-review-item')) { const kids = [...it.children].filter(c => getComputedStyle(c).position !== 'absolute' && c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().height > 0); for (let a = 0; a < kids.length; a++) for (let b = a + 1; b < kids.length; b++) { const x = kids[a].getBoundingClientRect(), y = kids[b].getBoundingClientRect(), w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 2 && h > 2) bad.push(kids[a].className + ' x ' + kids[b].className); } } return bad; })()`);
                 await shot('you');
@@ -88,7 +90,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     assert.equal(tint.start.color, neutral, 'Start agent rests neutral under the approved one-focus design');
                     assert.equal(tint.wake.bg, tint.start.bg, 'Wake and Start share the neutral resting surface');
                     assert.equal(tint.wake.border, tint.start.border, 'Wake and Start share the neutral resting border'); }
-                { const one = await ev(`(() => { const out = {}; for (const [n, label] of [['Asleep file.txt', 'Wake'], ['Archived file.txt', 'Start agent']]) { const tr = ${row('Asleep file.txt')} && [...document.querySelectorAll('#group-table-view tbody tr')].find(r => r.textContent.includes(n)); const bs = [...tr.querySelectorAll('.inbox-review-actions button')], b = bs.find(x => x.textContent === label), cs = getComputedStyle(b), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3, card = (tr.querySelector('.inbox-review-actions').closest('td, tr')).getBoundingClientRect(); out[label] = { lines: (() => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; })(), nowrap: cs.whiteSpace, right: Math.round(b.getBoundingClientRect().right), edge: Math.round(card.right) }; } return out; })()`); // mock v3 390: the button reads on one line, the row does not overflow (#20122)
+                { const one = await ev(`(() => { const out = {}; for (const [n, label] of [['Asleep file.txt', 'Wake'], ['Archived file.txt', 'Start agent']]) { const tr = ${row('Asleep file.txt')} && [...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')].find(r => r.textContent.includes(n)); const bs = [...tr.querySelectorAll('.inbox-review-actions button')], b = bs.find(x => x.textContent === label), cs = getComputedStyle(b), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3, card = (tr.querySelector('.inbox-review-actions').closest('td, tr')).getBoundingClientRect(); out[label] = { lines: (() => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; })(), nowrap: cs.whiteSpace, right: Math.round(b.getBoundingClientRect().right), edge: Math.round(card.right) }; } return out; })()`); // mock v3 390: the button reads on one line, the row does not overflow (#20122)
                     for (const k of Object.keys(one)) assert.ok(one[k].nowrap === 'nowrap' && one[k].lines === 1 && one[k].right <= one[k].edge + 1, k + ' is one line inside the row at ' + width + ': ' + JSON.stringify(one[k])); }
                 assert.ok(a3.buttons.includes('Start agent') && !a3.buttons.includes('Wake'), 'an archived agent has Start agent: ' + JSON.stringify(a3));
                 for (const x of [a1, a2, a3]) assert.ok(x.buttons.includes('Open file') && !x.buttons.includes('Approve') && !x.buttons.includes('Request changes'), 'quiet actions, no Approve or Request changes: ' + JSON.stringify(x));
@@ -231,7 +233,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                 await shot('agent-five');
                 if (width === 390) assert.match(await ev(`document.querySelector('.inbox-agent-status').innerText.trim()`), /^5 waiting · 3 inactive$/, 'a phone shows the mock’s one short count line, with no stray separators');
                 if (width === 1280) {
-                    const tops = () => ev(`[...document.querySelectorAll('#group-table-view tbody tr:not(.dt-group)')].map(r => Math.round(r.getBoundingClientRect().top))`);
+                    const tops = () => ev(`[...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr):not(.dt-group)')].map(r => Math.round(r.getBoundingClientRect().top))`);
                     const before = await tops();
                     await ev(`(${row('Awake file.txt')}).querySelector('.dt-check input').click(); true`);
                     await waitFor(`!!document.querySelector('.team-tb-selection')`, 'the bulk bar shows for a ticked row', 8000);
@@ -266,7 +268,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     await ev(`(async () => { window.__waiting = [...window.__waiting, { kind: 'comment_sent', id: 'cmt-99', board: '${team}', agent: { name: 'Writer A', role: 'Writer', session_id: 'sess-awake' }, since: new Date(Date.now() - 60000).toISOString(), title: 'A file', operator_words: 'Trim it', goal: null, task: null, artifact: { hex: (2).toString(16).padStart(64, '0'), name: 'Awake file.txt', version: 1 }, thread_id: null }]; const W = await import((window.__coralStatic || '/static/') + 'inbox_waiting_agent.js'); W.forget(); await W.load({ force: true }); return true; })()`);
                     await ev(`document.querySelector('[data-needs-tab="you"]').click(); true`); await ev(`document.querySelector('[data-needs-tab="agent"]').click(); true`);
                     await new Promise(r => setTimeout(r, 500)); // sleep-ok: let the list redraw
-                    assert.equal(await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].filter(r => r.textContent.includes('Awake file.txt')).length`), 1, 'the sent-back file is one row');
+                    assert.equal(await ev(`[...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')].filter(r => r.textContent.includes('Awake file.txt')).length`), 1, 'the sent-back file is one row');
                     assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .inbox-sent-back')].filter(c => /^Comment sent$/.test(c.textContent) && c.closest('tr').textContent.includes('Awake file.txt')).length`), 0, 'it does not flip to Comment sent');
                     await ev(`(async () => { window.__waiting = window.__waiting.filter(i => i.id !== 'cmt-99'); const W = await import((window.__coralStatic || '/static/') + 'inbox_waiting_agent.js'); W.forget(); await W.load({ force: true }); return true; })()`);
                 }

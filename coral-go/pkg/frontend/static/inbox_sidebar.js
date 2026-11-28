@@ -487,7 +487,7 @@ function inboxNeedsToolbar() {
     const gettingStarted = needsTab === 'you' && !activeNeedsTeam ? welcomeRows().length + (joinCardsAllowed(true) ? HJ.joinCount(needsFilters.q) : 0) : 0; // the rows Getting started draws on Waiting on you are in All, as in the tab and the line (walk #20067 row 4)
     const shownKinds = needsKinds.filter(k => rows.some(s => NF.kindOf(s) === k));
     const counts = shownKinds.map(k => rows.filter(s => NF.kindOf(s) === k).length);
-    const moreReviews = moreReviewsToCome(); // the active window, not an unfinished page from another filter (#16619)
+    const moreReviews = moreReviewsToCome(); // keep the active-window paging guard from integ
     const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
     const node = needsBar.draw({
         filters: needsFilters,

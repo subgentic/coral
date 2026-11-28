@@ -23,9 +23,9 @@ const { coralReady } = require('./helpers/wait');
                 if (/^\\/api\\/board\\/team\\/messages/.test(url) && o && o.method === 'POST') { const b = JSON.parse(o.body); window.__asks = window.__asks.filter(a => a.id !== b.reply_to); return json({ id: 900 }); }
                 return orig(u, o); }; return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 2`, 'both questions are listed', 10000);
+        await waitFor(`document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length === 2`, 'both questions are listed', 10000);
         // the pointer rests on the other question's row
-        const p = await ev(`(() => { const r = document.querySelectorAll('#group-table-view tbody tr')[1].getBoundingClientRect(); return { x: Math.round(r.left + 120), y: Math.round(r.top + r.height / 2) }; })()`);
+        const p = await ev(`(() => { const r = document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')[1].getBoundingClientRect(); return { x: Math.round(r.left + 120), y: Math.round(r.top + r.height / 2) }; })()`);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y });
         await new Promise(r => setTimeout(r, 300)); // sleep-ok: the pointer events reach the page
         await ev(`document.querySelector('button[aria-label="Answer the question of Dev"]').click(); true`);
@@ -33,7 +33,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog[open]'); const t = d.querySelector('.inbox-ask-box'); t.value = 'Yes, go ahead.'; t.dispatchEvent(new Event('input', { bubbles: true })); d.querySelector('.inbox-ask-send').click(); return true; })()`);
         await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, 'the dialog closes', 6000);
         await new Promise(r => setTimeout(r, 700)); // sleep-ok: well under the 25 s the walk saw, and past the redraw
-        const st = await ev(`({ rows: document.querySelectorAll('#group-table-view tbody tr').length, dev: !!document.querySelector('button[aria-label="Answer the question of Dev"]'), note: (document.querySelector('#group-table-view .group-table-held') || {}).textContent || '' })`);
+        const st = await ev(`({ rows: document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length, dev: !!document.querySelector('button[aria-label="Answer the question of Dev"]'), note: (document.querySelector('#group-table-view .group-table-held') || {}).textContent || '' })`);
         check('the answered question has left the list at once', st.rows === 1 && !st.dev, JSON.stringify(st));
         check('no "new waiting" line for nothing new', st.note === '', JSON.stringify(st));
     } finally { await client.close(); }

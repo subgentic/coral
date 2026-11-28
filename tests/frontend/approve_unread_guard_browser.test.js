@@ -1,5 +1,6 @@
-// Approving a file nobody opened asks first (#11999, the operator: a stray click on the hover-only button approved a report unread): an unread row's Approve opens 'Approve without opening?' with Approve and 'Open it first'
-// (which opens the viewer, as does Escape); a read row approves as before. The question panel ('<agent> asks you') is centred and in the page font. Rows plan-1 and plan-3 unread, plan-2 read. 1440 with a mouse and 390.
+// #22192 / #11999: team-scoped Needs bulk Approve guards unopened files before any decision write.
+// Keep cancels; global file entry opens the viewer; one already-read file approves without the unopened guard. 1440 and 390.
+const { expandGoals } = require('./helpers/needs_ledger');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -23,29 +24,42 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`(() => { const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 const hex = n => n.toString(16).padStart(64, '0');
                 const item = (i, tags) => ({ id: hex(i), name: 'plan-' + i + '.md', media_type: 'text/markdown', size: 30, created_at: new Date(Date.now() - (9 - i) * 60000).toISOString(), source: 'upload', available: true, tags, produced_by: 'Plan Writer', review_question: 'Ship plan ' + i + '?' });
-                const items = [item(1, ['for review']), item(2, ['for review', 'read']), item(3, ['for review'])];
+                const items = [item(1, ['for review']), item(2, ['for review', 'read']), item(3, ['for review'])]; window.__guardDecisions=[];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
+                    if(u.pathname.endsWith('/review-drafts')) return json({drafts_supported:false,drafts:[],count:0,revision:0,can_write:false,can_send:false});
+                    if(u.pathname.startsWith('/api/artifacts/')) return Promise.resolve(new Response('Plan contents', {headers:{'Content-Type':'text/plain'}}));
+                    if(u.pathname.startsWith('/api/board/${team}/artifacts/')&&u.pathname.endsWith('/review')&&opts.method==='POST'){window.__guardDecisions.push(JSON.parse(opts.body));return json({state:'approved',changed:true,tags:['approved'],delivered:true,to:'Plan Writer'});}
+                    if(u.pathname.startsWith('/api/board/${team}/artifacts/')&&u.pathname.endsWith('/tags')&&opts.method==='PUT'){const a=items.find(a=>a.id===u.pathname.split('/').at(-2));a.tags=JSON.parse(opts.body).tags;return json({tags:a.tags});}
                     const page = window.__reviewFixturePage(url, location.origin, { '${team}': items }); if (page) return json(page);
                     return original(url, opts); };
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === 3`, at + 'three review rows', 15000);
-            await ev(framesJs(4));
-            await ev(`(() => { const st = document.createElement('style'); st.textContent = '*, *::before, *::after { transition: none !important; }'; document.head.append(st); return true; })()`);
-            const modal = () => ev(`(() => { const m = document.getElementById('confirm-modal'); return m && getComputedStyle(m).display !== 'none' ? { title: document.getElementById('confirm-modal-title').textContent, yes: document.getElementById('confirm-modal-yes').textContent, no: document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)').textContent } : null; })()`);
-            const press = n => ev(`(() => { const b = document.querySelector('${T} button[aria-label="Approve: plan-${n}.md"]'); if (b.closest('.inbox-actions-hover')) b.closest('tr').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); b.click(); return true; })()`);
-            await press(1); await ev(framesJs(3));
-            const ask = await modal();
-            check(ask && ask.title === 'Approve without opening?' && ask.yes === 'Approve' && ask.no === 'Open it first', at + 'Approve on an unread file asks: ' + JSON.stringify(ask));
-            check(await ev(`!!document.querySelector('${T} button[aria-label="Approve: plan-1.md"]')`), at + 'and the row is still there while it asks');
-            await shot('approve-unread-asks-' + w);
-            await ev(`document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)').click(); true`); await ev(framesJs(3));
-            check(!(await modal()), at + 'Open it first closes the question');
-            await waitFor(`/plan-1\\.md/.test(document.getElementById('artifact-viewer-title')?.textContent || '') && document.getElementById('artifact-viewer-title').getClientRects().length > 0`, at + 'Open it first opens the file in the viewer', 10000).catch(() => check(false, at + 'Open it first opens the file in the viewer (it did not appear)'));
-            await ev(`history.back(); true`); await ev(framesJs(4));
-            await press(2); await ev(framesJs(3));
-            check(!(await modal()), at + 'Approve on a read file does not ask');
+            await expandGoals(ev, waitFor);
+            await waitFor(`document.querySelectorAll('${T} .nl-file').length===3`, at+'three global review files');
+            const openTeam = async()=>{await ev(`window.openTeamPage('${team}',{tab:'needs'});true`);await waitFor(`document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row').length===3`,at+'team-scoped Needs files');};
+            const press = async n=>{
+                await ev(`(()=>{const r=[...document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row')].find(r=>r.textContent.includes('plan-${n}.md'));r.querySelector('input[type=checkbox]').click();return true})()`);
+                await ev(`(()=>{const b=[...document.querySelectorAll('#team-panel-needs .dt-bar-action')].find(b=>(b.getAttribute('aria-label')||b.textContent)==='Approve');b.click();return true})()`);
+            };
+            await openTeam(); await press(1);
+            await waitFor(`!!document.querySelector('#team-panel-needs .dt-bar-confirm')`,at+'unopened-file guard');
+            check(await ev(`document.querySelector('#team-panel-needs .dt-bar-confirm').textContent`)==='Approve this file? It is not opened yet.',at+'bulk Approve warns before approving an unopened file');
+            check(await ev(`window.__guardDecisions.length`)===0,at+'the guard sends no decision');
+            check(await ev(`document.activeElement===document.querySelector('#team-panel-needs .dt-bar-keep')`),at+'the safe Keep action has focus');
+            await shot('approve-unread-asks-'+w);
+            await ev(`document.querySelector('#team-panel-needs .dt-bar-keep').click();true`);
+            check(await ev(`!document.querySelector('#team-panel-needs .dt-bar-confirm')&&window.__guardDecisions.length===0`),at+'Keep cancels without approving');
+            await ev(`window.switchNavTab('hub-inbox');import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+            await expandGoals(ev,waitFor);
+            await ev(`[...document.querySelectorAll('${T} .nl-file')].find(r=>r.textContent.includes('plan-1.md')).querySelector('.nl-file-open').click();true`);
+            await waitFor(`/plan-1\\.md/.test(document.getElementById('artifact-viewer-title')?.textContent||'')&&document.getElementById('artifact-viewer-title').getClientRects().length>0`,at+'the global file entry opens the viewer');
+            check(await ev(`window.__guardDecisions.length`)===0,at+'opening the file sends no approval');
+            await ev(`history.back();true`); await ev(framesJs(4));
+            await openTeam(); await press(2); await ev(framesJs(3));
+            check(await ev(`!document.querySelector('#team-panel-needs .dt-bar-confirm')`),at+'one already-read file approves without the unopened guard');
+            await waitFor(`window.__guardDecisions.length===1`,at+'read file sends exactly one approval');
+            check(await ev(`window.__guardDecisions[0].decision`)==='approve',at+'the decision payload approves');
             if (!mobile) {
                 const panel = await ev(`import(${S} + 'operator_asks.js').then(async m => { await m.openAskDialog({ asker: 'Orchestrator', board: 'x', board_label: 'sprout', kind: 'wait', text: 'Do you accept it so I can close goal #1? I recommend yes.' }); const d = document.querySelector('dialog.inbox-ask-dialog'), r = d.getBoundingClientRect(), pre = d.querySelector('.inbox-ask-text:not([hidden])') || d.querySelector('#inbox-ask-title'); /* a short question is the dialog's title and has no body (#12143): the words are whichever of the two holds them */ const out = { left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), mono: /mono|courier/i.test(getComputedStyle(pre).fontFamily), font: getComputedStyle(pre).fontFamily }; d.close(); d.remove(); return out; })`);
                 check(Math.abs(panel.left - panel.right) <= 2 && Math.abs(panel.top - panel.bottom) <= 2 && panel.left > 20, at + 'the question panel is centred: ' + JSON.stringify(panel));

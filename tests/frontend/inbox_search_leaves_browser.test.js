@@ -1,3 +1,4 @@
+const { expandGoals } = require('./helpers/needs_ledger');
 // The sidebar's Search belongs to the list on screen (#17020, walk 46): words typed on Needs you narrow Needs you and are gone when the person goes to another folder, so they do not come back later and
 // hide a real item ("Nothing that needs you matches" with a review waiting). A real isolated board; only artifact storage and the question list are mocked. 1280 px.
 const assert = require('node:assert/strict');
@@ -10,7 +11,7 @@ const TEAM = 'search-leaves-' + Date.now().toString(36);
 (async () => {
     const guard = await guardSettings();
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const rows = `[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => /review-me/.test(r.textContent)).length`; // the Needs you ledger (v19): a file with no goal sits in a group that starts folded, so its row is counted whether or not the group is open
+    const rows = `[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => r.getClientRects().length && /review-me/.test(r.textContent)).length`; // expand real goal groups before checking visibility
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
@@ -25,6 +26,7 @@ const TEAM = 'search-leaves-' + Date.now().toString(36);
                 return original(url, opts); }; return true; })()`);
         await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
+        await expandGoals(ev, waitFor);
         await waitFor(`${rows} === 1`, 'the review item in Needs you', 20000);
         await ev(`(() => { const i = document.getElementById('inbox-search'); i.value = 'zzz-nothing'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await waitFor(`${rows} === 0`, 'the search hides it', 8000);

@@ -1,6 +1,5 @@
-// #14483 (UI Reviewer's SHOULD on U1): a tap on a Needs you task heading (the button that opens and shuts the items, and its Story control) takes the FIRST time, with no retry, even when the table is replaced between the press and the lift (a poll, a read landing): the control is a new element when the finger lifts and the browser sends the click to the two elements' common parent. The press and the lift are matched by the control's id at the document, so a redraw that replaces the WHOLE table (not only its rows) is covered. 1280 (mouse) and 390 (touch).
-// the newest line; the heading is one button that opens and shuts the task's items (kept in this browser). Files for review AND questions to the Operator take part (an ask carries its goal and task); what has a goal but no task sits
-// directly under the goal; what has no goal stays in No goal (a file) or Other items (a question). Real clicks. 1280 and 390 px. Isolated dev server; /api/team-artifacts and /api/operator-asks are stubbed in the page.
+// #22192 / #14483: preserve the Story gesture matrix on supported team-scoped Needs task groups.
+// Global Needs uses goal headings: real pointer/remount, drag/cancel, keyboard and bulk fold checks remain there.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -24,12 +23,12 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Dev', job_title: 'Developer' }) }).then(r => r.status)`);
             await ev(`(() => { const original = window.fetch.bind(window), json = b => Promise.resolve(Response.json(b)), hex = n => n.toString(16).padStart(64, '0');
                 const file = (n, name, goal, task) => ({ id: hex(n), name, uri: 'coral://artifacts/' + hex(n), produced_by: 'Developer', session_id: 'p' + n, created_at: new Date(Date.now() - n * 60000).toISOString(), media_type: 'text/markdown', available: true, tags: ['for review'], goal_id: goal || null, goal_title: goal ? 'Threaded Needs you' : '', task_id: task || null, task_title: task === 11 ? 'Build the story' : task === 12 ? 'Write the docs' : '', series_id: 's' + n, version: 1 });
-                window.__rows = [file(1, 'Story one.md', 1, 11), file(2, 'Story two.md', 1, 11), file(3, 'Docs draft.md', 1, 12), file(4, 'Goal level.md', 1, 0), file(5, 'Loose file.md', 0, 0)];
-                window.__asks = [{ board: '${team}', kind: 'ask', id: 71, asker: 'Developer', text: 'Which docs format do you want?', cut: false, at: new Date(Date.now() - 30000).toISOString(), buttons: [], goal_id: 1, goal_title: 'Threaded Needs you', task_id: 12, task_title: 'Write the docs' },
+                window.__rows = [file(1, 'Story one.md', 1, 11), file(2, 'Story two.md', 1, 11), file(3, 'Docs draft.md', 2, 12), file(4, 'Goal level.md', 1, 0), file(5, 'Loose file.md', 0, 0)];
+                window.__asks = [{ board: '${team}', kind: 'ask', id: 71, asker: 'Developer', text: 'Which docs format do you want?', cut: false, at: new Date(Date.now() - 30000).toISOString(), buttons: [], goal_id: 2, goal_title: 'Threaded Needs you', task_id: 12, task_title: 'Write the docs' },
                     { board: '${team}', kind: 'ask', id: 72, asker: 'Developer', text: 'Unrelated question with no goal', cut: false, at: new Date(Date.now() - 20000).toISOString(), buttons: [] }];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.href); if (u.pathname === '/api/team-artifacts') return json(window.__reviewFixturePage(u, location.href, { '${team}': window.__rows })); if (u.pathname === '/api/operator-asks') return json(window.__asks); return original(url, opts); }; return true; })()`);
-            await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr.dt-row').length >= 7`, `${at}the seven items`, 20000);
+            await ev(`window.openTeamPage('${team}', {tab:'needs'});true`);
+            await waitFor(`document.querySelectorAll('#team-panel-needs tbody tr.dt-row').length >= 7`, `${at}the seven items`, 20000);
             check(await ev(`document.querySelectorAll('.dt-group-task').length`) === 0, `${at}with Group by goal off there are no task headings`);
 
             // the thread read is answered by the page
@@ -78,7 +77,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
                 const q = await place(n, which); const before = await state(n, which);
                 await press(q);
                 if (replace === 'rows') await ev(`(() => { const tr = ${heading(n)}; tr.replaceWith(tr.cloneNode(true)); return true; })()`); // the heading row is a new element (no listeners)
-                if (replace === 'inbox') await ev(`import((window.__coralStatic || '/static/') + 'sidebar_groups.js').then(m => { m.openGroupTable('hub-inbox', 'needs'); return true; })`); // the Inbox itself draws its table again (a real product path: the table is replaced, not cloned)
+                if (replace === 'inbox') await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => { m.showTeamNeeds(document.querySelector('#team-panel-needs'),'${team}'); return true; })`); // the Inbox itself draws its table again (a real product path: the table is replaced, not cloned)
                 if (replace === 'table') await ev(`(() => { const w = document.querySelector('.inbox-needs-results'); w.replaceWith(w.cloneNode(true)); return true; })()`); // the WHOLE table is a new element, as a real refresh makes it
                 await lift(q);
                 return waitFor(`(() => { const tr = ${heading(n)}; const v = ${which === 'story' ? `tr.querySelector('.dt-group-story').getAttribute('aria-pressed')` : `tr.querySelector('.dt-group-toggle').getAttribute('aria-expanded')`}; return v !== ${JSON.stringify(before)}; })()`, `${at}one tap on the ${which} control (${replace || 'no redraw'}) changes it`, 6000).then(() => true, () => false);
@@ -146,6 +145,32 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             await ev(`${heading(11)}.querySelector('.dt-group-story').focus(); true`); await key('Enter', 'Enter');
             check(await waitFor(`${heading(11)}.querySelector('.dt-group-story').getAttribute('aria-pressed') === 'true'`, 'enter story', 4000).then(() => true, () => false), `${at}Enter turns the story on (and only once: no double toggle)`);
             check(await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`) <= 0, `${at}no sideways scroll`);
+            // Global Needs uses goal headings. Exercise the same real pointer and keyboard paths there.
+            await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+            await waitFor(`document.querySelectorAll('.needs-ledger .nl-goal').length===2`,at+'two global goal headings');
+            const goal = n=>`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.querySelector('.nl-goal-id')?.textContent==='#${n}')`;
+            const expanded = n=>`${goal(n)}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')`;
+            const point = n=>ev(`(()=>{const b=${goal(n)}.querySelector('.nl-group-toggle');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.left+20,y:r.top+r.height/2}})()`);
+            const redraw = ()=>ev(`import((window.__coralStatic||'/static/')+'sidebar_groups.js').then(m=>{m.openGroupTable('hub-inbox','needs');return true})`);
+            const toggle = async (replace=false)=>{const before=await ev(expanded(1)),q=await point(1);await press(q);if(replace)await redraw();await lift(q);await waitFor(`${expanded(1)}!==${JSON.stringify(before)}`,at+'first goal tap takes once'+(replace?' through redraw':''));};
+            await toggle();await toggle();await toggle(true);await toggle(true);
+            const sameGoals = async(label,gesture)=>{const before=await ev(`[${expanded(1)},${expanded(2)}]`);await gesture();await ev(require('./helpers/wait').framesJs(4));assert.deepEqual(await ev(`[${expanded(1)},${expanded(2)}]`),before,at+label);};
+            await ev(`document.querySelectorAll('.needs-ledger .nl-group-toggle[aria-expanded=true]').forEach(b=>b.click());true`);
+            for(const replace of [false,true]) {
+                await sameGoals('cross-goal lift changes neither heading',async()=>{const a=await point(1),b=await ev(`(()=>{const r=${goal(2)}.querySelector('.nl-group-toggle').getBoundingClientRect();return{x:r.left+20,y:r.top+r.height/2}})()`);await press(a);if(replace)await redraw();await moveTo(b);await lift(b);});
+                if(!mobile)await sameGoals('40 px drag over the same heading is not a tap',async()=>{const a=await point(1);await press(a);if(replace)await redraw();const b={x:a.x+40,y:a.y};await moveTo(b);await lift(b);});
+            }
+            if(mobile)await sameGoals('cancelled touch is not a goal toggle',async()=>{await press(await point(1));await client.Input.dispatchTouchEvent({type:'touchCancel',touchPoints:[]});});
+            else for(const button of ['right','middle'])await sameGoals(button+' mouse button is not a toggle',async()=>{const q=await point(1);await client.Input.dispatchMouseEvent({type:'mousePressed',...q,button,clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',...q,button,clickCount:1});});
+            await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key('Enter','Enter');await waitFor(`${expanded(1)}==='true'`,at+'Enter opens goal');
+            await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key(' ','Space');await waitFor(`${expanded(1)}==='false'`,at+'Space closes goal');
+            if(mobile)await ev(`document.querySelector('.nl-phone-count').click();true`);
+            const tools=await ev(`(()=>{const b=document.querySelector('.inbox-fold-all'),r=b.getBoundingClientRect();return{w:r.width,h:r.height,next:b.previousElementSibling?.classList.contains('inbox-copy-for-agent')}})()`);
+            check(tools.next&&(!mobile||tools.w>=44&&tools.h>=44),at+'global fold control follows the robot and has a touch target');
+            await ev(`document.querySelector('.inbox-fold-all').click();true`);await waitFor(`[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].every(b=>b.getAttribute('aria-expanded')==='true')`,at+'global Expand all');
+            await ev(`document.querySelector('.inbox-fold-all').click();true`);await waitFor(`[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].every(b=>b.getAttribute('aria-expanded')==='false')`,at+'global Collapse all');
+            check(await ev(`document.documentElement.scrollWidth<=innerWidth`),at+'global ledger fits the viewport');
+
         }
     } finally { try { await restoreLaunchNotice(ev); } catch (e) {} await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }

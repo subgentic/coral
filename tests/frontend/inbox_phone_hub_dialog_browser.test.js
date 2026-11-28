@@ -5,6 +5,7 @@
 //   - a file row's name and its question line do not touch on a phone card (at least 4 px apart).
 // The Hub (cloud mode) with two computers is the stubbed Hub world (helpers/hub_world.js); the questions, the file and the close answers are stubbed on top. 1280 and 390 px.
 const assert = require('node:assert/strict');
+const { expandGoals } = require('./helpers/needs_ledger');
 const { touchTap } = require('./helpers/touch_tap');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -39,18 +40,22 @@ const { coralReady } = require('./helpers/wait');
                         return server === 'm2' ? json({ code: 'owner_only', error: 'owner_only', message: 'Only the owner may do this.' }, 403) : json({ ok: true }); }
                     return original(url, opts); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr.dt-row').length >= 4`, `${at}the rows`, 15000);
+            await waitFor(`document.querySelectorAll('#group-table-view :is(.nl-row,tr.dt-row)').length >= 4`, `${at}the rows`, 15000);
+            await expandGoals(ev, waitFor);
 
             // a file row's name and question line (a phone card)
-            const gap = await ev(`(() => { const row = [...document.querySelectorAll('#group-table-view tbody tr.dt-row')].find(r => r.querySelector('[data-review-artifact]')); if (!row) return null; const nm = row.querySelector('.inbox-review-name'), q = row.querySelector('.inbox-file-question'); if (!nm || !q) return { missing: true }; return { gap: Math.round(q.getBoundingClientRect().top - nm.getBoundingClientRect().bottom), nameTop: Math.round(nm.getBoundingClientRect().top) }; })()`);
+            const gap = await ev(`(() => { const row = document.querySelector('#group-table-view .nl-file'); if (!row) return null; const nm = row.querySelector('.nl-file-open'), q = nm?.querySelector('.nl-meta'); if (!nm || !q || !nm.firstChild) return { missing: true }; const title = document.createRange(); title.selectNode(nm.firstChild); const titleBox = title.getBoundingClientRect(); return { gap: Math.round(q.getBoundingClientRect().top - titleBox.bottom), nameTop: Math.round(titleBox.top) }; })()`);
             check(gap && !gap.missing && (w > 760 || gap.gap >= 4), `${at}a file row's name and its question line are not touching: ` + JSON.stringify(gap));
             await snap('rows');
 
             // a person opens the question the way the screen offers it: a touch tap on the visible card at 390, a mouse click on the visible Answer button at 1280 (never a script's click on a button that is off-screen)
             const tapAt = async (x, y) => { if (mobile) await touchTap(client, { x, y }); else { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await client.Input.dispatchMouseEvent({ type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); } };
             const openRow = async text => {
-                const target = await ev(`(() => { const row = [...document.querySelectorAll('#group-table-view tbody tr.dt-row')].find(r => ${JSON.stringify(text)} && r.textContent.includes(${JSON.stringify(text)})); if (!row) return null; row.scrollIntoView({ block: 'center' });
-                    const el = ${mobile} ? row.querySelector('.inbox-review-name') || row : [...row.querySelectorAll('button')].find(b => /^Answer the question of/.test(b.getAttribute('aria-label') || '')); if (!el) return null; const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+                // Hover the row first: desktop actions appear on hover, with their space retained.
+                const hover = await ev(`(()=>{const row=[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(text)}));if(!row)return null;row.scrollIntoView({block:'center'});const r=row.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+                if (!mobile && hover) { await client.Input.dispatchMouseEvent({type:'mouseMoved',...hover}); await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(text)}))?.matches(':hover')`, 'question row hovered'); }
+                const target = await ev(`(() => { const row = [...document.querySelectorAll('#group-table-view :is(.nl-row,tr.dt-row)')].find(r => ${JSON.stringify(text)} && r.textContent.includes(${JSON.stringify(text)})); if (!row) return null; row.scrollIntoView({ block: 'center' });
+                    const el = ${mobile} ? row.querySelector('.nl-file-open,.nl-title,.inbox-review-name') || row : [...row.querySelectorAll('button')].find(b => /^Answer the question of/.test(b.getAttribute('aria-label') || '')); if (!el) return null; const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
                     return { x, y, visible: r.width > 0 && r.right <= innerWidth && r.left >= 0 && r.bottom <= innerHeight && r.top >= 0, hit: !!hit && (el === hit || el.contains(hit) || hit.contains(el) || row.contains(hit)) }; })()`);
                 check(!!target && target.visible && target.hit, `${at}the card or button a person taps for "${text}" is on screen and the topmost element at its centre: ` + JSON.stringify(target));
                 await tapAt(target.x, target.y);

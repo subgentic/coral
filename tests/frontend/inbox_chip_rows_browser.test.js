@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
+const { kindItems, pickKind } = require('./helpers/needs_ledger');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -22,14 +23,15 @@ const BASE = require('./test_base').BASE;
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             await waitFor(`document.querySelector('#group-table-view button[aria-label="Answer the question of Lead"]')`, 'one board ask', 10000);
             const pick = async (label, expected) => {
-                const before = await ev(`[...document.querySelectorAll('#group-table-view button.goals-chip')].find(b => b.textContent.trim().startsWith(${JSON.stringify(label + ' ')}))?.textContent.trim()`);
-                if (before !== `${label} ${expected}`) failures.push(`${width}: expected ${label} ${expected}, got ${before}`);
-                await ev(`[...document.querySelectorAll('#group-table-view button.goals-chip')].find(b => b.textContent.trim().startsWith(${JSON.stringify(label + ' ')})).click(); true`);
+                const kinds = await kindItems(ev, waitFor);
+                const before = label === 'All' ? await ev(`document.querySelector('.nl-summary>strong').textContent`) : kinds.find(word=>word.startsWith(label+' '));
+                if (before !== (label === 'All' ? `${expected} items` : `${label} ${expected}`)) failures.push(`${width}: expected ${label} ${expected}, got ${before}`);
+                await pickKind(ev, waitFor, label);
                 await ev(framesJs(6));
-                const count = await ev(`document.querySelectorAll('#group-table-view tbody tr:not(.dt-group)').length`);
+                const count = await ev(`document.querySelectorAll('#group-table-view :is(.nl-row,tr:not(.dt-group))').length`);
                 if (count !== expected) failures.push(`${width}: ${label} lists ${count}, expected ${expected}`);
             };
-            await pick('All', 1); await pick('Question', 1); assert.equal(await ev(`[...document.querySelectorAll('#group-table-view button.goals-chip')].some(b=>/^Permission 0$/.test(b.textContent.trim()))`), false, '#20203: empty kinds are hidden'); await pick('All', 1);
+            await pick('All', 1); await pick('Question', 1); assert.equal((await kindItems(ev, waitFor)).some(word=>/^Permission 0$/.test(word)), false, '#20203: empty kinds are hidden'); await pick('All', 1);
             assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`), '1', 'the badge counts the one unread review');
         }
         // C8: saving the only review removes it from both the All chip and the list.
@@ -56,14 +58,14 @@ const BASE = require('./test_base').BASE;
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr:not(.dt-group)').length === 3`, at + 'three review rows', 15000);
+            await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tr:not(.dt-group))').length === 3`, at + 'three review rows', 15000);
 
             await ev(`window.__items = window.__items.slice(0,1); T.state.settings.inbox_welcome='off'; import(${S} + 'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr:not(.dt-group)').length === 1`, 'one review before Save', 10000);
+            await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tr:not(.dt-group))').length === 1`, 'one review before Save', 10000);
             await ev(`Promise.all([import(${S}+'artifact_review.js'),import(${S}+'inbox_reviews.js')]).then(([a,m])=>{const r=m.reviewItems().find(x=>x.name==='plan-1.md');return a.saveRow(r.team,r);}).then(()=>true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr:not(.dt-group)').length === 0`, 'no rows after Save', 10000);
-            const all = await ev(`[...document.querySelectorAll('${T} button.goals-chip')].find(b=>/^All /.test(b.textContent.trim()))?.textContent.trim()`);
-            assert.equal(all,'All 0','Save leaves a plain All 0, with no unexplained denominator');
+            await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tr:not(.dt-group))').length === 0`, 'no rows after Save', 10000);
+            const all = await ev(`document.querySelector('.nl-summary>strong').textContent`);
+            assert.equal(all,'0 items','Save leaves a plain zero listed items, with no unexplained denominator');
         } finally { await ev(`fetch('/api/board/${team}',{method:'DELETE'})`).catch(()=>{}); }
         assert.deepEqual(failures, []);
         console.log('inbox_chip_rows_browser: ok');

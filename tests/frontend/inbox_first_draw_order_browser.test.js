@@ -11,7 +11,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const MINUTES = { Alpha: 40, Bravo: 5, Charlie: 25, Delta: 55, Echo: 12, Foxtrot: 31 }; // mixed, and not in the order they are listed in
     const ask = (id, asker, minutes) => ({ board: 'team-a', kind: 'ask', id, asker, text: 'Q-' + asker + '-end', at: new Date(Date.now() - minutes * 60000).toISOString() });
     const waiting = (id, name, minutes) => ({ kind: 'answered_ask', id, board: 'team-a', agent: { name, role: '', session_id: 'sess-' + name }, since: new Date(Date.now() - minutes * 60000).toISOString(), title: 'W-' + name + '-end', operator_words: 'ok', goal: null, task: null, artifact: null, thread_id: null });
-    const order = re => ev(`[...document.querySelectorAll('${T} tbody tr')].map(r => (${re}.exec(r.textContent) || [])[1]).filter(Boolean)`);
+    const order = re => ev(`[...document.querySelectorAll('${T} :is(.nl-row,tbody tr)')].map(r => (${re}.exec(r.textContent) || [])[1]).filter(Boolean)`);
     const byTime = dir => Object.entries(MINUTES).sort((a, b) => dir * (a[1] - b[1])).map(e => e[0]); // dir 1: newest (fewest minutes) first
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -27,11 +27,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`(async () => { const { state } = await import(${S} + 'state.js'); const m = await import(${S} + 'inbox_tab.js'); state.liveSessions = []; m.updateInboxTab(); return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length >= 6`, 'the six questions', 15000);
+            await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tbody tr)').length >= 6`, 'the six questions', 15000);
             await ev(framesJs(10));
             assert.deepEqual(await order(/Q-(\w+)-end/), byTime(1), at + 'a fresh load draws Waiting on you newest first');
             await ev(`document.querySelector('[data-needs-tab="agent"]').click(); true`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length >= 6 && /W-\\w+-end/.test(document.querySelector('${T} tbody').textContent)`, 'the six waiting items', 15000);
+            await waitFor(`document.querySelectorAll('${T} :is(.nl-row,tbody tr)').length >= 6 && /W-\\w+-end/.test(document.querySelector('${T} :is(.nl-lists,tbody)').textContent)`, 'the six waiting items', 15000);
             await ev(framesJs(10));
             assert.deepEqual(await order(/W-(\w+)-end/), byTime(-1), at + 'a fresh load draws Waiting on an agent longest waiting first');
         }

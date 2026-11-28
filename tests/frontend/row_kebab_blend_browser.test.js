@@ -50,14 +50,15 @@ const { coralReady } = require('./helpers/wait');
                     const at = `${label}, ${th}, ${what}`;
                     await move(2, 2);
                     const rest = await read(SEL);
-                    assert.ok(!rest.bg || rest.bg.a === 0, `${at}: no fill at rest: ` + JSON.stringify(rest.bg));
+                    if(label==='Desktop') assert.deepEqual(rest.bg, await ev(`(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--bg-tertiary)';document.body.append(e);const m=getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).map(Number);e.remove();return{r:m[0],g:m[1],b:m[2],a:m[3]??1}})()`), `${at}: desktop uses the approved tertiary surface`); else assert.ok(!rest.bg||rest.bg.a===0,`${at}: phone stays transparent`);
                     const c = await centre(SEL); await move(c.x, c.y);
                     const hov = await read(SEL);
                     if (what === 'selected') await shot(`row-kebab-${label.split(' ')[0].toLowerCase()}-${th}`, await ev(`(() => { const r = document.querySelector(${JSON.stringify(ROW)}).getBoundingClientRect(); return { x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: Math.min(r.width + 12, innerWidth), height: r.height + 12 }; })()`));
                     assert.equal(hov.hover, true, `${at}: the pointer is over the button: ` + JSON.stringify({ c, top: await ev(`(() => { const e = document.elementFromPoint(${c.x}, ${c.y}); return e && (e.tagName + '.' + e.className + ' in ' + (e.closest('[id]') || {}).id); })()`), vp: await ev(`[innerWidth, innerHeight, document.querySelector(${JSON.stringify(SEL)}).getBoundingClientRect().toJSON()]`) }));
-                    assert.ok(!hov.bg || hov.bg.a === 0, `${at}: no hover fill, only the dots change colour: ` + JSON.stringify(hov.bg));
+                    assert.deepEqual(hov.bg,rest.bg,`${at}: hover retains the approved button surface`);
                     assert.notDeepEqual(hov.color, rest.color, `${at}: the dots change colour on hover`);
-                    const rowFill = hov.rowBg && hov.rowBg.a > 0 ? over(hov.rowBg, page) : page;
+                    const rowBase = hov.rowBg && hov.rowBg.a > 0 ? over(hov.rowBg,page) : page;
+                    const rowFill = hov.bg && hov.bg.a > 0 ? over(hov.bg,rowBase) : rowBase;
                     const dots = over({ ...hov.color, a: hov.color.a * hov.opacity }, rowFill);
                     assert.ok(ratio(dots, rowFill) >= 3, `${at}: the dots read on the row (3:1): ` + ratio(dots, rowFill).toFixed(2));
                 }
