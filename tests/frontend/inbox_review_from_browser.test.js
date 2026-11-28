@@ -13,7 +13,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const T = '#group-table-view';
-    const rowsOf = () => ev(`[...document.querySelectorAll('${T} tbody tr')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), sub: [...tr.querySelectorAll('.inbox-review-from')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.replace(/ \u00b7$/, '')).join('|'), visible: [...tr.querySelectorAll('.inbox-review-from')].filter(e => e.getBoundingClientRect().width > 0).length === 1 }))`); // who it is from leads the top line, before the file's name, at every width (#11719)
+    // On the ledger (#22094) a file row is an article.nl-row: the file's name is its title button, and who sent it is the avatar at its right (a link titled and labelled with the name; no "from" text line, no Team cell: the team shows on a goal's heading)
+    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].map(r => { const who = [...r.querySelectorAll('.goal-decision-agent-icon')].filter(e => e.getBoundingClientRect().width > 0); return { text: r.textContent.replace(/\\s+/g, ' ').trim(), sub: who.map(e => e.title || e.getAttribute('aria-label') || '').join('|'), visible: who.length === 1 }; })`);
+    const expand = () => ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // files with no goal sit in the closed 'Not tied to a goal' group until a question is waiting
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true]]) {
@@ -32,19 +34,17 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`['checkout-mockup.html', 'guide-role-design.html', 'orphan-notes.html'].every(n => [...document.querySelectorAll('${T} tbody tr')].some(r => r.textContent.includes(n)))`, at + 'the three for-review rows', 15000);
+            await waitFor(`['checkout-mockup.html', 'guide-role-design.html', 'orphan-notes.html'].every(n => [...document.querySelectorAll('${T} .nl-row.nl-file')].some(r => r.textContent.includes(n)))`, at + 'the three for-review rows', 15000); await expand();
             const rows = await rowsOf(), by = n => rows.find(r => r.text.includes(n)) || { text: '', sub: '', visible: false };
-            const tail = t => (mobile ? '' : ` · ${t}`);
-            const a = by('checkout-mockup.html'), b = by('guide-role-design.html'), c = by('orphan-notes.html');
+                        const a = by('checkout-mockup.html'), b = by('guide-role-design.html'), c = by('orphan-notes.html');
             check(a.sub === 'Lead Developer', at + 'a file with a task says who sent it, at the head of the top line: ' + JSON.stringify(a.sub));
             check(b.sub === 'Frontend<U+202E> Dev<U+200B>', at + 'a file with no task says who sent it too, what hides or reorders the name written out, not drawn: ' + JSON.stringify(b.sub));
             check(c.sub === 'sender unknown', at + 'a file with no uploader on record says so: ' + JSON.stringify(c.sub));
             check(a.visible && b.visible && c.visible, at + 'the line is on screen on every row, once');
-            check(a.text.includes(t1) && c.text.includes(t2), at + 'review rows carry their Team cell (#14142)');
             check(!(await ev(`document.documentElement.scrollWidth > innerWidth + 1`)), at + 'no sideways scroll');
             await shot(`inbox-review-from-${w}`);
             // the opened item says the same in its header
-            await ev(`[...document.querySelectorAll('${T} tbody tr button')].find(b => b.getAttribute('aria-label') === 'Open checkout-mockup.html').click(); true`);
+            await ev(`[...document.querySelectorAll('${T} .nl-file-open')].find(b => b.textContent.startsWith('checkout-mockup.html')).click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer-from') && !document.querySelector('.artifact-viewer-from').hidden`, at + 'the opened item\'s "from" line', 10000).catch(() => {});
             const opened = await ev(`(document.querySelector('.artifact-viewer-from') || {}).textContent || ''`);
             check(opened === `from Lead Developer · ${t1}`, at + 'the opened item says who sent it: ' + JSON.stringify(opened));

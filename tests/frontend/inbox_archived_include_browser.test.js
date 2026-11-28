@@ -30,7 +30,8 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`try { localStorage.removeItem('coral-inbox-goals-filters'); } catch {} window.switchNavTab('hub-inbox'); true`);
-            for (const [folder, idp, field, left, back] of [['tasks', 'inbox-tk', 'inbox-tk-archived', ['Review the release plan'], ['Read the archived launch notes', 'Review the release plan']], ['goals', 'inbox-goals', 'inbox-goals-archived', ['Ship the importer'], ['Finish the archived guide', 'Ship the importer']]]) {
+            // the Tasks folder is gone from the Inbox for now (#22109), so only Goals has an Include archived teams field to check; its fixture and route are kept for when Tasks returns
+            for (const [folder, idp, field, left, back] of [['goals', 'inbox-goals', 'inbox-goals-archived', ['Ship the importer'], ['Finish the archived guide', 'Ship the importer']]]) {
                 await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(folder)})).then(() => true)`);
                 await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary, #group-table-view .goal-decision-title').length >= 1`, `${at}the ${folder}`, 10000);
                 if (folder === 'goals') await ev(`(() => { const b = document.querySelector('.team-tb-pills [data-filter="all"]'); if (b) b.click(); else { const s = document.querySelector('.inbox-folder-toolbar .team-tb-select'); if (s) { s.value = 'all'; s.dispatchEvent(new Event('change', { bubbles: true })); } } return true; })()`);

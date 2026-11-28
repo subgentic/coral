@@ -96,9 +96,10 @@ const STUB = `(() => {
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await waitFor(`document.querySelector('.top-nav-tab.active')?.dataset.arg === 'hub-inbox' && !document.getElementById('inbox-local').hidden`, `${at}the Inbox`, 10000);
             if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'needs'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`); else await ev(`(() => { const b = document.querySelector('.view-list-item[data-key="needs"]'); if (b && !b.classList.contains('view-list-current')) b.click(); return true; })()`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length === 2`, `${at}the two failed runs in Needs you`, 10000);
-            const needs = () => ev(`[...document.querySelectorAll('#group-table-view tbody tr[data-key]')].map(tr => ({ name: (tr.querySelector('.inbox-review-name') || {}).textContent, text: tr.textContent.replace(/\\s+/g, ' ').trim() }))`);
-            const rowsText = await needs(), byName = n => rowsText.find(r => mobile ? r.name.split(' · ')[0] === n && r.name.includes(' · ') : r.name === n);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, `${at}the two failed runs in Needs you`, 10000);
+            // On the ledger (#22094) a failed run is an article.nl-row: its title is the run's name (on every width), its words under it
+            const needs = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => ({ name: (r.querySelector('.nl-title') || {}).textContent, text: r.textContent.replace(/\\s+/g, ' ').trim() }))`);
+            const rowsText = await needs(), byName = n => rowsText.find(r => r.name === n);
             assert.ok(byName('nightly-build-job') && /Run failed: step 2 \(Test\) failed with exit code 3/.test(byName('nightly-build-job').text), `${at}the job's failed run says why: ${JSON.stringify(rowsText)}`);
             assert.ok(byName('nightly-build') && /Run failed: Step 2, Test, failed with exit code 3/.test(byName('nightly-build').text), `${at}and the workflow's: ${JSON.stringify(rowsText)}`);
             assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`), '2', `${at}the Inbox badge counts them`);
@@ -106,21 +107,19 @@ const STUB = `(() => {
             // a run that passed is not Needs you, and Needs you does not count them either (#14827, the operator: 'not that useful to show'): no line under the list, no rows; they are in Automations > Recent runs
             assert.equal(await ev(`document.querySelector('.inbox-runs-finished')`), null, `${at}no runs-finished line under the list`);
             assert.ok(await ev(`!/runs? finished since you looked/.test(document.getElementById('group-table-view').textContent)`), `${at}nor those words`);
-            assert.equal(await ev(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length`), 2, `${at}and they are not rows`);
+            assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row').length`), 2, `${at}and they are not rows`);
             await ev(`import((window.__coralStatic || '/static/') + 'nav.js').then(n => n.go({ view: 'automations', folder: 'recent' })); true`);
             await waitFor(`document.querySelector('#group-table-title') && document.querySelector('#group-table-title').textContent === 'Recent runs'`, `${at}Recent runs still opens`, 8000);
             await ev(`history.back(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length === 2`, `${at}back in Needs you`, 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, `${at}back in Needs you`, 8000);
             await installGuard(ev); // a dismissal sends nothing to an agent (the operator's rule, #11552)
-            // #20264: the phone's sole Dismiss is a direct footer action; dismissal still sends nothing to an agent.
-            if (mobile) await ev(`document.querySelector('#group-table-view .inbox-single-action button[aria-label^="Dismiss: nightly-build-job"]').click(); true`);
-            else await ev(`document.querySelector('#group-table-view button[aria-label^="Dismiss the failed run of nightly-build-job"]').click(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length === 1`, `${at}Dismiss takes the run out`, 8000);
+            // the row's Dismiss (a hover or focus button on the ledger, the same button at every width); dismissal still sends nothing to an agent
+            await ev(`(() => { const row = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => (r.querySelector('.nl-title') || {}).textContent === 'nightly-build-job'); row.focus(); [...row.querySelectorAll('button')].find(b => /^Dismiss/.test(b.getAttribute('aria-label') || b.textContent.trim())).click(); return true; })()`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, `${at}Dismiss takes the run out`, 8000);
             assert.deepEqual(await reached(ev), [], `${at}Dismiss sent nothing to an agent`);
             assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`), '1', `${at}and the badge goes down`);
             assert.equal(await pathname().then(p => /^\/automations\//.test(p)), false, `${at}Dismiss does not open the run`);
-            if (mobile) await ev(`document.querySelector('#group-table-view button[aria-label^="Open nightly-build, failed run"]').closest('tr').click(); true`);
-            else await ev(`document.querySelector('#group-table-view button[aria-label^="Open nightly-build, failed run"]').click(); true`);
+            await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r => (r.querySelector('.nl-title') || {}).textContent === 'nightly-build').click(); true`); // a press on the row opens it
             await waitFor(`location.pathname === '/automations/workflows/7/runs/202'`, `${at}Open goes to the workflow's run page`, 8000);
             assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').hidden`), true, `${at}and the badge is gone: nothing needs you`);
 

@@ -1,6 +1,6 @@
 // Dismiss on a question to the Operator (#11552, the approved action set): an ask has an Dismiss beside Reply, a `wait --operator` (no ask row, no close route) has none; Dismiss calls the board's close route with the fixed note
 // "Dismissed by the operator" and nothing else (no message, no reply), the question leaves Needs you and a toast offers Undo, which calls the route with undo:true and brings the question back; the focus goes to the
-// next row. The asks and the close route stubbed in the page, as the Lead's server answers. 1440 (the table) and 390 (the phone's rows).
+// next row. The asks and the close route stubbed in the page, as the Lead's server answers. 1440 (the ledger, #22094) and 390 (the phone's rows).
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -28,10 +28,10 @@ const { installGuard, reached } = require('./helpers/silent_dismiss');
                     return orig(u, o); }; return true; })()`);
             await installGuard(ev);
             await ev(`window.switchNavTab('hub-inbox'); true`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === 3`, at + 'three rows of Needs you', 10000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 3`, at + 'three rows of Needs you', 10000);
             const ignores = await ev(`[...document.querySelectorAll('${T} button[aria-label^="Dismiss the question of"]')].map(b => b.getAttribute('aria-label'))`);
             check(JSON.stringify(ignores.sort()) === JSON.stringify(['Dismiss the question of Docs', 'Dismiss the question of Lead']), at + 'both asks have a direct Dismiss, the wait has none');
-            check(await ev(`!document.querySelector('${T} .inbox-row-more-toggle')`), at + 'no redundant single-item More');
+            check(await ev(`[...document.querySelectorAll('${T} .nl-row.nl-question')].every(r => r.querySelectorAll('.nl-more-toggle').length <= 1)`), at + 'one ⋯ menu at most on a question row (the ledger'+"'"+'s own; Dismiss is a direct button besides)');
             await ev(`document.querySelector('${T} button[aria-label="Dismiss the question of Lead"]').click(); true`);
             await waitFor(`!document.querySelector('${T} button[aria-label="Answer the question of Lead"]')`, at + 'the ignored question leaves', 8000).catch(() => {});
             await ev(framesJs(6));
@@ -40,7 +40,7 @@ const { installGuard, reached } = require('./helpers/silent_dismiss');
             check((await reached(ev)).length === 0, at + 'nothing was posted to the board: ' + JSON.stringify(await reached(ev)));
             const toast = await ev(`(() => { const t = [...document.querySelectorAll('.toast')].find(x => /Dismissed "Which port should the test server use.*from Lead/.test(x.textContent)); return t ? { undo: !!([...t.querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo')) } : null; })()`);
             check(!!toast && toast.undo, at + 'a toast says it, with Undo: ' + JSON.stringify(toast));
-            check(await ev(`document.querySelectorAll('${T} tbody tr').length === 2`), at + 'two rows are left');
+            check(await ev(`document.querySelectorAll('${T} .nl-row').length === 2`), at + 'two rows are left');
             await ev(`[...document.querySelectorAll('.toast')].find(x => /Dismissed "Which port should the test server use.*from Lead/.test(x.textContent)).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); }); true`);
             await waitFor(`!!document.querySelector('${T} button[aria-label="Answer the question of Lead"]')`, at + 'Undo brings the question back', 8000).catch(() => {});
             const all = await ev(`window.__calls`);
