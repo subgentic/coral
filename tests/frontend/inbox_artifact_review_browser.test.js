@@ -141,7 +141,7 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`(() => { const v1 = window.__reviewItems.find(a=>a.id==='${(1).toString(16).padStart(64,'0')}'); window.__reviewItems.push({ ...v1, id: (0x62).toString(16).padStart(64,'0'), uri: 'coral://artifacts/' + (0x62).toString(16).padStart(64,'0'), tags: ['for review','internal'], created_at: new Date(Date.parse(v1.created_at) + 1000).toISOString() }); return import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true); })()`);
                     await ev(`document.querySelector('[data-needs-tab="you"]').click(); true`);
                     await waitFor(`!!(${row('Review file 01.txt')})`,'the agent\'s next version comes back as a new Needs you item',8000);
-                    assert.equal(await ev(`/, unread/.test((${row('Review file 01.txt')}).textContent)`),true,'the new version is unread');
+                    assert.equal(await ev(`!!(${row('Review file 01.txt')}).querySelector('.nl-new')`),true,'the new version is unread');
                     assert.equal(await needsCount(),gone + 1,'and counted: the Needs you number goes up by one');
                 }
                 await viewerOpen('Review file 01.txt'); await ev(`window.__reviewFail=true;document.querySelector('.artifact-review-approve').click();${YES}`); // Approve is the viewer's
