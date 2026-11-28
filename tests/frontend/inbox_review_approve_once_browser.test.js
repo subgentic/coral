@@ -42,20 +42,26 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
             return true; })()`);
         await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('${T} tbody tr').length >= 1`, 'the review row', 15000);
+        await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file').length >= 1`, 'the review row', 15000);
+        await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // the Needs you ledger (v19): a file with no goal is in a group that starts folded, opened as the person would
         await ev(framesJs(10));
-        const name = await ev(`(() => { const tr = document.querySelector('${T} tbody tr'), n = tr.querySelector('.inbox-review-name'); return n ? { text: n.textContent.replace(/\\s+/g, ' ').trim(), shown: n.clientWidth, needs: n.scrollWidth, w: Math.round(n.getBoundingClientRect().width) } : null; })()`);
+        const name = await ev(`(() => { const tr = document.querySelector('${T} .nl-row.nl-file'), n = tr.querySelector('.nl-file-open'); return n ? { text: n.textContent.replace(/\\s+/g, ' ').trim(), shown: n.clientWidth, needs: n.scrollWidth, w: Math.round(n.getBoundingClientRect().width) } : null; })()`);
         check(!!name && /index\.html/.test(name.text) && name.needs <= name.shown + 1, `the row keeps the whole file name, index.html: ` + JSON.stringify(name));
         await shot('review-row-v2-1440');
-        await ev(`document.querySelector('${T} tbody tr button[aria-label^="Approve"]').click(); true`);
-        await ev(`new Promise(r => setTimeout(r, 400))`); // sleep-ok: the unopened-file question draws
-        await ev(`(() => { const m = document.getElementById('confirm-modal'); if (m && getComputedStyle(m).display !== 'none') document.getElementById('confirm-modal-yes').click(); return true; })()`);
+        // v19: a file is approved in its viewer, opened from the row's name (the row has no Approve of its own)
+        await ev(`document.querySelector('${T} .nl-row.nl-file .nl-file-open').click(); true`);
+        const AP = `document.querySelector('#artifact-viewer .artifact-review-approve')`;
+        await waitFor(`!!${AP} && !${AP}.hidden && !${AP}.disabled && ${AP}.getClientRects().length > 0`, 'the viewer offers Approve', 10000);
+        await ev(`${AP}.click(); true`);
+        await ev(`new Promise(r => setTimeout(r, 400))`); // sleep-ok: a confirm, if one is asked, draws
+        await ev(YES);
         await waitFor(`window.__rv.calls.some(c => c.route === 'review')`, 'the review is sent', 10000).catch(() => {});
         await ev(framesJs(60));
-        const after = await ev(`(() => ({ rows: [...document.querySelectorAll('${T} tbody tr')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80), approve: !!tr.querySelector('button[aria-label^="Approve"]'), opacity: getComputedStyle(tr).opacity })), calls: window.__rv.calls.filter(c => c.route === 'review').length }))()`);
+        await ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-close'); if (c && c.getClientRects().length) c.click(); return true; })()`); await ev(framesJs(10)); // Close goes back to the list
+        const after = await ev(`(() => ({ rows: [...document.querySelectorAll('${T} .nl-row')].filter(tr => /index\\.html/.test(tr.textContent)).map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80), opacity: getComputedStyle(tr).opacity })), approve: !!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])'), calls: window.__rv.calls.filter(c => c.route === 'review').length }))()`);
         await shot('review-row-after-approve-1440');
         check(after.calls === 1, 'one review is sent for one click: ' + JSON.stringify(after));
-        check(after.rows.length === 0, 'one Approve click leaves no row (it is not dimmed on screen with Approve still showing): ' + JSON.stringify(after));
+        check(after.rows.length === 0 && !after.approve, 'one Approve click leaves no row (it is not dimmed on screen with Approve still showing): ' + JSON.stringify(after));
     } catch (e) { failures.push('stopped: ' + e.message); } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('inbox_review_approve_once_browser: ok');

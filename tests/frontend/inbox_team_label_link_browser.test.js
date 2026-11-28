@@ -31,12 +31,12 @@ const BASE = require('./test_base').BASE;
             window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, waiting_for_input: true, waiting_kind: 'permission', waiting_since: ago(5) }));
             (await import(${S} + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
         await ev(`document.querySelector('.view-list-item[data-key="needs"]').click(); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length >= 2`, 'two waiting agents', 10000);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 2`, 'two waiting agents', 10000);
         await settle(300);
 
-        // Needs you: the label in each row's Team cell
+        // Needs you: the label in each row's meta line (the Needs you ledger, v19: agent · team · computer)
         const needs = await ev(`(async () => { const { build, keyRoute } = await import(${S} + 'routes.js');
-            return { links: [...document.querySelectorAll('#group-table-view tbody tr td a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('td').textContent.trim(), route: a.hasAttribute('data-route') })),
+            return { links: [...document.querySelectorAll('#group-table-view .nl-row .nl-meta a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('.nl-meta').textContent.trim(), route: a.hasAttribute('data-route') })),
                 local: build(keyRoute('team', 'alpha', 'messages')), remote: build(keyRoute('team', '@box-2/alpha', 'messages')) }; })()`);
         assert.equal(needs.links.length, 2, 'each waiting agent row has its team name as a link: ' + JSON.stringify(needs));
         assert.ok(needs.links.every(l => l.text === 'alpha' && l.route && / · /.test(l.cell)), 'the link is the team name, the computer stays words after it: ' + JSON.stringify(needs.links));
@@ -45,10 +45,10 @@ const BASE = require('./test_base').BASE;
         await shot('needs-1280-dark'); await theme('light'); await shot('needs-1280-light'); await theme('dark');
 
         // keyboard: Tab from the row reaches the link; Enter opens the team, not the row
-        await ev(`(() => { const a = document.querySelector('#group-table-view tbody tr td a.team-label-link'); a.focus(); return document.activeElement === a; })()`);
+        await ev(`(() => { const a = document.querySelector('#group-table-view .nl-row .nl-meta a.team-label-link'); a.focus(); return document.activeElement === a; })()`);
         assert.equal(await ev(`document.activeElement.classList.contains('team-label-link')`), true, 'the link takes keyboard focus');
         const before = await ev(`location.pathname`);
-        await ev(`document.querySelector('#group-table-view tbody tr td a.team-label-link').click(); true`);
+        await ev(`document.querySelector('#group-table-view .nl-row .nl-meta a.team-label-link').click(); true`);
         await waitFor(`location.pathname.startsWith('/team/')`, 'a click on the label opens the team page', 8000);
         const path = await ev(`location.pathname`);
         assert.ok(path.startsWith('/team/') && !/\/inbox/.test(path) && path !== before, 'the click opened the team, not the card: ' + path);

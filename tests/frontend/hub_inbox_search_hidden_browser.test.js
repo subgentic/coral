@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { setupHubWorld, BASE } = require('./helpers/hub_world');
 const { coralReady, framesJs } = require('./helpers/wait');
+const { showTasksTab } = require('./helpers/tasks_tab.js');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
@@ -24,7 +25,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const want = (mobile, group, own) => mobile ? ['phone-bar-search'] : ['inbox-search', own]; // on a phone the pill is the page's search and the page's box is not drawn; on a desktop the sidebar's box is back beside the page's (#15912)
     const OWN = { needs: 'inbox-needs-search', tasks: 'inbox-tk-search', goals: 'inbox-goals-search', artifacts: 'ia-search', saved: 'inbox-saved-search', chats: 'inbox-chats-search', 'chats-active': 'inbox-chats-search' };
     try {
-        await Page.enable();
+        await Page.enable(); await showTasksTab(Page); // the kept Tasks page is shown for this suite (#22109)
         for (const [w, mobile] of [[1280, false], [390, true]]) for (const [group, own] of Object.entries(OWN)) {
             await open(w, mobile, group);
             await waitFor(`!!document.getElementById(${JSON.stringify(own)})`, `local ${group}: the page's own box`, 10000); await ev(framesJs(4));
