@@ -104,7 +104,7 @@ export function needsLedger(cfg) {
         const heading = el('div', 'nl-title', title); r.setAttribute('aria-label', title);
         if (row.review) { const fileButton = button(title, 'nl-file-open', () => open(row)); heading.replaceChildren(fileButton); if (Number(row.review.version) > 1) fileButton.append(el('span', 'nl-version', `version ${row.review.version}`)); }
         body.append(heading);
-        if (row.review) { const note = cfg.fileQuestion(row); if (note) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note))); }
+        if (row.review) { const note = cfg.fileQuestion(row); if (note) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note))); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
         else body.append(meta(row, flat));
         const contextNote = cfg.contextNote(row); if (contextNote) body.append(el('div', 'nl-meta', safe(contextNote)));
         if (!row.review && !isQuestion && !isPermission && words) body.append(el('div', 'nl-other-text', words));
