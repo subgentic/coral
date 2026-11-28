@@ -597,6 +597,7 @@ POST /api/sessions/live/{name}/pending-tool never
 POST /api/sessions/live/{name}/resize interact
 POST /api/sessions/live/{name}/restart launch
 POST /api/sessions/live/{name}/resume launch
+POST /api/sessions/live/{name}/reveal-file never
 POST /api/sessions/live/{name}/send interact
 POST /api/sessions/live/{name}/share-file launch
 POST /api/sessions/live/{name}/skills interact

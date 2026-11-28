@@ -340,6 +340,7 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/upload/{name}":                         "read an uploaded file", // #5028
 	"POST /api/sessions/live/{name}/open-in-browser": "open a project page in the local browser",
 	"POST /api/sessions/live/{name}/open-in-editor":  "open a file in the Operator's editor",
+	"POST /api/sessions/live/{name}/reveal-file":     "show a file in the Operator's file manager",
 	"GET /api/system/terminal-logs":                  "see the terminal logs",
 	"POST /api/system/terminal-logs/delete-ended":    "delete the terminal logs of ended agents",
 	// #4780 (Security's identity read): the dashboard's request for an Agent UI panel types its text, as the

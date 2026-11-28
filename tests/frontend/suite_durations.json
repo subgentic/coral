@@ -1132,6 +1132,7 @@
  "blocked_storage_browser.test.js": 2.1,
  "board_tab_name_browser.test.js": 2.1,
  "chat_browser_open_browser.test.js": 2.1,
+ "chat_file_reveal_browser.test.js": 2.1,
  "cli_missing_list_browser.test.js": 2.1,
  "docs_one_browser.test.js": 2.1,
  "edit_member_one_model_browser.test.js": 2.1,
