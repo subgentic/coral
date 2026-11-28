@@ -46,14 +46,14 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
                 const rest = await look(l.row, l.label, l.rest), cur = await look(l.row, l.label, name === 'Agents' ? 'e => e.classList.contains("active")' : l.cur);
                 const at = `${theme} ${name}: `;
                 const ok = (cond, what) => { if (!cond) failures.push(at + what); };
-                if (name === 'Agents') ok(rest && rest.size === '14px' && rest.weight === '600' && rest.color === primary, 'an agent row is 14px/600 in the primary colour at rest too (#22105, the approved sidebar mock v2: the name leads; the tint marks the current row): ' + JSON.stringify(rest) + ' wanted ' + primary);
+                if (name === 'Agents') ok(rest && rest.size === '14px' && rest.weight === '500' && rest.color !== primary, 'an agent row at rest is 14px/500, quieter than the primary colour (the Operator 17:13Z, task #22179: the bright names drew too much attention): ' + JSON.stringify(rest) + ' wanted ' + primary);
                 else ok(rest && rest.size === '14px' && rest.weight === '400' && rest.color === secondary, 'a row at rest is 14px/400 in the secondary colour: ' + JSON.stringify(rest) + ' wanted ' + secondary);
                 ok(cur && cur.size === '14px' && cur.weight === '600' && cur.color === primary, 'the current row is 14px/600 in the primary colour: ' + JSON.stringify(cur) + ' wanted ' + primary);
                 const rowH = name === 'Agents' ? 33 : 36; // the agent list's one-line row is the mock's: 6 + a 21 px name + 6 (#22105)
                 ok(rest && rest.h === rowH && cur && cur.h === rowH, `rows are ${rowH} px: ` + JSON.stringify([rest && rest.h, cur && cur.h]));
                 if (name === 'Agents') {
                     const w = await look(l.row, l.label, 'e => e.classList.contains("needs-attention")');
-                    ok(w && w.weight === rest.weight && w.size === '14px', 'a row that needs input is not louder text, its amber mark says it: ' + JSON.stringify(w));
+                    ok(w && w.weight === '600' && w.color === primary && w.size === '14px', 'a row that needs input stands out: 14px/600 in the primary colour, with its amber mark (task #22179): ' + JSON.stringify(w));
                     const head = await ev(`(() => { const e = [...document.querySelectorAll('#live-sessions-list .board-card-header .group-name-text')].find(x => x.getClientRects().length); const c = e && getComputedStyle(e); return c && { size: c.fontSize, weight: c.fontWeight }; })()`);
                     ok(head && head.size === '14px' && head.weight === '600', 'the team heading is 14px/600: ' + JSON.stringify(head));
                 }

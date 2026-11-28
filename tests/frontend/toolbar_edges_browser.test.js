@@ -16,8 +16,9 @@ const BASE = require('./test_base').BASE;
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await ev(`(() => { window.__m.add('a1', 'Alpha agent', 2, {sleeping:false}); window.__m.add('a2','Beta agent',2,{sleeping:false}); window._coralSetLiveSessions(Object.values(window.__m.agents).map(a => window.__m.entry(a))); return true; })()`); await settle(900);
             if (!mobile) {
-                const icon = await ev(`(() => { const i = document.querySelector('.sidebar-header[data-header="agents"] .sidebar-search-icon'); return !!i && getComputedStyle(i).display !== 'none' && i.getClientRects().length > 0; })()`);
-                assert.equal(icon, true, at + 'the Agents search has its magnifier');
+                // the approved sidebar mock v2 (#22105) draws the Agents search as a named box with its hint and no magnifier: the box is there, named, and says what it searches
+                const icon = await ev(`(() => { const i = document.querySelector('.sidebar-header[data-header="agents"] #agent-search-input'); return !!i && i.getClientRects().length > 0 && i.getAttribute('aria-label') === 'Search agents' && /^Search/.test(i.placeholder); })()`);
+                assert.equal(icon, true, at + 'the Agents search is a visible box named Search agents');
                 await shot(`${w}-agents`);
             }
             await ev(`window.switchNavTab('hub-inbox'); true`);

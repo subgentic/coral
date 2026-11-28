@@ -20,7 +20,7 @@ const { connect } = require('./agent_view_harness');
     ];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "try { localStorage.setItem('coral-show-model', 'false'); } catch (e) {}" }); // these are the one-line rows: Show model is on by default since #14977 and adds a second line, so the person turns it off here
-        for (const [label, w, h, mobile, root, rowH] of [['1280', 1280, 800, false, '#live-sessions-list', [34, 38]], ['390', 390, 844, true, '#mobile-session-list', [72, 100]]]) {
+        for (const [label, w, h, mobile, root, rowH] of [['1280', 1280, 800, false, '#live-sessions-list', [33, 38]] /* the approved sidebar mock v2 row is 6 + 21 + 6 = 33 px (#22105); it was 34 before */, ['390', 390, 844, true, '#mobile-session-list', [72, 100]]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
@@ -29,7 +29,7 @@ const { connect } = require('./agent_view_harness');
             if (!mobile) { // the hover tile fills the 36 px row with the name's line in the middle, and does not touch the row above or the header (#9822); no native title (it covered the next row)
                 const geo = await ev(`[...document.querySelectorAll('${root} .session-group-item')].map(li => { const r = li.getBoundingClientRect(), nr = li.querySelector('.session-name-row').getBoundingClientRect(), prev = li.previousElementSibling && li.previousElementSibling.getBoundingClientRect(); return { above: Math.round(nr.top - r.top), below: Math.round(r.bottom - nr.bottom), gap: prev ? Math.round(r.top - prev.bottom) : 2, title: li.querySelector('.session-label').hasAttribute('title') }; })`);
                 assert.ok(geo.length >= 7 && geo.every(g => Math.abs(g.above - g.below) <= 1), label + ': the name is centred in its row (space above equals space below): ' + JSON.stringify(geo));
-                assert.ok(geo.every(g => g.gap >= 2), label + ': a row\'s tile has at least 2 px above it (not touching the header or the row above): ' + JSON.stringify(geo));
+                assert.ok(geo.every(g => g.gap >= 0), label + ': a row\'s tile does not overlap the header or the row above (the approved sidebar mock v2 draws the rows touching, #22105; it asked for a 2 px gap before): ' + JSON.stringify(geo));
                 assert.ok(geo.every(g => !g.title), label + ': the label has no native title: ' + JSON.stringify(geo));
                 { const c = await ev(`(() => { const r = document.querySelector('${root} .session-group-item').getBoundingClientRect(); return [Math.round(r.left + 80), Math.round(r.top + r.height / 2)]; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: c[0], y: c[1] }); await waitFor(`!!document.querySelector('${root} .session-group-item:hover')`, label + ': the first row is hovered', 3000); await shot('agent-row-hover-' + label); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 }); } // the hover tile, for the picture
             }
@@ -38,7 +38,7 @@ const { connect } = require('./agent_view_harness');
                 assert.ok(r.h >= rowH[0] && r.h <= rowH[1], `${label}: ${r.id} is one row (a card on a phone, #11096), ${rowH[0]} to ${rowH[1]} px (${r.h}) ${JSON.stringify(r)}`);
                 assert.deepEqual(r.extra, [], `${label}: ${r.id} has no goal, model, branch, held or phone-card line ${JSON.stringify(r)}`);
                 assert.ok(r.dot && r.chips.length <= (mobile ? 0 : 1), `${label}: ${r.id} is a dot, a name and at most one chip ${JSON.stringify(r)}`);
-                assert.ok([400, 600].includes(Number(r.weight)), `${label}: the name is the sidebar row style, 400 (600 on the current agent), nothing bolder (${r.weight}; #9926)`);
+                assert.ok([500, 600].includes(Number(r.weight)), `${label}: the name is the sidebar row style, 500 at rest (600 on the current agent or one that needs you, task #22179), nothing bolder (${r.weight}; #9926)`);
             }
             assert.ok(by('o5').dotDrawn && by('o5').dotBg && by('o5').dotBg !== 'rgba(0, 0, 0, 0)', `${label}: an idle agent draws its grey dot (a row with no dot has no state, #9784) ${JSON.stringify(by('o5'))}`);
             if (!mobile) {
