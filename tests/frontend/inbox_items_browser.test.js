@@ -40,7 +40,7 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'no horizontal overflow');
     };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+        await Page.enable();await require('./helpers/tasks_tab').showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
         await load('/');
         assert.equal((await api('POST',`/api/board/${board}/subscribe`,{subscriber_id:'orch',job_title:'Orchestrator'})).status,200);
         const made=await api('POST',`/api/board/${board}/tasks`,{created_by:'orch',assigned_to:'Operator',title,body:'The same task detail and conversation, without leaving Inbox.',priority:'medium'});

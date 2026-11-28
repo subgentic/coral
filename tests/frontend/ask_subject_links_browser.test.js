@@ -30,11 +30,13 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
                     return orig(u, o); }; return true; })()`);
             if (what !== 'none') await ev(`window.__asks[0].may_no_longer_apply=${JSON.stringify(what === 'task' ? 'task_completed' : 'task_reassigned')};true`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 3`, at + 'three rows of Needs you (' + what + ')', 10000).catch(async e => { console.error('STATE', await ev('location.pathname + " rows=" + document.querySelectorAll("#group-table-view tbody tr").length + " tab=" + (localStorage.getItem("coral.inbox.tab") || "")')); throw e; });
-            const rows = await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].map(r => ({ who: r.querySelector('.inbox-review-from')?.firstChild?.textContent || '', mark: (r.querySelector('.inbox-review-earlier') || {}).textContent || '', tip: (r.querySelector('.inbox-review-earlier') || {}).title || '' }))`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 3`, at + 'three rows of Needs you (' + what + ')', 10000).catch(async e => { console.error('STATE', await ev('location.pathname + " rows=" + document.querySelectorAll("#group-table-view .nl-row").length + " tab=" + (localStorage.getItem("coral.inbox.tab") || "")')); throw e; });
+            // v19: the goal is the group's heading ("#7 Ship the beta"); the row's line names the asker and the task as links (task #12 <title>)
+            const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => ({ who: (r.querySelector('.nl-meta')?.textContent || '').split(' \u00b7 ')[0].trim(), mark: [...r.querySelectorAll('.nl-meta a, .nl-meta button')].map(x => x.textContent.trim()).find(t => /^task #/.test(t)) || '' }))`);
             const orch = rows.find(r => r.who === 'Orchestrator'), dev = rows.find(r => r.who === 'Dev');
-            assert.ok(orch && orch.mark === 'Goal #7 \u00b7 Task #12' && /Ship the beta/.test(orch.tip) && /Fix the login page/.test(orch.tip) && /named by Orchestrator/.test(orch.tip), at + "the row says which goal and task, with their titles in its tooltip: " + JSON.stringify(orch));
-            assert.ok(dev && dev.mark === '', at + 'a question about neither shows nothing on its row: ' + JSON.stringify(dev));
+            assert.ok(orch && /^task #12 Fix the login page/.test(orch.mark), at + 'the row names the task it was asked about, as a link: ' + JSON.stringify(orch));
+            assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head.nl-goal')].some(h => /#7/.test(h.textContent) && /Ship the beta/.test(h.textContent))`), at + 'the goal is the heading of its group: #7 Ship the beta');
+            assert.ok(dev && dev.mark === '', at + 'a question about neither shows no task on its row: ' + JSON.stringify(dev));
             if (what !== 'none') assert.ok(await ev(`document.querySelector('#group-table-view').textContent.includes('May no longer apply.')`), at+'the task caution appears on its Needs you row');
             // the dialog: a line of links
             if (what !== 'none') { // the question about a goal and a task: its dialog and a link
