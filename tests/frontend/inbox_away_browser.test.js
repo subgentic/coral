@@ -48,12 +48,12 @@ const { coralReady } = require('./helpers/wait');
             const name = `Waiting redraw ${i}`;
             await ev(`(async () => {
                 const { state } = await import(${S} + 'state.js'), groups = await import(${S} + 'sidebar_groups.js');
-                window.__awayOldTable = document.querySelector('#group-table-view .dt-box');
+                window.__awayOldTable = document.querySelector('#group-table-view .needs-ledger'); // the Needs you ledger (v19), drawn again as a whole
                 window.__awayOldDrawn = document.getElementById('group-table-view').dataset.drawn;
                 state.liveSessions = state.liveSessions.map(s => s.session_id === 'waiting' ? { ...s, display_name: ${JSON.stringify(name)} } : s);
                 groups.refreshGroupTable('hub-inbox'); return true;
             })()`);
-            await waitFor(`window.__awayOldTable && !window.__awayOldTable.isConnected && document.getElementById('group-table-view').dataset.drawn !== window.__awayOldDrawn && document.querySelector('#group-table-view tbody')?.textContent.includes(${JSON.stringify(name)})`, 'real Needs you table redraw ' + (i + 1));
+            await waitFor(`window.__awayOldTable && !window.__awayOldTable.isConnected && document.getElementById('group-table-view').dataset.drawn !== window.__awayOldDrawn && document.querySelector('#group-table-view .needs-ledger')?.textContent.includes(${JSON.stringify(name)})`, 'real Needs you table redraw ' + (i + 1));
             await waitFor(`!!${LINE}`, 'away summary after real redraw ' + (i + 1));
             assert.equal(await ev(`document.querySelectorAll('.inbox-away').length`), 1, 'one away line after real redraw ' + (i + 1));
         }

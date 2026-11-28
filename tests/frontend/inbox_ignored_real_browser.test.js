@@ -68,8 +68,9 @@ const { ownRows } = require('./helpers/own_rows');
 
         // and it is a row of Needs you again
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`!!document.querySelector('${T} button[aria-label="Approve: put-away.md"]')`, 'put-away.md is a row of Needs you again', 15000).catch(() => {});
-        check(await ev(`!!document.querySelector('${T} button[aria-label="Approve: put-away.md"]')`), 'the unignored file is a row of Needs you again');
+        const BACK = `[...document.querySelectorAll('${T} .nl-row.nl-file .nl-file-open')].some(b => /put-away\\.md/.test(b.textContent))`; // the Needs you ledger (v19): a file's row opens it from its name (its group may start folded: the row is there either way)
+        await waitFor(BACK, 'put-away.md is a row of Needs you again', 15000).catch(() => {});
+        check(await ev(BACK), 'the unignored file is a row of Needs you again');
     } finally {
         if (sid) await ev(`fetch('/api/sessions/live/${encodeURIComponent(sname || '')}/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: 'terminal', session_id: ${JSON.stringify(sid)} }) }).then(() => true)`).catch(() => {});
         if (sid2) await ev(`fetch('/api/sessions/live/${encodeURIComponent(sname2 || '')}/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: 'terminal', session_id: ${JSON.stringify(sid2)} }) }).then(() => true)`).catch(() => {});

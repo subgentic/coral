@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'comment-row-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`; // the Needs you ledger (v19): a file's group may start folded, its row is there either way
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const marker = name => ev(`!![...(${row(name)}).querySelectorAll('.inbox-new-comments')].find(t => /[1-9][0-9]* new comments?/.test(t.textContent))`);
     try {
@@ -75,13 +75,12 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`!!(${row('Commented file.txt')}) && (${row('Commented file.txt')}).querySelector('.inbox-commented')`, 'the row says You commented');
                 const line = await said('Commented file.txt');
                 check(line.length === 1 && /^You commented 2 min ago, waiting for Writer A$/.test(line[0]), 'the line reads You commented 2 min ago, waiting for Writer A: ' + JSON.stringify(line));
-                check(await ev(`!!(${row('Commented file.txt')}).querySelector('.inbox-review-item[data-commented]')`), 'the row is marked commented (quieter)');
+                check(await ev(`(() => { const r = ${row('Commented file.txt')}; return r.hasAttribute('data-commented') || !!r.querySelector('[data-commented]'); })()`), 'the row is marked commented (quieter)');
                 check(JSON.stringify(await said('Quiet file.txt')) === '[]', 'another file has no line');
-                check(await ev(`!![...(${row('Commented file.txt')}).querySelectorAll('button')].find(b => /^Approve$/.test(b.textContent.trim()))`), 'Approve is still on the row');
+                check(await ev(`!!(${row('Commented file.txt')}).querySelector('.nl-file-open')`), 'the file is still to decide: its row opens it (v19: Approve is in the viewer)');
                 check(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), 'no horizontal overflow');
                 check(JSON.stringify(await ev(`[...(${row('Commented file.txt')}).querySelectorAll('.inbox-commented-quote')].map(e => e.textContent.trim())`)) === JSON.stringify(['\u201cTighten the intro.\u201d']), 'the row quotes your comment');
-                check(await ev(`!![...(${row('Commented file.txt')}).querySelectorAll('button')].find(b => /^Approve$/.test(b.textContent.trim()) && b.classList.contains('btn-quiet'))`), 'Approve is quiet on a commented row');
-                check(await ev(`!![...(${row('Quiet file.txt')}).querySelectorAll('button')].find(b => /^Approve$/.test(b.textContent.trim()) && !b.classList.contains('btn-quiet'))`), 'Approve stays normal on another row');
+                // (v19: no Approve on a row, so the old quiet/normal Approve button checks are gone; the commented row's quieter look is the data-commented mark above)
                 // 1b. the agent replies with a new comment: the line goes at once, even while the server still lists your comment
                 await ev(`(async()=>{window.__reviewItems.find(a=>a.name==='Commented file.txt').new_comments=1;await (await import((window.__coralStatic||'/static/')+'inbox_reviews.js')).refreshReviews(true);return true;})()`);
                 await waitFor(`!!(${row('Commented file.txt')}) && !(${row('Commented file.txt')}).querySelector('.inbox-commented, .inbox-commented-quote')`, 'a new comment from the agent takes the You commented line away');
