@@ -30,6 +30,9 @@ type GoalPage struct {
 	// NoGoalOpen is how many of the board's open tasks (pending, in progress, blocked, draft, in review) serve no goal: the same number on every page of a listing and under every state filter, 0 for a board
 	// with no tasks (#7292). It is a pointer so the machine-wide read (AllGoalsPage, GET /api/goals) leaves it out instead of answering 0 for every board together.
 	NoGoalOpen *int `json:"no_goal_open,omitempty"`
+	// StateCounts is how many goals each state holds across the boards the all-boards read covers (its board filter and archive rule, not its state filter or page): the true totals a state menu shows. Only on the
+	// first page of the all-boards read (no cursor); absent elsewhere.
+	StateCounts map[string]int `json:"state_counts,omitempty"`
 }
 
 // goalStatesKey is the filter a goal cursor is bound to: the states asked for, each once, in a fixed order, so a cursor made for one filter is refused under another (#7239).
@@ -236,7 +239,41 @@ func (s *Store) AllGoalsPage(ctx context.Context, q AllGoalsQuery) (*GoalPage, e
 	if err := s.fillGoalImages(ctx, goals); err != nil {
 		return nil, err
 	}
-	return &GoalPage{Goals: goals, NextCursor: next}, nil
+	page := &GoalPage{Goals: goals, NextCursor: next}
+	if q.Cursor == "" {
+		if page.StateCounts, err = s.allGoalsStateCounts(ctx, q); err != nil {
+			return nil, err
+		}
+	}
+	return page, nil
+}
+
+// allGoalsStateCounts counts every goal by state in the boards a read covers, whatever state it asked for: one grouped read. A state with no goal is 0, not left out.
+func (s *Store) allGoalsStateCounts(ctx context.Context, q AllGoalsQuery) (map[string]int, error) {
+	where, args := "1=1", []any{}
+	if len(q.Boards) > 0 {
+		where += ` AND board_id IN (` + placeholders(len(q.Boards)) + `)`
+		for _, b := range q.Boards {
+			args = append(args, b)
+		}
+	}
+	if q.HideArchived {
+		where += " AND " + notArchivedSQL
+	}
+	var rows []struct {
+		State string `db:"state"`
+		N     int    `db:"n"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT state, COUNT(*) AS n FROM board_goals WHERE `+where+` GROUP BY state`, args...); err != nil {
+		return nil, err
+	}
+	counts := map[string]int{GoalProposed: 0, GoalActive: 0, GoalBlocked: 0, GoalDone: 0, GoalDropped: 0}
+	for _, r := range rows {
+		if validGoalState(r.State) {
+			counts[r.State] = r.N
+		}
+	}
+	return counts, nil
 }
 
 // allBoardsTag stands for "every board" where a cursor names its board.

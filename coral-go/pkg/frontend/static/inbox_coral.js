@@ -33,14 +33,23 @@ async function json(resp, server) {
 
 /** The local Inbox spans the same online registered machines as Saved and Teams.
  * IDs are only unique on their source machine; qualify the team before any row is opened. */
-async function inboxRows(path, field, personal = false) {
+async function inboxRows(path, field, personal = false, follow = 0) { // follow: how many more pages to read per computer while it sends a next_cursor (the goal reads, #22180)
     const servers = personal && isCloud() ? personalInboxSources().filter(s => personalInboxAllowed(s.id)).map(s => s.id) : [...(isCloud() ? [] : ['local']), ...new Set(state.hub ? (state.servers || []).filter(s => s.id && s.id !== 'local' && s.status === 'online').map(s => s.id) : [])];
     const results = await Promise.allSettled(servers.map(async server => {
-        const data = await json(await serverFetch(server, path), server);
+        let data = await json(await serverFetch(server, path), server);
         if (personal && !Array.isArray(data[field])) throw new Error('The task list was not usable.');
-        const rows = Array.isArray(data[field]) ? (personal ? data[field].slice(0, 100) : data[field]) : [];
+        const rows = Array.isArray(data[field]) ? (personal ? data[field].slice(0, 100) : data[field].slice()) : [];
+        const totals = data && data.state_counts && typeof data.state_counts === 'object' ? data.state_counts : null;
+        let more = !!(data && data.next_cursor);
+        for (let n = 0; more && n < follow; n++) { // one request at a time, each after the last answered
+            data = await json(await serverFetch(server, `${path}&cursor=${encodeURIComponent(data.next_cursor)}`), server);
+            if (Array.isArray(data[field])) rows.push(...data[field]);
+            more = !!(data && data.next_cursor);
+        }
+        Object.defineProperties(rows, { totals: { value: totals }, more: { value: more } });
         noteBoardLabels(rows, 'board_id', server);
-        return rows.filter(row => !personal || (validTask(row) && personalInboxAllowed(server))).map(row => ({ ...row, server, board_id: identityKey(server, row.board_id) }));
+        const out = rows.filter(row => !personal || (validTask(row) && personalInboxAllowed(server))).map(row => ({ ...row, server, board_id: identityKey(server, row.board_id) }));
+        return Object.defineProperties(out, { totals: { value: totals }, more: { value: rows.more } });
     }));
     const updates = results.filter(r => r.status === 'rejected' && r.reason?.code === 'coral_too_old').map(r => r.reason.message);
     const failed = results.some(result => result.status === 'rejected'); // a read that failed or was refused is told to the caller, which backs off (#13389)
@@ -48,24 +57,47 @@ async function inboxRows(path, field, personal = false) {
     const updated = row => { const time = Date.parse(row.updated_at); return Number.isFinite(time) ? time : -Infinity; };
     const merged = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
         .sort((a, b) => updated(a) === updated(b) ? 0 : updated(b) - updated(a));
-    return Object.defineProperties(merged, { failed: { value: failed }, updates: { value: updates } });
+    const sums = results.filter(r => r.status === 'fulfilled' && r.value.totals).map(r => r.value.totals);
+    const totals = sums.length ? sums.reduce((all, t) => { for (const [k, n] of Object.entries(t)) all[k] = (all[k] || 0) + (Number(n) || 0); return all; }, {}) : null; // each computer's true count per state, added up
+    const more = results.some(r => r.status === 'fulfilled' && r.value.more);
+    return Object.defineProperties(merged, { failed: { value: failed }, updates: { value: updates }, totals: { value: totals }, more: { value: more } });
 }
 
 /** Open goals from this Coral and its registered machines, preserving team identity. */
-let goalsFailed = false, doneCapped = false, allCapped = false, goalUpdates = [];
+let goalsFailed = false, doneCapped = false, allCapped = false, goalUpdates = [], goalTotals = null;
+const GOAL_PAGES = 20; // 20 more pages of 100 open goals per computer at the most
 export const goalsUpdateNote = () => goalUpdates.join('. ');
 const DONE_PAGE = 100;
 /** Whether a computer sent a whole page of finished goals: there may be newer ones that are not listed (#14613); the Done list then says it shows the first ones. */
 export const doneGoalsCapped = (kind = 'done') => kind === 'all' ? allCapped : doneCapped;
 export const goalsReadFailed = () => goalsFailed;
 /** ONE read of the goals per call, as Security's conditions on the goals reader pin (#13389: one request in flight, one per gap): the open goals, or, with `finished`, the goals that are done (state=done, the first DONE_PAGE a computer sends, oldest first). The Goals folder asks for the finished ones only while its Done pill is picked (#14601, #14641: a second read on every gap broke the one-read-per-gap rule and the Hub's query census). */
-export async function listInboxGoals(finished = false, archived = false) { // finished: true or 'done' for the done goals, 'dropped' for the dropped ones (#16371), false for the open ones
-    const state = finished === 'all' ? 'proposed,active,blocked,done,dropped' : finished === 'dropped' ? 'dropped' : 'done';
-    const rows = await inboxRows((finished ? `/api/goals?state=${state}&limit=` + DONE_PAGE : '/api/goals?limit=100') + (archived ? '&include_archived=1' : ''), 'goals');
+export async function listInboxGoals(finished = false, archived = false) { // finished: true or 'done' for the done goals, 'dropped' for the dropped ones (#16371), 'all' for the open ones and one page of the finished, false for the open ones
+    const tail = archived ? '&include_archived=1' : '';
+    const closedState = finished === 'dropped' ? 'dropped' : 'done';
+    // The open goals are read to the last page (a computer's page is 100 at most, oldest first: the first page alone left a team's newer active goals off the list, #22180); the finished ones stay one capped page, as they were.
+    const open = () => inboxRows('/api/goals?limit=100' + tail, 'goals', false, GOAL_PAGES);
+    const closed = state => inboxRows(`/api/goals?state=${state}&limit=` + DONE_PAGE + tail, 'goals');
+    const parts = [];
+    if (finished === 'all') { parts.push(await open()); parts.push(await closed('done,dropped')); }
+    else parts.push(finished ? await closed(closedState) : await open());
+    const rows = Object.defineProperties(parts.flatMap(p => p), { failed: { value: parts.some(p => p.failed) }, updates: { value: parts.flatMap(p => p.updates || []) } });
     goalsFailed = !!rows.failed; goalUpdates = rows.updates || [];
-    if (finished === 'all') allCapped = Object.values(rows.reduce((n, d) => (n[d.server] = (n[d.server] || 0) + 1, n), {})).some(n => n >= DONE_PAGE);
-    if (finished && state === 'done') doneCapped = Object.values(rows.reduce((n, d) => (n[d.server] = (n[d.server] || 0) + 1, n), {})).some(n => n >= DONE_PAGE);
+    goalTotals = parts.map(p => p.totals).find(Boolean) || goalTotals;
+    const capped = rows => Object.values(rows.reduce((n, d) => (n[d.server] = (n[d.server] || 0) + 1, n), {})).some(n => n >= DONE_PAGE);
+    const closedRows = finished === 'all' ? parts[1] : finished ? parts[0] : [];
+    if (finished === 'all') allCapped = capped(closedRows);
+    if (finished && finished !== 'all' && finished !== 'dropped') doneCapped = capped(closedRows);
     return rows;
+}
+/** The true number of goals in each state, from the last read that carried them (the server counts them all, not the page it sent): {proposed, active, blocked, done, dropped}, or null before any. */
+export const goalStateTotals = () => goalTotals;
+/** One small read for the totals alone (a page of one goal): the state menu asks it when it opens. */
+export async function readGoalStateTotals(archived = false) {
+    const rows = await inboxRows('/api/goals?limit=1' + (archived ? '&include_archived=1' : ''), 'goals');
+    goalsFailed = !!rows.failed;
+    if (rows.totals) goalTotals = rows.totals;
+    return rows.totals;
 }
 
 const validTask = row => row && Number.isSafeInteger(row.id) && row.id > 0 && typeof row.board_id === 'string' && !!row.board_id.trim() && [...row.board_id].length <= 200 && !/[\u0000-\u001f\u007f-\u009f/\\%?#]/.test(row.board_id) && !row.board_id.includes('..') && !row.board_id.startsWith('.');
