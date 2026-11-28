@@ -5,7 +5,6 @@
     --fs-needs-icon: 1.125rem;
     --needs-control-height: 30px;
     --needs-goal-color: var(--sh-decorator);
-    max-width: 880px;
     min-width: 0;
     color: var(--text-primary);
     font-size: var(--fs-lg,0.875rem);
@@ -225,8 +224,14 @@
 }
 
 .nl-hover-actions {
-    display: none;
+    display: inline-flex;
+    visibility: hidden; /* its room is kept at rest: nothing moves on hover (#22178) */
+    justify-content: flex-end;
+    min-width: 58px; /* as wide as the time it stands over: the time and the controls share one slot, so reserving the room does not double the column */
+    margin-right: -66px; /* the time's 58 px and the 8 px gap: the time sits under the controls, both end at the same edge */
 }
+
+.nl-row:not(.nl-file) .nl-side > .nl-new { order: -1; } /* the controls sit right before the time (they share its slot), so the New badge goes ahead of them */
 
 .nl-more {
     display: none;
@@ -242,11 +247,11 @@
 }
 
 .nl-row:is(:hover,:focus-within) .nl-hover-actions,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions {
-    display: inline-flex;
+    visibility: visible;
 }
 
 .nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
-    display: none;
+    visibility: hidden;
 }
 
 .nl-question-box {
@@ -505,6 +510,7 @@
 
     .nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
         display: block;
+        visibility: visible;
     }
 
     .nl-more {
@@ -621,6 +627,7 @@
 
     .nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
         display: block;
+        visibility: visible;
     }
 
     .nl-question .nl-actions {
@@ -825,9 +832,9 @@
 /* #22132: a file row's Save for later, a square outlined icon button that takes the agent's and the time's place on hover or focus. */
 .nl-hover-actions .btn.nl-save-later { width: var(--needs-control-height); min-width: var(--needs-control-height); height: var(--needs-control-height); padding: 0; justify-content: center; color: var(--text-secondary); }
 .nl-save-later .nl-icon { flex: none; width: auto; height: auto; line-height: 1; }
-.nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: none; }
-@media (pointer:coarse) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; } }
-@media (max-width:767px) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; } }
+.nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { visibility: hidden; }
+@media (pointer:coarse) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; visibility: visible; } }
+@media (max-width:767px) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; visibility: visible; } }
 /* #22132: the agent's link is 44 px tall at rest, so the side keeps that height while the 30 px button stands in for it: the row does not change height on hover. */
 .nl-file .nl-side:has(> .nl-save-hover) { min-height: 44px; }
 @media (min-width:768px) and (pointer:fine) { /* the filled bookmark stays while the save is on its way, even when the pointer has left (a phone shows no icon) */

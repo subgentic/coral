@@ -36,7 +36,7 @@
 @media (pointer: coarse), (max-width: 767px) { .al-team .team-label-link { position: relative; } .al-team .team-label-link::after { content: ""; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; } } /* a tap target of 44 px: the link's own box stays as the words, the hit area is its transparent ::after (the rule touch_needs_tablet_browser counts), #21642 */
 
 /* #22100, the approved Activity mock: a calm list. A day heading with its count above its own box; each row is a kind mark, the name, one line of what you did and where, and the clock time at the right. */
-.al-sum, .al-days { max-width: 55rem; } /* the mock's list is 880 px at most */
+/* the lists take the full pane (Operator 2026-11-28, #22177); long text keeps its own measure below */
 .al-sum { font-size: var(--fs-md); font-weight: var(--fw-strong); margin: 0 0 var(--space-lg) var(--space-xs); min-height: 1.9rem; display: flex; align-items: center; }
 .al-days > .al-date-head { display: flex; align-items: baseline; gap: var(--space-md); margin: var(--space-2xl) 0 var(--space-sm) var(--space-xs); padding: 0; background: none; border: 0; position: static; font-size: var(--fs-base); font-weight: var(--fw-strong); color: var(--text-secondary); text-transform: none; letter-spacing: 0; }
 .al-days > .al-date-head:first-child { margin-top: 0; }
