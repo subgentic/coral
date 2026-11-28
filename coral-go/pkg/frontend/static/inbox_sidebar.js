@@ -1557,7 +1557,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     activeNeedsTeam = team;
     needsFilters = profile.filters; needsBar = profile.bar; needsOrder = profile.order; queries.needs = profile.query; needsState = profile.state; needsTable = profile.table;
     const toolbarHost = DT.el('div', 'team-needs-toolbar'), body = DT.el('div', 'team-needs-body');
-    host.replaceChildren(toolbarHost, body);
+    // Build the replacement before attaching it: emptying the live page first clamps its scroll position and moves the control under a held pointer.
     let disposed = false, drawing = false, signature = '', pressed = null, deferred = false, releaseTimer = 0;
     // A live update does not replace what the finger is pressing (#21716): while a press is down inside this page, the redraw waits through its click, then happens once. A press older than 10 s, or on a control that has left the page, holds nothing.
     const holding = () => !!pressed && Date.now() - pressed.at < 10000 && pressed.el.isConnected && host.contains(pressed.el);
@@ -1607,6 +1607,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     document.addEventListener('coral:needs-updated', redraw);
     document.addEventListener('coral:team-needs-count', redraw);
     redraw();
+    host.replaceChildren(toolbarHost, body);
     Promise.allSettled([refreshReviews(true), refreshOperatorAsks(true), refreshTeamNeedsCount(team)]).then(redraw);
     return dispose;
 }
