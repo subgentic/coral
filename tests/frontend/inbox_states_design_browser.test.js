@@ -42,13 +42,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await ev(`(() => { window.__m.add('Backend Dev', 'B', 4, { sleeping: false, board_project: '${team}', session_id: 'sid-perm' }); return true; })()`);
         await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length >= 1`, 'the agent', 8000);
         await ev(`(async () => { window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, waiting_for_input: true, waiting_kind: 'permission', waiting_since: new Date(Date.now() - 120000).toISOString(), waiting_summary: 'Wants to run: git push origin main --tags && gh release view v2.1.1 --json url,tagName' })); return true; })()`);
-        await waitFor(`document.querySelectorAll('${T} tbody tr.inbox-card-tr').length >= 6`, 'the rows', 20000);
+        await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 6`, 'the rows', 20000); // Needs you is the ledger (#22094)
+        await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()); true`); // every state is seen: the ledger's groups open
         await new Promise(r => setTimeout(r, 600)); // sleep-ok: the list's first paint and the kind icons settle
         await ev(framesJs(10));
         const text = await ev(`document.querySelector('${T}').innerText`);
-        const yn = await ev(`(() => { const rows = [...document.querySelectorAll('${T} tbody tr')]; const has = re => rows.filter(r => re.test(r.textContent) && r.querySelector('.inbox-deny-action')).length; return { short: has(/Tag v2\\.1\\.1/), long: has(/Ship it\\? x{50}/), longRow: rows.filter(r => /Ship it\\? x{50}/.test(r.textContent)).length }; })()`);
+        const yn = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')]; const has = re => rows.filter(r => re.test(r.textContent) && r.querySelector('.inbox-deny-action')).length; return { short: has(/Tag v2\\.1\\.1/), long: has(/Ship it\\? x{50}/), longRow: rows.filter(r => /Ship it\\? x{50}/.test(r.textContent)).length }; })()`);
         check(yn.short === 1 && yn.longRow >= 1 && yn.long === 0, `Approve/Deny on a short Yes/No ask only; a 600-character ask the row cuts keeps Reply and the dialog: ${JSON.stringify(yn)}`);
-        check(/New version v3/.test(text) && /2 new comments/.test(text), `the change badges are in the rows: ${text.slice(0, 200)}`);
+        check(/version 3/.test(text) && /2 new comments/.test(text), `the change badges are in the rows (the ledger says 'version 3' beside the name, #22094): ${text.slice(0, 200)}`);
         for (const theme of ['dark', 'light']) {
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`); await ev(framesJs(10));
             await ev(`document.querySelector('${T}').scrollIntoView(); true`);
@@ -57,17 +58,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
         // the away strip: the person comes back after a gap
         await ev(`(() => { const real = Date.now.bind(Date); Date.now = () => real() + 400000; document.dispatchEvent(new Event('pointerdown')); Date.now = real; return true; })()`);
         await waitFor(`!!document.querySelector('.inbox-away strong')`, 'the away strip', 8000);
-        // the popover: the earlier-versions link of the new-version file
+        // Retired on the ledger (#22094, by design): the row's earlier-versions link and its popover. The ledger keeps one row per file and says its version; earlier versions are listed in the file viewer (inbox_review_versions_browser; as needs_phone_walk_browser records)
         await ev(`document.documentElement.setAttribute('data-theme', 'dark'); window.scrollTo(0, 0); true`); await ev(framesJs(10));
         await shot('inbox-away-1280-dark');
-        await ev(`[...document.querySelectorAll('${T} tbody .inbox-review-earlier')].find(x => /^2 /.test(x.textContent)).scrollIntoView({ block: 'center' }); true`);
-        await ev(`window.__earlierLink = [...document.querySelectorAll('${T} tbody .inbox-review-earlier')].find(x => /^2 /.test(x.textContent)); window.__earlierLink.click(); true`);
-        await waitFor(`!!document.querySelector('.version-list-pop[open] .version-list-entry')`, 'the earlier versions popover', 10000);
-        const pop = await ev(`(() => { const d = document.querySelector('.version-list-pop'), a = window.__earlierLink.getBoundingClientRect(), b = d.getBoundingClientRect(); return { modal: d.matches(':modal'), head: d.querySelector('h2').textContent, shown: [...d.querySelectorAll('.version-list-entry')].filter(e => e.offsetParent).length, gap: Math.min(Math.abs(Math.round(b.top - a.bottom)), Math.abs(Math.round(a.top - b.bottom))), left: Math.round(b.left - a.left), compare: [...d.querySelectorAll('.version-list-compare')].filter(e => e.offsetParent).length, latest: [...d.querySelectorAll('.version-list-entry[aria-current="true"] .version-list-latest')].length }; })()`);
-        check(!pop.modal && pop.head === 'Earlier versions' && pop.shown === 3 && pop.compare === 1 && pop.latest === 1 /* the newest says Latest and has no Compare of its own (the mock, #19870) */ && pop.gap >= 0 && pop.gap <= 12, `the earlier versions are a popover under the link, not a dialog: ${JSON.stringify(pop)}`);
-        await shot('inbox-popover-1280-dark');
-        await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
-        check(!(await ev(`!!document.querySelector('.version-list-pop')`)), 'Escape closes the popover');
+        check(await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file .nl-version')].some(v => v.textContent === 'version 3' && v.getClientRects().length > 0)`), 'the new-version file says version 3 in its row, seen');
         // the footer and the muted line are under the list
         await ev(`document.querySelector('${T}').scrollIntoView({ block: 'end' }); window.scrollTo(0, document.body.scrollHeight); true`); await ev(framesJs(10));
         await shot('inbox-footer-1280-dark');
@@ -80,9 +74,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
         check(/^\d+ saved$/.test(sv.head || '') && sv.pill === 'Open' && !/^rgba\(0, 0, 0, 0\)$/.test(sv.bg || '') && sv.tile, `the Saved page says what it holds, and Open is the picked, filled half of the switch with no number (#22108): ${JSON.stringify(sv)}`);
         await shot('inbox-saved-1280-dark');
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('${T} tbody tr.inbox-card-tr').length >= 6`, 'the rows again', 15000);
-        // the bulk bar: tick two rows
-        await ev(`(() => { for (const tr of [...document.querySelectorAll('${T} tbody tr.inbox-card-tr.inbox-file-row')].slice(0, 2)) tr.querySelector('input[type=checkbox]').click(); return true; })()`);
+        await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 6`, 'the rows again', 15000);
+        // the bulk bar: tick two file rows
+        await ev(`(() => { for (const tr of [...document.querySelectorAll('${T} .nl-row.nl-file')].slice(0, 2)) tr.querySelector('input[type=checkbox]').click(); return true; })()`);
         await ev(framesJs(10)); await ev(`window.scrollTo(0, 0); true`);
         await shot('inbox-bulk-1280-light');
         // the same states on a phone, for the review page (#19841)

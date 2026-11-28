@@ -55,13 +55,15 @@ const { coralReady } = require('./helpers/wait');
             await shot(`words-confirm-${w}`);
             await ev(`document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)').click(); true`);
         }
-        // the agent row's status on the phone's list, drawn: sentence case, not upper-cased (an agent that needs you; the phone has no chip since #10691, the state is the row's second line)
+        // the agent row's state on the phone's list, in words: sentence case, not upper-cased. Sidebar mock v2 (#22105) draws no status line or chip on a row: the mark is the state, its native title names it, and the row's aria-label says it
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.switchNavTab('agents'); window._coralSetLiveSessions([{ session_id: 'i1', name: 'idle-1', agent_type: 'claude', working_directory: '/tmp/x', sleeping: false, display_name: 'Idle One', model: 'claude-opus-5-5', summary: 'Waiting for work', waiting_for_input: true }]); true`);
-        await waitFor(`!!document.querySelector('#mobile-session-list .session-status-line') && document.querySelector('#mobile-session-list .session-status-line').getClientRects().length > 0`, 'the phone row status line, drawn', 8000);
-        const chip = await ev(`(() => { const c = document.querySelector('#mobile-session-list .session-status-line'); return { text: c.textContent.trim(), transform: getComputedStyle(c).textTransform }; })()`);
-        assert.equal(chip.transform, 'none', 'the row status is not upper-cased: ' + JSON.stringify(chip));
-        assert.match(chip.text, /^[A-Z][a-z]/, 'its words are sentence case: ' + JSON.stringify(chip));
+        await waitFor(`[...document.querySelectorAll('#mobile-session-list .session-dot[class*="mk-"]')].some(d => d.getClientRects().length > 0)`, 'the phone row mark, drawn', 8000);
+        const chip = await ev(`(() => { const d = [...document.querySelectorAll('#mobile-session-list .session-dot[class*="mk-"]')].find(x => x.getClientRects().length > 0), row = d.parentElement.closest('[aria-label]'), line = [...document.querySelectorAll('#mobile-session-list .session-status-line')].filter(x => x.getClientRects().length > 0).length; const name = row && row.querySelector('.session-label, .session-label-name'); return { text: d.getAttribute('title') || '', aria: row ? row.getAttribute('aria-label') : '', line, transform: name ? getComputedStyle(name).textTransform : 'none' }; })()`);
+        assert.equal(chip.line, 0, 'mock v2: no status line on the phone row: ' + JSON.stringify(chip));
+        assert.equal(chip.transform, 'none', 'the row words are not upper-cased: ' + JSON.stringify(chip));
+        assert.match(chip.text, /^[A-Z][a-z]/, 'the mark names the state in sentence case: ' + JSON.stringify(chip));
+        assert.match(chip.aria, /, [A-Z][a-z]+( [a-z]+)*/, 'the row says its state in sentence case: ' + JSON.stringify(chip));
         await shot('words-phone-card-390');
         console.log('PASS ui words: create buttons without a plus, no Close X and Cancel closes, a sentence-case confirm title and phone row status');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
