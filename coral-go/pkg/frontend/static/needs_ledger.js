@@ -66,14 +66,15 @@ export function needsLedger(cfg) {
         summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : `${rows.length}${cfg.more ? '+' : ''} items`));
         if (!selected.length) { summary.append(el('span', 'nl-summary-new', `· ${rows.filter(unread).length} new`)); const select = button(selecting ? 'Cancel' : 'Select', 'btn btn-small btn-quiet nl-selection-mode', () => { if (selecting) api.clear(); else { selecting = true; sync(); } }); summary.append(select); }
         else {
-            for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.goalDone) ? ['Mark unread', 'Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => keepPlace(() => action.run(chosen()))); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
+            for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.review || s.goalDone) ? ['Mark unread'] : []), ...(selected.every(s => s.goalDone) ? ['Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => keepPlace(() => action.run(chosen()))); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
             summary.append(button('Clear', 'btn btn-small btn-quiet', api.clear));
         }
     }
     const checkboxTop = checkbox(rows, 'Select all items');
     function meta(row, flat) {
         const a = about(row), box = el('div', 'nl-meta'), add = node => { if (!node) return; if (box.childNodes.length) box.append(document.createTextNode(' · ')); box.append(node); };
-        if (!row.review) add(agentLink(row));
+        if (row.review) { add(teamLink(row)); return box; }
+        add(agentLink(row));
         if (flat || !a.goalId || permission(row)) add(teamLink(row));
         if (flat && a.goalId) add(goalLink(a));
         if (a.taskId && (flat || !permission(row))) add(taskLink(a));
@@ -112,7 +113,7 @@ export function needsLedger(cfg) {
         if (row.review) { const fileButton = button(title, 'nl-file-open', () => openRow(row)); heading.replaceChildren(fileButton); { const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; if (v > 1) fileButton.append(el('span', 'nl-version', `version ${v}`)); } /* the number is the review's own or the first word of its version line (the line is what the server sends) */ }
         body.append(heading);
         if (row.review) { const note = cfg.fileQuestion(row); if (note) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note))); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
-        else body.append(meta(row, flat));
+        body.append(meta(row, flat));
         const contextNote = cfg.contextNote(row); if (contextNote) body.append(el('div', 'nl-meta', safe(contextNote)));
         if (!row.review && !isQuestion && !isPermission && words) body.append(el('div', 'nl-other-text', words));
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'), text = lines.slice(1).join('\n'); cfg.questionBox(box, row, text); body.append(box); }
@@ -141,6 +142,8 @@ export function needsLedger(cfg) {
         else {
             cfg.dragFile?.(r, row); // a file row dragged onto Saved is saved (#11641)
             const entries = cfg.decidedFile(row) ? extraActions.filter(x => x.label === 'Dismiss') : [], save = cfg.saveLater?.(row), hover = el('span', 'nl-hover-actions nl-save-hover');
+            const read = bulkActions.find(a => a.label === 'Mark unread');
+            if (read && !unread(row) && !read.hidden?.([row]) && !read.disabled?.([row])) entries.push({ label: 'Mark unread', run: () => read.run([row]) });
             if (save) {
                 const run = () => saveFile(row, save), mark = button('', 'btn btn-small btn-quiet btn-icon nl-save-later', run);
                 mark.append(icon('bookmark_border')); mark.title = 'Save for later'; mark.setAttribute('aria-label', `Save for later: ${title}`); hover.append(mark); entries.unshift({ label: 'Save for later', run });
