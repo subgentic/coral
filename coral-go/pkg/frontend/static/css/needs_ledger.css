@@ -880,3 +880,8 @@
 
 /* The header chevron folds the same group as its title; keep a phone-sized hit target. */
 .needs-ledger .nl-group-chevron { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+
+/* File metadata reserves its touch target instead of covering the title above. */
+@media(max-width:767px),(pointer:coarse) {
+    .nl-file .nl-meta .team-label-link { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; }
+}
