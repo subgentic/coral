@@ -102,7 +102,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`!!document.querySelector('dialog[open]')`), false, at + 'a check opens nothing');
             let b = await bar();
             assert.ok(b && b.count === '1 selected', at + 'the bar says 1 selected: ' + JSON.stringify(b));
-            assert.deepEqual(b.actions.map(a => a.label), ['Dismiss', 'Mark as read', 'Clear'], at + 'the bar: Dismiss, Mark as read and Clear (#22094): ' + JSON.stringify(b.actions));
+            assert.deepEqual(b.actions.filter(a => !a.off).map(a => a.label), ['Dismiss', 'Mark as read', 'Clear'], at + 'the bar shows Dismiss, Mark as read and Clear; Mark unread is there but off for an unread file (#22094): ' + JSON.stringify(b.actions));
             if (!(b.oneLine && b.h <= 64 && b.small.length === 0)) late.push(at + 'the bar is one line, every target 44 px, each named (Gmail, #11707): ' + JSON.stringify({ h: b.h, oneLine: b.oneLine, small: b.small }));
             // the bar is the top row of the list and stays there while the list scrolls (the operator, comment 28; #11707)
             const stay = await ev(`(() => { const bar = document.querySelector('${T} .nl-summary'), sc = document.getElementById('group-table-view'); sc.scrollTop = sc.scrollTop + 500; const r = bar.getBoundingClientRect(), t = sc.getBoundingClientRect(); return { top: Math.round(r.top - t.top), shown: r.height > 0 }; })()`);
