@@ -20,7 +20,7 @@
 .sl-flag { font-size: var(--fs-base); color: var(--avatar-6); align-self: center; text-decoration: none; }
 .sl-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .sl-sep { flex: none; }
-.sl-right { display: grid; grid-template-columns: 1rem auto 1.375rem 4rem; align-items: center; column-gap: var(--space-md); justify-items: end; }
+.sl-right { display: grid; grid-template-columns: 1rem auto 1.375rem 4rem; align-items: center; column-gap: var(--space-md); justify-items: end; align-self: start; min-height: calc(var(--fs-lg) * 1.5); } /* the verdict, who and when on the title line, at its right (Operator, task #22185), as the time is on the other ledgers */
 .sl-col { display: inline-flex; align-items: center; }
 .sl-star-on { font-size: var(--fs-title); color: var(--text-secondary); }
 .sl-tag { background: var(--bg-tertiary); color: var(--text-secondary); white-space: nowrap; }
@@ -43,7 +43,7 @@
 .sl-act, .sl-actions .inbox-row-more-toggle { min-height: 1.75rem; height: 1.75rem; padding-block: 0; }
 .sl-actions .inbox-row-more-toggle:not(.btn-icon) { display: inline-flex; align-items: center; gap: 2px; }
 .inbox-more-arrow { font-size: var(--fs-lg); }
-@media (hover: none) { .saved-ledger:not(.saved-ledger-phone) .sl-row { grid-template-columns: 1.25rem minmax(0, 1fr) auto auto; } .saved-ledger:not(.saved-ledger-phone) .sl-actions { display: flex; position: static; padding: 0; background: none; } .saved-ledger:not(.saved-ledger-phone) .sl-row:is(:hover, :focus-within) .sl-right { visibility: visible; } } /* a touch screen wider than a phone: the buttons in a fourth column beside the right side, on one line */
+@media (hover: none) { .saved-ledger:not(.saved-ledger-phone) .sl-row { grid-template-columns: 1.25rem minmax(0, 1fr) auto auto; } .saved-ledger:not(.saved-ledger-phone) .sl-actions { display: flex; position: static; padding: 0; background: none; align-self: start; min-height: calc(var(--fs-lg) * 1.5); align-items: center; } .saved-ledger:not(.saved-ledger-phone) .sl-row:is(:hover, :focus-within) .sl-right { visibility: visible; } } /* a touch screen wider than a phone: the buttons in a fourth column beside the right side, on one line */
 .sl-act { white-space: nowrap; }
 /* A phone: the "..." menu on every row, 44 by 44; the time, the agent icon and the text are left out. */
 .saved-ledger-phone .sl-row { grid-template-columns: 1.125rem minmax(0, 1fr) auto auto; column-gap: var(--space-md); padding: var(--space-md); align-items: start; }
