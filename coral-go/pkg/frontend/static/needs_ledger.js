@@ -173,9 +173,10 @@ export function needsLedger(cfg) {
         if (!node || !near) return;
         const spots = [document.scrollingElement]; for (let e = node.parentElement; e; e = e.parentElement) if (e.scrollTop > 0) spots.push(e);
         const tops = spots.map(e => e.scrollTop);
+        let buildTimeout;
         let viewer = document.getElementById('artifact-viewer'); // built on the first file opened: until then, watched for on the page
         const watch = new MutationObserver(async () => {
-            if (!viewer) { viewer = document.getElementById('artifact-viewer'); if (viewer) { watch.disconnect(); watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); } return; }
+            if (!viewer) { viewer = document.getElementById('artifact-viewer'); if (viewer) { clearTimeout(buildTimeout); watch.disconnect(); watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); } return; }
             if (!viewer.hidden) return; watch.disconnect();
             let placed = false;
             for (let k = 0; k < 90 && viewer.hidden; k++) { // the row goes when its decision lands, and the list may draw more than once as the reviews settle; a file opened again ends it
@@ -187,7 +188,7 @@ export function needsLedger(cfg) {
                 await new Promise(r => requestAnimationFrame(r));
             }
         });
-        if (viewer) watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); else watch.observe(document.body, { childList: true });
+        if (viewer) watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); else { watch.observe(document.body, { childList: true }); buildTimeout = setTimeout(() => watch.disconnect(), 10000); }
     }
     function saveFile(row, save) { // the row leaves for Saved: the filled bookmark until it goes, then the keyboard on its neighbour (the button it was on is gone)
         const key = keyOf(row), node = root.querySelector(`.nl-row[data-needs-key="${CSS.escape(key)}"]`), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), i = shown.indexOf(node), near = i < 0 ? '' : (shown[i + 1] || shown[i - 1])?.dataset.needsKey || '';

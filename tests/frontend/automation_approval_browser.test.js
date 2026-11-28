@@ -48,6 +48,20 @@ const view = (extra = {}) => ({ name: 'nightly-deps', description: '', team: 'te
                             window.__asks = []; return json({ ok: true, ran: true, result: Number(m[1]) === 17 ? 'approved' : 'denied', action: Number(m[1]) === 17 ? 'approve-automation' : 'deny-automation' }); }
                         return orig(u, o); };
                     return true; })()`);
+                // #22280: a nested title has siblings inside its own wrapper, not the row body.
+                // Missing metadata must append to the body without using that nested sibling as an insertBefore reference.
+                if (w === 1440 && theme === 'dark') {
+                    await ev(`(async () => {
+                        const row = document.createElement('article'); row.id = 'automation-no-meta'; row.className = 'nl-row';
+                        row.innerHTML = '<div class="nl-body"><button><span class="nl-title">Proposal</span><span>Nested sibling</span></button></div><div class="fixture-actions"></div>';
+                        document.body.append(row);
+                        const m = await import((window.__coralStatic || '/static/') + 'automation_approval.js');
+                        m.addAutomationButtons(window.__asks[0], row.querySelector('.fixture-actions')); return true;
+                    })()`);
+                    await waitFor(`!!document.querySelector('#automation-no-meta [data-automation-card]')`, 'missing metadata still draws the automation card', 8000);
+                    assert.equal(await ev(`document.querySelector('#automation-no-meta .nl-meta').parentElement.className`), 'nl-body');
+                    await ev(`document.getElementById('automation-no-meta').remove(); true`);
+                }
                 await ev(`window.switchNavTab('hub-inbox'); true`);
                 await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1 && !!document.querySelector('[data-automation-action=approve]') && !!document.querySelector('[data-automation-card] .autoc-step')`, at + 'one row with the card, Approve and Deny', 12000);
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the list redraws once after the card is in; no state names it, so the settled row is read after a beat

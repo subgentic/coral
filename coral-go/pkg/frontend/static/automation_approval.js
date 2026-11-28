@@ -146,7 +146,7 @@ async function drawCard(a, box, name, hash, again) {
         const head = row.querySelector('.nl-title'), body = row.querySelector('.nl-body'); if (!head || !body) return;
         head.textContent = title; row.setAttribute('aria-label', title);
         row.querySelector('.nl-other-text')?.remove();
-        const meta = row.querySelector('.nl-meta') || body.insertBefore(el('div', 'nl-meta'), head.nextSibling);
+        let meta = row.querySelector('.nl-meta'); if (!meta) body.append(meta = el('div', 'nl-meta'));
         meta.prepend(el('span', 'inbox-kind-ask', 'Automation approval'), document.createTextNode(' \u00b7 '));
         meta.append(document.createTextNode(' '), chip);
         msg = el('div', 'autoc-msg'); meta.after(msg);
