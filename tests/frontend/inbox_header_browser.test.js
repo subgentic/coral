@@ -44,6 +44,21 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
             for (const [key, url, title] of FOLDERS) {
                 await load(url);
                 await waitFor(`!!document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-folder-head h2')`, `the ${title} header`, 15000); await settle(400);
+                if (key === 'needs') {
+                    const read = () => ev(`(()=>{const t=document.querySelector('.needs-ledger-toolbar'),p=document.querySelector('.nl-phone-summary'),title=document.getElementById('group-table-title'),r=n=>{const b=n?.getBoundingClientRect();return b?{w:b.width,h:b.height,l:b.left,right:b.right}:null};return {title:title?.textContent,id:title?.id,over:document.documentElement.scrollWidth-innerWidth,phone:r(p),select:r(p?.querySelector('.nl-phone-select')),search:r(t?.querySelector('input[type=search]')),tabs:[...t.querySelectorAll('.inbox-needs-tabs button')].map(n=>n.textContent),toggle:r(t.querySelector('.list-bar-toggle'))}})()`);
+                    const n=await read();
+                    check(`${label}: Needs you retains its accessible page title and bounded approved header`,n.title==='Needs you'&&n.id==='group-table-title'&&n.over<=0,JSON.stringify(n));
+                    if(mobile){
+                        check(`${label}: compact phone header includes a 44px Select control`,n.phone?.w>0&&n.select?.w>=44&&n.select?.h>=44&&n.select.right<=w,JSON.stringify(n));
+                        await ev(`document.querySelector('.nl-phone-count').click();true`);
+                        await waitFor(`document.querySelector('.nl-tools-open')`,'phone count opens search and filters');
+                        const tools=await read();check(`${label}: phone search and filters can be revealed without overflow`,tools.search?.w>0&&tools.toggle?.w>=44&&tools.toggle?.h>=44&&tools.over<=0,JSON.stringify(tools));
+                    }else{
+                        check(`${label}: desktop retains search, two attention tabs and filters`,n.search?.w>=158&&n.tabs.length===2&&n.toggle?.w>0,JSON.stringify(n));
+                    }
+                    await shot(`inbox-header-needs-${label}`,mobile?'dark':'light');
+                    continue;
+                }
                 const g = await header();
                 const name = `${label}: ${title}`, two = title === 'Needs you';
                 if (key === 'goals' || key === 'tasks') await shot(`inbox-header-${key}-${label}-${label === '1280' ? 'light' : 'dark'}`, label === '1280' ? 'light' : 'dark');

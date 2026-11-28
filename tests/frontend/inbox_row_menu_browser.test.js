@@ -1,6 +1,4 @@
-// #20203: a sole Dismiss is a direct footer action; real multi-item menus retain refresh/focus guards. The earlier phone Inbox row's ⋯ menu (#137104): a Needs you row for a wait the Operator may dismiss (a permission, a question or a plan) has a 44 px ⋯ button at its right that opens the one menu, whose first action is
-// Dismiss (Lead's dismiss-wait route, #11352); the row stays one line at 56 px, the button is the row's own control (a press never opens the row), it has a name, opens with a tap or the keyboard, and Escape gives the
-// focus back to it. Every waiting row has a ⋯ (a sign-in's holds Dismiss, #11946), and a desktop keeps its table and its Dismiss button. 390 and 360 px with touch, light and dark; isolated dev server, the Inbox's census world.
+// #22205: approved v19 More menus replace direct phone footer Dismiss; existing desktop refresh guards remain.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { axName } = require('./helpers/ax_tree');
@@ -26,7 +24,7 @@ const AGENTS = [
     const key = async (k, code, vk) => { await Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, ...(k === 'Enter' ? { text: '\r' } : {}) }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
     const T = '#group-table-view';
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-group-mode','none');` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
         for (const [w, h, mobile] of [[390, 844, true], [360, 780, true], [1280, 820, false]]) for (const theme of ['dark', 'light']) {
             const at = `${w}px ${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -37,12 +35,12 @@ const AGENTS = [
             await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS)}; window.__inboxTab = m; window.__state = state; m.updateInboxTab(); return true; })()`);
             await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} .dt-table tbody tr').length === 3 && document.querySelector('${T}').getClientRects().length > 0`, at + 'the three waiting agents', 10000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 3 && document.querySelector('${T}').getClientRects().length > 0`, at + 'the three waiting agents', 10000);
             // The list redraws four times in the first ~25 ms after its rows appear (late data), and a tap in that burst lands on a row that is then replaced (#14630): wait until it has been still for 300 ms.
             await ev(`window.__rowChange = performance.now(); new MutationObserver(() => { window.__rowChange = performance.now(); }).observe(document.querySelector('${T}'), { childList: true, subtree: true }); true`);
             await waitFor(`performance.now() - window.__rowChange >= 300`, at + 'the list is still', 6000);
             if (!mobile) {
-                await waitFor(`document.querySelectorAll('${T} .inbox-single-action .inbox-dismiss').length === 3`,at+'desktop single Dismiss actions');
+                await waitFor(`[...document.querySelectorAll('${T} .nl-hover-actions button')].filter(b=>b.textContent==='Dismiss').length === 3`,at+'desktop single Dismiss actions');
                 check(at+'a desktop exposes each sole Dismiss directly',true);
                 await ev(`(async()=>{const S=window.__coralStatic||'/static/',DT=await import(S+'data_table.js'),G=await import(S+'sidebar_groups.js'),M=await import(S+'menu_button.js');window.__refreshRows=[{id:'same-row',waiting_since:'old'}];window.__chosen=[];const node=()=>DT.dataTable({label:'Refresh menu',rows:window.__refreshRows,rowKey:r=>r.id,columns:[{key:'name',label:'Agent',primary:true,cell:r=>r.id},{key:'action',label:'Actions',cell:r=>{const wrap=document.createElement('span'),t=document.createElement('button'),m=document.createElement('div');t.textContent='More';t.className='refresh-test-toggle';t.setAttribute('aria-haspopup','menu');t.setAttribute('aria-expanded','false');t.setAttribute('aria-controls','refresh-test-menu');m.id='refresh-test-menu';m.className='menu';m.hidden=true;for(const label of (r.actions||['First','Second'])){const b=document.createElement('button');b.textContent=label;b.setAttribute('role','menuitem');b.addEventListener('click',()=>window.__chosen.push(r.waiting_since+label));m.append(b)}t.addEventListener('click',()=>M.toggleMenu(t));wrap.append(t,m);return wrap}}],state:DT.tableState()}).el;G.registerGroupSource('refresh-menu-test',{keys:()=>['needs','other'],table:()=>({title:'Needs you refresh fixture',rows:window.__refreshRows,node,signature:JSON.stringify(window.__refreshRows)})});G.openGroupTable('refresh-menu-test','needs');window.__redrawMenu=()=>G.refreshGroupTable('refresh-menu-test');window.__renderMenuNode=node;document.querySelector('.refresh-test-toggle').click();return true})()`);
                 await waitFor(`document.querySelector('.refresh-test-toggle')?.getAttribute('aria-expanded')==='true'`,at+'desktop table menu open');
@@ -63,23 +61,29 @@ const AGENTS = [
                 await waitFor(`!document.getElementById('refresh-test-menu')||document.getElementById('refresh-test-menu').hidden`,at+'removed row does not leave an orphan menu');
                 continue;
             }
-            const rows = await ev(`[...document.querySelectorAll('${T} tr.dt-mailed')].map(tr => { const b=tr.querySelector('.inbox-single-action .inbox-dismiss'),r=b?.getBoundingClientRect(),box=tr.getBoundingClientRect(),title=tr.querySelector('.dt-mail-title');return{title:title.textContent,w:r?.width,h:r?.height,name:b?.getAttribute('aria-label'),popup:b?.getAttribute('aria-haspopup'),inside:!!b&&!b.closest('.dt-mail-open'),below:!!r&&r.top>=title.getBoundingClientRect().bottom,menu:!!tr.querySelector('.inbox-row-more-toggle'),answers:tr.querySelectorAll('.inbox-answer').length};})`);
-            check(at+'every waiting row exposes a named 44 px Dismiss in its footer, outside the row opener',rows.length===3&&rows.every(r=>r.w>=44&&r.h>=44&&r.inside&&r.below&&!r.popup&&!r.menu&&/^Dismiss: Agent/.test(r.name)),JSON.stringify(rows));
-            check(at+'sign-in has Dismiss without an answer control',rows.find(r=>r.title==='Agent Three')?.answers===0);
+            const rows = await ev(`[...document.querySelectorAll('${T} .nl-row')].map(r => { const b=r.querySelector('.nl-more-toggle'),box=b.getBoundingClientRect();return {title:r.querySelector('.nl-title').textContent,w:box.width,h:box.height,name:b.getAttribute('aria-label'),inside:r.contains(b),answers:r.querySelectorAll('.inbox-answer').length};})`);
+            check(at+'each waiting row has a named 44px More target',rows.length===3&&rows.every(r=>r.w>=44&&r.h>=44&&r.inside&&r.name?.startsWith('More actions for ')),JSON.stringify(rows));
+            check(at+'sign-in has no answer control',rows.find(r=>r.title==='Agent Three')?.answers===0);
             check(at+'no sideways scroll',await ev(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`));
-            const probeKey=await ev(`document.querySelector('${T} tr.dt-mailed').dataset.key`),probe=`[...document.querySelectorAll('${T} tr.dt-mailed')].find(r=>r.dataset.key===${JSON.stringify(probeKey)})?.querySelector('.inbox-single-action .inbox-dismiss')`;
+            const first = `document.querySelector('${T} .nl-permission')`;
             const url0=await ev('location.href');
-            const ax=await axName(client,`${T} tr.dt-mailed .inbox-single-action .inbox-dismiss`);
-            check(at+'Dismiss is named in the accessibility tree',!!ax);
-            // The direct action executes once even when its row is replaced immediately after the click.
-            await ev(`(()=>{const b=(${probe});b.click();window.__state.liveSessions=window.__state.liveSessions.map(a=>({...a,waiting_since:new Date(Date.parse(a.waiting_since)-1000).toISOString()}));window.__inboxTab.updateInboxTab();return true;})()`);
-            await waitFor('window.__dismissed.length===1',at+'one direct Dismiss request despite redraw',6000);
+            const ax=await axName(client,`${T} .nl-permission .nl-more-toggle`);
+            check(at+'More is named in the accessibility tree',!!ax);
+            await ev(`(${first}).querySelector('.nl-more-toggle').click();true`);
+            await waitFor(`(${first}).querySelector('.nl-more').open`,at+'tap opens row menu');
+            await key('Escape','Escape',27);
+            check(at+'Escape closes menu and returns focus',await ev(`!(${first}).querySelector('.nl-more').open&&document.activeElement===(${first}).querySelector('.nl-more-toggle')`));
+            await key('Enter','Enter',13);
+            await waitFor(`(${first}).querySelector('.nl-more').open`,at+'keyboard opens row menu');
+            // The menu action executes once despite an immediate row redraw.
+            await ev(`(()=>{const b=[...(${first}).querySelectorAll('.nl-menu button')].find(b=>b.textContent==='Dismiss');b.click();window.__state.liveSessions=window.__state.liveSessions.map(a=>({...a,waiting_since:new Date(Date.parse(a.waiting_since)-1000).toISOString()}));window.__inboxTab.updateInboxTab();return true;})()`);
+            await waitFor('window.__dismissed.length===1',at+'one Dismiss request despite redraw',6000);
             const sent=await ev('window.__dismissed[0]');
             check(at+'Dismiss targets only Agent One',/\/api\/sessions\/live\/ag-one\/dismiss-wait$/.test(sent.url)&&sent.body.session_id===AGENTS[0].session_id,JSON.stringify(sent));
             check(at+'Dismiss never opens the agent',await ev('location.href')===url0);
             await ev(`window.__state.liveSessions=${JSON.stringify([AGENTS[1]])};window.__inboxTab.updateInboxTab();true`);
-            await waitFor(`!![...document.querySelectorAll('${T} tbody tr[data-key]')].find(r=>r.textContent.includes('Agent Two'))?.querySelector('.inbox-single-action .inbox-dismiss')`,at+'second agent action');
-            await ev(`[...document.querySelectorAll('${T} tbody tr[data-key]')].find(r=>r.textContent.includes('Agent Two')).querySelector('.inbox-single-action .inbox-dismiss').focus();true`);
+            await waitFor(`document.querySelector('${T} .nl-question .nl-more-toggle')`,at+'second agent menu');
+            await ev(`document.querySelector('${T} .nl-question .nl-more-toggle').click();[...document.querySelectorAll('${T} .nl-question .nl-menu button')].find(b=>b.textContent==='Dismiss').focus();true`);
             await key('Enter','Enter',13);await waitFor('window.__dismissed.length===2',at+'keyboard Dismiss request',6000);
             check(at+'keyboard Dismiss targets Agent Two once',await ev(`window.__dismissed[1].body.session_id===${JSON.stringify(AGENTS[1].session_id)}`));
             await shot(`inbox-row-dismiss-${w}-${theme}`);
