@@ -72,20 +72,23 @@ const HEX = n => String(n).repeat(64);
         await ev(`import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key]').length>=2`,'Needs you files');
         const bulk = async label => {
-            if(label==='Mark read'){
-                for(const n of [1,2]) await ev(`(() => {const row=[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('plan-${n}.md'));const c=row.querySelector('[role=checkbox],input[type=checkbox]');if(!(c.checked||c.getAttribute('aria-checked')==='true'))c.click();return true;})()`);
-                await waitFor(`[...document.querySelectorAll('.nl-summary button')].some(b=>b.textContent.trim()==='Mark as read'&&!b.disabled)`,'enabled bulk Mark as read');
-                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b=>b.textContent.trim()==='Mark as read').click();true`);
-            } else {
-                // the ledger's bulk bar has Dismiss and Mark as read; Mark unread is each row's own button (needs_ledger_retired_checks.md)
-                for(const n of [1,2]){
-                    await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].some(r=>r.textContent.includes('plan-${n}.md')&&[...r.querySelectorAll('button')].some(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')))`,'row Mark unread for plan-'+n);
-                    await ev(`[...[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('plan-${n}.md')).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')).click();true`);
-                }
-            }
+            await ev(`if(!document.querySelector('.needs-ledger').classList.contains('nl-selection-active'))document.querySelector('.nl-phone-select').click();true`);
+            for(const n of [1,2]) await ev(`(() => {const row=[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('plan-${n}.md'));const c=row.querySelector('input[type=checkbox]');if(!c.checked)c.click();return true;})()`);
+            const text=label==='Mark read'?'Mark as read':label;
+            await waitFor(`[...document.querySelectorAll('.nl-summary button')].some(b=>b.textContent.trim()==='${text}'&&!b.disabled)`,'enabled bulk '+text);
+            await ev(`[...document.querySelectorAll('.nl-summary button')].find(b=>b.textContent.trim()==='${text}').click();true`);
             await waitFor(`window.__files.every(a=>${label==='Mark read'?'':'!'}a.tags.includes('read'))`,'both files '+label);
         };
         await bulk('Mark read');await bulk('Mark unread');
+        await write(HEX(1),true);
+        await ev(`document.querySelector('.nl-phone-select').textContent==='Cancel'&&document.querySelector('.nl-phone-select').click();true`);
+        const file = `[...document.querySelectorAll('.nl-row')].find(r=>r.textContent.includes('plan-1.md'))`;
+        await waitFor(`(${file})?.querySelector('.nl-more-toggle')`,'read file row menu');
+        await ev(`(${file}).querySelector('.nl-more-toggle').click();true`);
+        await waitFor(`(${file}).querySelector('.nl-menu')?.matches(':popover-open')`,'file More opens');
+        await ev(`[...(${file}).querySelectorAll('.nl-menu button')].find(b=>b.textContent==='Mark unread').click();true`);
+        await waitFor(`!window.__files[0].tags.includes('read')`,'row menu marks unread through strict Hub writer');
+        assert.deepEqual(await ev(`window.__rejects`),[],'bulk and row unread never mutate another Hub tag');
         // Approve and Deny settle an earlier version quietly via the decision
         // route; the read-only tags route must never be used for this mutation.
         for (const decision of ['approve','deny']) {
