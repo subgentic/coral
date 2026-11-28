@@ -32,10 +32,10 @@ const SHOWN = OPTIONS.map(o => o.label);
             else await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S}+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             try { await waitFor(`document.querySelectorAll('#group-table-view .inbox-answer').length === ${SHOWN.length}`, at + 'the dialog\'s options are buttons on its row', 15000); }
-            catch (e) { throw new Error(e.message + ' :: rows ' + await ev(`JSON.stringify([...document.querySelectorAll('#group-table-view tbody tr')].map(r => r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160)))`)); }
+            catch (e) { throw new Error(e.message + ' :: rows ' + await ev(`JSON.stringify([...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160)))`)); }
             const names = await ev(`[...document.querySelectorAll('#group-table-view .inbox-answer')].map(b => b.textContent.trim())`);
             assert.deepEqual(names, SHOWN, at + 'the menu\'s own words, in its order');
-            assert.equal(await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].filter(r => r.textContent.includes('it is at a dialog')).length`), 1, at + 'one dialog row: the dialog still inside its minutes is none');
+            assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => r.textContent.includes('it is at a dialog')).length`), 1, at + 'one dialog row: the dialog still inside its minutes is none');
             assert.ok((await ev(`[...document.querySelectorAll('#group-table-view .inbox-hook-note')].map(n => n.textContent)`)).every(t => t === HOOK_NOTE) && await ev(`document.querySelectorAll('#group-table-view .inbox-hook-note').length`) >= 1, at + 'the card says the hooks are not Coral\'s and names the plugin (#21209)');
             assert.equal(await ev(`document.querySelectorAll('#group-table-view .inbox-answer.primary, #group-table-view .inbox-answer[data-default]').length`), 0, at + 'no option is made the default');
             assert.deepEqual(await ev(`window.__answers.length`), 0, at + 'nothing was answered for the person');
