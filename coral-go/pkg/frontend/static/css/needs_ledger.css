@@ -803,7 +803,7 @@
 
 .nl-phone-title { font-size: var(--fs-xl); color: var(--text-primary); }
 
-.nl-file-open .nl-meta { display: block; font-weight: var(--fw-regular); }
+.nl-file-open .nl-meta { display: block; font-weight: var(--fw-regular); margin-top: 2px; }
 
 /* The supplementary designer check: shared count alignment and short Direct titles. */
 .nl-summary > .nl-check-hit { align-self: center; margin-top: 0; }

@@ -7,6 +7,22 @@ const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
+// A drag across a wide goal heading is not a tap, even when released over that same button.
+// Keep the gesture outside the rendered list, which may be replaced while the pointer is down.
+let goalPress = null;
+const goalControl = target => target?.closest?.('.needs-ledger .nl-group-toggle, .needs-ledger .nl-group-chevron');
+document.addEventListener('pointerdown', e => {
+    goalPress = e.button === 0 && e.isPrimary !== false && goalControl(e.target) ? { x: e.clientX, y: e.clientY, moved: false, at: e.timeStamp } : null;
+}, true);
+document.addEventListener('pointermove', e => { if (goalPress && Math.hypot(e.clientX - goalPress.x, e.clientY - goalPress.y) > 12) goalPress.moved = true; }, true);
+document.addEventListener('pointerup', e => { if (goalPress && Math.hypot(e.clientX - goalPress.x, e.clientY - goalPress.y) > 12) goalPress.moved = true; }, true);
+document.addEventListener('pointercancel', () => { goalPress = null; }, true);
+document.addEventListener('click', e => {
+    const held = goalPress;
+    if (!goalControl(e.target) || (!e.detail && e.isTrusted)) return;
+    goalPress = null;
+    if (held?.moved && e.timeStamp - held.at < 1500) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 const folds = new Map();
 let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
@@ -200,7 +216,7 @@ export function needsLedger(cfg) {
                 await new Promise(r => requestAnimationFrame(r)); }
         }, () => { node?.classList.remove('nl-saving'); if (mark?.isConnected) { mark.removeAttribute('aria-disabled'); mark.querySelector('.nl-icon').textContent = 'bookmark_border'; } });
     }
-    const newest = list => Math.max(0, ...list.map(timeOf)), ordered = list => [...list].sort((a, b) => timeOf(b) - timeOf(a) || (timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // items with no time (the welcome items) keep the order they were given: the guide first (#18825)
+    const newest = list => Math.max(0, ...list.map(timeOf)), ordered = list => [...list].sort((a, b) => timeOf(b) - timeOf(a) || (a.welcome && b.welcome ? rows.indexOf(a) - rows.indexOf(b) : timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // keep integ's stable untimed order and explicit welcome ordering
     const prompts = ordered(rows.filter(permission)), rest = rows.filter(r => !permission(r));
     const section = (label, count) => { const h = el('h3', 'nl-section', label); h.append(el('span', 'nl-count', String(count))); lists.append(h); const box = el('div', 'nl-list'); lists.append(box); return box; };
     if (!cfg.grouped) { const box = el('div', 'nl-list'); lists.append(box); for (const row of ordered(rows)) box.append(rowNode(row, true)); }
