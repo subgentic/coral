@@ -1,5 +1,5 @@
 // A sidebar agent row's hover tip on the keyboard (#9831, QA Reviewer 2 on #9822): the tip showed on mouseenter only, so a sighted keyboard user could not read a cut name. It now shows when real Tab presses put focus on the row, names the whole agent,
-// stays while the focus is in the row, goes on Escape (focus does not move), and goes when Tab leaves the row for the next one (whose own tip shows). The row's accessible name is the one Chrome computes and does not change. 1280 px, a desktop sidebar.
+// stays while the focus is in the row, goes on Escape (focus does not move), and goes when Down moves to the next row (whose own tip shows; the list is one Tab stop, #10579). The row's accessible name is the one Chrome computes and does not change. 1280 px, a desktop sidebar.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { axName } = require('./helpers/ax_tree');
@@ -8,7 +8,7 @@ const { axName } = require('./helpers/ax_tree');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const found = [];
     const check = (ok, msg) => { if (!ok) found.push(msg); };
-    const KEYS = { Tab: [9, 'Tab'], Escape: [27, 'Escape'] };
+    const KEYS = { Tab: [9, 'Tab'], Escape: [27, 'Escape'], ArrowDown: [40, 'ArrowDown'] };
     const key = async k => { const [code, name] = KEYS[k]; await client.Input.dispatchKeyEvent({ type: 'rawKeyDown', key: k, code: name, windowsVirtualKeyCode: code }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code: name, windowsVirtualKeyCode: code }); await new Promise(r => setTimeout(r, 120)); }; // sleep-ok: the key's handlers run
     const LONG = 'Agent whose name the sidebar row has to cut'; // under the tip's own 60 characters
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 's', model: 'claude-opus-5-5', branch: 'b', repo_name: 'coral', working_directory: '/work/c', status: 'idle', server: 'local' }, o);
@@ -34,9 +34,9 @@ const { axName } = require('./helpers/ax_tree');
             check(!t.find(x => x.id === 'k1').shown, 'Escape hides the tip: ' + JSON.stringify(t));
             check(fAfter.id === fAt.id && fAfter.tag === fAt.tag, 'and focus has not moved: ' + JSON.stringify([fAt, fAfter]));
             const after = await axName(client, '[data-axp="x"]'); check(JSON.stringify(before) === JSON.stringify(after), 'the row\'s accessible name is unchanged: ' + JSON.stringify([before, after]));
-            // Tab on: leaving k1 hides its tip, and k2's row shows its own
-            let next = null; for (let i = 0; i < 12; i++) { await key('Tab'); const a = await active(); if (a.id === 'k2') { next = a; break; } }
-            check(!!next, 'Tab reaches the second row');
+            // the list is one Tab stop (#10579): Down moves from k1 to k2 (leaving k1 hides its tip, and k2's row shows its own); Tab then leaves the list
+            await key('ArrowDown'); const next = await active();
+            check(next.id === 'k2' && next.row, 'ArrowDown reaches the second row: ' + JSON.stringify(next));
             t = await tips(); check(!t.find(x => x.id === 'k1').shown && t.find(x => x.id === 'k2').shown, 'leaving the first row hides its tip and the second row\'s shows: ' + JSON.stringify(t.map(x => [x.id, x.shown])));
             for (let i = 0; i < 12 && (await active()).id === 'k2'; i++) await key('Tab');
             t = await tips(); check(!t.some(x => x.shown), 'Tab out of the list leaves no tip showing: ' + JSON.stringify(t.map(x => [x.id, x.shown])));
