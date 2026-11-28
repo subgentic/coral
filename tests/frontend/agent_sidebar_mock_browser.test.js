@@ -49,11 +49,11 @@ const { setTheme } = require('./helpers/contrast');
    assert.deepEqual(await ev(`[...document.querySelectorAll('${root} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`), ['On a task 7', 'No task 4'], `${width}: the headings (asleep agents stay in their group)`);
    assert.deepEqual(await ev(`(() => { const h = document.querySelector('${root} .session-team-group > .board-card-header'); return [h.querySelector('.session-group-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()`), ['12', false], `${width}: the team line is its name and count`);
    assert.equal(await ev(`document.querySelector('${root} .archived-summary-row .row-btn').innerText.replace(/\\s+/g, ' ').trim()`), 'Archived 3 ▾', `${width}: one Archived fold`);
-   if (!mobile) { // the search hint is never cut mid-word: "Search" where "Search agents" would not fit (task #22155, 1024: "Search ager"); the box keeps its full name for a screen reader
-    await waitFor(`document.getElementById('agent-search-input').placeholder === '${width === 1024 ? 'Search' : 'Search agents'}'`, `${width}: the search hint`);
+   if (!mobile) { // the search hint is never cut mid-word: "Search" where "Search agents" would not fit (task #22155, 1024: "Search ager"); since Group and filter is an icon (task #22208) the box has room for the whole hint at 1024 too; the box keeps its full name for a screen reader
+    await waitFor(`(() => { const i = document.getElementById('agent-search-input'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, `${width}: the whole search hint, and it fits`);
     assert.equal(await ev(`document.getElementById('agent-search-input').getAttribute('aria-label')`), 'Search agents', `${width}: the search box keeps its name`);
-   } else { // the phone's box: "Search agents and messages" was cut at 390 (task #22179)
-    await waitFor(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length)?.placeholder === 'Search'`, '390: the search hint');
+   } else { // the phone's box: "Search agents and messages" was cut at 390 (task #22179, it showed "Search"); with Group and filter an icon (task #22208) the whole hint fits
+    await waitFor(`(() => { const i = [...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents and messages' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, '390: the whole search hint, and it fits');
     assert.equal(await ev(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length).getAttribute('aria-label')`), 'Search agents and messages', '390: the search box keeps its name');
     // the #N is a 44 px tall target on touch, drawn as before (task #22179)
     const hit = await ev(`(() => { const a = ${R('Writer')}.querySelector('.task-id-link'), b = a.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, on = dy => document.elementFromPoint(x, y + dy)?.closest('.task-id-link') === a; let tall = 0; for (let dy = -40; dy <= 40; dy++) tall += on(dy) ? 1 : 0; return { h: Math.round(b.height), tall }; })()`);
@@ -65,9 +65,12 @@ const { setTheme } = require('./helpers/contrast');
    const [restW, restC] = await nameOf('Writer'), [needW, needC] = await nameOf('QA'), inkNow = await ink();
    assert.ok(restW === '500' && restC !== inkNow, `${width}: a name at rest is medium and not the primary ink: ${restW} ${restC} (primary ${inkNow})`);
    assert.deepEqual([needW, needC], ['600', inkNow], `${width}: an agent that needs you has a bold name in the primary ink`);
-   assert.equal(await ev(`[...document.querySelectorAll('[data-group-by-label]')].filter(b => b.getClientRects().length).map(b => b.closest('button').textContent.replace('expand_more', '').replace(/\\s+/g, ' ').trim()).join()`), 'Group by: 2', `${width}: Group by beside the search box says how many boxes are ticked (two or more: the Orchestrator's call 1, revised)`);
-   if (!(await ev(`[...document.querySelectorAll('.sidebar-groupby-btn > span:first-child')].filter(b => b.getClientRects().length).every(b => b.scrollWidth <= b.clientWidth + 1)`)))
-    assert.fail(`${width}: the whole label shows, not cut ` + await ev(`(() => { const b = [...document.querySelectorAll('[data-group-by-label]')].find(b => b.getClientRects().length), btn = b.closest('button'), h = btn.parentElement, w = e => Math.round(e.getBoundingClientRect().width), cs = getComputedStyle(btn), sx = h.querySelector('.sidebar-search, input'), ss = sx ? getComputedStyle(sx) : {}; return JSON.stringify({ header: w(h), pad: getComputedStyle(h).paddingLeft, search: sx && w(sx), searchMin: ss.minWidth, searchFont: ss.fontSize, btn: w(btn), btnPad: cs.paddingLeft + ' ' + cs.paddingRight, btnMax: cs.maxWidth, label: [b.scrollWidth, b.clientWidth], kids: [...h.children].filter(k => k.getClientRects().length).map(k => k.className.split(' ').pop() + ':' + w(k)) }); })()`));
+   { // Group and filter is an icon beside the search box (the Operator 18:31Z, task #22208): no words, the hide button's look, a 44 px target on a phone; its name says the grouping
+    const gb = await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length), r = b.getBoundingClientRect(); return { text: b.innerText.trim(), name: b.getAttribute('aria-label'), title: b.title, icon: !!b.querySelector('svg path[d="M4 7h16M7 12h10M10 17h4"]'), w: Math.round(r.width), h: Math.round(r.height), border: getComputedStyle(b).borderTopColor }; })()`);
+    assert.ok(gb.text === '' && gb.icon && gb.title === 'Group and filter' && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(gb.border), `${width}: the button is the filter icon alone, no words, no border ${JSON.stringify(gb)}`);
+    assert.equal(gb.name, 'Group and filter: grouped by Team, Task', `${width}: its name says the grouping`);
+    if (mobile) assert.ok(gb.w >= 44 && gb.h >= 44, `${width}: a 44 px target ${JSON.stringify(gb)}`);
+   }
    assert.equal(await ev(`document.querySelectorAll('[data-phone-chip], .sidebar-header[data-header="agents"] [data-group-toggle], .mobile-list-header [data-group-toggle]').length`), 0, `${width}: no status pills and no expand/collapse-all (the Orchestrator's calls 2 and 3)`);
    // 5. the time and "⋯": a hover swaps them on a wide screen; a phone shows both, the ⋯ 44 by 44, rows 48 high
    const rt = n => ev(`(() => { const r = ${R(n)}, t = r.querySelector('.session-time'), k = r.querySelector('.sidebar-kebab-btn'), kr = k.getBoundingClientRect(); return { time: t.getClientRects().length > 0, more: k.getClientRects().length > 0, w: Math.round(kr.width), h: Math.round(kr.height), row: Math.round(r.getBoundingClientRect().height) }; })()`);
@@ -110,15 +113,23 @@ const { setTheme } = require('./helpers/contrast');
    await ev(`[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length).click(); true`);
    await waitFor(`[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length).getAttribute('aria-expanded') === 'true'`, `${width}: Group by opens its menu`);
    await snap('groupby');
-   // the label as the boxes change: none ticked just "Group by", one its name, two or more how many (the Orchestrator's call 1, revised)
-   const words = () => ev(`[...document.querySelectorAll('[data-group-by-label]')].filter(b => b.closest('button').getClientRects().length).map(b => b.closest('button').innerText.replace('expand_more', '').replace(/\\s+/g, ' ').trim()).join()`);
+   // the name as the boxes change (task #22208): none ticked just "Group and filter", else the boxes ticked
+   const words = () => ev(`[...document.querySelectorAll('.sidebar-groupby-btn')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label')).join()`);
    const tick = k => ev(`[...document.querySelectorAll('fieldset[data-group-by] input[data-box="${k}"]')].find(i => i.getClientRects().length).click(); true`);
    await tick('team'); await tick('task'); await ev(framesJs(2));
-   assert.equal(await words(), 'Group by', `${width}: none ticked, the button says just Group by`);
+   assert.equal(await words(), 'Group and filter', `${width}: none ticked, the name is just Group and filter`);
    await tick('team'); await ev(framesJs(2));
-   assert.equal(await words(), 'Group by: Team', `${width}: one ticked, its name`);
+   assert.equal(await words(), 'Group and filter: grouped by Team', `${width}: one ticked, its name`);
    await tick('task'); await ev(framesJs(2));
-   assert.equal(await words(), 'Group by: 2', `${width}: two ticked, how many`);
+   assert.equal(await words(), 'Group and filter: grouped by Team, Task', `${width}: two ticked, both names`);
+   { // a State filter on: the dot at the icon's top right, and the name says it (the designer's SHOULD on task #22208)
+    const gbBtn = `[...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length)`, setState = v => ev(`(() => { const s = [...document.querySelectorAll('[data-display-panel] select[id$="-state"]')].find(x => x.getClientRects().length); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    await setState('needs_input'); await ev(`${gbBtn}.click(); true`); await ev(framesJs(3));
+    const dot = await ev(`(() => { const b = ${gbBtn}, d = b.querySelector('[data-display-badge]'), br = b.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { shown: !d.hidden && dr.width > 0, topRight: dr.left >= br.left + br.width / 2 && dr.top <= br.top + br.height / 2, name: b.getAttribute('aria-label') }; })()`);
+    assert.ok(dot.shown && dot.topRight && dot.name === 'Group and filter: grouped by Team, Task, 1 filter on', `${width}: a filter on shows the dot at the icon's top right and the name says it ${JSON.stringify(dot)}`);
+    await snap('filter-dot');
+    await ev(`${gbBtn}.click(); true`); await ev(framesJs(2)); await setState(''); await ev(framesJs(2));
+   }
    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
    // 6. a click on #N opens the task, never the agent (last: on a phone the task takes the screen)
    await ev(`window.__opened = []; ${R('Frontend Dev')}.querySelector('.task-id-link').click(); true`);
