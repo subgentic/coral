@@ -30,6 +30,7 @@ const BASE=require('./test_base').BASE;
    assert.equal(await ev(`import(${S}+'goal_closed_items.js').then(C=>C.closedGoalRows([window.__closedGoal],()=> 'boundary-team',{}).length)`),1,'closed-goal Undo restores the browser row');
    // Real review helpers retain their own decision/Undo route, never Settings.
    await ev(`(async()=>{window.__writes=[];const A=await import(${S}+'artifact_review.js');const row={id:'a'.repeat(64),name:'boundary.md',team:'boundary-team',tags:['for review']};const out=await A.ignoreRow('boundary-team',row);A.sayIgnored('boundary-team',row,out);})()`);
+   await waitFor(`[...document.querySelectorAll('.toast')].some(t=>t.textContent.includes('Dismissed: boundary.md'))`,'the file notice (drawn by the lazy needs_toast.js, #22175)',5000);
    await ev(`[...document.querySelectorAll('.toast')].find(t=>t.textContent.includes('Dismissed: boundary.md')).querySelector('button').click();true`);
    await waitFor(`window.__writes.some(x=>x.body.decision==='unignore')`,'file Undo uses the review route',5000);
    const file=await ev(`window.__writes`);assert.deepEqual(file.map(x=>x.body.decision),['ignore','unignore']);assert.ok(file.every(x=>x.p.endsWith('/review')));

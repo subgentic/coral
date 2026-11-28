@@ -3,12 +3,12 @@
  * kinds (permission, question, plan), never for a sign-in or a launch prompt, and not where the person may not act. */
 import { serverFetch, sessionServer, isCloud } from './server_base.js';
 import { loadLiveSessions } from './api.js';
-import { showToast } from './utils.js';
 import { askedBefore, dismissAsked } from './asked_before_restart.js';
 import { openAgent } from './agent_live.js';
 import { dialogOf } from './at_dialog.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
+const { needsToast } = await importOnce('./needs_toast.js');
 const { remoteRemoveWaitAllowed, removeWaitRequest } = await importOnce('./remove_wait_policy.js');
 
 /** Whether the Dismiss is drawn for an agent's open request: every waiting agent has one (#11946). The machine clears a permission, question or plan in its record of the wait; any other request (an input prompt, a
@@ -24,15 +24,26 @@ export function dismissButton(className, session) {
     b.type = 'button';
     b.className = className;
     b.textContent = 'Dismiss';
-    b.title = 'Dismiss this notice. An active terminal wait stays listed until the agent continues. Nothing is sent to the agent.';
+    b.title = 'Take this request out of Needs you. Nothing is sent to the agent.'; // one press (#22175)
     b.dataset.dismissSession = session.session_id;
     return b;
 }
 
-/** What a Dismiss says (#12465): it clears Coral's record and sends nothing, so an agent that is still waiting (Hermes on a prompt in its terminal) keeps waiting there with no way to answer from Coral once the card is gone: the
- *  notice says so and offers the agent. */
+/** What a Dismiss says (#12465): it clears Coral's record and sends nothing, so an agent that is still waiting (Hermes on a prompt in its terminal) keeps waiting there: the notice offers the agent.
+ *  One line, and one notice at a time (#22175: the beta walk's 4-line notice, two stacked over the list). */
 function saidDismiss(text, session) {
-    showToast(`${text} If it is still waiting, open its terminal to continue.`, false, 30000, { action: { label: 'Open agent', onClick: () => openAgent(session) } });
+    needsToast(`${text} Nothing was sent to the agent.`, false, 30000, { action: { label: 'Open agent', onClick: () => openAgent(session) } });
+}
+
+/** One press (#22175, the Orchestrator's call on the beta walk): a Dismiss of a live wait, which the machine keeps as hidden, goes on to "Remove from Needs you", so the card leaves and the number drops. Where the machine
+ *  may not remove it (through the Hub, not its owner or an older computer; a request with no time of its own) it stays as before, still waiting. Nothing is sent to the agent either way. */
+async function removeAfterDismiss(session) {
+    const server = sessionServer(session);
+    if (!((!isCloud() && server === 'local') || remoteRemoveWaitAllowed(server, state.servers, { cloud: isCloud() }))) return false;
+    try {
+        const request = removeWaitRequest(session, server), response = await serverFetch(request.server, request.path, request.options);
+        return response.ok && (await response.json().catch(() => ({}))).removed === true;
+    } catch { return false; }
 }
 
 /** The keyboard stays in the list (#17226): called before the write, it notes the row beside the one this button is in (the next, or the previous at the end); the function it returns, called after the list is drawn again, puts the
@@ -55,7 +66,7 @@ export async function dismissWait(session, button) {
     if (isAsked(session)) { // asked before the agent went to sleep: hidden in this browser, for that request only
         dismissAsked(session);
         await settle();
-        saidDismiss('Hidden until the agent asks something new. Nothing was sent to the agent.', session);
+        saidDismiss('Hidden until the agent asks something new.', session);
         return;
     }
     if (button) button.disabled = true;
@@ -66,18 +77,19 @@ export async function dismissWait(session, button) {
         });
         if (resp.status === 403 && await resp.json().then(b => b && (b.code === 'owner_only' || b.error === 'owner_only'), () => false)) {
             if (button) button.disabled = false;
-            showToast('Only the account this computer is linked to can dismiss it.', true);
+            needsToast('Only the account this computer is linked to can dismiss it.', true);
             return;
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const said = await resp.json().catch(() => ({}));
-        if (said.dialog_hidden) saidDismiss('Dialog notice dismissed until a new dialog. Nothing was sent to the agent.', session);
-        else if (said.hidden || said.dismissed) saidDismiss(said.hidden ? 'Dismissed. An active wait stays in Needs you. Nothing was sent to the agent.' : 'Dismissed. Nothing was sent to the agent.', session); else showToast('It was not waiting any more.', false, 4000); // hidden: a request the machine cannot clear, kept as hidden on the machine (#11946)
+        if (said.dialog_hidden) saidDismiss('Dismissed until a new dialog.', session);
+        else if (said.hidden) saidDismiss(await removeAfterDismiss(session) ? 'Removed from Needs you.' : 'Dismissed.', session); // kept: its card says it is still waiting in its terminal // hidden: a live wait the machine keeps (#11946); one press removes it (#22175)
+        else if (said.dismissed) saidDismiss('Dismissed.', session); else needsToast('It was not waiting any more.', false, 4000);
         await loadLiveSessions();
         await settle();
     } catch {
         if (button) button.disabled = false;
-        showToast('Could not dismiss it. Try again.', true);
+        needsToast('Could not dismiss it. Try again.', true);
     }
 }
 
@@ -93,18 +105,18 @@ export const REMOVE_WAIT_LINE = 'Hides this request from Needs you. Nothing is s
 export async function removeWait(session, button) {
     const current = (state.liveSessions || []).find(row => row.session_id === session.session_id && sessionServer(row) === sessionServer(session));
     if (!canRemoveWait(current) || current.waiting_since !== session.waiting_since || current.waiting_kind !== session.waiting_kind) {
-        showToast('This request has changed. Check the current request.', true); return;
+        needsToast('This request has changed. Check the current request.', true); return;
     }
     if (button) button.disabled = true;
     try {
         const request = removeWaitRequest(session, sessionServer(session));
         const response = await serverFetch(request.server, request.path, request.options);
         const body = await response.json().catch(() => ({}));
-        if (response.status === 403 && (body.code === 'owner_only' || body.error === 'owner_only')) { showToast('Only the account this computer is linked to can remove it.', true); return; }
-        if (!response.ok) { showToast(typeof body.error === 'string' ? body.error : `Could not remove it (HTTP ${response.status}).`, true); return; }
-        if (body.removed === true) showToast('Removed from Needs you. Nothing was sent to the agent.');
-        else if (body.dismissed === false) showToast('It was not waiting any more.');
+        if (response.status === 403 && (body.code === 'owner_only' || body.error === 'owner_only')) { needsToast('Only the account this computer is linked to can remove it.', true); return; }
+        if (!response.ok) { needsToast(typeof body.error === 'string' ? body.error : `Could not remove it (HTTP ${response.status}).`, true); return; }
+        if (body.removed === true) needsToast('Removed from Needs you. Nothing was sent to the agent.', false, undefined, { action: { label: 'Open agent', onClick: () => openAgent(session) } });
+        else if (body.dismissed === false) needsToast('It was not waiting any more.');
         await loadLiveSessions();
-    } catch { showToast('Could not remove it. Try again.', true); }
+    } catch { needsToast('Could not remove it. Try again.', true); }
     finally { if (button) button.disabled = false; }
 }

@@ -1,0 +1,6 @@
+/* A Needs you action's notice on one line (#22175): "Removed from Needs you. Nothing was sent to the agent." with Open agent and its close did not fit the 380 px column of short toasts (components.css #toast-host)
+   and wrapped to four lines. Wider while it is shown; a phone keeps its own one-line card. Lazy: loaded with needs_toast.js. */
+@media (min-width: 768px) and (pointer: fine) {
+    #toast-host:has(> .toast[data-needs-you]) { max-width: min(640px, 100%); }
+    #toast-host > .toast[data-needs-you] { max-width: 100%; } /* the toast's own 520 px cap (components.css .toast) wrapped it as well */
+}
