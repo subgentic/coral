@@ -220,3 +220,4 @@ export function teamList(saved, board, drawRows, row) {
 
 // A browser that opens with Task ticked (the one box whose rows need the sheet; Computer and Team draw with the start sheet) holds this module (so the list's first grouped draw) until the sheet is in: no unstyled first frame (#21784). With none ticked there is nothing to wait for and the start has the bundle's sheet only.
 await Promise.all([loadStyles('agent_rows.css'), groupBy().task && groupByStyles()]); // the agent rows' look (#22105) is in its own sheet, loaded before the list's first draw: no start byte, no unstyled first frame
+mountSearchFit(); // the box is there before the first draw, and an empty list never draws one: its hint fits too (papercuts 13)

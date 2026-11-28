@@ -43,8 +43,9 @@ const { framesJs } = require('./helpers/wait');
                 assert.ok(/Blocked: Codex refuses its model gpt-6\.1-sol/.test(r.b1.aria), `${at(zoom)}: the row's name says the state, the word first, then why, with the model: ${r.b1.aria}`);
                 assert.match(r.b2.aria, /Blocked: Codex refuses its model(,|$)/, `${at(zoom)}: with no model name it says Codex refuses its model and no name: ${r.b2.aria}`);
                 if (!mobile) {
-                    assert.equal(r.b1.chip, 'Blocked', `${at(zoom)}: the one chip is the word Blocked: ${JSON.stringify(r.b1)}`);
-                    assert.ok(/Codex refuses its model gpt-6\.1-sol/.test(r.b1.chipTitle), `${at(zoom)}: the chip's title carries the reason: ${r.b1.chipTitle}`);
+                    // the approved sidebar mock (#22105) has no state pill: the row's mark (the needs-you shape, the dot class above) and its label carry the state, the label's words and reason asserted above
+                    assert.equal(r.b1.chip, null, `${at(zoom)}: no state pill on the row, the mark says it: ${JSON.stringify(r.b1)}`);
+                    assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: the mark is the needs-you mark: ${r.b1.dotClass}`);
                 } else {
                     assert.equal(r.b1.status, 'Blocked: Codex refuses its model', `${at(zoom)}: a phone's status line says it without the model name (the name is in the row's label): ${JSON.stringify(r.b1)}`);
                     if (!zoom) assert.ok(r.b1.h <= 100, `${at(zoom)}: the row stays one card (${r.b1.h} px)`);
@@ -53,7 +54,7 @@ const { framesJs } = require('./helpers/wait');
                 if (r.b4) assert.equal(r.b4.state, 'sleeping', `${at(zoom)}: a sleeping agent's row (up to three are rows, more fold into a summary) never says blocked: ${JSON.stringify(r.b4)}`);
                 assert.equal(await ev(`T.render.sessionStateInfo(${JSON.stringify(ROWS[3])}).key`), 'sleeping', `${at(zoom)}: the one resolver says a sleeping agent is asleep, whatever its blocked key says`);
                 assert.equal(r.b5.state, 'blocked', `${at(zoom)}: a kind this page does not know is still a block: ${JSON.stringify(r.b5)}`);
-                if (!mobile) assert.equal(r.b5.chip, 'Blocked', `${at(zoom)}: and says plain Blocked`);
+                assert.match(r.b5.aria, /Blocked/, `${at(zoom)}: and says plain Blocked in its label: ${r.b5.aria}`);
                 assert.equal(r.b6.imgs, 0, `${at(zoom)}: a model name is text, never markup: ${JSON.stringify(r.b6)}`);
                 assert.equal(await ev(`!!window.__pwned`), false, `${at(zoom)}: nothing in a model name ran`);
                 assert.notEqual(r.b7.state, 'blocked', `${at(zoom)}: an agent with no blocked key is not blocked: ${JSON.stringify(r.b7)}`);
