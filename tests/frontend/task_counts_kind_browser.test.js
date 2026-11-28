@@ -39,7 +39,9 @@ const BASE = require('./test_base').BASE;
             await ev(`document.querySelector('#team-panel-tasks [data-filter="open"]').click();document.dispatchEvent(new CustomEvent('coral:team-sleep-changed',{detail:{team:'${board}'}}));true`);
             assert.match(await ev(`${tab}.textContent`),/^Tasks(?:\s*0)?\s*$/,'tab stays strict after list read');
         });
-        const chips=`Object.fromEntries([...document.querySelectorAll('#group-table-view button.goals-chip')].map(b=>{const t=b.textContent.trim();return[t.replace(/ [0-9]+\\+?$/,''),t];}))`;
+        // the ledger (#22094) has no count pills: the kinds are the Kind menu's items, each with its count as text ('Question 4'), and the questions are the .nl-question rows
+        const kindItems=`[...document.querySelectorAll('#inbox-kind-menu [role^=menuitem]')].map(b=>b.textContent.trim().replace(/\\s+/g,' '))`;
+        const openKind=async()=>{await ev(`document.getElementById('inbox-kind').click();true`);await waitFor(`!document.getElementById('inbox-kind-menu').hidden`,'the Kind menu opens');};
         for(const width of [1280,390]) await scenario(width+' Question kind',async()=>{
             await fresh(width);
             await ev(`(()=>{const inner=window.fetch;window.fetch=(u,o={})=>{const p=new URL(String(u&&u.url||u),location.href).pathname;
@@ -47,11 +49,13 @@ const BASE = require('./test_base').BASE;
                 if(p==='/api/board/projects')return Promise.resolve(Response.json([]));return inner(u,o);};
                 localStorage.removeItem('coral-inbox-needs-filters');T.state.liveSessions=[];T.state.servers=[];T.state.settings={...T.state.settings,inbox_welcome:'off',inbox_welcome_done:'agent,team'};return true;})()`);
             await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>import((window.__coralStatic||'/static/')+'inbox_tab.js')).then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-            await waitFor(`(${chips})['All']==='All 4'`,'four questions loaded');
-            const counts=await ev(chips);assert.equal(counts.Question,'Question 4');assert.equal(counts['Needs input'],undefined,'a kind with no questions has no pill (#20148)');
-            for(const [label,count] of [['Question',4],['All',4]]){
-                await ev(`[...document.querySelectorAll('#group-table-view button.goals-chip')].find(b=>b.textContent.trim().startsWith('${label} ')).click();true`);
-                await waitFor(`document.querySelectorAll('#group-table-view tbody tr:not(.dt-group)').length===${count}`,label+' rows match count');
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-question').length===4`,'four questions loaded');
+            await openKind();
+            const items=await ev(kindItems);assert.ok(items.includes('Question 4'),'the Kind menu counts the four questions: '+JSON.stringify(items));assert.ok(!items.some(t=>/^Needs input/.test(t)),'a kind with no questions has no item (#20148): '+JSON.stringify(items));
+            for(const [label,count] of [['Question 4',4],['All',4]]){
+                if(await ev(`document.getElementById('inbox-kind-menu').hidden`))await openKind();
+                await ev(`[...document.querySelectorAll('#inbox-kind-menu [role^=menuitem]')].find(b=>b.textContent.trim().replace(/\\s+/g,' ')==='${label}').click();true`);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-question').length===${count}`,label+' rows match count');
             }
         });
     } finally {await removeBoards(ev,[board]).catch(()=>{});await client.close();}
