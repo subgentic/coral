@@ -1,4 +1,4 @@
-// The toolbar fills the content area; approved v19 caps the ledger at 880px (Orchestrator 2026-11-28: newer approval supersedes #18358, the Operator: 'full width instead of having a max'). Derived from inbox_group_mode_browser (its goal/task fixture).
+// The toolbar fills the content area; the ledger has no max width (Operator 2026-11-28 17:08Z: Needs you takes the full width; the 880px cap of v19 is gone, #22177). Derived from inbox_group_mode_browser (its goal/task fixture).
 // The list is the Needs you ledger (#22094: section.needs-ledger in .inbox-needs-results, its folded goal groups opened). CORAL_SCREENSHOT_DIR also saves a screenshot at each width.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +14,7 @@ const BASE = require('./test_base').BASE;
     const check = (ok, what) => { if (!ok) failures.push(what); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "if (!sessionStorage.getItem('keep-group-keys')) { localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-task-open'); }" }); // a page load starts clean, except the two loads below that keep what they were given
-        for (const [w, h, mobile] of [[1280, 900, false], [1920, 1000, false], [2560, 1200, false]]) {
+        for (const [w, h, mobile] of [[1024, 800, false], [1280, 900, false], [1600, 900, false], [1920, 1000, false], [2560, 1200, false], [390, 844, true]]) {
             const at = `${w}: `;
             const snap = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/needs-full-width-${name}-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -36,8 +36,8 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('#group-table-view .needs-ledger .nl-row').length >= 10`, `${at}the ten items`, 20000);
             await ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // a goal group without a question starts folded: every row is on screen for the measure
             const m = await ev(`(() => { const r = document.querySelector('#group-table-view .inbox-needs-results'), host = r.parentElement, box = r.querySelector('.needs-ledger') || r, bar = document.querySelector('#group-table-view .list-bar, #group-table-view .gt-toolbar'); return { list: Math.round(r.getBoundingClientRect().width), host: Math.round(host.getBoundingClientRect().width), box: Math.round(box.getBoundingClientRect().width), bar: bar ? Math.round(bar.getBoundingClientRect().width) : -1, over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-            check(m.bar > 0 && m.list >= m.bar - 2, `${at}the Needs you list is as wide as the toolbar above it (no max width): ${JSON.stringify(m)}`);
-            check(Math.abs(m.box - Math.min(880, m.list)) <= 2, `${at}approved v19 supersedes #18358: ledger is capped at 880 px: ${JSON.stringify(m)}`);
+            check(mobile ? m.list >= w - 40 : m.bar > 0 && m.list >= m.bar - 2, `${at}the Needs you list is as wide as the toolbar above it (no max width): ${JSON.stringify(m)}`);
+            check(Math.abs(m.box - m.list) <= 2, `${at}the ledger fills the list (no 880 px cap): ${JSON.stringify(m)}`);
             check(!m.over, `${at}no sideways scroll: ${JSON.stringify(m)}`);
             await snap('needs');
         }

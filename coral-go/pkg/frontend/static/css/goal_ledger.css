@@ -1,5 +1,5 @@
 /* Approved Goals v4, lazy with the Goals folder. */
-.goal-decision-tracker{max-width:880px;gap:0;font-size:var(--fs-lg)}
+.goal-decision-tracker{gap:0;font-size:var(--fs-lg)}
 .gl-summary{color:var(--text-secondary);font-weight:var(--fw-regular);margin:0 0 14px;padding-left:14px;line-height:30px}
 .goal-decision-tracker .goal-decision-card{border-radius:0;border-bottom:0;background:var(--table-surface,var(--bg-primary));overflow:visible}
 .goal-decision-tracker .goal-decision-card:nth-child(2){border-radius:var(--card-radius) var(--card-radius) 0 0}

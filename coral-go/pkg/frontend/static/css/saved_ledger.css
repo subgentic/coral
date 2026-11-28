@@ -1,8 +1,8 @@
 /* The Saved page as a calm list (#22108, saved_ledger.js): lazy, loaded with the list. One bordered card, rows split by a hairline, no buttons at rest; the list is 880 wide at most.
    A row wears .list-row (its hover and focus ring); the tag wears .chip; the agent icon takes the table avatar's colours. */
-.saved-ledger-count { margin: 0 0 var(--space-md); font-size: var(--fs-md); color: var(--text-secondary); max-width: 880px; }
+.saved-ledger-count { margin: 0 0 var(--space-md); font-size: var(--fs-md); color: var(--text-secondary); }
 .saved-ledger-count b { color: var(--text-primary); font-weight: var(--fw-strong); }
-.saved-ledger { list-style: none; margin: 0; padding: 0; max-width: 880px; overflow: hidden; border: var(--card-border); border-radius: var(--card-radius); background: var(--card-fill); }
+.saved-ledger { list-style: none; margin: 0; padding: 0; overflow: hidden; border: var(--card-border); border-radius: var(--card-radius); background: var(--card-fill); }
 .saved-ledger .sl-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-lg); padding: var(--space-md) var(--space-lg); color: var(--text-primary); }
 .saved-ledger .sl-row + .sl-row { border-top: 1px solid var(--border); }
 .sl-icon { font-size: var(--fs-xl); color: var(--text-muted); align-self: start; margin-top: 2px; }
