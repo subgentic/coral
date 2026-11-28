@@ -323,6 +323,7 @@ POST /api/sessions/live/{name}/pending-tool | token-session
 POST /api/sessions/live/{name}/resize | unbound | operator-only
 POST /api/sessions/live/{name}/restart | token-session | operator-only
 POST /api/sessions/live/{name}/resume | unbound | operator-only
+POST /api/sessions/live/{name}/reveal-file | unbound | operator-only
 POST /api/sessions/live/{name}/send | unbound | operator-only
 POST /api/sessions/live/{name}/share-file | unbound | operator-only
 POST /api/sessions/live/{name}/skills | unbound | operator-only

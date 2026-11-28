@@ -284,6 +284,7 @@ var writeRoutesWithoutTheGuard = map[string]string{
 	"POST /api/sessions/live/{name}/model":                                 "a model's name and level: no text for others",
 	"POST /api/sessions/live/{name}/open-in-browser":                       "opens a resolved project file; the log records only its relative name",
 	"POST /api/sessions/live/{name}/open-in-editor":                        "a path opened on this computer: no text kept",
+	"POST /api/sessions/live/{name}/reveal-file":                           "a path shown in this computer's file manager: no text kept",
 	"POST /api/sessions/live/{name}/resize":                                "a control: no text is kept",
 	"POST /api/sessions/live/{name}/restart":                               "a control: no text is kept",
 	"POST /api/sessions/live/{name}/resume":                                "a control: no text is kept",

@@ -33,19 +33,19 @@ async function resolveFileRef(ref) {
     }
 }
 
-// Desktop editors installed on the Coral host. Empty when this browser is on
+// Desktop editors installed on the Coral host, and the words of its file manager's item ("Show in Finder"). Empty when this browser is on
 // another machine (the server only offers them to a local client).
 let editorsPromise = null;
 /** Opening an editor happens on the computer itself: through the Hub, or on another computer's agent, it is closed for everyone (the route is never), so the menu says so instead of leaving the item out in silence. */
 const editorsClosed = () => isCloud() || !isLocalServer(currentServer());
 const EDITOR_WORDS = 'Opening an editor happens on the computer itself: use that computer\'s own Coral.';
 function installedEditors() {
-    if (editorsClosed()) return Promise.resolve([]); // no request: the Hub never opens an editor (#13871)
+    if (editorsClosed()) return Promise.resolve({ editors: [], reveal: '' }); // no request: the Hub never opens an editor (#13871)
     if (!editorsPromise) {
         editorsPromise = fetch(serverUrl("/api/system/editors", currentServer()))
             .then(r => (r.ok ? r.json() : { editors: [] }))
-            .then(d => d.editors || [])
-            .catch(() => { editorsPromise = null; return []; });
+            .then(d => ({ editors: d.editors || [], reveal: typeof d.reveal === 'string' ? d.reveal : '' }))
+            .catch(() => { editorsPromise = null; return { editors: [], reveal: '' }; });
     }
     return editorsPromise;
 }
@@ -65,6 +65,24 @@ async function openRefInEditor(ref, editor) {
         }
     } catch {
         showToast(`Could not open in ${editor.name}`, true);
+    }
+}
+
+async function revealRef(ref) {
+    const s = state.currentSession;
+    if (!s || s.type !== "live") return;
+    try {
+        const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/reveal-file`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filepath: ref, session_id: s.session_id || "" }),
+        });
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            showToast(err.error || "Could not show the file", true);
+        }
+    } catch {
+        showToast("Could not show the file", true);
     }
 }
 
@@ -100,11 +118,13 @@ export async function showFileRefMenu(el) {
     const ref = el.dataset.fileRef;
     const artifactRef = /^coral:\/\/artifacts\/[a-f0-9]{64}$/i.test(ref || '');
     el.classList.add("chat-file-ref-loading");
-    let res, editors;
+    let res, editors, reveal;
     try {
-        [res, editors] = artifactRef
-            ? [{ filepath: ref, line: 0 }, []]
+        let found;
+        [res, found] = artifactRef
+            ? [{ filepath: ref, line: 0 }, { editors: [], reveal: '' }]
             : await Promise.all([resolveFileRef(ref), installedEditors()]);
+        editors = found.editors; reveal = found.reveal;
     } finally {
         el.classList.remove("chat-file-ref-loading");
     }
@@ -117,11 +137,12 @@ export async function showFileRefMenu(el) {
     const menu = document.createElement("div");
     menu.className = "menu chat-file-menu";
     menu.setAttribute("role", "menu");
-    menu.innerHTML = `<div class="chat-file-menu-path" title="${escapeHtml(displayPath)}">${escapeHtml(displayPath)}</div>
+    menu.innerHTML = `<div class="chat-file-menu-path" title="${escapeHtml(displayPath)}"><span dir="ltr">${escapeHtml(displayPath)}</span></div>
         <button type="button" class="menu-item" role="menuitem" data-action="preview"><span class="material-icons" aria-hidden="true">visibility</span>Preview in Coral${line > 0 ? ` (line ${line})` : ""}</button>
         ${artifactRef ? '' : `<button type="button" class="menu-item" role="menuitem" data-action="edit"><span class="material-icons" aria-hidden="true">edit</span>Edit in Coral${line > 0 ? ` (line ${line})` : ""}</button>
         ${editorsClosed() ? `<button type="button" class="menu-item hub-blocked" role="menuitem" aria-disabled="true" data-action="editor-closed" data-hub-closed="${escapeHtml(EDITOR_WORDS)}" title="${escapeHtml(EDITOR_WORDS)}"><span class="material-icons" aria-hidden="true">open_in_new</span>Open in editor</button><div class="chat-file-menu-why" role="note">${escapeHtml(EDITOR_WORDS)}</div>` : ''}
         ${editors.map((ed, i) => `<button type="button" class="menu-item" role="menuitem" data-action="editor" data-editor="${Number(i)}"><span class="material-icons" aria-hidden="true">open_in_new</span>Open in ${escapeHtml(ed.name)}</button>`).join("")}`}
+        ${!artifactRef && reveal && !editorsClosed() ? `<button type="button" class="menu-item" role="menuitem" data-action="reveal"><span class="material-icons" aria-hidden="true">folder_open</span>${escapeHtml(reveal)}</button>` : ''}
         ${!artifactRef && /\.(html?|svg)$/i.test(filepath) ? `<button type="button" class="menu-item${browserClosed() ? ' hub-blocked' : ''}" role="menuitem" data-action="browser" title="Scripts in the file will run in your browser"${browserClosed() ? ` aria-disabled="true" data-hub-closed="${escapeHtml(BROWSER_WORDS)}"` : ''}><span class="material-icons" aria-hidden="true">open_in_browser</span>Open in browser</button>${browserClosed() ? `<div class="chat-file-menu-why" role="note">${escapeHtml(BROWSER_WORDS)}</div>` : ''}` : ''}
         <button type="button" class="menu-item" role="menuitem" data-action="copy"><span class="material-icons" aria-hidden="true">content_copy</span>${artifactRef ? 'Copy artifact URI' : 'Copy path'}</button>`;
     document.body.appendChild(menu);
@@ -141,6 +162,7 @@ export async function showFileRefMenu(el) {
         if (btn.dataset.action === "preview") window.openFilePreview?.(filepath, line);
         else if (btn.dataset.action === "edit") window.openFileEdit?.(filepath, line);
         else if (btn.dataset.action === "browser") { if (!browserClosed()) openRefInBrowser(ref); }
+        else if (btn.dataset.action === "reveal") revealRef(ref);
         else if (btn.dataset.action === "editor") openRefInEditor(ref, editors[btn.dataset.editor]);
         else if (btn.dataset.action === "copy") artifactRef ? copyText(ref) : window.copyFilePath?.(filepath);
     });

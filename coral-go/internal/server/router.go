@@ -481,6 +481,7 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/sessions/live/{name}/resolve-path", sessHandler.ResolvePath)
 	r.Post("/api/sessions/live/{name}/open-in-editor", sessHandler.OpenInEditor)
 	r.Post("/api/sessions/live/{name}/open-in-browser", sessHandler.OpenInBrowser)
+	r.Post("/api/sessions/live/{name}/reveal-file", sessHandler.RevealFile)
 	r.Get("/api/system/editors", sessHandler.ListEditors)
 	r.Get("/api/sessions/live/{name}/file-original", sessHandler.GetFileOriginal)
 	r.Put("/api/sessions/live/{name}/file-content", sessHandler.SaveFileContent)

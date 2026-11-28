@@ -497,6 +497,7 @@ a POST /api/sessions/live/{name}/pending-tool
 b POST /api/sessions/live/{name}/resize
 b POST /api/sessions/live/{name}/restart
 b POST /api/sessions/live/{name}/resume
+b POST /api/sessions/live/{name}/reveal-file
 b POST /api/sessions/live/{name}/send
 b DELETE /api/sessions/live/{name}/held/{id}
 a POST /api/sessions/live/{name}/tasks
