@@ -55,11 +55,12 @@ const BUTTONS = [
             await ev(`import(${S} + 'operator_ask_dialog.js').then(() => { window.showLaunchModal = (...a) => { window.__launch.push(a); return Promise.resolve(); }; return true; })`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             const openAnswer = async who => {
-                await waitFor(`[...document.querySelectorAll('button')].some(b => /^Answer the question of Backend Dev/.test(b.getAttribute('aria-label') || '') && b.getClientRects().length)`, `${at}the question's Answer button`, 15000);
+                // On the ledger (#22094) a question is an article.nl-row.nl-question whose Answer ('Write an answer') appears at a hover or focus of the row: the row is focused, then its button pressed
                 // the row of the wanted computer's question (m1 asked in team-x, m2 in team-y), found by its team, not by its place in the list
                 const team = who === 0 ? 'team-x' : 'team-y';
-                await waitFor(`[...document.querySelectorAll('button')].some(b => /^Answer the question of Backend Dev/.test(b.getAttribute('aria-label') || '') && b.getClientRects().length && (b.closest('tr, li, [role=row]')?.textContent || '').includes('${team}'))`, `${at}the Answer button of the question in ${team}`, 15000);
-                await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /^Answer the question of Backend Dev/.test(b.getAttribute('aria-label') || '') && b.getClientRects().length && (b.closest('tr, li, [role=row]')?.textContent || '').includes('${team}')); b.click(); return true; })()`);
+                const pick = `(() => { const row = [...document.querySelectorAll('.nl-row.nl-question')].find(r => (r.textContent + ' ' + [...r.querySelectorAll('a')].map(a => a.getAttribute('href') || '').join(' ')).includes('${team}') && r.querySelector('button[aria-label^="Answer the question of Backend Dev"]')); return row ? row.querySelector('button[aria-label^="Answer the question of Backend Dev"]') : null; })()`;
+                await waitFor(`!!${pick}`, `${at}the Answer button of the question in ${team}`, 15000);
+                await ev(`(() => { const b = ${pick}; b.closest('.nl-row').focus(); b.click(); return true; })()`);
                 await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`, `${at}the dialog opens`, 8000);
             };
             const offers = () => ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog'); return { buttons: [...d.querySelectorAll('.inbox-ask-offer button')].map(b => b.textContent.trim()), box: !!d.querySelector('.inbox-ask-box'), hint: (d.querySelector('.inbox-ask-offers-hint') || {}).textContent || '', error: d.querySelector('.inbox-ask-error').textContent }; })()`);

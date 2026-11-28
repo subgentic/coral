@@ -37,31 +37,43 @@ const { coralReady, framesJs } = require('./helpers/wait');
             }
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            const rowGone = n => `!document.querySelector('${T} button[aria-label="Approve: ${n}"]')`;
-            const rowThere = n => `!!document.querySelector('${T} button[aria-label="Approve: ${n}"]')`;
+            // On the ledger (#22094) a file is an article.nl-row.nl-file whose decisions are in its ⋯ menu (Deny, Dismiss, ...) and the viewer; the files are in the closed 'Not tied to a goal' group until a question waits
+            const fileRow = n => `[...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => r.textContent.includes(${JSON.stringify(n)}))`;
+            const rowGone = n => `!(${fileRow(n)})`;
+            const rowThere = n => `!!(${fileRow(n)})`;
+            const expand = () => ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`);
             await waitFor(rowThere(names.deny) + ' && ' + rowThere(names.ignore) + ' && ' + rowThere(names.keep), at + 'the three real review rows', 20000);
-            const press = async (n, word) => {
-                if (mobile) {
-                    await ev(`document.querySelector('${T} button[aria-label="More actions for ${n}"]').click(); true`);
-                    await waitFor(`document.querySelector('${T} .inbox-row-more-toggle[aria-expanded="true"]')`, at + 'the three dots open', 4000);
-                    await ev(`document.querySelector('${T} .menu-item[aria-label="${word}: ${n}"]').click(); true`);
-                } else await ev(`document.querySelector('${T} button[aria-label="${word}: ${n}"]').click(); true`);
+            await expand();
+            const phoneSelectStart = () => ev(`(() => { const b = document.querySelector('.nl-phone-select'); if (b && b.getClientRects().length) b.click(); return true; })()`);
+            const dismissViaBar = async f => { // the selection bar's Dismiss (the ledger's way to take a file out), on every width
+                await phoneSelectStart();
+                await waitFor(`!!(${fileRow(f)})`, at + 'the row to select', 8000);
+                await ev(`(${fileRow(f)}).querySelector('.nl-check').click(); true`);
+                await waitFor(`!!document.querySelector('.nl-summary') && /1 selected/.test(document.querySelector('.nl-summary').textContent)`, at + 'one selected in the bar', 6000);
+                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')).click(); true`);
             };
+            const refuseInViewer = async f => { // Deny is the viewer's Refuse (the same final no, #15284): the file opens from its row
+                await ev(`(${fileRow(f)}).querySelector('.nl-file-open').click(); true`);
+                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-refuse') && !document.querySelector('#artifact-viewer .artifact-review-refuse').hidden`, at + 'the viewer offers Refuse', 10000);
+                await ev(`document.querySelector('#artifact-viewer .artifact-review-refuse').click(); true`);
+            };
+            const closeViewer = () => ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-close'); if (c && c.getClientRects().length) c.click(); return true; })()`);
             const before = (await messages()).length;
 
-            // Deny with a reason: one notice to the uploader, tags denied, the row gone
-            await press(names.deny, 'Deny');
-            await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Deny dialog', 4000);
-            await ev(`const t = document.querySelector('dialog.inbox-deny-dialog textarea'); t.value = 'not what we asked for'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Deny').click(); true`);
-            await waitFor(rowGone(names.deny), at + 'the denied row leaves', 15000).catch(() => {});
+            // Refuse (the viewer's Deny) with a reason: one notice to the uploader, tags denied, the row gone
+            await refuseInViewer(names.deny);
+            await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Refuse dialog', 4000);
+            await ev(`const t = document.querySelector('dialog.inbox-deny-dialog textarea'); t.value = 'not what we asked for'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Refuse').click(); true`);
+            await waitFor(rowGone(names.deny), at + 'the refused row leaves', 15000).catch(() => {});
+            await closeViewer();
             const toastText = await ev(`[...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ')`);
-            check(new RegExp('Denied ' + names.deny.replace(/[.]/g, '[.]') + '[.] .+ was told').test(toastText), at + 'the real route said the uploader was told (delivered): ' + toastText);
+            check(new RegExp('Refused ' + names.deny.replace(/[.]/g, '[.]') + '[.] Sent to ').test(toastText), at + 'the real route said the uploader was sent it (delivered): ' + toastText);
             check((await messages()).length === before, at + 'the notice goes to the uploader\'s session, not onto the board: ' + (await messages()).length);
             check(JSON.stringify(await tagsOf(names.deny)) === JSON.stringify(['denied']), at + 'its tags are denied only: ' + JSON.stringify(await tagsOf(names.deny)));
 
             // Dismiss: nothing posted, tags ignored (no for review), the row gone; Undo brings it back as it was
             const mid = (await messages()).length;
-            await press(names.ignore, 'Dismiss');
+            await dismissViaBar(names.ignore);
             await waitFor(rowGone(names.ignore), at + 'the ignored row leaves', 15000).catch(() => {});
             const ti = await tagsOf(names.ignore);
             check(ti && ti.includes('ignored') && !ti.includes('for review'), at + 'Dismiss: tags ignored, not for review: ' + JSON.stringify(ti));

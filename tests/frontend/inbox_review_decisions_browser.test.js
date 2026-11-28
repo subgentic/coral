@@ -16,10 +16,13 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const S = `(window.__coralStatic || '/static/')`;
     const N = 30;
     const name = i => 'plan-' + String(i).padStart(2, '0') + '.md';
-    const SCROLLER = `(() => { for (let e = document.querySelector('${T} tbody'); e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e; } return document.scrollingElement; })()`;
-    const state = () => ev(`(() => { const s = ${SCROLLER}, rows = [...document.querySelectorAll('${T} tbody tr')], a = document.activeElement, tr = a && a.closest ? a.closest('tr') : null;
+    const SCROLLER = `(() => { for (let e = document.querySelector('${T} .nl-row'); e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e; } return document.scrollingElement; })()`;
+    const state = () => ev(`(() => { const s = ${SCROLLER}, rows = [...document.querySelectorAll('${T} .nl-row.nl-file')], a = document.activeElement, tr = a && a.closest ? a.closest('.nl-row') : null;
         return { top: Math.round(s.scrollTop), names: rows.map(r => (r.textContent.match(/plan-\\d+\\.md/) || [''])[0]), focusRow: tr ? (tr.textContent.match(/plan-\\d+\\.md/) || [''])[0] : '' }; })()`);
-    const toRow = n => ev(`document.querySelector('${T} button[aria-label="Approve: ${name(n)}"]').closest('tr').scrollIntoView({ block: 'center' }); true`); // the row, not its button: a phone's buttons are out of sight (#11671), and scrolling to one scrolls to nowhere
+    // On the ledger (#22094) a file is an article.nl-row.nl-file: its decisions are in its ⋯ menu (and the viewer), not words on the row; the files with no goal sit in a closed group until a question waits
+    const fileRow = f => `[...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => r.textContent.includes(${JSON.stringify(f)}))`;
+    const expand = () => ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`);
+    const toRow = n => ev(`(${fileRow(name(n))}).scrollIntoView({ block: 'center' }); true`); // the row, not its button: a phone's buttons are out of sight (#11671), and scrolling to one scrolls to nowhere
     const calls = () => ev(`window.__calls`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
@@ -49,43 +52,49 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 return true; })()`);
             await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' })); window.switchNavTab('hub-inbox'); true`); // oldest first: plan-01 first
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === ${N}`, at + 'thirty review rows', 15000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file').length === ${N}`, at + 'thirty review rows', 15000); await expand();
             await ev(framesJs(3));
-            // the control of an action: a word on the 1440 row, an item of the row's three dots on the phone
-            const press = async (n, word) => {
-                const file = typeof n === 'string' ? n : name(n);
-                if (mobile) {
-                    await ev(`document.querySelector('${T} button[aria-label="More actions for ${file}"]').click(); true`);
-                    await waitFor(`document.querySelector('${T} .inbox-row-more-toggle[aria-expanded="true"]')`, at + 'the three dots open', 4000);
-                    await ev(`document.querySelector('${T} .menu-item[aria-label="${word}: ${file}"]').click(); true`);
-                } else await ev(`document.querySelector('${T} button[aria-label="${word}: ${file}"]').click(); true`);
+            // the controls of an action: the selection bar's Dismiss, the viewer's Refuse
+            const phoneSelectStart = () => ev(`(() => { const b = document.querySelector('.nl-phone-select'); if (b && b.getClientRects().length) b.click(); return true; })()`);
+            const dismissViaBar = async f => { // the selection bar's Dismiss (the ledger's way to take a file out), on every width
+                await phoneSelectStart();
+                await waitFor(`!!(${fileRow(f)})`, at + 'the row to select', 8000);
+                await ev(`(${fileRow(f)}).querySelector('.nl-check').click(); true`);
+                await waitFor(`!!document.querySelector('.nl-summary') && /1 selected/.test(document.querySelector('.nl-summary').textContent)`, at + 'one selected in the bar', 6000);
+                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')).click(); true`);
             };
+            const refuseInViewer = async f => { // Deny is the viewer's Refuse (the same final no, #15284): the file opens from its row
+                await ev(`(${fileRow(f)}).querySelector('.nl-file-open').click(); true`);
+                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-refuse') && !document.querySelector('#artifact-viewer .artifact-review-refuse').hidden`, at + 'the viewer offers Refuse', 10000);
+                await ev(`document.querySelector('#artifact-viewer .artifact-review-refuse').click(); true`);
+            };
+            const closeViewer = () => ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-close'); if (c && c.getClientRects().length) c.click(); return true; })()`);
 
             // Deny: Cancel sends nothing
-            await toRow(10); await ev(framesJs(3)); await press(10, 'Deny');
+            await toRow(10); await ev(framesJs(3)); await refuseInViewer(name(10));
             await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Deny dialog opens', 4000);
-            check(await ev(`document.querySelector('dialog.inbox-deny-dialog h2').textContent === 'Deny ${name(10)}?' && !!document.querySelector('dialog.inbox-deny-dialog textarea') && document.activeElement.tagName === 'TEXTAREA'`), at + 'the dialog asks "Deny plan-10.md?" with a reason box, focused');
+            check(await ev(`document.querySelector('dialog.inbox-deny-dialog h2').textContent === 'Refuse ${name(10)}?' && !!document.querySelector('dialog.inbox-deny-dialog textarea') && document.activeElement.tagName === 'TEXTAREA'`), at + 'the dialog asks "Refuse plan-10.md?" with a reason box, focused');
             await ev(`[...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Cancel').click(); true`);
-            await waitFor(`!document.querySelector('dialog.inbox-deny-dialog')`, at + 'Cancel closes it', 4000);
+            await waitFor(`!document.querySelector('dialog.inbox-deny-dialog')`, at + 'Cancel closes it', 4000); await closeViewer();
             check((await calls()).length === 0 && (await state()).names.includes(name(10)), at + 'Cancel sends nothing and the row stays: ' + JSON.stringify(await calls()));
 
             // Deny with a reason: sent, the row leaves, the place is kept
             await toRow(10); await ev(framesJs(3)); const before = await state();
-            await press(10, 'Deny');
+            await refuseInViewer(name(10));
             await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Deny dialog opens again', 4000);
-            await ev(`const t = document.querySelector('dialog.inbox-deny-dialog textarea'); t.value = 'Not what we asked for'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Deny').click(); true`);
-            await waitFor(`!document.querySelector('${T} button[aria-label="Approve: ${name(10)}"]')`, at + 'the denied row leaves', 8000).catch(() => {});
+            await ev(`const t = document.querySelector('dialog.inbox-deny-dialog textarea'); t.value = 'Not what we asked for'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Refuse').click(); true`);
+            await waitFor(`!(${fileRow(name(10))})`, at + 'the refused row leaves', 8000).catch(() => {}); await closeViewer();
             await ev(framesJs(6)); const afterDeny = await state();
             const denied = (await calls()).filter(c => c.path.endsWith('/review'));
             check(denied.length === 1 && denied[0].body.decision === 'deny' && denied[0].body.reason === 'Not what we asked for', at + 'one review call: deny with the reason: ' + JSON.stringify(denied));
-            check(!afterDeny.names.includes(name(10)) && Math.abs(afterDeny.top - before.top) <= 80 && afterDeny.focusRow === name(11), at + 'Deny keeps the place: scroll ' + before.top + ' to ' + afterDeny.top + ', focus on ' + JSON.stringify(afterDeny.focusRow));
-            check(await ev(`!![...document.querySelectorAll('.toast')].find(t => /Denied plan-10\\.md/.test(t.textContent))`), at + 'a toast says it was denied');
+            check(!afterDeny.names.includes(name(10)) && Math.abs(afterDeny.top - before.top) <= 80, at + 'Refuse keeps the place: scroll ' + before.top + ' to ' + afterDeny.top + ' (the focus goes back to the list with the viewer; the next-row focus is pinned on the bulk Dismiss below)');
+            check(await ev(`!![...document.querySelectorAll('.toast')].find(t => /Refused plan-10\\.md/.test(t.textContent))`), at + 'a toast says it was refused');
 
             // Dismiss: sent with no reason, Undo in the toast
             await ev(`window.__calls = []; document.querySelectorAll('.toast').forEach(t => t.remove()); true`);
             await toRow(15); await ev(framesJs(3)); const b2 = await state();
-            await press(15, 'Dismiss');
-            await waitFor(`!document.querySelector('${T} button[aria-label="Approve: ${name(15)}"]')`, at + 'the ignored row leaves', 8000).catch(() => {});
+            await dismissViaBar(name(15));
+            await waitFor(`!(${fileRow(name(15))})`, at + 'the ignored row leaves', 8000).catch(() => {});
             await ev(framesJs(6)); const afterIgnore = await state();
             const ignored = await calls();
             check(ignored.length === 1 && ignored[0].path.endsWith('/review') && ignored[0].body.decision === 'ignore' && !('reason' in ignored[0].body), at + 'one call: ignore, nothing else (no message, no comment): ' + JSON.stringify(ignored));
@@ -93,20 +102,20 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const toast = await ev(`(() => { const t = [...document.querySelectorAll('.toast')].find(x => /Dismissed: plan-15\\.md/.test(x.textContent)); return t ? { undo: !!([...t.querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo')) } : null; })()`);
             check(!!toast && toast.undo, at + 'a toast says "Dismissed: plan-15.md" with Undo: ' + JSON.stringify(toast));
             await ev(`[...document.querySelectorAll('.toast')].find(x => /Dismissed: plan-15/.test(x.textContent)).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); }); true`);
-            await waitFor(`!!document.querySelector('${T} button[aria-label="Approve: ${name(15)}"]')`, at + 'Undo brings the row back', 8000).catch(() => {});
+            await waitFor(`!!(${fileRow(name(15))})`, at + 'Undo brings the row back', 8000).catch(() => {});
             const all = await calls();
             check(all.length === 2 && all[1].body.decision === 'unignore' && all.every(c => c.path.endsWith('/review')), at + 'Undo sends unignore, and every call was the review route: ' + JSON.stringify(all));
             check((await state()).names.includes(name(15)), at + 'the row is back in the list');
 
             // a file name with a hidden character (an agent's text) is written out wherever the row names it: the button, the dialog title, the toast (Security's SHOULD)
             await ev(`window.__items.push({ id: (99).toString(16).padStart(64, '0'), name: 'bidi\\u202e.md', media_type: 'text/markdown', size: 30, created_at: new Date().toISOString(), source: 'upload', available: true, tags: ['for review', 'internal'], uri: 'coral://artifacts/' + (99).toString(16).padStart(64, '0'), produced_by: 'Plan Writer', session_id: 's99' }); import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`);
-            await waitFor(`!![...document.querySelectorAll('${T} button')].find(b => /^Approve: bidi/.test(b.getAttribute('aria-label') || ''))`, at + 'the row with the hidden character', 8000);
-            const marked = await ev(`(() => { const labels = [...document.querySelectorAll('${T} button')].map(b => b.getAttribute('aria-label') || '').filter(l => /bidi/.test(l)); return { labels, raw: labels.some(l => l.includes('\\u202e')) }; })()`);
-            check(marked.labels.length >= 3 && !marked.raw && marked.labels.every(l => l.includes('<U+202E>')), at + 'the buttons name the file with the hidden character written out: ' + JSON.stringify(marked));
-            await ev(`window.__bidi = true; document.querySelector('${T} button[aria-label="Approve: bidi<U+202E>.md"]').scrollIntoView({ block: 'center' }); true`);
-            await press('bidi<U+202E>.md', 'Deny');
+            await waitFor(`!!(${fileRow('bidi')})`, at + 'the row with the hidden character', 8000); await expand();
+            const marked = await ev(`(() => { const r = ${fileRow('bidi')}, labels = [r, ...r.querySelectorAll('[aria-label]')].map(b => b.getAttribute('aria-label') || '').filter(l => /bidi/.test(l)); return { labels, raw: labels.some(l => l.includes('\\u202e')) }; })()`);
+            check(marked.labels.length >= 2 && !marked.raw && marked.labels.every(l => l.includes('<U+202E>')), at + 'the row labels name the file with the hidden character written out: ' + JSON.stringify(marked));
+            await ev(`window.__bidi = true; (${fileRow('bidi<U+202E>.md')}).scrollIntoView({ block: 'center' }); true`);
+            await refuseInViewer('bidi<U+202E>.md');
             await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Deny dialog of that file opens', 4000);
-            check(await ev(`(() => { const t = document.querySelector('dialog.inbox-deny-dialog h2').textContent; return t === 'Deny bidi<U+202E>.md?' && !t.includes('\\u202e'); })()`), at + 'the dialog title writes the hidden character out');
+            check(await ev(`(() => { const t = document.querySelector('dialog.inbox-deny-dialog h2').textContent; return t === 'Refuse bidi<U+202E>.md?' && !t.includes('\\u202e'); })()`), at + 'the dialog title writes the hidden character out');
             await ev(`[...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Cancel').click(); true`);
             await removeBoards(ev, [team]).catch(() => {});
         }
