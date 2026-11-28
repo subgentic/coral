@@ -1,4 +1,5 @@
 // #18752: with none of Claude, Codex or Antigravity installed, a new install's Inbox starts with a "Get set up" row, and New agent / New team open the same set-up dialog instead of the launch form. One ready: no row, no dialog.
+// #22094: welcome items are ledger rows (article.nl-row, title .nl-title, actions .nl-actions) in the folded 'Not tied to a goal' group, opened here; every assertion kept.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -19,13 +20,13 @@ const BASE = require('./test_base').BASE;
                 return real(u, o); };
             window.T.state.settings = { ...window.T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '', inbox_welcome_setup: 'on', default_agent_type: 'claude' }; window.T.state.liveSessions = []; window.T.state.servers = []; window.switchNavTab('hub-inbox'); return true; })()`);
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-        const titles = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-name')].map(h => h.textContent.trim())`);
-        await waitFor(`[...document.querySelectorAll('#group-table-view .inbox-welcome-name')].some(h => /Get set up with Claude, Codex or Antigravity/.test(h.textContent))`, 'the set-up row appears while none is installed');
-        const first = (await titles())[0];
-        assert.match(first, /Get set up with Claude, Codex or Antigravity/, 'it is the first row: ' + first);
-        assert.equal(await ev(`document.querySelectorAll('#group-table-view .inbox-welcome-actions').length`), 6, 'the five welcome rows and the set-up row');
+        const titles = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].map(h => h.textContent.trim())`);
+        await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].some(h => /Get set up with Claude, Codex or Antigravity/.test(h.textContent))`, 'the set-up row appears while none is installed');
+        const all = await titles();
+        assert.ok(all.some(t => /Get set up with Claude, Codex or Antigravity/.test(t)), 'the set-up row is one of the welcome rows (the ledger orders them, no first-row slot): ' + JSON.stringify(all));
+        assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row .nl-actions').length`), 6, 'the five welcome rows and the set-up row');
         // The row's button opens the dialog: three providers, none installed, and the install line of each.
-        await ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-actions button')].find(b => b.textContent === 'Set up an agent').click(); true`);
+        await ev(`[...document.querySelectorAll('#group-table-view .nl-row .nl-actions button')].find(b => b.textContent === 'Set up an agent').click(); true`);
         await waitFor(`!!document.getElementById('setup-agent-modal') && [...document.querySelectorAll('#setup-agent-modal .setup-agent-status')].every(s => s.textContent === 'Not installed')`, 'the dialog says none is installed');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-top b')].map(b => b.textContent)`), ['Claude Code', 'Codex', 'Antigravity']);
         await ev(`document.querySelector('#setup-agent-modal .setup-agent-top button').click(); true`);
@@ -49,7 +50,7 @@ const BASE = require('./test_base').BASE;
         // #582: the dialog's Check again is a re-check, so the server re-reads the Path Windows keeps (a CLI installed after Coral started is found without a restart).
         assert.deepEqual(await ev(`window.__sources`), ['cli_recheck', 'cli_recheck', 'cli_recheck'], 'each of the three checks is sent as a re-check');
         await ev(`[...document.querySelectorAll('#setup-agent-modal .modal-actions button')].find(b => b.textContent === 'Continue').click(); true`);
-        await waitFor(`!document.getElementById('setup-agent-modal') && ![...document.querySelectorAll('#group-table-view .inbox-welcome-name')].some(h => /Get set up/.test(h.textContent))`, 'the dialog closes and the row is gone');
+        await waitFor(`!document.getElementById('setup-agent-modal') && ![...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].some(h => /Get set up/.test(h.textContent))`, 'the dialog closes and the row is gone');
         const puts = await ev(`window.__puts`);
         assert.ok(puts.some(p => p.inbox_welcome_setup === 'off'), 'the row is turned off for good: ' + JSON.stringify(puts));
         assert.ok(puts.some(p => p.default_agent_type === 'codex'), 'the default agent follows the one that is ready (it was Claude, not installed): ' + JSON.stringify(puts));

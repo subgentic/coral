@@ -80,6 +80,10 @@ Additional v3 manifest migrations:
 | needs_sticky_actions | Ledger summary replaces toolbar-mounted bar; visible top-of-workspace and no observer accumulation assertions preserved. |
 | needs_skills / needs_skill_approve | Skill title/version, publisher sanitization, Review navigation and no-scripts-only confirm retained on ledger rows; folded groups opened for inspection. |
 | needs_retained_wait | Phone ledger selector replaces mailed table class; retained explanation/count/no-repeat-dismiss/source routing unchanged. |
+| inbox_review_team_column: sortable Team column and its order (#14142) | The v19 ledger has no columns or sort; the suite still proves each review row, local and remote, names its team (and the Laptop computer) on the row, at 1280 and 390 with no horizontal overflow. |
+| inbox_welcome_counts: All N and per-kind pill counts, 'Getting started \u00b7 N' heading (#20067) | Folder, badge and drawer counts (5, then 6 with two waiting, then 4) and the '5/4 other items' group head in the same suite. |
+| hub_read_tags: bulk Mark unread through the `.dt-bar` More menu | The ledger bulk bar offers Mark as read (still bulk here, both files tagged read through the Hub's read-only tags route); Mark unread is each row's own button, pressed on both files in the same suite, which then expects both tags gone. |
+| inbox_sent_back: a file waiting on the Operator keeps a For review kind label and a default (non-primary) Approve button on its row (#17450) | v19 file rows carry no row Approve and no kind label; the suite still proves the quiet row has no chip, never a blue Approve, and the sent-back row's chip, agent line and asked-for line on the other tab. |
 
 Remaining twenty-suite migration (test-only `c739366101`, integrated as `946af109b2`):
 coral://artifacts/9ed62eb29a59816f72fc822b17137d4a16a8f7abd4f904ba1e001ec7cd52311b.
