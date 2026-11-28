@@ -47,18 +47,30 @@ const MENU = (extra = {}) => ({ question: 'Quick safety check: Is this a project
 
             const rowButtons = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss)')].map(b => b.textContent)`);
             // a real click on a button of the row: scrolled into view, the point on it is the button itself, never something over it
+            // a question row's answer buttons are drawn on the pointer or the keyboard (they keep their room at rest, #22178): the pointer comes to the row first, as a person's does
+            const hoverRow = async text => {
+                const q = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); const r = b && b.closest('.nl-row'); if (!r) return null; r.scrollIntoView({ block: 'center' }); const q = r.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + Math.min(q.height / 2, 20) }; })()`);
+                if (q) { await Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.x, y: q.y }); await new Promise(r => setTimeout(r, 150)); } // sleep-ok: the row's hover settles
+            };
             const clickOnce = async text => {
+                await hoverRow(text);
                 await waitFor(`!document.querySelector('#group-table-view .inbox-answers button.inbox-arming')`, `${at}a freshly drawn Yes is armed after 400 ms (#14302)`, 3000).catch(() => {});
-                const p = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (hit === b || b.contains(hit)), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) }; })()`);
-                if (!p) return null;
+                const measure = () => ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (hit === b || b.contains(hit)), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) }; })()`);
+                let p = null;
+                for (let i = 0; i < 6; i++) { // the pointer comes first and the row may redraw under it: press only on a point that held still and was the button after the pointer settled
+                    p = await measure(); if (!p) return null;
+                    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await new Promise(r => setTimeout(r, 150)); // sleep-ok: the row's hover settles
+                    const again = await measure(); if (again && again.ok && Math.abs(again.x - p.x) < 1 && Math.abs(again.y - p.y) < 1) { p = again; break; }
+                    p = again;
+                }
                 await Input.dispatchMouseEvent({ type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
                 return p;
             };
             // a toast from the step before (a phone's 'Answered' note sits over the row's bottom edge) covers a button for a few seconds: press only when the point on the button is the button itself (#14586)
             const click = async text => {
-                let p = null;
+                let p = null; await hoverRow(text);
                 for (const end = Date.now() + 9000; Date.now() < end;) {
-                    const hit = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!e && (e === b || b.contains(e)); })()`);
+                    const hit = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!e && (e === b || b.contains(e)) && !(b._armEntry && Date.now() < b._armEntry.at); })()`); // a permission Yes is armed 400 ms after each draw (#14302): wait it out, as a person does
                     if (hit !== false) break; // null: no such button (clickOnce says so); true: nothing covers it
                     await new Promise(r => setTimeout(r, 250)); // sleep-ok: waiting for the toast over the button to go
                 }
@@ -69,7 +81,7 @@ const MENU = (extra = {}) => ({ question: 'Quick safety check: Is this a project
             const show = async (po, expect) => {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 }); // the pointer is off the list (a pointer resting on it holds the rows still, #14173)
                 await ev(`window.__waiting = false; window.__answers = []; window.__status = 200; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 0`, `${at}the row leaves`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, `${at}the row leaves`, 8000);
                 await ev(`window.__po = ${JSON.stringify(po)}; window.__ws += 1; window.__waiting = true; true`); await refresh();
                 await waitFor(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss)').length === ${expect}`, `${at}the row's ${expect} choice(s)`, 10000);
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the folded table settles after the first paint
@@ -84,7 +96,7 @@ const MENU = (extra = {}) => ({ question: 'Quick safety check: Is this a project
             check(geo.bs.every(b => b.left >= 0 && b.right <= geo.vw && b.w > 0) && !geo.wide, `${at}the choices are on the screen and the page is not wider than it: ` + JSON.stringify(geo));
             if (mobile) check(geo.bs.every(b => b.h >= 44 && b.w >= 44), `${at}each is a 44 px target: ` + JSON.stringify(geo));
             // the whole folder and the sentence are READ on the row, not cut at an edge: the last line of the note is on the screen, inside the note, and the folder wraps instead of running off
-            const seen = await ev(`(() => { const n = document.querySelector('#group-table-view .inbox-answers .inbox-trust-note'); if (!n) return null; n.scrollIntoView({ block: 'center' }); const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let last = null; while (w.nextNode()) last = w.currentNode; const rg = document.createRange(); rg.selectNodeContents(last); const rs = [...rg.getClientRects()], r = rs[rs.length - 1], c = document.querySelector('#group-table-view .inbox-trust-path').getBoundingClientRect(), hit = document.elementFromPoint(r.left + 2, r.top + r.height / 2); return { lastRight: Math.round(r.right), lastLeft: Math.round(r.left), vw: innerWidth, pathRight: Math.round(c.right), pathLines: Math.round(c.height / parseFloat(getComputedStyle(n).lineHeight || 16)), inside: !!hit && !!hit.closest('.inbox-trust-note') }; })()`);
+            const seen = await ev(`(() => { const n = document.querySelector('#group-table-view .inbox-answers .inbox-trust-note'); if (!n) return null; n.scrollIntoView({ block: 'center' }); const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let last = null; while (w.nextNode()) last = w.currentNode; const rg = document.createRange(); rg.selectNodeContents(last); const rs = [...rg.getClientRects()], r = rs[rs.length - 1], c = document.querySelector('#group-table-view .inbox-trust-path').getBoundingClientRect(), hit = document.elementFromPoint(r.left + 2, r.top + r.height / 2); return { lastRight: Math.round(r.right), lastLeft: Math.round(r.left), vw: innerWidth, pathRight: Math.round(c.right), pathLines: Math.round(c.height / parseFloat(getComputedStyle(n).lineHeight || 16)), inside: !!hit && (!!hit.closest('.inbox-trust-note') || hit.contains(n)) } /* the v19 row's text lets the pointer through to its body, which holds the note: nothing else is over it */; })()`);
             check(seen && seen.inside && seen.lastRight <= seen.vw && seen.lastLeft >= 0 && seen.pathRight <= seen.vw && seen.pathLines >= 1, `${at}the whole folder wraps and the sentence under it is on the screen: ` + JSON.stringify(seen));
             await shot(`trust-row-${w}`);
 
@@ -124,9 +136,9 @@ const MENU = (extra = {}) => ({ question: 'Quick safety check: Is this a project
             for (const [name, [po, expect]] of Object.entries(cases)) {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 }); // off the list
                 await ev(`window.__waiting = false; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 0`, `${at}${name}: the row leaves`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, `${at}${name}: the row leaves`, 8000);
                 await ev(`window.__po = ${JSON.stringify(po)}; window.__ws += 1; window.__waiting = true; window.__answers = []; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 1`, `${at}${name}: the row`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, `${at}${name}: the row`, 8000);
                 await new Promise(r => setTimeout(r, 600)); // sleep-ok: the choices are read once the row is drawn
                 const all = await rowButtons(), got = all.filter(l => l !== 'Review and trust'); // #15090: a held trust menu has a Review and trust button that opens the card with Yes (the row itself still has no Yes, #14110)
                 const heldMenu = ['no offer', 'no folder', 'no offer, with the reason (#14572)', 'a hidden character in the folder'].includes(name);

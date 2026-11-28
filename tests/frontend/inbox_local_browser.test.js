@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { OPEN_INBOX_SAVED } = require('./helpers/open_inbox_saved');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
+const { showTasksTab } = require('./helpers/tasks_tab.js');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -32,17 +33,17 @@ const hex = i => i.toString(16).padStart(20, '0');
         const ui = document.getElementById('saved-ui'); const dock = document.getElementById('agentic-state'); const tabs = [...document.querySelectorAll('.top-nav-tabs > .top-nav-tab[data-arg]')].filter(t => !t.hidden && t.style.display !== 'none').map(t => t.dataset.arg);
         const gt = vis('group-table-view') && /^hub-inbox:/.test(document.getElementById('group-table-view').dataset.group); // a group's table or an item's page, both the Inbox's own
         return { dockHeading: (document.getElementById('saved-ui')?.getAttribute('aria-label') || ''), dockRows: [...document.querySelectorAll('#saved-table tbody .dt-primary')].map(r => r.textContent.replace(/^[^,]*, /, '')).sort(), inbox: vis('inbox-view') || gt, local: vis('inbox-local') || gt, frame: !!document.getElementById('inbox-frame'), saved: vis('group-table-view') && document.getElementById('group-table-view').dataset.group === 'hub-inbox:saved', uiIn: ui && (ui.parentElement.id), heading: (document.getElementById('group-table-title') || {}).textContent,
-            rows: document.getElementById('group-table-view').dataset.group === 'hub-inbox:saved' ? [...document.querySelectorAll('#group-table-view tbody .dt-primary')].map(r => r.textContent).sort() : [],
-            needs: document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' ? [...document.querySelectorAll('#group-table-view tbody tr')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()) : [], needsEmpty: document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && /You’re all caught up/.test(document.getElementById('group-table-view').textContent),
+            rows: document.getElementById('group-table-view').dataset.group === 'hub-inbox:saved' ? [...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim()).sort() : [],
+            needs: document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' ? [...document.querySelectorAll('#group-table-view .nl-row')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()) : [], needsEmpty: document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && /You’re all caught up/.test(document.getElementById('group-table-view').textContent),
             navActive: document.querySelector('.top-nav-tab.active') && document.querySelector('.top-nav-tab.active').dataset.arg, tabs, navBadge: (document.getElementById('nav-tab-hub-inbox-badge') || {}).textContent || '', navLabel: document.getElementById('nav-tab-hub-inbox').getAttribute('aria-label'),
             dockShown: !!dock && getComputedStyle(dock).display !== 'none' && dock.getClientRects().length > 0 && !dock.classList.contains('collapsed') || (!!dock && dock.classList.contains('mobile-panel-overlay')), dockHasSavedTab: vis('agentic-tab-saved'),
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     let BOARD = ''; // the board this suite makes, taken away again in the finally (#4959)
-    const LINK = `[...document.querySelectorAll('#group-table-view .dt-primary')].find(l => l.textContent.includes('the real board message'))`; // the saved message's row
+    const LINK = `[...document.querySelectorAll('#group-table-view .saved-ledger .sl-name')].find(l => l.closest('.sl-row').textContent.includes('the real board message'))`; // the saved message's row
     const ALL_ROWS = ['fe-a chat', 'qa-a chat', 'qa-b chat', 'team-a board, by the Orchestrator', 'team-a board, by the QA Engineer', 'team-b board, by the QA Engineer'];
 
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); /* the unseen first-run notice sits in the phone Inbox pane now (#16460) and shifts what these measure: acked on the test server */ await install();
         await coralReady(ev);
         for (const it of (await api('GET', '/api/saved')).body.items) await api('DELETE', `/api/saved/${it.id}`);
@@ -73,7 +74,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             await settle(`(window.__qaState && window.__qaState.liveSessions || []).length === 3`, 'three agents in the live list');
             await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
         };
-        const rowsShown = (heading, label) => settle(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:saved' && document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view tbody .dt-primary').length > 0`, label); // on screen, not only drawn
+        const rowsShown = (heading, label) => settle(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:saved' && document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length > 0`, label); // on screen, not only drawn
 
         for (const [dev, w, mobile] of [['desktop', 1280, false], ['phone', 390, true]]) {
             console.log(dev);
@@ -113,7 +114,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             await ev(`Promise.resolve(window.selectLiveSession('qa-a', 'claude', 'qa-a-id')).then(() => true)`); await settle(`window.T && T.state.currentSession && T.state.currentSession.session_id === 'qa-a-id'`, 'another agent open first'); // the highlight must follow the Needs you row, not stay on this one (#10273)
             await ev(tabBtn('needs'));
             await settle(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && document.getElementById('group-table-view').getClientRects().length > 0`, 'Needs you again');
-            await ev(`document.querySelector('#group-table-view tbody .dt-primary').click(); true`);
+            await ev(`document.querySelector('#group-table-view .nl-row').click(); true`);
             await settle(`window.T && T.state.currentSession && T.state.currentSession.session_id === 'qa-b-id' && document.querySelector('.top-nav-tab.active').dataset.arg === 'agents'`, 'the waiting agent opened');
             check(`${dev}: a Needs you row opens that agent (the Agents tab, the agent selected)`, true);
             await settle(`!!document.querySelector('.sidebar .session-group-item.list-row-current, #mobile-session-list .session-group-item.list-row-current')`, 'a highlighted row').catch(() => {});
@@ -183,7 +184,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         await ev(`document.querySelector('#inbox-page .wf-more > .btn').click(); true`);
         await ev(`document.querySelector('#inbox-page .wf-more-menu .menu-item').click(); true`);
 
-        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view tbody .dt-primary').length === 6`, 'a removal in the Inbox');
+        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 6`, 'a removal in the Inbox');
         s = await state();
         check('Remove in the Inbox removes the item and stays on it', s.inbox, JSON.stringify([s.inbox]));
 
@@ -193,8 +194,8 @@ const hex = i => i.toString(16).padStart(20, '0');
         await ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);
         await ev(tabBtn('needs'));
         await settle(`/You’re all caught up/.test(document.getElementById('group-table-view').textContent) && document.getElementById('group-table-view').getClientRects().length > 0`, 'the empty line');
-        await settle(`/permission prompts appear here\\.$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`, 'the hint under the empty line'); // the line is drawn first and the hint a frame later on a loaded machine (1 run in 30): wait for it, bounded, as for the line (#14786)
-        check('and says what puts something there (a hint under the line, as Tasks and Saved have)', await ev(`/permission prompts appear here\.$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`), await ev(`(document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || ''`));
+        await settle(`/permission prompts appear here\\.( Tasks assigned to you live under Tasks\\.)?$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`, 'the hint under the empty line'); // the line is drawn first and the hint a frame later on a loaded machine (1 run in 30): wait for it, bounded, as for the line (#14786)
+        check('and says what puts something there (a hint under the line, as Tasks and Saved have)', await ev(`/permission prompts appear here\.( Tasks assigned to you live under Tasks\.)?$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`), await ev(`(document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || ''`));
         await ev(tabBtn('goals'));
         await settle(`/No open goals/.test(document.getElementById('group-table-view').textContent)`, 'the Goals empty line');
         check('an empty Goals says where one is made', await ev(`/Press New goal/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`), await ev(`(document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || ''`));
@@ -209,7 +210,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         await open(1280, false);
         await ev(`window.selectLiveSession('QA Alpha', 'claude', 'qa-a-id', 'local'); true`);
         await openSavedFolder(ev);
-        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view tbody .dt-primary').length === 6`, 'the Inbox at everything');
+        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 6`, 'the Inbox at everything');
         s = await state();
         check('an agent\'s page: the Inbox\'s Saved folder is all of it', s.inbox && s.saved && s.uiIn === 'agentic-panel-saved' && s.navActive === 'hub-inbox' && s.heading === 'Saved' && s.rows.length === ALL_ROWS.length && ALL_ROWS.every(r => s.rows.some(x => x.includes(r))), JSON.stringify([s.inbox, s.uiIn, s.navActive, s.heading, s.rows]));
         await shot('inbox-from-agent-desktop');
@@ -225,7 +226,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         await shot('inbox-scoped-agent-desktop');
         await ev(`Promise.resolve(window.openTeamPage('team-a')).then(() => true)`); // (the team page is a lazy module: the first call loads it, so wait for it)
         await openSavedFolder(ev);
-        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view tbody .dt-primary').length === 6`, 'the Inbox at everything, from a team');
+        await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 6`, 'the Inbox at everything, from a team');
         s = await state();
         check('a team\'s page: the Inbox\'s Saved folder is everything too', s.inbox && s.uiIn === 'agentic-panel-saved' && s.heading === 'Saved' && s.rows.length === 6, JSON.stringify([s.inbox, s.uiIn, s.heading, s.rows.length]));
         await ev(`window.switchNavTab('agents'); true`);
