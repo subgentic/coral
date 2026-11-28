@@ -385,7 +385,7 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
     flex-shrink: 0;
     margin-right: 3px;
 }
-/* The team card is inset 8px from the list's right edge, its header padded 8px (the mock's team line, #22105), so the kebab sits 4px in from the card edge; its header's and its agents' kebabs sit in the folder and server headers' column (#4185). */
+/* The team card is inset 8px from the list's right edge; its header's and its agents' kebabs sit in the folder and server headers' column (#4185). */
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     .session-team-group > .board-card-header .group-kebab { margin-right: -4px; }
 }
