@@ -30,6 +30,9 @@ const { coralReady } = require('./helpers/wait');
             const press = async (label, sel = '#group-table-view button', nth = 0) => { await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)}).length > ${nth}`, `${tag}: the ${label} button`, 8000); await ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)})[${nth}].click(); true`); };
             const open = () => ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             const titles = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-name')].map(e => e.firstChild ? e.firstChild.textContent : '')`);
+            // Beta Tester 3 walk (task #22187): on a page that never loaded the Inbox sidebar (Activity, Artifacts) the badge and the Needs you folder counted the Getting started items as 0. updateInboxTab alone, with no Inbox opened, must show them.
+            await ev(`import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`);
+            await waitFor(`import(${S} + 'welcome_items.js').then(w => { const n = w.welcomeRows().length; return n > 0 && document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === String(n); })`, `${tag}: the badge counts the open Getting started items before the Inbox sidebar is opened`, 8000);
             await open();
             await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length === 5`, `${tag}: five welcome items`, 8000);
             const folderCount = () => ev(`[...document.querySelectorAll('.view-list-item')].filter(r => r.querySelector('.view-list-name, .view-list-label') && /Needs you$/.test(r.querySelector('.view-list-label').textContent.trim())).map(r => (r.querySelector('.view-list-count') || {}).textContent)`);
