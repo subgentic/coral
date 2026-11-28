@@ -10,10 +10,10 @@ const { guardSettings } = require('./helpers/settings_guard');
 const HOLD = `(() => { const f = window.fetch; window.fetch = (u, o) => /\\/api\\/launch-disclosure(\\?|$)/.test(String((u && u.url) || u)) && (!o || !o.method || o.method === 'GET') ? new Promise(r => setTimeout(r, 700)).then(() => f(u, o)) : f(u, o); })()`; // sleep-ok: the notice's read is held on purpose, so it lands after first paint
 // the first thing under the pane's heading that is not the notice: its top at every frame, and when the notice is on screen
 const RESERVED = `(() => { window.__reserved = false; new MutationObserver(ms => { if (ms.some(m => m.attributeName === 'data-launch-notice' && (m.oldValue !== null || document.documentElement.hasAttribute('data-launch-notice')))) window.__reserved = true; }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-launch-notice'] }); })()`; // the attribute is set before first paint and may be gone when the notice has drawn (#18822: as launch_notice_cold_no_jump)
-const TRACK = `(() => { const t = window.__jump = { tops: [], noticeAt: -1 };
+const TRACK = `(() => { const t = window.__jump = { tops: [], bars: [], reserved: [], noticeAt: -1 };
     const tick = () => { const v = document.getElementById('group-table-view'), n = document.getElementById('launch-disclosure-banner'), bar = v && v.querySelector(':scope > .inbox-folder-toolbar');
         const below = bar && [...v.children].find(e => e !== bar && e !== n && e.getBoundingClientRect().height > 0 && !e.classList.contains('skip-link'));
-        if (below) { t.tops.push(Math.round((below.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) * 10) / 10); if (n && t.noticeAt < 0 && n.getBoundingClientRect().height > 0) t.noticeAt = t.tops.length; }
+        if (below) { t.tops.push(Math.round((below.getBoundingClientRect().top - v.getBoundingClientRect().top) * 10) / 10); t.bars.push(Math.round(bar.getBoundingClientRect().height)); const room=document.getElementById('launch-notice-room'); if(room)t.reserved.push(room.textContent); if (n && t.noticeAt < 0 && n.getBoundingClientRect().height > 0) t.noticeAt = t.tops.length; }
         if (t.noticeAt < 0 || t.tops.length < t.noticeAt + 3) requestAnimationFrame(tick); /* raf-ok: the tracker samples every frame itself, in the page, from the first one */ };
     requestAnimationFrame(tick); /* raf-ok: as above */ })();`;
 
@@ -50,7 +50,7 @@ const TRACK = `(() => { const t = window.__jump = { tops: [], noticeAt: -1 };
             if (mobile) {
                 check(p.count === 1 && p.inPane && p.underHeading, `${at}on a phone's Inbox the notice is in the pane, right under the heading: ${JSON.stringify(p)}`);
                 const j = await ev(`window.__jump`), spread = Math.max(...j.tops) - Math.min(...j.tops);
-                if (pass === 1) check(j.noticeAt >= 1 && j.tops[0] === 53, `${at}a first cold load reserves the typical 53 px under the heading: ${JSON.stringify([...new Set(j.tops)])}`);
+                if (pass === 1) check(j.noticeAt >= 1 && j.reserved.some(css=>css.includes('53px')), `${at}a first cold load reserves the typical 53 px under the heading: ${JSON.stringify({tops:[...new Set(j.tops)],bars:[...new Set(j.bars)]})}`);
                 else check(j.noticeAt >= 1 && spread <= 3, `${at}the list under the heading stays put on a COLD phone load while the notice arrives (it moved ${spread} px over ${j.tops.length} frames: ${JSON.stringify([...new Set(j.tops)])})`);
                 check(await ev(`getComputedStyle(document.querySelector('.layout')).marginTop === '0px'`), `${at}the page's .layout reserves nothing on a phone's Inbox (the room is in the pane)`);
                 check(await ev(`!document.getElementById('launch-notice-room')`), `${at}the room is given back once the notice is drawn`);

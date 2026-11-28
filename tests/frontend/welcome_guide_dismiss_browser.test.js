@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 (async () => {
     const guard = await guardSettings();
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const S = `(window.__coralStatic || '/static/')`, row = '#group-table-view tr[data-welcome-id="guide"]';
+    const S = `(window.__coralStatic || '/static/')`, row = '#group-table-view .nl-row[data-needs-key$="welcome:guide"]';
     const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; require('node:fs').mkdirSync(dir, {recursive:true}); require('node:fs').writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); };
     const needs = () => ev(`window.switchNavTab('hub-inbox'); import(${S}+'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
     try {
@@ -21,6 +21,7 @@ const BASE = require('./test_base').BASE;
                 Object.assign(T.state.settings,values); T.state.liveSessions=[]; T.state.servers=[];
                 const real=window.fetch; window.fetch=(u,o)=>new URL(String(u),location.href).pathname==='/api/board/projects' ? Promise.resolve(Response.json([])) : real(u,o); })()`);
             await needs(); await waitFor(`!!document.querySelector('${row}')`, width + ': guide row');
+            await ev(`document.querySelectorAll('.nl-group-toggle[aria-expanded=false]').forEach(b=>b.click());true`);
             const activityCount = () => ev(`fetch('/api/activity').then(r=>r.json()).then(d=>(d.actions||[]).filter(r=>r.title==='Read the Coral guide').length)`);
             const before = await activityCount();
             for (const close of width === 390 ? ['away', 'escape', 'back'] : ['away', 'escape']) {
@@ -30,12 +31,14 @@ const BASE = require('./test_base').BASE;
                 else if (close === 'back') await ev(`history.back(); true`);
                 else { await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape' }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape' }); }
                 await waitFor(`document.getElementById('artifact-viewer').hidden`, width + ': guide closes');
-                assert.equal(await ev(`document.querySelector('#group-table-view tbody tr.dt-row')?.dataset.welcomeId`), 'guide', width + ': closing by ' + close + ' leaves the guide first');
+                assert.equal(await ev(`document.querySelector('#group-table-view .nl-row')?.dataset.needsKey.endsWith('welcome:guide')`), true, width + ': closing by ' + close + ' leaves the guide first');
                 assert.equal(await ev(`String(T.state.settings.inbox_welcome_done).split(',').includes('guide')`), false, width + ': closing never completes the guide');
                 assert.equal(await activityCount(), before, width + ': closing does not add a handled Activity item');
             }
             await shot(`guide-kept-${width}`);
-            await ev(`[...document.querySelectorAll('${row} button')].find(b=>b.textContent==='Dismiss').click(); true`); // #20264: sole Dismiss is direct at both widths.
+            await ev(`document.querySelector('${row} .nl-more-toggle').click();true`);
+            await waitFor(`document.querySelector('${row} .nl-menu')?.matches(':popover-open')`,width+': row menu opens');
+            await ev(`[...document.querySelectorAll('${row} .nl-menu [role=menuitem]')].find(b=>b.textContent==='Dismiss').click();true`); // Approved ledger exposes Dismiss in the row menu.
             await waitFor(`!document.querySelector('${row}')`, width + ': explicit Dismiss removes guide');
             await waitFor(`fetch('/api/activity').then(r=>r.json()).then(d=>(d.actions||[]).some(r=>r.title==='Read the Coral guide'))`, width + ': real Activity records dismissed guide');
             await waitFor(`fetch('/api/activity').then(r=>r.json()).then(d=>(d.actions||[]).filter(r=>r.title==='Read the Coral guide').length === ${before + 1})`, width + ': Dismiss adds one Activity entry');

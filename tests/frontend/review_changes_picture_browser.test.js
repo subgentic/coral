@@ -1,3 +1,4 @@
+const { expandGoals } = require('./helpers/needs_ledger');
 // A change request can show what to change (#11837, moment 6): the Request changes form in the viewer has the comment box's picture tray (Add image, paste, drop, thumbnails with Mark up and Remove, and the line that says the
 // pictures are shared with the team's agents as they are), and the pictures go with the request as the comment's images. Words are still needed (a picture alone is not a change request). The comment, picture and review
 // routes are page stubs on a real team. 1280 px.
@@ -37,8 +38,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
             return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`!![...document.querySelectorAll('${T} tbody tr')].find(r => r.textContent.includes('Review file.txt'))`, 'the review row', 15000);
-        await ev(`[...document.querySelectorAll('${T} tbody tr')].find(r => r.textContent.includes('Review file.txt')).querySelector('.inbox-review-name').click(); true`);
+        await waitFor(`!![...document.querySelectorAll('${T} :is(.nl-row,tbody tr)')].find(r => r.textContent.includes('Review file.txt'))`, 'the review row', 15000);
+        await expandGoals(ev, waitFor);
+        await ev(`[...document.querySelectorAll('${T} :is(.nl-row,tbody tr)')].find(r => r.textContent.includes('Review file.txt')).querySelector('.nl-file-open,.nl-title,.inbox-review-name').click(); true`);
         await waitFor(`!!document.querySelector('.artifact-review-changes:not([hidden])')`, 'Request changes in the viewer', 8000);
         await ev(`document.querySelector('.artifact-review-changes').click(); true`);
         await waitFor(`!document.querySelector('.artifact-review-form').hidden`, 'the form', 4000);

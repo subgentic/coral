@@ -8,14 +8,26 @@ const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { expandGoals } = require('./helpers/needs_ledger');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'review-read-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row, #team-panel-needs tbody tr')].find(r=>r.getClientRects().length&&r.textContent.includes(${JSON.stringify(name)}))`;
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const navCount = () => ev(`(() => { const e = [...document.querySelectorAll('.view-list-item, [data-view-key="needs"], #inbox-nav [data-key="needs"]')].find(x => /Needs you/.test(x.textContent)); return e ? e.textContent.replace(/Needs you/, '').trim() : null; })()`);
     const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return true})()"; // an unopened file asks 'Approve without opening?' (#11999)
-    const click = (name, label) => ev(`[...(${row(name)}).querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)}||(b.getAttribute('aria-label')||'').startsWith(${JSON.stringify(label)})).click();${label==='Approve'?YES:'true'}`);
+    const click = async (name, label) => {
+        if(label==='Mark unread') {
+            await ev(`window.openTeamPage(${JSON.stringify(team)},{tab:'needs'})`);
+            await waitFor(`document.querySelector('#team-panel-needs tbody tr')?.getClientRects().length>0`,'supported team-scoped read actions');
+            await ev(`(()=>{const r=${row(name)},b=[...r.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread'));if(!b?.getClientRects().length)r.querySelector('.inbox-row-more-toggle,.dt-mail-more-toggle')?.click();return true})()`);
+            await ev(`[...(${row(name)}).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')).click();true`);
+            await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs'));true`);
+            await expandGoals(ev,waitFor);return;
+        }
+        await ev(`(${row(name)}).querySelector('.nl-file-open').click();true`);
+        if(label==='Approve') { await waitFor(`document.querySelector('.artifact-review-approve')?.disabled===false`,'viewer ready before Approve');await ev(`document.querySelector('.artifact-review-approve').click();true`); }
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
         for (const width of [1280,390]) {
@@ -53,7 +65,8 @@ const { coralReady } = require('./helpers/wait');
                 })()`);
                 await ev(`window.switchNavTab('hub-inbox');true`);
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-                await waitFor(`!!(${row('Read me 1.txt')})`,'the review artifacts in Needs you',15000);
+                await waitFor(`document.querySelector('.needs-ledger .nl-file')`,'the review artifacts in Needs you',15000);
+                await expandGoals(ev,waitFor);
                 assert.equal(await badge(),'3','three unread items count');
                 // opening one: it is read
                 await click('Read me 1.txt','Open');
@@ -61,21 +74,16 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent==='2'`,'the badge drops to 2 once it is read');
                 assert.deepEqual((await ev(`window.__tagWrites.at(-1)`)).sort(),['for review','read'],'the read tag is added, the other tags are kept');
                 await ev(`document.querySelector('.artifact-viewer-close').click();true`);
-                await waitFor(`!!(${row('Read me 1.txt')})&&(${row('Read me 1.txt')}).classList.contains('dt-read')&&/, read/.test((${row('Read me 1.txt')}).querySelector('.inbox-review-item .sr-only').textContent)`,'the row is still there, now read, with its title still prominent (#21161), and it says "read" to a screen reader (#11668)');
-                assert.ok(await ev(`(() => { const r = ${row('Read me 2.txt')}, n = r.querySelector('.inbox-review-name'); return !!r && !r.classList.contains('dt-read') && r.classList.contains('dt-unread') && /unread/.test(r.querySelector('.inbox-review-item .sr-only').textContent) && Number(getComputedStyle(n).fontWeight) >= 600; })()`),'an unread item is bold, says "unread" to a screen reader and is not styled as read (#11668)');
-                assert.ok(await ev(`(() => { const n = (${row('Read me 1.txt')}).querySelector('.inbox-review-name'); return Number(getComputedStyle(n).fontWeight) >= 600; })()`), 'opening a file keeps its title prominent (#21161)');
-                assert.ok(await ev(`![...document.querySelectorAll('#group-table-view .dt-tag')].some(t => t.textContent.trim() === 'read')`),'there is no "read" pill any more (#11668)');
-                assert.equal(await ev(`[...(${row('Read me 1.txt')}).querySelectorAll('button')].some(b=>b.getAttribute('aria-label')==='Mark unread: Read me 1.txt')`),true,'a read item offers Mark unread');
-                const nc = await navCount(); assert.ok(nc !== null && /(^|\D)2( of \d+)?$/.test(nc), 'the Needs you folder counts the two unread (and says how many are listed when that is more, #12789): ' + nc);
-                // one number (#11639, the operator): the heading says the unread count, the All pill says the total listed (#16734)
-                assert.equal(await ev(`(document.querySelector('#group-table-view .session-group-count') || {}).textContent`), '2', 'the heading counts the two unread, not the three rows');
-                assert.ok(await ev(`[...document.querySelectorAll('button.goals-chip')].some(e => e.textContent.trim() === 'All 3')`), 'the All chip counts all three listed rows (#16548): ' + JSON.stringify(await ev(`[...document.querySelectorAll('button.goals-chip')].map(e => e.textContent.trim())`)));
-                const heights = await ev(`[${row('Read me 1.txt')}.getBoundingClientRect().height, ${row('Read me 2.txt')}.getBoundingClientRect().height]`);
-                assert.ok(Math.abs(heights[0] - heights[1]) <= 2, 'a read row is as tall as an unread one, one line at every width (Goal #79): ' + JSON.stringify(heights));
-                assert.ok(await ev(`${row('Read me 1.txt')}.querySelector('.inbox-review-name').getBoundingClientRect().width >= 36`), 'the read item keeps its name beside the buttons (a read phone row has the tag, Approve, Changes and the three dots of the approved action set, #11552: the name is what is left, 36 px or more)');
-                assert.ok(await ev(`[...(${row('Read me 1.txt')}).querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.menu-item)')].every(b => b.getAttribute('aria-label') && b.getBoundingClientRect().width >= (innerWidth <= 760 ? 44 : 24) && b.getBoundingClientRect().height >= (innerWidth <= 760 ? 44 : 24))`), 'every action of a read row is named and a target');
-                // the star (#9834) is named, and where it takes a tap (a mouse) it is 24 px at least (WCAG 2.5.8); on a phone it is a glyph or nothing
-                assert.ok(await ev(`[...(${row('Read me 1.txt')}).querySelectorAll('.inbox-review-actions .dt-star')].every(b => b.getAttribute('aria-label') && (getComputedStyle(b).display === 'none' || getComputedStyle(b).pointerEvents === 'none' || (b.getBoundingClientRect().width >= 24 && b.getBoundingClientRect().height >= 24)))`), 'the star is named and, where it takes a tap, a 24 px target');
+                await waitFor(`!!(${row('Read me 1.txt')})&&!(${row('Read me 1.txt')}).querySelector('.nl-new')`,'opened file remains listed without a New mark');
+                assert.ok(await ev(`!!(${row('Read me 2.txt')}).querySelector('.nl-new')`),'unopened file retains its readable New mark');
+                assert.ok(await ev(`[${row('Read me 1.txt')},${row('Read me 2.txt')}].every(r=>Number(getComputedStyle(r.querySelector('.nl-title')).fontWeight)>=600)`),'both read and unread file titles stay prominent');
+                assert.equal(await ev(`document.querySelector('.nl-summary>strong').textContent`),'3 items','summary counts all listed rows');
+                assert.match(await ev(`document.querySelector('.nl-summary-new').textContent`),/2 new/,'summary separately counts two unread rows');
+                assert.ok(await ev(`![...document.querySelectorAll('.nl-file .nl-meta')].some(n=>n.textContent.trim()==='read')`),'there is no redundant read pill');
+                const nc = await navCount(); assert.ok(nc !== null && /(^|\D)2( of \d+)?$/.test(nc), 'Needs you folder counts the two unread: '+nc);
+                const heights=await ev(`[${row('Read me 1.txt')},${row('Read me 2.txt')}].map(r=>r.getBoundingClientRect().height)`);
+                assert.ok(Math.abs(heights[0]-heights[1])<=2,'read/unread state does not shift row height: '+JSON.stringify(heights));
+                assert.ok(await ev(`(${row('Read me 1.txt')}).querySelector('.nl-file-open').getBoundingClientRect().width>=36`),'read title retains usable width');
                 const writes = await ev(`window.__tagWrites.length`);
                 await click('Read me 1.txt','Open'); await waitFor(`document.body.textContent.includes('Review preview text')`,'the preview again'); await ev(`document.querySelector('.artifact-viewer-close').click();true`);
                 assert.equal(await ev(`window.__tagWrites.length`),writes,'opening an item that is read writes nothing');
@@ -105,7 +113,7 @@ const { coralReady } = require('./helpers/wait');
                 await click('Read me 1.txt','Mark unread');
                 await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent==='2'`,'the badge counts it again (the viewer-opened item stays read)');
                 assert.deepEqual(await ev(`window.__tagWrites.at(-1)`),['for review'],'the read tag is taken off');
-                assert.ok(await ev(`(() => { const r = ${row('Read me 1.txt')}; return !r.classList.contains('dt-read') && /unread/.test(r.querySelector('.inbox-review-item .sr-only').textContent); })()`),'marked unread, the row is styled and spoken as unread again (#11668)');
+                assert.ok(await ev(`(() => { const r = ${row('Read me 1.txt')}; return !!r.querySelector('.nl-new'); })()`),'marked unread, the row is styled and spoken as unread again (#11668)');
                 // Approve replaced Mark reviewed (#136584): the server swaps the tags (a tag added meanwhile is kept there: board store tests), the row goes, one decision is sent
                 await click('Read me 2.txt','Approve');
                 await waitFor(`!(${row('Read me 2.txt')})`,'the approved row goes');

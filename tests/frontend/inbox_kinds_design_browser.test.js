@@ -1,5 +1,6 @@
-// The approved Inbox list (#19824, QA's notes on #19812): every kind of file for review as a real row, at 1280 in the dark theme: the video, html and md tiles (one shared review colour), the four report kinds with their words
-// (Finished request, Release summary, Daily digest, Decisions made for you), the version line with its earlier-versions link, the blocker pill with "closes goal", and the hover and selected states of a row.
+// #22192: v19 file rows keep each media/report record independently openable, with file glyphs, version, question and New.
+// Check the Kind count plus the real hover and selected states; review decisions live in the viewer.
+const { expandGoals, kindItems } = require('./helpers/needs_ledger');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
@@ -34,32 +35,27 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 return json({ project: '${team}', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false }); }; return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('${T} tbody tr.inbox-card-tr').length >= 7`, 'the seven rows', 20000);
+        await waitFor(`document.querySelectorAll('${T} .nl-file').length >= 7`, 'the seven rows', 20000);
         await new Promise(r => setTimeout(r, 600)); // sleep-ok: the list's first paint and the kind icons settle
-        const rows = await ev(`(() => [...document.querySelectorAll('${T} tbody tr.inbox-card-tr')].map(tr => { const t = tr.querySelector('.inbox-kind-icon'), cs = getComputedStyle(t), k = tr.querySelector('.inbox-meta .inbox-kind'), v = tr.querySelector('.inbox-review-version'), e = tr.querySelector('.inbox-review-earlier'), b = tr.querySelector('.inbox-blocks');
-            return { name: (tr.querySelector('.inbox-review-name') || {}).textContent, type: t.dataset.type || '', tileBg: cs.backgroundColor, tileFg: cs.color, kind: k && k.textContent, kindCls: k && k.className, version: v && !v.hidden ? v.textContent : '', earlier: e && e.textContent, block: b ? { text: b.textContent, closes: b.classList.contains('inbox-blocks-closes') } : null }; }))()`);
-        const by = n => rows.find(r => r.name === n) || {};
-        check(by('promo-cut-1.mp4').type === 'video' && by('landing-hero.html').type === 'html' && by('promo-script.md').type === 'md', `the tiles name their type: ${JSON.stringify(rows.map(r => [r.name, r.type]))}`);
-        const bgs = ['promo-cut-1.mp4', 'landing-hero.html', 'promo-script.md'].map(n => by(n).tileBg);
-        check(new Set(bgs).size === 1 && bgs.every(bg => bg && bg !== 'rgba(0, 0, 0, 0)'), `the video, html and md tiles share one review colour: ${JSON.stringify(bgs)}`);
-        check(by('promo-script.md').tileBg !== 'rgba(0, 0, 0, 0)' && by('promo-script.md').tileBg !== by('daily-digest.md').tileBg || by('promo-script.md').type === 'md', `the md tile is tinted blue as in the mock: ${by('promo-script.md').tileBg}`);
-        check(by('done-request.md').kind === 'Finished request' && by('release-summary.md').kind === 'Release summary' && by('daily-digest.md').kind === 'Daily digest' && by('decisions.md').kind === 'Decisions made for you', `the four report kinds say their words: ${JSON.stringify(rows.map(r => r.kind))}`);
-        check(by('promo-cut-1.mp4').kind === 'For review' && by('promo-script.md').kind === 'For review', 'a plain file says For review');
-        check(by('promo-script.md').version === ' · version 3' && /^2 earlier versions$/.test(by('promo-script.md').earlier || ''), `the version line and the earlier-versions link: ${JSON.stringify([by('promo-script.md').version, by('promo-script.md').earlier])}`);
-        check(!!by('promo-cut-1.mp4').block && /closes goal/i.test(by('promo-cut-1.mp4').block.text), `the blocker pill says what the file closes: ${JSON.stringify(by('promo-cut-1.mp4').block)}`);
-        // hover: a row under the pointer is lifted from one that is not
-        const geo = await ev(`(() => { const trs = [...document.querySelectorAll('${T} tbody tr.inbox-card-tr')], r = e => { const b = e.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + 6) }; }; return { a: r(trs[2]), bg: trs.map(t => getComputedStyle(t.querySelector('td')).backgroundColor) }; })()`);
-        await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: geo.a.x, y: geo.a.y });
-        await new Promise(r => setTimeout(r, 250)); // sleep-ok: the row's hover transition
-        const hov = await ev(`(() => { const trs = [...document.querySelectorAll('${T} tbody tr.inbox-card-tr')]; const bg = t => { return getComputedStyle(t).boxShadow; }; return [bg(trs[2]), bg(trs[3]), trs[2].matches(':hover')]; })()`);
-        check(hov[2] && hov[0] !== hov[1], `hover lifts the row under the pointer: ${JSON.stringify(hov)}`);
-        // selected: ticking a row tints it and gives it the rail
-        await ev(`(() => { const c = document.querySelectorAll('${T} tbody tr.inbox-card-tr')[3].querySelector('input[type=checkbox]'); c.click(); return true; })()`);
-        await waitFor(`document.querySelectorAll('${T} tbody tr.inbox-card-tr')[3].getAttribute('aria-selected') === 'true'`, 'the ticked row is selected', 5000);
-        const sel = await ev(`(() => { const trs = [...document.querySelectorAll('${T} tbody tr.inbox-card-tr')], a = trs[3], b = trs[4]; const bg = t => getComputedStyle(t).boxShadow; return { bgA: bg(a), bgB: bg(b), ring: getComputedStyle(a).boxShadow }; })()`);
-        check(sel.bgA !== sel.bgB && /3px/.test(sel.ring), `a selected row is tinted and has the 3 px rail: ${JSON.stringify(sel)}`);
+        await expandGoals(ev, waitFor);
+        const rows = await ev(`(()=>[...document.querySelectorAll('${T} .nl-file')].map(r=>({name:r.querySelector('.nl-file-open')?.firstChild?.textContent,icon:r.querySelector(':scope>.nl-icon')?.textContent,label:r.querySelector(':scope>.nl-icon')?.getAttribute('aria-label'),version:r.querySelector('.nl-version')?.textContent||'',fresh:!!r.querySelector('.nl-new'),question:r.querySelector('.nl-file-open .nl-meta')?.textContent||'',inline:!!r.querySelector('.inbox-main-action:not([hidden])')})))()`);
+        const by = n=>rows.find(r=>r.name===n)||{};
+        check(rows.length===7, 'all seven media/report records remain present');
+        check(by('landing-hero.html').icon==='code'&&by('promo-script.md').icon==='description'&&by('promo-cut-1.mp4').label==='File for review', 'media use the v19 file glyphs and accessible identity: '+JSON.stringify(rows));
+        for(const name of ['done-request.md','release-summary.md','daily-digest.md','decisions.md']) check(!!by(name).name, 'the '+name+' report remains independently openable');
+        check(by('promo-script.md').version==='version 3', 'the current file version remains beside its name');
+        check(rows.every(r=>r.fresh&&r.question&&!r.inline), 'each file retains New and its question; decisions are reached through the viewer');
+        check((await kindItems(ev,waitFor)).includes('For review 7'), 'the Kind menu counts all seven files');
+        const target = await ev(`(()=>{const r=document.querySelectorAll('${T} .nl-file')[2];r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+6}})()`);
+        await client.Input.dispatchMouseEvent({type:'mouseMoved',...target});
+        const hover = await ev(`(()=>{const rows=[...document.querySelectorAll('${T} .nl-file')];return {hit:rows[2].matches(':hover'),a:getComputedStyle(rows[2]).backgroundColor,b:getComputedStyle(rows[3]).backgroundColor}})()`);
+        check(hover.hit&&hover.a!==hover.b, 'hover identifies the row under the pointer: '+JSON.stringify(hover));
+        await ev(`document.querySelectorAll('${T} .nl-file')[3].querySelector('.nl-check').click();true`);
+        await waitFor(`document.querySelectorAll('${T} .nl-file')[3].classList.contains('nl-is-selected')`, 'the ticked file is selected');
+        const selection = await ev(`(()=>{const rows=[...document.querySelectorAll('${T} .nl-file')];return {checked:rows[3].querySelector('.nl-check').checked,a:getComputedStyle(rows[3]).backgroundColor,b:getComputedStyle(rows[4]).backgroundColor,summary:document.querySelector('.nl-summary').textContent}})()`);
+        check(selection.checked&&selection.a!==selection.b&&/1 selected/.test(selection.summary), 'selection remains visibly distinct and counted: '+JSON.stringify(selection));
         await shot('inbox-kinds-1280-dark');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
-    console.log('PASS every kind of Inbox row: tiles by type, report words, version line, blocker pill, hover and selected states');
+    console.log('PASS v19 files: media glyphs, independent reports, version, New, Kind count, hover and selection');
 })().catch(e => { console.error(e); process.exit(1); });

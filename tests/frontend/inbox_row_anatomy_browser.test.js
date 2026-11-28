@@ -1,5 +1,6 @@
-// #14173 (the Beta Tester's second run): a permission row shows the command it wants to run, one line cut with an ellipsis, with what Yes allows (the whole command is the tooltip and the card's text); and while a mouse pointer
-// rests over the list, a new row that arrives does not move the rows under it (a click opened the wrong item): a line says new items wait, and they appear when the pointer leaves. 1280 and 390 px, real clicks and a real pointer.
+// #22192: v19 question and permission anatomy at 1280 and 390.
+// Preserve command text and clipping, quick-answer order, binary choices, reply composer, glyphs, metadata, New and phone bounds.
+const { expandGoals } = require('./helpers/needs_ledger');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -49,23 +50,25 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
                 { board: 'logo', board_label: 'Logo', kind: 'ask', id: 73, asker: 'QA', text: '@Operator Is the plan fine?', at: at(5) }];
                 const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(window.__asks), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
             await ev(`import((window.__coralStatic || '/static/') + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
-            try { await waitFor(`document.querySelectorAll('#group-table-view tbody tr.inbox-kind-row').length >= 5`, `${at}the rows`, 10000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].map(tr => tr.className + ':' + tr.textContent.slice(0, 50))`))); }
+            try { await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 5`, `${at}the rows`, 10000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => tr.className + ':' + tr.textContent.slice(0, 50))`))); }
             await new Promise(r => setTimeout(r, 600)); // sleep-ok: the folded table settles after the first paint
-            const rows = await ev(`(() => { const out = {}; for (const tr of document.querySelectorAll('#group-table-view tbody tr.inbox-card-tr')) { const t = tr.textContent; const key = /Which colour/.test(t) ? 'button' : /delete the old build/.test(t) ? 'yesno' : /plan fine/.test(t) ? 'plain' : /Pick a color/.test(t) ? 'question' : /Wants to run/.test(t) ? 'permission' : /Getting started|Create your|welcome/i.test(t) || tr.querySelector('.inbox-welcome-name') ? 'welcome' : null; if (!key || (out[key] && key !== 'welcome')) continue; const r = e => e && e.getBoundingClientRect(); const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; const btns = [...tr.querySelectorAll('button, .inbox-row-more-toggle')].filter(vis).filter(b => !b.matches('.dt-star, input, [role=checkbox]') && !b.closest('.inbox-kind-icon')); const act = btns.filter(b => b.closest('.inbox-review-actions, .inbox-answers, .inbox-answers-with-more')); const words = act.map(b => b.textContent.trim()); const pill = tr.querySelector('[data-badge]'); const clip = tr.querySelector('.inbox-kind-icon'); if (!out[key]) out[key] = { words, lastIsMore: words[words.length - 1] === 'More', pill: pill ? pill.getAttribute('data-badge') : '', avatar: !!tr.querySelector('.dt-avatar'), footer: /Claude|·/.test((tr.querySelector('td[data-key="cli"]') || {}).textContent || '') || !!tr.querySelector('.inbox-meta'), h: Math.round(r(tr).height), footerGap: (() => { const box=tr.querySelector('.inbox-message'), footer=tr.querySelector('.inbox-v4-footer'); return box && footer ? r(footer).top-r(box).bottom : null; })(), bg: getComputedStyle(tr).backgroundColor, rail: getComputedStyle(tr).boxShadow + getComputedStyle(tr).borderLeftWidth }; } return out; })()`);
-            { const head = await ev(`(() => { const tr = [...document.querySelectorAll('#group-table-view tbody tr')].find(t => t.querySelector('.inbox-cmd-block')); const e = tr && tr.querySelector('td[data-key="agent"] > .inbox-row-words:not(.inbox-row-command), .dt-mail-snippet'); return e ? e.textContent.trim() : null; })()`); check(head === 'Wants to run a bash command', `${at}the permission row says the same words at every width (#20066): ` + JSON.stringify(head)); }
-            if (!mobile) {
-            check(rows.button && rows.button.words.slice(0, 3).join() === 'Blue,Green,Red', `${at}a button ask shows its buttons in the row: ` + JSON.stringify(rows.button));
-            for (const k of ['button', 'yesno', 'plain', 'permission', 'question']) check(rows[k] && rows[k].words.at(-1)==='Dismiss', `${at}${k}: the single Dismiss action is direct, not in More (#20203): ` + JSON.stringify(rows.permission));
-            check(rows.permission && rows.permission.pill !== '', `${at}permission: the kind is a chip in the name line, as mock v3 draws it: ` + JSON.stringify(rows.permission));
-            for (const k of ['button', 'plain', 'question', 'yesno']) check(rows[k] && rows[k].pill === '', `${at}${k}: a question's kind (and a Yes / No ask's) is plain text under its words, not a chip (mock v3, #20066, #20101): ` + JSON.stringify(rows.permission));
-            check(rows.plain && rows.plain.footerGap !== null && rows.plain.footerGap >= 0 && rows.plain.footerGap <= 24, `${at}a short ask fits its metadata, message box and footer without excessive blank space (#20203): row ${rows.plain && rows.plain.h} px`);
-            if (rows.welcome && !mobile) check(!rows.welcome.lastIsMore, `${at}the first welcome row does not duplicate its primary action in More (#20203): ` + JSON.stringify(rows.welcome));
-            if (rows.welcome) { const bgs = await ev(`[...document.querySelectorAll('#group-table-view tbody tr.inbox-card-tr')].filter(tr => tr.querySelector('.inbox-welcome-name')).map(tr => getComputedStyle(tr).backgroundColor + '|' + getComputedStyle(tr).boxShadow)`); check(new Set(bgs).size === 1, `${at}the first welcome row is styled like the rest: ` + JSON.stringify(bgs)); }
-            }
-            await ev(`(document.querySelector('#group-table-view tr .inbox-cmd-block') || document.body).closest('tr')?.scrollIntoView({ block: 'center' }); true`); // the permission row is in the shot
+            await expandGoals(ev, waitFor);
+            // Approved v19 keeps commands and quick answers, with glyphs instead of kind pills.
+            const rows = await ev(`(()=>{const all=[...document.querySelectorAll('#group-table-view .nl-row')];return all.map(r=>({text:r.textContent, permission:r.classList.contains('nl-permission'), question:r.classList.contains('nl-question'), icon:r.querySelector(':scope>.nl-icon')?.textContent, meta:!!r.querySelector('.nl-meta'), command:r.querySelector('.nl-command')?.textContent, commandClip:r.querySelector('.nl-command')?getComputedStyle(r.querySelector('.nl-command')).textOverflow:'', actions:[...r.querySelectorAll('.nl-actions button')].filter(b=>!b.hidden).map(b=>b.textContent.trim()), fresh:!!r.querySelector('.nl-new'), left:r.getBoundingClientRect().left,right:r.getBoundingClientRect().right}));})()`);
+            const find = words=>rows.find(r=>r.text.includes(words));
+            check(rows.length>=5, at+'all waiting records remain present');
+            check(rows.filter(r=>r.question).every(r=>r.icon==='waving_hand'&&r.meta), at+'questions have hand glyphs and linked metadata');
+            const permission=rows.find(r=>r.permission);
+            check(permission&&permission.icon==='lock'&&permission.command?.includes(CMD.split('\n')[0])&&permission.commandClip==='ellipsis', at+'permission retains its command, lock glyph and safe clipping: '+JSON.stringify(permission));
+            check(find('Which colour')?.actions.slice(0,3).join()==='Blue,Green,Red', at+'the explicit quick answers remain in order');
+            check(find('delete the old build')?.actions.some(x=>/Yes|Approve/.test(x))&&find('delete the old build')?.actions.some(x=>/No|Deny/.test(x)), at+'binary answers remain available');
+            check(find('plan fine')?.actions.includes('Write an answer'), at+'a plain question offers the reply composer');
+            check(rows.every(r=>r.left>=0&&r.right<=w+1), at+'rows remain within the viewport');
+            check(rows.filter(r=>r.question||r.permission).every(r=>r.fresh), at+'unread records show New');
+            await ev(`document.querySelector('#group-table-view .nl-permission')?.scrollIntoView({block:'center'});true`);
             for (const th of ['light', 'dark']) { await ev(`document.documentElement.setAttribute('data-theme', '${th}'); true`); await new Promise(r => setTimeout(r, 600)); await shot(`anatomy-${w}-${th}`); } await ev(`document.documentElement.removeAttribute('data-theme'); true`); // sleep-ok: the theme transition ends
         }
     } finally { await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
-    console.log('PASS every kind of Needs you row has one anatomy: kind pill, More last, a button ask shows its buttons, no gap on a one-line ask, welcome rows alike, at 1280 and 390');
+    console.log('PASS v19 row anatomy: glyphs, metadata, command, quick answers, New marks and phone bounds');
 })().catch(e => { console.error(e); process.exit(1); });
