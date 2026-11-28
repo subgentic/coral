@@ -93,3 +93,16 @@ controls and the phone menu; those actions are restored, not retired. The design
 10:07 ruling keeps file icons and side metadata aligned to the title's top line;
 `needs_row_top` and `needs_rows_compact` retain their top-alignment checks. Real
 44px touch hit areas and robot/filter alignment remain product requirements.
+
+
+Reviewer follow-ups (#22280), recording the test-only migrations in #22245 and #22240:
+
+| Retired check | Replacement proof / scope |
+| --- | --- |
+| inbox_focus: old focused-card accents and coloured file tiles | v19 has no equivalent card accents/tiles. Title-over-metadata contrast remains checked at 1280/390 in both themes (#22240). |
+| inbox_question_row: runtime left of choices, choices and More on one footer line | v19 metadata sits above the choices. The same suite keeps whole question once, named choices, Dismiss/More ownership, command and answer non-overlap, clipping-dependent Yes and unconditional No. |
+| inbox_subject_links: Goal/Task chips on every row and old inline goal chip keyboard target | Goal is the group heading with Open goal (phone More); task remains the metadata link. The suite keeps real in-Inbox navigation, keyboard, focus after redraw, no answer/read writes and phone target checks. Focus/target product faults were retained, then fixed by #22262. |
+| inbox_footer_v4: one shared left/right footer and phone mail renderer | The same suite checks every row kind, enabled owner choices below its text and contained in its row, both widths/themes; file decisions live in the viewer. Agent-only phone choices retain 44px, containment, no nested button and no sideways overflow checks. |
+| inbox_footer_v4: four-line ellipsis, Show all/less placement | v19 exposes the full numbered question, including its last line. Full text replaces a preview expansion control. |
+| inbox_footer_v4: Copy for an agent plain header action, zero-count kind pills, Request changes native tooltip and neutral Closes goal chip styling | Those old header/row controls and chip are absent from v19. Current permission, question and goal owner labels and row containment remain covered; this migration makes no equivalent cosmetic claim. |
+| hub_inbox_search_hidden, inbox_away, inbox_team_label_link, inbox_search_leaves, inbox_review_approve_once, inbox_ignored_real, inbox_comment_row: old table/row opener selectors | Ledger rows/file names replace table cells. Search exclusion, redraw stability, team links, exact-once review, real ignored state, and comment/quote behavior stay asserted. Missing comment/quote product behavior was retained and fixed by #22262. |
