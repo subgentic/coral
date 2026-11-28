@@ -41,7 +41,7 @@ const BASE = require('./test_base').BASE;
         });
         // the ledger (#22094) has no count pills: the kinds are the Kind menu's items, each with its count as text ('Question 4'), and the questions are the .nl-question rows
         const kindItems=`[...document.querySelectorAll('#inbox-kind-menu [role^=menuitem]')].map(b=>b.textContent.trim().replace(/\\s+/g,' '))`;
-        const openKind=async()=>{await waitFor(`!!document.getElementById('inbox-kind')`,'the Kind control is drawn: '+JSON.stringify(await ev(`(document.querySelector('#group-table-view .gt-toolbar')||{}).innerHTML||document.getElementById('group-table-view').innerHTML.slice(0,600)`)).slice(0,900),6000);await ev(`document.getElementById('inbox-kind').click();true`);await waitFor(`!document.getElementById('inbox-kind-menu').hidden`,'the Kind menu opens');};
+        const openKind=async()=>{for(let n=0;n<5;n++){await waitFor(`!!document.getElementById('inbox-kind')`,'the Kind control is drawn',6000);await ev(`document.getElementById('inbox-kind').click();true`);try{await waitFor(`!!document.getElementById('inbox-kind-menu')&&!document.getElementById('inbox-kind-menu').hidden`,'the Kind menu opens',1500);return;}catch(e){if(n===4)throw e;}}}; // the list redraws as the asks arrive and takes an open menu with it: press again
         for(const width of [1280,390]) await scenario(width+' Question kind',async()=>{
             await fresh(width);
             await ev(`(()=>{const inner=window.fetch;window.fetch=(u,o={})=>{const p=new URL(String(u&&u.url||u),location.href).pathname;

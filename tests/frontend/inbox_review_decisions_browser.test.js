@@ -76,7 +76,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(await ev(`document.querySelector('dialog.inbox-deny-dialog h2').textContent === 'Refuse ${name(10)}?' && !!document.querySelector('dialog.inbox-deny-dialog textarea') && document.activeElement.tagName === 'TEXTAREA'`), at + 'the dialog asks "Refuse plan-10.md?" with a reason box, focused');
             await ev(`[...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Cancel').click(); true`);
             await waitFor(`!document.querySelector('dialog.inbox-deny-dialog')`, at + 'Cancel closes it', 4000); await closeViewer();
-            check((await calls()).length === 0 && (await state()).names.includes(name(10)), at + 'Cancel sends nothing and the row stays: ' + JSON.stringify(await calls()));
+            check((await calls()).filter(c => c.path.endsWith('/review')).length === 0 && (await state()).names.includes(name(10)), at + 'Cancel sends no decision and the row stays (opening the file marks it read, nothing more): ' + JSON.stringify(await calls()));
 
             // Deny with a reason: sent, the row leaves, the place is kept
             await toRow(10); await ev(framesJs(3)); const before = await state();
