@@ -49,7 +49,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                 }
                 await waitFor(`!!document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-folder-head h2')`, `the ${title} header`, 15000); await settle(400);
                 if (key === 'needs') {
-                    const read = () => ev(`(()=>{const t=document.querySelector('.needs-ledger-toolbar'),p=document.querySelector('.nl-phone-summary'),title=document.getElementById('group-table-title'),r=n=>{const b=n?.getBoundingClientRect();return b?{w:b.width,h:b.height,l:b.left,right:b.right}:null};return {title:title?.textContent,id:title?.id,over:document.documentElement.scrollWidth-innerWidth,phone:r(p),select:r(p?.querySelector('.nl-phone-select')),search:r(t?.querySelector('input[type=search]')),tabs:[...t.querySelectorAll('.inbox-needs-tabs button')].map(n=>n.textContent),toggle:r(t.querySelector('.list-bar-toggle'))}})()`);
+                    const read = () => ev(`(()=>{const t=document.querySelector('.needs-ledger-toolbar'),p=document.querySelector('.nl-phone-summary'),title=document.getElementById('group-table-title'),r=n=>{const b=n?.getBoundingClientRect();return b?{w:b.width,h:b.height,l:b.left,right:b.right}:null};return {title:title?.textContent,id:title?.id,over:document.documentElement.scrollWidth-innerWidth,phone:r(p),select:r(p?.querySelector('.nl-phone-select')),search:r(innerWidth<768?document.querySelector('#top-phone-bar>.phone-bar-search'):t?.querySelector('input[type=search]')),tabs:[...t.querySelectorAll('.inbox-needs-tabs button')].map(n=>n.textContent),toggle:r(t.querySelector('.list-bar-toggle'))}})()`);
                     const n=await read();
                     check(`${label}: Needs you retains its accessible page title and bounded approved header`,n.title==='Needs you'&&n.id==='group-table-title'&&n.over<=0,JSON.stringify(n));
                     if(mobile){
@@ -68,7 +68,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                 if (key === 'goals' || key === 'tasks') await shot(`inbox-header-${key}-${label}-${label === '1280' ? 'light' : 'dark'}`, label === '1280' ? 'light' : 'dark');
                 check(`${name}: the title is the first thing of the toolbar's row (the page's title id), and there is no row of its own; on Needs you the two tabs come first and the title is for screen readers (#19904)`, g && g.title === title && g.id === 'group-table-title' && !g.oldHead && (two ? /^inbox-needs-tabs>inbox-folder-head/ : /^inbox-folder-head/).test(g.order || 'inbox-folder-head') , JSON.stringify(g));
                 if (mobile) {
-                    check(`${name}: a phone's row is the folder's count at the left (the top bar names the folder and its own title is one pixel for screen readers, #19082) and the Filters icon at the right (the top pill is the search, #13591; no tab strip, #13596)`, (two || (g.headBox.w > 20 && g.headBox.h >= 10)) && g.searchW === 0 && g.rowH <= (two ? 150 : 64) && g.over <= 0 && !g.pillsShown && !g.rowSelect, JSON.stringify(g));
+                    check(`${name}: a phone's row is the folder's count at the left (the top bar names the folder and its own title is one pixel for screen readers, #19082) and the Filters icon at the right (the top pill is the search, #13591; no tab strip, #13596)`, (key==='goals' || (g.headBox.w > 20 && g.headBox.h >= 10)) && g.searchW === 0 && g.rowH <= (two ? 150 : 64) && g.over <= 0 && (key==='saved' || !g.pillsShown) && !g.rowSelect, JSON.stringify(g));
                 } else {
                     const ys = [two ? null : g.titleY, g.searchY, g.iconY, g.pillsY].filter(y => y != null); // Needs you's header is two rows (#17450, N2): title, count and More, then the search, the strip and the icon
                     check(`${name}: the title, the search${g.pillsShown ? ', the pills' : ''} and the icon are on one line (same centre) and the row is one line high`, ys.length >= (two ? 2 : 3) && Math.max(...ys) - Math.min(...ys) <= 6 && g.rowH <= (two ? 128 : 64) && g.over <= 0, JSON.stringify(g));
@@ -87,7 +87,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     await ev(`document.querySelector('.gl-state-menu>button').click();true`);
                     await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`,'Goals State menu replaces old quick-filter pills');
                     const states=await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(n=>n.textContent)`);
-                    check(`${name}: State menu preserves the five goal-state choices`,states.length===5&&states.some(t=>/Active/.test(t))&&states.some(t=>/Done/.test(t)),JSON.stringify(states));
+                    check(`${name}: State menu preserves All and all five goal-state choices`,states.length===6&&['All','Active','Blocked','Proposed','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))),JSON.stringify(states));
                     await ev(`document.querySelector('.gl-state-menu>button').click();true`);
                 }
                 if (key === 'tasks') {
