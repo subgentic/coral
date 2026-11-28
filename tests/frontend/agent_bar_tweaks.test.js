@@ -210,7 +210,7 @@ async function run() {
                     attention: li.classList.contains('needs-attention'),
                     ariaLabel: li.getAttribute('aria-label'),
                     ctxPill: q('.session-ctx-pill') ? q('.session-ctx-pill').textContent.trim() : null,
-                    attnPill: q('.session-attention-pill') ? q('.session-attention-pill').textContent.trim() : null,
+                    attnPill: q('.session-attention-pill') ? q('.session-attention-pill').textContent.trim() : null, needMark: !!q('.mk-need'),
                 };
             })
         `);
@@ -221,7 +221,7 @@ async function run() {
         // D5 badge-only: ordering preserved exactly (folders are grouped by
         // insertion order; within a folder the payload order is kept).
         const order = rows.map(r => r.sid).join(',');
-        check('every row is one line, 36 px (#9686)', rows.every(r => r.height >= 34 && r.height <= 38), JSON.stringify(rows.map(r => r.height)));
+        check('every row is one line, 33 px (#9686, agent sidebar v2)', rows.every(r => r.height >= 32 && r.height <= 34), JSON.stringify(rows.map(r => r.height)));
         check('session ordering preserved (no attention sort)',
             order === ORDER, order);
 
@@ -246,7 +246,7 @@ async function run() {
         // D2 desktop hides mobile-only rows
 
         // D3 context bar
-        check('needs-input row shows exactly the Needs input pill', bySid['sid-b'].attnPill === 'Needs input', String(bySid['sid-b'].attnPill));
+        check('needs-input row draws the amber needs-you mark and no pill (agent sidebar v2, task #22105)', bySid['sid-b'].needMark === true && bySid['sid-b'].attnPill === null, JSON.stringify([bySid['sid-b'].needMark, bySid['sid-b'].attnPill]));
         // Operator decision (task #75): the context bar is informational only.
         check('no Compact control at >= 80%', !bySid['sid-a'].compactBtn && bySid['sid-a'].ctxClickables === 0 && !bySid['sid-a'].ctxHasOnclick);
         check('no Compact control at 100%', !bySid['sid-c'].compactBtn && bySid['sid-c'].ctxClickables === 0 && !bySid['sid-c'].ctxHasOnclick);
@@ -594,8 +594,8 @@ async function run() {
                      over: list.scrollWidth - list.clientWidth };
         })()`);
         check('mobile clone list rendered at 390px', mobile.list && mobile.viewport === 390, JSON.stringify(mobile));
-        check('mobile card is one card, 72 to 100 px (the Google Chat cards, #11096; it was a 56 px row, #10691), nothing sideways', mobile.height >= 72 && mobile.height <= 100 && mobile.over <= 1, JSON.stringify(mobile));
-        check('mobile card: a Check terminal agent has its status line drawn (no chip on a phone, #10691), and no goal, banner, meta or context pill', mobile.chips.length === 0 && mobile.status === 'Check terminal' && mobile.extra.length === 0, JSON.stringify(mobile));
+        check('mobile row is one 48 px row (agent sidebar v2, task #22105; it was a 72 to 100 px card), nothing sideways', mobile.height >= 48 && mobile.height <= 52 && mobile.over <= 1, JSON.stringify(mobile));
+        check('mobile card: a Check terminal agent draws no status line and no chip (agent sidebar v2, task #22105: the mark says the state), and no goal, banner, meta or context pill', mobile.chips.length === 0 && mobile.status === null && mobile.extra.length === 0, JSON.stringify(mobile));
         // Back to desktop; the desktop rules must still hide the mobile rows.
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
         await evalInPage(`window.dispatchEvent(new Event('resize')); true`);
