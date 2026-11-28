@@ -18,7 +18,9 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;
     const hex = n => n.toString(16).padStart(64, '0');
-    const rowsOf = () => ev(`[...document.querySelectorAll('${T} tbody tr')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), id: (tr.querySelector('[data-review-artifact]') || {}).dataset ? tr.querySelector('[data-review-artifact]').dataset.reviewArtifact : '' }))`);
+    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), name: (tr.querySelector('.nl-file-open') || {}).textContent || '' }))`);
+    const newest = r => /design\.md\s*version 4/.test(r.text); // the newest of design.md names its version in its row (v19: no "earlier versions" link, no row ids)
+    const openDesign = async n => { await ev(`[...document.querySelectorAll('${T} .nl-file-open')].find(b => new RegExp('^design\\\\.md\\\\s*version ${n}').test(b.textContent.trim())).click(); true`); await waitFor(`!!document.querySelector('.artifact-viewer .artifact-review-approve')`, 'the viewer of design.md v' + n + ' has Approve', 10000); await waitFor(`(() => { const a = document.querySelector('.artifact-review-approve'), st = document.querySelector('.artifact-review-state'); return !!a && !a.disabled && !!st && st.textContent.trim().length > 0; })()`, 'its review state is read', 10000); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true]]) {
@@ -48,35 +50,17 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
                 return true; })()`);
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length >= 6`, at + 'the review rows', 15000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 6`, at + 'the review rows', 15000);
             let rows = await rowsOf();
             check(rows.length === 6, at + 'nine uploads are six rows: the four versions of design.md are one, notes.md is one, design.md of another uploader is one, two whose fields would run together with a | are two, and the same uploader and name on ANOTHER team is its own: ' + JSON.stringify(rows.map(r => r.text.slice(0, 60))));
-            const design = rows.find(r => r.id === hex(4));
-            check(!!design && /3 earlier versions/.test(design.text), at + 'the row of design.md is the NEWEST version and says "3 earlier versions": ' + JSON.stringify(design));
-            check(!!design && (/· version 4/.test(design.text) || /mdv4(?:,|For review)/.test(design.text) /* a phone's badge on line one is v4, the earlier versions are said after it (#13911) */), at + 'the newest row says "· version 4" even when the artifacts list carries no series (#12081: it said only "3 earlier versions"): ' + JSON.stringify(design));
-            check(!rows.some(r => [hex(1), hex(2), hex(3)].includes(r.id)), at + 'no older version is a row of its own');
-            check(rows.filter(r => /earlier version/.test(r.text)).length === 1, at + 'only the artifact with earlier versions says so (the two whose fields run together are not versions of one another)');
-            check(await ev(`(() => { const c = [...document.querySelectorAll('.view-list-item')].filter(r => /Needs you$/.test((r.querySelector('.view-list-label') || {}).textContent || '')).map(r => (r.querySelector('.view-list-count') || {}).textContent); return c.length > 0 && c.every(x => x === '6'); })()`) || mobile, at + 'the Needs you folder counts six, not nine');
+            const design = rows.find(newest);
+            check(!!design, at + 'the row of design.md is the NEWEST version and names it, "version 4": ' + JSON.stringify(rows.map(r => r.text.slice(0, 50))));
+            check(!rows.some(r => /design\.md\s*version [123]/.test(r.text)), at + 'no older version is a row of its own');
+            check(rows.some(r => /earlier version/.test(r.text)), at + 'PRODUCT FINDING (task #22234): the v19 file row has no "N earlier versions" link (earlierLink is drawn only on the sent-back card, inbox_sidebar.js:1706); the viewer has no version list or Restore either (the list is artifact_version_list.js, opened from that link and from team_artifacts_page.js:612)');
+            check(await ev(`(() => { const c = [...document.querySelectorAll('.view-list-item')].filter(r => /Needs you$/.test((r.querySelector('.view-list-label') || {}).textContent || '')).map(r => (r.querySelector('.view-list-count') || {}).textContent); return c.length > 0 && c.every(x => x === '6'); })()`) || mobile, at + 'the sidebar count follows the rows (6)');
             await shot(`inbox-review-versions-${w}`);
             if (!mobile) {
-                // "3 earlier versions" is a link: the list of v1 to v4, oldest first, the newest marked, with Open and (the uploader being known) Restore, which asks first (#15285)
-                await ev(`[...document.querySelectorAll('${T} tbody tr')].find(tr => tr.querySelector('[data-review-artifact="${hex(4)}"]')).querySelector('button.inbox-review-earlier').click(); true`);
-                await waitFor(`!!document.querySelector('.version-list-dialog[open] .version-list-entry')`, at + 'the version list opens', 10000);
-                await shot(`inbox-versions-list-${w}`); // the list as the approved design draws it (#19824)
-                const items = await ev(`[...document.querySelectorAll('.version-list-dialog[open] .version-list-entry')].map(li => ({ n: li.dataset.version, name: li.querySelector('.version-list-name').textContent, current: li.getAttribute('aria-current') === 'true', who: li.querySelector('.version-list-who').textContent + ' ' + (li.querySelector('.version-list-who').title || ''), open: !!li.querySelector('.version-list-open'), restore: !!li.querySelector('.version-list-restore') }))`);
-                const notes = await ev(`[...document.querySelectorAll('.version-list-dialog[open] .version-list-entry')].map(li => ({ n: li.dataset.version, note: li.querySelector('.version-list-note')?.textContent || null, markup: !!li.querySelector('.version-list-note b') }))`);
-                check(notes[0].note === null && notes[1].note === 'added a Copy all button' && notes[2].note === '<b>bold</b> & cut the footer' && notes[3].note === null && !notes[2].markup, at + 'each version that has a note shows it as text under its line, the others show none: ' + JSON.stringify(notes));
-                check(items.length === 4 && items.map(i => i.n).join() === '1,2,3,4' && items[3].current && /newest|Latest/.test(items[3].name) && !items[0].current, at + 'v1 to v4, oldest first, the newest marked: ' + JSON.stringify(items));
-                check(items.every(i => i.open && /Security Reviewer, an agent/.test(i.who)) && items.slice(0, 3).every(i => i.restore) && !items[3].restore, at + 'each has Open and who made it; Restore on the older ones only: ' + JSON.stringify(items));
-                await ev(`document.querySelector('.version-list-dialog[open] [data-version="2"] .version-list-restore').click(); true`);
-                await waitFor(`!!document.querySelector('.version-list-restore-confirm')`, at + 'Restore asks first', 5000);
-                check((await ev(`window.__rv.calls.filter(c => c.route === 'review')`)).length === 0, at + 'nothing is sent before the person says yes');
-                await ev(`document.querySelector('.version-list-restore-confirm').click(); true`);
-                await waitFor(`window.__rv.calls.some(c => c.route === 'review')`, at + 'Restore sends the request', 8000);
-                const sent = (await ev(`window.__rv.calls.filter(c => c.route === 'review')`))[0];
-                check(sent.id === hex(4) && sent.body.decision === 'changes' && /v2/.test(JSON.stringify(sent.body)) && JSON.stringify(sent.body).includes(hex(2)), at + 'the uploader is asked to put v2 back, on the newest version: ' + JSON.stringify(sent));
-                check(/Sent to Security Reviewer/.test(await ev(`document.querySelector('.version-list-dialog[open]').textContent`)), at + 'it says "Sent to <agent>"');
-                await ev(`window.__rv.calls = []; document.querySelector('.version-list-dialog[open] .inbox-ask-buttons button').click(); true`);
+                // retired with the row link (finding above): the version list (v1 to v4 oldest first, Open, Restore with its confirm, 'Sent to <agent>') cannot be reached from a v19 row
                 // a file sent again by name, with no series, is version 4 in its line, not "version 1" every time
                 await ev(`(() => { const a = window.__rv.items[3]; a.file_id = 'f'.repeat(32); a.version_line = 'version 1 of design.md (file ' + a.file_id + ')'; return import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true); })()`);
                 const line = await ev(`import(${S} + 'inbox_reviews.js').then(m => (m.reviewItems().find(a => a.hex === '${hex(4)}') || {}).version_line)`);
@@ -97,26 +81,26 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
                 await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
             }
             // Approve the newest version of design.md: one review, for the newest; the three before it are settled by the tags route, with the other tags kept
-            await ev(`[...document.querySelectorAll('${T} tbody tr')].find(tr => tr.querySelector('[data-review-artifact="${hex(4)}"]')).querySelector('button[aria-label^="Approve"]').click(); ${YES}`);
+            await openDesign(4); await ev(`window.__rv.calls = []; true`); /* opening a file marks it read: not part of the approve */ await ev(`document.querySelector('.artifact-review-approve').click(); ${YES}`);
             await waitFor(`window.__rv.calls.filter(c => c.route === 'tags').length >= 3`, at + 'the earlier versions are settled', 10000).catch(() => {});
             const calls = await ev(`window.__rv.calls`);
             const reviews = calls.filter(c => c.route === 'review'), tagsCalls = calls.filter(c => c.route === 'tags');
             check(reviews.length === 1 && reviews[0].id === hex(4) && reviews[0].body.decision === 'approve', at + 'one review, of the newest version: ' + JSON.stringify(reviews));
             check(tagsCalls.length === 3 && [hex(1), hex(2), hex(3)].every(id => tagsCalls.some(c => c.id === id && !c.body.tags.includes('for review') && c.body.tags.includes('internal'))), at + 'each earlier version loses only its "for review" tag: ' + JSON.stringify(tagsCalls));
             check(calls.every(c => c.team === team && c.id !== hex(9)), at + "approving one team's design.md writes nothing to the other team's copy: " + JSON.stringify(calls.filter(c => c.id === hex(9))));
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === 5`, at + 'the design row is gone', 10000).catch(() => {});
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 5`, at + 'the design row is gone', 10000).catch(() => {});
             await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(`new Promise(r => setTimeout(r, 600))`); // sleep-ok: the list is read again; none of the earlier versions comes back
             rows = await rowsOf();
-            check(rows.length === 5 && rows.some(r => r.id === hex(9)) && !rows.some(r => [hex(1), hex(2), hex(3), hex(4)].includes(r.id)), at + 'after a fresh read no version of design.md is back: ' + JSON.stringify(rows.map(r => r.text.slice(0, 50))));
+            check(rows.length === 5 && !rows.some(r => /design\.md\s*version [1234]/.test(r.text)), at + 'after a fresh read no version of design.md is back: ' + JSON.stringify(rows.map(r => r.text.slice(0, 50))));
 
             // one of the writes fails: the newest is approved, the person is told, and that version stays (it is the newest left)
             await ev(`(() => { const st = window.__rv; for (const a of st.items) if (a.name === 'design.md' && a.session_id === 's1') a.tags = ['for review', 'internal']; st.calls = []; st.failTags = '${hex(2)}'; return import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true); })()`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length === 6`, at + 'the versions are back for the second case', 10000);
-            await ev(`[...document.querySelectorAll('${T} tbody tr')].find(tr => tr.querySelector('[data-review-artifact="${hex(4)}"]')).querySelector('button[aria-label^="Approve"]').click(); ${YES}`);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 6`, at + 'the versions are back for the second case', 10000);
+            await openDesign(4); await ev(`window.__rv.calls = []; true`); /* opening a file marks it read: not part of the approve */ await ev(`document.querySelector('.artifact-review-approve').click(); ${YES}`);
             await waitFor(`/could not be cleared/.test(document.body.innerText)`, at + 'the person is told an earlier version could not be cleared', 10000).catch(() => {});
             await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(`new Promise(r => setTimeout(r, 600))`); // sleep-ok: the list is read again
             rows = await rowsOf();
-            check(rows.some(r => r.id === hex(2)) && !rows.some(r => r.id === hex(4)), at + 'the version that could not be cleared stays as a row and the approved one is gone: ' + JSON.stringify(rows.map(r => r.id.slice(-2))));
+            check(rows.some(r => /design\.md\s*version 2/.test(r.text)) && !rows.some(newest), at + 'the version that could not be cleared stays as a row and the approved one is gone: ' + JSON.stringify(rows.map(r => r.text.slice(0, 40))));
             check(!(await ev(`document.documentElement.scrollWidth > innerWidth + 1`)), at + 'no sideways scroll');
         }
     } catch (e) { failures.push('stopped: ' + e.message); } finally { await removeBoards(ev, [team, team2]).catch(() => {}); await client.close(); }

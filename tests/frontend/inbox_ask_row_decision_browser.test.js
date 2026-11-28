@@ -41,7 +41,7 @@ async function httpJson(method, path, body, headers = {}) {
             await Emulation.setTouchEmulationEnabled({ enabled: width < 768 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
-            const row = `[...document.querySelectorAll('#group-table-view tbody tr')].find(r => r.textContent.includes(${JSON.stringify(q)}))`;
+            const row = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(q)}))`;
             await waitFor(`!!(${row})`, width + ': the question has a row', 15000);
             const labels = await ev(`[...(${row}).querySelectorAll('button.inbox-offer')].map(b => b.textContent)`);
             assert.deepEqual(labels, ['Monday', 'Friday'], width + ': the decision buttons are on the row: ' + JSON.stringify(labels));

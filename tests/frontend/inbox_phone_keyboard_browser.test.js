@@ -8,7 +8,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable();await require('./helpers/tasks_tab').showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[390, 844, true], [1280, 800, false]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Emulation.setEmulatedMedia({ features: mobile ? [{ name: 'pointer', value: 'coarse' }, { name: 'hover', value: 'none' }] : [] });
@@ -16,9 +16,17 @@ const { coralReady } = require('./helpers/wait');
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.switchNavTab('hub-inbox'); true`);
             for (const folder of ['tasks', 'goals']) {
-                await waitFor(`!!document.querySelector('.view-list-item[data-key="${folder}"]')`, `${w}: the ${folder} folder in the list`, 10000);
-                await ev(`(() => { const all = [...document.querySelectorAll('.view-list-item[data-key="${folder}"]')]; (all.find(b => b.getClientRects().length > 0) || all[0]).click(); return true; })()`); // a tap on the folder (the phone's list is behind its picker: the same item, the same pick)
-                await waitFor(`document.getElementById('group-table-view') && document.getElementById('group-table-view').dataset.group === 'hub-inbox:${folder}' && !!document.querySelector('#group-table-view .list-bar-search, #group-table-view .gt-search')`, `${w}: the ${folder} page with its search box`, 10000);
+                const label = folder === 'tasks' ? 'Tasks' : 'Goals';
+                if (mobile) { // the phone's folders are in the top-left drawer (#13596)
+                    await ev(`document.querySelector('header.top-bar .phone-menu-btn').click(); true`);
+                    await waitFor(`!![...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === '${label}')`, `${w}: the ${folder} folder in the drawer`, 10000);
+                    await ev(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === '${label}').click(); true`);
+                    await waitFor(`document.getElementById('group-table-view') && location.pathname.startsWith('/inbox/${folder}')`, `${w}: the ${folder} page`, 10000);
+                } else {
+                    await waitFor(`!!document.querySelector('.view-list-item[data-key="${folder}"]')`, `${w}: the ${folder} folder in the list`, 10000);
+                    await ev(`(() => { const all = [...document.querySelectorAll('.view-list-item[data-key="${folder}"]')]; (all.find(b => b.getClientRects().length > 0) || all[0]).click(); return true; })()`);
+                    await waitFor(`document.getElementById('group-table-view') && document.getElementById('group-table-view').dataset.group === 'hub-inbox:${folder}' && !!document.querySelector('#group-table-view .list-bar-search, #group-table-view .gt-search')`, `${w}: the ${folder} page with its search box`, 10000);
+                }
                 await new Promise(r => setTimeout(r, 300)); // sleep-ok: the focus moves after the table is drawn
                 const a = await ev(`(() => { const e = document.activeElement; return e ? { tag: e.tagName, search: !!(e.classList && (e.classList.contains('list-bar-search') || e.classList.contains('gt-search'))), type: e.type || '' } : null; })()`);
                 const text = !!a && (a.tag === 'INPUT' || a.tag === 'TEXTAREA' || a.tag === 'SELECT');

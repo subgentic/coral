@@ -38,8 +38,8 @@ const fs = require('node:fs');
                 await themes(`phone-no-tabs-page-${w}`);
                 const s = await strip();
                 check(`${label}: no tab strip, no tab, no way-back link, nothing wider than the screen`, s.tablist === 0 && s.tabs === 0 && s.back === 0 && s.over <= 0, JSON.stringify(s));
-                const barName = await ev(`(document.querySelector('.phone-bar-title-text') || {}).textContent`);
-                check(`${label}: the top bar names the open folder and the page's own title is one pixel, for screen readers: the folder is not said twice (#19082)`, barName === 'Needs you' && s.title && s.title.text === 'Needs you' && s.title.w <= 2 && s.title.h <= 2, JSON.stringify([barName, s.title]));
+                const barName = await ev(`(document.querySelector('.nl-phone-title') || document.querySelector('.phone-bar-title-text') || {}).textContent`);
+                check(`${label}: the top bar names the open folder and the page has no second title (the v19 ledger draws none; an old one is one pixel): the folder is not said twice (#19082)`, barName === 'Needs you' && (!s.title || (s.title.text === 'Needs you' && s.title.w <= 2 && s.title.h <= 2)), JSON.stringify([barName, s.title]));
                 // Seed counts on real folder definitions: these are unread, including the CLI folders.
                 await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(({ state }) => { const original = state.inboxFolderRows; window.__restorePhoneRows = () => { state.inboxFolderRows = original; }; state.inboxFolderRows = () => { const rows = original(); return { ...rows, sections: rows.sections.map(s => ({ ...s, items: s.items.map(it => it.label === 'All chats' ? { ...it, count: 5 } : it.label === 'Codex' ? { ...it, count: 3 } : it) })) }; }; return true; })`);
                 await ev(`document.querySelector('header.top-bar .phone-menu-btn').click(); true`);

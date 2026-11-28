@@ -46,6 +46,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await ev(INBOX_WORLD);
         await ev(`(async () => { const { state } = await import(${S} + 'state.js'); const m = await import(${S} + 'inbox_tab.js'); state.liveSessions = [${JSON.stringify(agent)}]; window.switchNavTab('hub-inbox'); m.updateInboxTab(); return true; })()`);
         await ev(framesJs(10));
+        // Needs you on a phone has no search (the v19 mock); Tasks does: open it from the drawer
+        await ev(`document.querySelector('header.top-bar .phone-menu-btn').click(); true`);
+        await waitFor(`!![...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === 'Tasks')`, 'the Tasks folder in the drawer', 8000);
+        await ev(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === 'Tasks').click(); true`);
+        await ev(framesJs(10));
         const boxes = await ev(`[...document.querySelectorAll('input[type=search]')].filter(e => e.getClientRects().length).map(e => e.id || e.className.slice(0, 24))`);
         check(boxes.length === 1 && !boxes.includes('inbox-search'), 'at 390 the Inbox shows one search box and it is not the sidebar\'s: ' + JSON.stringify(boxes));
         await shot('inbox-sidebar-search-390');

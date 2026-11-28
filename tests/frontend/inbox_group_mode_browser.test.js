@@ -33,51 +33,53 @@ const BASE = require('./test_base').BASE;
                     : s.session_id === 'input-dev' ? { ...s, ...waiting, waiting_kind: 'other', waiting_summary: 'Which branch name should I use?', goal: { id: 1, title: 'Threaded Needs you', board: '${team}' }, task: { id: 12, title: 'Write the docs' } }
                     : s.session_id === 'stray-dev' ? { ...s, ...waiting, waiting_kind: 'permission', waiting_summary: 'Allow a stray command?' } : s); return true; })`);
             await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr.dt-row').length >= 10`, `${at}the ten items`, 20000);
-            const setMode = (cls, value) => ev(`(()=>{const s=document.querySelector('${cls} select');s.value='${value}';s.dispatchEvent(new Event('change',{bubbles:true}))})(); true`);
-            const counts = () => ev(`({ goals: document.querySelectorAll('.inbox-needs-results .dt-group:not(.dt-group-task)').length, tasks: document.querySelectorAll('.dt-group-task').length, rows: document.querySelectorAll('#group-table-view tbody tr.dt-row').length })`);
-            const panel = async open => { const isOpen = await ev(`!!document.querySelector('.inbox-group-review-toggle') && document.querySelector('.inbox-group-review-toggle').getClientRects().length > 0`); if (isOpen !== open) await ev(`document.getElementById('inbox-needs-toggle').click(); true`); };
-            // the option: in the Filters panel, named Group by, three choices, None by default
-            await panel(true);
-            const opt = await ev(`(() => { const t = document.querySelector('.inbox-group-review-toggle'), s = t.querySelector('select'), r = t.getBoundingClientRect(), p = t.closest('.list-bar-menu').getBoundingClientRect(); return { label: t.querySelector('.list-bar-field-label').textContent, options: [...s.options].map(o => o.text), value: s.value, h: Math.round(s.getBoundingClientRect().height), inside: r.left >= p.left - 1 && r.right <= p.right + 1 && r.right <= innerWidth + 1, aria: s.labels && s.labels[0] ? s.labels[0].textContent.includes('Group by') : false }; })()`);
-            check(opt.label === 'Group by' && JSON.stringify(opt.options) === JSON.stringify(['None', 'Goal', 'Goal and task']) && opt.value === 'none' && opt.aria && opt.inside && (opt.h >= 44 || !mobile), `${at}Needs you's Filters has Group by: None, Goal, Goal and task; None by default, named, inside the panel, a phone target: ` + JSON.stringify(opt));
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 10`, `${at}the ten items`, 20000);
+            // v19: Needs you's Group by is a visible two-choice menu in the toolbar line, "Group by: Goal" or "None" (the Filters field and "Goal and task" are not drawn there; task headings are gone, ruling #287703)
+            const menuBtn = `document.querySelector('#group-table-view .nl-visible-group button')`;
+            const word = () => ev(`(${menuBtn} || {}).textContent`);
+            const pick = async label => { await ev(`${menuBtn}.click(); true`); await waitFor(`!![...document.querySelectorAll('.nl-visible-group .menu-item, .nl-visible-group [role=menuitem]')].find(i => i.textContent.trim() === '${label}')`, `${at}the ${label} choice`, 4000); await ev(`[...document.querySelectorAll('.nl-visible-group .menu-item, .nl-visible-group [role=menuitem]')].find(i => i.textContent.trim() === '${label}').click(); true`); };
+            const counts = () => ev(`({ goals: document.querySelectorAll('#group-table-view .nl-group-head.nl-goal').length, tasks: document.querySelectorAll('.dt-group-task').length, rows: document.querySelectorAll('#group-table-view .nl-row').length })`);
+            if (!mobile) {
+            await waitFor(`!!${menuBtn}`, `${at}the Group by menu`, 8000);
+            check(/^Group by: Goal/.test(await word()), `${at}Group by reads Goal by default (a fresh browser groups by goal): ` + await word());
+            check(await ev(`(() => { const b = ${menuBtn}, r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && b.getAttribute('aria-label') === 'Group by: Goal'; })()`), `${at}the menu is on screen and named`);
+            } else check(await ev(`!${menuBtn} || ${menuBtn}.getClientRects().length === 0`), `${at}the phone's Needs you draws no Group by menu (the v19 phone header has the count and Select only)`);
             let c = await counts();
-            check(c.goals === 0 && c.tasks === 0, `${at}None: no goal and no task headings (the list as it was): ` + JSON.stringify(c));
-            await setMode('.inbox-group-review-toggle', 'goal'); await waitFor(`document.querySelectorAll('.inbox-needs-results .dt-group:not(.dt-group-task)').length >= 1`, `${at}Goal: goal headings`, 8000);
-            c = await counts();
-            check(c.goals >= 1 && c.tasks === 0, `${at}Goal: a heading per goal and NO task headings: ` + JSON.stringify(c));
-            check(await ev(`[...document.querySelectorAll('#group-table-view tbody tr.dt-row')].some(r => /Story one/.test(r.textContent)) && [...document.querySelectorAll('#group-table-view tbody tr.dt-row')].some(r => /Docs draft/.test(r.textContent))`), `${at}Goal: a task's files and the agents working on it are plain rows in the goal`);
-            await setMode('.inbox-group-review-toggle', 'task'); await waitFor(`document.querySelectorAll('.dt-group-task').length === 2`, `${at}Goal and task: two task headings`, 8000);
-            { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/inbox-groups-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } // the headings as the approved list draws them (#19824)
-            c = await counts();
-            check(c.goals >= 1 && c.tasks === 2, `${at}Goal and task: a heading per task inside its goal (as built): ` + JSON.stringify(c));
+            check(c.goals >= 1 && c.tasks === 0, `${at}Goal: a heading per goal and no task headings: ` + JSON.stringify(c));
+            check(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /Story one/.test(r.textContent)) && [...document.querySelectorAll('#group-table-view .nl-row')].some(r => /Docs draft/.test(r.textContent))`), `${at}Goal: a task's files and the agents working on it are plain rows in the goal`);
+            check(await ev(`document.querySelectorAll('#group-table-view .nl-subhead').length >= 1`), `${at}Goal: the goal's items sit under Questions, To review and Other items`);
+            { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/inbox-groups-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
             await snap('group-mode');
-            // kept in this browser: the choice is stored (a new page load of this suite clears it, so the store is read here)
-            check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'task', `${at}the choice is kept in this browser`);
-            await setMode('.inbox-group-review-toggle', 'none'); await waitFor(`document.querySelectorAll('.dt-group-task').length === 0`, `${at}None again: the list as it was`, 8000);
-            check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'none' && (await counts()).goals === 0, `${at}None is kept too, and the headings are gone`);
-            // after a reload the choice is still there (#14729's SHOULD): Goal is chosen, the page is loaded again, and the select reads Goal; so does Goal and task
+            if (!mobile) {
+            await pick('None'); await waitFor(`document.querySelectorAll('#group-table-view .nl-group-head').length === 0`, `${at}None: the headings are gone`, 8000);
+            c = await counts();
+            check(c.goals === 0 && c.tasks === 0 && c.rows >= 10 && /^Group by: None/.test(await word()), `${at}None: no headings, every item a plain row, the menu says None: ` + JSON.stringify(c));
+            check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'none', `${at}None is kept in this browser`);
+            await pick('Goal'); await waitFor(`document.querySelectorAll('#group-table-view .nl-group-head.nl-goal').length >= 1`, `${at}Goal again: the headings are back`, 8000);
+            check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'goal', `${at}Goal is kept too`);
+            }
+            // after a reload the choice is still there: the menu reads it back
             const afterReload = async (seed) => {
                 await ev(`sessionStorage.setItem('keep-group-keys', '1'); ${seed}; true`);
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');
                 await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-                await waitFor(`!!document.getElementById('inbox-needs-toggle')`, `${at}Needs you's Filters button after the reload`, 15000);
-                await panel(true);
-                await waitFor(`!!document.querySelector('.inbox-group-review-toggle select')`, `${at}the Group by option after the reload`, 8000);
-                const v = await ev(`document.querySelector('.inbox-group-review-toggle select').value`);
+                let v;
+                if (mobile) { await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 10`, `${at}the rows after the reload`, 15000); v = (await ev(`document.querySelectorAll('#group-table-view .nl-group-head').length`)) > 0 ? 'Goal' : 'None'; }
+                else { await waitFor(`!!${menuBtn}`, `${at}the Group by menu after the reload`, 15000); v = (await word()).replace(/^Group by:\s*/, '').replace('expand_more', '').trim(); }
                 await ev(`sessionStorage.removeItem('keep-group-keys'); true`);
                 return v;
             };
-            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'goal')`) === 'goal', `${at}a reload keeps Group by: Goal`);
-            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'task')`) === 'task', `${at}a reload keeps Group by: Goal and task`);
-            // the old "Group by goal" checkbox, on and with no new key, is Goal and task; off (or never set) is None
-            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'task', `${at}the old Group by goal key that was on is Goal and task`);
-            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'false')`) === 'none', `${at}the old key that was off is None`);
-            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal')`) === 'none', `${at}neither key is None`);
-            // a new choice wins over the old key
-            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'goal'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'goal', `${at}the new key wins over the old one`);
+            if (!mobile) { // the reload drops the stubbed agents, so only the toolbar menu (not drawn on a phone) can show the kept choice
+            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'goal')`) === 'Goal', `${at}a reload keeps Group by: Goal`);
+            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'none')`) === 'None', `${at}a reload keeps Group by: None`);
+            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'task')`) === 'Goal', `${at}an old Goal and task choice reads as Goal`);
+            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'Goal', `${at}the old Group by goal key that was on is Goal`);
+            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'false')`) === 'None', `${at}the old key that was off is None`);
+            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal')`) === 'Goal', `${at}neither key is Goal (the v19 default)`);
+            check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'none'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'None', `${at}the new key wins over the old one`);
+            }
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
-    console.log('PASS Group by: None, Goal, Goal and task in the Filters panel, kept, at 1280 and 390');
+    console.log('PASS Group by: Goal and None in the toolbar menu, kept, at 1280 and 390');
 })().catch(e => { console.error(e); process.exit(1); });
