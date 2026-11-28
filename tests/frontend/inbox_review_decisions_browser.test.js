@@ -25,7 +25,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const toRow = n => ev(`(${fileRow(name(n))}).scrollIntoView({ block: 'center' }); true`); // the row, not its button: a phone's buttons are out of sight (#11671), and scrolling to one scrolls to nowhere
     const calls = () => ev(`window.__calls`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the ledger is always newest first (v19): plan-30 at the top, so the row beside plan-15 is plan-14 below it; the stored sort is left for the old table
         for (const [w, h, mobile] of [[1440, 700, false], [390, 700, true]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -50,7 +50,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     }
                     return json({ id: it.id, tags: it.tags }); };
                 return true; })()`);
-            await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' })); window.switchNavTab('hub-inbox'); true`); // oldest first: plan-01 first
+            await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' })); window.switchNavTab('hub-inbox'); true`); // the ledger shows newest first whatever is stored (plan-30 first)
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file').length === ${N}`, at + 'thirty review rows', 15000); await expand();
             await ev(framesJs(3));
@@ -61,7 +61,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await waitFor(`!!(${fileRow(f)})`, at + 'the row to select', 8000);
                 await ev(`(${fileRow(f)}).querySelector('.nl-check').click(); true`);
                 await waitFor(`!!document.querySelector('.nl-summary') && /1 selected/.test(document.querySelector('.nl-summary').textContent)`, at + 'one selected in the bar', 6000);
-                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')).click(); true`);
+                await ev(`(() => { const b = [...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')); b.focus({ preventScroll: true }); b.click(); return true; })()`); /* focused first, as a press focuses it (without scrolling to it, as a press does not): the bar's keepPlace moves the keyboard to the row beside only when the pressed button goes with its row (a bare click() leaves the focus where the Refuse above put it, task #22279) */
             };
             const refuseInViewer = async f => { // Deny is the viewer's Refuse (the same final no, #15284): the file opens from its row
                 await ev(`(${fileRow(f)}).querySelector('.nl-file-open').click(); true`);
