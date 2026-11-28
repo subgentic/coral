@@ -32,7 +32,7 @@ const AGENTS = [
             await setTheme(ev, theme);
             await ev(INBOX_WORLD);
             await ev(`(() => { window.__dismissed = []; const real = window.fetch; window.fetch = (u, o = {}) => { const p = String(u); if (/\\/dismiss-wait$/.test(p)) { window.__dismissed.push({ url: p, body: JSON.parse(o.body || '{}') }); return Promise.resolve(new Response(JSON.stringify({ dismissed: true }), { status: 200, headers: { 'content-type': 'application/json' } })); } return real(u, o); }; return true; })()`);
-            await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS)}; window.__inboxTab = m; window.__state = state; m.updateInboxTab(); return true; })()`);
+            await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS)}; window.__qaState.liveSessions = state.liveSessions; window.__inboxTab = m; window.__state = state; m.updateInboxTab(); return true; })()`);
             await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 3 && document.querySelector('${T}').getClientRects().length > 0`, at + 'the three waiting agents', 10000);
@@ -82,7 +82,7 @@ const AGENTS = [
             const sent=await ev('window.__dismissed[0]');
             check(at+'Dismiss targets only Agent One',/\/api\/sessions\/live\/ag-one\/dismiss-wait$/.test(sent.url)&&sent.body.session_id===AGENTS[0].session_id,JSON.stringify(sent));
             check(at+'Dismiss never opens the agent',await ev('location.href')===url0);
-            await ev(`window.__state.liveSessions=${JSON.stringify([AGENTS[1]])};window.__inboxTab.updateInboxTab();true`);
+            await ev(`window.__state.liveSessions=${JSON.stringify([AGENTS[1]])};window.__qaState.liveSessions=window.__state.liveSessions;window.__inboxTab.updateInboxTab();true`);
             await waitFor(`document.querySelector('${T} .nl-question .nl-more-toggle')`,at+'second agent menu');
             await ev(`document.querySelector('${T} .nl-question .nl-more-toggle').focus();document.querySelector('${T} .nl-question .nl-more-toggle').click();true`);
             await waitFor(`document.querySelector('${T} .nl-question .nl-menu')?.matches(':popover-open')`,at+'second agent menu visible');
