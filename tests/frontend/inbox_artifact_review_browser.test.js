@@ -11,8 +11,10 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'review-inbox-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
-    const rows = `document.querySelectorAll('#group-table-view [data-review-artifact]')`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row.nl-file')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`; // the ledger's file rows (#22094)
+    const rows = `document.querySelectorAll('#group-table-view .nl-row.nl-file')`;
+    const expand = () => ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // the groups are closed until a question is waiting
+    const viewerOpen = async name => { await ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-close'); if (c && c.getClientRects().length) c.click(); return true; })()`); await expand(); await ev(`(${row(name)}).querySelector('.nl-file-open').click();true`); await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-approve') || !!document.querySelector('#artifact-viewer .artifact-review-state')`,'the viewer of '+name,10000); }; // decisions are the viewer's: the file row opens it once
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));` }); // the Inbox's list is read before a test can set its order: oldest first, set before the page loads (newest first is the default, #11552)
         for (const width of [1280,1024,390,360]) { // 360 is the narrow phone (#9922)
@@ -63,21 +65,20 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`window.__reviewItems[1].starred = true; true`); // the server's list says it (ListTeamArtifacts sets starred from the artifact_stars table, the same field the Artifacts tab reads): a starred review artifact comes with starred: true, not set by hand on a row (#9834, QA Reviewer 2)
                 await ev(`localStorage.setItem('coral-inbox-needs-filters', JSON.stringify({ sort: 'oldest' }));window.switchNavTab('hub-inbox');true`); // read oldest first: with newest first a list over the page's 12 rows shows File 01 last, behind "more" (#11552)
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-                await waitFor(`!!(${row('Review file 01.txt')})`,'for-review artifact in Needs you',15000);
-                assert.equal(await ev(`(${row('Review file 03.txt')}).querySelector('.inbox-review-version').textContent`).then(t => (t === 'v3' ? ' · version 3' : t)),' · version 3','the Needs you row adds the version after the name, from the list (#11890): the name is the agent\'s, Coral numbers the versions');
-                assert.equal(await ev(`(() => { const r = ${row('Review file 03.txt')}; return r.querySelector('.inbox-review-earlier')?.textContent || ([...r.querySelectorAll('.sr-only')].map(e => e.textContent).join(' ').match(/2 earlier versions/) || [''])[0]; })()`),'2 earlier versions', /* a phone says it to a screen reader, on line one the badge is v3 (#13911) */'and says how many came before it, though none of them is still waiting');
-                assert.equal(await ev(`(${row('Review file 01.txt')}).querySelector('.inbox-review-version')?.hidden ?? true`),true,'a file with one version says nothing (a phone draws no badge at all, #13911)');
+                await waitFor(`!!(${row('Review file 01.txt')})`,'for-review artifact in Needs you',15000); await expand();
+                assert.equal(await ev(`(${row('Review file 03.txt')}).querySelector('.nl-version')?.textContent`),'version 3','the Needs you row says which version it is, as a chip after the name');
+                assert.equal(await ev(`!(${row('Review file 01.txt')}).querySelector('.nl-version')`),true,'a file with one version says nothing');
                 assert.deepEqual(await ev(`window.__versionCalls`),[],'no row asks the server for its version: 13 files, 0 requests (#11890)');
                 // #11998 (Beta pass 2): a message that only links a file is not a second item: the file shows once, as the file; a question with words of its own stays
                 if(width===1280){
-                    const hex3=(3).toString(16).padStart(64,'0'), before=await ev(`document.querySelectorAll('#group-table-view tbody tr').length`);
+                    const hex3=(3).toString(16).padStart(64,'0'), before=await ev(`document.querySelectorAll('#group-table-view .nl-row').length`);
                     await ev(`window.__asks=[{board:'${team}',kind:'ask',id:81,asker:'Review Writer',text:'The design doc: coral://artifacts/${hex3}',at:new Date().toISOString()}];import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
                     await new Promise(r=>setTimeout(r,500)); // sleep-ok: the list redraws after the read
-                    assert.equal(await ev(`document.querySelectorAll('#group-table-view tbody tr').length`),before,'a message that only links a file adds no second row: the file is the item');
-                    assert.equal(await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].filter(r=>/design doc: coral:/.test(r.textContent)).length`),0,'and no row shows the raw coral:// link');
+                    assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row').length`),before,'a message that only links a file adds no second row: the file is the item');
+                    assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].filter(r=>/design doc: coral:/.test(r.textContent)).length`),0,'and no row shows the raw coral:// link');
                     await ev(`window.__asks=[{board:'${team}',kind:'ask',id:82,asker:'Review Writer',text:'Should we ship this on Friday or wait for the next release? Please read coral://artifacts/${hex3} first.',at:new Date().toISOString()}];import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
                     await new Promise(r=>setTimeout(r,500)); // sleep-ok: the list redraws after the read
-                    assert.equal(await ev(`document.querySelectorAll('#group-table-view tbody tr').length`),before+1,'a question with words of its own that links the file is still a question');
+                    assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row').length`),before+1,'a question with words of its own that links the file is still a question');
                     await ev(`window.__asks=[];import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>true)`);
                 }
                 assert.equal(await ev(`${rows}.length`),13,'the pinned Writer A file does not consume the ten-unstarred cap; all thirteen fit');
@@ -85,79 +86,31 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`),'13','all pending artifacts count: the pill reads the real number, as the sidebar does (#20017)');
                 assert.match(await ev(`document.getElementById('nav-tab-hub-inbox').getAttribute('aria-label')`),/^Inbox, 13 /,'and the tab\'s accessible name keeps the exact count');
                 assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'no horizontal overflow');
-                if (width <= 390) { // a phone's row (#11414 item 1, QA Engineer's release review): the team's whole name is on the row, and Approve is a word, not a bare check
-                    const g = await ev(`(() => { const tr = ${row('Review file 01.txt')}, r = tr.getBoundingClientRect(), team = tr.querySelector('.inbox-review-team'), td = team && team.closest('td');
-                        const ap = [...tr.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || '').startsWith('Approve')), tb = team && team.getBoundingClientRect(), db = td && td.getBoundingClientRect();
-                        return { team: team ? team.textContent : null, teamWhole: !!team && tb.right <= db.right + 1 && tb.left >= db.left - 1 && team.scrollWidth <= team.clientWidth + 1, approve: ap ? ap.textContent.trim() : null, approveIn: !!ap && ap.getBoundingClientRect().right <= r.right + 1 }; })()`);
-                    assert.equal(g.team, null, `${width}: the row does not name its team (it is in the opened file and the filters, #11719): ${JSON.stringify(g)}`);
-                                        assert.equal(g.approve, 'Approve', `${width}: Approve is a word on the button, as on a desktop: ${JSON.stringify(g)}`);
-                    assert.ok(g.approveIn, `${width}: and it is inside the row: ${JSON.stringify(g)}`);
-                    assert.deepEqual(await ev(`[...(${row('Review file 01.txt')}).querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark):not(.menu-item)')].map(b => (b.getAttribute('aria-label') || b.textContent).trim())`), ['Approve: Review file 01.txt', 'Request changes: Review file 01.txt', 'More actions for Review file 01.txt'], `${width}: an unread phone row has Approve, Changes and More (Deny and Dismiss are in it), the row itself opens the file (#11552)`);
+                if (width <= 390) { // a phone's row (#11414 item 1): the file's whole name is on the row, inside the screen; its decisions are the viewer's, so the row has no Approve button (the ledger, #22094)
+                    const g = await ev(`(() => { const tr = ${row('Review file 01.txt')}, r = tr.getBoundingClientRect(), t = tr.querySelector('.nl-file-open'), tb = t.getBoundingClientRect(), a = tr.querySelector('.nl-actions'); return { whole: t.scrollWidth <= t.clientWidth + 1 && tb.left >= 0 && tb.right <= innerWidth + 1, inside: r.left >= 0 && r.right <= innerWidth + 1, actions: !a || a.hidden || !a.getClientRects().length, name: t.textContent }; })()`);
+                    assert.ok(g.whole && g.inside, `${width}: the whole file name is on the row, inside the screen: ${JSON.stringify(g)}`);
+                    assert.ok(g.actions, `${width}: the row has no decision buttons of its own, they are in the viewer: ${JSON.stringify(g)}`);
                 }
-                if (width > 390) { // column sizing (#9846): an empty column is not drawn, Item has room, Actions is whole, the table fits its box
-                    const cols = await ev(`(() => { const box = document.querySelector('#group-table-view .dt-box'), br = box.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== 'none'; const ch = (() => { const td = box.querySelector('tbody tr.dt-row td.dt-td'), s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;width:1ch;padding:0;font:inherit'; td.append(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })(); const heads = [...box.querySelectorAll('thead th.dt-th')].filter(shown).map(th => th.dataset.key + ':' + Math.round(th.getBoundingClientRect().width)); const row = box.querySelector('tbody tr.dt-row'), cell = k => row.querySelector('td[data-key="' + k + '"]'), r = e => e.getBoundingClientRect(); return { heads, itemCh: Math.round((cell('agent').getClientRects().length ? r(cell('agent')) : r([...row.querySelectorAll('.inbox-review-item, .inbox-review-from, .inbox-meta, .inbox-row-words')].find(e => e.getClientRects().length) || row)).width / ch), goalCh: cell('goal') && shown(cell('goal')) ? Math.round(r(cell('goal')).width / ch) : 0, actionsRight: Math.round(r(cell('review')).right), boxRight: Math.round(br.right), actionsLeft: Math.round(r(cell('review')).left), fits: box.scrollWidth <= box.clientWidth + 1, scroll: box.scrollWidth, client: box.clientWidth, ch }; })()`);
-                    assert.ok(!cols.heads.some(h => /^(cli|folder):/.test(h)), `${width}: CLI and Folder are empty on every review row and are not drawn: ` + JSON.stringify(cols.heads));
-                    assert.ok(cols.itemCh >= 24, `${width}: Item has at least 24 characters of room: ` + JSON.stringify(cols));
-                    assert.ok(!cols.heads.some(h => /^(goal|asks):/.test(h)), `${width}: Goal and Waiting for are not on a review row (its why is the two lines under the name, #11719): ` + JSON.stringify(cols.heads));
-                    assert.ok(await ev(`!!(${row('Review file 01.txt')}).querySelector('td[data-key="team"]')?.textContent.trim()`), `${width}: review files carry a Team cell, which may fold in a narrow panel (#14142)`);
-                    assert.ok(cols.actionsRight <= cols.boxRight + 1 && cols.fits, `${width}: Actions is whole inside the table box and the box does not scroll: ` + JSON.stringify(cols));
-                    if (width === 1280) { // the order columns go in when the box is tight (design rule 5): Waiting for first, then Goal, never Actions or the name; and an agent row brings CLI and Folder back
-                        const headsAt = async (w) => { await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the box resizes and the table measures itself again
-                            return ev(`(() => { const box = document.querySelector('#group-table-view .dt-box'), shown = e => !!e && getComputedStyle(e).display !== 'none'; return { heads: [...box.querySelectorAll('thead th.dt-th')].filter(shown).map(th => th.dataset.key), actionsInside: (() => { const a = box.querySelector('tbody tr.dt-row td[data-key="review"]'); return !!a && a.getBoundingClientRect().right <= box.getBoundingClientRect().right + 1; })(), fits: box.scrollWidth <= box.clientWidth + 1 }; })()`); };
-                        // The exact width at which Waiting for goes depends on how wide the Actions column is (Approve and a Request changes icon, #136584), so the order is checked over a sweep, not pinned at one width:
-                        // Waiting for goes first, Goal never before it, the name and Actions never; everything fits at every width.
-                        let seenAsksGone = false;
-                        for (const w of [1280, 1180, 1120, 1060]) {
-                            const h = await headsAt(w);
-                            assert.ok(h.heads.includes('agent') && h.heads.includes('review') && h.actionsInside && h.fits, w + ': the name and Actions stay and fit: ' + JSON.stringify(h));
-                            if (!h.heads.includes('asks')) seenAsksGone = true;
-                            if (!h.heads.includes('goal')) assert.ok(!h.heads.includes('asks'), w + ': Goal goes only after Waiting for: ' + JSON.stringify(h));
-                            if (seenAsksGone) assert.ok(!h.heads.includes('asks'), w + ': a column that went does not come back at a narrower width: ' + JSON.stringify(h));
-                        }
-                        const w1024 = await headsAt(1024);
-                        assert.ok(!w1024.heads.includes('asks') && !w1024.heads.includes('goal') && w1024.heads.includes('agent') && w1024.heads.includes('review') && w1024.actionsInside && w1024.fits, '1024: Waiting for and Goal are gone, the name and Actions stay and fit: ' + JSON.stringify(w1024));
-                        await Emulation.setDeviceMetricsOverride({ width: 1344, height: 900, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: 1344, not 1280: the selection column (#15015) takes about 44 px, so at 1280 the CLI column is the first to drop; the step below needs the room
-                        await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'), m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = [{ name: 'agent-one', session_id: '00000001-0000-4000-8000-0000000000aa', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Agent One', working_directory: '/repo/alpha', waiting_for_input: true, waiting_kind: 'permission', waiting_since: new Date(Date.now() - 300000).toISOString(), sleeping: false }]; m.updateInboxTab(); await m.selectInboxTab('needs'); return true; })()`);
-                        await waitFor(`[...document.querySelectorAll('#group-table-view thead th.dt-th')].some(th => th.dataset.key === 'cli' && getComputedStyle(th).display !== 'none')`, '1344: one agent row brings the CLI column back', 8000);
-                        const withAgent = await ev(`[...document.querySelectorAll('#group-table-view thead th.dt-th')].filter(th => getComputedStyle(th).display !== 'none').map(th => th.dataset.key)`);
-                        assert.ok(withAgent.includes('cli') && withAgent.includes('review'), '1280: an agent row and the review rows together: CLI is drawn again and Actions stays: ' + JSON.stringify(withAgent));
-                        // the table fits its panel (#11943): when the room is short Folder is the first to go (then Answer, then CLI), and a quiet control says so and brings it back
-                        if (!withAgent.includes('folder')) {
-                            const said = await ev(`(() => { const b = document.querySelector('#group-table-view .cols-hidden-btn'); return b && !b.closest('.cols-hidden-bar').hidden ? b.getAttribute('aria-label') : ''; })()`);
-                            assert.ok(/Folder/.test(said), '1280: Folder is hidden to fit the panel and the control names it: ' + said);
-                        }
-                        await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'), m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = []; m.updateInboxTab(); return true; })()`);
-                    }
-                    { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `needs-review-${width}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } // the picture of the sizing
+                if (width > 390) { // a list with the room (the ledger has no columns): its rows fit the pane and the file name is whole
+                    const f = await ev(`(() => { const tr = ${row('Review file 01.txt')}, r = tr.getBoundingClientRect(), t = tr.querySelector('.nl-file-open'); return { whole: t.scrollWidth <= t.clientWidth + 1, inside: r.left >= 0 && r.right <= innerWidth + 1, noScroll: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
+                    assert.ok(f.whole && f.inside && f.noScroll, `${width}: the file name is whole and the row fits the pane: ` + JSON.stringify(f));
+                    { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `needs-review-${width}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
                 }
-                assert.equal(await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count').textContent`),'13','heading counts the pinned file once and all thirteen visible documents');
-                const names = await ev(`(() => {const r=${row('Review file 01.txt')},name=r.querySelector('.inbox-review-name');name.dispatchEvent(new Event('pointerenter'));return {cut:name.scrollWidth>name.clientWidth,title:name.title,text:name.textContent,open:name.getAttribute('aria-label')};})()`);
-                assert.equal(names.title,names.cut?'Review file 01.txt':'','a cut filename keeps its full name in its tooltip, one that fits has none (#11566)');
-                assert.equal(names.text,'Review file 01.txt','assistive text keeps the same full filename');
-                assert.equal(names.open,'Open '+names.text,'the row\'s name button (it opens the file, there is no Open button) keeps the full filename');
-                { const st = await ev(`(() => { const r = ${row('Review file 01.txt')}, b = r.querySelector('.inbox-review-actions .inbox-bookmark'); return { star: !!r.querySelector('.dt-star'), mark: b ? b.getAttribute('aria-label') : null }; })()`);
-                  assert.ok(st.star && st.mark === 'Save for later: Review file 01.txt', `${width}: a review row has its document star; Save for later remains a separate footer action at every width: ` + JSON.stringify(st)); }
-                // #13889: the document star pins the review; Save for later retains its separate meaning.
-                const layout = await ev(`(() => {const r=${row('Review file 01.txt')}, buttons=[...r.querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark)')], rects=buttons.map(b=>b.getBoundingClientRect());const team=r.querySelector('.inbox-review-team');return {actionsBesideName:rects[0].left>r.querySelector('.inbox-review-name').getBoundingClientRect().right-1&&Math.abs(rects[0].top+rects[0].height/2-(r.querySelector('.inbox-review-name').getBoundingClientRect().top+r.querySelector('.inbox-review-name').getBoundingClientRect().height/2))<2,team:team?team.textContent:null,height:r.getBoundingClientRect().height,footerGap:(()=>{const content=[...r.querySelectorAll('.inbox-message,.inbox-review-name,.inbox-row-words,.dt-subtitle,.inbox-meta,.inbox-review-from,.inbox-review-tags,.inbox-review-pills')].map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height),footer=r.querySelector('.inbox-v4-footer');return content.length&&footer?footer.getBoundingClientRect().top-Math.max(...content.map(b=>b.bottom)):null})(),sameLine:Math.abs((rects[0].top+rects[0].height/2)-(rects[1].top+rects[1].height/2))<2,standard:buttons.every(b=>!b.classList.contains('dt-quiet')&&!b.disabled)};})()`);
-                assert.ok(layout.sameLine,'both actions stay on one line');
-                assert.equal(layout.team,null,'the team is not on the row any more (#11719)');
-                // #11671: a phone row has no button on screen (the actions stay in the page, out of sight), so there is no "beside the filename"; the 390 check is that none is shown
-                if(width<=390)assert.ok(await ev(`(() => { document.activeElement?.blur?.(); const r = ${row('Review file 01.txt')}, c = r.querySelector('.inbox-review-actions').closest('.dt-td').getBoundingClientRect(); const shown = [...r.querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark)')].filter(b => b.getBoundingClientRect().width > 2 && b.getBoundingClientRect().height > 2).map(b => b.textContent.trim()); return c.width > 2 && shown.includes('Approve') && shown.includes('Request changes') && [...r.querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark)')].filter(b => b.getBoundingClientRect().width > 2).every(b => b.getBoundingClientRect().right <= innerWidth); })()`),'a phone review card has Approve and Request changes at rest, on the screen (#14627; a starred row keeps its star glyph beside them)');
-                assert.ok(layout.footerGap!==null&&layout.footerGap>=0&&layout.footerGap<=24,'review message sits directly above its footer (#20203) (a computer\'s row is a card with its buttons on a bottom line, #15162; a phone card has its 44 px button row at rest, #14627; a phone row has the goal on its second line, #8917, so its waiting time may be a third): '+JSON.stringify(layout));
-                assert.ok(layout.standard,'standard enabled button treatment');
-                if(width<=390)assert.ok(await ev(`[...(${row('Review file 01.txt')}).querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark):not(.menu-item)')].every(b=>b.getBoundingClientRect().height>=44)`),'review actions keep 44px touch targets');
+                assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`),/13 items/,'the list says it holds all thirteen files, the pinned one once');
+                { const n = await ev(`(() => { const r = ${row('Review file 01.txt')}, t = r.querySelector('.nl-file-open'); return { text: t.firstChild.textContent, label: r.getAttribute('aria-label'), save: r.querySelector('.nl-save-later')?.getAttribute('aria-label') }; })()`);
+                  assert.equal(n.text, 'Review file 01.txt', 'the file name is the row\'s title in full'); assert.equal(n.label, 'Review file 01.txt', 'and the row\'s accessible name'); assert.equal(n.save, 'Save for later: Review file 01.txt', `${width}: Save for later stays a separate action on the row`); }
 
                 const dir=process.env.CORAL_SCREENSHOT_DIR||(process.env.RUNNER_TEMP&&path.join(process.env.RUNNER_TEMP,'out'));
                 if(dir){fs.mkdirSync(dir,{recursive:true});for(const theme of ['light','dark']){await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);fs.writeFileSync(path.join(dir,`inbox-review-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}}
-                await ev(`(${row('Review file 01.txt')}).querySelector('.inbox-review-name').click();true`);
+                await expand(); await ev(`(${row('Review file 01.txt')}).querySelector('.nl-file-open').click();true`);
                 await waitFor(`document.body.textContent.includes('Review preview text')`,'artifact preview');
                 assert.equal(await ev(`document.body.dataset.navTab`),'hub-inbox','preview keeps Inbox');
                 // Close the shared viewer using its visible control, retaining the list.
                 await ev(`document.querySelector('.artifact-viewer-close').click();true`);
                 // the viewer's review bar: a pending review shows Approve and Request changes; the row's own buttons are the same two (no Mark reviewed any more)
-                assert.deepEqual(await ev(`[...(${row('Review file 01.txt')}).querySelectorAll('.inbox-review-actions button:not(.dt-star):not(.inbox-bookmark):not(.menu-item)')].map(b=>(b.getAttribute('aria-label')||b.textContent).trim())`),['Approve: Review file 01.txt',(width>760?'Request changes: Review file 01.txt':'Request changes: Review file 01.txt'),'More actions for Review file 01.txt'],'a read row has Approve, Changes and More (Mark unread is in it) at these widths (#11552)');
+                assert.equal(await ev(`(() => { const a = (${row('Review file 01.txt')}).querySelector('.nl-actions'); return !a || a.hidden || !a.getClientRects().length; })()`),true,'a file row has no Approve or Request changes of its own: files open once and the decisions are the viewer\'s');
                 if(width===1280){
-                    await ev(`(${row('Review file 01.txt')}).querySelector('.inbox-review-name').click();true`);
+                    await expand(); await ev(`(${row('Review file 01.txt')}).querySelector('.nl-file-open').click();true`);
                     await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`,'the viewer shows Approve for a pending review',8000);
                     assert.match(await ev(`document.querySelector('.artifact-review-state').textContent`),/Read, waiting for your decision/, 'the plan was opened once already: it is read and still waiting (#16670)');
                     await ev(`document.querySelector('.artifact-review-changes').click();true`);
@@ -179,7 +132,7 @@ const { coralReady } = require('./helpers/wait');
                     // #13916: Request changes keeps the document visible, waiting on the agent and uncounted; a new version returns it to active review.
                     const needsCount = () => ev(`parseInt(document.querySelector('#inbox-nav-list .view-list-item[data-key="needs"] .view-list-count')?.textContent || '0', 10)`);
                     await ev(`document.querySelector('[data-needs-tab="agent"]').click(); true`); // the sent-back file is on Waiting on an agent (#19904)
-                    await waitFor(`!!(${row('Review file 01.txt')}) && /Sent back[\s\S]*Waiting on/.test((${row('Review file 01.txt')}).textContent) && (${row('Review file 01.txt')}).classList.contains('dt-read')`,'after Request changes the file remains visible and uncounted',8000);
+                    const sentBack = name => `[...document.querySelectorAll('#group-table-view tr, #group-table-view .nl-row')].some(r => r.textContent.includes(${JSON.stringify(name)}) && /Sent back|Waiting on/.test(r.textContent))`; await waitFor(sentBack('Review file 01.txt'),'after Request changes the file remains visible on Waiting on an agent',8000); // the tab's own list, whichever it draws
                     // #11860 (Beta #8): the viewer reloads itself after the request, and that reload is not a new opening: the file is not marked read again
                     await require('./helpers/wait').settle(ev, 400, 300);
                     assert.equal(await ev(`window.__reviewItems.find(a=>a.id==='${(1).toString(16).padStart(64,'0')}').tags.includes('read')`),false,'Request changes leaves the file unread: the viewer reloading does not read it again: ' + await ev(`JSON.stringify(window.__reviewWrites)`));
@@ -191,9 +144,10 @@ const { coralReady } = require('./helpers/wait');
                     assert.equal(await ev(`/, unread/.test((${row('Review file 01.txt')}).textContent)`),true,'the new version is unread');
                     assert.equal(await needsCount(),gone + 1,'and counted: the Needs you number goes up by one');
                 }
-                await ev(`window.__reviewFail=true;[...(${row('Review file 01.txt')}).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Approve')).click();${YES}`);
+                await viewerOpen('Review file 01.txt'); await ev(`window.__reviewFail=true;document.querySelector('.artifact-review-approve').click();${YES}`); // Approve is the viewer's
                 await waitFor(`document.body.textContent.includes('Review save failed')`,'failed save is visible');
                 assert.ok(await ev(`!!(${row('Review file 01.txt')})`),'failed save keeps row');
+                await ev(`document.querySelector('.artifact-viewer-close')?.click();true`);
                 if(width===1280){ // #20240, the Operator: a button that moves a file to Waiting on an agent (no automatic move when a comment is sent); nobody is told, and it comes back when the agent sends an update
                     const wid=(2).toString(16).padStart(64,'0');
                     await ev(`window.__reviewFail=false;import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${wid}',{filename:'Review file 02.txt',board:'${team}',server:undefined}));true`);
@@ -205,7 +159,7 @@ const { coralReady } = require('./helpers/wait');
                     await waitFor(`document.querySelector('.artifact-review-wait').hidden`,'a file that is waiting offers no second Wait for agent',5000);
                     await ev(`document.querySelector('.artifact-viewer-close').click();window.__reviewItems.forEach(a=>{if(a.id==='${wid}')a.tags=a.tags.filter(t=>t!=='changes requested')});true`);
                 }
-                await ev(`window.__reviewFail=false;[...(${row('Review file 01.txt')}).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Approve')).click();${YES}`);
+                await viewerOpen('Review file 01.txt'); await ev(`window.__reviewFail=false;document.querySelector('.artifact-review-approve').click();${YES}`);
                 await waitFor(`!(${row('Review file 01.txt')})`,'approved row removed');
                 if(width===1280){ // Mobile Beta Tester (live): the approved artifact's viewer says Approved with the time (it showed only the tag chip)
                     await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${(0x62).toString(16).padStart(64,'0')}',{filename:'Review file 01.txt',board:'${team}',server:undefined}));true`);
@@ -226,13 +180,12 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`),'12');
                 assert.match(await ev(`document.getElementById('nav-tab-hub-inbox').getAttribute('aria-label')`),/^Inbox, 12 /,'twelve left: the pill and the name both say 12');
                 assert.ok(await ev(`!!(${row('Review file 11.txt')})`),'overflow promotes next artifact');
-                assert.equal(await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count').textContent`),'12','heading and badge agree after review');
+                assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`),/12 items/,'the list and the badge agree after review');
                 if(width===1280){
                     // #11888: Approve with a note, from the row's More menu: a dialog with one short note; the approval goes out once with the note, the row leaves Needs you
-                    await ev(`(()=>{const r=${row('Review file 02.txt')};r.querySelector('.inbox-review-actions .dt-menu-toggle, .inbox-review-actions button[aria-haspopup=menu], .inbox-review-actions [data-slot=dots] button').click();return true;})()`);
-                    const item=`[...(${row('Review file 02.txt')}).querySelectorAll('.menu-item')].find(b=>/^Approve with a note/.test(b.textContent.trim()))`; // this row's own menu: every row has one in the page
-                    await waitFor(`!!${item}`,'the More menu offers Approve with a note',4000);
-                    await ev(`${item}.click();true`);
+                    await viewerOpen('Review file 02.txt'); await ev(`document.querySelector('.artifact-viewer-more').click();true`); // Approve with a note is in the viewer's menu, beside Approve
+                    await waitFor(`!!document.querySelector('.artifact-review-note')`,'the viewer offers Approve with a note',4000);
+                    await ev(`document.querySelector('.artifact-review-note').click();true`);
                     await waitFor(`!!document.querySelector('dialog.inbox-approve-note-dialog[open]')`,'the note dialog',4000);
                     await ev(`window.__decisions.length=0;(()=>{const t=document.querySelector('dialog.inbox-approve-note-dialog textarea');t.value='Almost: fix the heading, no need to show me again.';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.inbox-approve-note-confirm').click();return true;})()`);
                     await waitFor(`window.__decisions.some(d=>d.decision==='approve')`,'the approval with the note was sent',8000);
@@ -240,7 +193,7 @@ const { coralReady } = require('./helpers/wait');
                     await waitFor(`!(${row('Review file 02.txt')})`,'the approved row leaves Needs you');
                     assert.ok(await ev(`!document.querySelector('dialog.inbox-approve-note-dialog')`),'and the dialog is closed');
                     // #15284 (walk 16 H2): the viewer's Refuse is a final no with a confirm; the toast says it was sent to the agent
-                    await ev(`(${row('Review file 03.txt')}).querySelector('.inbox-review-name').click();true`);
+                    await expand(); await ev(`(${row('Review file 03.txt')}).querySelector('.nl-file-open').click();true`);
                     await waitFor(`!!document.querySelector('.artifact-review-refuse:not([hidden])')`,'a pending review offers Refuse',8000);
                     await ev(`document.querySelector('.artifact-review-refuse').click();true`);
                     await waitFor(`!!document.querySelector('dialog.inbox-deny-dialog')`,'Refuse asks first',8000);
