@@ -25,9 +25,11 @@ const POPOUT = BASE + '/agent/123e4567-e89b-12d3-a456-426614174000';
             sheets: [...document.querySelectorAll('head link[rel=stylesheet]')].map(l => new URL(l.href).pathname),
             prefix: window.__coralStatic,
         }))()`);
+        const served = await ev(`fetch(location.href).then(r => r.text()).then(t => [...new DOMParser().parseFromString(t, 'text/html').querySelectorAll('head link[rel=stylesheet]')].map(l => new URL(l.getAttribute('href'), location.href).pathname))`); // the shell's own links, as served: a sheet a module loads with loadStyles (lazy_styles.js, e.g. the agent rows' css/agent_rows.css before the list's first draw, #22105) is added after
         assert.match(new URL(shell.app).pathname, /^\/static\/bb\/[0-9a-f]{12}\/app\.js$/, shell.app);
         assert.equal(shell.prefix, new URL(shell.app).pathname.replace(/app\.js$/, ''), 'the page knows its prefix');
-        assert.deepEqual(shell.sheets.map(p => p.slice(shell.prefix.length)), ['css/bundle.css'], 'one stylesheet, the bundle: ' + shell.sheets);
+        assert.deepEqual(served.map(p => p.slice(shell.prefix.length)), ['css/bundle.css'], 'one stylesheet, the bundle: ' + served);
+        assert.ok(shell.sheets[0] === served[0] && shell.sheets.every(p => p.startsWith(shell.prefix + 'css/')), 'the bundle first, and every sheet loaded since is a lazy sheet from the same prefix: ' + shell.sheets);
         const css = await ev(`(() => { const s = [...document.styleSheets].find(x => x.href && x.href.endsWith('css/bundle.css')); return { rules: s.cssRules.length, vars: getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim() }; })()`);
         assert.ok(css.rules > 1000 && css.vars, `the stylesheet is applied (${JSON.stringify(css)})`);
         console.log(`   ✓ app.js and css/bundle.css (${css.rules} rules) under ${shell.prefix}`);
