@@ -1,4 +1,4 @@
-// #14142: files for review share the question row's Team cell and sort, including remote series.
+// #14142: files for review carry their team (and, for remote series, the computer) on the ledger row. The Team column sort is retired (#22188).
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
@@ -18,21 +18,16 @@ const BASE=require('./test_base').BASE;
      if(path==='/api/board/projects')return json([{project:'alpha',label:'Zulu reviews'},{project:'zulu',label:'Alpha questions'}]);
      return old(u,o);};return true;})()`);
    await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-   const row=name=>`[...document.querySelectorAll('#group-table-view tbody tr[data-key]')].find(r=>r.textContent.includes('${name}'))`;
+   const row=name=>`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('${name}'))`;
    await waitFor(`!!(${row('local-series.md')})&&!!(${row('remote-series.md')})&&!!(${row('Question')})`,'local/remote series and question');
    for(const name of ['local-series.md','remote-series.md']){
-    const team=await ev(`(${row(name)}).querySelector('[data-key="team"]').textContent.trim()`);
-    assert.match(team,/Zulu reviews/,width+': '+name+' has a team');
+    const team=await ev(`(${row(name)}).textContent.replace(/\\s+/g,' ').trim()`);
+    assert.match(team,/Zulu reviews/,width+': '+name+' has a team: '+team);
     if(name==='remote-series.md')assert.match(team,/Laptop/,width+': remote team keeps its computer');
    }
-   if(width===1280){
-    await ev(`document.querySelector('#group-table-view th[data-key="team"] .dt-sort').click();true`);
-    await waitFor(`document.querySelector('#group-table-view th[data-key="team"]')?.getAttribute('aria-sort')==='ascending'`,'Team column really sorted ascending');
-    const order=await ev(`[...document.querySelectorAll('#group-table-view tbody tr[data-key]')].map(r=>r.querySelector('[data-key="team"]')?.textContent.trim()).filter(Boolean)`);
-    assert.equal(order.length,3);assert.match(order[0],/^Alpha questions/,'question team sorts before review teams; treating reviews as empty would reverse this');assert.deepEqual(order,[...order].sort((a,b)=>a.localeCompare(b)),'Team sort includes review rows');
-   }
+   // The Team column and its sort are retired with the v19 ledger (needs_ledger_retired_checks.md); the team name rides on each row.
    assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth`),true,'no horizontal overflow');
   }
-  console.log('PASS review Team cell and sort for local/remote series at desktop and phone');
+  console.log('PASS review team on the row for local/remote series at desktop and phone');
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

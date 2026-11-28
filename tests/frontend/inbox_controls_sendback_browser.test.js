@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'controls-sendback-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`;
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const marker = name => ev(`!![...(${row(name)}).querySelectorAll('.inbox-new-comments')].find(t => /[1-9][0-9]* new comments?/.test(t.textContent))`);
     try {
@@ -61,12 +61,12 @@ const { coralReady } = require('./helpers/wait');
 
                 await waitFor(`!!(${row('Quiet file.txt')})`, 'the quiet file is on Waiting on you', 15000);
                 const check = (ok, why) => { if (!ok) failures.push(width + ': ' + why); };
-                check(await ev(`document.querySelector('.inbox-folder-toolbar input[type=search]').placeholder === 'Search waiting on you'`), 'item 3: search says Search waiting on you');
+                check(await ev(`document.querySelector('.inbox-folder-toolbar #inbox-needs-search').placeholder === 'Search Needs you'`), 'item 3: search says Search Needs you');
                 const kinds = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip')].map(b=>b.textContent.trim().replace(/\\s+/g,' '))`);
-                check(JSON.stringify(kinds) === JSON.stringify(['All 1','For review 1']), 'item 4: mock kind order, no empty Needs input: '+JSON.stringify(kinds));
+                check(JSON.stringify(kinds) === JSON.stringify(['All','Unread','Questions']), 'item 4: the quick views, no empty Needs input chip: '+JSON.stringify(kinds));
                 await ev(`(async()=>{window.__waiting=[{kind:'comment_sent',id:${713+width},board:'${team}',agent:{name:'Writer A',session_id:'sess-awake'},since:new Date().toISOString(),operator_words:'Please add a summary table.',artifact:{hex:(2).toString(16).padStart(64,'0'),name:'Awake file.txt'},thread_id:713}];const W=await import((window.__coralStatic||'/static/')+'inbox_waiting_agent.js');await W.load({force:true});document.querySelector('[data-needs-tab="agent"]').click();})()`);
                 await waitFor(`!!(${row('Awake file.txt')})`, 'sent-back file before stopping');
-                check(await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].filter(r=>r.textContent.includes('Awake file.txt')).length === 1`), 'item 8: request-changes comment initially shares its file row');
+                check(await ev(`[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tbody tr')].filter(r=>r.textContent.includes('Awake file.txt')).length === 1`), 'item 8: request-changes comment initially shares its file row');
                 await ev(`(${row('Awake file.txt')}).querySelector('[aria-label^="More actions for"]').click()`);
                 await waitFor(`[...document.querySelectorAll('.inbox-row-more [role=menuitem]')].some(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting')`, 'Stop waiting menu');
                 await ev(`[...document.querySelectorAll('.inbox-row-more [role=menuitem]')].find(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting').click()`);

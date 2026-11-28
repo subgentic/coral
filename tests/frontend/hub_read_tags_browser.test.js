@@ -70,13 +70,19 @@ const HEX = n => String(n).repeat(64);
         // an actual cloud boot and strict Hub transport.
         await ev(`import(${S}+'inbox_sidebar.js').then(m=>m.showInbox({folder:'needs'})).then(()=>true)`);
         await ev(`import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view tbody tr[data-key]').length>=2`,'Needs you files');
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key]').length>=2`,'Needs you files');
         const bulk = async label => {
-            for(const n of [1,2]) await ev(`(() => {const row=[...document.querySelectorAll('#group-table-view tbody tr[data-key]')].find(r=>r.textContent.includes('plan-${n}.md'));const c=row.querySelector('[role=checkbox],input[type=checkbox]');if(!(c.checked||c.getAttribute('aria-checked')==='true'))c.click();return true;})()`);
-            await waitFor(`!!document.querySelector('.dt-bar .dt-bar-more-toggle')`,'bulk More actions');
-            await ev(`document.querySelector('.dt-bar .dt-bar-more-toggle').click();true`);
-            await waitFor(`[...document.querySelectorAll('.dt-bar .menu-item')].some(b=>b.textContent==='${label}'&&!b.disabled)`,'enabled '+label);
-            await ev(`[...document.querySelectorAll('.dt-bar .menu-item')].find(b=>b.textContent==='${label}').click();true`);
+            if(label==='Mark read'){
+                for(const n of [1,2]) await ev(`(() => {const row=[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('plan-${n}.md'));const c=row.querySelector('[role=checkbox],input[type=checkbox]');if(!(c.checked||c.getAttribute('aria-checked')==='true'))c.click();return true;})()`);
+                await waitFor(`[...document.querySelectorAll('.nl-summary button')].some(b=>b.textContent.trim()==='Mark as read'&&!b.disabled)`,'enabled bulk Mark as read');
+                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b=>b.textContent.trim()==='Mark as read').click();true`);
+            } else {
+                // the ledger's bulk bar has Dismiss and Mark as read; Mark unread is each row's own button (needs_ledger_retired_checks.md)
+                for(const n of [1,2]){
+                    await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].some(r=>r.textContent.includes('plan-${n}.md')&&[...r.querySelectorAll('button')].some(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')))`,'row Mark unread for plan-'+n);
+                    await ev(`[...[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key]')].find(r=>r.textContent.includes('plan-${n}.md')).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')).click();true`);
+                }
+            }
             await waitFor(`window.__files.every(a=>${label==='Mark read'?'':'!'}a.tags.includes('read'))`,'both files '+label);
         };
         await bulk('Mark read');await bulk('Mark unread');

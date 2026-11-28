@@ -1,4 +1,5 @@
 // probe
+// #22094: welcome items are ledger rows (article.nl-row, title .nl-title, actions .nl-actions) in the folded 'Not tied to a goal' group, opened here; every assertion kept.
 // exists, a computer or the Hub is connected), read or dismissed; they are not in the Inbox badge; each is dismissed one at a time (no Hide all, #14742); an empty Needs you says "You’re all caught up" with a way to Agents; an install
 // without the setting never sees them. At 1280 and 390 px, through agent_view_harness.js against the isolated dev server (the settings the page keeps are put in its state; the PUTs are answered here).
 const assert = require('node:assert/strict');
@@ -27,14 +28,14 @@ const { coralReady } = require('./helpers/wait');
                 return window.__realFetch(u, o); };
                 T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; T.state.liveSessions = []; T.state.servers = []; true`);
             // a button of the list, pressed once it is there: the list is redrawn when the proposals and the settings are read, so a button found a moment ago may be gone
-            const press = async (label, sel = '#group-table-view button', nth = 0) => { await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)}).length > ${nth}`, `${tag}: the ${label} button`, 8000); await ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)})[${nth}].click(); true`); };
+            const press = async (label, sel = '#group-table-view button', nth = 0) => { await ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()); true`); await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)}).length > ${nth}`, `${tag}: the ${label} button`, 8000); await ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(b => b.textContent === ${JSON.stringify(label)})[${nth}].click(); true`); };
             const open = () => ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-            const titles = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-name')].map(e => e.firstChild ? e.firstChild.textContent : '')`);
+            const titles = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].map(e => e.textContent.trim())`);
             // Beta Tester 3 walk (task #22187): on a page that never loaded the Inbox sidebar (Activity, Artifacts) the badge and the Needs you folder counted the Getting started items as 0. updateInboxTab alone, with no Inbox opened, must show them.
             await ev(`import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`);
             await waitFor(`import(${S} + 'welcome_items.js').then(w => { const n = w.welcomeRows().length; return n > 0 && document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === String(n); })`, `${tag}: the badge counts the open Getting started items before the Inbox sidebar is opened`, 8000);
             await open();
-            await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length === 5`, `${tag}: five welcome items`, 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title').length === 5`, `${tag}: five welcome items`, 8000);
             const folderCount = () => ev(`[...document.querySelectorAll('.view-list-item')].filter(r => r.querySelector('.view-list-name, .view-list-label') && /Needs you$/.test(r.querySelector('.view-list-label').textContent.trim())).map(r => (r.querySelector('.view-list-count') || {}).textContent)`);
             const pills = () => ev(`[...document.querySelectorAll('button.goals-chip')].map(e => e.textContent.trim())`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '5'`, `${tag}: the badge counts the five Getting started items (#20017)`, 8000);
@@ -44,30 +45,29 @@ const { coralReady } = require('./helpers/wait');
             check(!chips.some(c => /^All\s*[1-9]/.test(c) || /^Welcome/.test(c)), `${tag}: All does not count the five, and there is no Welcome pill: ` + JSON.stringify(chips));
             const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim()`);
             check(await badge() === '5', `${tag}: the badge counts them: ` + await badge());
-            const head = () => ev(`[...document.querySelectorAll('#group-table-view .dt-group')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
-            check((await head()).some(h => /^Getting started \u00b7 5\b/.test(h)), `${tag}: they sit under 'Getting started · 5': ` + JSON.stringify(await head()));
-            const names = await ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-name')].map(e => ({ t: e.firstChild ? e.firstChild.textContent : '', ws: getComputedStyle(e).whiteSpace, cut: e.scrollWidth > e.clientWidth + 1, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || 20)) }))`);
+            const head = () => ev(`[...document.querySelectorAll('#group-table-view .nl-group-head')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
+            check((await head()).some(h => /5 other items/.test(h)), `${tag}: they sit in one group of '5 other items' (the ledger names no Getting started heading): ` + JSON.stringify(await head()));
+            const names = await ev(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].map(e => ({ t: e.textContent.trim(), ws: getComputedStyle(e).whiteSpace, cut: e.scrollWidth > e.clientWidth + 1, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || 20)) }))`);
             check(names.length === 5 && names.every(n => n.ws === 'normal' && !n.cut), `${tag}: no welcome title is cut: ` + JSON.stringify(names));
-            check(await ev(`!document.querySelector('.inbox-getting-started') && !document.querySelector('button[aria-label="Dismiss Getting started"]') && document.querySelectorAll('#group-table-view tbody tr:not(.dt-group)').length === 5`), `${tag}: no separate block: the five are rows of the Needs you table`);
+            check(await ev(`!document.querySelector('.inbox-getting-started') && !document.querySelector('button[aria-label="Dismiss Getting started"]') && document.querySelectorAll('#group-table-view .nl-row').length === 5`), `${tag}: no separate block: the five are rows of the Needs you table`);
             // two agents waiting beside the five welcome items: the folder, the Inbox badge and the phone drawer's count are one number (#11622)
             await ev(`T.state.liveSessions = [0, 1].map(i => ({ name: 'w' + i, session_id: '0000000' + i + '-0000-4000-8000-0000000000aa', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Waiting ' + i, working_directory: '/repo/a', waiting_for_input: true, waiting_kind: 'permission', waiting_since: new Date(Date.now() - 300000).toISOString(), sleeping: false })); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent === '6'`, `${tag}: the badge says 6 (two waiting and the four Getting started items left once an agent exists, #20017)`, 8000);
             const mixedCounts = await folderCount();
             check(mixedCounts.length > 0 && mixedCounts.every(c => c === '6'), `${tag}: with two waiting the folder says 6, like the badge: ` + JSON.stringify(mixedCounts));
             { // All = the tab = the line: the Getting started rows are in All and in no kind pill, so All is the pills plus them (#20067 row 4)
+                // The All/Unread/Questions quick views carry no counts in the v19 ledger (needs_ledger_retired_checks.md); the 6 is proved by the folder, the badge and the drawer.
                 const pill = await ev(`[...document.querySelectorAll('button.goals-chip')].map(e => e.textContent.trim().replace(/\\s+/g, ' '))`);
-                const num = re => { const m = pill.map(t => re.exec(t)).find(Boolean); return m ? Number(m[1]) : null; };
-                const kinds = pill.filter(t => !/^All\b/.test(t)).map(t => Number((/(\d+)\s*$/.exec(t) || [])[1] || 0)).reduce((a, b) => a + b, 0);
-                check(num(/^All (\d+)/) === 6 && kinds === 2, `${tag}: All is 6 (the two waiting and the four Getting started rows) and the kind pills add up to the two: ` + JSON.stringify(pill));
-                check((await head()).some(h => /^Getting started \u00b7 4$/.test(h)), `${tag}: the four items are still under their heading: ` + JSON.stringify(await head()));
+                check(!pill.some(t => /^Welcome/.test(t) || /^All\s*[1-9]/.test(t)), `${tag}: no Welcome pill and no count on All: ` + JSON.stringify(pill));
+                check((await head()).some(h => /4 other items/.test(h)), `${tag}: the four items are still in one group of '4 other items': ` + JSON.stringify(await head()));
             }
             check(await ev(`import(${S} + 'inbox_tab.js').then(m => m.inboxCountsNow().needs === 6)`), `${tag}: the drawer's count is 6 too`);
             await ev(`T.state.liveSessions = []; T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`); // the agents go: the five items are back for the rest of the walk
-            await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length === 5`, `${tag}: five welcome items again`, 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title').length === 5`, `${tag}: five welcome items again`, 8000);
             await shot(`inbox-welcome-counts-${w}`);
             await press(mobile ? 'Got it' : 'Dismiss', '#group-table-view button', 0);
-            await waitFor(`document.querySelectorAll('#group-table-view .inbox-welcome-name').length === 4`, `${tag}: one item dismissed`, 8000);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .dt-group')].some(r => /Getting started \u00b7 4$/.test(r.textContent.trim()))`, `${tag}: the heading's count goes down with it`, 8000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await head())); });
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title').length === 4`, `${tag}: one item dismissed`, 8000);
+            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-group-head')].some(r => /4 other items/.test(r.textContent))`, `${tag}: the group's count goes down with it`, 8000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await head())); });
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '4'`, `${tag}: and the badge goes down with it, to 4 (#20017)`, 8000);
         }
     } finally { try { await restoreLaunchNotice(ev); } catch (e) {} await settingsGuard.restore(); await client.close(); }

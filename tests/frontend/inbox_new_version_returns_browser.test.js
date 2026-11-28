@@ -53,7 +53,7 @@ async function httpJson(method, path, body, headers = {}) {
 
         // the real list on the page shows one row for the file
         await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(ev, `[...document.querySelectorAll('#group-table-view tbody tr')].filter(r => r.textContent.includes('cut.txt')).length === 1`, 'Needs you shows the file once', { timeout: 15000 });
+        await waitFor(ev, `[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => r.textContent.includes('cut.txt')).length === 1`, 'Needs you shows the file once', { timeout: 15000 });
 
         // approve v2, then an upload that opts out does not return and says so
         assert.equal((await person('POST', `/api/board/${B}/artifacts/${hex2}/review`, { decision: 'approve' })).status, 200);

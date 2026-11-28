@@ -28,12 +28,12 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     return original(url, opts); }; return true; })()`);
             await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} tbody tr').length >= 2`, at + 'the two rows', 15000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 2`, at + 'the two rows', 15000);
             await ev(framesJs(4));
-            const m = await ev(`(() => { const row = n => [...document.querySelectorAll('${T} tbody tr')].find(r => r.textContent.includes(n)), r1 = row('plan-1.md'), r2 = row('Which port'), f1 = r1.querySelector('.inbox-review-from'), f2 = r2.querySelector('.inbox-review-from'); return { f1: { tag: f1.tagName, text: f1.textContent.trim(), cls: f1.className }, f2: { tag: f2.tagName, text: f2.firstChild.textContent.trim(), kind: f2.querySelector('.inbox-heading-kind')?.textContent.trim(), title: f2.title } }; })()`);
-            check(m.f1.tag === 'BUTTON' && m.f1.text === 'Plan Writer' && /agent-link/.test(m.f1.cls), at + 'a running uploader is the shared link, as written: ' + JSON.stringify(m.f1));
-            check(m.f2.tag === 'SPAN' && m.f2.text === 'Orchestrator' && m.f2.kind === '· question' && /not running/.test(m.f2.title), at + 'an asker that is gone is plain text with a tooltip: ' + JSON.stringify(m.f2));
-            await ev(`document.querySelector('${T} .inbox-review-from.agent-link').click(); true`); await ev(framesJs(3));
+            const m = await ev(`(() => { const row = n => [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(n)), r1 = row('plan-1.md'), r2 = row('Which port'), f1 = r1.querySelector('.agent-link'), f2 = [...r2.querySelectorAll('.nl-meta *')].find(e => !e.children.length && e.textContent.trim() === 'Orchestrator'); return { f1: f1 && { tag: f1.tagName, text: f1.textContent.trim(), label: (f1.getAttribute('aria-label') || '') + '|' + f1.title, cls: f1.className }, f2: f2 && { tag: f2.tagName, text: f2.textContent.trim(), title: f2.title || f2.closest('[title]')?.title || '', row: r2.querySelector('.nl-meta').outerHTML.slice(0, 200) } }; })()`);
+            check(m.f1.tag === 'BUTTON' && /Plan Writer/.test(m.f1.label + '|' + m.f1.text) && /agent-link/.test(m.f1.cls), at + 'a running uploader is the shared link, as written: ' + JSON.stringify(m.f1));
+            check(m.f2.tag === 'SPAN' && m.f2.text === 'Orchestrator' && /not running/.test(m.f2.title), at + 'an asker that is gone is plain text with a tooltip: ' + JSON.stringify(m.f2));
+            await ev(`document.querySelector('${T} .nl-row .agent-link').click(); true`); await ev(framesJs(3));
             check(JSON.stringify(await ev('window.__opened && window.__opened.slice(0, 3)')) === JSON.stringify(['pw-agent', 'claude', 'sess-pw']), at + 'the name opens that agent\'s chat');
             check(!(await ev(`!!document.querySelector('#artifact-viewer[open], #artifact-viewer:not([hidden])') && !!document.querySelector('.artifact-viewer-title')?.textContent`)), at + 'and does not also open the file');
             // a name clicked inside a dialog with typed words asks before it closes the dialog and drops them (#12299); an empty box does not ask
