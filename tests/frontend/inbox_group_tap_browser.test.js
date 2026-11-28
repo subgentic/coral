@@ -118,12 +118,12 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
                 check(before === after, `${at}${what}: nothing toggled (before ${before}, after ${after})`);
             };
             // V4 message boxes make expanded phone groups taller than the viewport. Collapse the first group so both guard targets are genuinely visible.
-            if (mobile) check(await oneTap(11, 'toggle', ''), `${at}collapse Task #11 before the two-target gesture guards`);
+            if (mobile) for (const n of [11, 12]) if (await state(n, 'toggle') === 'true') check(await oneTap(n, 'toggle', ''), `${at}collapse Task #${n} before the two-target gesture guards`);
             for (const which of ['toggle', 'story']) {
                 await unchanged(`a press on Task #11's ${which} control and a lift over Task #12's (the table swapped between)`, async () => { const a = await place(11, which, true); const b = await ev(`(() => { const h = ${heading(12)}, c = h && h.querySelector(${JSON.stringify(which === 'story' ? '.dt-group-story' : '.dt-group-toggle')}); const r = c.getBoundingClientRect(); return { x: r.left + (${JSON.stringify(which)} === 'story' ? r.width / 2 : 40), y: r.top + r.height / 2, onScreen: r.top > 0 && r.bottom < innerHeight }; })()`); check(b.onScreen, `${at}Task #12's ${which} control is on screen with Task #11's (no scrolling between the two measures)`); await press(a); await swapTable(); await moveTo(b); await lift(b); });
                 if (!mobile) await unchanged(`a drag of 40 px from Task #11's ${which} control before the lift (the table swapped between)`, async () => { const a = await place(11, which); await press(a); await swapTable(); const far = { x: a.x + 40, y: a.y }; await moveTo(far); await lift(far); });
             }
-            if (mobile) check(await oneTap(11, 'toggle', ''), `${at}restore Task #11 after the two-target gesture guards`);
+            if (mobile) for (const n of [11, 12]) if (await state(n, 'toggle') === 'false') check(await oneTap(n, 'toggle', ''), `${at}restore Task #${n} after the two-target gesture guards`);
             // (the id match in the pointer path is not separately observable: two controls are always more than the 12 px tap distance apart, so the distance guard already refuses a lift over another one; the mutant that drops only the id match is equivalent)
             // 2c) UI Reviewer's MUST: only the PRIMARY button taps (a right or middle click did not press the button before), and a gesture the pointer path refuses also loses the click the browser sends for it
             if (!mobile) {
