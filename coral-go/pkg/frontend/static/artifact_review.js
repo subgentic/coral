@@ -269,6 +269,23 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const mk = (tag, cls, text, attrs = {}) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (tag === 'button') e.type = 'button'; return e; };
     const stateEl = mk('span', 'chip artifact-review-state', '', { role: 'status' }), approve = mk('button', 'btn btn-primary artifact-review-approve', 'Approve'), changes = mk('button', 'btn artifact-review-changes', 'Request changes', { 'aria-expanded': 'false' }), refuse = mk('button', 'btn artifact-review-refuse', 'Refuse', { title: 'A final no: the agent is told to stop this and not send it again' });
     const newest = mk('button', 'btn btn-primary artifact-review-newest', ''); newest.hidden = true; let newerHex = '';
+    // "3 earlier versions" in the header (#22258): the version list, with Open and Restore, was only on the old row; the v19 row has no link, so the viewer carries it
+    const earlier = mk('button', 'inbox-review-earlier default-notice-link artifact-review-earlier', '', { title: 'See every version of this file' }); earlier.hidden = true;
+    const earlierCount = r => Math.max((r.earlier || []).length, Number(r.earlier_versions) || 0, (Number(r.version) || 1) - 1);
+    const paintEarlier = async s => { // the series' own count comes from the Needs-you row of this file, which holds the older versions; the stored row alone may not
+        earlierRow = s ? s.row : null; const draw = () => { const n = earlierRow ? earlierCount(earlierRow) : 0; earlier.hidden = !n; earlier.textContent = n ? `${n} earlier version${n === 1 ? '' : 's'}` : ''; }; draw(); if (!s) return;
+        try { const m = await importOnce('./inbox_reviews.js'), hex = s.row.hex || rowHex(s.row), q = m.reviewItems().find(a => a.hex === hex); if (cur === s && q) { earlierRow = { ...s.row, earlier: q.earlier, version: q.version || s.row.version, earlier_versions: Math.max(Number(s.row.earlier_versions) || 0, (q.earlier || []).length) }; draw(); } } catch { /* the stored row's own count stands */ }
+    };
+    let earlierRow = null;
+    earlier.addEventListener('click', async () => {
+        const s = cur; if (!s) return; const r = earlierRow || s.row, board = splitKey(r.team).name, server = s.server ?? splitKey(r.team).server;
+        try {
+            const [list] = await Promise.all([importOnce('./artifact_version_list.js')]);
+            await list.openVersionList({ anchor: earlier, hex: r.hex || rowHex(r), server, board, name: r.name, current: r, earlier: r.earlier || [],
+                open: v => importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(v.hex, { server, filename: r.name, board })),
+                restore: r.produced_by ? v => askToRestore(r.team, r, v) : null });
+        } catch { showToast('The versions could not be listed', true); }
+    });
     // The older version says so across the top of the viewer, above the content, in the warning colour, with the way to the newest in it (#18767): a small grey pill in the header was not noticed.
     const banner = mk('div', 'artifact-newer-banner notice notice-warn notice-bar', '', { role: 'status' }), bannerText = mk('span', 'artifact-newer-banner-text', ''); banner.hidden = true; banner.append(bannerText, newest);
     const paintBanner = () => { const v = cur && cur.newer && cur.newer.n, n = d.dataset.shownVersion; banner.hidden = !newerHex; if (newerHex) bannerText.textContent = `You're looking at ${n ? `v${n}, ` : ''}an older version. v${v} is the newest.`; }; newest.addEventListener('click', () => { if (newerHex) reload(newerHex); }); // an older file opens the newest in one click (#15329)
@@ -282,7 +299,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const syncSendItem = () => { sendItem.hidden = !sendCtx || decisionNeedsPerson(sendCtx.server); if (sendCtx) sendItem.textContent = sendCtx.inReview ? 'Remove from review' : 'Send for review'; };
     const slotted = !!find('.artifact-viewer-chips'); // the controls are on the header row; without it (a bare viewer) they stay in this bar
     stateEl.hidden = approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = waitItem.hidden = true;
-    (find('.artifact-viewer-chips') || bar).append(stateEl); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
+    (find('.artifact-viewer-chips') || bar).append(stateEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
     if (inline) { const text = bar.querySelector('textarea'), label = bar.querySelector('label'); text.id = `goal-review-text-${crypto.randomUUID()}`; label.htmlFor = text.id; }
     const $ = s => s === '#artifact-review-text' ? bar.querySelector('textarea') : bar.querySelector(s);
     const form = $('.artifact-review-form'), text = $('#artifact-review-text'), error = $('.artifact-review-error');
@@ -337,6 +354,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         bar.hidden = !s || (slotted && form.hidden); // on the header row the strip under it is the change-request form: there only while it is open
         const rw = (s?.row?.tags || []).includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review'; // an opened plan is read: the badge dropped, so the words say it is read and still waiting (#16670)
         stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : waiting && !pending ? `${rw} Approve it on that computer's own dashboard.` : rw;
+        paintEarlier(s);
         stateEl.hidden = !stateEl.textContent; stateEl.title = stateEl.textContent; // no status, no chip; the whole words when the row cuts it
         newerHex = s && s.newer ? s.newer.hex : ''; newest.hidden = !newerHex; if (newerHex) newest.textContent = `Open v${s.newer.n}`; paintBanner();
     };

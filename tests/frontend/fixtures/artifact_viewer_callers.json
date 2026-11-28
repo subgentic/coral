@@ -43,5 +43,10 @@
     "calls": 1,
     "policy": "named",
     "note": "Call supplies the source computer, including local, from its own row/team"
+  },
+  "artifact_review.js": {
+    "calls": 1,
+    "policy": "named",
+    "note": "Opened from the header's earlier-versions list (#22258); the server is the review row's own computer, as the Needs-you row's link did"
   }
 }
