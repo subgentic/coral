@@ -40,7 +40,7 @@ const SERVERS = [
         const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 }; };
         const root = document.querySelector(${JSON.stringify(root)});
         const q = sel => box(root.querySelector(sel));
-        const agent = inTeam => box([...root.querySelectorAll('li.session-group-item')].find(x => !!x.closest('.board-card-agents') === inTeam)?.querySelector('.sidebar-kebab-btn'));
+        const agent = inTeam => { const li = [...root.querySelectorAll('li.session-group-item')].find(x => !!x.closest('.board-card-agents') === inTeam), w = li && li.querySelector('.sidebar-kebab-wrapper'), was = w ? w.style.display : ''; if (w) w.style.display = 'block'; /* v19 shows an agent row's kebab on hover only: measure where it sits when shown */ const b = box(li?.querySelector('.sidebar-kebab-btn')); if (w) w.style.display = was; return b; };
         return {
             teamAgent: agent(true), folderAgent: agent(false),
             server: q('li.server-group-header[data-server-group="m1"] .server-group-more-btn'),
