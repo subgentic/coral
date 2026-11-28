@@ -59,6 +59,7 @@ const SHOWN = { claude: ['Yes', 'No'], claudeLasting: ['Yes', 'No'], claudeTrust
         await waitFor(`window.__cell.querySelectorAll('button:not(.inbox-dismiss)').length === 2`, 'again for the late prompt', 5000);
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); window.__cell.querySelector('button:not(.inbox-dismiss)').click(); true`);
         await waitFor(`/^Sent: .*Still waiting: check the agent\\.$/.test(window.__cell.textContent)`, 'the row says Sent and Still waiting', 5000);
+        assert.ok(await ev(`[...document.querySelectorAll('.toast .toast-message')].some(e => /question is still open.*stays in Needs you/.test(e.textContent))`), 'the Sent-but-open 409 says why the row stays (Beta Tester 3 walk)');
         await new Promise(r => setTimeout(r, 300)); // sleep-ok: a wrong event or toast would have come by now
         assert.equal(await ev(`window.__told`), 0, 'the Inbox is not told the agent was answered: the row stays');
         assert.ok(!/^Answered/.test(await ev(`window.__cell.textContent`)), 'and the row does not say Answered');
