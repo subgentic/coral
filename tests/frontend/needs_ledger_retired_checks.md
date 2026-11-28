@@ -84,6 +84,9 @@ Additional v3 manifest migrations:
 | inbox_welcome_counts: All N and per-kind pill counts, 'Getting started \u00b7 N' heading (#20067) | Folder, badge and drawer counts (5, then 6 with two waiting, then 4) and the '5/4 other items' group head in the same suite. |
 | hub_read_tags: bulk Mark unread through the `.dt-bar` More menu | The ledger bulk bar offers Mark as read (still bulk here, both files tagged read through the Hub's read-only tags route); Mark unread is each row's own button, pressed on both files in the same suite, which then expects both tags gone. |
 | inbox_sent_back: a file waiting on the Operator keeps a For review kind label and a default (non-primary) Approve button on its row (#17450) | v19 file rows carry no row Approve and no kind label; the suite still proves the quiet row has no chip, never a blue Approve, and the sent-back row's chip, agent line and asked-for line on the other tab. |
+| inbox_trust_group: the trust card's primary button is 44px tall at every width | The ledger's desktop control height is 30px by design (needs_ledger.css `--needs-control-height`); the suite keeps 44px at 390 and still checks the card's folder, agent count and lasting-grant text. |
+| inbox_no_team: Approve and Changes buttons on the Needs you row | v19 file rows open the viewer and carry no row decisions; the same suite opens the no-team file and requires the viewer's Approve, Request changes and comment controls. |
+| `inbox_answer` phone: choices start at the footer left (<= 28 px) and the row is the screen width minus 56 | the ledger row aligns its choices under the title (<= 56 px) and they fill the action line (row at least the screen width minus 140); the `inbox_answer` assert keeps the room rule |
 
 Remaining twenty-suite migration (test-only `c739366101`, integrated as `946af109b2`):
 coral://artifacts/9ed62eb29a59816f72fc822b17137d4a16a8f7abd4f904ba1e001ec7cd52311b.

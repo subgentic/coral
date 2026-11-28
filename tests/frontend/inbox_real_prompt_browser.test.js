@@ -44,7 +44,7 @@ if (process.platform === 'win32') { console.log('SKIPPED: ready mock wrapper req
             for (let tries = 0; ; tries++) {
                 assert.ok(tries < 20, kind + ': the Inbox never stopped changing');
                 await waitFor(`performance.now() - window.__inboxMutAt > 700 && document.querySelectorAll('#group-table-view .inbox-answer').length >= 2`, kind + ': choices settled', { timeout: 15000 });
-                point = await ev(`(() => {const b=document.querySelector('#group-table-view .inbox-answer');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,label:b.textContent,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b,stamp:window.__inboxMutAt};})()`);
+                point = await ev(`(() => {const b=[...document.querySelectorAll('#group-table-view .inbox-answer')].find(x=>x.getClientRects().length);b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,label:b.textContent,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b,stamp:window.__inboxMutAt};})()`);
                 if (await ev(`window.__inboxMutAt === ${point.stamp}`)) break; // nothing moved while the point was taken (scrolling it into view is not a redraw of the list)
             }
             assert.ok(point.hit, kind + ': native touch hits the choice');
