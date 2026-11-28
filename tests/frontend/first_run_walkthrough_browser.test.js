@@ -148,8 +148,8 @@ setInterval(() => {}, 1 << 30);
         assert.deepEqual(jobs.filter(x => x.enabled), [], `${tag}: a fresh data folder has an enabled scheduled job, which would start an agent and spend CLI credit on a new install (${JSON.stringify(jobs)})`);
         assert.ok(jobs.length === 0 || jobs.every(x => /^Example/.test(x.description)), `${tag}: a seeded job says it is an example (${JSON.stringify(jobs)})`);
         console.log(`   ✓ ${tag}: no scheduled job is on in a fresh install (${jobs.length} example job(s), off)`);
-        // a fresh install opens on Needs you with its welcome items (#11490): Home is one tap away
-        await waitFor(`/What do you want to work on\\?/.test(document.body.innerText) || /Start your first agent/.test(document.body.innerText)`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
+        // a fresh install opens on Needs you with its five welcome items (#11490; the ledger's rows, kept in its closed 'Not tied to a goal' group, so counted in the page rather than read as text): Home is one tap away
+        await waitFor(`/What do you want to work on\\?/.test(document.body.innerText) || document.querySelectorAll('.nl-row[data-needs-key*="welcome:"]').length === 5`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
         if (await ev(`!/What do you want to work on/.test(document.body.innerText)`)) await ev(`window.switchNavTab('agents'); true`);
         await waitFor(`/What do you want to work on\\?/.test(document.body.innerText)`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
         // 3. New Agent in two steps: the choice, then the form
@@ -245,8 +245,8 @@ setInterval(() => {}, 1 << 30);
         assert.equal(put, 200, `${tag}: the stored skip is accepted`);
         await Page.navigate({ url: s.base + '/' }); await Page.loadEventFired();
         await ready(s);
-        // a fresh install opens on Needs you with its welcome items (#11490): Home is one tap away
-        await waitFor(`/What do you want to work on\\?/.test(document.body.innerText) || /Start your first agent/.test(document.body.innerText)`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
+        // a fresh install opens on Needs you with its five welcome items (#11490; the ledger's rows, kept in its closed 'Not tied to a goal' group, so counted in the page rather than read as text): Home is one tap away
+        await waitFor(`/What do you want to work on\\?/.test(document.body.innerText) || document.querySelectorAll('.nl-row[data-needs-key*="welcome:"]').length === 5`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
         if (await ev(`!/What do you want to work on/.test(document.body.innerText)`)) await ev(`window.switchNavTab('agents'); true`);
         await waitFor(`/What do you want to work on\\?/.test(document.body.innerText)`, `${tag}: the home screen`, { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
         // the first-launch offer would open a moment after the settings load: it does not (a bounded look, the offer's own wait for a loading connector is about 3 s)
