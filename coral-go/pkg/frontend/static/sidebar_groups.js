@@ -189,7 +189,7 @@ function drawTable() {
     const compare = html.replace(/(class="item-meta group-table-status" role="status">)[^<]*/g, '$1');
     const drawn = compare + (src.signature?.() || '') + (folderPage ? `|head:${folderPage.title}` : '') + (bar?.signature || '') + tables.map(x => (x.node ? `|${x.signature || ''}` : '')).join('') + (lead ? `|${lead.signature}` : ''); // a table with its own rows says what they are (signature): the same rows are not drawn again
     // A row the keyboard is on keeps it across a redraw (the Inbox's "waiting 4 min" moves on every 30 seconds while the table is the only list, #7004): it is found again by its class and data attributes
-    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, a.inbox-ask-subject-link';
+    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, a.inbox-ask-subject-link, .nl-row';
     const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.children || [])].indexOf(a.closest('tr')) } : null;
     if (host.dataset.drawn !== drawn) {
         hooks.wipe(host, html);

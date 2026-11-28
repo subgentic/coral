@@ -78,7 +78,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const ti = await tagsOf(names.ignore);
             check(ti && ti.includes('ignored') && !ti.includes('for review'), at + 'Dismiss: tags ignored, not for review: ' + JSON.stringify(ti));
             check((await messages()).length === mid, at + 'Dismiss posted nothing to the board');
-            await ev(`[...document.querySelectorAll('.toast')].find(x => x.textContent.includes('Dismissed: ${names.ignore}')).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); }); true`);
+            await ev(`[...document.querySelectorAll('.toast')].find(x => /^Dismissed 1/.test(x.textContent.trim())).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); }); true`);
             await waitFor(rowThere(names.ignore), at + 'Undo brings the ignored row back', 15000).catch(() => {});
             const tu = await tagsOf(names.ignore);
             check(tu && tu.includes('for review') && !tu.includes('ignored'), at + 'Undo: for review again, not ignored: ' + JSON.stringify(tu));
