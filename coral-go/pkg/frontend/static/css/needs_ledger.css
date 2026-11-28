@@ -863,3 +863,8 @@
 @media(max-width:767px) { .needs-ledger-toolbar .nl-visible-group > button { max-width:100%; white-space:normal; } }
 
 @media(max-width:767px) { .needs-ledger .nl-menu { left:auto!important; right:8px!important; max-width:calc(100vw - 16px); box-sizing:border-box; } }
+
+/* #22182: a phone also needs a real checkbox target when its pointer is fine. */
+@media(max-width:767px) {
+    .nl-selection-active .nl-check-hit { width:44px; min-width:44px; min-height:44px; flex-basis:44px; justify-content:flex-start; align-items:flex-start; }
+}
