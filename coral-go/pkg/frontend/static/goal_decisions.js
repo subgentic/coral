@@ -105,7 +105,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const menu = Ledger.rowMenu(`goal-menu-${encodeURIComponent(team)}-${g.id}`, [{ label: 'Open goal', run: open }, { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }]);
         toggle.append(el('span', 'goal-decision-chevron', '▾')); right.append(hover, time, menu, toggle);
         bar.append(Ledger.glyph('flag'), main, right); card.append(bar, body); root.append(card);
-        bar.addEventListener('click', e => { if (e.target.closest('button,a,[role=menu]')) return; if (matchMedia('(max-width:760px)').matches) toggle.click(); else open(name); });
+        bar.addEventListener('click', e => { if (e.target.closest('button,a,input,label,[role=menu]')) return; toggle.click(); }); // the whole row folds it, as its title does: the meta line too (#22230); the buttons, links and checkbox keep their own action
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown');
             toggle.setAttribute('aria-expanded', String(expanded)); toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} Goal #${g.id} ${safe(g.title)}, ${stateLabel}`);
