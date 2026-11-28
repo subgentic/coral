@@ -104,12 +104,13 @@ export function ledgerRow(r, x) {
     if (r.ask) title.title = r.ask; // the question the file was sent with: the mock's row has no line for it, so it is the name's tip
     const said = String(p.detail || '').replace(/^from [^·]+(?: · |$)/, '').replace(/^Your answer: /, ''), asker = r.item_kind === 'question' && x.fromWords(r) ? x.fromWords(r).replace(/^from /, 'to ') : '';
     const sub = el('div', 'al-sub'), parts = [];
-    const verb = el('span', `al-v al-v-${VCLASS[v] || 'dm'}`, `${MARK[v] || ''}${p.did}`);
-    const first = el('span', 'al-seg'); first.append(verb);
-    if (r.item_kind === 'question' && said) { first.append(document.createTextNode(` “${said}”${asker ? ' to ' : ''}`)); if (asker) { const who = asker.replace(/^to /, ''), w = link('al-who', who, () => x.openAgent && x.openAgent(who), `Open ${who}`); if (!x.openAgent) w.disabled = true; first.append(w); } } // the agent answered, a bold link, as the mock draws it
+    const verb = el('span', `al-v al-status al-v-${VCLASS[v] || 'dm'}`, `${MARK[v] || ''}${p.did}`);
+    head.append(verb); // what you did sits at the right of the title line, as the time does on the other ledgers (Operator, task #22185); the second line keeps where it was
+    const first = el('span', 'al-seg al-said'); // the answer or the label, first on the second line
+    if (r.item_kind === 'question' && said) { first.append(document.createTextNode(`“${said}”${asker ? ' to ' : ''}`)); if (asker) { const who = asker.replace(/^to /, ''), w = link('al-who', who, () => x.openAgent && x.openAgent(who), `Open ${who}`); if (!x.openAgent) w.disabled = true; first.append(w); } } // the agent answered, a bold link, as the mock draws it
     const label = perm ? String(r.note || '').trim() : '';
-    if (label && !/^(yes|no)(,? once)?\.?$/i.test(label)) first.append(document.createTextNode(` (${label})`)); // "Yes, and don't ask again" says more than the verb; a bare Yes or No does not
-    parts.push(first);
+    if (label && !/^(yes|no)(,? once)?\.?$/i.test(label)) first.append(document.createTextNode(`(${label})`)); // "Yes, and don't ask again" says more than the verb; a bare Yes or No does not
+    if (first.childNodes.length) parts.push(first);
     if (r.goal_id && !x.hideGoal && !(r.item_kind === 'goal' && String(r.item_id) === String(r.goal_id))) { const g = el('span', 'al-seg'); const gl = link('al-glink', `#${r.goal_id}${r.goal_title ? ` ${r.goal_title}` : ''}`, () => x.openGoal && x.openGoal(r), `Goal #${r.goal_id}${r.goal_title ? `: ${r.goal_title}` : ''}`); gl.prepend(svgNode(FLAG)); if (!x.openGoal) gl.disabled = true; g.append(gl); parts.push(g); }
     if (r.task_id && !x.hideTask && !(r.item_kind === 'task' && String(r.item_id) === String(r.task_id))) { const t = el('span', 'al-seg'), tl = link('', `task #${r.task_id}${r.task_title ? ` ${r.task_title}` : ''}`, () => x.openTask && x.openTask(r), `Task #${r.task_id}${r.task_title ? `: ${r.task_title}` : ''}`); if (!x.openTask) tl.disabled = true; t.append(tl); parts.push(t); }
     const team = x.teamWords(r);

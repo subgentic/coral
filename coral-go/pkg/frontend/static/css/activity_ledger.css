@@ -61,6 +61,7 @@ button.al-title:focus-visible, .al-link:focus-visible { outline: 2px solid var(-
 .al-nw { white-space: nowrap; }
 .al-link.al-who { font-weight: var(--fw-strong); color: var(--text-primary); }
 .al-v { font-weight: var(--fw-strong); white-space: nowrap; }
+.al-status { margin-left: auto; font-size: var(--fs-md); } /* the title line's right end, as the time is on the other ledgers (task #22185); a narrow row wraps it under the title, still at the right */
 .al-v-ok { color: var(--success-text, var(--success)); } .al-v-ch { color: var(--warning-text, var(--warning)); } .al-v-no { color: var(--error-text, var(--error)); } .al-v-dm { color: var(--text-secondary); } .al-v-an { color: var(--text-primary); } .al-v-goal { color: var(--al-goal); }
 .al-link { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 .al-link:hover:not(:disabled) { color: var(--accent); text-decoration-color: currentColor; }
@@ -71,12 +72,17 @@ button.al-title:focus-visible, .al-link:focus-visible { outline: 2px solid var(-
 .al-ynote { max-width: 37.5rem; font-size: var(--fs-lg); padding: var(--space-md) var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-primary); overflow-wrap: anywhere; }
 .al-ynote > span { color: var(--text-secondary); }
 .al-cmd { display: block; width: fit-content; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--bg-tertiary); font-family: var(--font-mono); font-size: var(--fs-sm); max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; } /* the whole command, wrapped: what was asked is never hidden behind an ellipsis */
-.al-side { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-xs); margin-left: auto; }
+.al-side { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-xs); margin-left: auto; position: relative; }
 .al-when { font-size: var(--fs-md); color: var(--text-secondary); white-space: nowrap; min-width: 64px; text-align: right; }
 /* The buttons show where the pointer is, or the keyboard (the title is the focus stop); a phone has the one menu instead. No (hover: none) query hides anything (#6137). */
 .al-hov { display: none; align-items: center; gap: var(--space-xs); }
 .al-row:hover .al-hov, .al-row:focus-within .al-hov { display: inline-flex; }
-.al-row:hover .al-hov ~ .al-when, .al-row:focus-within .al-hov ~ .al-when { display: none; }
+/* The buttons lie over the time, which keeps its room: the row's columns do not move on hover, so the status at the title line's end stays put (task #22185). The panel under them is the hovered row's own colour. */
+@media (min-width: 768px) and (pointer: fine) {
+    .al-row:has(.al-hov > *):is(:hover, :focus-within) .al-status { visibility: hidden; } /* the buttons take the status's place too, as they take the time's: never a status cut in half under them */
+    .al-hov { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 1; padding-left: var(--space-md); background: linear-gradient(color-mix(in srgb, var(--text-primary) 6%, transparent), color-mix(in srgb, var(--text-primary) 6%, transparent)), var(--al-card, var(--bg-elevated)); }
+}
+.al-row:hover .al-hov ~ .al-when, .al-row:focus-within .al-hov ~ .al-when { visibility: hidden; }
 .al-hov > * { margin: 0; }
 .al-hov > details { display: inline-flex; align-items: center; width: max-content; }
 .al-hov .btn { margin: 0; display: inline-flex; align-items: center; height: var(--toolbar-control-h); min-height: var(--toolbar-control-h); padding-top: 0; padding-bottom: 0; border-color: var(--control-border); color: var(--text-primary); }
@@ -89,7 +95,7 @@ button.al-title:focus-visible, .al-link:focus-visible { outline: 2px solid var(-
     .al-row { padding: var(--space-lg); gap: var(--space-lg); }
     .al-side { flex-direction: column; align-items: flex-end; gap: 0; }
     .al-hov, .al-row:hover .al-hov, .al-row:focus-within .al-hov { display: none; }
-    .al-row:hover .al-hov ~ .al-when, .al-row:focus-within .al-hov ~ .al-when { display: inline; }
+    .al-row:hover .al-hov ~ .al-when, .al-row:focus-within .al-hov ~ .al-when { display: inline; visibility: visible; }
     .al-dots { display: block; position: relative; }
     .al-when { min-width: 0; }
     .al-dots .al-pop { left: auto; right: 0; width: max-content; min-width: 12rem; max-width: calc(100vw - 2 * var(--space-xl)); display: flex; flex-direction: column; padding: var(--space-xs) 0; } /* a narrow list hung from the ⋯, one action per line, words at the left: the mock's phone menu and the app's own menu shape */
