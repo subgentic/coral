@@ -4,7 +4,11 @@ import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
-import { registerGroupControl } from './data_table.js';
+import { groupActions } from './data_table.js';
+function registerGroupControl(node, key, control, run) {
+    Object.assign(node.dataset, { groupKey: key, groupControl: control });
+    groupActions.set(`${key}|${control}`, run);
+}
 import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
