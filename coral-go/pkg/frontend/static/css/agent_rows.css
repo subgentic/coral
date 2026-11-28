@@ -60,6 +60,8 @@
 :is(#live-sessions-list, #mobile-session-list) .archived-summary-row { min-height: 0; margin: 10px 8px 0 34px; padding: 0; border: 0; }
 :is(#live-sessions-list, #mobile-session-list) .archived-summary-row .row-btn { gap: 6px; padding: 0; min-height: 0; font-size: var(--fs-md); font-style: normal; color: var(--text-secondary); }
 :is(#live-sessions-list, #mobile-session-list) .archived-summary-row .sleeping-summary-label { font-style: normal; }
+/* the "N sleeping agents" line is one of the team's rows (#19791): its 12 px moon where a row's mark is (30 px in) and its words where a name is (49 px in) */
+:is(#live-sessions-list, #mobile-session-list) .sleeping-summary-row:not(.archived-summary-row) { padding-left: 30px; gap: 7px; }
 :is(#live-sessions-list, #mobile-session-list) .archived-summary-row .archived-n { color: var(--text-muted); }
 :is(#live-sessions-list, #mobile-session-list) .archived-team-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 8px 4px 34px; padding: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-secondary); text-transform: none; letter-spacing: normal; } /* the open fold's team name is a group heading ("On a task 7"); Restore team on its line, at the right */
 :is(#live-sessions-list, #mobile-session-list) .archived-team-caption .btn { margin: 0; flex: none; }
