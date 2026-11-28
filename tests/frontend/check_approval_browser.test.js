@@ -30,8 +30,8 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
                     return orig(u, o); };
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 1 && !!document.querySelector('[data-check-action=approve]') && !!document.querySelector('[data-check-action=deny]') && !!document.querySelector('[data-check-script]')`, at + 'one row with its lazy-loaded Approve, Deny and Script in Needs you', 10000);
-            const row = await ev(`(() => { const r = document.querySelector('#group-table-view tbody tr'); return { text: r.textContent, approve: !!r.querySelector('[data-check-action=approve]'), deny: !!r.querySelector('[data-check-action=deny]'), more: !!r.querySelector('.inbox-ask-expand') }; })()`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1 && !!document.querySelector('[data-check-action=approve]') && !!document.querySelector('[data-check-action=deny]') && !!document.querySelector('[data-check-script]')`, at + 'one row with its lazy-loaded Approve, Deny and Script in Needs you', 10000);
+            const row = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'); return { text: r.textContent, approve: !!r.querySelector('[data-check-action=approve]'), deny: !!r.querySelector('[data-check-action=deny]'), more: !!r.querySelector('.inbox-ask-expand') }; })()`);
             assert.ok(row.text.includes('SHA-256 ' + 'ab12'.repeat(16)), at + 'the SHA-256 is on the row: ' + row.text.slice(0, 200));
             assert.ok(row.text.includes('"--days"') && row.text.includes('/Users/me/repo'), at + 'the arguments and the folder are on the row');
             assert.ok(row.text.includes('runs as Dev') || row.text.includes('It runs as Dev'), at + 'who it runs as, in words');
@@ -39,7 +39,7 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
             assert.ok(row.approve && row.deny, at + 'Approve and Deny are in the row');
             assert.ok(!row.more, at + 'the words are shown whole, with no Show all to miss');
             // the script text, on request, escaped, in a box that scrolls
-            const shown = await ev(`(() => { const r = document.querySelector('#group-table-view tbody tr'); const b = r.querySelector('[data-check-script]'); const pre = r.querySelector('[data-check-script-text]'); return { has: !!b && !!pre, hidden: pre && pre.hidden }; })()`);
+            const shown = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'); const b = r.querySelector('[data-check-script]'); const pre = r.querySelector('[data-check-script-text]'); return { has: !!b && !!pre, hidden: pre && pre.hidden }; })()`);
             assert.ok(shown.has && shown.hidden, at + 'a Script button, the text hidden until asked for');
             await ev(`document.querySelector('[data-check-script]').click(); true`);
             await waitFor(`document.querySelector('[data-check-script-text]').textContent.includes('evil')`, at + 'the script text is shown', 8000);
@@ -51,7 +51,7 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
             await ev(`document.querySelector('[data-check-action=approve]').click(); true`);
             await waitFor(`window.__claims.length === 1`, at + 'the claim was sent', 8000);
             assert.deepEqual(await ev(`window.__claims`), [7], at + 'the Approve button (7) was claimed, once');
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 0`, at + 'the answered row leaves Needs you', 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, at + 'the answered row leaves Needs you', 8000);
             // Deny
             await ev(`window.__claims = []; window.__asks = [{ board: 'team', kind: 'ask', id: 41, key: 41, asker: 'Coral', text: ${JSON.stringify(WORDS)}, buttons: [{ id: 7, label: 'Approve', action: 'approve-check', arg: 'a:b', state: 'pending' }, { id: 8, label: 'Deny', action: 'deny-check', arg: 'a:b', state: 'pending' }], at: '2026-11-21T01:00:00Z' }]; window.__m = null; true`);
             await ev(`import((window.__coralStatic || '/static/') + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
@@ -64,7 +64,7 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
             await ev(`import((window.__coralStatic || '/static/') + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
             await waitFor(`document.querySelector('[data-check-action=approve]')`, at + 'the row is back again', 8000);
             await ev(`document.querySelector('[data-check-action=approve]').click(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 0`, at + 'a changed check leaves no stale Approve', 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, at + 'a changed check leaves no stale Approve', 8000);
             // The reply box of the same row (#21500): Coral's own sender made the question, and a plain reply must go out. The page sends it as the Operator, in answer to the question (reply_to), with the words as typed;
             // the server (the Go test reads the real one) speaks it to the team's Orchestrator, because Coral's sender is no member of the board.
             await ev(`window.__posts = []; window.__asks = [{ board: 'team', kind: 'ask', id: 41, key: 41, asker: 'Coral', text: ${JSON.stringify(WORDS)}, buttons: [{ id: 7, label: 'Approve', action: 'approve-check', arg: 'stale-prs:hash', state: 'pending' }, { id: 8, label: 'Deny', action: 'deny-check', arg: 'stale-prs:hash', state: 'pending' }], at: '2026-11-21T01:00:00Z' }];
@@ -72,8 +72,8 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
                     if (/^\\/api\\/board\\/[^/]+\\/messages$/.test(url) && o && o.method === 'POST') { window.__posts.push({ url, body: JSON.parse(o.body) }); window.__asks = []; return Promise.resolve(new Response(JSON.stringify({ id: 99 }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
                     return prev(u, o); }; true`);
             await ev(`import((window.__coralStatic || '/static/') + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => true)`);
-            await waitFor(`document.querySelector('#group-table-view tbody tr button[aria-label^="Answer the question of"]')`, at + 'the check row has an Answer button', 8000);
-            await ev(`document.querySelector('#group-table-view tbody tr button[aria-label^="Answer the question of"]').click(); true`);
+            await waitFor(`document.querySelector('#group-table-view .nl-row button[aria-label^="Answer the question of"]')`, at + 'the check row has an Answer button', 8000);
+            await ev(`document.querySelector('#group-table-view .nl-row button[aria-label^="Answer the question of"]').click(); true`);
             await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog .inbox-ask-box')`, at + 'the reply box opens', 4000);
             await ev(`document.querySelector('.inbox-ask-box').value = 'We want it to be an automation in coral'; true`);
             await ev(`document.querySelector('dialog.inbox-ask-dialog .btn-primary').click(); true`);
@@ -84,7 +84,7 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
             assert.ok(sent.body.content.endsWith('We want it to be an automation in coral'), at + 'the words as typed: ' + sent.body.content);
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, at + 'the dialog closes after Send', 4000);
             assert.equal(await ev(`(document.querySelector('.inbox-ask-error') || {}).textContent || ''`), '', at + 'no error is shown');
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 0`, at + 'the answered row leaves Needs you', 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, at + 'the answered row leaves Needs you', 8000);
             // no horizontal scroll at this width
             assert.equal(await ev(`document.documentElement.scrollWidth <= window.innerWidth + 1`), true, at + 'no horizontal scroll');
         }
