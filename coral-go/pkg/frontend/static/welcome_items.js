@@ -3,12 +3,11 @@
  * kept in inbox_welcome_done (comma-separated ids) with the Coral's settings, so another browser agrees; when all five are done, or the person hides them, the setting goes off for good.
  * Detection is the step itself: an agent exists, a team exists, a computer or the Hub is connected. They are not alarms: not in the Inbox badge, no toast, no alert, and they sit under real work. */
 import { state } from './state.js';
-import { setWelcomeCounted } from './goal_done.js';
 import { serverFetch, currentServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 let _shown = -1; // the open items drawn last: Needs you redraws when their number changes (they are listed, not counted: #19274)
-const setWelcomeCount = n => { setWelcomeCounted(n); if (n !== _shown) { _shown = n; document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } };
+const setWelcomeCount = n => { if (n !== _shown) { _shown = n; document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } };
 
 export const WELCOME_IDS = ['guide', 'agent', 'welcome', 'team', 'asks']; // the guide is the first thing a new person sees (#18825, the Operator: "This can be the first item we show users")
 const GUIDE_URL = '/static/guide/getting-started.md';
