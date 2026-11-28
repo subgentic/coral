@@ -1551,6 +1551,10 @@ export function refreshTeamNeedsCount(team, force = false) {
 const needsProfiles = new Map();
 function persistNeedsFilters() { if (!activeNeedsTeam) NF.saveFilters(needsFilters); }
 export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
+    const scrollPlaces = [];
+    for (let node = host; node; node = node.parentElement) if (node.scrollTop) scrollPlaces.push([node, node.scrollTop]);
+    const page = document.scrollingElement;
+    if (page?.scrollTop && !scrollPlaces.some(([node]) => node === page)) scrollPlaces.push([page, page.scrollTop]);
     teamNeedsMount?.dispose();
     const prior = { filters: needsFilters, bar: needsBar, order: needsOrder, query: queries.needs, state: needsState, table: needsTable };
     const profile = needsProfiles.get(team) || { filters: NF.clean({ ...NF.EMPTY }), bar: null, order: null, query: '', state: DT.tableState(), table: null };
@@ -1608,6 +1612,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     document.addEventListener('coral:team-needs-count', redraw);
     redraw();
     host.replaceChildren(toolbarHost, body);
+    for (const [node, top] of scrollPlaces) node.scrollTop = top;
     Promise.allSettled([refreshReviews(true), refreshOperatorAsks(true), refreshTeamNeedsCount(team)]).then(redraw);
     return dispose;
 }
