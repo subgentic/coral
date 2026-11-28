@@ -23,15 +23,15 @@ const { removeBoards } = require('./helpers/board_cleanup');
             return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('${T} .inbox-review-name').length >= 3`, 'the three review rows', 15000);
+        await waitFor(`document.querySelectorAll('${T} .nl-row.nl-file .nl-file-open').length >= 3`, 'the three review rows', 15000); // the Needs you ledger (v19): a file row's name is its .nl-file-open button
         await ev(framesJs(3));
-        const names = await ev(`[...document.querySelectorAll('${T} button.inbox-review-name')].map(b => ({ text: b.firstChild ? b.firstChild.textContent.trim() : b.textContent.trim(), label: b.getAttribute('aria-label') }))`);
+        const names = await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].map(r => { const b = r.querySelector('.nl-file-open'); return { text: b.firstChild ? b.firstChild.textContent.trim() : b.textContent.trim(), label: r.getAttribute('aria-label') }; })`);
         const texts = names.map(n => n.text);
         assert.ok(texts.includes('Ship the installer'), 'the plan of a goal is headed with the goal\'s title: ' + JSON.stringify(names));
         assert.ok(texts.includes('Plan'), 'a plan that serves no goal is headed Plan: ' + JSON.stringify(names));
         assert.ok(texts.includes('notes.md'), 'any other file keeps its own name: ' + JSON.stringify(names));
         assert.ok(!texts.some(t => /^plan-goal-\d+\.md$/.test(t)), 'no plan card carries the file name: ' + JSON.stringify(names));
-        assert.ok(names.some(n => /^Open Ship the installer/.test(n.label || '')), 'and its button says the same: ' + JSON.stringify(names));
+        assert.ok(names.some(n => n.label === 'Ship the installer'), 'and the row is named the same for a screen reader: ' + JSON.stringify(names));
         console.log('PASS a goal\'s plan card says the goal, not plan-goal-1.md');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
