@@ -39,7 +39,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                         const a = by('checkout-mockup.html'), b = by('guide-role-design.html'), c = by('orphan-notes.html');
             check(a.sub === 'Lead Developer', at + 'a file with a task says who sent it, at the head of the top line: ' + JSON.stringify(a.sub));
             check(b.sub === 'Frontend<U+202E> Dev<U+200B>', at + 'a file with no task says who sent it too, what hides or reorders the name written out, not drawn: ' + JSON.stringify(b.sub));
-            check(c.sub === 'sender unknown', at + 'a file with no uploader on record says so: ' + JSON.stringify(c.sub));
+            check(c.sub === 'Unknown agent', at + 'a file with no uploader on record says so: ' + JSON.stringify(c.sub));
             check(a.visible && b.visible && c.visible, at + 'the line is on screen on every row, once');
             check(!(await ev(`document.documentElement.scrollWidth > innerWidth + 1`)), at + 'no sideways scroll');
             await shot(`inbox-review-from-${w}`);

@@ -47,14 +47,13 @@ const { framesJs } = require('./helpers/wait');
                     assert.equal(r.b1.chip, null, `${at(zoom)}: no state pill on the row, the mark says it: ${JSON.stringify(r.b1)}`);
                     assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: the mark is the needs-you mark: ${r.b1.dotClass}`);
                 } else {
-                    assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: a phone's row wears the Needs you mark (the mock v2 row draws no status line; the words are in the row's label): ${JSON.stringify(r.b1)}`);
+                    assert.equal(r.b1.chip, null, `${at(zoom)}: a phone's row has no state pill or status line either (the mock): the mark and the label say it: ${JSON.stringify(r.b1)}`); assert.match(r.b1.dotClass, /\bmk-need\b/, `${at(zoom)}: the mark is the needs-you mark: ${r.b1.dotClass}`);
                     if (!zoom) assert.ok(r.b1.h <= 100, `${at(zoom)}: the row stays one card (${r.b1.h} px)`);
                 }
                 assert.equal(r.b3.state, 'needs_input', `${at(zoom)}: a question the agent asks wins over the block: ${JSON.stringify(r.b3)}`);
                 if (r.b4) assert.equal(r.b4.state, 'sleeping', `${at(zoom)}: a sleeping agent's row (up to three are rows, more fold into a summary) never says blocked: ${JSON.stringify(r.b4)}`);
                 assert.equal(await ev(`T.render.sessionStateInfo(${JSON.stringify(ROWS[3])}).key`), 'sleeping', `${at(zoom)}: the one resolver says a sleeping agent is asleep, whatever its blocked key says`);
                 assert.equal(r.b5.state, 'blocked', `${at(zoom)}: a kind this page does not know is still a block: ${JSON.stringify(r.b5)}`);
-                if (!mobile) assert.match(r.b5.aria, /, Blocked$/, `${at(zoom)}: and says plain Blocked in its name: ${r.b5.aria}`);
                 assert.match(r.b5.aria, /Blocked/, `${at(zoom)}: and says plain Blocked in its label: ${r.b5.aria}`);
                 assert.equal(r.b6.imgs, 0, `${at(zoom)}: a model name is text, never markup: ${JSON.stringify(r.b6)}`);
                 assert.equal(await ev(`!!window.__pwned`), false, `${at(zoom)}: nothing in a model name ran`);
