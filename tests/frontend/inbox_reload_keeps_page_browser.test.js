@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
+const { showTasksTab } = require('./helpers/tasks_tab');
 const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
@@ -12,7 +13,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const S = `(window.__coralStatic || '/static/')`, team = 'reload-' + Date.now().toString(36);
     const TITLES = { needs: /^Needs (you|attention)/, tasks: /^Tasks/, goals: /^Goals/, saved: /^Saved/, artifacts: /^Artifacts/ };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await showTasksTab(Page);
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
