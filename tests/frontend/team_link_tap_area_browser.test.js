@@ -1,6 +1,7 @@
 // #21652: the team label link's 44 px tap area (a transparent ::after on a 15 px line, #21642) must not take taps meant for the controls beside it. At a phone and a tablet width (the phone's rows draw no team link beside a single team's controls, so there the check only proves nothing is stolen) with touch emulation, over the
 // Needs you rows: every other control's centre and four points inside its edges hit that control, never the team link; the link is there (so the check is not vacuous), its own centre hits it, and 11 px above and below its centre still hit it (the tap area exists). The area is clipped by its table cell, so it cannot reach another row.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { INBOX_WORLD } = require('./helpers/inbox_world');
 const { coralReady } = require('./helpers/wait');
@@ -35,6 +36,7 @@ const TAP = `(() => {
             await ev(`T.state.settings = { ...T.state.settings, inbox_welcome: 'off', inbox_welcome_done: '' }; window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 3`, `${w}: the rows`, 15000);
             await waitFor(`(${w} < 768 || document.querySelectorAll('#group-table-view .nl-meta a[data-route]').length >= 1) && document.querySelectorAll('#group-table-view button').length >= 3`, `${w}: the rows' links and buttons are drawn`, 15000);
+            if(process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/file-team-targets-'+w+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64')); }
             const t = await ev(TAP); if (!t.links) { if (w >= 768) problems.push(w + ': no team link in the rows (the check would be empty)'); } else if (t.linkOwn !== t.links) problems.push(w + ': a team link is covered at its own centre (' + t.linkOwn + ' of ' + t.links + ' hit it)'); if (t.links && t.reach !== t.links) problems.push(w + ': the link has no tap area beyond its 15 px line (' + t.reach + ' of ' + t.links + ' reached 11 px above and below its centre)'); if (t.stolen.length) problems.push(w + ': the team link takes taps meant for other controls (' + t.stolen.length + '): ' + t.stolen.join(' | '));
         }
     } finally { await ev(`fetch('/api/board/${team}', { method: 'DELETE' })`).catch(() => {}); await client.close(); await guard.restore(); }
