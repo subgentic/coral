@@ -17,6 +17,25 @@ const icon = (name, label) => { const i = el('span', 'material-icons nl-icon', n
 const timeOf = r => Date.parse(r.waiting_since || r.operatorAsk?.at || r.review?.created_at || '') || 0;
 const question = r => !!r.operatorAsk || r.waiting_kind === 'ask' || r.waiting_kind === 'question' || /^Wants to know:/i.test(r.waiting_summary || '');
 const permission = r => r.waiting_kind === 'permission' && !question(r);
+// Keep the gesture outside individual ledger nodes: a refresh can replace them between press and lift.
+let goalPress = null, lastGoalTap = -Infinity, rejectedGoalTap = -Infinity;
+const goalControl = node => node?.closest?.('.nl-group-toggle[data-ledger-group]');
+document.addEventListener('pointerdown', e => {
+    const b = goalControl(e.target);
+    goalPress = b && e.button === 0 && e.isPrimary !== false ? { key: b.dataset.ledgerGroup, x: e.clientX, y: e.clientY } : null;
+}, true);
+document.addEventListener('pointercancel', () => { if (goalPress) rejectedGoalTap = performance.now(); goalPress = null; }, true);
+document.addEventListener('pointerup', e => {
+    const pressed = goalPress; goalPress = null;
+    if (!pressed) return;
+    const b = goalControl(document.elementFromPoint(e.clientX, e.clientY));
+    if (e.button !== 0 || e.isPrimary === false || !b || b.dataset.ledgerGroup !== pressed.key || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 12) { rejectedGoalTap = e.timeStamp; return; }
+    lastGoalTap = e.timeStamp;
+    b.click();
+}, true);
+document.addEventListener('click', e => {
+    if (goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 export function needsGroupButton(value, change) {
     const box = sharedMenu('needs-group-by', ['goal', 'none'].map(mode => ({ label: mode === 'goal' ? 'Goal' : 'None', pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: 'task-more nl-visible-group' });
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', value === 'none' ? 'None' : 'Goal'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
@@ -222,6 +241,7 @@ export function needsLedger(cfg) {
                 const openNow = cfg.searching || (folds.has(g.key) ? folds.get(g.key) : questions.length > 0 || groups.length === 1), head = el('div', 'nl-group-head'), groupBody = el('div', 'nl-group-body');
                 head.classList.toggle('nl-goal', !!g.a.goalId); if (g.a.goalId) head.append(checkbox(g.rows, `Select ${safe(g.a.goalTitle || 'Goal')}`)); else { const select = checkbox(g.rows, 'Select items not tied to a goal'); select.classList.add('nl-direct-check'); head.append(select); } head.append(icon(g.a.goalId ? 'flag' : 'radio_button_unchecked', g.a.goalId ? 'Goal' : 'Not tied to a goal')); if (!g.a.goalId) { head.lastChild.classList.add('nl-direct-icon'); head.lastChild.replaceChildren(); }
                 const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); });
+                toggle.dataset.ledgerGroup = g.key;
                 toggle.setAttribute('aria-expanded', String(openNow)); const title = el('span', 'nl-title'); if (g.a.goalId) title.append(el('span', 'nl-goal-id', `#${g.a.goalId}`), document.createTextNode(' '+safe(g.a.goalTitle || 'Goal'))); else title.textContent = 'Not tied to a goal'; toggle.append(title); main.append(toggle);
                 const counts = [questions.length ? `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` : '', files.length ? `${files.length} to review` : '', other.length ? `${other.length} other items` : ''].filter(Boolean).join(' · '), detail = el('div', 'nl-meta'); detail.append(el('strong', '', counts));
                 const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); if (g.a.goalId) { detail.append(document.createTextNode(' · ')); detail.append(teamLink(g.rows[0])); } main.append(detail); head.append(main);
