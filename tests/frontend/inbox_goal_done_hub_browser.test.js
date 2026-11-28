@@ -8,7 +8,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const S = `(window.__coralStatic || '/static/')`, T = '#group-table-view';
-    const row = source => `document.querySelector('${T} tr[data-key^="${source}:goal_done:"]')`;
+    const row = source => `document.querySelector('${T} .nl-row[data-needs-key^="${source}:goal_done:"]')`;
     try {
         await setupHubWorld({ client, Page, Emulation, width: 1280, height: 1000, mobile: false, inbox: 'native', needs: true, hubPages: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => {
@@ -52,23 +52,18 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({width,height:1000,deviceScaleFactor:1,mobile:width<760});
             await Emulation.setTouchEmulationEnabled({enabled:width<760});
             await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await coralReady(ev,'startup','settings');
-            await ev(`window.__auditSettings=true; window.switchNavTab('hub-inbox'); import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+            await ev(`window.__auditSettings=true; localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
             await waitFor(`!!(${row('m1')}) && !!(${row('m2')})`, width+': equal goal ids from both computers appear',8000);
-            const keys = await ev(`[...document.querySelectorAll('${T} tr[data-key*="goal_done:"]')].map(r=>r.dataset.key)`);
+            const keys = await ev(`[...document.querySelectorAll('${T} .nl-row[data-needs-key*="goal_done:"]')].map(r=>r.dataset.needsKey)`);
             assert.equal(new Set(keys).size,2,'source-qualified goal row identities');
             assert.deepEqual(await ev('window.__bareSettingsReads'), [], 'Hub goal refresh must use per-computer done_state and never read Hub settings');
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/hub-goals-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); }
             const action = async aria => {
                 const label = aria === 'Close goal' ? 'Mark done' : aria; // Row actions say Close goal; the bulk menu retains Mark done.
                 if (width >= 760) { await ev(`(${row('m2')}).querySelector('button[aria-label^="${aria}"]').click();true`); return; }
-                const point = await ev(`(()=>{const r=(${row('m2')});r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return{x:b.left+b.width*.35,y:b.top+b.height*.5};})()`);
-                await client.Input.dispatchTouchEvent({type:'touchStart',touchPoints:[{...point,id:1}]});
-                await new Promise(resolve=>setTimeout(resolve,700)); // sleep-ok: a long press is a held finger
-                await client.Input.dispatchTouchEvent({type:'touchEnd',touchPoints:[]});
-                await waitFor(`/1 selected/.test(document.querySelector('.dt-bar')?.textContent||'')`, 'phone goal selection');
-                if (label !== 'Dismiss') await ev(`document.querySelector('.dt-bar [aria-label="More actions"]').click();true`);
-                await waitFor(`!![...document.querySelectorAll('.dt-bar button,.menu-item,[role=menuitem]')].find(b=>(b.getAttribute('aria-label')||b.textContent).trim()==='${label}')`, 'phone goal action');
-                await ev(`[...document.querySelectorAll('.dt-bar button,.menu-item,[role=menuitem]')].find(b=>(b.getAttribute('aria-label')||b.textContent).trim()==='${label}').click();true`);
+                await ev(`if(!document.querySelector('.needs-ledger').classList.contains('nl-selection-active'))document.querySelector('.nl-phone-select').click(); (${row('m2')}).querySelector('.nl-check').click(); true`);
+                await waitFor(`/1 selected/.test(document.querySelector('.nl-summary')?.textContent||'')`, 'phone goal selection');
+                await ev(`[...document.querySelectorAll('.nl-summary button')].find(b=>b.textContent==='${label}').click();true`);
             };
             const undo = async () => { await waitFor(`!![...document.querySelectorAll('.toast button')].find(b=>b.textContent.trim()==='Undo')`,'Undo available'); await ev(`[...document.querySelectorAll('.toast button')].find(b=>b.textContent.trim()==='Undo').click();true`); await waitFor(`!!(${row('m2')})`,'source goal restored'); };
             await action('Not yet'); await waitFor(`!(${row('m2')}) && !!(${row('m1')})`,'Not yet hides only Desktop goal'); await undo();
@@ -83,7 +78,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.__goalOwner=true;true`);
             const reloadNeeds = async () => {
                 await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await coralReady(ev,'startup','settings');
-                await ev(`window.__auditSettings=true; window.switchNavTab('hub-inbox'); import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+                await ev(`window.__auditSettings=true; localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
                 await waitFor(`!!(${row('m1')})`,'other computer remains after reload');
                 assert.deepEqual(await ev('window.__bareSettingsReads'), [], 'reload must not refresh computer state from Hub settings');
             };
@@ -96,8 +91,8 @@ const { coralReady } = require('./helpers/wait');
             }
             await ev(`(${row('m2')}).click();true`);
             await waitFor(`window.__goalWrites.some(w=>w.source==='m2'&&w.body.state==='read')`,'opening marks source read');
-            await reloadNeeds(); await waitFor(`(${row('m2')})?.classList.contains('dt-read')`,'source read survives reload');
-            assert.equal(await ev(`(${row('m1')}).classList.contains('dt-read')`),false,'other computer stays unread');
+            await reloadNeeds(); await waitFor(`(${row('m2')})?.querySelector('.nl-new') === null`,'source read survives reload');
+            assert.equal(await ev(`(${row('m1')}).querySelector('.nl-new') === null`),false,'other computer stays unread');
             await action('Close goal'); await waitFor(`!!document.querySelector('dialog.goals-close-dialog[open]')`,'remote close dialog');
             await ev(`document.querySelector('dialog.goals-close-dialog form').requestSubmit();true`);
             await waitFor(`window.__goalWrites.some(w=>w.source==='m2'&&w.path.endsWith('/close'))`,'Close goal uses Desktop');
@@ -106,5 +101,5 @@ const { coralReady } = require('./helpers/wait');
             await ev(`sessionStorage.removeItem('hub-done-goals');true`);
         }
         console.log('PASS Hub done-goal rows and source-scoped actions on desktop/phone, with non-owner refusal');
-    } catch (error) { console.error('Hub goal diagnostics:', await ev(`JSON.stringify({goals:window.__remoteDone,requests:window.__remoteRequests,rows:[...document.querySelectorAll('#group-table-view tr')].map(r=>({key:r.dataset.key,text:r.textContent})),body:document.body.innerText.slice(-3000)})`)); throw error; } finally { await client.close(); }
+    } catch (error) { console.error('Hub goal diagnostics:', await ev(`JSON.stringify({goals:window.__remoteDone,requests:window.__remoteRequests,rows:[...document.querySelectorAll('#group-table-view tr')].map(r=>({key:r.dataset.needsKey,text:r.textContent})),body:document.body.innerText.slice(-3000)})`)); throw error; } finally { await client.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
