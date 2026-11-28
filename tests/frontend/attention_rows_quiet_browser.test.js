@@ -58,31 +58,26 @@ const { setTheme, installAudit, auditRegion } = require('./helpers/contrast');
                 const st = await ev(`Object.fromEntries(['r2', 'r3', 'r4', 'r5'].map(id => { const e = document.querySelector('${root} [data-session-id="' + id + '"]'), p = e.querySelector('.session-state-pill'); return [id, { label: e.getAttribute('aria-label'), pill: p ? getComputedStyle(p).display : 'none' }]; }))`);
                 assert.ok(['Needs input', 'Needs input', 'Check terminal', 'Stuck'].every((w, i) => st['r' + (i + 2)].label.includes(w)), `${v.name}: each row says which state it is: ` + JSON.stringify(st));
                 assert.ok(['r2', 'r3', 'r4', 'r5'].every(id => st[id].pill === 'none'), `${v.name}: and no pill is drawn on a phone: ` + JSON.stringify(st));
-            } else { // the row's one chip is the same on a phone and a desktop (#9686: no phone banner, no second status chip): neutral surface, hairline, no ring, the words say the state
+            } else { // the approved sidebar mock v2 (task #22105): no state pill on a row; the amber mark says Needs you, the name and tip say which state
                 for (const id of ['r2', 'r3', 'r4', 'r5']) {
-                    const p = s.pills[id];
-                    assert.ok(p && p.shown, `${v.name}: ${id} has its state pill`);
-                    assert.equal(p.bg, s.tertiary, `${v.name}: the ${id} pill has the neutral surface (${p.bg})`);
-                    assert.equal(p.weight, '500', `${v.name}: and the neutral weight`);
-                    assert.ok(p.shadow.includes(s.borderVar), `${v.name}: and only the neutral hairline, no amber or red ring (${p.shadow})`);
-                    assert.equal(p.ring, 'none', `${v.name}: no expanding ring around the pill (${p.ring})`);
+                    assert.equal(s.pills[id], null, `${v.name}: ${id} has no state pill (the mark says it)`);
+                    assert.equal(await ev(`/\\bmk-need\\b/.test(document.querySelector('${root} [data-session-id="${id}"] .session-dot').className)`), true, `${v.name}: ${id} wears the amber Needs you mark`);
                 }
-                assert.deepEqual(['r2', 'r3', 'r4', 'r5'].map(id => s.pills[id].text), ['Needs input', 'Needs input', 'Check terminal', 'Stuck'], 'the words say which state it is (one chip, one word: the reason is in its hover, #9784)');
             }
             // The row's dot flashes by itself, with no ring around it (#5140): it animates with no preference, and stops with reduced motion.
-            assert.equal(s.dots.r2.name, 'pulse-waiting', `${v.name}: the waiting dot flashes (${s.dots.r2.name})`);
-            assert.equal(s.dots.r5.name, 'pulse-stuck', `${v.name}: the stuck dot flashes (${s.dots.r5.name})`);
+            assert.equal(s.dots.r2.name, 'none', `${v.name}: the waiting mark is still, the mock sets animation: none (${s.dots.r2.name})`);
+            assert.equal(s.dots.r5.name, 'none', `${v.name}: the stuck mark too (${s.dots.r5.name})`);
             assert.equal(s.dots.r2.ring, 'none', `${v.name}: and has no expanding ring (${s.dots.r2.ring})`);
-            assert.equal(s.dots.r5.ring, 'none', `${v.name}: the stuck dot neither (${s.dots.r5.ring})`);
+            assert.equal(s.dots.r5.ring, 'none', `${v.name}: the stuck mark neither (${s.dots.r5.ring})`);
             await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
             const still = await ev(`(() => { const e = document.querySelector('${root} [data-session-id="r2"] .session-dot'); return e.getAnimations().every(a => a.effect.getTiming().iterations !== Infinity); })()`);
             assert.equal(still, true, `${v.name}: the dot stops with reduced motion`);
             // Every pill's text is readable: 4.5:1 in this theme.
-            if (!v.mobile) { // the phone has no pill to audit (its status line is the row's own text, audited with the phone rows)
-                const sel = ['.session-state-pill'];
+            if (!v.mobile) { // the rows' names are the text to audit now (no pills)
+                const sel = ['.session-group-item.needs-attention .session-label'];
                 const audit = await auditRegion(ev, sel.map(x => root + ' ' + x));
-                assert.deepEqual(audit.fails, [], `${v.name}: contrast of the state pills: ` + JSON.stringify(audit.fails));
-                assert.ok(audit.checked >= 3, `${v.name}: the audit looked at the pills (${audit.checked})`);
+                assert.deepEqual(audit.fails, [], `${v.name}: contrast of the attention rows' names: ` + JSON.stringify(audit.fails));
+                assert.ok(audit.checked >= 3, `${v.name}: the audit looked at the names (${audit.checked})`);
             }
         }
         console.log('attention_rows_quiet: ok');
