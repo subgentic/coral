@@ -1125,14 +1125,21 @@ function inboxSavedToolbar() {
     if (!node.querySelector('.agent-copy')) (node.querySelector(':scope > .list-bar-search-row') || node).append(agentCopyButton('saved_messages', 'The Operator\u2019s Saved list (Inbox, Saved): messages kept for later.')); // on the header row, like Needs you (#18802)
     return { node, signature: JSON.stringify([filters, v.tab, v.totals, options, countSavedReviews()]) };
 }
-const savedCounts = () => saved.savedView().totals;
+/** The sidebar's Saved number is the Open tab's (designer, task #22181): the open messages and the saved files still to decide, never a Done one. The files are counted from the rows
+ *  once every page has come in, as the Open tab lists them (a decision made since the page was read moves the row to Done at once; the page's tag count would still hold it, the beta walk's
+ *  "2 with Open empty"); the server's tag count stands in only while a page has not come in, with a "+". The messages are the server's open count, which no filter of the page changes. */
+const savedOpenWords = () => {
+    const pages = savedReviewPages(), loaded = pages.length > 0 && pages.every(p => p.ownerOnly || (p.loaded && !p.error && !p.truncated && !p.has_more));
+    const files = loaded ? savedFiles().filter(a => a.tags?.includes('for review')).length : countSavedReviews().value;
+    return `${saved.savedView().totals.open + files}${loaded && savedKnown() ? '' : '+'}`;
+};
 const savedKnown = () => { const v = saved.savedView(); return !isCloud() || (!v.notice && !v.capped && !v.down.length && !v.loading && !v.error); };
 
 // ── The sidebar list ─────────────────────────────────────────────────────
 /** The number beside a folder. Needs you counts what the Inbox badge counts (an alarm: an agent, a review, a run, a proposal, a question); the welcome items are listed but are not alarms, so they are not in either (#11622). */
 /** The goals agents proposed that wait for the Operator (a row in Needs you): the Goals folder counts them, it said 0 while one waited (#11894). */
 const goalProposals = () => pendingProposals().filter(p => p.kind === 'goal');
-const countOf = key => key === 'needs' ? needsCount(unreadReviewCount()) : key === 'tasks' ? ((personalInboxNotice('tasks') || taskReadState().failed || taskReadState().capped) ? `${taskRows().length}+` : taskRows().length) : key === 'goals' ? goals.filter(g => !['done', 'dropped'].includes(String(g.state || '').toLowerCase())).length + goalProposals().length : key === 'artifacts' ? IA.artifactCount() ?? undefined : key === 'saved' ? `${savedCounts().open + countSavedReviews().value}${countSavedReviews().complete && savedKnown() ? '' : '+'}` : undefined;
+const countOf = key => key === 'needs' ? needsCount(unreadReviewCount()) : key === 'tasks' ? ((personalInboxNotice('tasks') || taskReadState().failed || taskReadState().capped) ? `${taskRows().length}+` : taskRows().length) : key === 'goals' ? goals.filter(g => !['done', 'dropped'].includes(String(g.state || '').toLowerCase())).length + goalProposals().length : key === 'artifacts' ? IA.artifactCount() ?? undefined : key === 'saved' ? savedOpenWords() : undefined;
 /** The folders of the Inbox (#7785, the mailbox mock): one view list, a name and a count each. Needs you, Tasks and Saved open their table in the centre; */
 const FOLDER_ICONS = { needs: 'notifications', tasks: 'checklist', goals: 'flag', saved: 'saved-bookmark', artifacts: 'inventory_2', activity: 'checklist',
     chats: 'chat_bubble_outline', [BOARDS_FOLDER]: 'forum', 'chats-notes': 'edit_note', 'chats-starred': 'star', 'chats-active': 'bolt', 'chats-archived': 'folder' }; // UI/UX's existing subset choices (#8866); tagged folders keep their colour dot
@@ -1370,9 +1377,10 @@ function savedListSpec(where = '') {
     const entries = [...tabFiles.map(a => ({ kind: 'file', a, at: Date.parse(a.saved_at || a.updated_at || a.created_at || '') || 0, server: serverOf(a), team: reviewSourceLabel(a.team), when: saved.ago(a.saved_at || a.updated_at || a.created_at || '') })), ...v.shown.map(it => ({ kind: 'message', it, f: saved.savedItemFacts(it), at: Date.parse(it.saved_at || '') || 0, server: serverOf(it), team: String(it.team || ''), when: saved.savedItemFacts(it).saved }))].sort((x, y) => (saved.savedFiltersNow().sort === 'oldest' ? -1 : 1) * (y.at - x.at)); // one list, newest saved first, or oldest when the toolbar says so (#20508): a file's saved_at (#20519) orders it, and an older server's list has none, so its newest version's time stands in
     const loadingMore = savedReviewPages().some(p => p.has_more || p.error || (p.loading && !p.loaded) || p.truncated);
     const order = saved.savedFiltersNow().sort === 'oldest' ? 'oldest saved first' : 'newest saved first';
-    return { ...spec, count: `${entries.length} saved`, empty: entries.length || loadingMore ? null : spec.empty, signature: JSON.stringify([spec.signature, v.tab, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
+    return { ...spec, count: `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`, empty: entries.length || loadingMore ? null : spec.empty, signature: JSON.stringify([spec.signature, v.tab, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
         const wrap = DT.el('div', 'saved-files-wrap saved-ledger-wrap'), host = DT.el('div', 'saved-ledger-host');
-        if (entries.length) { const line = DT.el('p', 'saved-ledger-count'); line.append(DT.el('b', '', `${entries.length} saved`), ` \u00b7 ${[tabFiles.length ? `${tabFiles.length} file${tabFiles.length === 1 ? '' : 's'}` : '', rows.length ? `${rows.length} message${rows.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
+        if (entries.length) { const line = DT.el('p', 'saved-ledger-count'); line.append(DT.el('b', '', `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`), // Done's line says done, so the two tabs do not read alike (task #22181)
+            ` \u00b7 ${[tabFiles.length ? `${tabFiles.length} file${tabFiles.length === 1 ? '' : 's'}` : '', rows.length ? `${rows.length} message${rows.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
         wrap.append(host); appendReviewPaging(wrap, true);
         if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout(), moreMenu: (items, label, look) => moreMenu(items, label, { menu: true, look }) })).catch(e => console.error('saved list', e));
         return wrap; } };
