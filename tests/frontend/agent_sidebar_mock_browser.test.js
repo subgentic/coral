@@ -52,7 +52,19 @@ const { setTheme } = require('./helpers/contrast');
    if (!mobile) { // the search hint is never cut mid-word: "Search" where "Search agents" would not fit (task #22155, 1024: "Search ager"); the box keeps its full name for a screen reader
     await waitFor(`document.getElementById('agent-search-input').placeholder === '${width === 1024 ? 'Search' : 'Search agents'}'`, `${width}: the search hint`);
     assert.equal(await ev(`document.getElementById('agent-search-input').getAttribute('aria-label')`), 'Search agents', `${width}: the search box keeps its name`);
+   } else { // the phone's box: "Search agents and messages" was cut at 390 (task #22179)
+    await waitFor(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length)?.placeholder === 'Search'`, '390: the search hint');
+    assert.equal(await ev(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length).getAttribute('aria-label')`), 'Search agents and messages', '390: the search box keeps its name');
+    // the #N is a 44 px tall target on touch, drawn as before (task #22179)
+    const hit = await ev(`(() => { const a = ${R('Writer')}.querySelector('.task-id-link'), b = a.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, on = dy => document.elementFromPoint(x, y + dy)?.closest('.task-id-link') === a; let tall = 0; for (let dy = -40; dy <= 40; dy++) tall += on(dy) ? 1 : 0; return { h: Math.round(b.height), tall }; })()`);
+    assert.ok(hit.h <= 20 && hit.tall >= 44, '390: the #N takes a tap over at least 44 px of height; the number looks the same ' + JSON.stringify(hit));
    }
+   // the names (the Operator 17:13Z, task #22179): quiet at rest (medium, not the primary ink); only an agent that needs you (QA) and the selected row are bold in the primary ink
+   const ink = () => ev(`(() => { const e = document.createElement('span'); e.style.color = 'var(--text-primary)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`);
+   const nameOf = n => ev(`(() => { const c = getComputedStyle(${R(n)}.querySelector('.session-label')); return [c.fontWeight, c.color]; })()`);
+   const [restW, restC] = await nameOf('Writer'), [needW, needC] = await nameOf('QA'), inkNow = await ink();
+   assert.ok(restW === '500' && restC !== inkNow, `${width}: a name at rest is medium and not the primary ink: ${restW} ${restC} (primary ${inkNow})`);
+   assert.deepEqual([needW, needC], ['600', inkNow], `${width}: an agent that needs you has a bold name in the primary ink`);
    assert.equal(await ev(`[...document.querySelectorAll('[data-group-by-label]')].filter(b => b.getClientRects().length).map(b => b.closest('button').textContent.replace('expand_more', '').replace(/\\s+/g, ' ').trim()).join()`), 'Group by: 2', `${width}: Group by beside the search box says how many boxes are ticked (two or more: the Orchestrator's call 1, revised)`);
    if (!(await ev(`[...document.querySelectorAll('.sidebar-groupby-btn > span:first-child')].filter(b => b.getClientRects().length).every(b => b.scrollWidth <= b.clientWidth + 1)`)))
     assert.fail(`${width}: the whole label shows, not cut ` + await ev(`(() => { const b = [...document.querySelectorAll('[data-group-by-label]')].find(b => b.getClientRects().length), btn = b.closest('button'), h = btn.parentElement, w = e => Math.round(e.getBoundingClientRect().width), cs = getComputedStyle(btn), sx = h.querySelector('.sidebar-search, input'), ss = sx ? getComputedStyle(sx) : {}; return JSON.stringify({ header: w(h), pad: getComputedStyle(h).paddingLeft, search: sx && w(sx), searchMin: ss.minWidth, searchFont: ss.fontSize, btn: w(btn), btnPad: cs.paddingLeft + ' ' + cs.paddingRight, btnMax: cs.maxWidth, label: [b.scrollWidth, b.clientWidth], kids: [...h.children].filter(k => k.getClientRects().length).map(k => k.className.split(' ').pop() + ':' + w(k)) }); })()`));
@@ -80,6 +92,7 @@ const { setTheme } = require('./helpers/contrast');
     const box = await mouseTo(R('Designer'));
     for (const type of ['mousePressed', 'mouseReleased']) await client.Input.dispatchMouseEvent({ type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
     await waitFor(`!!${R('Designer')}?.classList.contains('active')`, '1280: a click selects the agent (the light tint)', 5000);
+    assert.deepEqual(await nameOf('Designer'), ['600', await ink()], '1280: the selected name is bold in the primary ink (task #22179)');
     assert.deepEqual(await ev(`['Designer', 'Writer'].map(n => [...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === n)).map(r => [getComputedStyle(r.querySelector('.session-task-line')).fontWeight, getComputedStyle(r.querySelector('.session-time')).fontWeight])`).then(([a, b]) => JSON.stringify(a) === JSON.stringify(b)), true, '1280: the selected row changes its tint only; its task line and time keep the regular weight');
    }
    await ev(`document.querySelector('${root} .archived-summary-row .row-btn').click(); true`);
