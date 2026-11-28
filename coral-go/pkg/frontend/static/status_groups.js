@@ -10,6 +10,7 @@ import { sessionTeamKey } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { sessionStateInfo } from './session_state.js';
 import { DISPLAY_PANEL_OPEN } from './display_panel.js';
+import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
@@ -123,14 +124,14 @@ const SPLIT = [['on', 'On a task'], ['no', 'No task']];
 
 /** A row's task line and its "queued" tag (#22105, the approved sidebar mock v2): under the name, the task's #N (the one link: it opens the task) and its title, cut at the row's edge;
  *  a task not started yet is a quiet "queued" tag at the right, before the time. */
-const ROW_END = /(\s*<\/div>\s*<div class="session-tooltip">)/; // the end of a row's info column: a second line goes before it
+const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a row's info column: a second line goes before it (a function replacer: a $& in a title or a question is text)
 /** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
-const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>$1`) : html);
+const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
 function withTaskLine(html, s) {
     if (!hasTask(s)) return html;
     const t = s.board_task, id = Number(t.id), queued = t.status === 'pending';
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
-        .replace(ROW_END, `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>$1`); // inside the row's info column, after its last line
+        .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
 }
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
@@ -151,22 +152,33 @@ function taskSplit(list, scope, rows) {
 /** What the list draws when Team is not ticked: { h, a } (a: the archived ones left for the Archived section), or null when it is (render.js draws the teams, and teamList below splits each by task).
  *  wrap(agents, draw) puts a header per computer around draw's view when Computer is ticked (render.js). The view is the Status groups, or On a task / No task with the Task box. */
 // A search box's hint is "Search" when its full hint would be cut (a 288 px sidebar at 1024 showed "Search ager", task #22155; the phone's box at 390 "Search agents and message", task #22179); its aria-label keeps the full name.
-const fitSeen = [];
+const fitSeen = new WeakSet();
 function mountSearchFit() {
     for (const i of document.querySelectorAll('#agent-search-input, .mobile-search-input')) {
-        if (fitSeen.includes(i) || typeof ResizeObserver !== 'function') continue;
-        fitSeen.push(i);
+        if (fitSeen.has(i) || typeof ResizeObserver !== 'function') continue;
+        fitSeen.add(i);
         const ctx = document.createElement('canvas').getContext('2d'), full = i.placeholder;
         new ResizeObserver(() => { const cs = getComputedStyle(i, '::placeholder'), box = getComputedStyle(i); ctx.font = cs.font || box.font; const room = i.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight), p = !room || room >= ctx.measureText(full).width ? full : 'Search'; if (i.placeholder !== p) i.placeholder = p; }).observe(i);
     }
 }
 let arch = []; // the archived agents of the last draw (a team's "done today" row reads them)
+/** The agent list's Group and filter is an icon (the Operator 18:31Z, task #22208): its name says the grouping and the State, Team and Computer filters.
+ * lay() calls it on every draw; a filter can hide every agent, and then render.js returns before lay(), so it also runs as this module loads
+ * and after any change or click (a filter, a box, a chip's remove, Clear). It lives here, in a lazy module, so start JS stays net zero. */
+export function nameButton() {
+    const g = groupBy(), on = BOXES.filter(([k]) => g[k]).map(([, l]) => l).join(', '), f = getListFilters(), n = [f.state, f.board, f.machine].filter(Boolean).length,
+        name = 'Group and filter' + (on || n ? ': ' : '') + [on && 'grouped by ' + on, n && `${n} filter${n === 1 ? '' : 's'} on`].filter(Boolean).join(', ');
+    for (const b of document.querySelectorAll('.sidebar-groupby-btn')) if (b.getAttribute('aria-label') !== name) b.setAttribute('aria-label', name);
+}
+for (const t of ['change', 'click']) document.addEventListener(t, () => setTimeout(nameButton)); // after the bar's own handlers have set the filters
+nameButton();
+
 export function lay(regular, limits, archived, renderRow, wrap) {
     arch = archived;
     mountGroupBy();
     mountSearchFit();
+    nameButton();
     const g = groupBy();
-    const on = BOXES.filter(([k]) => g[k]).map(([, l]) => l), words = on.length > 1 ? String(on.length) : on[0] || ''; for (const b of document.querySelectorAll('[data-group-by-label]')) { if (b.textContent !== words) b.textContent = words; const v = b.closest('[data-group-by-value]'); if (v && v.hidden !== !words) v.hidden = !words; } // the button says the grouping (#22105): none ticked just "Group by", one box its name, two or more how many (the Orchestrator's call 1, revised twice: the search box keeps its room)
     if (g.server || g.team || g.task) groupByStyles(); // a grouped view is drawing: its sheet (none ticked: only the bundle's)
     if (g.team) return null;
     const sleeping = limits?.sleeping || [];

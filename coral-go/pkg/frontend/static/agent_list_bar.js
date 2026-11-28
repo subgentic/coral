@@ -9,7 +9,7 @@ import { serverLabel } from './launch_server.js';
 import { state } from './state.js';
 import { redrawLiveList } from './list_hooks.js';
 import { syncDisplayPanels, inListHeaders, isDisplayPanelOpen, DISPLAY_PANEL_OPEN } from './display_panel.js';
-import { setData, setHidden, setAttr } from './dom_write.js';
+import { setData, setHidden } from './dom_write.js';
 
 const HOSTS = [['agent-list-bar', 'al'], ['mobile-agent-list-bar', 'alm']]; // the sidebar's and the phone's
 const bars = new Map(); // host element -> its bar
@@ -89,7 +89,6 @@ export function syncAgentListBars(sessions, matched) {
     const filters = MODEL.chips(f).length;
     for (const b of inListHeaders('[data-display-badge]')) {
         setData(b, 'count', filters ? String(filters) : ''); setHidden(b, !filters); // a dot: the count is data (and in the button's name), not text a contrast check would measure
-        setAttr(b, 'aria-label', `${filters} filter${filters === 1 ? '' : 's'} on`); // the button's name is its words, "Group by: Task" (#22105): the dot names the filters
     }
     syncDisplayPanels();
     for (const [id, idp] of HOSTS) {
