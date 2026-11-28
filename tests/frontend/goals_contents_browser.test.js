@@ -31,6 +31,8 @@ await ev(framesJs(2));
 assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth`),true,'page fits');
 assert.equal(await ev(`(()=>{const b=document.querySelector('.goal-decision-card').getBoundingClientRect();return [...document.querySelectorAll('.goal-ledger-task-state')].every(e=>{const r=e.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right})})()`),true,'task tags stay inside goal');
 if(width===390){
+const wrap=await ev(`(()=>{const n=document.querySelector('.gl-subject .gl-name'),t=n.textContent;n.textContent='a-long-file-name-for-the-phone-'.repeat(3)+'.md';const r=n.getBoundingClientRect(),line=parseFloat(getComputedStyle(n).lineHeight)||20,o={h:Math.round(r.height),line:Math.round(line),cut:n.scrollWidth>n.clientWidth+1,over:getComputedStyle(n).textOverflow,right:Math.round(r.right),card:Math.round(document.querySelector('.goal-decision-card').getBoundingClientRect().right)};n.textContent=t;return o})()`);
+assert.ok(wrap.h>=wrap.line*1.5&&!wrap.cut&&wrap.right<=wrap.card,'a long file name wraps to a second line on the phone, it is not cut (#22226): '+JSON.stringify(wrap));
 assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-subject .gl-preview')).display`),'none');
 assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .gl-time')).display`),'none');
 await ev(`document.querySelector('[data-subject-kind=question] .gl-menu>button').click();true`);
