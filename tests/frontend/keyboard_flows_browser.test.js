@@ -101,7 +101,7 @@ const { settle, coralReady } = require('./helpers/wait');
         assert.match(attrs.label, /^More actions for .+/, 'the name carries the agent'); assert.equal(attrs.popup, 'menu'); assert.equal(attrs.expanded, 'false'); assert.equal(attrs.role, 'menu');
         assert.ok(attrs.agent.startsWith(attrs.label.replace('More actions for ', '')), 'the agent in the name is the row\'s own: ' + JSON.stringify(attrs));
         const where = () => ev(`(() => { const a = document.activeElement; const b = ${BTN}; return { onButton: a === b, inMenu: !!a.closest('.sidebar-kebab-menu'), onRow: a.classList.contains('session-group-item'), text: (a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 30), expanded: b.getAttribute('aria-expanded'), shown: getComputedStyle(b.nextElementSibling).display !== 'none' }; })()`);
-        await ev(`${BTN}.focus(); true`);
+        await ev(`${BTN}.closest('[data-session-id]').focus(); ${BTN}.focus(); true`); // the row's menu button shows with the row's focus (sidebar v2), so the row is focused first, as Tab does
         await key('Enter', 13);
         await waitFor(`document.activeElement.closest('.sidebar-kebab-menu') !== null`, 'Enter moves the focus into the menu', 4000);
         await ev(`import((window.__coralStatic || '/static/') + 'import_once.js').then(m => m.importOnce('./kebab_keys.js')).then(() => true)`); // the menu's keys are a lazy module (#15445), loaded as the menu first opens: Down is pressed once it is there
@@ -120,13 +120,13 @@ const { settle, coralReady } = require('./helpers/wait');
         await key('End', 35); await key('Tab', 9);
         await waitFor(`${BTN}.getAttribute('aria-expanded') === 'false' && getComputedStyle(${BTN}.nextElementSibling).display === 'none'`, 'Tab out of the last item closes the menu', 4000);
         assert.equal(await ev(`!!document.activeElement.closest('.sidebar-kebab-menu')`), false, 'and the focus is not in a hidden menu');
-        await ev(`${BTN}.focus(); true`); await key('Enter', 13);
+        await ev(`${BTN}.closest('[data-session-id]').focus(); ${BTN}.focus(); true`); await key('Enter', 13);
         await waitFor(`document.activeElement.closest('.sidebar-kebab-menu') !== null`, 'Enter opens it again', 4000);
         await key('Tab', 9, true);
         // since #15445 Tab either way closes the menu and goes on from its button: Shift+Tab leaves it for the stop before the button
         await waitFor(`${BTN}.getAttribute('aria-expanded') === 'false' && getComputedStyle(${BTN}.nextElementSibling).display === 'none'`, 'Shift+Tab from the first item closes the menu', 4000);
         assert.equal(await ev(`!!document.activeElement.closest('.sidebar-kebab-menu')`), false, 'and the focus is not in a hidden menu');
-        await ev(`${BTN}.focus(); true`); await key(' ', 32); await waitFor(`document.activeElement.closest('.sidebar-kebab-menu') !== null`, 'Space opens it for the redraw check', 4000);
+        await ev(`${BTN}.closest('[data-session-id]').focus(); ${BTN}.focus(); true`); await key(' ', 32); await waitFor(`document.activeElement.closest('.sidebar-kebab-menu') !== null`, 'Space opens it for the redraw check', 4000);
         // A redraw of the list while it is open (the feed): the focus lands on the button, not the row.
         await ev(`(() => { const s = T.state.liveSessions[0]; s.summary = 'changed while the menu is open'; s.status = 'working'; s.staleness_seconds = 99; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
         await settle(ev, 300); // sleep-ok: the redraw is scheduled on a frame; there is no completion event

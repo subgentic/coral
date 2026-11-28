@@ -3,6 +3,7 @@
 // 1280 and 390 px. Activity's records are the fixture of activity_group_mode_browser.
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');
+const { showTasksTab } = require('./helpers/tasks_tab.js');
 const {coralReady}=require('./helpers/wait');
 const {removeBoards}=require('./helpers/board_cleanup');
 const BASE=require('./test_base').BASE;
@@ -11,7 +12,7 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const team='group-split-'+Date.now().toString(36);
  try{
-  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.enable(); await showTasksTab(Page);await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Page.addScriptToEvaluateOnNewDocument({source:`if(!sessionStorage.getItem('keep-group-keys')){${KEYS.map(k=>`localStorage.removeItem('${k}');`).join('')}}`}); // a load starts clean, except the carry-over loads below
   for(const width of [1280,390]){
    const at=width+': ';
@@ -26,13 +27,15 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
    const activity=async()=>{await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('activity')).then(()=>true)`);await waitFor(`document.querySelectorAll('.activity-folder .al-row, .activity-folder .al-group-head').length>0`,at+'Activity records',15000);
     if(!(await ev(`document.querySelector('.inbox-activity-group-toggle select')?.getClientRects().length>0`)))await ev(`document.getElementById('inbox-activity-toggle').click();true`);
     await waitFor(`document.querySelector('.inbox-activity-group-toggle select')?.getClientRects().length>0`,at+"Activity's Group by");};
-   const needs=async()=>{await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('needs')).then(()=>true)`);await waitFor(`!!document.getElementById('inbox-needs-toggle')&&[...document.querySelectorAll('#group-table-view tbody tr.dt-row')].some(r=>/Story one/.test(r.textContent))`,at+"Needs you's review files",20000);
-    if(!(await ev(`document.querySelector('.inbox-group-review-toggle select')?.getClientRects().length>0`)))await ev(`document.getElementById('inbox-needs-toggle').click();true`); // Group by shows once there are files to group (a Needs you with none hides it)
-    await waitFor(`document.querySelector('.inbox-group-review-toggle select')?.getClientRects().length>0`,at+"Needs you's Group by");};
-   const value=cls=>ev(`document.querySelector('${cls} select').value`);
-   const set=(cls,v)=>ev(`(()=>{const s=document.querySelector('${cls} select');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})();true`);
+   const needs=async()=>{await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('needs')).then(()=>true)`);await waitFor(`!!document.querySelector('.nl-visible-group button')&&[...document.querySelectorAll('#group-table-view .nl-row')].some(r=>/Story one/.test(r.textContent))`,at+"Needs you's review files",20000);
+    if(!(await ev(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`)))await ev(`document.querySelector('.nl-phone-count')?.click();true`); // the phone keeps the tools behind the count line
+    await waitFor(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`,at+"Needs you's Group by");}; // v19 Needs you: Group by is the Goal / None menu button beside the search
+   const N='.nl-visible-group';
+   const value=cls=>cls===N?ev(`document.querySelector('.nl-visible-group button b').textContent.toLowerCase()`):ev(`document.querySelector('${cls} select').value`);
+   const setNeeds=async v=>{await waitFor(`(() => { if (document.querySelector('.nl-visible-group [role=menu]:not([hidden])')) return true; document.querySelector('.nl-visible-group > button')?.click(); return false; })()`,at+'the Group by menu opens',10000);await ev(`[...document.querySelectorAll('.nl-visible-group [role=menuitemcheckbox]')].find(b=>b.textContent.trim().toLowerCase()==='${v}').click();true`);}; // opened until it is open: a late re-render closes the first one
+   const set=(cls,v)=>cls===N?setNeeds(v):ev(`(()=>{const s=document.querySelector('${cls} select');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})();true`);
    const stored=k=>ev(`localStorage.getItem('${k}')`);
-   const A='.inbox-activity-group-toggle',N='.inbox-group-review-toggle';
+   const A='.inbox-activity-group-toggle';
    // set Activity: Needs you stays
    await load();await activity();
    assert.equal(await value(A),'none',at+'Activity starts at None');
@@ -40,18 +43,18 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
    assert.equal(await stored('coral-inbox-activity-group-mode'),'task',at+"Activity's choice is saved under its own key");
    assert.notEqual(await stored('coral-inbox-group-mode'),'task',at+"Activity's choice is not written to Needs you's key");
    await needs();
-   assert.equal(await value(N),'none',at+'Needs you is still None after Activity changed');
-   assert.equal(await ev(`document.querySelectorAll('.inbox-needs-results .dt-group').length`),0,at+'Needs you draws no headings');
+   assert.equal(await value(N),'goal',at+'Needs you is still at its own default, Goal, after Activity changed'); // v19: Needs you starts grouped by goal
+   assert.ok(await ev(`document.querySelectorAll('.needs-ledger .nl-group-head.nl-goal').length>=1`),at+'Needs you draws its Goal headings');
    // set Needs you: Activity stays
-   await set(N,'goal');await waitFor(`document.querySelectorAll('.inbox-needs-results .dt-group:not(.dt-group-task)').length>=1`,at+'Needs you: Goal headings');
-   assert.equal(await stored('coral-inbox-group-mode'),'goal',at+"Needs you's choice is saved under its key");
+   await set(N,'none');await waitFor(`document.querySelectorAll('.needs-ledger .nl-group-head').length===0`,at+'Needs you: no headings at None');
+   assert.equal(await stored('coral-inbox-group-mode'),'none',at+"Needs you's choice is saved under its key");
    assert.equal(await stored('coral-inbox-activity-group-mode'),'task',at+"Needs you's choice leaves Activity's key alone");
    await activity();
    assert.equal(await value(A),'task',at+'Activity is still Goal and task after Needs you changed');
    await waitFor(`document.querySelectorAll('.activity-folder .al-subgroup-head').length===2`,at+'Activity still draws its task headings');
    // both survive a reload, each its own
    await ev(`sessionStorage.setItem('keep-group-keys','1');true`);
-   await load();await needs();assert.equal(await value(N),'goal',at+'a reload keeps Needs you at Goal');
+   await load();await needs();assert.equal(await value(N),'none',at+'a reload keeps Needs you at None');
    await activity();assert.equal(await value(A),'task',at+'a reload keeps Activity at Goal and task');
    // today's shared choice carries over to both, once
    await ev(`localStorage.removeItem('coral-inbox-activity-group-mode');localStorage.setItem('coral-inbox-group-mode','goal');true`);

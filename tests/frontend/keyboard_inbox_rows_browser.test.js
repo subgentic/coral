@@ -25,17 +25,17 @@ const { coralReady, waitStable } = require('./helpers/wait');
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('${tab}')).then(() => true)`);
                 // The hidden Saved dock also has .dt-primary rows. Task paging can finish after that dock;
                 // a page-wide query used to focus its invisible Agent 12 and send Enter to BODY (#19488).
-                const rows = `[...document.querySelectorAll('#group-table-view[data-group="hub-inbox:${tab}"] .dt-table tbody tr .dt-primary')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden'; })`;
+                const primary = tab === 'saved' ? /sl-name/ : /dt-primary/, rows = `[...document.querySelectorAll('#group-table-view[data-group="hub-inbox:${tab}"] ${tab === 'saved' ? '.saved-ledger .sl-row .sl-name' : '.dt-table tbody tr .dt-primary'}')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden'; })`;
                 await waitFor(`${rows}.length >= 2`, `${tag} ${tab}: visible folder rows`, 8000);
                 assert.equal(await ev(`(() => { const b = ${rows}[1]; b.focus(); return document.activeElement === b; })()`), true, `${tag} ${tab}: the second visible folder row takes focus`);
                 const before = await active();
-                assert.ok(before.visible && /dt-primary/.test(before.cls), `${tag} ${tab}: focus is on the row before Enter`);
+                assert.ok(before.visible && primary.test(before.cls), `${tag} ${tab}: focus is on the row before Enter`);
                 await key('Enter');
                 // The item is open when its Back is shown and stays so: before that, Escape is not "one level back" to the list but the Inbox's own Escape, which leaves for Agents (saved_marks.js looks for the Back link). At 20x CPU slowdown the key landed first (#19449).
                 const backShown = `[...document.querySelectorAll('#inbox-page:not([hidden]) .goals-back, #inbox-page:not([hidden]) .back-link, #agentic-saved-detail-pane:not([hidden]) .back-link, .phone-title-row .back-link')].some(b => b.getClientRects().length > 0)`;
                 await waitFor(backShown, `${tag} ${tab}: the item's Back is shown`, 15000);
                 await waitStable(ev, backShown, `${tag} ${tab}: the item's Back stays`, 400, { timeout: 15000, accept: v => v === true });
-                const inside = await active(); check(inside && inside.visible && !/dt-primary|dt-mail-open/.test(inside.cls), `${tag} ${tab}: Enter puts focus inside the item, visible: ${JSON.stringify(inside)}`);
+                const inside = await active(); check(inside && inside.visible && !/dt-primary|dt-mail-open|sl-name/.test(inside.cls), `${tag} ${tab}: Enter puts focus inside the item, visible: ${JSON.stringify(inside)}`);
                 await key('Escape'); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the list redraws
                 const back = await active(); check(back && back.visible && back.text === before.text, `${tag} ${tab}: Escape puts focus back on the row it came from (${JSON.stringify(before.text)}): ${JSON.stringify(back)}`);
             }

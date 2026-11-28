@@ -3,6 +3,7 @@ const { POPULATED_CHAT_COUNTS } = require('./helpers/populated_chat_counts');
 // Checks decoration/accessibility, wrapping/count geometry at 200% text, and the phone's compact select; captures both themes at1280/390.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { showTasksTab } = require('./helpers/tasks_tab.js');
 const { setTheme } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
@@ -11,7 +12,7 @@ const ICONS = { needs: 'notifications', tasks: 'checklist', goals: 'flag', saved
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const shot = require('./helpers/scene_shots')(Page, 'inbox-folder-icons');
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) for (const font of [16, 32]) for (const theme of ['dark', 'light']) {
             const label = `${width}-${font}-${theme}`;
             await Emulation.setDeviceMetricsOverride({ width, height: width === 390 ? 844 : 1400, deviceScaleFactor: 1, mobile: width === 390 });
