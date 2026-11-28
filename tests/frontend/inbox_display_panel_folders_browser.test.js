@@ -19,7 +19,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('.view-list-item[data-key="saved"]').click(); true`);
         await waitFor(`!!document.querySelector('.sidebar-pane[data-pane="hub-inbox"] [data-display-button]') && document.querySelector('.sidebar-pane[data-pane="hub-inbox"] [data-display-button]').getClientRects().length > 0`, 'Saved has its Display button', 8000);
         await ev(`document.querySelector('.sidebar-pane[data-pane="hub-inbox"] [data-display-button]').click(); true`); // the person opens Display on Saved and leaves it open
-        for (const key of ['saved', 'needs', 'tasks', 'goals', 'artifacts', 'saved']) {
+        for (const key of ['saved', 'needs', 'activity', 'goals', 'artifacts', 'saved']) { // the folders the sidebar has (the redesign has no Tasks folder; Activity took its place)
             await ev(`document.querySelector('.view-list-item[data-key="${key}"]').click(); true`);
             if (key === 'saved') await waitFor(`(() => { const p = ${PANEL}; return !!p && p.getClientRects().length > 0 && /Any conversation|Oldest saved|Newest saved/.test(p.textContent); })()`, 'Saved: its Filters and Sort', 5000);
             else await new Promise(r => setTimeout(r, 600)); // sleep-ok: the folder opens and the panel follows

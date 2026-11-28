@@ -5,6 +5,7 @@ const {setTheme}=require('./helpers/contrast');
 const BASE=require('./test_base').BASE;
 const fs=require('node:fs'),path=require('node:path');
 const { coralReady } = require('./helpers/wait');
+const { showTasksTab } = require('./helpers/tasks_tab.js');
 const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'];
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const failures=[];
@@ -13,7 +14,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
   await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('${folder}')).then(()=>true)`);
  };
  try{
-  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await showTasksTab(Page); // the kept Tasks page is shown for this suite (#22109)
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();
@@ -63,19 +64,34 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-card').length===2`,'clearing restores both goal origins');continue;
     }
     // A phone's rows are mail rows (#9545): one cell each, no Server column or sort. What holds there: rows of both origins are listed and the Server filter in the panel narrows them (the columns are checked at 1280).
-    if(width===390)await waitFor(`!!document.querySelector('#group-table-view tr.dt-mailed')||!!document.querySelector('#group-table-view th[data-key="server"]')`,'the '+folder+' rows, as mail rows or as a table',8000); // Artifacts rows come after the folder opens
-    if(folder==='needs'||width===390&&await ev(`!!document.querySelector('#group-table-view tr.dt-mailed')`)){
+    if(width===390)await waitFor(`!!document.querySelector('#group-table-view tr.dt-mailed')||!!document.querySelector('#group-table-view th[data-key="server"]')||!!document.querySelector('#group-table-view .nl-row')||!!document.querySelector('#group-table-view .saved-ledger .sl-row')`,'the '+folder+' rows, as mail rows, ledger rows or a table',8000); // Artifacts rows come after the folder opens
+    if(folder==='needs'||width===390&&await ev(`!!document.querySelector('#group-table-view tr.dt-mailed')`)){ // Needs you is the ledger at every width (v19): no Server column; rows of both computers and the Computer filter are what hold
      // The needs list draws mail rows only while it holds agents alone; a review file that arrives (a computer's files are read after its agents) turns the same rows into folded ones (#14300, found under load): count the rows of either layout, and take the first count once the list has stopped changing.
-     const rows=`document.querySelectorAll('#group-table-view tbody tr.dt-row').length`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
+     const ROW=folder==='needs'?'.nl-row':'tbody tr.dt-row',rows=`document.querySelectorAll('#group-table-view ${ROW}').length`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
      await waitFor(`${rows}>=2`,'rows of both origins in '+folder+' on a phone',8000);
-     if(folder==='needs')await waitFor(`(()=>{const t=[...document.querySelectorAll('#group-table-view tbody tr.dt-row')].map(r=>r.textContent);return t.some(x=>x.includes('Local agent'))&&t.some(x=>x.includes('Remote agent'));})()`,'rows of BOTH computers in needs on a phone (the local agent and the remote one; the remote one alone is two rows that the filter would not narrow)',8000);
+     if(folder==='needs')await waitFor(`(()=>{const t=[...document.querySelectorAll('#group-table-view .nl-row')].map(r=>r.textContent);return t.some(x=>x.includes('Local agent'))&&t.some(x=>x.includes('Remote agent'));})()`,'rows of BOTH computers in needs on a phone (the local agent and the remote one; the remote one alone is two rows that the filter would not narrow)',8000);
      let all=await ev(rows);for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,350));/* sleep-ok: the list settles as the other computer's files arrive */const next=await ev(rows);if(next===all)break;all=next;}
-     await ev(`document.querySelector('#group-table-view .list-bar-toggle').click();true`);
+     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`;
+     if(!(await ev(`!!(${TOG})`)))await ev(`document.querySelector('.nl-phone-count')?.click();true`); // the ledger's phone keeps its search and filters behind the count (v19, "Show Needs you search and filters")
+     await waitFor(`!!(${TOG})`,'the Filters button in '+folder+' on a phone',5000);
+     await ev(`(${TOG}).click();true`);
      await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Server filter in '+folder+' on a phone');
      await ev(`(()=>{const s=${pick};s.value='box-2';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
-     if(folder==='needs')await waitFor(`(()=>{const t=[...document.querySelectorAll('#group-table-view tbody tr.dt-row')].map(r=>r.textContent);return t.length>0&&t.some(x=>x.includes('Remote agent'))&&!t.some(x=>x.includes('Local agent'));})()`,'the Server filter narrows needs to the remote computer on a phone (no Local agent row left; a count taken before can be overtaken by a row that arrives later)');else await waitFor(`${rows}>0&&${rows}<${all}`,'the Server filter narrows '+folder+' on a phone');
+     if(folder==='needs')await waitFor(`(()=>{const t=[...document.querySelectorAll('#group-table-view .nl-row')].map(r=>r.textContent);return t.length>0&&t.some(x=>x.includes('Remote agent'))&&!t.some(x=>x.includes('Local agent'));})()`,'the Server filter narrows needs to the remote computer on a phone (no Local agent row left; a count taken before can be overtaken by a row that arrives later)');else await waitFor(`${rows}>0&&${rows}<${all}`,'the Server filter narrows '+folder+' on a phone');
      await ev(`(()=>{const s=${pick};s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
      assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),folder+': no horizontal overflow on a phone');
+     continue;
+    }
+    if(folder==='saved'){ // the one Saved list is the Saved ledger (#22108): no table; each row's team link names its computer when there are two (a file's and a message's alike), and the Computer filter in the panel narrows it
+     const R=`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')]`,teams=`${R}.map(r=>r.querySelector('.sl-line2')?.textContent||'')`; // the team is a link at 1280 and plain text on a phone: the line names the computer either way
+     await waitFor(`${teams}.some(t=>t.includes('This computer'))&&${teams}.some(t=>t.includes('Remote box'))`,'both origins in saved',8000);
+     assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'saved: no horizontal overflow');
+     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
+     await waitFor(`!!(${TOG})`,'the Filters button in saved',5000);await ev(`(${TOG}).click();true`);
+     await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Server filter in saved');
+     await ev(`(()=>{const s=${pick};s.value='box-2';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+     await waitFor(`${teams}.length>0&&${teams}.every(t=>t.includes('Remote box'))`,'Server filter narrows saved');
+     await ev(`(()=>{const s=${pick};s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
      continue;
     }
     // Artifacts (#9408): a Computer column of its own (th data-key server) beside the plain Team, one line each; the row's hover and preview name it where a narrow list drops both; the Server filter stays in the panel

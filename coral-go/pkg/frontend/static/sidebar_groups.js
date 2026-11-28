@@ -257,7 +257,7 @@ const holding = () => heldAt !== null && Date.now() - heldAt < 10000 && !!heldEl
 function flushLater() { if (flushTimer !== null) return; flushTimer = setTimeout(() => { flushTimer = null; if (deferredKind === null) return; if (holding()) { flushLater(); return; } const k = deferredKind; deferredKind = null; redrawDeferred(k); }, 300); } // a deferred redraw is not lost if the release never arrives
 function releasePointer() { if (heldAt === null) return; heldAt = null; heldEl = null; const k = deferredKind; deferredKind = null; if (k) setTimeout(() => { if (!holding()) redrawDeferred(k); }, 0); } // after the mouseup and the click of this very press have reached the button that was pressed (a redraw inside pointerup would take it out of the page first)
 if (typeof document !== 'undefined') {
-    document.addEventListener('pointerdown', e => { if (e.target instanceof Element && e.target.closest('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } }, true);
+    document.addEventListener('pointerdown', e => { if (e.target.closest?.('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } }, true);
     document.addEventListener('pointerup', releasePointer, true); document.addEventListener('pointercancel', releasePointer, true); window.addEventListener('blur', releasePointer);
 }
 
@@ -280,8 +280,11 @@ function showHeldNote(n) { // its drawing is lazy (group_held_note.js): it is on
 function leaveList() { hoverOver = false; const k = deferredKind, had = hoverHeldSince !== null; hoverHeldSince = null; document.querySelectorAll('.group-table-held').forEach(n => n.remove()); if (k && had && !holding()) { deferredKind = null; setTimeout(() => refreshGroupTable(k), 0); } }
 if (typeof document !== 'undefined') {
     // Every mouse move says where the pointer is now: a button that was pressed and then replaced (an answered row's choices) sends no pointerout, so the way out is seen on the first move outside the list.
-    document.addEventListener('pointermove', e => { if (!canHover()) return; const inside = e.target instanceof Element && !!e.target.closest('#group-table-view :is(tbody,ul)'); if (inside) hoverOver = true; else if (hoverOver) leaveList(); }, true);
-    document.addEventListener('pointerout', e => { if (hoverOver && e.relatedTarget === null) leaveList(); }, true); // the pointer left the window
+    const inList = e => !!e.target.closest?.('#group-table-view :is(tbody,ul,.nl-list)');
+    document.addEventListener('pointermove', e => { if (!canHover()) return; if (inList(e)) hoverOver = true; else if (hoverOver) leaveList(); }, true);
+    document.addEventListener('pointerout', e => { if (hoverOver && !e.relatedTarget) leaveList(); }, true); // the pointer left the window
+    document.addEventListener('click', e => { if (hoverOver && e.target.closest?.('#group-table-view') && !inList(e)) leaveList(); }, true); // a filter picked in the list's toolbar by the keyboard, the pointer still on the rows: the person's own pick is drawn at once (a toast closed elsewhere is not a pick)
+    // (#22206) the Needs you ledger's rows are in div.nl-list, not a table body: a pointer resting on them holds a redraw too, as walk 23 M9 asked of the table
     window.addEventListener('blur', leaveList);
 }
 
@@ -304,7 +307,7 @@ export function refreshGroupTable(kind) {
 export function openFirstGroupTable(kind) {
     const src = sources.get(kind);
     if (src && src.landing) return src.keys().length ? openGroupTable(kind, LANDING) : false;
-    const first = src && src.keys()[0];
+    const first = src?.keys()[0];
     return first != null ? openGroupTable(kind, first) : false;
 }
 

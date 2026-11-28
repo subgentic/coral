@@ -431,6 +431,8 @@ const storyOpenState = new Set(); // task headings whose story is on: history, s
 taskHeads.storyOpen = key => storyOpenState.has(key);
 taskHeads.toggleStory = (key, on) => ownRedraw(() => { if (on) storyOpenState.add(key); else storyOpenState.delete(key); needsState.shown = null; renderInboxNav(true); });
 const NO_GOAL = 'No goal';
+/** Files for review still to read (#16619): the active window's, not an unfinished page from another filter. A count drawn while it holds is a lower bound and says so with a '+' until the last page is in (#22206: kept on the ledger). */
+const moreReviewsToCome = () => (reviewFilters() ? !!reviewQueryState()?.more : reviewPages().some(p => p.has_more));
 const reviewSourceLabel = key => `${keyLabel(key)} · ${splitKey(key).server === LOCAL_SERVER ? 'This computer' : serverLabel(splitKey(key).server)}`;
 const goalLabel = s => (s.goal && s.goal.id && s.goal.title ? String(s.goal.title) : NO_GOAL); // the goal a row's task serves (a review's artifact roll-up, #8579; an agent's task, #7302), or the words for none
 const needsCtx = { text: needsText, teamOf, nameOf: needsAgentName, goalOf: goalLabel };
@@ -485,8 +487,8 @@ function inboxNeedsToolbar() {
     const gettingStarted = needsTab === 'you' && !activeNeedsTeam ? welcomeRows().length + (joinCardsAllowed(true) ? HJ.joinCount(needsFilters.q) : 0) : 0; // the rows Getting started draws on Waiting on you are in All, as in the tab and the line (walk #20067 row 4)
     const shownKinds = needsKinds.filter(k => rows.some(s => NF.kindOf(s) === k));
     const counts = shownKinds.map(k => rows.filter(s => NF.kindOf(s) === k).length);
-    const moreReviews = reviewFilters() ? !!reviewQueryState()?.more : reviewPages().some(p => p.has_more); // the active window, not an unfinished page from another filter (#16619)
-    const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
+    const moreReviews = moreReviewsToCome(); // the active window, not an unfinished page from another filter (#16619)
+    const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
     const node = needsBar.draw({
         filters: needsFilters,
         options: { team: { values: teams, labels: {} }, agent: { values: names, labels: {} }, goal: { values: goalNames, labels: {} } },
@@ -517,7 +519,7 @@ function inboxNeedsToolbar() {
     { // the two tabs: what waits on the Operator, and what waits on an agent (the Operator's sent-back files); only the first counts toward the badges
         const mine = all.filter(s => !isAgentRow(s)).length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount()), theirs = all.filter(isAgentRow).length, inactive = all.some(s => isAgentRow(s) && ['asleep', 'archived'].includes(AW.agentWaitState(refOf(s)).state)), bar = DT.el('div', 'inbox-needs-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Needs you');
         for (const [key, label, n] of [['you', 'Waiting on you', mine], ['agent', 'Waiting on an agent', theirs]]) {
-            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); b.append(label, count);
+            const b = DT.el('button', `inbox-needs-tab${needsTab === key ? ' is-on' : ''}`); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(needsTab === key)); b.dataset.needsTab = key; const count = DT.el('span', 'chip chip-count inbox-needs-tab-count', key === 'you' && moreReviewsToCome() ? `${n}+` : String(n)); if (key === 'agent' && inactive) count.append(DT.el('span', 'inbox-needs-tab-dot')); b.append(label, count);
             b.addEventListener('click', () => setNeedsTab(key)); bar.append(b);
         }
         (node.querySelector(':scope > .list-bar-search-row') || node).prepend(bar); // on the heading's line, as the mock draws it; the heading itself stays for a screen reader
@@ -1395,7 +1397,7 @@ function savedLedgerRow(e) {
     const f = e.f, words = String(f.snip || '').trim(), cut = words.search(/[.!?\n](\s|$)/), head = (cut > 0 && cut < 90 ? words.slice(0, cut + 1) : words.slice(0, 90)) || f.title || f.which, rest = words.slice(head.length).trim();
     const it = () => saved.findSavedItem(f.id);
     return { key: `msg:${f.id}`, kind: 'message', name: head, label: f.which, version: '', open: () => openSavedPage(f.id),
-        team: f.team ? { text: f.team, open: () => go(keyRoute('team', boardTeamKey(e.it.server, f.team))) } : null, goal: e.it.goal?.id && f.team ? { text: `#${Number(e.it.goal.id)} ${markHidden(String(e.it.goal.title || ''), { strict: true })}`.trim(), open: () => go({ ...folderRoute, id: boardTeamKey(e.it.server, f.team), item: Number(e.it.goal.id) }) } : null, // a board message's task goal, read live (#22133)
+        team: f.team ? { text: multipleServers() ? reviewSourceLabel(boardTeamKey(e.it.server, f.team)) : f.team, open: () => go(keyRoute('team', boardTeamKey(e.it.server, f.team))) } : null, goal: e.it.goal?.id && f.team ? { text: `#${Number(e.it.goal.id)} ${markHidden(String(e.it.goal.title || ''), { strict: true })}`.trim(), open: () => go({ ...folderRoute, id: boardTeamKey(e.it.server, f.team), item: Number(e.it.goal.id) }) } : null, // a board message's task goal, read live (#22133) (#22206: with more than one computer a saved message's team names its computer as a saved file does, as the old Saved table's Team cell did)
         agent: { text: f.title || '' }, text: rest, starred: false, tag: f.gone ? { text: 'Gone', tone: 'grey' } : null, time: e.when,
         remove: !f.gone && savedRouteOpen('remove') ? { label: 'Remove from Saved', run: async () => { const x = it(); if (x && await saved.savedRemove(x)) sayLive('Removed from saved'); } } : null, star: null,
         more: !f.gone && savedRouteOpen('done') ? [{ label: f.done ? 'Reopen' : 'Mark done', title: f.done ? 'Move it back to Open' : 'Move it to Done', run: async () => { const x = it(); if (!x) return; const d = !x.done_at; if (await saved.savedSetDone(x, d)) sayLive(d ? 'Marked done' : 'Moved back to Open'); } }] : [] };
@@ -1609,7 +1611,7 @@ function needsAbout(s) {
 function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };
     const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
-    return needsLedger({ rows, state: needsState, grouped: groupReviews, searching: !!queries.needs.trim() || NF.isFiltered(needsFilters), decidedFile: s => !!s.review && decidedWithNews(s.review), keyOf: s => `${sessionServer(s)}:${s.session_id}`, about: needsAbout, unread: needsUnread, name: s => s.skillReview ? skillLine(s.skillReview) : s.goalDone?.title || needsName(s), source: reviewSourceLabel,
+    return needsLedger({ rows, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, searching: !!queries.needs.trim() || NF.isFiltered(needsFilters), decidedFile: s => !!s.review && decidedWithNews(s.review), keyOf: s => `${sessionServer(s)}:${s.session_id}`, about: needsAbout, unread: needsUnread, name: s => s.skillReview ? skillLine(s.skillReview) : s.goalDone?.title || needsName(s), source: reviewSourceLabel,
         words: s => s.operatorAsk ? askOpened(s.operatorAsk) : askOf(s) || s.waiting_summary || '', quoteFileQuestion: s => !!s.review && !decidedWithNews(s.review), fileQuestion: s => s.review && decidedWithNews(s.review) ? `${decidedWord(s.review)} · ${Number(s.review.new_comments)} new comments` : [questionOf(s), Number(s.review?.new_comments) > 0 ? `${Number(s.review.new_comments)} new comments` : ''].filter(Boolean).join(' · '), contextNote: s => s.operatorAsk ? questionContextNote(s.operatorAsk) : s.goalDone?.new_comments > 0 ? 'New comments' : '',
         questionExtra: s => agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); },
         when: s => { const text = shortWait(s.waiting_since); return text ? `${text} ago` : ''; },

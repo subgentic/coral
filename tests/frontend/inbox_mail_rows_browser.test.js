@@ -1,6 +1,6 @@
 // The phone Inbox's rows read like mail (#9545, UI/UX's spec #9529): a 44 px leading target around a 32 px avatar, the title and the first words of what it says on one line, the time at the right, 56 px a row
 // (Needs you, a list of agents: the agent and what it asks on one line, 56 px, the title bold, an amber dot; one line since #9986, it was a second line at 64 px). Tasks: a state glyph in a square, the title, the state. No unread marker anywhere else (a read state exists only for Needs you).
-// A desktop keeps its table. 390 and 412 px with touch, isolated dev server, the Inbox's census world and two waiting agents.
+// Needs you is the ledger on every screen (v19): its phone rows are checked as ledger rows; Tasks keeps the mail rows. 390 and 412 px with touch, isolated dev server, the Inbox's census world and two waiting agents.
 const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
 const fs = require('node:fs');
@@ -37,9 +37,9 @@ const AGENTS = [
             await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS)}; m.updateInboxTab(); return true; })()`);
             await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('${T} .dt-table tbody tr').length === 2 && document.querySelector('${T}').getClientRects().length > 0 && (${!mobile} || [...document.querySelectorAll('${T} .dt-table tbody tr')].every(tr => tr.classList.contains('dt-mailed') && ${JSON.stringify(PARTS)}.every(s => tr.querySelector(s))))`, at + 'the two waiting agents' + (mobile ? ', drawn as whole mail rows' : ''), 10000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2 && document.querySelector('${T}').getClientRects().length > 0 && [...document.querySelectorAll('${T} .nl-row')].every(r => r.querySelector('.nl-title') && r.querySelector('.nl-when'))`, at + 'the two waiting agents, as Needs you ledger rows (v19)', 10000);
             if (!mobile) {
-                assert.equal(await ev(`document.querySelectorAll('${T} tr.dt-mailed').length`), 0, at + 'a desktop keeps its table');
+                assert.equal(await ev(`document.querySelectorAll('${T} tr.dt-mailed').length`), 0, at + 'a desktop draws no mail rows (Needs you is the ledger)');
                 // #9986 (coral-hub's comparison): at a mouse every control of the Inbox is 24 px at least (the row's name button was 18 px in its 36 px row); a native checkbox is the browser's own control
                 const small = await ev(`[...document.querySelectorAll('#inbox-view button, #inbox-view select, #inbox-view input:not([type=checkbox]):not([type=hidden]), #inbox-view a[href]')].filter(e => e.getClientRects().length && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return [e.tagName, (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24), Math.round(r.width), Math.round(r.height)]; }).filter(x => x[2] < 24 || x[3] < 24)`);
                 const smallIn = () => ev(`[...document.querySelectorAll('#inbox-view button, #inbox-view select, #inbox-view input:not([type=checkbox]):not([type=hidden]), #inbox-view a[href]')].filter(e => e.getClientRects().length && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return [e.tagName, (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24), Math.round(r.width), Math.round(r.height)]; }).filter(x => x[2] < 24 || x[3] < 24)`);
@@ -48,38 +48,38 @@ const AGENTS = [
                 console.log('PASS ' + at + 'no mail rows on a desktop');
                 continue;
             }
-            let r = await rows();
+            // Needs you on a phone is the ledger (v19): each wait an article.nl-row, its title bold while new, the New mark and the time at the right, Dismiss in the row's menu, every row inside the width
+            const LROWS = `(() => { document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); return [...document.querySelectorAll('${T} .nl-row')].map(r => { const q = s => r.querySelector(s), R = e => e.getBoundingClientRect(), b = R(r), when = q('.nl-when'), more = q('.nl-more-toggle'), title = q('.nl-title');
+                return { h: Math.round(b.height), title: title ? title.textContent : '', label: r.getAttribute('aria-label') || '', bold: title ? +getComputedStyle(title).fontWeight : 0, isNew: !!q('.nl-new'), when: when ? when.textContent : '', whenRight: when ? Math.round(innerWidth - R(when).right) : -1,
+                    fits: Math.round(b.left) >= 0 && Math.round(b.right) <= innerWidth && r.scrollWidth <= r.clientWidth + 1, command: (q('.nl-command') || {}).textContent || '', more: more ? Math.round(Math.min(R(more).width, R(more).height)) : 0,
+                    dismiss: [...r.querySelectorAll('.nl-menu button, .nl-hover-actions button, .nl-actions button')].some(x => x.textContent.trim() === 'Dismiss') }; }); })()`; // a group without a question is folded (v19): it is opened, so every row is measured as drawn
+            let r = await ev(LROWS);
             await shot(`inbox-mail-needs-${w}`);
-            assert.equal(r.length, 2, at + 'two mail rows ' + JSON.stringify(r));
+            assert.equal(r.length, 2, at + 'two Needs you rows ' + JSON.stringify(r));
             for (const x of r) {
-                assert.ok(x.leadW >= 44 && x.lead >= 44 && x.avatar === 40, at + 'a 44 px target around the shared 40 px Needs you kind icon (#17453) ' + JSON.stringify(x));
-                assert.ok(x.open && x.dot && x.bold >= 600, at + 'a button, the amber dot, the title bold ' + JSON.stringify(x));
-                assert.ok(x.h >= 56 && x.footerBelow && x.dismiss && !x.more, at + 'Needs you keeps its content above a direct Dismiss footer (#20203) ' + JSON.stringify(x));
-                assert.ok(x.timeRight <= (x.more ? 16 + 44 : 16) && /ago|min|\d/.test(x.time), at + 'the time is at the right (a row with a ⋯ keeps its 44 px: #137104) ' + JSON.stringify(x));
+                assert.ok(x.title && x.label === x.title && x.bold >= 600 && x.isNew, at + 'a named row (its label is its title), the title bold and the New mark while unread ' + JSON.stringify(x));
+                assert.ok(x.dismiss && x.more >= 44, at + 'Dismiss stays one tap away in the row\'s 44 px menu (#20203; v19 has no inline row buttons on a phone) ' + JSON.stringify(x));
+                assert.ok(x.when && x.whenRight >= 0 && x.whenRight <= 60 && x.fits, at + 'the time is at the right and the row is inside the width ' + JSON.stringify(x));
             }
-            assert.ok(r.some(x => /Wants to run: go test/.test(x.snippet)) && r.some(x => x.snippet.trim() && x.title === 'Agent Two'), at + 'the ask follows the name on its line, the state when there is none ' + JSON.stringify(r));
-            await ev(`document.querySelectorAll('${T} tr.dt-mailed .dt-primary').forEach((b, i) => b.setAttribute('data-axp', String(i))); true`);
+            assert.ok(r.some(x => /go test \.\/pkg\/\.\.\. -run TestMailRows/.test(x.command) && /^Agent One /.test(x.title)) && r.some(x => /^Agent Two /.test(x.title)), at + 'each row names its agent and what it asks (the command whole) ' + JSON.stringify(r));
             // #9999 (the beta tester: the Inbox picker looked like a heading, not a switcher), now the ONE tab strip (#11236, #11239 slice A): 44 px text tabs, the open one underlined 3 px in the accent, the others plain secondary text
             const trig = await ev(`(() => { const nav = document.querySelector('${T.split(' ')[0]} .view-list-nav, .view-list-nav'); if (!nav) return null; const t = [...nav.querySelectorAll('.view-list-item')].filter(b => b.getClientRects().length), cur = t.find(b => b.getAttribute('aria-current') === 'true'), rest = t.find(b => b !== cur);
                 return { n: t.length, h: Math.min(...t.map(b => Math.round(b.getBoundingClientRect().height))), line: cur ? getComputedStyle(cur).borderBottomWidth : null, restLine: rest ? getComputedStyle(rest).borderBottomColor : null, curColor: cur ? getComputedStyle(cur).color : null, restColor: rest ? getComputedStyle(rest).color : null }; })()`);
             assert.ok(!trig || trig.n === 0, at + 'the phone draws no folder tab strip (the ☰ drawer lists the folders, #13596): ' + JSON.stringify(trig));
-            for (let i = 0; i < r.length; i++) { let ax = null, x = null; // a redraw of the list (a slow runner: Windows) drops the data-axp tags between the tag and the accessibility read, so the read finds no node (null): tag, read the snippet and the computed name together, again until they agree or 5 s pass (a wrong name still fails below)
-            for (let k = 0; k < 250; k++) { x = await ev(`(() => { document.querySelectorAll('${T} tr.dt-mailed .dt-primary').forEach((b, n) => b.setAttribute('data-axp', String(n))); const e = document.querySelector('[data-axp="${i}"] .dt-mail-snippet'); return e ? e.textContent.trim() : null; })()`); ax = x ? await axName(client, `[data-axp="${i}"]`) : null; if (ax && ax.name.includes(`, ${x}`)) break; await new Promise(r => setTimeout(r, 20)); } assert.ok(ax && ax.name.includes(`, ${x}`), at + `a Needs you row's button says what the agent asks, as Chrome computes it (#9747): "${ax && ax.name}" lacks "${x}"`); }
             assert.equal(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true, at + 'no sideways scroll');
-            // #137104: a list with a ⋯ on any row reserves its 44 px on every row, so the times line up; a list with none reserves nothing
+            // every waiting row keeps Dismiss, a sign-in row too, and the times line up (#137104, #20203)
             const reseed = list => ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(list)}; m.updateInboxTab(); return true; })()`);
-            const rights = () => ev(`(async () => { for (let k = 0; k < 250 && !${WHOLE}([...document.querySelectorAll('${T} tr.dt-mailed')]); k++) await new Promise(r => setTimeout(r, 20)); return [...document.querySelectorAll('${T} tr.dt-mailed')].map(tr => ({ title: tr.querySelector('.dt-mail-title').textContent, dismiss:!!tr.querySelector('.inbox-single-action .inbox-dismiss'),more: !!tr.querySelector('.dt-mail-more'), gap: !!tr.querySelector('.dt-mail-more-gap'), right: Math.round(tr.getBoundingClientRect().right - tr.querySelector('.dt-mail-time').getBoundingClientRect().right) })); })()`);
             const signIn = { ...AGENTS[1], name: 'ag-three', session_id: '00000003-0000-4000-8000-000000000003', display_name: 'Agent Three', waiting_kind: 'login', waiting_summary: 'Sign in', board_project: 'team-c' };
             await reseed([AGENTS[0], signIn]);
-            await waitFor(`document.querySelectorAll('${T} tr.dt-mailed').length === 2`, at + 'a permission row and a sign-in row', 8000);
-            let al = await rights();
-            assert.ok(al.length === 2 && al.every(x => x.dismiss && !x.more) && !al.some(x => x.gap) && new Set(al.map(x => x.right)).size === 1, at + 'every waiting row has direct Dismiss, with aligned times (#20203): ' + JSON.stringify(al));
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2 && [...document.querySelectorAll('${T} .nl-row')].some(r => /Agent Three/.test(r.textContent))`, at + 'a permission row and a sign-in row', 8000);
+            let al = await ev(LROWS);
+            assert.ok(al.length === 2 && al.every(x => x.dismiss && x.fits) && new Set(al.map(x => x.whenRight)).size === 1, at + 'every waiting row has Dismiss, with aligned times (#20203): ' + JSON.stringify(al));
             await reseed([signIn]);
-            await waitFor(`document.querySelectorAll('${T} tr.dt-mailed').length === 1`, at + 'a list of one sign-in row', 8000);
-            al = await rights();
-            assert.ok(al.length === 1 && al[0].dismiss && !al[0].more && !al[0].gap && al[0].right <= 16, at + 'a lone sign-in row has direct Dismiss without reserving header menu space: ' + JSON.stringify(al));
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 1`, at + 'a list of one sign-in row', 8000);
+            al = await ev(LROWS);
+            assert.ok(al.length === 1 && al[0].dismiss && al[0].fits, at + 'a lone sign-in row has Dismiss and stays inside the width: ' + JSON.stringify(al));
             await reseed(AGENTS);
-            await waitFor(`document.querySelectorAll('${T} tr.dt-mailed').length === 2`, at + 'the two waiting agents again', 8000);
+            await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2`, at + 'the two waiting agents again', 8000);
             // the marker's `since` is in the future: every seeded task counts as read, so the plain row is measured
             const readAs = since => ev(`localStorage.setItem('coral.inbox.read.v1', JSON.stringify({ since: ${since}, items: {} })); true`);
             const showTasks = async n => { await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`); await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('tasks')).then(() => true)`); await waitFor(`document.querySelectorAll('${T} tr.dt-mailed').length === 3`, at + n, 10000); };

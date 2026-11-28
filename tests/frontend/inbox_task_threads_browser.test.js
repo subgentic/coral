@@ -40,8 +40,9 @@ const BASE = require('./test_base').BASE;
                 const entry = window.__m.entry;
                 window.__m.entry = function(a) { return withWaiting(entry.call(this, a)); };
                 state.liveSessions = state.liveSessions.map(withWaiting); return true; })`);
-            await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr.dt-row').length >= 10`, `${at}the ten items`, 20000);
+            // #22206 (ruling #287703): the Inbox's Needs you is the v19 ledger, grouped by goal with no task headings; the task groups this suite is about are the team-scoped Needs you's, so it drives the team page's Needs tab
+            await ev(`window.openTeamPage('${team}', {tab:'needs'}); true`);
+            await waitFor(`document.querySelectorAll('#team-panel-needs tbody tr.dt-row').length >= 10`, `${at}the ten items`, 20000);
             check(await ev(`document.querySelectorAll('.dt-group-task').length`) === 0, `${at}with Group by goal off there are no task headings`);
 
             // Group by goal on, through the Filters panel
@@ -50,7 +51,7 @@ const BASE = require('./test_base').BASE;
             await ev(`(()=>{const s=document.querySelector('.inbox-group-review-toggle select');s.value='task';s.dispatchEvent(new Event('change',{bubbles:true}))})(); true`);
             await ev(`document.getElementById('inbox-needs-toggle').click(); true`);
             await waitFor(`document.querySelectorAll('.dt-group-task').length === 2`, `${at}two task headings`, 10000);
-            const shape = () => ev(`[...document.querySelectorAll('#group-table-view tbody tr')].map(tr => tr.classList.contains('dt-group-task') ? 'TASK:' + tr.textContent.replace(/\\s+/g, ' ').trim() : tr.classList.contains('dt-group') ? 'GOAL:' + tr.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40) : 'row:' + (tr.querySelector('.inbox-review-name, .dt-primary') || tr).textContent.replace(/\\s+/g, ' ').trim().slice(0, 36))`);
+            const shape = () => ev(`[...document.querySelectorAll('#team-panel-needs tbody tr')].map(tr => tr.classList.contains('dt-group-task') ? 'TASK:' + tr.textContent.replace(/\\s+/g, ' ').trim() : tr.classList.contains('dt-group') ? 'GOAL:' + tr.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40) : 'row:' + (tr.querySelector('.inbox-review-name, .dt-primary') || tr).textContent.replace(/\\s+/g, ' ').trim().slice(0, 36))`);
             let rows = await shape();
             check(rows.filter(r => r.startsWith('GOAL:Goal #1')).length === 1, `${at}the goal heading is drawn once, not before each task: ` + JSON.stringify(rows));
             const t11 = rows.findIndex(r => r.startsWith('TASK:Task #11')), t12 = rows.findIndex(r => r.startsWith('TASK:Task #12')), goal = rows.findIndex(r => r.startsWith('GOAL:Goal #1'));
@@ -84,10 +85,10 @@ const BASE = require('./test_base').BASE;
                 await ev(`window._coralLoadLiveSessions().then(() => true)`);
                 check(await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(({state}) => ['waiting-dev','input-dev','stray-dev'].every(id => state.liveSessions.find(s => s.session_id === id)?.waiting_for_input) && state.liveSessions.find(s => s.session_id === 'waiting-dev')?.task?.id === 11)`), `${at}live refresh retains the waiting agents and their task metadata`);
                 const q = await head(11); await press(q);
-                await ev(`(async () => { window.__oldBody = document.querySelector('#group-table-view tbody'); window.__oldBtn = [...document.querySelectorAll('.dt-group-toggle')].find(x => x.textContent.includes('Task #11')); window.__asks = window.__asks.concat([{ board: '${team}', kind: 'ask', id: 100 + window.__asks.length, asker: 'Developer', text: 'A new question while you press ' + window.__asks.length, cut: false, at: new Date().toISOString(), buttons: [] }]); const m = await import((window.__coralStatic || '/static/') + 'operator_asks.js'); await m.refreshOperatorAsks(true); await m.refreshOperatorAsks(true); return true; })()`);
+                await ev(`(async () => { window.__oldBody = document.querySelector('#team-panel-needs tbody'); window.__oldBtn = [...document.querySelectorAll('.dt-group-toggle')].find(x => x.textContent.includes('Task #11')); window.__asks = window.__asks.concat([{ board: '${team}', kind: 'ask', id: 100 + window.__asks.length, asker: 'Developer', text: 'A new question while you press ' + window.__asks.length, cut: false, at: new Date().toISOString(), buttons: [] }]); const m = await import((window.__coralStatic || '/static/') + 'operator_asks.js'); await m.refreshOperatorAsks(true); await m.refreshOperatorAsks(true); return true; })()`);
                 await ev(`new Promise(r => setTimeout(r, 700))`); /* sleep-ok: the read has landed; the page holds the redraw while the finger is down (sidebar_groups, #12636) and draws it right after the lift */
                 await lift(q);
-                check(await waitFor(`!window.__oldBtn.isConnected && [...document.querySelectorAll('#group-table-view tbody tr')].some(tr => /A new question while you press/.test(tr.textContent))`, `${at}the table is drawn again right after the lift`, 8000).then(() => true, () => false), `${at}the heading button was replaced by the redraw that came with the lift (the new question drawn)`);
+                check(await waitFor(`!window.__oldBtn.isConnected && [...document.querySelectorAll('#team-panel-needs tbody tr')].some(tr => /A new question while you press/.test(tr.textContent))`, `${at}the table is drawn again right after the lift`, 8000).then(() => true, () => false), `${at}the heading button was replaced by the redraw that came with the lift (the new question drawn)`);
                 const took = await waitFor(`[...document.querySelectorAll('.dt-group-toggle')].find(x => x.textContent.includes('Task #11')).getAttribute('aria-expanded') === '${state}'`, `${at}the heading is ${state === 'true' ? 'open' : 'shut'} after a tap whose redraw comes between the lift and the click`, 5000).then(() => true, () => false);
                 await ev(`new Promise(r => setTimeout(r, 900))`); /* sleep-ok: a double toggle would show up late, from the click that follows */
                 check(await ev(`[...document.querySelectorAll('.dt-group-toggle')].find(x => x.textContent.includes('Task #11')).getAttribute('aria-expanded') === '${state}'`), `${at}and it stays ${state === 'true' ? 'open' : 'shut'}: one tap, one toggle`);

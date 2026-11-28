@@ -7,10 +7,10 @@ const BASE = require('./test_base').BASE;
 const BOARD = 'qa-review-chip-more';
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const chips = `Object.fromEntries([...document.querySelectorAll('#group-table-view button.goals-chip')].map(b=>{const s=b.textContent.trim();return [s.replace(/ [0-9]+\\+?$/,''),s];}))`;
+    // v19 (the approved Needs you mock): the counts are the list's "N items" line (a phone's "N · M new" count) and the Waiting on you tab; while files for review are still to read they are a lower bound, "N+" (#16619, #22206)
+    const counts = `(() => { const sum = document.querySelector('#group-table-view .needs-ledger .nl-summary strong'), ph = document.querySelector('.nl-phone-count'), tab = document.querySelector('#group-table-view .inbox-needs-tab[data-needs-tab="you"] .inbox-needs-tab-count'); const vis = e => !!e && e.getClientRects().length > 0; return { items: vis(sum) ? sum.textContent.replace(/ items$/, '') : vis(ph) ? ph.textContent.split(' · ')[0] : null, tab: tab ? tab.textContent.trim() : null }; })()`;
     const expect = async (n, label) => {
-        await waitFor(`(${chips})['All'] === 'All ${n}' && (${chips})['For review'] === 'For review ${n}'`,label,8000,chips);
-        assert.equal(await ev(`(${chips})['Question']`),undefined,'zero-count question pill is hidden');
+        await waitFor(`(() => { const c = ${counts}; return c.items === '${n}'; })()`,label,8000,counts);
     };
     const search = async q => {
         await ev(`(() => {const s=document.querySelector('#inbox-needs-search');s.value=${JSON.stringify(q)};s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));})()`);
@@ -29,6 +29,7 @@ const BOARD = 'qa-review-chip-more';
                 localStorage.removeItem('coral-inbox-needs-filters'); T.state.liveSessions=[];T.state.servers=[];T.state.settings.inbox_welcome='off'; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>import((window.__coralStatic||'/static/')+'inbox_reviews.js')).then(m=>m.refreshReviews(true)).then(()=>true)`);
             await expect('2+',width+' first page is a lower bound');
+            assert.equal((await ev(counts)).tab, '2+', width+' the Waiting on you tab says the same lower bound');
             await search('Only');
             await expect('1',width+' complete filtered result stays exact despite unfinished global pages');
             await search('');
@@ -36,6 +37,7 @@ const BOARD = 'qa-review-chip-more';
             await waitFor(`!!document.querySelector('#group-table-view [data-review-more]')`,'unfiltered Show more',5000);
             await ev(`document.querySelector('#group-table-view [data-review-more]').click();true`);
             await expect('3',width+' final global page removes plus');
+            assert.equal((await ev(counts)).tab, '3', width+' and the tab is exact once the last page is in');
             await search('Plan');
             await expect('2+',width+' filtered pages use their own lower bound despite complete global pages');
             await waitFor(`!!document.querySelector('#group-table-view .inbox-more-files button')`,'filtered Show more',5000);

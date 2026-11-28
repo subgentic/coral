@@ -54,7 +54,7 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             const show = async (po, expect) => {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 }); // the pointer is off the list (a pointer resting on it holds the rows still, #14173)
                 await ev(`window.__waiting = false; window.__answers = []; window.__status = 200; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 0`, `${at}the row leaves`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, `${at}the row leaves`, 8000);
                 await ev(`window.__po = ${JSON.stringify(po)}; window.__ws += 1; window.__waiting = true; true`); await refresh();
                 await waitFor(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss)').length === ${expect}`, `${at}the row's ${expect} choice(s)`, 10000);
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the folded table settles after the first paint
@@ -63,7 +63,7 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             // 1) the menu on the real row: one button, the sentence, reachable
             await show(MENU(), 1);
             assert.deepEqual(await rowButtons(), ['Not now'], `${at}only Not now is a button`);
-            const rowWords = await ev(`document.querySelector('#group-table-view tbody tr').textContent`);
+            const rowWords = await ev(`document.querySelector('#group-table-view .nl-row').textContent`);
             check(/Claude wants to use your browser/.test(rowWords) && !/Notification:/.test(rowWords), `${at}the row's headline is what it asks, not the event's 'Notification:' prefix (#16658): ` + JSON.stringify(rowWords.slice(0, 120)));
             const note = await ev(`(() => { const n = document.querySelector('#group-table-view .inbox-answers .inbox-browser-note'); return n && n.textContent; })()`);
             check(note && /Not now: Claude goes on without browser tools; nothing is installed/.test(note) && /Dismiss only hides this notice; Claude keeps waiting/.test(note) && /open the agent/.test(note), `${at}the sentence says what Not now and Dismiss do and where the rest is (#17803): ` + JSON.stringify(note));
@@ -100,9 +100,9 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             for (const [name, po] of Object.entries(cases)) {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 }); // off the list
                 await ev(`window.__waiting = false; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 0`, `${at}${name}: the row leaves`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 0`, `${at}${name}: the row leaves`, 8000);
                 await ev(`window.__po = ${JSON.stringify(po)}; window.__ws += 1; window.__waiting = true; window.__answers = []; true`); await refresh();
-                await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 1`, `${at}${name}: the row`, 8000);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, `${at}${name}: the row`, 8000);
                 await new Promise(r => setTimeout(r, 600)); // sleep-ok: the choices are read once the row is drawn
                 const got = await rowButtons();
                 check((await ev(`document.querySelectorAll('#group-table-view .inbox-answers .inbox-answer').length`)) === 0 && JSON.stringify(got) === JSON.stringify(['Open agent']) && !(await ev(`!!document.querySelector('#group-table-view .inbox-browser-note')`)), `${at}${name}: ZERO answer buttons (only Open agent) and no browser sentence (the menu is not exactly this one): ` + JSON.stringify(got));

@@ -5,7 +5,7 @@ const { connect } = require('./agent_view_harness');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
-const FOLDERS = [['needs', 'Search waiting on you'], ['tasks', 'Search tasks'], ['goals', 'Search goals']];
+const FOLDERS = [['needs', 'Search Needs you'], ['tasks', 'Search tasks'], ['goals', 'Search goals']]; // Needs you's box is "Search Needs you" (the approved v19 mock); on a phone v19 draws a title bar (Needs you, its count, Select) and no search
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -34,7 +34,11 @@ const FOLDERS = [['needs', 'Search waiting on you'], ['tasks', 'Search tasks'], 
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the top field follows the page's redraw on the next frame
                 const s = await state();
                 if (key === 'needs') await shot(`top-search-needs-${w}`);
-                if (mobile && w === 700) {
+                if (mobile && key === 'needs') { // the v19 phone page (under 768 px): its own title bar, no search field at the top or under it, nothing wider than the screen
+                    const head = await ev(`(() => { const h = document.querySelector('#top-phone-bar'); return h ? h.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
+                    check(`${label}/needs: the v19 phone page has no search field (the mock's phone has a title bar), the hamburger (under 640 px) is there, nothing is wider than the screen`, !s.top && !s.box && (w >= 640 || s.menu) && s.over <= 0, JSON.stringify(s)); // 640-767 px: the view dropdown is the pill, not the hamburger
+                    check(`${label}/needs: the title bar says Needs you`, /Needs you/.test(head), head);
+                } else if (mobile && w === 700) {
                     check(`${label}/${key}: between 640 and 767 px the view dropdown is still the pill: the page keeps its own box named "${name}", the pill has no search`, !s.top && s.box && s.boxName === name, JSON.stringify(s));
                 } else if (mobile) {
                     check(`${label}/${key}: the top pill is the search field, named "${name}"`, s.top && s.topName === name + ' from the top bar' && s.topPh === name, JSON.stringify(s));
@@ -46,14 +50,14 @@ const FOLDERS = [['needs', 'Search waiting on you'], ['tasks', 'Search tasks'], 
             }
             if (mobile && w === 390) {
                 // typing in the top field reaches the page's search: a word that matches nothing shows the page's empty state, and clearing it brings the page back
-                await ev(`(() => { const d = [...document.querySelectorAll('.view-list-item[data-key="needs"]')]; (d.find(b => b.getClientRects().length > 0) || d[0]).click(); return true; })()`);
-                await waitFor(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder === 'Search waiting on you'`, 'back on Needs you', 5000);
+                await ev(`(() => { const d = [...document.querySelectorAll('.view-list-item[data-key="tasks"]')]; (d.find(b => b.getClientRects().length > 0) || d[0]).click(); return true; })()`); // a page whose phone keeps the top search (Needs you's v19 phone has none)
+                await waitFor(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder === 'Search tasks'`, 'back on Tasks', 5000);
                 await ev(`window.__seen = []; document.querySelector('#group-table-view .list-bar-search').addEventListener('input', e => window.__seen.push(e.target.value)); document.querySelector('header.top-bar .phone-bar-search').focus(); true`);
                 await client.Input.insertText({ text: 'zzqq' }); await new Promise(r => setTimeout(r, 300)); // sleep-ok: the page debounces typing
                 check(`390: typing in the top field reaches the page's search box`, JSON.stringify(await ev(`window.__seen`)).includes('zzqq') && (await ev(`document.querySelector('#group-table-view .list-bar-search').value`)) === 'zzqq', JSON.stringify(await ev(`window.__seen`)));
-                await ev(`(() => { const d = [...document.querySelectorAll('.view-list-item[data-key="tasks"]')]; (d.find(b => b.getClientRects().length > 0) || d[0]).click(); return true; })()`);
-                await waitFor(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder === 'Search tasks'`, 'Tasks', 5000);
-                check(`390: another tab's field has that tab's own words, not what was typed on Needs you`, (await ev(`document.querySelector('header.top-bar .phone-bar-search').value`)) !== 'zzqq', await ev(`document.querySelector('header.top-bar .phone-bar-search').value`));
+                await ev(`(() => { const d = [...document.querySelectorAll('.view-list-item[data-key="goals"]')]; (d.find(b => b.getClientRects().length > 0) || d[0]).click(); return true; })()`);
+                await waitFor(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder === 'Search goals'`, 'Goals', 5000);
+                check(`390: another tab's field has that tab's own words, not what was typed on Tasks`, (await ev(`document.querySelector('header.top-bar .phone-bar-search').value`)) !== 'zzqq', await ev(`document.querySelector('header.top-bar .phone-bar-search').value`));
                 await ev(`window.switchNavTab('agents'); true`); await new Promise(r => setTimeout(r, 300)); // sleep-ok: the field follows the view away
                 check(`390: on another view the pill has no Inbox page search in it`, !/needs|tasks|goals/i.test(await ev(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder || ''`)) && (await ev(`!!document.querySelector('header.top-bar .phone-bar-title-text')`)));
             }

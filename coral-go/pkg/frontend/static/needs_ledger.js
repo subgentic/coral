@@ -52,12 +52,12 @@ export function needsLedger(cfg) {
         const phoneTitle = phoneSummary.querySelector('.nl-phone-title') || el('strong', 'nl-phone-title', 'Needs you');
         const phoneCount = phoneSummary.querySelector('.nl-phone-count') || button('', 'btn btn-quiet nl-phone-count', () => phoneSummary._toggleTools());
         const phoneSelect = phoneSummary.querySelector('.nl-phone-select') || button('', 'btn btn-quiet nl-phone-select', () => phoneSummary._select());
-        phoneCount.textContent = `${rows.length} · ${rows.filter(unread).length} new`;
+        phoneCount.textContent = `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`; // '+' while files for review are still to read: a lower bound (#16619)
         phoneSelect.textContent = selecting || selected.length ? 'Cancel' : 'Select';
         if (!phoneTitle.isConnected || !phoneCount.isConnected || !phoneSelect.isConnected) phoneSummary.replaceChildren(phoneTitle, phoneCount, phoneSelect);
         phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-label', 'Show Needs you search and filters');
         if (phoneFocus) phoneSummary.querySelector(phoneFocus)?.focus({ preventScroll: true });
-        summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : `${rows.length} items`));
+        summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : `${rows.length}${cfg.more ? '+' : ''} items`));
         if (!selected.length) { summary.append(el('span', 'nl-summary-new', `· ${rows.filter(unread).length} new`)); const select = button(selecting ? 'Cancel' : 'Select', 'btn btn-small btn-quiet nl-selection-mode', () => { if (selecting) api.clear(); else { selecting = true; sync(); } }); summary.append(select); }
         else {
             for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.goalDone) ? ['Mark unread', 'Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => action.run(chosen())); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
@@ -100,9 +100,10 @@ export function needsLedger(cfg) {
         const kindIcon = row.review ? (/image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'code' : 'description') : isPermission ? 'lock' : isQuestion ? 'waving_hand' : 'inbox';
         r.append(!row.review && !isPermission && !isQuestion ? cfg.kindIcon(row) : icon(kindIcon, row.review ? 'File for review' : isPermission ? 'Permission prompt' : 'Question'), body, side);
         const words = safe(cfg.words(row)).replace(/^\s*@Operator\s*:?\s*/i, ''), lines = words.split('\n').filter(Boolean);
-        const title = row.review ? safe(row.review.name) : isPermission ? `${safe(name(row))} ${/^Wants to edit a file outside/i.test(words) ? 'wants to edit a file outside its folder' : /^Wants to run:/i.test(words) ? 'wants to run a command' : 'needs permission'}` : isQuestion ? lines[0] || 'Question' : safe(name(row));
+        const title = row.review ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} ${/^Wants to edit a file outside/i.test(words) ? 'wants to edit a file outside its folder' : /^Wants to run:/i.test(words) ? 'wants to run a command' : 'needs permission'}` : isQuestion ? lines[0] || 'Question' : safe(name(row));
+        // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206)
         const heading = el('div', 'nl-title', title); r.setAttribute('aria-label', title);
-        if (row.review) { const fileButton = button(title, 'nl-file-open', () => open(row)); heading.replaceChildren(fileButton); if (Number(row.review.version) > 1) fileButton.append(el('span', 'nl-version', `version ${row.review.version}`)); }
+        if (row.review) { const fileButton = button(title, 'nl-file-open', () => openRow(row)); heading.replaceChildren(fileButton); if (Number(row.review.version) > 1) fileButton.append(el('span', 'nl-version', `version ${row.review.version}`)); }
         body.append(heading);
         if (row.review) { const note = cfg.fileQuestion(row); if (note) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note))); }
         else body.append(meta(row, flat));
@@ -142,9 +143,33 @@ export function needsLedger(cfg) {
             if (hover.childNodes.length) side.insertBefore(hover, side.querySelector('.nl-when'));
             more(side, entries, title);
         }
-        r.addEventListener('click', e => { if (!e.target.closest('button,a,input,label,details')) open(row); });
-        r.addEventListener('keydown', e => { if (e.target === r && e.key === 'Enter') { e.preventDefault(); open(row); } });
+        r.addEventListener('click', e => { if (!e.target.closest('button,a,input,label,details')) openRow(row); });
+        r.addEventListener('keydown', e => { if (e.target === r && e.key === 'Enter') { e.preventDefault(); openRow(row); } });
         return r;
+    }
+    const openRow = row => { if (row.review) keepPlaceAfterViewer(row); open(row); };
+    /** A file decided in the viewer leaves the list: when the viewer closes on a list without it, the list is where it was and the keyboard is on its neighbour (the next row, or the one before
+     *  at the end), not on the page (#11558, the table's keepPlace, kept on the ledger: #22206). A file closed undecided keeps its row, and the viewer gives the keyboard back to it as before. */
+    function keepPlaceAfterViewer(row) {
+        const key = keyOf(row), at = k => document.querySelector(`.nl-row[data-needs-key="${CSS.escape(k)}"]`), node = at(key), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), i = shown.indexOf(node), near = i < 0 ? '' : (shown[i + 1] || shown[i - 1])?.dataset.needsKey || '';
+        if (!node || !near) return;
+        const spots = [document.scrollingElement]; for (let e = node.parentElement; e; e = e.parentElement) if (e.scrollTop > 0) spots.push(e);
+        const tops = spots.map(e => e.scrollTop);
+        let viewer = document.getElementById('artifact-viewer'); // built on the first file opened: until then, watched for on the page
+        const watch = new MutationObserver(async () => {
+            if (!viewer) { viewer = document.getElementById('artifact-viewer'); if (viewer) { watch.disconnect(); watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); } return; }
+            if (!viewer.hidden) return; watch.disconnect();
+            let placed = false;
+            for (let k = 0; k < 90 && viewer.hidden; k++) { // the row goes when its decision lands, and the list may draw more than once as the reviews settle; a file opened again ends it
+                if (!at(key)) {
+                    const a = document.activeElement, n = at(near), first = !placed; // the first time: the keyboard is put on the neighbour even if the closing viewer gave it to another row of the list (a list drawn again since)
+                    if (first) { placed = true; spots.forEach((e, j) => { e.scrollTop = tops[j]; }); }
+                    if (n && (!a || a === document.body || !a.isConnected || first && a !== n && a.closest('.nl-row'))) { n.focus({ preventScroll: true }); const b = n.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) n.scrollIntoView({ block: 'nearest' }); }
+                }
+                await new Promise(r => requestAnimationFrame(r));
+            }
+        });
+        if (viewer) watch.observe(viewer, { attributes: true, attributeFilter: ['hidden'] }); else watch.observe(document.body, { childList: true });
     }
     function saveFile(row, save) { // the row leaves for Saved: the filled bookmark until it goes, then the keyboard on its neighbour (the button it was on is gone)
         const key = keyOf(row), node = root.querySelector(`.nl-row[data-needs-key="${CSS.escape(key)}"]`), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), i = shown.indexOf(node), near = i < 0 ? '' : (shown[i + 1] || shown[i - 1])?.dataset.needsKey || '';

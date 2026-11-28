@@ -22,7 +22,7 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 2600, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the layout settles after the text size and the window change
             const whole = await measure(); assert.ok(!whole.error, whole.error);
             assert.ok(!whole.scrolls, `${scale}: the tall window shows the whole list: ` + JSON.stringify(whole));
-            await Emulation.setDeviceMetricsOverride({ width: 1280, height: 500, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above
+            await Emulation.setDeviceMetricsOverride({ width: 1280, height: 320, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above. 320 px: the folder list is shorter since the Inbox redesign (Your work and Chats, six rows), and 500 px holds all of it
             const part = await measure();
             assert.ok(part.scrolls, `${scale}: the short window makes the list scroll: ` + JSON.stringify(part));
             assert.ok(part.rowGap >= 8 && (part.countGap === null || part.countGap >= 8), `${scale}: the highlight and the count end 8 px or more before the scrollbar: ` + JSON.stringify(part));

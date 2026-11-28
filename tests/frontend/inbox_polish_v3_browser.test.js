@@ -21,15 +21,14 @@ const question = '@Operator Please inspect this command. ' + 'Context to keep th
     return real(u,o); }; window.switchNavTab('hub-inbox'); })()`);
    await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true))`);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('needs'))`);
-   await waitFor(`!!document.querySelector('.inbox-ask-expand')`, 'question preview', 10000);
-   await ev(`document.querySelector('.inbox-ask-expand').click(); true`); await ev(framesJs(3));
+   await waitFor(`!!document.querySelector('#group-table-view .nl-row.nl-question .nl-question-box .inbox-command code')`, 'the question on the Needs you ledger, its command a code block', 10000); // the ledger (v19) shows the whole question: no expand step
+   await ev(framesJs(3));
    await shot(`needs-${width}`);
-   await ev(`window.__kindColor=getComputedStyle(document.querySelector('.inbox-kind-icon')).color;true`);
    try {
-    assert.equal(await ev(`document.querySelector('.inbox-ask-name code')?.textContent`),command+'\n',`${width}: expanded command remains a whole code block`);
-    await ev(`window.__copied=''; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}}); document.querySelector('.inbox-command button').click();true`);
+    assert.equal(await ev(`document.querySelector('.nl-question-box .inbox-command code')?.textContent`),command+'\n',`${width}: the command remains a whole code block`);
+    await ev(`window.__copied=''; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}}); document.querySelector('.nl-question-box .inbox-command button').click();true`);
     await waitFor(`window.__copied===${JSON.stringify(command+'\n')}`, 'Copy preserves exact command', 3000);
-    assert.ok(await ev(`document.querySelector('.inbox-ask-name').textContent.includes('The final line stays visible.')`));
+    assert.ok(await ev(`document.querySelector('.nl-question-box').textContent.includes('The final line stays visible.')`), `${width}: the question's last line is shown`);
    } catch (e) { failures.push(e.message); }
    if (width === 390) {
     const parity = await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');const rows=state.inboxFolderRows().sections;const d=await import((window.__coralStatic||'/static/')+'phone_drawer.js');const nodes=d.drawerTop();return {want:rows.flatMap(s=>s.items.map(i=>[i.label,i.count==null?(i.unread&&i.total!=null?String(i.total):''):String(i.count)])),got:nodes.filter(n=>n.matches?.('button.nav-drawer-folder')).map(n=>[n.querySelector('.nav-drawer-label').textContent,n.querySelector('.nav-drawer-count')?.textContent||''])};})()`);
