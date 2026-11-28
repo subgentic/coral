@@ -9,6 +9,7 @@ import { whenText } from './when_text.js';
 import { pollEvery } from './overload.js';
 import { onArtifactsRev } from './artifacts_feed.js';
 import { allTasksOf } from './goal_words.js';
+const { operatorAsks, onOperatorAsksChanged } = await importOnce('./operator_asks.js');
 const { needsReviewAttention } = await importOnce('./inbox_review_state.js');
 const { el } = await importOnce('./dom_el.js');
 const Ledger = await importOnce('./goal_ledger_rows.js');
@@ -34,7 +35,7 @@ export function goalFoldButton() {
     b.classList.add('goals-fold-all'); foldButtons.add(b);
     return b;
 }
-let mounted = null, reading = 0; const readQueue = [];
+let mounted = null, reading = 0, changeRevision = 0; const readQueue = [];
 async function limitedRead(run) { if (reading < 3) reading++; else await new Promise(resolve => readQueue.push(resolve)); try { return await run(); } finally { const next = readQueue.shift(); if (next) next(); else reading--; } }
 export function decisionState(a) {
     const tags = a.tags || [];
@@ -169,8 +170,9 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             if (!folds.get(key) || (st.error && !retry)) return;
             if (st.busy) { st.waiters.push(() => { if (card.isConnected) paint(); }); return; }
             if ((!more && st.loaded && Date.now() - st.at < 30000)) return;
+            const revision = changeRevision;
             st.busy = true;
-            try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); }
+            try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) queueMicrotask(() => mounted?.refresh()); } }
         }
         refreshers.push(() => { if (folds.get(key)) load(false); }); cards.push({ key, paint, load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
@@ -181,6 +183,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
 pollEvery(() => { if (mounted?.root.isConnected && mounted.root.getClientRects().length) mounted.refresh(); }, 30000);
-function changed() { for (const st of entries.values()) st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) mounted.refresh(); }
+function changed() { changeRevision++; for (const st of entries.values()) st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) mounted.refresh(); }
 onArtifactsRev(changed);
 for (const type of ['coral:review-approved', 'coral:reviews-changed']) document.addEventListener(type, changed);
+
+// A reply removes the open ask before the answered-history read: repaint from both authoritative lists.
+let lastQuestions = JSON.stringify(operatorAsks());
+onOperatorAsksChanged(() => { const next = JSON.stringify(operatorAsks()); if (next === lastQuestions) return; lastQuestions = next; changed(); });
