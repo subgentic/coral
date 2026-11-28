@@ -2,7 +2,6 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
-const { kindItems, pickKind } = require('./helpers/needs_ledger');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -23,15 +22,15 @@ const BASE = require('./test_base').BASE;
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             await waitFor(`document.querySelector('#group-table-view button[aria-label="Answer the question of Lead"]')`, 'one board ask', 10000);
             const pick = async (label, expected) => {
-                const kinds = await kindItems(ev, waitFor);
+                const kinds = await ev(`[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].map(b=>b.textContent.trim())`);
                 const before = label === 'All' ? await ev(`document.querySelector('.nl-summary>strong').textContent`) : kinds.find(word=>word.startsWith(label+' '));
                 if (before !== (label === 'All' ? `${expected} items` : `${label} ${expected}`)) failures.push(`${width}: expected ${label} ${expected}, got ${before}`);
-                await pickKind(ev, waitFor, label);
+                await ev(`(()=>{const phone=document.querySelector('.nl-phone-count');const bar=document.querySelector('.needs-ledger-toolbar');if(phone&&bar&&!bar.getClientRects().length)phone.click();const b=[...document.querySelectorAll('.needs-ledger-toolbar .team-tb-pills button')].find(b=>b.textContent.trim()===${JSON.stringify(label==='Question'?'Questions':'All')});if(!b)throw Error('Missing visible quick filter');b.click();return true})()`);
                 await ev(framesJs(6));
                 const count = await ev(`document.querySelectorAll('#group-table-view :is(.nl-row,tr:not(.dt-group))').length`);
                 if (count !== expected) failures.push(`${width}: ${label} lists ${count}, expected ${expected}`);
             };
-            await pick('All', 1); await pick('Question', 1); assert.equal((await kindItems(ev, waitFor)).some(word=>/^Permission 0$/.test(word)), false, '#20203: empty kinds are hidden'); await pick('All', 1);
+            await pick('All', 1); await pick('Question', 1); assert.equal((await ev(`[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].map(b=>b.textContent.trim())`)).some(word=>/^Permission 0$/.test(word)), false, '#20203: empty kinds are hidden'); await pick('All', 1);
             assert.equal(await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`), '1', 'the badge counts the one unread review');
         }
         // C8: saving the only review removes it from both the All chip and the list.
