@@ -37,7 +37,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-file').length === 1`, at + 'the one review row', 15000);
             // On the ledger (#22094) the row's title is the file's name and a chip says which version it is ('version 3'); the whole 'version 3 of 3' line is the viewer's header, checked below
             const from = await ev(`(([...document.querySelectorAll('#group-table-view .nl-row.nl-file')][0] || {}).textContent || '')`);
-            check(/version 3\b/.test(from) && !from.includes('(file '), at + `the row says its version: ${JSON.stringify(from)}`);
+            check(/version 3(?!\d)/.test(from) && !from.includes('(file '), at + `the row says its version: ${JSON.stringify(from)}`);
             await ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); document.querySelector('#group-table-view .nl-file-open').click(); true`);
             await waitFor(`!!document.getElementById('artifact-viewer') && !document.getElementById('artifact-viewer').hidden && !!document.querySelector('#artifact-viewer .av-current')`, at + 'the viewer opens with its versions', 10000);
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(3))}`, at + 'the header says v3', 6000);

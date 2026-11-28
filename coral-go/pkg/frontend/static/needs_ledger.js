@@ -42,6 +42,12 @@ export function needsLedger(cfg) {
         input.addEventListener('change', () => { for (const r of items.filter(eligible)) (input.checked ? state.selected.add(keyOf(r)) : state.selected.delete(keyOf(r))); sync(); });
         hit.addEventListener('click', e => e.stopPropagation()); checks.push({ input, items }); return hit;
     }
+    async function keepPlace(run) { // a bar action takes its rows (and the bar) out: the keyboard goes to the row beside the last one it took, not to the page
+        const keys = new Set(chosen().map(keyOf)), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), at = shown.map(n => keys.has(n.dataset.needsKey)), last = at.lastIndexOf(true);
+        const near = last < 0 ? '' : (shown.slice(last + 1).find(n => !keys.has(n.dataset.needsKey)) || [...shown.slice(0, last)].reverse().find(n => !keys.has(n.dataset.needsKey)))?.dataset.needsKey || '';
+        await run();
+        for (let k = 0; near && k < 60; k++) { const a = document.activeElement; if (!a || a === document.body || !a.isConnected) document.querySelector(`.nl-row[data-needs-key="${CSS.escape(near)}"]`)?.focus({ preventScroll: true }); await new Promise(r => requestAnimationFrame(r)); }
+    }
     function sync() {
         const selected = chosen(); root.classList.toggle('nl-has-selection', !!selected.length); root.classList.toggle('nl-selection-active', selecting || !!selected.length); state.select = selecting;
         for (const { input, items } of checks) { const available = items.filter(eligible), n = available.filter(r => state.selected.has(keyOf(r))).length; input.checked = n > 0 && n === available.length; input.indeterminate = n > 0 && n < available.length; input.disabled = !available.length; }
@@ -60,7 +66,7 @@ export function needsLedger(cfg) {
         summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : `${rows.length} items`));
         if (!selected.length) { summary.append(el('span', 'nl-summary-new', `· ${rows.filter(unread).length} new`)); const select = button(selecting ? 'Cancel' : 'Select', 'btn btn-small btn-quiet nl-selection-mode', () => { if (selecting) api.clear(); else { selecting = true; sync(); } }); summary.append(select); }
         else {
-            for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.goalDone) ? ['Mark unread', 'Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => action.run(chosen())); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
+            for (const label of ['Dismiss', 'Mark read', ...(selected.every(s => s.goalDone) ? ['Mark unread', 'Mark done', 'Not yet'] : [])]) { const action = bulkActions.find(a => a.label === label); if (!action) continue; const b = button(label === 'Mark read' ? 'Mark as read' : label, 'btn btn-small', () => keepPlace(() => action.run(chosen()))); b.disabled = !!action.disabled?.(selected) || !!action.hidden?.(selected); if (b.disabled) b.title = action.why?.(selected) || 'Not available for these items'; summary.append(b); }
             summary.append(button('Clear', 'btn btn-small btn-quiet', api.clear));
         }
     }
