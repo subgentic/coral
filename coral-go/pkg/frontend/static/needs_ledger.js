@@ -113,6 +113,7 @@ export function needsLedger(cfg) {
         if (row.review) { const note = cfg.fileQuestion(row); if (note) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note))); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
         else body.append(meta(row, flat));
         const contextNote = cfg.contextNote(row); if (contextNote) body.append(el('div', 'nl-meta', safe(contextNote)));
+        if (row.review) { const said = cfg.fileCommented?.(row); if (said) { r.dataset.commented = ''; for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); body.append(line); } } } // a file you commented on and its agent has not answered: your words and 'You commented ..., waiting for <agent>' (#20735 option A, kept on the ledger: #22262)
         if (!row.review && !isQuestion && !isPermission && words) body.append(el('div', 'nl-other-text', words));
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'), text = lines.slice(1).join('\n'); cfg.questionBox(box, row, text); body.append(box); }
         if (isQuestion) { const extra = cfg.questionExtra?.(row); if (extra) body.append(extra); }

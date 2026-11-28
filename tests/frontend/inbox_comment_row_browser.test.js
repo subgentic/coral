@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'comment-row-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`; // the Needs you ledger (v19): a file's group may start folded, its row is there either way
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(name)}))`; // the Needs you ledger (v19): a file's group may start folded, its row is there either way; Waiting on an agent is still a table
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const marker = name => ev(`!![...(${row(name)}).querySelectorAll('.inbox-new-comments')].find(t => /[1-9][0-9]* new comments?/.test(t.textContent))`);
     try {

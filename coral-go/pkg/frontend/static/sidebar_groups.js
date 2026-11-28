@@ -189,7 +189,7 @@ function drawTable() {
     const compare = html.replace(/(class="item-meta group-table-status" role="status">)[^<]*/g, '$1');
     const drawn = compare + (src.signature?.() || '') + (folderPage ? `|head:${folderPage.title}` : '') + (bar?.signature || '') + tables.map(x => (x.node ? `|${x.signature || ''}` : '')).join('') + (lead ? `|${lead.signature}` : ''); // a table with its own rows says what they are (signature): the same rows are not drawn again
     // A row the keyboard is on keeps it across a redraw (the Inbox's "waiting 4 min" moves on every 30 seconds while the table is the only list, #7004): it is found again by its class and data attributes
-    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, .inbox-ask-subject-link, .nl-row';
+    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, .inbox-ask-subject-link, .nl-row, .nl-meta a'; // (#22262) a Needs you row's meta link (its task, goal or team) too
     const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.rows || [])].indexOf(a.closest('tr')) } : null;
     if (host.dataset.drawn !== drawn) {
         hooks.wipe(host, html);
@@ -257,7 +257,7 @@ const holding = () => heldAt !== null && Date.now() - heldAt < 10000 && !!heldEl
 function flushLater() { if (flushTimer !== null) return; flushTimer = setTimeout(() => { flushTimer = null; if (deferredKind === null) return; if (holding()) { flushLater(); return; } const k = deferredKind; deferredKind = null; redrawDeferred(k); }, 300); } // a deferred redraw is not lost if the release never arrives
 function releasePointer() { if (heldAt === null) return; heldAt = null; heldEl = null; const k = deferredKind; deferredKind = null; if (k) setTimeout(() => { if (!holding()) redrawDeferred(k); }, 0); } // after the mouseup and the click of this very press have reached the button that was pressed (a redraw inside pointerup would take it out of the page first)
 if (typeof document !== 'undefined') {
-    document.addEventListener('pointerdown', e => { if (e.target instanceof Element && e.target.closest('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } }, true);
+    document.addEventListener('pointerdown', e => { if (e.target.closest?.('#group-table-view')) { heldAt = Date.now(); heldEl = e.target; } }, true);
     document.addEventListener('pointerup', releasePointer, true); document.addEventListener('pointercancel', releasePointer, true); window.addEventListener('blur', releasePointer);
 }
 
@@ -281,7 +281,7 @@ function leaveList() { hoverOver = false; const k = deferredKind, had = hoverHel
 if (typeof document !== 'undefined') {
     // Every mouse move says where the pointer is now: a button that was pressed and then replaced (an answered row's choices) sends no pointerout, so the way out is seen on the first move outside the list.
     document.addEventListener('pointermove', e => { if (!canHover()) return; const inside = e.target instanceof Element && !!e.target.closest('#group-table-view :is(tbody,ul)'); if (inside) hoverOver = true; else if (hoverOver) leaveList(); }, true);
-    document.addEventListener('pointerout', e => { if (hoverOver && e.relatedTarget === null) leaveList(); }, true); // the pointer left the window
+    document.addEventListener('pointerout', e => { if (hoverOver && !e.relatedTarget) leaveList(); }, true); // the pointer left the window
     window.addEventListener('blur', leaveList);
 }
 
@@ -304,7 +304,7 @@ export function refreshGroupTable(kind) {
 export function openFirstGroupTable(kind) {
     const src = sources.get(kind);
     if (src && src.landing) return src.keys().length ? openGroupTable(kind, LANDING) : false;
-    const first = src && src.keys()[0];
+    const first = src?.keys()[0];
     return first != null ? openGroupTable(kind, first) : false;
 }
 

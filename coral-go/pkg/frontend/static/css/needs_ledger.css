@@ -870,6 +870,7 @@
 
 @media(max-width:767px),(pointer:coarse) {
     .needs-ledger .nl-meta .agent-name { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+    .needs-ledger .nl-meta a:not(.team-label-link) { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; } /* a row's task or goal link is a 44 px target too (#22262; the team link's area is task #22225's) */
 }
 
 .needs-ledger .nl-row > .nl-icon { height:20px; }
