@@ -51,6 +51,7 @@ const { coralReady } = require('./helpers/wait');
                     await move(2, 2);
                     const rest = await read(SEL);
                     if(label==='Desktop') assert.deepEqual(rest.bg, await ev(`(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--bg-tertiary)';document.body.append(e);const m=getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).map(Number);e.remove();return{r:m[0],g:m[1],b:m[2],a:m[3]??1}})()`), `${at}: desktop uses the approved tertiary surface`); else assert.ok(!rest.bg||rest.bg.a===0,`${at}: phone stays transparent`);
+                    const rowPoint=await centre(ROW);await move(rowPoint.x,rowPoint.y);
                     const c = await centre(SEL); await move(c.x, c.y);
                     const hov = await read(SEL);
                     if (what === 'selected') await shot(`row-kebab-${label.split(' ')[0].toLowerCase()}-${th}`, await ev(`(() => { const r = document.querySelector(${JSON.stringify(ROW)}).getBoundingClientRect(); return { x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: Math.min(r.width + 12, innerWidth), height: r.height + 12 }; })()`));
