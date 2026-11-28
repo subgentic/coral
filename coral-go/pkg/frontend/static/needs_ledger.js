@@ -2,6 +2,7 @@
  * this view only groups, lays out and selects the rows already read by Inbox. */
 import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
+import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { menuMove } from './menu_keys.js';
@@ -115,7 +116,7 @@ export function needsLedger(cfg) {
         const title = row.review ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} ${/^Wants to edit a file outside/i.test(words) ? 'wants to edit a file outside its folder' : /^Wants to run:/i.test(words) ? 'wants to run a command' : 'needs permission'}` : isQuestion ? lines[0] || 'Question' : safe(name(row));
         // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206)
         const heading = el('div', 'nl-title', title); r.setAttribute('aria-label', title);
-        if (row.review) { const fileButton = button(title, 'nl-file-open', () => openRow(row)); heading.replaceChildren(fileButton); { const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; if (v > 1) fileButton.append(el('span', 'nl-version', `version ${v}`)); } /* the number is the review's own or the first word of its version line (the line is what the server sends) */ }
+        if (row.review) { const fileButton = button(title, 'nl-file-open', () => openRow(row)); heading.replaceChildren(fileButton); { const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) fileButton.append(el('span', 'nl-version', line || `version ${v}`)); /* the server's version line ("version N of <name>", id left to Details), #14145 */ } /* the number is the review's own or the first word of its version line (the line is what the server sends) */ }
         body.append(heading);
         if (row.review) { const note = cfg.fileQuestion(row), words = note && safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note); if (words && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(words)) { const line = el('div', 'nl-meta nl-file-question', words); body.append(line); cfg.linkQuestion(row, line); } /* a coral://artifacts reference is a link that opens that file (#15338): a link cannot sit in the file's button, so this question is its own line under it */ else if (words) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', words)); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
         body.append(meta(row, flat));
