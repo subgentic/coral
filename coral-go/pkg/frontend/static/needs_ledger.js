@@ -142,8 +142,16 @@ export function needsLedger(cfg) {
             if (hover.childNodes.length) side.insertBefore(hover, side.querySelector('.nl-when'));
             more(side, entries, title);
         }
+        const phoneSelecting = () => matchMedia('(max-width:767px)').matches && (selecting || state.selected.size > 0);
+        const toggleSelected = () => { if (!eligible(row)) return; const key = keyOf(row); state.selected.has(key) ? state.selected.delete(key) : state.selected.add(key); state.anchor = key; sync(); };
+        // A phone's Select mode makes the whole row the checkbox target. Capture
+        // before file links, answer buttons or menu controls can invoke an owner.
+        r.addEventListener('click', e => {
+            if (!phoneSelecting() || e.target.closest('input,label')) return;
+            e.preventDefault(); e.stopImmediatePropagation(); toggleSelected();
+        }, { capture: true });
         r.addEventListener('click', e => { if (!e.target.closest('button,a,input,label,details')) open(row); });
-        r.addEventListener('keydown', e => { if (e.target === r && e.key === 'Enter') { e.preventDefault(); open(row); } });
+        r.addEventListener('keydown', e => { if (e.target === r && e.key === 'Enter') { e.preventDefault(); if (phoneSelecting()) toggleSelected(); else open(row); } });
         return r;
     }
     function saveFile(row, save) { // the row leaves for Saved: the filled bookmark until it goes, then the keyboard on its neighbour (the button it was on is gone)
@@ -169,7 +177,7 @@ export function needsLedger(cfg) {
             const box = section('By goal', groups.length);
             for (const g of groups) {
                 const questions = ordered(g.rows.filter(question)), files = ordered(g.rows.filter(r => r.review)), other = ordered(g.rows.filter(r => !question(r) && !r.review));
-                const openNow = cfg.searching || (folds.has(g.key) ? folds.get(g.key) : questions.length > 0), head = el('div', 'nl-group-head'), groupBody = el('div', 'nl-group-body');
+                const openNow = cfg.searching || (folds.has(g.key) ? folds.get(g.key) : questions.length > 0 || groups.length === 1), head = el('div', 'nl-group-head'), groupBody = el('div', 'nl-group-body');
                 head.classList.toggle('nl-goal', !!g.a.goalId); if (g.a.goalId) head.append(checkbox(g.rows, `Select ${safe(g.a.goalTitle || 'Goal')}`)); else { const select = checkbox(g.rows, 'Select items not tied to a goal'); select.classList.add('nl-direct-check'); head.append(select); } head.append(icon(g.a.goalId ? 'flag' : 'radio_button_unchecked', g.a.goalId ? 'Goal' : 'Not tied to a goal')); if (!g.a.goalId) { head.lastChild.classList.add('nl-direct-icon'); head.lastChild.replaceChildren(); }
                 const main = el('div', 'nl-body'), toggle = button('', 'nl-group-toggle', () => { keepFold(g.key, groupBody.hidden); groupBody.hidden = !groupBody.hidden; toggle.setAttribute('aria-expanded', String(!groupBody.hidden)); head.classList.toggle('nl-open', !groupBody.hidden); });
                 toggle.setAttribute('aria-expanded', String(openNow)); const title = el('span', 'nl-title'); if (g.a.goalId) title.append(el('span', 'nl-goal-id', `#${g.a.goalId}`), document.createTextNode(' '+safe(g.a.goalTitle || 'Goal'))); else title.textContent = 'Not tied to a goal'; toggle.append(title); main.append(toggle);

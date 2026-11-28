@@ -38,7 +38,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 3`, `${at}three review rows`, 15000);
-            await ev(`document.querySelectorAll('.nl-group-toggle[aria-expanded=false]').forEach(b=>b.click());true`);
+            check(await ev(`[...document.querySelectorAll('.nl-group-toggle')].length === 1 && document.querySelector('.nl-group-toggle').getAttribute('aria-expanded') === 'true'`), `${at}the only group opens by default even when it contains only files`);
             const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; await new Promise(r => setTimeout(r, 400)); /* sleep-ok: a screenshot waits out transitions */ fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, name + '.png'), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
             const rect = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, visible: e.getClientRects().length > 0 }; })()`);
             const tap = async sel => { await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' }); true`); const r = await rect(sel); await client.Input.dispatchMouseEvent({ type: 'mousePressed', x: r.x + r.w / 2, y: r.y + r.h / 2, button: 'left', clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x: r.x + r.w / 2, y: r.y + r.h / 2, button: 'left', clickCount: 1 }); };
@@ -51,12 +51,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(boxes.length >= 3 && boxes.every(([w, h]) => w >= 44 && h >= 44), `${at}each checkbox is a 44 px target: ` + JSON.stringify(boxes));
             await shot('needs-select-mode');
             for (const n of ['bulk-01', 'bulk-02']) {
-                await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-row')].find(r => /${n}/.test(r.textContent)); row.querySelector('.nl-check').id = 'tap-${n}'; return true; })()`);
+                await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-row')].find(r => /${n}/.test(r.textContent)); row.querySelector('${n === 'bulk-01' ? '.nl-body' : '.nl-file-open'}').id = 'tap-${n}'; return true; })()`);
                 if (n === 'bulk-02') { await ev(framesJs(30)); await shot('needs-one-ticked'); } // the bar takes the toolbar's line: the rows settle before the next tap
                 await tap(`#tap-${n}`);
                 await waitFor(`document.querySelectorAll('${T} .nl-row.nl-is-selected').length === ${n === 'bulk-01' ? 1 : 2}`, `${at}${n} is ticked`, 6000);
             }
             await waitFor(`/2 selected/.test(document.querySelector('.nl-summary')?.textContent || '')`, `${at}two taps: 2 selected in the bar`, 6000);
+            check(await ev(`!document.querySelector('.artifact-viewer-dialog[open],.artifact-viewer[open]')`), `${at}body and file-title taps select without opening the file`);
             await shot('needs-two-selected');
             await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')).click(); true`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 1`, `${at}the two dismissed files leave Needs you together`, 10000);
