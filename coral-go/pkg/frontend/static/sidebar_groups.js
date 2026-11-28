@@ -189,8 +189,8 @@ function drawTable() {
     const compare = html.replace(/(class="item-meta group-table-status" role="status">)[^<]*/g, '$1');
     const drawn = compare + (src.signature?.() || '') + (folderPage ? `|head:${folderPage.title}` : '') + (bar?.signature || '') + tables.map(x => (x.node ? `|${x.signature || ''}` : '')).join('') + (lead ? `|${lead.signature}` : ''); // a table with its own rows says what they are (signature): the same rows are not drawn again
     // A row the keyboard is on keeps it across a redraw (the Inbox's "waiting 4 min" moves on every 30 seconds while the table is the only list, #7004): it is found again by its class and data attributes
-    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, a.inbox-ask-subject-link, .nl-row';
-    const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.children || [])].indexOf(a.closest('tr')) } : null;
+    const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, .inbox-ask-subject-link, .nl-row';
+    const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.rows || [])].indexOf(a.closest('tr')) } : null;
     if (host.dataset.drawn !== drawn) {
         hooks.wipe(host, html);
         host.dataset.drawn = drawn;
@@ -229,7 +229,7 @@ function drawTable() {
     }
     if (held && host.dataset.drawn === drawn && !host.contains(document.activeElement)) [...host.querySelectorAll(focusTargets)].find(e => e.className === held.cls && JSON.stringify(e.dataset) === held.data && e.getAttribute('href') === held.href)?.focus({ preventScroll: true });
     // the row the keyboard was on is gone (answered, or the agent stopped waiting): the keyboard goes to the row that took its place, or the last one, not to the page (#10560)
-    if (held && held.row >= 0 && !host.contains(document.activeElement)) { const rows = [...host.querySelectorAll('tbody tr')]; rows[Math.min(held.row, rows.length - 1)]?.querySelector('.dt-primary')?.focus({ preventScroll: true }); }
+    if (held && !host.contains(document.activeElement)) { const rows = [...host.querySelectorAll('tbody tr')]; rows[Math.min(held.row, rows.length - 1)]?.querySelector('.dt-primary')?.focus({ preventScroll: true }); }
     if (typing) { const again = document.getElementById('gt-search'); if (again && again !== a) { again.focus({ preventScroll: true }); try { again.setSelectionRange(typing.start, typing.end); } catch { /* a search field has a caret */ } } } // the person is typing in the page's search: the redraw keeps their caret
     return true;
 }
