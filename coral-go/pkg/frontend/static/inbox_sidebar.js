@@ -1551,6 +1551,12 @@ export function refreshTeamNeedsCount(team, force = false) {
 const needsProfiles = new Map();
 function persistNeedsFilters() { if (!activeNeedsTeam) NF.saveFilters(needsFilters); }
 export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
+    // A refresh of this same mounted page uses its existing press-aware redraw instead of tearing down the held control.
+    if (teamNeedsMount?.host === host && teamNeedsMount.team === team) {
+        teamNeedsMount.onCount = onCount;
+        teamNeedsMount.redraw();
+        return teamNeedsMount.dispose;
+    }
     const scrollPlaces = [];
     for (let node = host; node; node = node.parentElement) if (node.scrollTop) scrollPlaces.push([node, node.scrollTop]);
     const page = document.scrollingElement;
@@ -1578,7 +1584,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
         try {
             const spec = needsListSpec(), toolbar = inboxNeedsToolbar();
             const count = teamNeedsCount(team);
-            onCount(count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…');
+            (teamNeedsMount?.onCount || onCount)(count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…');
             if (count.ownerOnly) { toolbarHost.replaceChildren(); body.replaceChildren(DT.el('p', 'goals-note', "Only this computer's owner sees this.")); signature = ''; return; }
             if (spec.signature === signature && host.contains(toolbar.node)) return;
             signature = spec.signature;
@@ -1607,7 +1613,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
         document.removeEventListener('coral:team-needs-count', redraw);
         queryReviews(needsFilters);
     };
-    teamNeedsMount = { redraw, dispose, host };
+    teamNeedsMount = { redraw, dispose, host, team, onCount };
     document.addEventListener('coral:needs-updated', redraw);
     document.addEventListener('coral:team-needs-count', redraw);
     redraw();
