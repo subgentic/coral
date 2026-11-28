@@ -272,10 +272,10 @@ const SETTINGS_PRELOAD = `(() => {
             return { w: [server.fontWeight, team.fontWeight, folder.fontWeight, agent.fontWeight].map(Number), serverColor: server.color, primary: probe('var(--text-primary)'),
                 team: team.color, folder: folder.color, agent: agent.color, secondary: probe('var(--text-secondary)') };
         })()`);
-        assert.deepEqual(hier.w, [600, 600, 600, 600], `weights: server, team, folder, agent (the agent name is 600 in the approved sidebar mock, #22105; 700 is only for the 20 and 32 px titles, Goal #84) (${JSON.stringify(hier)})`);
+        assert.deepEqual(hier.w, [600, 600, 600, 500], `weights: server, team, folder, agent (an agent name at rest is 500, task #22179; 700 is only for the 20 and 32 px titles, Goal #84) (${JSON.stringify(hier)})`);
         assert.equal(hier.serverColor, hier.primary, 'the server header is the brightest text');
         assert.equal(hier.folder, hier.team, 'folders match teams (no accent blue)'); assert.equal(hier.team, col.neutral);
-        assert.equal(hier.agent, hier.primary, 'agent names in the primary text, no light blue (#22105, the approved sidebar mock: the name leads)');
+        assert.ok(hier.agent !== hier.primary && hier.agent !== hier.secondary, 'an agent name at rest is between the primary and secondary text, no light blue (the Operator 17:13Z, task #22179): ' + hier.agent);
         // #3507 v4: folder groups have a folder icon, named for screen readers and aligned with the
         // team rows' people icon, in both views.
         const icons = () => ev(`(() => {

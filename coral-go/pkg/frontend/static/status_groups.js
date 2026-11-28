@@ -78,7 +78,7 @@ const longAgo = sec => (sec === Infinity ? '' : sec < 60 ? 'now' : sec < 3600 ? 
 
 /** A row of the list: the shared agent row, its time said as the mock does ("6 min"), with no drag (the order is the time) and no dot (the heading is the status). */
 function rowHtml(s, renderRow) {
-    return renderRow(s, '__status__', false, false, '')
+    return startupLine(renderRow(s, '__status__', false, false, ''), s)
         .replace(/(<span class="session-time"[^>]*>)[^<]*/, `$1${escapeHtml(longAgo(age(s)))}`)
         .replace('draggable="true"', 'draggable="false"')
         .replace('data-group="__status__"', `data-group="__status__"${groupOf(s) === 'needs' ? ' data-need="1"' : ''}`); // under "Needs you" the "Needs input" chip says it twice
@@ -123,11 +123,14 @@ const SPLIT = [['on', 'On a task'], ['no', 'No task']];
 
 /** A row's task line and its "queued" tag (#22105, the approved sidebar mock v2): under the name, the task's #N (the one link: it opens the task) and its title, cut at the row's edge;
  *  a task not started yet is a quiet "queued" tag at the right, before the time. */
+const ROW_END = /(\s*<\/div>\s*<div class="session-tooltip">)/; // the end of a row's info column: a second line goes before it
+/** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
+const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>$1`) : html);
 function withTaskLine(html, s) {
     if (!hasTask(s)) return html;
     const t = s.board_task, id = Number(t.id), queued = t.status === 'pending';
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
-        .replace(/(\s*<\/div>\s*<div class="session-tooltip">)/, `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>$1`); // inside the row's info column, after its last line
+        .replace(ROW_END, `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>$1`); // inside the row's info column, after its last line
 }
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
@@ -147,14 +150,15 @@ function taskSplit(list, scope, rows) {
 
 /** What the list draws when Team is not ticked: { h, a } (a: the archived ones left for the Archived section), or null when it is (render.js draws the teams, and teamList below splits each by task).
  *  wrap(agents, draw) puts a header per computer around draw's view when Computer is ticked (render.js). The view is the Status groups, or On a task / No task with the Task box. */
-// The search box's hint is "Search" when "Search agents" would be cut (a 288 px sidebar at 1024 showed "Search ager", task #22155); its aria-label keeps the full name.
-let fitSearch;
+// A search box's hint is "Search" when its full hint would be cut (a 288 px sidebar at 1024 showed "Search ager", task #22155; the phone's box at 390 "Search agents and message", task #22179); its aria-label keeps the full name.
+const fitSeen = [];
 function mountSearchFit() {
-    const i = document.getElementById('agent-search-input');
-    if (!i || fitSearch === i || typeof ResizeObserver !== 'function') return;
-    fitSearch = i;
-    const ctx = document.createElement('canvas').getContext('2d'), full = 'Search agents';
-    new ResizeObserver(() => { const cs = getComputedStyle(i, '::placeholder'), box = getComputedStyle(i); ctx.font = cs.font || box.font; const room = i.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight), p = !room || room >= ctx.measureText(full).width ? full : 'Search'; if (i.placeholder !== p) i.placeholder = p; }).observe(i);
+    for (const i of document.querySelectorAll('#agent-search-input, .mobile-search-input')) {
+        if (fitSeen.includes(i) || typeof ResizeObserver !== 'function') continue;
+        fitSeen.push(i);
+        const ctx = document.createElement('canvas').getContext('2d'), full = i.placeholder;
+        new ResizeObserver(() => { const cs = getComputedStyle(i, '::placeholder'), box = getComputedStyle(i); ctx.font = cs.font || box.font; const room = i.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight), p = !room || room >= ctx.measureText(full).width ? full : 'Search'; if (i.placeholder !== p) i.placeholder = p; }).observe(i);
+    }
 }
 let arch = []; // the archived agents of the last draw (a team's "done today" row reads them)
 export function lay(regular, limits, archived, renderRow, wrap) {
@@ -174,13 +178,15 @@ export function lay(regular, limits, archived, renderRow, wrap) {
 }
 
 /** Draw()'s rows with each agent's task line: the markup is split per row (each starts at its <li) and the ones with a task get theirs. */
-const withTaskRows = (html, list) => { const by = new Map(list.map(s => [escapeAttr(s.session_id || ''), s])); return html.split(/(?=<li )/).map(c => { const m = c.match(/data-session-id="([^"]*)"/), s = m && by.get(m[1]); return s ? withTaskLine(c, s) : c; }).join(''); };
+const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAttr(s.session_id || ''), s])); return html.split(/(?=<li )/).map(c => { const m = c.match(/data-session-id="([^"]*)"/), s = m && by.get(m[1]); return s ? f(c, s) : c; }).join(''); };
+const withTaskRows = (html, list) => eachRow(html, list, withTaskLine);
 
 /** The Team view's orchestrator card (the mock's "under the orchestrator"): the orchestrator's row, which opens or closes its workers when clicked while selected (#22045, was a "5 workers" button, #21686); folded, the line under it says "3 working · 1 needs you · 1 ready";
  * open, the workers follow and end with "6 done today", which opens the team's archived workers. saved: the team's agents in their saved order; draw: draws some of them as the card always did; row: draws one agent's row (an archived agent has no place in draw's lists).
  * A small team (under WORKERS_MIN workers) is drawn whole. */
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
-export function teamList(saved, board, draw, row) {
+export function teamList(saved, board, drawRows, row) {
+    const draw = l => eachRow(drawRows(l), l, startupLine); // a team's rows get the startup question too
     const task = groupBy().task, all = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator pinned to the top
     const [orch, ...rest] = all, workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
     const split = list => taskSplit(list, board, l => withTaskRows(draw(l), l)); // the Task box: the team's workers split On a task / No task

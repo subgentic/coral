@@ -169,7 +169,7 @@ const TEAM = `qa-agents-${Date.now() % 100000}`;
                     await ev(`window.mobileBack(); true`);
                     await waitFor(`!!window.__tp.sidebar()`, 'the phone Agents list');
                 }
-                assert.ok(await ev(`(() => { const s = window.__tp.sidebar() || document; const b = [...s.querySelectorAll('button')].filter(window.__na.vis).find(x => /^Health check settings for /.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`), 'a button named Health check settings for the team');
+                assert.ok(await ev(`(() => { const s = window.__tp.sidebar() || document; const k = s.querySelector('.session-team-group > .board-card-header .group-kebab .sidebar-kebab-btn'); if (!k) return false; k.click(); const m = document.getElementById(k.getAttribute('aria-controls')) || k.closest('.group-kebab'); const b = m && m.querySelector('.team-health-item'); if (!b || !/Health check/.test(b.textContent)) return false; b.click(); return true; })()`), 'the team menu has Health check (the pulse moved into the team\'s menu, the approved sidebar mock v2, #22105)');
                 await waitFor(`!!document.querySelector('.team-settings-modal #team-settings-workspace .sv[data-ready]') && document.querySelector('.team-settings-modal #team-settings-health')?.hidden === false`, 'the pulse opens Health check settings', 15000);
                 assert.ok(await ev(`document.querySelector('.team-settings-modal h3')?.textContent.includes(${JSON.stringify(TEAM)})`), 'settings belong to the chosen team');
                 await ev(`document.querySelector('.team-settings-modal .sv-cancel').click(); true`);
