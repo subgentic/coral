@@ -11,7 +11,9 @@ const id = n => n.toString(16).padStart(64, '0');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const needs = () => ev(`[...document.querySelectorAll('#group-table-view [data-review-artifact]')].map(a => a.closest('tr').textContent.replace(/\\s+/g, ' ').trim())`);
+    const needs = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row.nl-file')].map(a => a.textContent.replace(/\\s+/g, ' ').trim())`);
+    // On the ledger (#22094) a file with several versions is one article.nl-row.nl-file titled with its name and a 'version N' chip (the earlier versions are not counted on the row); its group is closed until a question waits
+    const expand = () => ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`);
     const decisions = () => ev(`window.__decisions.map(d => d.decision + ':' + (parseInt(d.id, 16)))`);
     const openNeeds = async () => { await ev(`window.switchNavTab('hub-inbox'); true`); await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`); };
     const openSaved = async () => { await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`); };
@@ -40,9 +42,10 @@ const id = n => n.toString(16).padStart(64, '0');
                 return R(url, opts); };
             return true; })()`);
         await openNeeds(); await refresh();
-        await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length === 1`, 'one row for the three versions', 10000);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-file').length === 1`, 'one row for the three versions', 10000);
         let rows = await needs();
-        assert.ok(rows.length === 1 && /2 earlier versions/.test(rows[0]), 'the file is one row with its earlier versions: ' + JSON.stringify(rows));
+        await expand();
+        assert.ok(rows.length === 1 && /version 3\b/.test(rows[0]) && !/version [12]\b/.test(rows[0]), 'the file is one row, the newest version (3): ' + JSON.stringify(rows));
 
         // #20239: the version and earlier-versions link must be whole at 390, above the box/footer.
         await Emulation.setDeviceMetricsOverride({width:390,height:1000,deviceScaleFactor:1,mobile:true});
@@ -50,18 +53,17 @@ const id = n => n.toString(16).padStart(64, '0');
         await ev(framesJs(8));
         for (const theme of ['dark','light']) {
             await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); await ev(framesJs(4));
-            const geometry = await ev(`(() => { const row=document.querySelector('#group-table-view [data-review-artifact]').closest('tr'), meta=row.querySelector('.inbox-meta'), box=row.querySelector('.inbox-message'), foot=row.querySelector('.inbox-v4-footer'), mr=meta.getBoundingClientRect(), bad=[]; const walker=document.createTreeWalker(meta,NodeFilter.SHOW_TEXT); for(let n=walker.nextNode();n;n=walker.nextNode()){if(!n.textContent.trim())continue;const range=document.createRange();range.selectNodeContents(n);for(const r of range.getClientRects()){if(r.width<=0||r.height<=0)continue;let e=n.parentElement;while(e&&row.contains(e)){const er=e.getBoundingClientRect(),cs=getComputedStyle(e);if((cs.overflowX!=='visible'&&cs.overflowX!=='clip'&&r.right>er.right+1)||(cs.overflowX==='clip'&&r.right>er.right+1)||(cs.overflowY!=='visible'&&r.bottom>er.bottom+1))bad.push({text:n.textContent,clippedBy:e.className,right:r.right,bound:er.right});e=e.parentElement;}}}const earlier=meta.querySelector('.inbox-review-earlier'), before=earlier&&getComputedStyle(earlier,'::before').content, rendered=meta.textContent.replace(earlier.textContent,(before&&before!=='none'&&before!=='normal'?before.slice(1,-1):'')+earlier.textContent);const separator=earlier.previousSibling, dot=separator.textContent.lastIndexOf('·'), dotRange=document.createRange();dotRange.setStart(separator,dot);dotRange.setEnd(separator,dot+1);const dotRect=dotRange.getBoundingClientRect(), previous=separator.previousSibling, lastRange=document.createRange();lastRange.setStart(previous,previous.textContent.length-1);lastRange.setEnd(previous,previous.textContent.length);const lastRect=lastRange.getBoundingClientRect();return {text:meta.textContent,rendered,dotTop:dotRect.top,versionEndTop:lastRect.top,bad,metaBottom:mr.bottom,messageTop:box?.getBoundingClientRect().top,footerTop:foot?.getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
+            await expand();
+            const geometry = await ev(`(() => { const row = document.querySelector('#group-table-view .nl-row.nl-file'), rr = row.getBoundingClientRect(), bad = [], walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT); for (let n = walker.nextNode(); n; n = walker.nextNode()) { if (!n.textContent.trim()) continue; const range = document.createRange(); range.selectNodeContents(n); for (const r of range.getClientRects()) { if (r.width > 0 && (r.left < rr.left - 1 || r.right > rr.right + 1)) bad.push(n.textContent.trim().slice(0, 30)); } } return { text: row.textContent.replace(/\\s+/g, ' ').trim(), bad, overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             const dir=process.env.CORAL_SCREENSHOT_DIR;if(dir){require('node:fs').mkdirSync(dir,{recursive:true});require('node:fs').writeFileSync(`${dir}/review-version-meta-390-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
-            assert.ok(/version 3 of Design note.md/.test(geometry.text)&&/2 earlier versions/.test(geometry.text),'version fixture includes the whole metadata');
-            assert.ok(Math.abs(geometry.dotTop-geometry.versionEndTop)<1,theme+': separator stays on the version line, never starts line two: '+JSON.stringify(geometry));
-            assert.ok(!/·\s*·/.test(geometry.rendered),theme+': metadata has one separator before earlier versions: '+geometry.rendered);
-            assert.ok(!geometry.overflow&&geometry.bad.length===0&&geometry.metaBottom<=geometry.messageTop+1&&geometry.metaBottom<=geometry.footerTop+1,theme+': version metadata is whole and clears the box/footer: '+JSON.stringify(geometry));
+            assert.ok(/Design note\.md/.test(geometry.text) && /version 3\b/.test(geometry.text), theme + ': the row names the file and its version: ' + JSON.stringify(geometry));
+            assert.ok(!geometry.overflow && geometry.bad.length === 0, theme + ': the file name and version are whole inside the row at 390, no sideways scroll: ' + JSON.stringify(geometry));
         }
         await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false}); await Emulation.setTouchEmulationEnabled({enabled:false}); await ev(framesJs(8));
 
         // Save for later: every version leaves Needs you, together
-        await ev(`document.querySelector('#group-table-view tbody tr .inbox-bookmark').click(); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length === 0 && window.__decisions.length >= 3`, 'the file left Needs you', 8000);
+        await expand(); await ev(`document.querySelector('#group-table-view .nl-row.nl-file .nl-save-later').click(); true`);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-file').length === 0 && window.__decisions.length >= 3`, 'the file left Needs you', 8000);
         assert.deepEqual((await decisions()).sort(), ['save:1', 'save:2', 'save:3'], 'the save went to all three versions');
         await refresh();
         assert.deepEqual(await needs(), [], 'no earlier version comes up as the row');
@@ -75,19 +77,23 @@ const id = n => n.toString(16).padStart(64, '0');
         await waitFor(`window.__decisions.length >= 3`, 'unsave went to every version', 8000);
         assert.deepEqual((await decisions()).sort(), ['unsave:1', 'unsave:2', 'unsave:3']);
         await openNeeds(); await refresh();
-        await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length === 1`, 'back as one row', 8000);
-        assert.ok(/2 earlier versions/.test((await needs())[0]), 'with its earlier versions');
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-file').length === 1`, 'back as one row', 8000);
+        assert.ok(/version 3\b/.test((await needs())[0]), 'as its newest version');
 
         // Dismiss: all of them
-        await ev(`window.__decisions.length = 0; [...document.querySelectorAll('#group-table-view tbody tr button')].find(b => /^Dismiss: /.test(b.getAttribute('aria-label') || '')).click(); true`);
+        await expand(); await ev(`window.__decisions.length = 0; document.querySelector('#group-table-view .nl-row.nl-file .nl-check').click(); true`); // the selection bar's Dismiss: the file's row has none of its own
+        await waitFor(`!!document.querySelector('.nl-summary') && /1 selected/.test(document.querySelector('.nl-summary').textContent)`, 'one selected in the bar', 6000);
+        await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => (b.getAttribute('aria-label') || b.textContent).trim().startsWith('Dismiss')).click(); true`);
         await waitFor(`window.__decisions.length >= 3`, 'the ignore went to every version', 8000);
         assert.deepEqual((await decisions()).sort(), ['ignore:1', 'ignore:2', 'ignore:3']);
         await refresh();
         assert.deepEqual(await needs(), [], 'nothing of the file is left in Needs you');
         // Deny: the newest is denied (the agent is told once), the older versions leave Needs you quietly with it
         await ev(`window.__decisions.length = 0; window.__items.forEach(a => { a.tags = ['for review', 'internal']; }); true`); await refresh();
-        await waitFor(`document.querySelectorAll('#group-table-view [data-review-artifact]').length === 1`, 'the file is back for the deny', 8000);
-        await ev(`[...document.querySelectorAll('#group-table-view tbody tr button')].find(b => /^Deny: /.test(b.getAttribute('aria-label') || '')).click(); true`);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-file').length === 1`, 'the file is back for the deny', 8000);
+        await expand(); await ev(`document.querySelector('#group-table-view .nl-row.nl-file .nl-file-open').click(); true`); // Deny is the viewer's Refuse (the same final no)
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-refuse') && !document.querySelector('#artifact-viewer .artifact-review-refuse').hidden`, 'the viewer offers Refuse', 10000);
+        await ev(`document.querySelector('#artifact-viewer .artifact-review-refuse').click(); true`);
         await waitFor(`!!document.querySelector('dialog.inbox-deny-dialog[open]')`, 'the deny dialog', 4000);
         await ev(`document.querySelector('.inbox-deny-confirm').click(); true`);
         await waitFor(`window.__decisions.length >= 3`, 'the deny and the older versions', 8000);

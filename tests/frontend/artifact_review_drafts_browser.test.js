@@ -197,7 +197,7 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             await waitFor(`document.querySelector('#artifact-viewer').hidden`, 'leave keeps drafts');
             assert.equal(await ev('window.__drafts.length'), 2);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const reviews = await import(${S} + 'inbox_reviews.js'); reviews.reviewsChangedOnServer(); await reviews.refreshReviews(true); const tabs = await import(${S} + 'inbox_tab.js'); await tabs.selectInboxTab('needs'); return true; })()`);
-            try { await waitFor(`document.querySelector('#group-table-view')?.textContent.includes('2 comments not sent · Draft review')`, 'Inbox retains the draft count'); }
+            try { await waitFor(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()) || [...document.querySelectorAll('#group-table-view .nl-row.nl-file .nl-draft')].some(e => e.textContent.trim() === '2 comments not sent · Draft review')`, 'Inbox retains the draft count on the file row'); }
             catch (error) { console.error('Inbox state', await ev(`({ text: document.querySelector('#group-table-view')?.textContent, rows: window.__reviewRow, draftCount: window.__drafts.length })`)); await shot('inbox-debug'); throw error; }
             if (width === 390) assert.ok(await ev(`(() => { const count = document.querySelector('.inbox-phone-meta .inbox-draft-count'), first = count?.parentElement.firstElementChild; return !!count && count.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1; })()`), 'phone draft count has its own line below the metadata');
             await shot(`draft-review-inbox-${width}-${theme}`);
