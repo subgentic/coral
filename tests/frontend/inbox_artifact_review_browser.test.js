@@ -186,12 +186,12 @@ const { coralReady } = require('./helpers/wait');
                     await viewerOpen('Review file 02.txt'); await ev(`document.querySelector('.artifact-viewer-more').click();true`); // Approve with a note is in the viewer's menu, beside Approve
                     await waitFor(`!!document.querySelector('.artifact-review-note')`,'the viewer offers Approve with a note',4000);
                     await ev(`document.querySelector('.artifact-review-note').click();true`);
-                    await waitFor(`!!document.querySelector('dialog.inbox-approve-note-dialog[open]')`,'the note dialog',4000);
-                    await ev(`window.__decisions.length=0;(()=>{const t=document.querySelector('dialog.inbox-approve-note-dialog textarea');t.value='Almost: fix the heading, no need to show me again.';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.inbox-approve-note-confirm').click();return true;})()`);
+                    await waitFor(`!!document.querySelector('.artifact-review-form:not([hidden]) #artifact-review-text')`,'the viewer opens its comment box',4000); // the viewer's own comment box, not the old row dialog
+                    await ev(`window.__decisions.length=0;(()=>{const t=document.querySelector('#artifact-review-text');t.value='Almost: fix the heading, no need to show me again.';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.artifact-review-approve-note').click();return true;})()`);
                     await waitFor(`window.__decisions.some(d=>d.decision==='approve')`,'the approval with the note was sent',8000);
                     assert.deepEqual(await ev(`window.__decisions`),[{id:(2).toString(16).padStart(64,'0'),decision:'approve',note:'Almost: fix the heading, no need to show me again.'}],'one approval, carrying the note');
                     await waitFor(`!(${row('Review file 02.txt')})`,'the approved row leaves Needs you');
-                    assert.ok(await ev(`!document.querySelector('dialog.inbox-approve-note-dialog')`),'and the dialog is closed');
+                    assert.ok(await ev(`!document.querySelector('dialog.inbox-approve-note-dialog')`),'and no row dialog is left open');
                     // #15284 (walk 16 H2): the viewer's Refuse is a final no with a confirm; the toast says it was sent to the agent
                     await expand(); await ev(`(${row('Review file 03.txt')}).querySelector('.nl-file-open').click();true`);
                     await waitFor(`!!document.querySelector('.artifact-review-refuse:not([hidden])')`,'a pending review offers Refuse',8000);
