@@ -43,6 +43,10 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             for (const [key, url, title] of FOLDERS) {
                 await load(url);
+                if(key==='needs') {
+                    await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js'),m=await import((window.__coralStatic||'/static/')+'inbox_tab.js');state.liveSessions=[{name:'Header agent',session_id:'header-agent',server:'local',agent_type:'claude',status:'idle',waiting_for_input:true,waiting_kind:'permission',waiting_summary:'Wants to run: echo header',waiting_since:new Date().toISOString()}];m.updateInboxTab();})()`);
+                    await waitFor(`document.querySelector('.needs-ledger')`,'nonempty Needs header fixture');
+                }
                 await waitFor(`!!document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-folder-head h2')`, `the ${title} header`, 15000); await settle(400);
                 if (key === 'needs') {
                     const read = () => ev(`(()=>{const t=document.querySelector('.needs-ledger-toolbar'),p=document.querySelector('.nl-phone-summary'),title=document.getElementById('group-table-title'),r=n=>{const b=n?.getBoundingClientRect();return b?{w:b.width,h:b.height,l:b.left,right:b.right}:null};return {title:title?.textContent,id:title?.id,over:document.documentElement.scrollWidth-innerWidth,phone:r(p),select:r(p?.querySelector('.nl-phone-select')),search:r(t?.querySelector('input[type=search]')),tabs:[...t.querySelectorAll('.inbox-needs-tabs button')].map(n=>n.textContent),toggle:r(t.querySelector('.list-bar-toggle'))}})()`);
@@ -68,7 +72,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                 } else {
                     const ys = [two ? null : g.titleY, g.searchY, g.iconY, g.pillsY].filter(y => y != null); // Needs you's header is two rows (#17450, N2): title, count and More, then the search, the strip and the icon
                     check(`${name}: the title, the search${g.pillsShown ? ', the pills' : ''} and the icon are on one line (same centre) and the row is one line high`, ys.length >= (two ? 2 : 3) && Math.max(...ys) - Math.min(...ys) <= 6 && g.rowH <= (two ? 128 : 64) && g.over <= 0, JSON.stringify(g));
-                    check(`${name}: the count is beside the title`, g.count !== null && (/^\d+$/.test(g.count) || (/Saved/.test(name) && /^\d+ files? · \d+ messages?$/.test(g.count))), JSON.stringify(g.count));
+                    check(`${name}: the count is beside the title`, g.count !== null && (/^\d+$/.test(g.count) || (/Saved/.test(name) && /^(?:\d+ files? · \d+ messages?|\d+ saved)$/.test(g.count))), JSON.stringify(g.count));
                     check(`${name}: the search keeps at least 10rem`, g.searchW >= 158, String(g.searchW));
                 }
                 if (mobile && (key === 'goals' || key === 'tasks')) {
@@ -79,7 +83,14 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     check(`${name} at 200% text: the Filters icon is whole inside the screen (44 px or more) and the search shrinks to fit`, z.iconRight <= z.vw && z.iconW >= 44 && z.iconH >= 44 && z.over <= 0, JSON.stringify(z));
                     await ev(`document.documentElement.style.fontSize = ''; true`); await settle(300);
                 }
-                if (key === 'goals' || key === 'tasks') {
+                if (key === 'goals') {
+                    await ev(`document.querySelector('.gl-state-menu>button').click();true`);
+                    await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`,'Goals State menu replaces old quick-filter pills');
+                    const states=await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(n=>n.textContent)`);
+                    check(`${name}: State menu preserves the five goal-state choices`,states.length===5&&states.some(t=>/Active/.test(t))&&states.some(t=>/Done/.test(t)),JSON.stringify(states));
+                    await ev(`document.querySelector('.gl-state-menu>button').click();true`);
+                }
+                if (key === 'tasks') {
                     if (!mobile) {
                         check(`${name}: the quick-filter pills are in the row between the search and the icon, on the same line`, g.pillsShown && g.pillsY != null && !g.rowSelect, JSON.stringify(g));
                         // the width runs out (the toolbar made narrow): the pills are a select in the Filters panel first, the row stays one line, the search keeps its minimum
