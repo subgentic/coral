@@ -10,7 +10,7 @@ const TEAM = 'search-leaves-' + Date.now().toString(36);
 (async () => {
     const guard = await guardSettings();
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const rows = `[...document.querySelectorAll('#group-table-view tbody tr.dt-row')].filter(tr => tr.getClientRects().length && /review-me/.test(tr.textContent)).length`;
+    const rows = `[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => /review-me/.test(r.textContent)).length`; // the Needs you ledger (v19): a file with no goal sits in a group that starts folded, so its row is counted whether or not the group is open
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
