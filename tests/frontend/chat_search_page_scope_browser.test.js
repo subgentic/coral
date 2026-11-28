@@ -29,8 +29,10 @@ const BASE = require('./test_base').BASE;
             assert.equal(r.rows.length, 6, `${w}: destination shows all chats: ${JSON.stringify(r)}`);
             // The query belongs to Agents and remains there when returning.
             await ev(`window.switchNavTab('agents'); true`); await settle(400);
-            const back = await ev(`(() => { const i = document.getElementById('agent-search-input'); return { value: i.value, placeholder: i.placeholder, clear: !document.getElementById('agent-search-clear').hidden, offer: !document.getElementById('agent-search-all-chats').hidden }; })()`);
-            assert.deepEqual(back, { value: 'build failed', placeholder: 'Search agents', clear: true, offer: true }, `${w}: Agents retains its own search: ${JSON.stringify(back)}`);
+            const back = await ev(`(() => { const i = document.getElementById('agent-search-input'); return { value: i.value, placeholder: i.placeholder, label: i.getAttribute('aria-label'), clear: !document.getElementById('agent-search-clear').hidden, offer: !document.getElementById('agent-search-all-chats').hidden }; })()`);
+            // a hint that would be cut reads "Search" and the aria-label keeps the full name (tasks #22155, #22179)
+            assert.ok(['Search agents', 'Search'].includes(back.placeholder), `${w}: the Agents search keeps its hint: ${JSON.stringify(back)}`);
+            assert.deepEqual({ ...back, placeholder: undefined }, { value: 'build failed', placeholder: undefined, label: 'Search agents', clear: true, offer: true }, `${w}: Agents retains its own search: ${JSON.stringify(back)}`);
             await ev(`(async()=>{window.switchNavTab('hub-inbox',{folder:'chats'});const m=await import((window.__coralStatic||'/static/')+'inbox_tab.js');await m.selectInboxTab('chats');await m.searchInboxFolder('build failed');return true})()`);
             await waitFor(`window.__asked.some(x=>x.q==='build failed') && document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length===1`, 'one matching chat', {timeout:10000});
             const snippet = await ev(`(()=>{const root=document.getElementById('group-table-view');return {text:root.innerText,marks:[...root.querySelectorAll('mark')].map(x=>x.textContent)}})()`);
