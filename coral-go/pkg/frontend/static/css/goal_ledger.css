@@ -30,7 +30,7 @@
 .gl-goal-row:hover .gl-goal-open,.gl-goal-row:focus-within .gl-goal-open{display:inline-flex;align-items:center}
 .gl-goal-row:hover .gl-goal-time,.gl-goal-row:focus-within .gl-goal-time{display:none}
 .goal-decision-tracker .goal-decision-toggle{flex:none;width:20px;min-width:20px;min-height:22px;display:grid;place-items:center}
-.goal-decision-tracker .goal-decision-chevron{border:0;background:none;width:20px;height:22px;color:var(--text-secondary);transform:rotate(180deg)}
+.goal-decision-tracker .goal-decision-chevron{border:0;background:none;width:20px;height:22px;display:inline-grid;place-items:center;font-size:var(--fs-lg);color:var(--text-secondary)} /* the Needs you chevron's icon and size; no rotation, the glyph swaps (#22239) */
 .goal-decision-tracker .is-collapsed .goal-decision-chevron{transform:none}
 .goal-decision-tracker .goal-decision-body{border-top:1px solid var(--border);padding:8px 14px 12px 44px}
 .goal-decision-tracker .goal-decision-context{padding:0;border:0;background:none;font-size:var(--fs-ledger-meta);display:block;line-height:var(--lh-body)}

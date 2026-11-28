@@ -103,12 +103,12 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const facts = el('div', 'gl-goal-meta'), main = el('div', 'gl-goal-main'); main.append(name, facts);
         const hover = Ledger.action('Open goal', open, 'gl-goal-open'), time = el('time', 'gl-goal-time'), right = el('div', 'gl-goal-side');
         const menu = Ledger.rowMenu(`goal-menu-${encodeURIComponent(team)}-${g.id}`, [{ label: 'Open goal', run: open }, { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }]);
-        toggle.append(el('span', 'goal-decision-chevron', '▾')); right.append(hover, time, menu, toggle);
+        const mark = el('span', 'material-icons goal-decision-chevron', 'expand_more'); mark.setAttribute('aria-hidden', 'true'); toggle.append(mark); right.append(hover, time, menu, toggle);
         bar.append(Ledger.glyph('flag'), main, right); card.append(bar, body); root.append(card);
         bar.addEventListener('click', e => { if (e.target.closest('button,a,input,label,[role=menu]')) return; toggle.click(); }); // the whole row folds it, as its title does: the meta line too (#22230); the buttons, links and checkbox keep their own action
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown');
-            toggle.setAttribute('aria-expanded', String(expanded)); toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} Goal #${g.id} ${safe(g.title)}, ${stateLabel}`);
+            toggle.setAttribute('aria-expanded', String(expanded)); mark.textContent = expanded ? 'expand_less' : 'expand_more'; toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} Goal #${g.id} ${safe(g.title)}, ${stateLabel}`);
             name.setAttribute('aria-label', `Open Goal #${g.id} ${safe(g.title)}`);
             card.classList.toggle('is-collapsed', !expanded); body.hidden = !expanded;
             const asks = [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))], c = counts(st.items), state = el('span', `goal-decision-state goal-state-${g.state || 'unknown'}`);
