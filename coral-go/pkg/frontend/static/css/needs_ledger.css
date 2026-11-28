@@ -303,6 +303,7 @@
 .nl-question:is(:hover,:focus-within) .nl-actions {
     visibility: visible;
 }
+.nl-question .nl-actions .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility: a choice shown by its row's focus takes the keyboard at once (#22291) */
 
 .nl-file .nl-actions {
     display: none;

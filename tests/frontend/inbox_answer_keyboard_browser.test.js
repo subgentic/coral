@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
 
             if (JSON.stringify(names) !== JSON.stringify(want)) problems.push(`${w}: each button's name says the agent and the choice, in reading order: ${JSON.stringify(names)}`);
             // (2) Tab order: from the first choice through the row and on to the next row's
-            await ev(`document.querySelector('#group-table-view .nl-row').querySelector('button, a[href], [tabindex="0"]').focus(); true`);
+            await ev(`document.querySelector('#group-table-view .nl-row .agent-name').focus(); true`);
             const where = () => ev(`(() => { const a = document.activeElement; return !a || a === document.body ? 'the page (nothing)' : (a.getAttribute('aria-label') || a.textContent.trim()).slice(0, 40); })()`);
             const order = [await where()];
             const dismissShown = w >= 768; // a phone's row stays one line: its Dismiss is not drawn there (#11352)
@@ -53,7 +53,7 @@ const { coralReady } = require('./helpers/wait');
             if (JSON.stringify(order.map(x => x.replace(/ for .*/, ''))) !== JSON.stringify(dismissShown ? ['Open dev', 'Open team-a team page', 'Answer Red', 'Answer Blue', 'Dismiss', 'Wants to know: Pick a color', 'Select qa', 'Open qa'] /* the team label is a link (#21538), so a tab stop after Open */ : ['Open dev', 'Answer Red', 'Answer Blue', 'Dismiss: dev', 'Open qa', 'Answer Red'])) problems.push(`${w}: Tab goes Open, choice, choice, (Dismiss on a desktop row), then the next row: ${JSON.stringify(order)}`);
             // (3) Enter answers dev's Red: said once, and the keyboard stays in the row
             await ev(`window.__said = []; window.__last = {}; new MutationObserver(() => { for (const id of ['notice-live', 'notice-alert']) { const t = (document.getElementById(id) || {}).textContent; if (t && window.__last[id] !== t) { window.__last[id] = t; window.__said.push(t); } } }).observe(document.body, { childList: true, characterData: true, subtree: true }); true`);
-            await waitFor(`(() => { const b0 = [...document.querySelectorAll('#group-table-view .inbox-answer')].find(x => x.getClientRects().length); b0.closest('.nl-row').querySelector('button, a[href]').focus(); b0.focus(); return document.activeElement === b0; })()`, `${w}: a choice takes the focus once its row has it`, 5000);
+            await waitFor(`(() => { const b0 = [...document.querySelectorAll('#group-table-view .inbox-answer')].find(x => x.getClientRects().length); b0.closest('.nl-row').querySelector('.agent-name').focus(); b0.focus(); return document.activeElement === b0; })()`, `${w}: a choice takes the focus once its row has it`, 5000);
             await key('Enter', 13, '\r'); await waitFor(`window.__answers.length >= 1`, `${w}: the answer is sent`, 5000).catch(async e => { throw new Error(e.message + ' | ' + problems.join(' || ') + ' | ' + await ev(`(() => { const a = document.activeElement; const chain = []; for (let n = a; n && n !== document.body; n = n.parentElement) chain.push(n.tagName + '.' + String(n.className).slice(0, 40) + '#' + n.id); return JSON.stringify([chain.slice(0, 7), a && (a.tagName + '.' + a.className + '|' + (a.getAttribute('aria-label') || a.textContent.slice(0, 30))), window.__answers, [...document.querySelectorAll('.toast')].map(t => t.textContent)]); })()`)); }); await sleep(1500); // sleep-ok: the answer, the announcement and the redraw come a moment after the key
             const said = await ev(`window.__said.filter(t => /Answered/.test(t))`);
             if (said.length !== 1 || !/Answered: Red for dev/.test(said[0])) problems.push(`${w}: the result is said once in the page's live region (said ${JSON.stringify(said)})`);
@@ -65,7 +65,7 @@ const { coralReady } = require('./helpers/wait');
             const afterLeave = await where();
             if (!/^Open qa$/.test(afterLeave)) problems.push(`${w}: when the row leaves, the keyboard goes to the next row's first control (it is on ${afterLeave})`);
             // (5) a question that changed: said, and the keyboard is on a choice of the redrawn row
-            await ev(`window.__ask = 'ask-2'; const b1 = document.querySelector('#group-table-view .inbox-answer:last-of-type, #group-table-view .inbox-answer'); b1.closest('.nl-row').querySelector('button, a[href]').focus(); b1.focus(); true`);
+            await ev(`window.__ask = 'ask-2'; const b1 = document.querySelector('#group-table-view .inbox-answer:last-of-type, #group-table-view .inbox-answer'); b1.closest('.nl-row').querySelector('.agent-name').focus(); b1.focus(); true`);
             await ev(`window.__said.length = 0; true`);
             await key('Enter', 13, '\r'); await sleep(1500); // sleep-ok: the answer, the announcement and the redraw come a moment after the key
             const changed = await ev(`window.__said.filter(t => /changed/.test(t))`);
