@@ -45,6 +45,7 @@ export function needsLedger(cfg) {
     const { rows, state, keyOf, about, unread, name, source, actions, open, agentLink, teamLink, goalLink, taskLink, bulkActions, eligible } = cfg;
     const root = el('section', 'needs-ledger'); root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
     const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, lists);
+    new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
     { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
         if (was) queueMicrotask(() => { const a = document.activeElement; if (!root.isConnected || was.el.isConnected || (a && a !== document.body && a.isConnected)) return; const rows = [...root.querySelectorAll('.nl-row')], same = rows.find(n => n.dataset.needsKey === was.key), r = same || rows[Math.min(was.at, rows.length - 1)]; ((same && [...same.querySelectorAll(`.${CSS.escape(was.el.classList[0] || 'x')}`)].find(n => JSON.stringify(n.dataset) === was.data)) || r?.querySelector(OPEN) || r)?.focus({ preventScroll: true }); }); }
     root.addEventListener('focusin', e => { const r = e.target.closest('.nl-row'); held = r && { el: e.target, key: r.dataset.needsKey, data: JSON.stringify(e.target.dataset), at: [...root.querySelectorAll('.nl-row')].indexOf(r) }; });
@@ -97,7 +98,7 @@ export function needsLedger(cfg) {
     }
     const checkboxTop = checkbox(rows, 'Select all items');
     function meta(row, flat) {
-        const a = about(row), box = el('div', 'nl-meta'), add = node => { if (!node) return; if (box.childNodes.length) box.append(document.createTextNode(' · ')); box.append(node); };
+        const a = about(row), box = el('div', 'nl-meta'), add = node => { if (!node?.textContent.trim()) return; if (box.childNodes.length) box.append(el('span', 'nl-sep', ' · ')); box.append(node); }; // only the parts present are joined: a welcome item or a run has no team (task #22344, 'Coral ·')
         if (row.review) { add(teamLink(row)); return box; }
         add(agentLink(row));
         if (flat || !a.goalId || permission(row)) add(teamLink(row));

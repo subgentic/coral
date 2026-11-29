@@ -122,6 +122,8 @@
     font-weight: var(--fw-strong);
 }
 
+.nl-meta .nl-sep-end { visibility: hidden; } /* a dot at the end of a line whose next part wrapped (task #22344) */
+
 .nl-icon {
     flex: 0 0 18px;
     width: 18px;
