@@ -25,9 +25,9 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #team-panel-linked { padding: 12px 16px 0; }
     #team-tabs-row > #team-tabs { flex-wrap: nowrap; overflow-x: auto; mask-image: none; gap: 0; padding: 0; }
-    #team-tabs .team-tab { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 0 4px; justify-content: center; font-size: var(--fs-sm); }
+    #team-tabs .team-tab { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 0 4px; justify-content: center; font-size: var(--fs-md); }
     #team-tabs .team-tab-count { display: none; } /* the phone strip's names stay in place while counts arrive; full counts stay in accessible names/menu */
     #team-tabs .team-tab:is([data-tab="knowledge"], [data-tab="messages"], [data-tab="branches"], [data-tab="linked"]) { display: none; }
-    #team-tabs-row > .team-tab-more { display: inline-flex; flex: none; min-height: 44px; margin: 0; padding: 0 6px; font-size: var(--fs-sm); }
+    #team-tabs-row > .team-tab-more { display: inline-flex; flex: none; min-height: 44px; margin: 0; padding: 0 6px; font-size: var(--fs-md); }
     #team-tabs-row .team-tabs-next, #team-tabs-row .team-strip-edge { display: none; }
 }
