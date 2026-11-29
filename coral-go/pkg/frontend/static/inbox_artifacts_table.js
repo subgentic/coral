@@ -56,7 +56,7 @@ export function artifactsTable(cfg) {
     const nodes=[];v.groups=[];
     const makeRow=(item,grouped=false)=>{
         const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
-        if(goal)goal.querySelector('.ir-link')?.addEventListener('click',()=>goalLink.click());
+        if(goal){const link=goal.querySelector('.ir-link');if(link){link.title=goalLink.title;link.setAttribute('aria-label',goalLink.getAttribute('aria-label'));link.dataset.goalLink=String(item.goal_id);link.addEventListener('click',()=>goalLink.click());}}
         const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
         const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},

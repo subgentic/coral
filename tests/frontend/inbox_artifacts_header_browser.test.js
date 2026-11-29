@@ -1,4 +1,4 @@
-// The Inbox Artifacts page has the header every other list has (design guidelines 4.2, #15834): row 1 is the title with its grey count, row 2 is the search and the filter icon (the old page put the search above
+// The Inbox Artifacts page has the header every other list has (design guidelines 4.2, #15834): desktop row 1 is the title with its grey count, row 2 is the search and filter icon; the phone bar names the folder and keeps the controls inline (the old page put the search above
 // the title). While the list is read, "Loading artifacts…" sits where the table will be, under the header. 1440 and 390 px, dark and light, 200% text; nothing is cut or wider than the page.
 // The route is stood in by a fetch wrapper (one team, three files); the first answer is held until the test lets it go, so the loading line can be measured.
 const assert = require('node:assert/strict');
@@ -34,7 +34,7 @@ const WORLD = `(() => {
         const h2 = q('#group-table-title'), cnt = q('.session-group-count'), search = q('.list-bar-search-wrap, .list-bar-search'), filt = q('.list-bar-toggle, .list-bar-more');
         const old = view.querySelectorAll('.inbox-artifacts-main > .group-table-head, .inbox-artifacts-count').length;
         const load = [...view.querySelectorAll('*')].find(e => !e.children.length && /^Loading artifacts/.test(e.textContent.trim()));
-        return { h2: h2 && r(h2), cnt: cnt && r(cnt), cntText: cnt && cnt.textContent, cntColor: cnt && getComputedStyle(cnt).color, textColor: h2 && getComputedStyle(h2).color, search: search && r(search), filt: filt && r(filt), old, load: load && r(load), row: row && r(row),
+        return { phoneTitle: document.querySelector('.phone-bar-title-text')?.textContent, h2: h2 && r(h2), cnt: cnt && r(cnt), cntText: cnt && cnt.textContent, cntColor: cnt && getComputedStyle(cnt).color, textColor: h2 && getComputedStyle(h2).color, search: search && r(search), filt: filt && r(filt), old, load: load && r(load), row: row && r(row),
             tableTop: (view.querySelector('.ia-table, .dt-box, table, .vl-panel') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, viewScroll: view.scrollWidth, viewClient: view.clientWidth,
             outside: row ? [...row.querySelectorAll('.inbox-folder-head, .list-bar-search-wrap, .list-bar-toggle, .list-bar-more')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className) : ['no row'] }; })()`);
     try {
@@ -62,7 +62,8 @@ const WORLD = `(() => {
                 // a portrait phone's top bar names the folder, so the page's own title is one pixel (for screen readers) and the count stays (#19082)
                 if (w < 640) check(m.h2.r - m.h2.l <= 2 && m.cnt.r - m.cnt.l > 4, `${at}the title is one pixel and the count stays: ${JSON.stringify([m.h2, m.cnt])}`);
                 else check(Math.abs(m.h2.cy - m.cnt.cy) <= 10 && m.h2.r <= m.cnt.l + 1, `${at}the count follows the title on one line: ${JSON.stringify([m.h2, m.cnt])}`);
-                check(m.search.t >= m.h2.b - 1 && m.search.t >= m.cnt.b - 1, `${at}the search is under the title, not above it: ${JSON.stringify([m.h2, m.search])}`);
+                if (mobile) check(m.phoneTitle === 'Artifacts', `${at}the phone bar names the folder`);
+                else check(m.search.t >= m.h2.b - 1 && m.search.t >= m.cnt.b - 1, `${at}the search is under the title, not above it: ${JSON.stringify([m.h2, m.search])}`);
                 check(zoom && w < 768 ? m.filt.t >= m.search.t : (m.filt.t < m.search.b && m.filt.l >= m.search.r - 1), `${at}the filter icon is on the search's row, after it (at 200% on a phone it may wrap under it): ${JSON.stringify([m.search, m.filt])}`);
             } else check(false, `${at}the header parts are missing: ${JSON.stringify(m)}`);
             check(m.outside.length === 0 && m.viewScroll <= m.viewClient + 1, `${at}nothing is cut or wider than the page (${JSON.stringify(m.outside)}, ${m.viewScroll} of ${m.viewClient})`);
