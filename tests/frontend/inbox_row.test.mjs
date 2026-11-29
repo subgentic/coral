@@ -193,7 +193,7 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.match(v.row.getAttribute('aria-label'), /^File: beta-notes\.txt v3(\.|$)/, 'and of the name');
     const g = rowOf({ kind: 'goal', key: 'g:9', id: 9, title: 'Docs', select: { checked: false, onChange() {} }, team: { text: 'harbor-web' }, fold: { open: true, controls: 'ir-g-9', onToggle() {} } }, { phone: false, table: true, span: 3 });
     const nc = g.row.querySelector('[data-col=name]'); assert.equal(g.row.getAttribute('role'), 'row'); assert.equal(nc.getAttribute('role'), 'rowheader');
-    assert.equal(nc.getAttribute('aria-colspan'), '4'); assert.equal(nc.style.gridColumn, 'span 4', 'the title cell takes the name and 3 data columns');
+    assert.equal(nc.getAttribute('aria-colspan'), '4'); assert.ok(nc.classList.contains('ir-span') && !nc.style.gridColumn, 'the title cell runs to the right side by a class, no inline span');
     assert.deepEqual([...g.row.querySelectorAll('[data-col]')].map(c => c.dataset.col), ['sel', 'name', 'star', 'team', 'agent', 'status', 'time', 'fold']);
     assert.equal(groupBody('ir-g-9', true, 'Docs', { table: true }).getAttribute('role'), 'rowgroup'); assert.equal(groupBody('ir-g-8', true).getAttribute('role'), 'group');
     const plain = rowOf({ kind: 'goal', key: 'g:8', title: 'x' }, { phone: false, table: true }); assert.equal(plain.row.querySelector('[data-col=name]').getAttribute('aria-colspan'), null, 'no span: one cell');

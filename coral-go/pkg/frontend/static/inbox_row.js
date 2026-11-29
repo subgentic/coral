@@ -185,7 +185,7 @@ export function rowOf(m, x = {}) {
     if (table) {
         row.classList.add('ir-trow'); row.setAttribute('role', 'row'); main.setAttribute('role', 'none'); side.setAttribute('role', 'none');
         if (row.firstChild.classList.contains('ir-sel')) cellOf(row.firstChild, 'sel');
-        const span = Number(x.span) || 0, nc = row.querySelector('.ir-name-cell'); if (span > 0 && nc) { nc.style.gridColumn = `span ${span + 1}`; nc.setAttribute('aria-colspan', String(span + 1)); } // a goal head over a table group: its title cell takes the data columns (spec 12.1)
+        const span = Number(x.span) || 0, nc = row.querySelector('.ir-name-cell'); if (span > 0 && nc) { nc.classList.add('ir-span'); nc.setAttribute('aria-colspan', String(span + 1)); } // a goal head over a table group: its title cell runs to the first right-side slot, so it shrinks as a view hides data columns (spec 12.1)
         for (const [cls, col] of [['ir-star', 'star'], ['ir-team', 'team'], ['ir-agent', 'agent'], ['ir-status', 'status'], ['ir-time', 'time'], ['ir-fold', 'fold']]) { const n = side.querySelector(`:scope > .${cls}`); if (n) cellOf(n, col); }
         const a = side.querySelector(':scope > .ir-actions'); if (a) { a.setAttribute('role', 'cell'); a.setAttribute('aria-label', 'Actions'); }
     } else row.setAttribute('role', 'listitem');

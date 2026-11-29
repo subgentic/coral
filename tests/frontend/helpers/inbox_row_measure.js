@@ -1,7 +1,7 @@
 // The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
 //   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
 //   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
-//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, none clipped; no row and no slot moves; status and time hidden; team, agent, star and fold still hit-testable
+//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, none clipped; no row and no slot moves; status and time hidden; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
 //   assertPhoneStrip(rows, at)   phone: the strip is star, status, prog, team, agent, time in that order, on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
@@ -17,7 +17,7 @@ function readRowsJs(scope = 'body') {
             const body = [...r.querySelectorAll(':scope > .ir-main > :is(.ir-body, .ir-own, .ir-choices)')].filter(seen).map(box);
             return { key: r.dataset.rowKey || '', cls: r.className, title: (r.querySelector('.ir-name') || title)?.textContent.trim().slice(0, 40) || '', depth: Number(r.dataset.depth || 0), top: Math.round(R(r).top), h: Math.round(R(r).height), rowR: Math.round(R(r).right), aria: r.getAttribute('aria-label') || '', kindLabel: kind?.getAttribute('aria-label') || '',
                 kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, statusText: pill?.textContent.trim() || '', timeText: seen(time) ? time.textContent.trim() : '',
-                pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, team: seen(team) ? Math.round(R(team).right) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
+                pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, team: seen(team) ? Math.round(R(team).right) : null, teamL: seen(team) ? Math.round(R(team).left) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
                 agent: seen(agent) ? Math.round(R(agent).left + R(agent).width / 2) : null, agentH: seen(agent) ? Math.round(Math.min(R(agent).width, R(agent).height)) : 0, time: seen(time) ? Math.round(R(time).right) : null, timeTop: seen(time) ? Math.round(R(time).top) : null,
                 more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, body, strip }; }); })()`;
 }
@@ -38,6 +38,7 @@ const hits = (scope, i, cls) => `(() => { const r = ${rowAt(scope, i)}, n = r.qu
 async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone }) {
     const place = (r, k) => [r.top, r.h, r.kind, r.titleL, r.titleR, r.team, r.agent, r.fold?.[0], rest[k].star ? r.star?.[0] : null]; // an off star hidden at rest shows on hover: not a move
     assert.deepEqual(now.map(place), rest.map(place), `${at}${what}: no row and no slot moves`);
+    if (!was.star && row.star) { const s = row.star, stop = Math.min(...[row.teamL, row.agent, ...row.hover.map(h => h.box[0])].filter(x => x != null)); assert.ok(s[0] >= row.titleR - 1 && s[2] <= stop + 1 && s[2] - s[0] <= 45, `${at}${what}: a star hidden at rest shows inside its own slot, after the title and before team, agent and actions ` + JSON.stringify([s, row.titleR, stop])); } // QA2's SHOULD on the amendment
     assert.ok(row.hover.length >= 1 && row.pill == null && row.time == null, `${at}${what}: its actions, not its status and time ` + JSON.stringify(row));
     const right = Math.max(...row.hover.map(b => b.box[2]), ...(row.more ? [row.more[2]] : [])), left = Math.min(...row.hover.map(b => b.box[0]));
     assert.ok(left >= was.time - zone - 1 && right <= was.time + 1, `${at}${what}: the actions stay inside R3 + R4 (${zone} px) ` + JSON.stringify([was.status, was.time, row.hover, row.more]));
