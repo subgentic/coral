@@ -58,14 +58,17 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#${hostId} fieldset[data-group-by] input[data-box="team"]')`, 'the Group by boxes', 6000);
             await ev(`(() => { const e = document.querySelector('#${hostId} fieldset[data-group-by] input[data-box="team"]'); if (e.checked !== ${value === 'team'}) e.click(); return true; })()`);
         };
-        const click = async sel => { // a real press on the element, once its rectangle is the same on two animation frames in a row (a list that is still moving would be pressed where the row was, #21921) and it is what is under that point;
-            // the point is checked on every frame until it is clear (up to 60 frames), not once: a run in the full suite was pressed while something else was briefly at the point (task #22361), and a failure names what was there
-            const box = JSON.parse(await ev(`(async () => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return 'null'; e.scrollIntoView({ block: 'center' });
-                const rect = () => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); };
+        const click = async sel => { // a real press on the element, once its rectangle is the same on two animation frames in a row (a list that is still moving would be pressed where the row was, #21921) and it is what is under that point.
+            // The element is looked up again on every frame (task #22378): a tap that selects a row is followed ~40 ms later by a redraw that replaces the row's nodes (its markup gains active / aria-current), and a node held from
+            // before it reads 0x0, which aimed the press at the page's corner (the sign-in banner). Steady means the same node at the same place on two frames; the point is checked until it is clear (up to 60 frames, #22361).
+            const box = JSON.parse(await ev(`(async () => { const find = () => document.querySelector(${JSON.stringify(sel)}); if (!find()) return 'null'; find().scrollIntoView({ block: 'center' });
+                const rect = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); };
                 const d = n => n ? n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\\s+/).join('.') : '') : 'nothing';
-                let last = rect(), steady = false, ok = false, hit = null, x = 0, y = 0;
-                for (let i = 0; i < 60 && !(steady && ok); i++) { await ${framesJs(1)}; const now = rect(); steady = now === last; last = now;
-                    const r = e.getBoundingClientRect(); x = r.x + r.width / 2; y = r.y + r.height / 2; hit = document.elementFromPoint(x, y); ok = hit === e || e.contains(hit); }
+                let node = find(), last = rect(node), steady = false, ok = false, hit = null, x = 0, y = 0;
+                for (let i = 0; i < 60 && !(steady && ok); i++) { await ${framesJs(1)}; const e = find(); if (!e) { steady = ok = false; node = null; continue; }
+                    if (e !== node && !e.getClientRects().length) e.scrollIntoView({ block: 'center' });
+                    const now = rect(e); steady = e === node && now === last; node = e; last = now;
+                    const r = e.getBoundingClientRect(); x = r.x + r.width / 2; y = r.y + r.height / 2; hit = document.elementFromPoint(x, y); ok = r.width > 0 && r.height > 0 && (hit === e || e.contains(hit)); }
                 return JSON.stringify({ x, y, steady, ok, hit: d(hit), at: last }); })()`));
             assert.ok(box && box.steady, `${sel} stops moving before the press (a late element is still pushing the page): ` + JSON.stringify(box));
             assert.ok(box && box.ok, `${sel} is under its own point: ` + JSON.stringify(box));
