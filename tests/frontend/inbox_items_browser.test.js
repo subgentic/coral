@@ -21,7 +21,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab(${JSON.stringify(key)})).then(()=>true)`);
     };
-    const row = text => `[...document.querySelectorAll('#group-table-view .dt-primary')].find(e=>e.textContent.includes(${JSON.stringify(text)}))`;
+    const row = text => `[...document.querySelectorAll('#group-table-view .dt-primary, #group-table-view .ir-row .ir-name')].find(e=>e.textContent.includes(${JSON.stringify(text)}))`; // a team is a shared row since task #22530
     const open = async text => {
         await waitFor(`!!(${row(text)})`, 'the Inbox row: '+text,15000);
         const p = await ev(`(() => { const e=${row(text)}; e.scrollIntoView({block:'nearest'}); const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()`);

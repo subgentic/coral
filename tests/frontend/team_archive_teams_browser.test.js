@@ -1,4 +1,4 @@
-// #21850: Archive a team, to the Operator-approved mock. Board history is renamed Teams and is the Teams page: an archived team is listed last under "Archived teams" with Restore team, a live team's row has Archive team,
+// #21850: Archive a team, to the Operator-approved mock. Board history is renamed Teams and is the Teams page: an archived team is listed last under "Archived teams" with Restore (task #22530: the shared rows, team mock v4), a live team's row has Archive team,
 // Remove team offers "Archive team instead", and an archived team opened shows a banner with Restore team. At 1280 and 390. The history list and the projects list are stubbed in the page; the archive calls are recorded.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -27,46 +27,39 @@ const sceneShots = require('./helpers/scene_shots');
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await stub();
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('chats-group')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length === 3`, 'the three teams', 15000);
+        await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 3`, 'the three teams', 15000);
     };
+    // The Teams folder is the shared rows since task #22530 (team mock v4): a 2-line row a team, the archived ones in their own list under "Archived teams · N".
+    const names = () => ev(`[...document.querySelectorAll('#group-table-view .ir-row')].map(r => r.querySelector('.ir-name').textContent)`);
+    const rowOf = team => `[...document.querySelectorAll('#group-table-view .ir-row')].find(r => r.querySelector('.ir-name').textContent === ${JSON.stringify(team)})`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             const at = `${w} px: `;
             await open(w, mobile);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr.dt-group')].some(r => /Archived teams/.test(r.textContent))`, `${at}the Archived teams divider`, 8000);
-            const rows = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr')].map(r => r.classList.contains('dt-group') ? '== ' + r.textContent.replace(/\\s+/g, ' ').trim() : (r.querySelector('button.dt-primary') || r).textContent.replace(/\\s+/g, ' ').trim())`);
-            const nm = x => x.replace(/ Team \u00b7 .*$/, '').replace(/ now(Unread)?$/, '');
-            // the Archived teams group (the mock): open on a computer, one line with a count on a phone until it is pressed
-            if (mobile) {
-                assert.equal(nm(rows.at(-1)), '== Archived teams (1)', `${at}the group is one line with a count on a phone: ${JSON.stringify(rows)}`);
-                assert.ok(!rows.some(x => nm(x) === 'Docs Site'), `${at}the archived team is not listed while the group is shut: ${JSON.stringify(rows)}`);
-                assert.equal(await ev(`document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]').getAttribute('aria-expanded')`), 'false', `${at}the heading says it is shut`);
-                await shot('teams-shut-' + w);
-                await ev(`document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]').click(); true`);
-                await waitFor(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].some(r => /Docs Site/.test(r.textContent))`, `${at}pressing the heading lists the archived team`, 8000);
-            }
-            const rows2 = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr')].map(r => r.classList.contains('dt-group') ? '== ' + r.textContent.replace(/\\s+/g, ' ').trim() : (r.querySelector('button.dt-primary') || r).textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.deepEqual(rows2.slice(-2).map(nm), ['== Archived teams (1)', 'Docs Site'], `${at}the archived team lists last, under Archived teams: ${JSON.stringify(rows2)}`);
-            // each row's line as the mock draws it
-            const lines = await ev(`Object.fromEntries([...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => [(r.querySelector('.dt-primary') || r).textContent.replace(/\\s+/g, ' ').trim().replace(/ Team \u00b7 .*$/, '').replace(/ now(Unread)?$/, '').replace(/ \\d+:\\d+ [AP]M$/, ''), (r.querySelector('.dt-team-line, .dt-mail-snippet') || {}).textContent]))`);
-            assert.match(lines['Billing Revamp'] || '', /^Team \u00b7 (today|yesterday|\w+ \d+) \u00b7 (\d+ agents? running|no agent running)$/, `${at}a live team's line: ${JSON.stringify(lines)}`);
-            assert.match(lines['Docs Site'] || '', /^Team \u00b7 archived .+ \u00b7 \d+ agents? \u00b7 12 goals kept$/, `${at}an archived team's line: ${JSON.stringify(lines)}`);
-            assert.equal(await ev(`!!document.querySelector('#group-table-view thead th[data-key="when"]')`), false, `${at}no When column: the day is in the line`);
-            assert.ok(rows.some(x => x.startsWith('Billing Revamp')) && rows.some(x => x.startsWith('Mobile Beta')), `${at}the live teams are listed: ${JSON.stringify(rows)}`);
+            await waitFor(`/^Archived teams/.test(document.querySelector('#group-table-view .tl-section')?.textContent || '')`, `${at}the Archived teams heading`, 8000);
+            // the archived team lists last, in its own list, open on a computer and a phone alike (the mock)
+            assert.deepEqual(await names(), ['Billing Revamp', 'Mobile Beta', 'Docs Site'], `${at}the archived team lists last`);
+            assert.equal(await ev(`${rowOf('Docs Site')}.closest('.ir-list').dataset.list`), 'teams-archived', `${at}the archived team is in the archived list`);
+            assert.match(await ev(`document.querySelector('#group-table-view .tl-section').textContent`), /^Archived teams · 1/, `${at}the heading counts it`);
+            // each row's second line as the mock draws it
+            const lines = await ev(`Object.fromEntries([...document.querySelectorAll('#group-table-view .ir-row')].map(r => [r.querySelector('.ir-name').textContent, r.querySelector('.ir-context').textContent]))`);
+            assert.match(lines['Billing Revamp'] || '', /^1 active goal · (no agents|\d+ agents?.*)$/, `${at}a live team's line: ${JSON.stringify(lines)}`);
+            assert.match(lines['Docs Site'] || '', /^12 kept goals · archived Nov 24$/, `${at}an archived team's line: ${JSON.stringify(lines)}`);
             const nav = await ev(`document.body.innerText`);
             assert.ok(!/Board history/.test(nav), `${at}no "Board history" is left on the page`);
             assert.ok(/Teams/.test(await ev(`[...document.querySelectorAll('#inbox-nav button, .view-list button, #view-list button, [data-inbox-folder], .view-list-item')].map(b => b.textContent).join('|') || document.body.innerText`)), `${at}the folder is named Teams`);
             await shot('teams-' + w);
-            // The row's ⋯ menu as the mock draws it (the same on a computer and a phone: a phone has no hover): Open team, Team settings, Sleep team, Archive team, Remove team.
+            // The row's ⋯ menu: on a computer the hover has Open team and Sleep, the ⋯ the rest (Team settings, Archive team, Remove team); a phone's ⋯ has them all, Open first.
             const openMenu = async team => {
-                await ev(`[...document.querySelectorAll('#group-table-view tbody tr:not(.dt-group)')].find(r => (r.querySelector('.dt-primary') || r).textContent.replace(/\\s+/g, ' ').trim().startsWith(${JSON.stringify(team)})).querySelector('button.dt-mail-more-toggle').click(); true`);
-                await waitFor(`[...document.querySelectorAll('[role="menu"]')].some(m => !m.hidden && m.getBoundingClientRect().height > 0 && /Open team|Restore team/.test(m.textContent))`, `${at}the ${team} row menu opens`, 8000);
+                await ev(`${rowOf(team)}.querySelector('.ir-more').click(); true`);
+                await waitFor(`[...document.querySelectorAll('[role="menu"]')].some(m => !m.hidden && m.getBoundingClientRect().height > 0 && /Archive team|Restore/.test(m.textContent))`, `${at}the ${team} row menu opens`, 8000);
             };
-            const items = () => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden && m.getBoundingClientRect().height > 0).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')].map(b => b.getAttribute('aria-label') || b.textContent.trim()))`);
-            const pick = label => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')]).find(b => (b.getAttribute('aria-label') || b.textContent.trim()) === ${JSON.stringify(label)}).click(); true`);
+            const label = 'b => (b.querySelector(".more-item-label") || b).textContent.trim()';
+            const items = () => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden && m.getBoundingClientRect().height > 0).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')].map(${label}))`);
+            const pick = word => ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden).flatMap(m => [...m.querySelectorAll('[role="menuitem"]')]).find(b => (${label})(b) === ${JSON.stringify(word)}).click(); true`);
             await openMenu('Billing Revamp');
-            assert.deepEqual(await items(), ['Open team', 'Team settings', 'Sleep team', 'Archive team', 'Remove team'], `${at}a live team's row menu`);
+            assert.deepEqual(await items(), mobile ? ['Open', 'Sleep', 'Team settings', 'Archive team', 'Remove team', 'Star'] : ['Team settings', 'Archive team', 'Remove team'], `${at}a live team's row menu`);
             assert.ok(/Puts the team away; nothing is deleted/.test(await ev(`[...document.querySelectorAll('[role="menu"]')].filter(m => !m.hidden).map(m => m.textContent).join(' ')`)), `${at}Archive team says what it does`);
             const menuStyle = await ev(`(() => { const m = [...document.querySelectorAll('[role="menu"]')].find(m => !m.hidden && m.getBoundingClientRect().height > 0); const remove = [...m.querySelectorAll('[role="menuitem"]')].find(b => b.textContent.trim() === 'Remove team'); const archive = [...m.querySelectorAll('[role="menuitem"]')].find(b => /Archive team/.test(b.textContent)); return { divider: archive.previousElementSibling?.getAttribute('role'), red: remove.classList.contains('menu-item-danger') }; })()`);
             assert.deepEqual(menuStyle, { divider: 'separator', red: true }, `${at}the archive group is separated and Remove is red`);
@@ -87,10 +80,11 @@ const sceneShots = require('./helpers/scene_shots');
             assert.ok(/Stays: everything/.test(ask) && /Restore team/.test(ask) && /Teams page/.test(ask), `${at}it says what stays and the way back: ${ask}`);
             await ev(`[...document.querySelectorAll('#confirm-modal button')].find(b => /^archive team$/i.test(b.textContent.trim())).click(); true`);
             await waitFor(`window.__archiveCalls.some(c => /^POST /.test(c))`, `${at}the archive call`, 8000);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr')].map(r => r.textContent.replace(/\\s+/g, ' ')).slice(-3).some(t => /Billing Revamp/.test(t))`, `${at}the archived team moves to the end`, 8000);
+            await waitFor(`${rowOf('Billing Revamp')}?.closest('.ir-list')?.dataset.list === 'teams-archived'`, `${at}the archived team moves to the archived list`, 8000);
             // Restore team: from the archived row's menu, as a live row's actions are
             await ev(`window.__archiveCalls = []; true`);
-            await openMenu('Docs Site'); assert.deepEqual(await items(), ['Restore team', 'Open team'], `${at}an archived team's row menu offers Restore team (a computer and a phone alike)`); await pick('Restore team');
+            if (mobile) { await openMenu('Docs Site'); assert.deepEqual(await items(), ['Open', 'Restore', 'Star'], `${at}an archived team's ⋯ on a phone: Open and Restore`); await pick('Restore'); }
+            else { const hov = await ev(`[...${rowOf('Docs Site')}.querySelectorAll('.ir-actions button')].map(b => b.classList.contains('ir-more') ? 'More' : b.textContent.trim())`); assert.deepEqual(hov, ['Open team', 'Restore'], `${at}an archived team's hover: Open team and Restore (the mock)`); await ev(`[...${rowOf('Docs Site')}.querySelectorAll('.ir-actions button')].find(b => b.textContent.trim() === 'Restore').click(); true`); }
             await waitFor(`window.__archiveCalls.some(c => /^DELETE /.test(c))`, `${at}the restore call`, 8000);
             // The Archive team question from a team page's More menu (a team with no agent running can be archived too).
             await ev(`window.openTeamPage('mobile-beta').then(() => true)`);

@@ -67,7 +67,7 @@ const BASE = require('./test_base').BASE;
         // The board created above is a chat even with no indexed agent history (#7809, #7953): it is in the Inbox's Teams folder.
         await waitFor(`!!document.querySelector('.view-list-item[data-key="chats-group"]')`, 'the Teams folder');
         await ev(`document.querySelector('.view-list-item[data-key="chats-group"]').click(); true`); // the boards' chats have their own folder, All chats is the agents' (#8038)
-        await waitFor(`(() => { const list = document.getElementById('group-table-view'); return list.getClientRects().length > 0 && list.dataset.group === 'hub-inbox:chats-group' && [...list.querySelectorAll('.dt-primary')].some(b => b.textContent.trim() === ${JSON.stringify(BOARD)}); })()`, 'Teams with the seeded board chat');
+        await waitFor(`(() => { const list = document.getElementById('group-table-view'); return list.getClientRects().length > 0 && list.dataset.group === 'hub-inbox:chats-group' && [...list.querySelectorAll('.ir-row .ir-name')].some(b => b.textContent.trim() === ${JSON.stringify(BOARD)}); })()`, 'Teams with the seeded board chat');
         await ev(`import((window.__coralStatic || '/static/') + 'utils.js').then(u => { u.showView('history-session-view'); return true; })`); // a chat open under the Inbox (#7776): its page is the chat's
         await waitFor(`getComputedStyle(document.getElementById('history-session-view')).display !== 'none'`, 'Chats');
         d = await dock();

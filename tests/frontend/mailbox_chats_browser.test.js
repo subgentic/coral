@@ -110,13 +110,12 @@ const { coralReady } = require('./helpers/wait');
             if (key === 'chats-starred') assert.equal(await ev(`window.__asked.filter(a => a.starred === '1').every(a => a.type === undefined)`), true, 'Starred has no type: starred agent chats and starred boards');
             if (key === 'chats-active' || key === 'chats-archived') assert.equal(await ev(`window.__asked.filter(a => a.${key === 'chats-active' ? 'active' : 'archived'} === '1').every(a => a.type === 'agent')`), true, `${key} is the agents' chats only`);
             // the heading's number is the folder's total (what the folder says), never the rows loaded
-            await waitFor(`(document.querySelector('#group-table-view .session-group-count') || {}).textContent === String(window.__folderN['${key}'])`, `${key}: the heading says the folder's count ` + (await ev(`window.__folderN['${key}']`)));
+            if (key !== 'chats-group') await waitFor(`(document.querySelector('#group-table-view .session-group-count') || {}).textContent === String(window.__folderN['${key}'])`, `${key}: the heading says the folder's count ` + (await ev(`window.__folderN['${key}']`))); // Teams' head is its title alone on a computer, its pills say the numbers (task #22530, team mock v4)
         }
-        // the boards' chats live in Teams: the name once, "1 message"
+        // the boards' chats live in Teams, one 2-line row a team (task #22530, team mock v4): the name once, no chat summary
         await ev(`document.querySelector('.view-list-item[data-key="chats-group"]').click(); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length === 1 && !!document.querySelector('#group-table-view .dt-tag')`, 'the Teams folder: the one board');
-        assert.deepEqual(await ev(`(() => { const r = document.querySelector('#group-table-view .dt-table tbody tr:not(.dt-group)'); return [r.querySelector('.dt-primary').textContent, !!r.querySelector('.dt-chat-snippet'), r.querySelector('.dt-tag').textContent]; })()`), ['release-crew', false, 'Archived'], 'a group chat says its name once with no summary line (#8961), and one chip at most: Teams already says Board, so the board is marked only for being archived (#9730)');
-        assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group) .dt-tag')].map(t => t.textContent).join()`), 'Archived', 'an archived board stays in Teams, marked with its one chip');
+        await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 1`, 'the Teams folder: the one board');
+        assert.deepEqual(await ev(`(() => { const r = document.querySelector('#group-table-view .ir-row'); return [r.querySelector('.ir-name').textContent, /1 messages/.test(r.textContent)]; })()`), ['release-crew', false], 'a team says its name once, never the chat summary');
         console.log('   ✓');
 
         console.log('5. Phone: mail rows (the agent, the title, the time), the folders are in the ☰ drawer, select by the avatar');

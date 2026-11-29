@@ -29,7 +29,7 @@ const COUNTS = { all: 2, group: 1, notes: 0, starred: 1, active: 0, archived: 1,
     const openFolder = async (key, mobile, title) => {
         if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); s.value = ${JSON.stringify(key)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         else await ev(`document.querySelector('.view-list-item[data-key="${key}"]').click(); true`);
-        await waitFor(`document.querySelectorAll('button.dt-primary, button.dt-person').length >= 1 && !!document.querySelector('.inbox-folder-toolbar')`, `the ${title} page`, 10000); await settle(300);
+        await waitFor(`document.querySelectorAll('button.dt-primary, button.dt-person, #group-table-view .ir-row, #group-table-view .empty-state').length >= 1 && !!document.querySelector('.inbox-folder-toolbar')`, `the ${title} page`, 10000); await settle(300); // Teams draws shared rows, or its empty line when no chat is a team (task #22530)
     };
     const panel = async () => { if (!(await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').getAttribute('aria-expanded')`) === 'true')) { await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(200); } };
     try {

@@ -1107,8 +1107,23 @@ function inboxChatsToolbar(key) {
     const tags = CH.chatTags();
     CF.setTagNames(new Map(tags.map(t => [String(t.id), t.name])));
     const filters = chatFiltersOf(key);
-    const node = chatBars.get(key).draw({ filters, options: { tagId: { values: tags.map(t => String(t.id)), labels: Object.fromEntries(tags.map(t => [String(t.id), t.name])) } } });
-    return { node, signature: JSON.stringify([key, filters, tags.map(t => [t.id, t.name])]) };
+    const teams = key === BOARDS_FOLDER ? teamsBar() : null; // the Teams folder: All, Active and Archived with their counts, and + New team (task #22530, team mock v4)
+    const node = chatBars.get(key).draw({ filters, options: { tagId: { values: tags.map(t => String(t.id)), labels: Object.fromEntries(tags.map(t => [String(t.id), t.name])) } }, ...(teams || {}) });
+    if (teams && isPhoneLayout()) { // a phone's Teams bar shows its All / Active / Archived choice in the row, "All 5 ▾" (the mock), not in the Filters panel
+        const row = node.querySelector('.list-bar-search-row'), field = node.querySelector('.inbox-pill-field'), sel = field?.querySelector('.team-tb-select');
+        if (row && sel) { field.remove(); sel.classList.add('tl-pick'); row.insertBefore(sel, row.querySelector(':scope > .list-bar-toggle, :scope > .team-tb-action')); }
+    }
+    return { node, signature: JSON.stringify([key, filters, tags.map(t => [t.id, t.name]), teams && teams.sig]) };
+}
+
+async function teamsShowPick(key) { (await importOnce('./teams_list.js')).setTeamsShow(key); renderInboxNav(true); refreshGroupTable('hub-inbox'); }
+let newTeamButton = null;
+function teamsBar() {
+    const n = CH.teamTally(), current = CH.teamsShowNow();
+    if (!newTeamButton) { newTeamButton = document.createElement('button'); newTeamButton.type = 'button'; newTeamButton.addEventListener('click', () => { window.showLaunchModal?.(); window._selectLaunchType?.('team'); }); }
+    newTeamButton.textContent = isPhoneLayout() ? '+ Team' : '+ New team'; newTeamButton.className = `btn btn-small${isPhoneLayout() ? '' : ' btn-primary'} tl-new`; // the mock: "+ Team", outlined, in a phone's bar
+    return { pills: { label: 'Show teams', panelLabel: 'Show', current, items: [{ key: 'all', label: 'All', count: n.all }, { key: 'active', label: 'Active', count: n.active }, { key: 'archived', label: 'Archived', count: n.archived }], onPick: teamsShowPick },
+        action: newTeamButton, sig: [n, current, isPhoneLayout()] };
 }
 
 // ── Saved ────────────────────────────────────────────────────────────────
