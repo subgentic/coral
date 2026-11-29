@@ -62,7 +62,7 @@ const q = { id: 7, at: ago(0), action: 'answer', item_kind: 'question', item_id:
     const box = mount(Ledger.ledger([q], x, { now })), ctx = box.querySelector('.al-row .ir-context');
     assert.match(text(ctx.querySelector('.ir-reply')), /^“Yes, it did” to Orchestrator$/);
     const links = [...ctx.querySelectorAll('.ir-link')];
-    assert.deepEqual(links.map(text), ['⚑ #41 Checkout redesign', '#413 One-page layout']);
+    assert.deepEqual(links.map(text), ['#41 Checkout redesign', 'task #413 One-page layout']);
     links.forEach(click); assert.deepEqual([goals.at(-1), tasks.at(-1)], [41, 413]);
     assert.equal(text(box.querySelector('.al-row .ir-status')), 'Replied');
     assert.equal(modelOf(box.querySelector('.al-row')).actions[0].label, 'View thread');
