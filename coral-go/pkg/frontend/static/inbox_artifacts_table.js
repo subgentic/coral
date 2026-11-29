@@ -54,7 +54,7 @@ export function artifactsTable(cfg) {
             open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
             cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',node:el('span','chip dt-tag',typ)},{key:'size',text:size,align:'end'}],
             star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
-            team:!grouped&&item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
+            team:!grouped?(item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:{text:cfg.placeOf(item)}):undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
             actions:[{label:'Open',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
         if(phone)m.cols=[];
         const r=rowOf(m,{phone,table:!phone}).row;r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
