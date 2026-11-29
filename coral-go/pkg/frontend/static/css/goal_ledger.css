@@ -38,3 +38,4 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
 .goal-decision-tracker .ir-side > .ir-agent{flex:none}
 }
+.goal-decision-tracker .ir-name{text-decoration:none} /* a task's title is a link: it underlines on hover and focus only, as the mock draws it (the shared row's :hover rule wins) */
