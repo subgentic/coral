@@ -24,6 +24,7 @@ const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.
 export function artifactsTable(cfg) {
     const st = cfg.state, phone = isPhoneLayout(), keyOf = cfg.rowKey || Item.itemKey;
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
+    cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',phone);
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
     if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
@@ -59,7 +60,7 @@ export function artifactsTable(cfg) {
         const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
         if(goal){const link=goal.querySelector('.ir-link');if(link){link.title=goalLink.title;link.setAttribute('aria-label',goalLink.getAttribute('aria-label'));link.dataset.goalLink=String(item.goal_id);link.addEventListener('click',()=>goalLink.click());}}
         const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag artifact-type',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
-        const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
+        const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:`v${Number(item.version)||1}`,data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
             open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
             cols:[...(grouped?[]:[{key:'goal',...(goal?{node:goal}:{text:'—'})}]),{key:'type',node:el('span','chip dt-tag artifact-type',typ)},{key:'size',text:size,align:'end'}],
@@ -79,9 +80,10 @@ export function artifactsTable(cfg) {
             const n=items.length,reviews=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i))).length;
             const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}${reviews?` · ${reviews} to review`:''}`;
             const words={proposed:'Proposed',active:'Active',blocked:'Blocked',done:'Done',dropped:'Dropped'},tones={proposed:'neutral',active:'blue',blocked:'amber',done:'green',dropped:'neutral'};
-            const head=rowOf({kind:first.goal_id?'goal':'collection',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary],status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            const team=parts.teamNode({key:first.board_id,name:cfg.placeOf(first),full:cfg.placeOf(first)});
+            const head=rowOf({kind:first.goal_id?'goal':'collection',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary,{node:team}],status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
             head.classList.add('artifact-goal-head');
-            if(!phone){const caption=parts.contextLine([summary]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
+            if(!phone){const caption=parts.contextLine([summary,{node:team}]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
     swapRows(list,nodes);

@@ -1,5 +1,5 @@
 {
- "about": "Today's breaks of the design guidelines (corner radius, fixed control height, two primary buttons), per file with a count. Fixing one lowers the count here (design_guideline_census.test.mjs); a new one fails the test. Task #22493 approved Inbox mock v4 explicitly requires 5px Artifact Type tags (ART-MUST-9); its one 1px heading height is visually hidden accessibility text, not a control.",
+ "about": "Today's breaks of the design guidelines (corner radius, fixed control height, two primary buttons), per file with a count. Fixing one lowers the count here (design_guideline_census.test.mjs); a new one fails the test.",
  "files": {
   "coral-go/pkg/frontend/static/artifact_review.js": {
    "btn-primary written in a dialog module": 4
@@ -99,10 +99,6 @@
   },
   "coral-go/pkg/frontend/static/css/inbox_answer.css": {
    "radius: 999px": 1
-  },
-  "coral-go/pkg/frontend/static/css/inbox_artifacts_table.css": {
-   "radius: 5px": 1,
-   "height: #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .a { height: 1px }": 1
   },
   "coral-go/pkg/frontend/static/css/inbox_review_groups.css": {
    "height: .inbox-group-review-toggle input { height: 18px }": 1
