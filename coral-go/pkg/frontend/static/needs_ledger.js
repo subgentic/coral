@@ -37,9 +37,9 @@ document.addEventListener('pointerup', e => {
 document.addEventListener('click', e => {
     if (goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
-export function needsGroupButton(value, change) {
-    const box = sharedMenu('needs-group-by', ['goal', 'none'].map(mode => ({ label: mode === 'goal' ? 'Goal' : 'None', pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: 'task-more nl-visible-group' });
-    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', value === 'none' ? 'None' : 'Goal'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
+export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group' } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
+    const box = sharedMenu(id, modes.map(([mode, label]) => ({ label, pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: `task-more ${cls}` });
+    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', (modes.find(m => m[0] === value) || modes[modes.length - 1])[1]), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
 }
 /** Show tasks: On or Off, beside Group by when grouped (goal #347, task #22404; the mock v4's "Show tasks: On"). */
 export function needsTasksButton(on, change) {

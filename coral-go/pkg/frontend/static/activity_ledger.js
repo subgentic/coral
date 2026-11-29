@@ -108,16 +108,18 @@ const goalFact = (r, k) => r[`goal_${k}`] ?? (r.goal && typeof r.goal === 'objec
 const goalTeamOf = r => String(r.team || ''); // a goal lives on its record's team (task #22436 reads it there); goal_team is only that team's display name, and the team link draws the name from the key
 const GOAL_STATE = { active: ['Active', 'blue'], open: ['Active', 'blue'], blocked: ['Blocked', 'amber'], closed: ['\u2713 Closed', 'green'], done: ['\u2713 Closed', 'green'], completed: ['\u2713 Closed', 'green'] };
 /** A goal's row in Goal (and Task) grouping: the goal, how many actions it holds, the newest one's time; it folds what is under it (spec section 8; no progress on a group head). */
-function goalHead(key, rs, x, open, onToggle) {
+function goalHead(key, rs, x, open, onToggle, own = null) {
     const r = rs[0], newest = rs.reduce((a, b) => (Date.parse(b.at) > Date.parse(a.at) ? b : a));
     const linked = !!r.goal_id;
-    const st = GOAL_STATE[String(goalFact(r, 'state') || '').toLowerCase()], driver = goalFact(r, 'driver');
+    const st = GOAL_STATE[String(goalFact(r, 'state') || '').toLowerCase()] || (own?.action === 'goal_close' ? GOAL_STATE.closed : null), driver = goalFact(r, 'driver');
+    const note = own ? String(x.parts(own).detail || '').replace(/^from [^·]+(?: · |$)/, '').trim() : ''; // the goal's own record (its close) is the head, not a row under it: its words join the head's line (Gemini's MUST-3 on task #22405)
+    const reopen = own?.action === 'goal_close' ? (x.moreFor ? x.moreFor(own) : []).find(m => m.label === 'Reopen goal') : null;
     return { kind: 'goal', key: `g:${key}`, cls: 'al-row al-group-head', data: { groupKey: key },
         id: linked ? r.goal_id : undefined, title: linked ? r.goal_title || `Goal #${r.goal_id}` : 'Not tied to a goal',
         open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words (#id and title), as a task head is
-        context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
+        context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, ...(note ? [{ quote: note }] : [])], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
         status: linked && st ? { text: st[0], tone: st[1] } : undefined, agent: linked && driver ? { name: String(driver), run: x.openAgent ? () => x.openAgent(String(driver)) : undefined } : undefined,
-        time: { at: newest.at, style: 'clock' }, actions: linked && x.openGoal ? [{ label: 'Open goal', run: () => x.openGoal(r) }] : [],
+        time: { at: newest.at, style: 'clock' }, actions: [...(linked && x.openGoal ? [{ label: 'Open goal', run: () => x.openGoal(r) }] : []), ...(reopen ? [{ label: 'Reopen', run: reopen.run }] : [])],
         fold: { open, controls: `al-g-${key}`, onToggle } };
 }
 /** A task's row under its goal: the task and its story in the menu (#14444); its state is not read here, so its ring box keeps its room empty (spec section 3). */
@@ -154,9 +156,10 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
     const list = rowList({ tag: 'div', label: x.label || 'Activity', fold: true, cls: 'al-list' }), nodes = [];
     for (const [k, rs] of goals) {
         const id = k.replace(/[^\w-]/g, '_'), open = !folds.has(k), body = groupBody(`al-g-${id}`, open), goalTeam = goalTeamOf(rs[0]);
-        const head = build(goalHead(id, rs, x, open, on => { if (on) folds.delete(k); else folds.add(k); }));
+        const isOwn = r => r.goal_id && r.item_kind === 'goal' && String(r.item_id) === String(r.goal_id), own = rs.filter(isOwn).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null;
+        const head = build(goalHead(id, rs, x, open, on => { if (on) folds.delete(k); else folds.add(k); }, own));
         const tasks = new Map(), loose = [];
-        for (const r of rs) { if (byTask && r.goal_id && r.task_id) { const tk = `${id}-${r.task_id}`; if (!tasks.has(tk)) tasks.set(tk, []); tasks.get(tk).push(r); } else loose.push(r); }
+        for (const r of rs) { if (isOwn(r)) continue; if (byTask && r.goal_id && r.task_id) { const tk = `${id}-${r.task_id}`; if (!tasks.has(tk)) tasks.set(tk, []); tasks.get(tk).push(r); } else loose.push(r); }
         const kids = [...loose.map(r => ({ at: r.at, nodes: [build(toRow(r, x, { depth: 1, links: r.goal_id ? 'task' : 'all', goalTeam }))] })),
             ...[...tasks].map(([tk, trs]) => { const g = groupFor(trs[0]), newest = trs.reduce((a, b) => (Date.parse(b.at) > Date.parse(a) ? b.at : a), trs[0].at), out = [build(taskRow(tk, trs[0], x, g, newest))];
                 if (g?.story && g.storyOpen) { const s = el('div', 'al-story-row'); s.append(g.story()); out.push(s); }

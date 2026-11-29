@@ -172,7 +172,6 @@ export const countKind = (k, f) => visible(f).filter(r => AF.inKind(r, k)).lengt
 export const countsKey = f => JSON.stringify([total(f), AF.KINDS.map(k => countKind(k, f))]);
 /** Today, Last 7 days and Last 30 days beside the Since date (the mock, #19813 v1 section 3; #19871): each fills the date field, as typing the day would. */
 export const mountPresets = node => {
-    node.querySelector('.inbox-activity-group-toggle select')?.classList.add('field', 'list-bar-select'); // Group by is a field like the others: its label over a full-width select
     const input = node.querySelector('#inbox-activity-from'), field = input && input.closest('.list-bar-field');
     if (!field) return;
     field.querySelector('.al-presets')?.remove();
