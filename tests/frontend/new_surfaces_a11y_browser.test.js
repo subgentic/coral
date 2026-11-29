@@ -125,6 +125,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`!!document.activeElement.closest('${hdr} [data-display-panel]')`), true, 'and moves the keyboard into it');
             const panel = await ax(`${hdr} [data-display-panel]`); assert.equal(panel.role, 'group'); assert.ok(panel.name, 'the panel is named');
             await ev(`(() => { const s = document.querySelector('${hdr} [data-display-panel] select'); const o = [...s.options].find(x => x.value); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await waitFor(`/filter on$/.test(document.querySelector('${btn}').getAttribute('aria-label') || '')`, `${L}: the name follows the filter`, 4000).catch(() => {}); // status_groups.js nameButton renames it a task after the change (task #22208); the assert below says what it read
             d = await ax(btn); assert.match(d.name, /^Group and filter: (grouped by .+, )?1 filter on$/, 'the button says a filter is on (task #22208): ' + d.name);
             await key('Escape');
             assert.equal((await ax(btn)).props.expanded, false, 'Escape closes it'); assert.equal(await ev(`!!document.activeElement.closest('${btn}') || document.activeElement.matches('${btn}')`), true, 'and focus is back on the Display button');
