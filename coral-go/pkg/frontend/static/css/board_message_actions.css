@@ -35,4 +35,5 @@
 .mb-phone-search { display: none; }
 @media (max-width: 767px) {
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) .mb-phone-search { display: flex; flex-direction: column; gap: 4px; }
+    .mb-tools .mb-phone-search .field { min-height: var(--control-touch-height, 44px); }
 }
