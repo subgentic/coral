@@ -333,3 +333,26 @@
 /* a row's select box sits in its label (needs_ledger.js alias): at a mouse it is the box's own size; on a touch screen it is a 44 px target that takes no more room than the box's column */
 .needs-ledger .ir-sel > .nl-row-hit { margin: 0; align-self: center; }
 @media (pointer:coarse) { .needs-ledger .ir-sel > .nl-row-hit { justify-content: center; align-items: center; margin: -11px; } }
+/* A permission (Gemini NEEDS-MUST-4, mock v4): its first choice, Allow, is the one primary button beside outlined choices, and the row's L3 already shows the command, so the prompt's own question line ("Allow running <command>?") is not said again under it. A hook note (#21209) stays. */
+.needs-ledger .nl-permission .nl-actions .inbox-answer:not(.inbox-answer ~ .inbox-answer):not(:disabled) { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); }
+.needs-ledger .nl-permission .nl-actions .inbox-answer:not(.inbox-answer ~ .inbox-answer):not(:disabled):hover { background: color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); border-color: color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); color: var(--text-on-accent); }
+.needs-ledger .nl-permission .nl-actions > .inbox-answer-step:not(.inbox-hook-note) { display: none; }
+/* The toolbar (Gemini NEEDS-MUST-6, mock v4's .tb-btn): at a mouse it is one line of 32 px controls (the search keeps its 10rem), and Group by and Show tasks are tinted when they are on (Group by: Goal, Show tasks: On). */
+#group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent); }
+#group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active b { color: var(--text-primary); }
+.needs-ledger-toolbar .nl-toolbar-actions .nl-visible-group { margin-left: 0; } /* the actions' gap spaces them */
+@media (min-width:768px) {
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .nl-toolbar-actions { flex-wrap: nowrap; }
+}
+@media (min-width:768px) and (pointer:fine) {
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar :is(.list-bar-search, .inbox-kind-control > button, .nl-visible-group > button, .list-bar-toggle, .agent-copy, .fold-all) { height: 32px; min-height: 32px; box-sizing: border-box; }
+    .needs-ledger-toolbar .team-tb-pills { align-items: center; }
+}
+/* A phone (Gemini NEEDS-MUST-2, #18802): the controls start at the left, and the tools keep Filters, the robot and Collapse all together on one line under Group by and Show tasks, so the robot is never alone on a line of its own. */
+@media (max-width:767px) {
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar { justify-content: flex-start; }
+    .needs-ledger-toolbar .nl-toolbar-actions:has(.nl-visible-group)::after { content: ''; order: 1; flex: 0 0 100%; height: 0; }
+    .needs-ledger-toolbar .nl-toolbar-actions:has(.nl-visible-group) > :is(.list-bar-toggle, .agent-copy, .fold-all) { order: 2; }
+}
+/* A file row's Save for later is a hover-bar icon button of mock v4 (the Orchestrator's ruling on task #22535, over #22320's quiet grey): its glyph is the button ink, --text-primary. */
+.needs-ledger .ir-actions .nl-save-later { color: var(--text-primary); }
