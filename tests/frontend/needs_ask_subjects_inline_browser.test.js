@@ -1,5 +1,5 @@
-// #22094: goal context moves to its group header; task context remains a link under the question title.
-// Retires 20px chip/Question-word placement checks in favor of grouped goal identity/action, real task links and row containment.
+// #22094: goal context moves to its group header; task #22474 puts the rows on the shared row library (mock v4). With Show tasks On (the default) each question sits under its own task's row under
+// the goal head; with Show tasks Off its task is a real link ("task #294 Pipeline explorer") on the context line under the question title, inside the row and at the same left edge on both rows.
 // #19812 (the approved Inbox list, which replaces #19425's placement): a question's "Goal #N · Task #N" links are chips in the meta line UNDER the question, after the word "Question", left-aligned with the question's text.
 // A computer at 1440 and 1280: the chips are under the question, inside the row, after "Question", the same left edge on every row, and 20px high.
 const { connect } = require('./agent_view_harness');
@@ -36,6 +36,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length >= 2`, 'agents', 8000);
         await ev(`(async () => { const ago = m => new Date(Date.now() - m * 60000).toISOString(); window.__qaState.liveSessions = window.__qaState.liveSessions.map((s, i) => ({ ...s, waiting_for_input: true, waiting_kind: i ? 'question' : 'permission', waiting_since: ago(5 + i * 90), ...(i ? { goal: { id: 4, title: 'Ship the release notes' }, task: { id: 9, title: 'Draft the notes' } } : {}) })); (await import(${S} + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
         await ev(framesJs(10));
+        // Show tasks On (the default): each question is a row under its own task's row, under goal #38's head
+        const on = await ev(`[...document.querySelectorAll('${T} .nl-question')].filter(row => /May I rename|Before I rename/.test(row.querySelector('.nl-title').textContent)).map(row => { const body = row.closest('.nl-group-body'), task = [...body.querySelectorAll('.nl-task')].filter(t => t.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1); return { depth: row.dataset.depth, goal: body.previousElementSibling.querySelector('.nl-title').textContent, task: task?.querySelector('.nl-title')?.textContent }; })`);
+        check(on.length === 2 && on.every(x => x.depth === '2' && /#38.*Databricks pipeline/.test(x.goal)) && on.map(x => (/#(\d+)/.exec(x.task || '') || [])[1]).sort().join() === '294,296', 'Show tasks On: each question under its own task row, under goal #38: ' + JSON.stringify(on));
+        // Show tasks Off: the task is named on the question's own line, as a link
+        await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
+        await waitFor(`[...document.querySelectorAll('[role=menuitem], .menu-item')].some(b => b.textContent.trim() === 'Off' && b.getClientRects().length)`, 'the Show tasks menu', 5000);
+        await ev(`[...document.querySelectorAll('[role=menuitem], .menu-item')].find(b => b.textContent.trim() === 'Off' && b.getClientRects().length).click(); true`);
+        await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 1300, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));
             const r = await ev(`(() => [...document.querySelectorAll('${T} .nl-question')].filter(row => /May I rename|Before I rename/.test(row.querySelector('.nl-title').textContent)).map(row => { const meta = row.querySelector('.nl-meta'), title = row.querySelector('.nl-title'), task = [...meta.querySelectorAll('a')].find(a => /task #/.test(a.textContent)), group = row.closest('.nl-group-body').previousElementSibling, m = meta.getBoundingClientRect(), t = row.getBoundingClientRect(), n = title.getBoundingClientRect(); return { inside: m.top >= t.top && m.bottom <= t.bottom, below: m.top >= n.bottom - 1, aligned: Math.abs(m.left - n.left) <= 2, edge: Math.round(m.left), task: task?.textContent, href: task?.getAttribute('href'), goal: group.querySelector('.nl-title').textContent, openGoal: !![...group.querySelectorAll('button')].find(b => b.textContent === 'Open goal') }; }))()`);
@@ -50,5 +58,5 @@ const { removeBoards } = require('./helpers/board_cleanup');
         }
         console.log(failures.length ? 'FAIL ' + failures.join('; ') : 'PASS question goal/task context stays linked and aligned at 1440 and 1280');
         if (failures.length) process.exitCode = 1;
-    } finally { await client.close(); await removeBoards(ev, ['qn']).catch(() => {}); }
+    } finally { await ev(`localStorage.removeItem('coral-inbox-needs-show-tasks'); true`).catch(() => {}); await removeBoards(ev, ['qn']).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
