@@ -30,7 +30,7 @@ const STUB = `(() => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
     const settle = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a redraw the trigger caused would have happened by now; only waiting shows that nothing moved
-    const ROWS = '#group-table-view tbody tr';
+    const ROWS = '#group-table-view .ia-table .ir-row[data-key]';
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false]]) {
@@ -43,7 +43,7 @@ const STUB = `(() => {
             await waitFor(`document.querySelectorAll('${ROWS}').length >= 40`, at + 'the first page', 15000);
             await settle(700);
             await ev(`window.__scroller = () => { let e = document.querySelector('${ROWS}'); while (e && !(e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY))) e = e.parentElement; return e || document.scrollingElement; }; true`); // whichever box scrolls: an element or the page itself
-            const state = () => ev(`(() => { const v = window.__scroller(), top = v === document.scrollingElement ? 0 : v.getBoundingClientRect().top; const r = [...document.querySelectorAll('${ROWS}')].find(e => e.getBoundingClientRect().bottom > top + 40); return { st: Math.round(v.scrollTop), row: r ? r.querySelector('.dt-primary, td')?.textContent.trim().slice(0, 40) : null, n: document.querySelectorAll('${ROWS}').length, el: v === document.scrollingElement ? 'document' : v.className.slice(0, 30) }; })()`);
+            const state = () => ev(`(() => { const v = window.__scroller(), top = v === document.scrollingElement ? 0 : v.getBoundingClientRect().top; const r = [...document.querySelectorAll('${ROWS}')].find(e => e.getBoundingClientRect().bottom > top + 40); return { st: Math.round(v.scrollTop), row: r ? r.querySelector('.ir-name')?.textContent.trim().slice(0, 40) : null, n: document.querySelectorAll('${ROWS}').length, el: v === document.scrollingElement ? 'document' : v.className.slice(0, 30) }; })()`);
             const scrollToRow = i => ev(`(() => { const v = window.__scroller(); const row = document.querySelectorAll('${ROWS}')[${i}]; const top = v === document.scrollingElement ? 0 : v.getBoundingClientRect().top; v.scrollTop += row.getBoundingClientRect().top - top; return v.scrollTop; })()`);
             const holds = async (label, trigger, before) => {
                 await trigger(); await settle(900);
