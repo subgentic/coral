@@ -1,4 +1,4 @@
-// The sidebar's Goals count is the same on every Inbox page (#22338, beta walk A): a page opened on Saved or Activity said 0 while a goal was open (1 on Needs you and Goals),
+// The sidebar's Goals count is the same on every Inbox page (#22338, beta walk A; Artifacts #22360, walk D): a page opened on Saved, Activity or Artifacts said 0 while a goal was open (1 on Needs you and Goals),
 // because only Goals and Needs you read the goals. Now every Inbox page reads them, and a goal that opens while the person is on Activity is counted when the goals change
 // counter moves (/ws/coral goals_brief, published here through goals_feed.publishGoalsBrief as in inbox_goals_count_live). The goals list is stood in at its fetch. 1280 px (the sidebar).
 const assert = require('node:assert/strict');
@@ -27,6 +27,15 @@ const { coralReady } = require('./helpers/wait');
         await brief(1, 1); await ev(`window.__open = 2; true`); await brief(2, 2); // a second goal opens while the person is on Activity: the frame's counter moves
         await waitFor(`${count} === '2'`, 'the goal that opened on Activity is counted when the counter moves', 8000).catch(async e => { throw new Error(`${e.message}: the sidebar says Goals ${JSON.stringify(await ev(count))}`); });
         for (const f of ['needs', 'saved', 'goals']) { await go(f); assert.equal(await ev(count), '2', `${f} says the same`); }
-        console.log('PASS the sidebar Goals count is the same on Saved, Activity, Needs you and Goals, and follows a new goal on Activity');
+        // a page opened on Artifacts (task #22360, beta walk D: 0 there while Goals said 5), by its address and by the folder, and a goal that opens while it is on screen
+        for (const how of ['address', 'folder']) {
+            await Page.navigate({ url: BASE + (how === 'address' ? '/inbox/artifacts' : '/') }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');
+            if (how === 'folder') { await ev(`window.switchNavTab('hub-inbox'); true`); await go('artifacts'); }
+            await waitFor(`!!document.querySelector('.view-list-item[data-key="artifacts"][aria-current]:not([aria-current="false"])')`, `${how}: the Artifacts page is open`, 8000).catch(async e => { throw new Error(`${e.message}: ${await ev(`location.pathname + ' ' + JSON.stringify([...document.querySelectorAll('.view-list-item')].map(b => [b.dataset.key, b.getAttribute('aria-current')]))`)}`); });
+            await waitFor(`${count} === '1'`, `${how}: a page opened on Artifacts counts the open goal`, 8000).catch(async e => { throw new Error(`${e.message}: the sidebar says Goals ${JSON.stringify(await ev(count))}`); });
+            await brief(1, 1); await ev(`window.__open = 2; true`); await brief(2, 2);
+            await waitFor(`${count} === '2'`, `${how}: the goal that opened on Artifacts is counted`, 8000).catch(async e => { throw new Error(`${e.message}: the sidebar says Goals ${JSON.stringify(await ev(count))}`); });
+        }
+        console.log('PASS the sidebar Goals count is the same on Saved, Activity, Artifacts, Needs you and Goals, and follows a new goal on Activity and Artifacts');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
