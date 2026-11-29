@@ -1,2 +1,11 @@
 /* An archived team opened from the Teams page (team_page.js, #21850). Lazy: loaded with the team page, not at start. */
 .team-page-archived { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; border: 1px solid rgba(var(--warning-rgb), 0.5); border-radius: var(--radius-md, 8px); background: rgba(var(--warning-rgb), 0.12); color: var(--text-primary); } /* an archived team (#21850): the notice and Restore team */
+/* "← Teams /" before the name when the team page was opened from the Inbox's Teams (team_page.js drawCrumb, team mock v4); a phone has its bar's arrow instead */
+.team-page-crumb { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: var(--fs-md); }
+.team-page-crumb-link { color: inherit; text-decoration: none; padding-block: 4px; }
+.team-page-crumb-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration: underline; }
+.team-page-crumb-slash { color: var(--text-muted, var(--text-secondary)); }
+@media (max-width: 767px) { .team-page-crumb { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .team-page-crumb { display: none; } }
+.team-page-archived-chip { vertical-align: middle; margin-left: 4px; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-secondary); background: var(--bg-tertiary); } /* "Archived" on an archived team's name line (team mock v4) */
+@media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; flex-direction: column; align-items: flex-start; margin: 10px 12px 0; } #team-tabs-row + .team-page-archived > .btn { margin: 0; } } /* a phone's notice sits under the tabs, its button under its words (team mock v4) */

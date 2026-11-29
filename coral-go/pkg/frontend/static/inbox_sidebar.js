@@ -201,6 +201,13 @@ const itemOpeners = new Map();
 const folderRoute = { view: 'inbox-goals', sub: 'goals' };
 const routeForFolder = key => key === 'goals' ? folderRoute : key === 'tasks' ? { view: 'inbox-tasks', sub: 'tasks' } : key === BOARDS_FOLDER ? { view: 'inbox-' + BOARDS_SUB, sub: BOARDS_SUB } : null;
 const pageGroup = () => page?.kind === 'goal' ? 'goals' : page?.kind === 'tasks' ? 'tasks' : page?.kind === BOARDS_SUB ? BOARDS_FOLDER : page ? 'saved' : group;
+/** A team of the Teams folder opens its team page inside the Inbox (team mock v4, "Via Inbox → Teams"): /inbox/teams/<team>, with the folder in the history before it, so Back and "← Teams" return to the row. */
+function openTeamInInbox(team, rowKey) {
+    quietFocus($('inbox-view'));
+    itemOpeners.set(BOARDS_FOLDER, { key: rowKey, scroll: $('group-table-view')?.scrollTop || 0 });
+    note(routeForFolder(BOARDS_FOLDER));
+    go({ ...keyRoute('team', team), inbox: true });
+}
 function openItemRoute(kind, team, id, rowKey) {
     const key = kind === 'tasks' ? 'tasks' : BOARDS_FOLDER, route = routeForFolder(key);
     quietFocus($('inbox-view'));
@@ -1508,7 +1515,7 @@ async function openChat(c) {
     state.inboxFolder = { key: group, label: (groupMeta(group) || {}).label || 'All chats' };
     CH.chatOpened(c); renderInboxNav(true); // opened: read at its stamp, and the folders' unread numbers go down in memory, no request (#9687, #9703)
     const isGroup = c.type === 'group' || String(c.session_id || '').startsWith('board:');
-    if (isGroup) { const { historyServer } = await importOnce('./history_source.js'); openItemRoute('boards', identityKey(c.server || historyServer(), c.title || String(c.session_id).replace(/^board:/, '')), null, c.session_id); return; }
+    if (isGroup) { const { historyServer } = await importOnce('./history_source.js'); openTeamInInbox(identityKey(c.server || historyServer(), c.title || String(c.session_id).replace(/^board:/, '')), c.session_id); return; } // a team opens its team page in the Inbox, an archived one too, without restoring it (team mock v4)
     const live = (state.liveSessions || []).find(s => s.session_id === c.session_id && normServer(sessionServer(s)) === normServer(c.server || LOCAL_SERVER)); // an agent this computer has running now: its chat is the live one, with the message box (#12654); the history view is a transcript only
     if (live) { openInAgents(live); return; }
     const { setHistorySource } = await importOnce('./history_source.js');

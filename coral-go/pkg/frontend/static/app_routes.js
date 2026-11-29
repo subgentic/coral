@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { deserializeFromUrl } from './search_filters.js';
 import { selectHistorySession } from './sessions.js';
 import { startNav, go, note, onRoute, currentRoute, forgetLastPlace } from './nav.js';
-import { liveRoute, keyRoute, routeKey, AGENT_SUBTABS, parse as parseRoute, cloudRedirect, folderForSub, inboxRouteFor } from './routes.js';
+import { liveRoute, keyRoute, routeKey, AGENT_SUBTABS, parse as parseRoute, cloudRedirect, folderForSub, inboxRouteFor, BOARDS_FOLDER } from './routes.js';
 import { showTerminalView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
 import { showView, showToast } from './utils.js';
@@ -104,8 +104,9 @@ function registerRouteHandlers() {
         await liveListReady;
         if (opts && opts.restored && await teamIsMissing(routeKey(r))) return goneQuietly(); // the team the person left was deleted: Home, no "No team named" page (#10057)
         if (leftBehind(opts, r)) return; // the page module is loaded by now: what is left is synchronous up to the page's first read
-        switchNavTab('agents', { fromHistory: true, noMark: true }); // a team page is no page of the top bar (#15449): not marked, not even for a moment (start_tab_current)
-        await applyTeamRoute(routeKey(r), r.sub || 'goals', r.item || 0, r.query || ''); // the team page (#7453); /team/<name> is its Goals tab
+        if (r.inbox) { switchNavTab('hub-inbox', { fromHistory: true, folder: BOARDS_FOLDER, quiet: true }); await state.inboxShowing; if (currentRoute()?.view !== 'team' || !currentRoute()?.inbox || routeKey(currentRoute()) !== routeKey(r)) return; } // /inbox/teams/<team>: the Inbox's folders drawn first (Teams current, no table, no address), then the team page over it (team mock v4)
+        else switchNavTab('agents', { fromHistory: true }); // a team of the Agents list: Agents is lit (team mock v4, "Via Agents tab"; it replaces #15449's no tab)
+        await applyTeamRoute(routeKey(r), r.sub || 'goals', r.item || 0, r.query || '', !!r.inbox); // the team page (#7453); /team/<name> is its Goals tab
     });
 
     route('inbox-folder', async r => { // /inbox/<folder> (#8652): the Inbox on that folder; the address stays (the folder notes the same route)

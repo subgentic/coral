@@ -89,6 +89,22 @@ export function parse(pathname, search = '') {
         if (srv) rest.shift();
         return { server: srv || null };
     };
+    /** The rest of a team page's path after its name: [/<tab>[/<n>]] (#7453). */
+    const teamTail = (server, n) => {
+        if (rest.length === 1) return { view: 'team', server, id: n, sub: null };
+        const tab = rest[1] === 'board' ? 'messages' : rest[1]; // the path's word, as the page names the tab
+        if (!TEAM_TABS.includes(tab)) return null;
+        if (rest.length === 2) { const query = tab === 'tasks' ? tasksQuery(search) : ''; return query ? { view: 'team', server, id: n, sub: tab, query } : { view: 'team', server, id: n, sub: tab }; }
+        return rest.length === 3 && TEAM_ITEM_TABS.includes(tab) && INT_RE.test(rest[2]) ? { view: 'team', server, id: n, sub: tab, item: Number(rest[2]) } : null;
+    };
+    // A team page opened from the Inbox's Teams (team mock v4, "Via Inbox → Teams"): /inbox/teams/[@<server>/]<team>[/<tab>[/<n>]], the team route with inbox: true
+    if (top === INBOX && rest[0] === 'teams' && rest.length >= 2) {
+        rest.shift();
+        const t = take();
+        if (t.bad || !rest.length) return null;
+        const n = name(rest[0]), r = n === null ? null : teamTail(t.server, n);
+        return r && { ...r, inbox: true };
+    }
     // Explicit dashboard Inbox families only; /inbox itself belongs to Coral Hub.
     if (['inbox/goals', 'inbox/tasks', 'inbox/boards'].includes([top, rest[0]].join('/'))) {
         const sub = rest[0], route = { view: 'inbox-' + sub, sub };
@@ -125,11 +141,7 @@ export function parse(pathname, search = '') {
             const n = name(rest[0]);
             if (n === null) return null;
             if (top === 'board') return rest.length === 1 ? { view: 'board', server: t.server, id: n } : null;
-            if (rest.length === 1) return { view: 'team', server: t.server, id: n, sub: null };
-            const tab = rest[1] === 'board' ? 'messages' : rest[1]; // the path's word, as the page names the tab
-            if (!TEAM_TABS.includes(tab)) return null;
-            if (rest.length === 2) { const query = tab === 'tasks' ? tasksQuery(search) : ''; return query ? { view: 'team', server: t.server, id: n, sub: tab, query } : { view: 'team', server: t.server, id: n, sub: tab }; }
-            return rest.length === 3 && TEAM_ITEM_TABS.includes(tab) && INT_RE.test(rest[2]) ? { view: 'team', server: t.server, id: n, sub: tab, item: Number(rest[2]) } : null;
+            return teamTail(t.server, n);
         }
         case INBOX:
             if (rest.length === 1 && (/^(needs|saved|activity|artifacts)$/.test(rest[0]))) return { view: 'inbox-folder', folder: rest[0] };
@@ -260,7 +272,7 @@ export function build(r) {
         case 'inbox-boards':
             return r.sub === 'boards' ? `/inbox/boards${r.id ? '/' + seg(r.id) : ''}` : '/';
         case 'team':
-            return `/team/${srvSeg(r.server)}${seg(r.id)}${TEAM_TABS.includes(r.sub) ? '/' + (r.sub === 'messages' ? 'board' : r.sub) + (r.item && TEAM_ITEM_TABS.includes(r.sub) ? '/' + r.item : '') : ''}${r.sub === 'tasks' && !r.item && r.query ? '?' + r.query : ''}`;
+            return `/${r.inbox ? 'inbox/teams' : 'team'}/${srvSeg(r.server)}${seg(r.id)}${TEAM_TABS.includes(r.sub) ? '/' + (r.sub === 'messages' ? 'board' : r.sub) + (r.item && TEAM_ITEM_TABS.includes(r.sub) ? '/' + r.item : '') : ''}${r.sub === 'tasks' && !r.item && r.query ? '?' + r.query : ''}`;
         case 'board':
             return `/board/${srvSeg(r.server)}${seg(r.id)}`;
         case 'inbox-folder':
