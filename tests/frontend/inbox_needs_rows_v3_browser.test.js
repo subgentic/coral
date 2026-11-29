@@ -1,6 +1,6 @@
-// #22094 replaces column-aligned table anatomy with grouped ledger rows.
-// Replacements below prove each row keeps selection, icon separation, identity and elapsed time; permission Dismiss is deliberately removed by v19.
-// Needs you rows, guidelines v3 section 4.14 (#17451): one row anatomy, tick box, icon and name at the same x on every row (N3); an agent's prompt has a tick box and its Dismiss in the kebab (N5); the wait is grey and short, the amber triangle only past a day (N7). 1440, 1280, 390.
+// #22094 replaces column-aligned table anatomy with grouped ledger rows; task #22474 moves them onto the shared row library (inbox_row.js, mock v4).
+// Each row keeps its tick box, its kind icon (.ir-kind) apart from and before its title, its title, and a muted, short time from the library's rowTime ("3m ago", "2d ago"); a prompt keeps its Dismiss.
+// From guidelines v3 section 4.14 (#17451): one row anatomy for every Needs you row, at 1440, 1280 and 390.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -26,10 +26,10 @@ const BASE = require('./test_base').BASE;
             if (mobile) await ev(`document.querySelector('#group-table-view .view-list-item[data-key="needs"]')?.click(); true`); else await ev(`document.querySelector('.view-list-item[data-key="needs"]').click(); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 5`, 'the five rows', 8000); await settle(400);
             await shot(`needs-${w}`);
-            const g = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .nl-row')]; return rows.map(row => { const icon = row.querySelector('.nl-icon,.inbox-kind-icon'), title = row.querySelector('.nl-title'), when = row.querySelector('.nl-when'), box = row.getBoundingClientRect(), i = icon.getBoundingClientRect(), t = title.getBoundingClientRect(); return { permission: row.classList.contains('nl-permission'), check: !!row.querySelector('.nl-check'), icon: i.left >= box.left && i.right <= t.left + 1, title: title.textContent, age: when.textContent, at: Date.parse(when.dateTime), muted: getComputedStyle(when).color !== getComputedStyle(title).color, permissionDismiss: row.classList.contains('nl-permission') && [...row.querySelectorAll('button')].some(b => b.textContent === 'Dismiss' && !b.hidden) }; }); })()`);
+            const g = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .nl-row')]; return rows.map(row => { const icon = row.querySelector('.ir-kind'), title = row.querySelector('.nl-title'), when = row.querySelector('.nl-when'), box = row.getBoundingClientRect(), i = icon.getBoundingClientRect(), t = title.getBoundingClientRect(); return { permission: row.classList.contains('nl-permission'), check: !!row.querySelector('.nl-check'), icon: i.left >= box.left && i.right <= t.left + 1, title: title.textContent, age: when.textContent, at: Date.parse(when.dateTime), muted: getComputedStyle(when).color !== getComputedStyle(title).color, permissionDismiss: row.classList.contains('nl-permission') && [...row.querySelectorAll('button')].some(b => b.textContent === 'Dismiss' && !b.hidden) }; }); })()`);
             assert.equal(g.length, 5, w + ': one ledger row per request');
             assert.ok(g.every(r => r.check && r.icon && r.title && Number.isFinite(r.at)), w + ': each row keeps selection, separate icon/title, and a valid source timestamp: ' + JSON.stringify(g));
-            assert.ok(g.every(r => r.muted && /ago$/.test(r.age)), w + ': elapsed time remains short, explicit and muted: ' + JSON.stringify(g));
+            assert.ok(g.every(r => r.muted && /^\d+[mhd] ago$/.test(r.age)), w + ': elapsed time remains short (the row library\'s "3m ago"), explicit and muted: ' + JSON.stringify(g));
             assert.ok(g.filter(r => r.permission).every(r => r.permissionDismiss), w + ': permission Dismiss remains under the Orchestrator action ruling');
             await shot(`rows-${w}`);
         }
