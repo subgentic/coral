@@ -150,6 +150,7 @@ const spec = (i) => {
             assert.equal(await ev(`${box}.querySelectorAll(':scope > .mb-message.mb-open').length`) >= 1, true);
             await shot(`seeded-${tag}-search`);
             await ev(`document.querySelector('#mb-tools .mb-search-clear').click(); true`); await settle(300);
+            if (mobile) assert.equal(await ev(`document.querySelector('#bm-search-phone').value`), '', 'clearing search clears the phone Filters field too');
 
             log(`${label}: Expand all on a big day`);
             const before = await metrics();
