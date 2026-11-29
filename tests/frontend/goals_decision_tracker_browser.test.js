@@ -18,10 +18,10 @@ await waitFor(`document.querySelector('.goal-decision-card')`,'decision goal car
 await waitFor(`document.querySelectorAll('.gl-subject').length===5`,'five decision rows',10000);
 assert.deepEqual(await ev(`Array.from(document.querySelectorAll('.gl-subject .gl-name')).map(n=>n.textContent)`),['02-blog-announcement.md','03-social-thread.md','05-launch-checklist.md','01-changelog-summary.md','04-migration-guide.md']);
 assert.match(await ev(`document.querySelector('.gl-goal-meta').textContent`),/3 to review/);
-assert.deepEqual(await ev(`[...document.querySelectorAll('.gl-subject .gl-tag')].map(n=>n.textContent)`),['To review','To review','To review','Approved','Asked for changes']);
+assert.deepEqual(await ev(`[...document.querySelectorAll('.gl-subject .gl-tag')].map(n=>n.textContent)`),['To review','To review','To review','✓ Approved','↺ Sent back']);
 assert.deepEqual(await ev(`[...document.querySelectorAll('.gl-subject .gl-preview')].map(n=>n.textContent)`),['“Ready to publish the v3.0 launch post?”','“Do the X and Bluesky thread hooks hit the right tone?”','“Sign off on the Friday 14:00 UTC publish sequence?”','“Ready for the release notes page?”','“Add the v2 config flag table before sign-off”']);
 assert.equal(await ev(`document.querySelectorAll('.goal-decision-task').length`),0);
-assert.match(await ev(`document.querySelector('.goal-decision-task-progress').textContent`),/0 of 1 tasks done/);
+assert.match(await ev(`document.querySelector('.goal-decision-task-progress').textContent`),/0\/1 tasks done/);
 assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'),true);
 for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/tracker-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}
 await checkChevron('.goal-decision-toggle','.goal-decision-body','Goals chevron');

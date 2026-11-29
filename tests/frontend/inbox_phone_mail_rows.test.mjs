@@ -38,11 +38,9 @@ try {
     assert.equal(row.querySelector('.goal-decision-title').textContent, 'Ship the Hub');
     assert.equal(row.querySelector('.goal-decision-id').textContent, '#7');
     assert.equal(row.querySelector('.dt-mail-ask'), null, 'the decision ledger does not restore the old outcome preview');
-    assert.match(row.querySelector('.goal-decision-toggle').getAttribute('aria-label'), /Goal #7/);
-    assert.equal(row.querySelector('.goal-decision-state').textContent, '');
-    assert.equal(row.querySelector('.goal-decision-state').getAttribute('aria-label'), 'Active');
-    assert.equal(row.querySelector('.goal-decision-state').title, 'Active');
-    assert.match(row.querySelector('.goal-decision-team').textContent, /Alpha team|alpha-team/);
+    assert.match(row.querySelector('.goal-decision-toggle').getAttribute('aria-label'), /goal 7/);
+    assert.equal(row.querySelector('.goal-decision-state').textContent, 'Active'); // the status pill says it in words (R3)
+    assert.match(row.querySelector('.ir-team').textContent, /Alpha team|alpha-team/);
     // the other two folders carry their rows' spec
     const sidebar = read('static/inbox_sidebar.js'), arts = read('static/team_artifacts_page.js');
     assert.match(sidebar, /mail: f => \(\{ lead: \{ text: f\.title \|\| f\.which, name: f\.title \|\| f\.which \}, title: f\.title \|\| f\.which, medium: true, snippet: f\.snip, time: f\.saved, data: \{ id: String\(f\.id\) \}, tip: multi && f\.serverName \? `\$\{f\.which\} \\u00b7 \$\{f\.serverName\}` : '' \}\)/, 'Saved: who it is from (a name, so medium), the message as its name cuts it, when it was saved, the computer on the hover, and its id on the button (Back finds the row again, #9783)');
