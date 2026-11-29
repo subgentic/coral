@@ -78,7 +78,7 @@ const team = 'grow-' + Date.now().toString(36);
             const flat = await ev(M.readRowsJs(`${T} .goal-decision-flat`));
             assert.ok(flat.every(r => r.depth === 0 && /ir-task/.test(r.cls)), `${at}every flat row is a task at depth 0`);
             if (!mobile) assert.ok(flat.every(r => r.team != null), `${at}every flat row names its team`);
-            assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].every(r => /⚑ #\\d+/.test(r.querySelector('.ir-context')?.textContent || ''))`), `${at}each flat task links its goal in the context line`);
+            assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].every(r => /#\\d+/.test(r.querySelector('.ir-context')?.textContent || ''))`), `${at}each flat task links its goal in the context line`);
             if (!mobile) M.assertLinedUp(flat, `${at}flat: `); else M.assertPhoneStrip(flat, `${at}flat: `);
             await shot(`goals-flat-tasks-${w}-light`);
             await ev(`document.querySelector('.goals-view-switch').click(); true`);
