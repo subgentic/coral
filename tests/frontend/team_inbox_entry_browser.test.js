@@ -1,6 +1,6 @@
 // Task #22446 (team pages part D, team mock v4 "Via Inbox → Teams" and "Via Agents tab", frame 0b "Archived team opened in Inbox"): a team of the Inbox's Teams folder opens its team page INSIDE the Inbox,
 // /inbox/teams/<team>, with Inbox lit, the Inbox's folders at the side and "← Teams /" before the name; "← Teams" (a phone: the bar's arrow) goes back to the folder. An archived team opens the same way WITHOUT
-// restoring it: an Archived chip on its name line, no Add agent, the notice with Restore team (under the name on a computer, under the tabs on a phone, in fewer words), and no archive call. A team opened from the
+// restoring it, and a show of the Inbox that finishes after it opened does not draw the folder over it: an Archived chip on its name line, no Add agent, the notice with Restore team (under the name on a computer, under the tabs on a phone, in fewer words), and no archive call. A team opened from the
 // Agents list is /team/<team> with Agents lit and no crumb. At 1280 and 390. The history list and the projects list are stubbed in the page; the archive calls are recorded.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -77,6 +77,10 @@ const sceneShots = require('./helpers/scene_shots');
                 assert.deepEqual(await lit(), ['nav-tab-hub-inbox:page'], `${at}Inbox stays lit`);
             }
             await shot('archived-' + w);
+            // A show of the Inbox that finishes after a team was opened (Back to Teams, then a quick press on a team: the folder was drawn over the team page and its address pushed) leaves the team page and its address.
+            await ev(`import(${S} + 'inbox_sidebar.js').then(m => m.showInbox({ folder: 'chats-group' })).then(() => true)`); await new Promise(r => setTimeout(r, 300));
+            const late = await ev(`({ path: location.pathname, display: document.getElementById('team-page-view').style.display, notice: !!document.querySelector('#team-page-archived button'), table: (e => !!e && e.getClientRects().length > 0)(document.getElementById('group-table-view')) })`);
+            assert.ok(late.path === '/inbox/teams/docs-site' && late.display !== 'none' && late.notice && !late.table, `${at}a late show of the Teams folder leaves the team page open, its address, and no folder table over it: ${JSON.stringify(late)}`);
 
             // A team from the Agents list: /team/<team>, Agents lit, no crumb.
             await ev(`window.switchNavTab('agents'); window.openTeamPage('billing-revamp').then(() => true)`);
