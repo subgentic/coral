@@ -46,6 +46,11 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
    if(mobile&&width<=760){ // a phone's question row (v19): the task link stays a link in the meta line; it is a 44 px target there, and a tap on the row's words still opens the question
     const t=await ev(`(()=>{const a=document.querySelector(${JSON.stringify(TASK)});const r=a.getBoundingClientRect();return {drawn:a.getClientRects().length>0,h:Math.round(r.height),w:Math.round(r.width)};})()`);
     if(t.drawn&&!(t.h>=44||await ev(`(()=>{const a=document.querySelector(${JSON.stringify(TASK)});const r=a.getBoundingClientRect(),x=r.left+r.width/2;for(const dy of [-20,20]){const hit=document.elementFromPoint(x,r.top+r.height/2+dy);if(!hit||!(hit===a||a.contains(hit)))return false;}return true;})()`)))failures.push(width+' '+theme+': the phone task link is a 44 px target: '+JSON.stringify(t));
+    await ev(`document.querySelector(${JSON.stringify(TASK)}).click();true`);
+    await waitFor(`location.pathname===${JSON.stringify('/inbox/tasks/'+board+'/'+task)} && document.querySelector('#team-task-title')?.textContent.includes(${JSON.stringify(longTitle)})`,'phone task link opens its actual task',15000);
+    assert.deepEqual(await ev('window.__subjectWrites'),[],'phone task link does not answer or mark the question');
+    await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+    await waitFor(`!!document.querySelector(${JSON.stringify(TASK)})`,'phone row returns after task navigation');
     await ev(`document.querySelector(${JSON.stringify(ROW+' .nl-title')}).click();true`);await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`,'a phone row still opens the question');await ev(`document.querySelector('dialog.inbox-ask-dialog .inbox-ask-buttons .btn').click();true`);
     continue;
    }
