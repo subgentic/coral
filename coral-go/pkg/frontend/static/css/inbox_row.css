@@ -1,0 +1,89 @@
+/* The shared Inbox row (goal #347, task #22404; inbox_row.js): one grid for goals, tasks, items and questions, measured from the approved mock v4 at 1280 and 390.
+ * Desktop columns, left to right: L0 select (16 + 14) · rail (30 px a level) · L1 kind (18 + 10) · L2/L3 lines · Prog · R0 star · R1 team (each + 12) · R2 agent (12 + 20) ·
+ * R3 status (21 + 114, its pill at the right) · R4 time (62, right aligned) · R5 fold (7 + 30). R3, R4 and R5 keep their width on every row, so Team, Agent and Time line up row to row.
+ * The lines (.ir-main) are display: contents: the title is on the first line beside the right side, the context lines under it, and the body (the question box, choices, a command)
+ * under both, up to 900 px. Rows are separated by margins, not row gaps, so the rail and the select column run the row's full height. */
+.ir-row {
+    --ir-line: 21px;
+    display: grid;
+    grid-template-columns: [sel] 30px [rail] calc(var(--ir-depth, 0) * 30px) [kind] 28px [main] minmax(0, 1fr) [prog] auto [star] auto [team] auto [agent] 32px [status] 135px [time] 62px [fold] 37px [end];
+    grid-auto-rows: auto;
+    align-items: start;
+    column-gap: 0;
+    row-gap: 0;
+    min-width: 0;
+    position: relative;
+}
+.ir-row > .ir-sel { grid-column: sel; grid-row: 1 / span 30; display: flex; align-items: flex-start; min-width: 0; }
+.ir-row > .ir-rail { grid-column: rail; grid-row: 1 / span 30; align-self: stretch; margin-block: -12px; background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--border) 8.5px 9.5px, transparent 9.5px 30px); }
+.ir-row > .ir-kind { grid-column: kind; grid-row: 1; justify-self: start; width: 18px; height: var(--ir-line); display: inline-grid; place-items: center; }
+.ir-row > .ir-main { display: contents; }
+.ir-main > * { grid-column: main / end; min-width: 0; max-width: 900px; }
+.ir-main > .ir-title { grid-column: main; grid-row: 1; min-height: var(--ir-line); line-height: var(--ir-line); max-width: none; }
+.ir-main > .ir-context { grid-column: main; max-width: none; }
+/* the right side: its own box on a phone, a part of the row's grid at a mouse */
+.ir-row > .ir-side { display: contents; font-size: var(--fs-needs-meta, 0.78125rem); }
+.ir-side > * { grid-row: 1; align-self: start; min-height: var(--ir-line); display: inline-flex; align-items: center; min-width: 0; }
+.ir-side > .ir-prog { grid-column: prog; margin-left: 12px; gap: 6px; white-space: nowrap; color: var(--text-secondary); }
+.ir-side > .ir-star { grid-column: star; margin-left: 12px; }
+.ir-side > .ir-team { grid-column: team; margin-left: 12px; justify-self: end; }
+.ir-side > .ir-agent { grid-column: agent; justify-self: end; }
+.ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; margin-left: 21px; padding-right: 9px; } /* 114 px, its pill at the right */
+.ir-side > .ir-time { grid-column: time; justify-self: end; color: var(--text-secondary); white-space: nowrap; text-align: right; min-width: 0; }
+.ir-side > .ir-fold { grid-column: fold; justify-self: end; }
+/* hover and keyboard focus: the actions take R3 + R4, the ⋯ at the end of R4; the status and the time are hidden under them, nothing else changes */
+.ir-side > .ir-hover { grid-column: status / fold; justify-self: end; display: inline-flex; align-items: center; gap: 8px; visibility: hidden; margin-block: -3px; margin-left: 21px; min-height: 26px; max-width: calc(100% - 21px); }
+.ir-side:has(> .ir-more) > .ir-hover { padding-right: 32px; }
+.ir-side > .ir-hover .btn { min-height: 26px; height: 26px; padding: 0 8px; font-size: var(--fs-needs-meta, 0.78125rem); } /* the mock's hover buttons: In chat 56 px, Dismiss 63 px */
+.ir-side > .ir-more { grid-column: time; justify-self: end; visibility: hidden; margin-block: -3px; }
+.ir-row:is(:hover, :focus-within) > .ir-side > :is(.ir-hover, .ir-more) { visibility: visible; }
+.ir-row:is(:hover, :focus-within) > .ir-side:is(:has(> .ir-hover), :has(> .ir-more)) > :is(.ir-status, .ir-time) { visibility: hidden; }
+
+/* R1 team: small grey words, underlined, a long name cut with an ellipsis (its whole name is the tip) */
+.inbox-side-team { min-width: 0; max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-needs-meta, 0.78125rem); font-weight: var(--fw-regular); color: var(--text-secondary); display: inline-block; }
+.inbox-side-team .team-label { display: inline; }
+.ir-row .inbox-side-team .team-label-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.ir-row .inbox-side-team .team-label-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration-color: currentColor; }
+/* R2 agent: the person's 20 px circle */
+.ir-agent .dt-avatar { width: 20px; height: 20px; font-size: 0.6875rem; }
+
+/* R3 pills, the mock's tones */
+.ir-pill { display: inline-block; border-radius: var(--radius-xl, 999px); font-size: 0.71875rem; font-weight: var(--fw-strong); line-height: 18px; padding: 0 7px; white-space: nowrap; color: var(--ir-tone); background: color-mix(in srgb, var(--ir-tone) 14%, transparent); }
+.ir-pill-new, .ir-pill-active { --ir-tone: var(--accent); }
+.ir-pill-review, .ir-pill-waiting { --ir-tone: var(--text-secondary); }
+.ir-pill-blocked, .ir-pill-sentback { --ir-tone: var(--warning); }
+.ir-pill-inreview { --ir-tone: var(--sh-decorator, #b07cd8); }
+.ir-pill-done { --ir-tone: var(--success); }
+.ir-pill-denied { --ir-tone: var(--error, var(--danger)); }
+
+/* L1 task rings (taskRing), the pills' tones */
+.ir-ring { display: inline-grid; place-items: center; width: 18px; height: var(--ir-line, 21px); }
+.ir-ring-active { color: var(--accent); }
+.ir-ring-inreview { color: var(--sh-decorator, #b07cd8); }
+.ir-ring-done { color: var(--success); }
+.ir-ring-blocked { color: var(--warning); }
+.ir-ring-waiting { color: var(--text-muted); }
+
+/* a phone: the title beside ⋯ or ▾ at the top right; the right side is one strip under the lines, the time at its end */
+@media (max-width: 767px) {
+    .ir-row { grid-template-columns: [sel] auto [rail] calc(var(--ir-depth, 0) * 14px) [kind] 24px [main] minmax(0, 1fr) [end]; }
+    .ir-row > .ir-rail { background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--border) 8.5px 9.5px, transparent 9.5px 14px); }
+    .ir-main > :is(.ir-title, .ir-context) { margin-right: 44px; width: auto; justify-self: stretch; } /* clear of the ⋯ or ▾ at the top right */
+    .ir-main > * { max-width: none; }
+    .ir-row > .ir-side { grid-column: main / end; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; min-width: 0; }
+    .ir-side > * { min-height: 20px; }
+    .ir-side > .ir-prog, .ir-side > .ir-star, .ir-side > .ir-team { margin-left: 0; }
+    .ir-side > .ir-status { order: -2; padding-right: 0; margin-left: 0; }
+    .ir-side > .ir-status:empty { display: none; }
+    .ir-side > .ir-star { order: -3; }
+    .ir-side > .ir-time { margin-left: auto; }
+    .ir-side > .ir-hover { display: none; }
+    .ir-side > :is(.ir-more, .ir-fold) { position: absolute; top: 0; right: 6px; visibility: visible; margin: 0; } /* a 44 px control centred on the title line */
+    .ir-row:has(> .ir-side > .ir-fold):has(> .ir-side > .ir-more) > .ir-main > :is(.ir-title, .ir-context) { margin-right: 88px; } /* a goal: ⋯ and ▾ */
+    .ir-side:has(> .ir-fold) > .ir-more { right: 50px; } /* a goal's ⋯ beside its ▾ */
+    .inbox-side-team { max-width: 120px; }
+    /* a 44 px tap target around the team's words and the agent's circle, without growing the strip: padding, given back as a negative margin */
+    .inbox-side-team { overflow: visible; }
+    .inbox-side-team .team-label-link { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; line-height: 20px; padding-block: 12px; margin-block: -12px; }
+    .ir-side > .ir-agent { padding: 12px; margin: -12px; }
+}
