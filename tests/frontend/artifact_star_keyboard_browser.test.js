@@ -61,7 +61,7 @@ const WORLD = `(() => {
             await waitFor(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:artifacts' && document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length === 5`, `${label}: five rows`, 10000);
             await new Promise(r => setTimeout(r, 400)); // sleep-ok: the table settles
             const rows = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map((r, i) => ({ i, text: r.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), btn: !!r.querySelector('button.ir-star'), glyph: !!r.querySelector('.ir-star-mark, .ir-star[aria-pressed=true]'), name: [...r.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).filter(n => !/star/i.test(n) || /, starred/.test(n)).slice(0, 2) }))`);
-            const names = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key] [aria-label]')].map(e=>e.getAttribute('aria-label'))`);
+            const names = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key][aria-label], #group-table-view .ia-table .ir-row[data-key] [aria-label]')].map(e=>e.getAttribute('aria-label'))`);
             check(names.every(n=>!n.includes('Uploaded by not recorded')), 'missing uploader adds no empty attribution to the accessible name');
             check(names.some(n=>n.includes('alpha-report.md')&&n.includes('QA Engineer')), 'the recorded uploader remains in the accessible name');
             if (!mobile) {
