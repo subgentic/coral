@@ -1,6 +1,6 @@
 // #20101 (final walk, mock S2): Waiting on you is ordered by how long each row has waited, across kinds (a file for review, a question), newest first by default; it was grouped by kind. Failing-first.
-// #22094: the list is the Needs you ledger (needs_ledger.js, article.nl-row). Grouped by Goal (the default) the permission prompt is pinned first in its own section, then each group's Questions and To review read
-// newest first; Group by: None gives one flat .nl-list, newest first across every kind.
+// #22094 / task #22474: the list is Needs you on the shared row library (needs_ledger.js, one .ir-list, rows .nl-row). Grouped by Goal (the default) there are no sections or subheads: the permission prompt
+// sits under its goal head like any other item (here the "Not tied to a goal" head, which counts it), and the rows read newest first across kinds; Group by: None gives the same rows flat, newest first.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -30,7 +30,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
         const order = () => ev(`[...document.querySelectorAll('${T} .needs-ledger .nl-row')].map(r => (/(plan-oldest|plan-newer|Q-middle|Q-newest|Q-perm)/.exec(r.textContent) || [])[1]).filter(Boolean)`);
         await waitFor(`document.querySelectorAll('${T} .needs-ledger .nl-row').length >= 5`, 'the files and the questions', 20000);
-        assert.deepEqual(await order(), ['Q-perm', 'Q-newest', 'Q-middle', 'plan-newer', 'plan-oldest'], 'grouped: the permission prompt pinned first, then Questions and To review each newest first: ' + JSON.stringify(await order()));
+        assert.deepEqual(await order(), ['Q-newest', 'plan-newer', 'Q-perm', 'Q-middle', 'plan-oldest'], 'grouped: the prompt is not pinned; it sits under its goal head with the questions and files, newest first: ' + JSON.stringify(await order()));
+        assert.equal(await ev(`document.querySelectorAll('${T} .nl-section, ${T} .nl-subhead').length`), 0, 'grouped: no sections and no subheads');
+        const head = await ev(`(() => { const h = [...document.querySelectorAll('${T} .nl-group-head')]; return h.map(n => ({ title: n.querySelector('.nl-title')?.textContent.trim(), counts: n.querySelector('.ir-context')?.textContent.trim(), holds: [...(document.getElementById(n.querySelector('[data-ir-ctl=fold]')?.getAttribute('aria-controls')) || { querySelectorAll: () => [] }).querySelectorAll('.nl-row')].length })); })()`);
+        assert.deepEqual(head, [{ title: 'Not tied to a goal', counts: '1 permission · 2 questions · 2 to review', holds: 5 }], 'grouped: one head over every row, counting the prompt with the questions and files: ' + JSON.stringify(head));
         await waitFor(`(() => { const m = document.querySelector('#needs-group-by-menu'); if (m && !m.hidden) return true; if (Date.now() - (window.__gbAt || 0) > 1500) { window.__gbAt = Date.now(); document.querySelector('.nl-visible-group > button')?.click(); } return false; })()`, 'the Group by menu', 8000); // pressed again if a live redraw of the toolbar swapped the button under the first press
         await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b => b.textContent === 'None').click(); true`);
         await waitFor(`!!document.querySelector('${T} .needs-ledger') && !document.querySelector('${T} .nl-group-toggle') && document.querySelectorAll('${T} .needs-ledger .nl-row').length >= 5`, 'the flat list', 8000);
