@@ -41,6 +41,7 @@ func TestAPruneKeepsTheWALSmallSoNoWriteCopiesMegabytes(t *testing.T) {
 			_, _ = db.Exec(`INSERT INTO call_metrics(call_type, operation, method, created_at) VALUES ('api', '/x', 'GET', ?)`, time.Now().UTC().Format(time.RFC3339Nano))
 			if fi, err := os.Stat(path + "-wal"); err == nil && fi.Size() > most {
 				most = fi.Size()
+				t.Logf("DIAG22452 %s wal=%d", time.Now().Format("15:04:05.000"), most)
 			}
 			time.Sleep(2 * time.Millisecond)
 		}

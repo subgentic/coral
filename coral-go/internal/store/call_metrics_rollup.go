@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sort"
 	"time"
 )
@@ -173,5 +175,6 @@ func (d *DB) CheckpointPassive(ctx context.Context) (complete bool, err error) {
 	if err := d.QueryRowContext(ctx, `PRAGMA wal_checkpoint(PASSIVE)`).Scan(&busy, &logFrames, &done); err != nil {
 		return false, err
 	}
+	fmt.Fprintf(os.Stderr, "DIAG22452 %s checkpoint busy=%d log=%d done=%d\n", time.Now().Format("15:04:05.000"), busy, logFrames, done)
 	return busy == 0 && done >= logFrames, nil
 }
