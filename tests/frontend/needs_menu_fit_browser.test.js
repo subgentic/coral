@@ -80,6 +80,26 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
                 await waitFor(`!document.querySelector('${T} details.nl-more[open]')`,at+'Escape closes the menu');
             }
+            if (mobile) {
+                // The shared library uses display:contents actions, unlike the legacy ledger above.
+                // A clipped host and a row near the phone navigation reproduce the live menu bug.
+                await ev(`(async()=>{const R=await import((window.__coralStatic||'/static/')+'inbox_row.js');const host=document.createElement('section');host.id='shared-menu-fit';Object.assign(host.style,{position:'fixed',left:'24px',right:'24px',top:'240px',bottom:'80px',overflow:'hidden',zIndex:'10',display:'flex',flexDirection:'column',justifyContent:'end',background:'var(--bg-primary)'});const list=R.rowList({label:'Shared menu regression'});list.append(R.rowOf({kind:'question',key:'shared-menu-fit',title:'Where should the release go?',context:['Release question'],more:['Open','Answer','Chat','Dismiss'].map(label=>({label,run(){}}))},{phone:true}).row);host.append(list);document.body.append(host);return true})()`);
+                const more = `document.querySelector('#shared-menu-fit .ir-more')`;
+                for (const fallback of [false, true]) {
+                    if (fallback) await ev(`(()=>{const m=document.getElementById(${more}.getAttribute('aria-controls'));Object.defineProperty(m,'showPopover',{value:undefined,configurable:true});Object.defineProperty(m,'hidePopover',{value:undefined,configurable:true});return true})()`);
+                    await ev(`${more}.focus();${more}.click();true`);
+                    await waitFor(`document.getElementById(${more}.getAttribute('aria-controls'))?.hidden===false`,at+'shared row menu opens');await ev(framesJs(3));
+                    const geometry=await ev(`(()=>{const t=${more},m=document.getElementById(t.getAttribute('aria-controls')),r=m.getBoundingClientRect(),n=document.querySelector('.phone-nav'),nr=n?.getBoundingClientRect(),limit=nr?.height?nr.top:innerHeight;window.__sharedMenuClicks=[];m.addEventListener('click',e=>{const b=e.target.closest('[role=menuitem]');if(b){window.__sharedMenuClicks.push(b.textContent);e.preventDefault();e.stopImmediatePropagation()}},{capture:true});return {bounds:[r.left,r.top,r.right,r.bottom],limit,items:[...m.querySelectorAll('[role=menuitem]')].map(b=>{const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {text:b.textContent,x,y,hit:b.contains(document.elementFromPoint(x,y))}})}})()`);
+                    assert.ok(geometry.bounds[0]>=8&&geometry.bounds[2]<=w-8&&geometry.bounds[1]>=8&&geometry.bounds[3]<=geometry.limit-8,at+'shared menu stays above the tab bar and inside the viewport: '+JSON.stringify(geometry));
+                    assert.ok(geometry.items.length===4&&geometry.items.every(b=>b.hit),at+'all four shared menu items pass hit testing: '+JSON.stringify(geometry));
+                    await shot('shared-menu-'+w+'-'+font+(fallback?'-fallback':''));
+                    for(const b of geometry.items){await client.Input.dispatchMouseEvent({type:'mousePressed',x:b.x,y:b.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:b.x,y:b.y,button:'left',clickCount:1});}
+                    assert.deepEqual(await ev('window.__sharedMenuClicks'),geometry.items.map(b=>b.text),'all shared items receive a real pointer click');
+                    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+                    assert.ok(await ev(`document.getElementById(${more}.getAttribute('aria-controls')).hidden&&document.activeElement===${more}`),'shared menu Escape restores its toggle');
+                }
+                await ev(`document.getElementById('shared-menu-fit').remove();true`);
+            }
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 });
             await removeBoards(ev, [team]).catch(() => {});
         }
