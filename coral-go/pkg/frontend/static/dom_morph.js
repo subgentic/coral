@@ -104,7 +104,6 @@ export const morphStats = { full: 0, replaced: 0, kept: 0, appended: 0 };
     if (!prev || !prev.length) return splitTopLevel(html);
     let off = 0, k = 0;
     while (k < prev.length && html.startsWith(prev[k].src, off)) { off += prev[k].src.length; k++; }
-    if (k === prev.length && off === html.length) return prev;
     let end = html.length, j = prev.length;
     while (j > k && end - prev[j - 1].src.length >= off && html.endsWith(prev[j - 1].src, end)) { end -= prev[j - 1].src.length; j--; }
     return [...prev.slice(0, k), ...splitTopLevel(html.slice(off, end)), ...prev.slice(j)];
@@ -116,14 +115,13 @@ function parseNodes(html) {
     return [...t.content.childNodes];
 }
 
-const mark = (nodes, added) => { for (const nd of nodes) if (nd.nodeType === 1) added.push(nd); };
+const mark = (nodes, added) => nodes.forEach(nd => nd.nodeType === 1 && added.push(nd));
 
 function full(parent, html, parts, added) {
     morphStats.full++;
     parent.innerHTML = html;
     const nodes = [...parent.childNodes];
-    if (nodes.length === parts.length) _state.set(parent, { parts, nodes });
-    else _state.delete(parent); // the parser reshaped it: next time is a full update again
+    nodes.length === parts.length ? _state.set(parent, { parts, nodes }) : _state.delete(parent); // the parser reshaped it: next time is a full update again
     mark(nodes, added);
 }
 
