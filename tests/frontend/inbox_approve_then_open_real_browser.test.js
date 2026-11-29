@@ -53,9 +53,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const p = await where(n, 'name'); check(!!p, at + `Approve ${n}: the row's name could be reached`); if (!p) return;
                 await click(p.x, p.y);
                 await waitFor(approveReady, at + `Approve ${n}: the preview is rendered and Approve is enabled`, 8000);
-                const q = await reveal(`document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve')`);
+                const q = await aimApprove();
                 check(!!q, at + `Approve ${n}: the viewer's Approve could be reached`); if (!q) return;
-                await click(q.x, q.y);
+                // aimApprove already moved the pointer and checked the resulting layout. Do not move it again before pressing.
+                for (const type of ['mousePressed', 'mouseReleased']) await client.Input.dispatchMouseEvent({ type, x: q.x, y: q.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
                 await ev(`(()=>{const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return true})()`);
                 await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + `Approve ${n}: approved in the viewer`, 8000);
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
@@ -64,6 +65,18 @@ const { coralReady, framesJs } = require('./helpers/wait');
             // A point to click on `el` (JS that finds it): scrolled into view at once (no smooth scroll to wait for), then read again until the pointer's target there really is the element, because a click on a
             // point the page has not scrolled to yet (or that a redraw moved) lands on nothing (#11680: that was the whole flake; the Approve never reached the server).
             const reveal = (finder, within = '') => ev(`(async () => { for (let i = 0; i < 40; i++) { const el = (${finder}); if (el) { el.scrollIntoView({ block: 'center', behavior: 'instant' }); await ${framesJs(2)}; const r = el.getBoundingClientRect(), x = Math.round(r.left + Math.min(r.width / 2, 30)), y = Math.round(r.top + r.height / 2), hit = document.elementFromPoint(x, y); if (hit && (hit === el || el.contains(hit))${within}) return { x, y }; } await new Promise(r => setTimeout(r, 50)); } return null; })()`);
+            // Moving the pointer can change the review header's layout. Linux CPU x4 traced the old
+            // coordinate landing on the breadcrumb instead of Approve. Re-aim after moving, before any press.
+            const aimApprove = async () => {
+                const finder = `document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden]):not(:disabled)')`;
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const before = await reveal(finder); if (!before) return null;
+                    await client.Input.dispatchMouseEvent({ type: 'mouseMoved', ...before, button: 'none', buttons: 0 });
+                    const after = await reveal(finder);
+                    if (after && before.x === after.x && before.y === after.y) return after;
+                }
+                return null;
+            };
             const click = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await client.Input.dispatchMouseEvent({ type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 }); };
             const where = (n, part) => ev(`(async () => { for (let k = 0; k < 40; k++) { const tr = ${rowFind(n)};
                 if (tr) { tr.scrollIntoView({ block: 'center', behavior: 'instant' }); await ${framesJs(2)};
