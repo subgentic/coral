@@ -1,5 +1,5 @@
-// The team page header on a phone (#12534, the new-user walk #12526 at 390 and 430): the status line '2 of 3 waiting for first signal. A signal is an agent's first message.' is whole (it wraps; it was cut with an
-// ellipsis), and the tab strip does not start with a half-hidden tab ('ents 3' for 'Agents 3') when the Agents tab is the open one. The team's status is stubbed with three agents, two of them with no signal yet.
+// The team page header on a phone (#12534, the new-user walk #12526 at 390 and 430): the status line '2 of 3 waiting for first signal. A signal is an agent's first message.' is whole in the live region, and the bar
+// shows it as a whole compact badge, 'Starting 1/3' (team mock v4, task #22446; it was cut with an ellipsis), and the tab strip does not start with a half-hidden tab ('ents 3' for 'Agents 3') when the Agents tab is the open one. The team's status is stubbed with three agents, two of them with no signal yet.
 // Isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -42,7 +42,9 @@ const TEAM = `qa-hdr-${Date.now() % 100000}`;
             const st = await ev(`(() => { const e = document.getElementById('team-page-status'); return { text: e.textContent.trim(), cutX: e.scrollWidth > e.clientWidth + 1, cutY: e.scrollHeight > e.clientHeight + 1, ellipsis: getComputedStyle(e).textOverflow === 'ellipsis' && getComputedStyle(e).whiteSpace === 'nowrap' }; })()`);
             await shot(`team-header-${w}`);
             assert.match(st.text, /2 of 3 agents have not sent a first message yet/, at + 'the status says it: ' + JSON.stringify(st));
-            assert.ok(!st.cutX && !st.cutY && !st.ellipsis, at + 'the whole line is shown, not cut: ' + JSON.stringify(st));
+            // team mock v4 (Gemini's MUST-12, task #22446): the line is the live region, for a screen reader; the bar shows it as a compact badge beside the name, whole, before + Agent
+            const chip = await ev(`(() => { const c = document.getElementById('team-page-status-chip'), a = document.getElementById('team-page-add-agent'), t = document.getElementById('team-page-title'); if (!c) return null; const r = c.getBoundingClientRect(); return { text: c.textContent.trim(), whole: c.scrollWidth <= c.clientWidth + 1, l: r.left, r: r.right, titleR: t.getBoundingClientRect().right, addL: a.getBoundingClientRect().left, hidden: c.getAttribute('aria-hidden') }; })()`);
+            assert.ok(chip && chip.text === 'Starting 1/3' && chip.whole && chip.l >= chip.titleR - 1 && chip.r <= chip.addL + 1 && chip.hidden === 'true', at + 'the badge says it in short, whole, between the name and + Agent: ' + JSON.stringify(chip));
             const clipped = () => ev(`(() => { const s = document.getElementById('team-tabs'), sr = s.getBoundingClientRect(); return { scrollLeft: Math.round(s.scrollLeft), clipped: [...s.querySelectorAll('[role=tab]')].filter(t => t.getClientRects().length).map(t => { const r = t.getBoundingClientRect(); return { name: t.textContent.trim(), left: r.left < sr.left - 1 && r.right > sr.left + 1 }; }).filter(t => t.left).map(t => t.name) }; })()`);
             for (const tab of ['agents', 'tasks', 'artifacts', 'agents']) {
                 await ev(`document.getElementById('team-tab-${tab}') && document.getElementById('team-tab-${tab}').click(); true`); await settle(700);
