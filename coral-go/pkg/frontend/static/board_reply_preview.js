@@ -40,4 +40,5 @@ export function fillReplies(row, replies, all = row.parentElement?.querySelector
         if (descendants.length) { const sub = document.createElement('div'); sub.className = 'mb-row-replies'; item.append(sub); fillReplies(item, descendants, all); }
         holder.append(item);
     }
+    row.closest('.mb-messages-scroll, .board-chat-messages')?._mbHighlight?.();
 }

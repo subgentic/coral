@@ -44,6 +44,7 @@ export function createBoardSearch(idp) {
     /** The matches' markers in the loaded messages: the search text wrapped in <mark>, the match on screen stronger. Safe to call after any draw of the rows (it undoes its own marks first). */
     function highlightBoard(container) {
         if (!container) return;
+        container._mbHighlight = () => highlightBoard(container);
         for (const m of container.querySelectorAll('mark.mb-hit')) m.replaceWith(document.createTextNode(m.textContent));
         for (const row of container.querySelectorAll('.mb-message-match, .mb-message-current')) row.classList.remove('mb-message-match', 'mb-message-current');
         const active = isFiltered(_filters) && _list.ids.length;

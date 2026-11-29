@@ -137,6 +137,7 @@ const spec = (i) => {
                 const t0 = Date.now(); let landed = true;
                 await waitFor(visible, `match ${i + 1} on screen`, { timeout: 8000 }).catch(() => { landed = false; });
                 log(`   match ${i + 1}: ${landed ? 'on screen after ' + (Date.now() - t0) + ' ms' : 'NOT on screen after 8 s: ' + JSON.stringify(await ev(`(() => { const r = document.querySelector('#mb-messages .mb-message-current'); const c = ${box}.getBoundingClientRect(); return r ? { top: Math.round(r.getBoundingClientRect().top - c.top), box: Math.round(c.height), st: ${box}.scrollTop, sh: ${box}.scrollHeight } : null; })()`))}`);
+                if (!landed) log('reply search diagnostics: ' + JSON.stringify(await ev(`(() => [...document.querySelectorAll('#mb-messages [data-message-id="703"], #mb-messages [data-message-id="702"]')].map(n=>({id:n.dataset.messageId,cls:n.className,reply:n.dataset.replyTo,rect:[n.getBoundingClientRect().top,n.getBoundingClientRect().height],text:n.textContent.slice(0,300)})))()`)));
                 const c = await cur();
                 assert.ok(c && c.open && c.expanded === 'true' && c.marks === 1 && c.inView, `match ${i + 1} is open and marked: ${JSON.stringify(c)}`);
                 seen.push(c.id);
