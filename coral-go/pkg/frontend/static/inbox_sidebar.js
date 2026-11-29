@@ -2122,6 +2122,7 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     } // the tab returns to its open item
     $('inbox-view')?.removeAttribute('data-phone-item');
     if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; // the module arrived after the person had moved on (a notification's click, a chosen agent): its table must not cover that
+    if (currentRoute()?.view === 'team') return; // a team page opened in the Inbox (/inbox/teams/<team>) while this show waited: the folder must not be drawn over it, nor its address pushed (task #22446)
     noteFolder(group);
     openGroupTable('hub-inbox', group); // a phone too: the table has the folders' select on top
     const came = folder && group === 'needs' && itemOpeners.get('needs'), tbl = $('group-table-view'); if (came && tbl) { itemOpeners.delete('needs'); putBack(tbl, came); } // Back from a goal opened off Needs you: the list's place and the row's focus (#11950, #11964); the note is spent once used, so a later fresh open of Needs you does not jump back to it (#12319)
