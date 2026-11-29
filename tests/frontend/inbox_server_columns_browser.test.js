@@ -106,7 +106,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      continue;
     }
     if(folder==='saved'){ // the one Saved list is the Saved ledger (#22108): no table; each row's team link names its computer when there are two (a file's and a message's alike), and the Computer filter in the panel narrows it
-     const R=`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')]`,teams=`${R}.map(r=>r.querySelector('.sl-line2')?.textContent||'')`; // the team is a link at 1280 and plain text on a phone: the line names the computer either way
+     const R=`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')]`,teams=`${R}.map(r=>r.querySelector('.ir-team')?.textContent||'')`; // Saved's shared row (task #22405) names the team, and its computer, in .ir-team (task #22583); the team is a link at 1280 and plain text on a phone: the line names the computer either way
      await waitFor(`${teams}.some(t=>t.includes('This computer'))&&${teams}.some(t=>t.includes('Remote box'))`,'both origins in saved',8000);
      assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'saved: no horizontal overflow');
      const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
