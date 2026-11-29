@@ -2,15 +2,10 @@
 .goal-decision-tracker{display:block;min-width:0;font-size:var(--fs-lg)}
 .gl-summary{color:var(--text-secondary);font-weight:var(--fw-regular);margin:0 0 14px;padding-left:14px;line-height:30px}
 .gl-summary strong{color:var(--text-primary);font-weight:var(--fw-strong)}
-.goal-decision-list-rows,.goal-decision-flat{background:var(--table-surface,var(--bg-primary));border:var(--card-border);border-radius:var(--card-radius);overflow:hidden}
 .goal-decision-list-rows[hidden],.goal-decision-flat[hidden]{display:none}
 .goal-decision-card{min-width:0}
-.goal-decision-card:not(:first-child){border-top:1px solid var(--border)}
-.goal-decision-card:not(.is-collapsed) .goal-decision-head{background:var(--bg-tertiary)}
 .gl-row{box-sizing:border-box}
-.gl-row:not(.goal-decision-head){border-top:1px solid var(--border)}
 .gl-done .ir-name{color:var(--text-secondary)}
-.goal-decision-flat>.gl-row:first-child{border-top:0}
 .goal-decision-body>:is(.goal-decision-note,.goal-decision-error){margin:8px 14px}
 .goal-decision-body>.btn{margin:8px 14px}
 .goals-view-switch{white-space:nowrap}
@@ -34,8 +29,3 @@
 :root #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar.list-bar-bar{padding-bottom:0}
 .gl-state-menu .menu-item{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .gl-state-count{color:var(--text-secondary);font-weight:var(--fw-regular)}
-/* A goal's strip carries Prog beside the team: when it is full the agent keeps its 44 px tap target and the team gives way (spec 9 point 5). */
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-.goal-decision-tracker .ir-side > .ir-agent{flex:none}
-}
-.goal-decision-tracker .ir-name{text-decoration:none} /* a task's title is a link: it underlines on hover and focus only, as the mock draws it (the shared row's :hover rule wins) */
