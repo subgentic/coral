@@ -84,6 +84,10 @@ const team = 'grow-' + Date.now().toString(36);
             if (mobile) assert.ok(await ev(`(() => { const g = document.querySelector('${T} .ir-goal'), m = g.querySelector('.ir-more').getBoundingClientRect(), f = g.querySelector('.ir-fold').getBoundingClientRect(), side = g.querySelector('.ir-side'); return Math.round(m.top) === Math.round(f.top) && m.right <= f.left + 0.5 && side.scrollWidth <= side.clientWidth + 1; })()`), `${at}on a phone the goal's ⋯ and ▾ sit on one line side by side and the strip does not overflow`);
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-more')].every(b => getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(b).borderTopColor === 'rgba(0, 0, 0, 0)')`), `${at}a phone's ⋯ is a bare 44 px target, no fill or ring`);
             // collapse the first goal: its group is hidden, its row stays; the fold button says what it does
+            await ev(`document.querySelector('${T} .ir-goal .ir-context').click(); true`);
+            assert.ok(await ev(`document.querySelector('${T} .ir-goal .ir-fold').getAttribute('aria-expanded') === 'false'`), `${at}a click on the goal's context line folds it`);
+            await ev(`document.querySelector('${T} .ir-goal .ir-context').click(); true`);
+            assert.ok(await ev(`document.querySelector('${T} .ir-goal .ir-fold').getAttribute('aria-expanded') === 'true'`), `${at}a second click on the context line unfolds it`);
             await ev(`document.querySelector('${T} .ir-goal .ir-fold').click(); true`);
             assert.ok(await ev(`(() => { const g = document.querySelector('${T} .ir-goal'), b = g.querySelector('.ir-fold'), grp = document.getElementById(b.getAttribute('aria-controls')); return b.getAttribute('aria-expanded') === 'false' && !!grp && grp.hidden && /^Expand/.test(b.getAttribute('aria-label')); })()`), `${at}a collapsed goal draws only its row`);
             await ev(`document.querySelector('${T} .ir-goal .ir-fold').click(); true`);
