@@ -16,7 +16,9 @@
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=size] { display: none; }
 }
 @container ia-table (width < 970px) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px minmax(234px,1fr) 84px 76px 22px 108px 104px 72px; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 100px; }
+ .ia-table:not(.ir-has-fold) :is(.ir-trow, .ir-head) { column-gap: 6px; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px minmax(234px,1fr) 114px 76px 22px 100px 104px 72px; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=team] { display: none; }
 }
 @container ia-table (width < 900px) {
@@ -87,3 +89,6 @@
  .ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) 84px 24px 104px 72px 26px; }
 }
 .ia-table:not(.ir-table) .ir-ver { border: 0; padding: 0; }
+
+/* Shared sr-only pattern, scoped above the Inbox heading's phone override. */
+#group-table-view .inbox-folder-head.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
