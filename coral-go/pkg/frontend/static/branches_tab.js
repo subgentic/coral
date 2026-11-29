@@ -203,12 +203,11 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
         const view = members.length && { label: 'View changes', title: `View changes on ${name}: ${numbers(w, data.base)}`, run: async btn => { btn.disabled = true; try { (await importOnce('./branch_changes.js')).openBranchChanges(w, members, team, server); } catch { btn.textContent = 'Could not open changes. Try again.'; } finally { btn.disabled = false; } } };
         const status = w.pr?.draft && w.pr.state === 'open' ? ['Draft PR', 'blue'] : check || (!w.not_local && !w.unreadable && !w.changed && !w.untracked && !w.untracked_unknown ? ['Clean', 'neutral'] : null);
         const tone = w.pr?.checks === 'failing' ? 'red' : w.pr?.draft ? 'blue' : w.pr?.checks === 'passing' ? 'green' : w.changed || w.untracked ? 'blue' : 'neutral';
-        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
+        const badge = w.pr ? `${w.pr.draft && w.pr.state === 'open' ? 'Draft PR' : 'PR'} #${w.pr.number}` : w.main ? 'original folder' : '';
+        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, badges: badge ? [{ text: badge, tone: 'neutral' }] : [], context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
             status: status ? { text: status[0], tone: status[1] } : undefined, agent: members.length ? { name: members[0].display_name || members[0].name, node: stack } : undefined, actions: [...(view ? [view] : []), { label: 'Copy', run: async () => { if (await copyText(name)) showToast('Branch name copied'); } }],
             fold: detail ? { open: false, controls: detail.body.id, onToggle: detail.toggle } : undefined });
         if (detail) row.append(detail.body);
-        const badge = w.pr ? `${w.pr.draft && w.pr.state === 'open' ? 'Draft PR' : 'PR'} #${w.pr.number}` : w.main ? 'original folder' : '';
-        if (badge) row.querySelector('.ir-title').append(text('span', 'chip chip-tag branches-badge', badge));
         if (w.current) row.setAttribute('aria-current', 'true');
         if (!data.base && !w.not_local && Number.isInteger(w.commit_count) && w.commit_count >= 0) row.querySelector('.ir-context')?.setAttribute('title', 'Includes commits inherited from earlier branches.');
         list.append(row);

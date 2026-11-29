@@ -24,7 +24,6 @@
 /* Team mock v4: compact branch rows, with details owned by the right-rail fold. */
 .branches-row .ir-name, .branches-remote { font-family:var(--font-mono); }
 .branches-row .ir-title { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; }
-.branches-badge { color:var(--text-secondary); }
 .branches-tone-green > .ir-kind { color:var(--success-text); }
 .branches-tone-red > .ir-kind { color:var(--error-text); }
 .branches-tone-blue > .ir-kind { color:var(--accent); }
@@ -46,7 +45,7 @@
 .branches-refresh { margin-left:auto; }
 @media (max-width:767px) {
     .branches-tools { min-height:44px; }
-    .branches-search, .branches-filters [data-filter]:not([data-filter="all"]), .branches-badge, .branches-count { display:none; }
+    .branches-search, .branches-filters [data-filter]:not([data-filter="all"]), .branches-count { display:none; }
     .branches-tools button { min-height:44px; }
     .branches-base { margin-left:auto; font-size:var(--fs-sm); }
     .branches-heading .branches-remote { max-width:60%; overflow-wrap:anywhere; }
