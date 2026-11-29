@@ -514,9 +514,9 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 .team-files-strip-reserve { visibility: hidden; }
 
 /* The Linked teams section (#16011): a slim card under the header, the same on every tab; its rows are text. */
-.team-page-links { flex: none; margin: 8px 24px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-primary); min-width: 0; box-sizing: border-box; }
+.team-page-links { flex: none; margin: 8px 24px 0; padding: 0; min-width: 0; box-sizing: border-box; }
 .team-page-links[hidden] { display: none; }
-.team-links-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.team-links-head { margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .team-links-h { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-secondary); }
 .team-links-none { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-base); }
 @media (max-width: 760px) { .team-page-links { margin-left: 16px; margin-right: 16px; } }

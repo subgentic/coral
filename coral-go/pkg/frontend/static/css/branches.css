@@ -7,7 +7,7 @@
 .branches-stack { display:inline-flex; align-items:center; gap:2px; }
 .branches-meta, .branches-note { color:var(--text-secondary); font-size:var(--fs-sm); overflow-wrap:anywhere; }
 .branches-note { margin:0 0 8px; }
-.branches-repo { min-width:0; padding:12px 16px; background:var(--bg-secondary); border:1px solid var(--border); border-radius:var(--radius-lg); } /* one repository, one card (#17433) */
+.branches-repo { min-width:0; } /* one repository: its heading and notes over one list; the row library draws the card */
 .branches-repo + .branches-repo { margin-top:16px; }
 .branches-remote { margin:0 0 4px; font-size:var(--fs-md); font-weight:var(--fw-strong); color:var(--text-primary); overflow-wrap:anywhere; }
 .branches-mark { color:var(--text-muted); font-size:var(--fs-sm); font-weight:var(--fw-regular); }
