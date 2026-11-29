@@ -60,6 +60,13 @@ const WORLD = `(() => {
     assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),0,'clear resets selection');
    }
    if(mobile){assertPhoneStrip(rest);assert.ok(await ev(`[...document.querySelectorAll('.artifact-fact-strip')].every(n=>n.getBoundingClientRect().height<25&&n.textContent.includes('·'))`),'phone fact strips stay one line');
+    await ev(`document.querySelector('.ia-table .ir-name').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:100,clientY:410}));true`);
+    await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length===1`,'long hold selects first file',4000);
+    await ev(`const first=document.querySelector('.ia-table .ir-name');first.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'}));first.click();document.querySelectorAll('.ia-table .ir-name')[1].click();true`);
+    assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),2,'tap in phone selection mode adds a second file');
+    assert.equal(await ev(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`),false,'hold and selection tap do not open detail');
+    await ev(`document.querySelector('.dt-bar-cancel').click();true`);
+    assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),0,'phone Cancel clears selection');
     for(const word of ['name','size','type','newest']){
      await ev(`window.__ta=[];document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`window.__ta.some(s=>new URLSearchParams(s).get('sort')===${JSON.stringify(word)})`,'phone sort asks '+word,6000);
     }
