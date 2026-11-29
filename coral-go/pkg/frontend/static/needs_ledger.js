@@ -253,7 +253,7 @@ export function needsLedger(cfg) {
                 select: selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), context: [{ strong: counts }],
                 status: word === 'blocked' ? { text: 'Blocked', tone: 'amber' } : gf ? { text: 'Active', tone: 'blue' } : undefined, time: at(newestRow) ? { at: at(newestRow) } : undefined,
                 fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
-            if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
+            if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; on a phone the head's ⋯ beside its ▾ (mock v4) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
             else m.icon = el('span', 'nl-direct-icon');
             const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
