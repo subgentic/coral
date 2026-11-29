@@ -4,12 +4,12 @@ import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
-const [{ rowList, rowOf, rowHeader, swapRows, groupBody }, { el }, Item, { artifactSelection }] = await Promise.all([
+const [{ rowList, rowOf, rowHeader, swapRows, groupBody, parts }, { el }, Item, { artifactSelection }] = await Promise.all([
     importOnce('./inbox_row.js'), importOnce('./data_table.js'), importOnce('./artifact_item.js'), importOnce('./inbox_artifact_selection.js'), loadStyles('inbox_artifacts_table.css')]);
 const SORT_KEY = 'coral-artifact-table-sort';
 // One contract for header availability and the server's order. Never sort a loaded page.
 export const SORT_WORDS = { name: ['name', 'name_desc'], goal: ['goal', 'goal_desc'], type: ['type', 'type_desc'], size: ['size_asc', 'size'], team: ['team', 'team_desc'], uploader: ['uploader', 'uploader_desc'], status: ['status', 'status_desc'], updated: ['oldest', 'newest'] };
-const columns = [{key:'name',label:'Name'}, {key:'goal',label:'Goal'}, {key:'type',label:'Type'}, {key:'size',label:'Size',align:'end',firstDir:'desc'}, {key:'star',label:'Star',hideLabel:true}, {key:'team',label:'Team'}, {key:'uploader',label:'Uploaded by'}, {key:'status',label:'Status'}, {key:'updated',label:'Updated',firstDir:'desc'}];
+const columns = [{key:'name',label:'Name'}, {key:'goal',label:'Goal'}, {key:'type',label:'Type'}, {key:'size',label:'Size',align:'end',firstDir:'desc'}, {key:'star',label:'Star',hideLabel:true}, {key:'team',label:'Team'}, {key:'uploader',label:'Uploaded by'}, {key:'status',label:'Status',align:'end'}, {key:'updated',label:'Updated',align:'end',firstDir:'desc'}];
 const views = new WeakMap();
 const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const status = words => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:'To review',tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
@@ -24,6 +24,7 @@ export function artifactsTable(cfg) {
     if(v.signature===signature)return v.result;
     v.signature=signature;
     const {list} = v;
+    if(v.context!==cfg.selectable.contextKey){v.context=cfg.selectable.contextKey;v.goals=new Map();}
     list.classList.toggle('ir-table', !phone);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
     list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
     let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
@@ -47,34 +48,41 @@ export function artifactsTable(cfg) {
     const all = items => ({checked:items.length>0&&items.every(i=>st.selected.has(keyOf(i))),indeterminate:items.some(i=>st.selected.has(keyOf(i)))&&!items.every(i=>st.selected.has(keyOf(i))),label:'Select artifacts',onChange:on=>{items.filter(eligible).forEach(i=>{if(on)st.selected.add(keyOf(i));else st.selected.delete(keyOf(i));});sync();}});
     const nodes=[];v.groups=[];
     const makeRow=(item,grouped=false)=>{
-        const name=Item.readableName(item),hex=Item.managedHex(item),goal=cfg.goalCell(item),typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
-        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag',typ),el('span','',size));if(goal){facts.append(' · ',goal);}
+        const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
+        if(goal)goal.querySelector('.ir-link')?.addEventListener('click',()=>goalLink.click());
+        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
         const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
             open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
-            cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',node:el('span','chip dt-tag',typ)},{key:'size',text:size,align:'end'}],
+            cols:[...(grouped?[]:[{key:'goal',...(goal?{node:goal}:{text:'—'})}]),{key:'type',node:el('span','chip dt-tag',typ)},{key:'size',text:size,align:'end'}],
             star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
             team:!grouped?(item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:{text:cfg.placeOf(item)}):undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
-            actions:[{label:'Open',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
+            actions:[{label:'Copy',run:()=>cfg.copy(item)},{label:'Download',run:()=>cfg.download(item)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
         if(phone)m.cols=[];
         const r=rowOf(m,{phone,table:!phone}).row;r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
     };
     list.querySelector('.ir-head')?.remove();
-    if(!phone) list.prepend(rowHeader({columns:columns.map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
+    if(!phone) list.prepend(rowHeader({columns:columns.filter(c=>cfg.group!=='goal'||!['goal','team'].includes(c.key)).map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
     if(cfg.group==='goal'){
         const groups=new Map();for(const item of cfg.rows){const k=`${item.board_id}:${item.goal_id||0}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
         for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
-            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),team:first.board_id?{key:first.board_id,name:cfg.placeOf(first),full:cfg.placeOf(first)}:undefined,fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            const meta=v.goals.get(key);
+            if(first.goal_id&&!v.goals.has(key)&&cfg.readGoal){const context=v.context;v.goals.set(key,null);Promise.resolve(cfg.readGoal(first)).then(g=>{if(v.context!==context||!g||Number(g.id)!==Number(first.goal_id))return;v.goals.set(key,g);v.signature=null;cfg.redraw?.();}).catch(()=>{});}
+            const n=items.length,reviews=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i))).length;
+            const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}${reviews?` · ${reviews} to review`:''}`;
+            const words={proposed:'Proposed',active:'Active',blocked:'Blocked',done:'Done',dropped:'Dropped'},tones={proposed:'neutral',active:'blue',blocked:'amber',done:'green',dropped:'neutral'};
+            const head=rowOf({kind:first.goal_id?'goal':'group',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary],status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            if(!phone){const caption=parts.contextLine([summary]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
     swapRows(list,nodes);
     v.selection=artifactSelection(st,cfg.selectable,sync);v.bar=v.selection.bar;
-    v.el.querySelector('.artifact-table-controls')?.remove();const controls=el('div','artifact-table-controls');controls.setAttribute('role','toolbar');controls.setAttribute('aria-label','Artifact order and grouping');controls.append(v.selection.live);
+    v.controls?.remove();const controls=el('div','artifact-table-controls');controls.setAttribute('role','toolbar');controls.setAttribute('aria-label','Artifact order and grouping');controls.append(v.selection.live);
     const cycle=[['updated','desc','Updated ↓'],['name','asc','Name ↑'],['size','desc','Size ↓'],['type','asc','Type ↑']];
     if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);}));}
-    controls.append(button('Group: '+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal')));
+    const groupButton=button('Group: '+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal'));groupButton.setAttribute('aria-pressed',String(cfg.group==='goal'));controls.append(groupButton);
     const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select));if(phone)controls.append(selectButton);
-    v.el.prepend(controls);v.moreObserver?.disconnect();v.el.querySelector('.dt-foot')?.remove();
+    v.controls=controls;if(cfg.controlsHost)cfg.controlsHost.append(controls);else v.el.prepend(controls);v.moreObserver?.disconnect();v.el.querySelector('.dt-foot')?.remove();
     if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));if(more.busy)foot.setAttribute('aria-busy','true');else if(cfg.footer.auto&&typeof IntersectionObserver==='function'){v.moreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){v.moreObserver.disconnect();if(foot.isConnected)more.run();}},{rootMargin:'300px'});v.moreObserver.observe(foot);}}v.el.append(foot);}
     list.classList.toggle('ir-has-fold',cfg.group==='goal');list.classList.toggle('ir-selecting',!!st.select);Object.assign(v.result||={}, {el:v.el,bar:v.bar,selectButton,state:st});return v.result;
 }
