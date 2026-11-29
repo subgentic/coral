@@ -65,7 +65,7 @@ const stamp = new Date().toISOString();
     assert.equal(on.querySelector('.ir-status .chip')?.textContent, 'New');
     assert.match(on.getAttribute('aria-label'), /^Unread\. /, 'Unread comes first in the name');
     assert.ok(on.classList.contains('ir-unread') && !off.classList.contains('ir-unread'), 'an unread row carries the ir-unread hook (task #22510)');
-    { const both = rowOf({ kind: 'item', file: 'doc', key: 'u:3', title: 'plan.md', unread: true, status: { text: 'To review', tone: 'blue' }, open: { run() {} } }).row; assert.deepEqual([...both.querySelectorAll('.ir-status > .chip')].map(c => c.textContent), ['New', 'To review'], 'an unread row with a status says New beside it'); assert.match(both.getAttribute('aria-label'), /^Unread\. File: plan\.md\. To review/); }
+    { const both = rowOf({ kind: 'item', file: 'doc', key: 'u:3', title: 'plan.md', unread: true, status: { text: 'To review', tone: 'blue' }, open: { run() {} } }).row; assert.deepEqual([...both.querySelectorAll('.ir-status > .chip')].map(c => c.textContent), ['New', 'To review'], 'an unread row with a status says New beside it'); assert.match(both.getAttribute('aria-label'), /^Unread\. Document: plan\.md\. To review/); }
     assert.equal(off.querySelector('.ir-status .chip'), null);
     assert.doesNotMatch(off.getAttribute('aria-label'), /Unread/);
     const both = rowOf({ kind: 'item', file: 'doc', key: 'u:2', title: 'plan.md', unread: true, status: { text: 'New', tone: 'amber' }, open: { run() {} } }).row;
