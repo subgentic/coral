@@ -7,6 +7,7 @@ try {
     const { serverArtifactSort, artifactTable } = await importUi('artifact_table');
     const word = (key, dir) => serverArtifactSort({ key, dir });
     assert.deepEqual(['name', 'type', 'tags'].flatMap(k => [word(k, 'asc'), word(k, 'desc')]), ['name', 'name_desc', 'type', 'type_desc', 'tags', 'tags_desc']);
+    assert.deepEqual(['goal', 'team', 'status'].flatMap(k => [word(k, 'asc'), word(k, 'desc')]), ['goal', 'goal_desc', 'team', 'team_desc', 'status', 'status_desc'], 'goal, team and status (task #22417)');
     assert.equal(word('size', 'desc'), 'size', 'size: largest first is the server\'s size');
     assert.equal(word('size', 'asc'), 'size_asc');
     assert.equal(word('updated', 'desc'), 'newest'); assert.equal(word('updated', 'asc'), 'oldest');

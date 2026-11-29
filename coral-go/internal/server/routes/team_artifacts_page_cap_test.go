@@ -112,7 +112,7 @@ func TestNextCursorIsUnpaddedBase64urlAndShortForEverySort(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		e.upload(sessAlice, fmt.Sprintf("%s-%03d.md", long, i), fmt.Sprintf("body %d", i), "text/markdown", time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC).Add(time.Duration(i)*time.Minute).Format(time.RFC3339))
 	}
-	for _, sortName := range []string{"newest", "oldest", "name", "name_desc", "size", "size_asc", "type", "type_desc", "tags", "tags_desc", "uploader", "uploader_desc"} {
+	for _, sortName := range []string{"newest", "oldest", "name", "name_desc", "size", "size_asc", "type", "type_desc", "tags", "tags_desc", "uploader", "uploader_desc", "goal", "goal_desc", "team", "team_desc", "status", "status_desc"} {
 		got, raw := taPage(t, e, "/api/board/alpha/artifacts?limit=50&versions=newest&sort="+sortName)
 		require.True(t, got.HasMore, sortName)
 		next, _ := raw["next_cursor"].(string)

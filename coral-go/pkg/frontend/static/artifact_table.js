@@ -15,13 +15,13 @@ function artifactSort() {
 /** The server's word for a sort (the team lists' sort=): name, type and tags A to Z and _desc, size largest first and size_asc, updated newest and oldest. */
 export function serverArtifactSort(s = artifactSort()) {
     const desc = s.dir === 'desc';
-    if (s.key === 'uploader' || s.key === 'name' || s.key === 'type' || s.key === 'tags') return desc ? `${s.key}_desc` : s.key;
+    if (['uploader', 'name', 'type', 'tags', 'goal', 'team', 'status'].includes(s.key)) return desc ? `${s.key}_desc` : s.key;
     if (s.key === 'size') return desc ? 'size' : 'size_asc';
     return s.dir === 'asc' ? 'oldest' : 'newest';
 }
 /** The other way: a server word (the Filters panel's Sort) as the table's sort, so its header marks the same order. */
 export function tableSortOf(word) {
-    const m = /^(uploader|name|type|tags)(_desc)?$/.exec(word);
+    const m = /^(uploader|name|type|tags|goal|team|status)(_desc)?$/.exec(word);
     if (m) return { key: m[1], dir: m[2] ? 'desc' : 'asc' };
     if (word === 'size' || word === 'size_asc') return { key: 'size', dir: word === 'size' ? 'desc' : 'asc' };
     return { key: 'updated', dir: word === 'oldest' ? 'asc' : 'desc' };

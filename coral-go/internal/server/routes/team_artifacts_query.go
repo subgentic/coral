@@ -36,7 +36,7 @@ var teamArtifactQueryParams = []string{"q", "kind", "origin", "by", "board", "ke
 var (
 	teamArtifactKinds   = []string{"image", "pdf", "text", "other"}
 	teamArtifactOrigins = []string{"task", "upload", "shared", "received", "unlisted"}
-	teamArtifactSorts   = []string{"newest", "oldest", "name", "name_desc", "size", "size_asc", "type", "type_desc", "tags", "tags_desc", "uploader", "uploader_desc"} // name: A to Z, size: largest first, the others have the direction in the name (#8945)
+	teamArtifactSorts   = []string{"newest", "oldest", "name", "name_desc", "size", "size_asc", "type", "type_desc", "tags", "tags_desc", "uploader", "uploader_desc", "goal", "goal_desc", "team", "team_desc", "status", "status_desc"} // name: A to Z, size: largest first, the others have the direction in the name (#8945)
 )
 
 // validTeamArtifactSort reports whether s is one of the sort words (the team lists' and the standalone agent's list take the same ones, #8945).
@@ -91,6 +91,7 @@ type teamArtifactCursor struct {
 	Type     string `json:"y"`
 	Tags     string `json:"g"`
 	Uploader string `json:"u,omitempty"`
+	Word     string `json:"w,omitempty"` // the goal, team or status sorts' text (#22417): only one is ever carried, the sort's own
 	TaskID   int64  `json:"t"`
 	Source   string `json:"r"`
 	Index    int    `json:"x"`
@@ -658,6 +659,9 @@ type artifactSortKey struct {
 	Type     string // the media type, lowercase (the type sorts); a cursor carries it only for them
 	Tags     string // the tags joined, the first words (the tags sorts)
 	Uploader string
+	Goal     string // the goal's title, lowercase (the goal sorts, #22417)
+	Team     string // the team's name, lowercase (the team sorts)
+	Status   string // the file's review state word (the status sorts)
 	TaskID   int64
 	Source   string
 	Index    int
@@ -678,7 +682,7 @@ func keyOfP(it *teamArtifact) artifactSortKey {
 		tie = it.BoardID + "\x00" + it.ID // the cross-team list: one digest in two teams is two rows, in a total order
 	}
 	sum := sha256.Sum256([]byte(tie))
-	return artifactSortKey{Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: it.CreatedAt, Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(strings.TrimSpace(it.MediaType)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
+	return artifactSortKey{Goal: clipKey(strings.ToLower(strings.TrimSpace(it.GoalTitle)), cursorTextRunes), Team: clipKey(strings.ToLower(strings.TrimSpace(it.Team)), cursorTextRunes), Status: artifactStatusWord(it), Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: it.CreatedAt, Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(strings.TrimSpace(it.MediaType)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
 }
 
 // sortedByKey is set in the order of sortName with each row's key made once: the comparison made two keys (a hash, a lower-casing, a copy of two large rows) for every pair, 20,000 rows' worth of them for every
@@ -748,12 +752,36 @@ func artifactAfter(sortName string, a, b artifactSortKey) bool {
 		if a.Uploader != b.Uploader {
 			return wordAfter(sortName == "uploader_desc", a.Uploader, b.Uploader)
 		}
+	case "goal", "goal_desc":
+		if a.Goal != b.Goal {
+			return wordAfter(sortName == "goal_desc", a.Goal, b.Goal)
+		}
+	case "team", "team_desc":
+		if a.Team != b.Team {
+			return wordAfter(sortName == "team_desc", a.Team, b.Team)
+		}
+	case "status", "status_desc":
+		if a.Status != b.Status {
+			return wordAfter(sortName == "status_desc", a.Status, b.Status)
+		}
 	case "tags", "tags_desc":
 		if a.Tags != b.Tags {
 			return wordAfter(sortName == "tags_desc", a.Tags, b.Tags)
 		}
 	}
 	return newestAfter(a, b)
+}
+
+// artifactStatusWord is the word the status sorts order by: the Operator's decision on the file when there is one (its state), "waiting" while the file
+// carries the tag "for review" and has none, and "" (last in both directions) for a file that is not in review.
+func artifactStatusWord(it *teamArtifact) string {
+	if it.Review != nil && it.Review.State != "" {
+		return strings.ToLower(it.Review.State)
+	}
+	if hasAnyTag(it.Tags, []string{"for review"}) {
+		return "waiting"
+	}
+	return ""
 }
 
 // wordAfter: a comes after b in a text order (A to Z, Z to A when desc); a row with no text is last in both directions.
@@ -989,7 +1017,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 	if q.cursor != nil && q.starredFirst {
 		start = q.cursor.Index // the pinned order is not a sort order: the cursor is a position in it
 	} else if q.cursor != nil {
-		ck := artifactSortKey{At: q.cursor.At, Name: q.cursor.Name, Size: q.cursor.Size, Type: q.cursor.Type, Tags: q.cursor.Tags, Uploader: q.cursor.Uploader, TaskID: q.cursor.TaskID, Source: q.cursor.Source, Index: q.cursor.Index, ID: q.cursor.ID}
+		ck := artifactSortKey{Goal: q.cursor.Word, Team: q.cursor.Word, Status: q.cursor.Word, At: q.cursor.At, Name: q.cursor.Name, Size: q.cursor.Size, Type: q.cursor.Type, Tags: q.cursor.Tags, Uploader: q.cursor.Uploader, TaskID: q.cursor.TaskID, Source: q.cursor.Source, Index: q.cursor.Index, ID: q.cursor.ID}
 		start = sort.Search(n, func(i int) bool { return artifactAfter(q.sortName, keyOfP(rowAt(i)), ck) })
 	}
 	if start > n {
@@ -1046,10 +1074,19 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 		if q.sortName != "uploader" && q.sortName != "uploader_desc" {
 			k.Uploader = ""
 		}
+		word := ""
+		switch q.sortName {
+		case "goal", "goal_desc":
+			word = k.Goal
+		case "team", "team_desc":
+			word = k.Team
+		case "status", "status_desc":
+			word = k.Status
+		}
 		if q.starredFirst {
 			k.Index = end
 		}
-		sel.next = teamArtifactCursor{Uploader: k.Uploader, Sort: q.sortName, Finger: q.finger, At: k.At, Name: k.Name, Size: k.Size, Type: k.Type, Tags: k.Tags, TaskID: k.TaskID, Source: k.Source, Index: k.Index, ID: k.ID}.encode()
+		sel.next = teamArtifactCursor{Word: word, Uploader: k.Uploader, Sort: q.sortName, Finger: q.finger, At: k.At, Name: k.Name, Size: k.Size, Type: k.Type, Tags: k.Tags, TaskID: k.TaskID, Source: k.Source, Index: k.Index, ID: k.ID}.encode()
 	}
 	return sel, nil
 }
