@@ -4,22 +4,21 @@
     --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
     --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent);
-    min-width: 0;
+    min-width: 0; --ir-surface: var(--card-fill); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--ir-surface); box-shadow: var(--card-shadow); /* the card (mock v4's .u-list: one surface; spec v5 section 5 corrected on task #22450): a line between rows, an open head tinted, hover and selected fills, a table's header in the same card */
 }
 .ir-list.ir-has-select { --ir-sel-cw: var(--ir-sel-w); }
 .ir-list.ir-has-star { --ir-star-cw: calc(var(--ir-gap) + var(--ir-star-w)); }
 .ir-list.ir-has-fold { --ir-fold-cw: calc(var(--ir-gap) + var(--ir-fold-w)); }
 .ir-list:not(.ir-has-select) .ir-sel, .ir-list:not(.ir-has-star) .ir-star, .ir-list:not(.ir-has-fold) .ir-fold { display: none; }
 /* the card (mock v4's .u-list / .u-row; spec v5 section 5 corrected on task #22450): one surface, a line between rows, an open goal's head tinted, hover and selected fills. A table list keeps its own look. */
-.ir-list:not(.ir-table) { --ir-surface: var(--card-fill); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--ir-surface); box-shadow: var(--card-shadow); }
-.ir-list:not(.ir-table) .ir-row { border-top: 1px solid var(--border); border-radius: 0; } /* a middle row is square: the first and last take the card's corners (a view's row class may round it) */
-.ir-list:not(.ir-table) > .ir-row:first-child, .ir-list:not(.ir-table) > :first-child > .ir-row:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; } /* the list's own border is the card's top line */
-.ir-list:not(.ir-table) > .ir-row:last-child, .ir-list:not(.ir-table) > .ir-group:last-child > .ir-row:last-child, .ir-list:not(.ir-table) > :last-child > .ir-row:last-child, .ir-list:not(.ir-table) > :last-child > .ir-row:has(+ [hidden]) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-.ir-list:not(.ir-table) > :only-child > .ir-row:first-child:has(+ [hidden]), .ir-list:not(.ir-table) > .ir-row:only-child { border-radius: var(--radius-lg); }
-.ir-list:not(.ir-table) .ir-row:has(> .ir-side > .ir-fold[aria-expanded=true]) { background: color-mix(in srgb, var(--text-primary) 4%, var(--ir-surface)); }
-.ir-list:not(.ir-table) .ir-row:has(> .ir-sel input:checked) { background: rgba(var(--accent-rgb), 0.10); }
-.ir-list:not(.ir-table) .ir-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
-.ir-list:not(.ir-table) .ir-row:has(> .ir-sel input:checked):is(:hover, :focus-within) { background: rgba(var(--accent-rgb), 0.14); }
+.ir-list .ir-row { border-top: 1px solid var(--border); border-radius: 0; } /* a middle row is square: the first and last take the card's corners (a view's row class may round it) */
+.ir-list > .ir-row:first-child, .ir-list > :first-child > .ir-row:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; } /* the list's own border is the card's top line */
+.ir-list > .ir-row:last-child, .ir-list > .ir-group:last-child > .ir-row:last-child, .ir-list > :last-child > .ir-row:last-child, .ir-list > :last-child > .ir-row:has(+ [hidden]) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.ir-list > :only-child > .ir-row:first-child:has(+ [hidden]), .ir-list > .ir-row:only-child { border-radius: var(--radius-lg); }
+.ir-list .ir-row:has(> .ir-side > .ir-fold[aria-expanded=true]) { background: color-mix(in srgb, var(--text-primary) 4%, var(--ir-surface)); }
+.ir-list .ir-row:has(> .ir-sel input:checked) { background: rgba(var(--accent-rgb), 0.10); }
+.ir-list .ir-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
+.ir-list .ir-row:has(> .ir-sel input:checked):is(:hover, :focus-within) { background: rgba(var(--accent-rgb), 0.14); }
 .ir-row {
     display: grid; position: relative; min-width: 0; padding: 11px 14px; align-items: start;
     grid-template-columns: [sel] var(--ir-sel-cw) [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
@@ -57,6 +56,7 @@
 .ir-body p { margin: 0; }
 .ir-body p + p { margin-top: 6px; }
 .ir-own { margin-top: 8px; }
+.ir-own:is(:empty, :has(> :empty:only-child)) { margin-top: 0; } /* an empty answer wrapper leaves no band */
 .ir-choices .btn { margin: 0; }
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
 .ir-choices-hover { visibility: hidden; }
@@ -81,9 +81,12 @@
 .ir-side > .ir-team { grid-column: team; max-width: var(--ir-team-w); display: inline-block; line-height: 22px; }
 .ir-team .team-label { display: inline; }
 .ir-team .team-label-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration-color: currentColor; }
-.ir-side > .ir-agent { grid-column: agent; gap: 6px; }
+.ir-side > .ir-agent { grid-column: agent; }
+.ir-agent { gap: 6px; }
+.ir-cell > .ir-agent { display: inline-flex; align-items: center; } /* in a table cell the avatar keeps its gap to the name (ART-MUST-1) */
 .ir-agent-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); flex: none; }
 .ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; }
+.ir-list:not(.ir-table):not(:has(.ir-time:not(:empty))) .ir-side > .ir-status { grid-column: status / fold; } /* no row has a time: the status takes the empty track and ends at the card's edge (R2-MUST-3) */
 .ir-side > .ir-time { grid-column: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ir-side > .ir-fold { grid-column: fold; }
 .ir-fold[aria-expanded=false] svg { transform: rotate(-90deg); } /* the icon turns, not the button: a 28 x 32 button turned would shift 2 px */
@@ -123,7 +126,7 @@
 .ir-trow .ir-status { grid-column: span 1 / var(--ir-s); }
 .ir-trow .ir-time { grid-column: span 1 / var(--ir-t); }
 .ir-trow .ir-actions { grid-column: span 2 / var(--ir-t); }
-.ir-head { display: grid; min-height: 34px; padding: 0 14px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: var(--ls-caps); }
+.ir-head { display: grid; min-height: 34px; padding: 0 14px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: var(--ls-caps); background: color-mix(in srgb, var(--text-primary) 4%, var(--ir-surface)); border-radius: var(--radius-lg) var(--radius-lg) 0 0; } /* a table's header bar sits in the same card as its rows (R2-MUST-1) */
 .ir-hcell { min-width: 0; display: flex; align-items: center; position: relative; }
 .ir-sort { display: flex; align-items: center; min-width: 0; max-width: 100%; letter-spacing: inherit; text-transform: inherit; }
 .ir-sort-arrow { flex: none; width: 12px; margin-left: 2px; text-align: center; opacity: 0.55; }
@@ -135,6 +138,8 @@
     .ir-actions > .btn:not(.ir-more) { display: none; }
     .ir-row:has(.ir-actions) .ir-time { visibility: hidden; }
     .ir-row:is(:focus-within):has(.ir-actions) .ir-status.ir-passive { visibility: visible; }
+    .ir-side > .ir-team { overflow: visible; position: relative; z-index: 1; } /* the team link keeps its 44 px area: not clipped, above the next row (L7) */
+    .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: 11px; margin-block: -11px; }
 }
 /* a phone: the right side is one strip */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
@@ -160,8 +165,8 @@
     .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: 0; }
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
-    .ir-side > .ir-star { order: -3; color: var(--warning); }
-    .ir-side > .ir-team { min-width: 36px; max-width: 84px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+    .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; } /* the ★ mark takes no desktop button box (ART-MUST-2) */
+    .ir-side > .ir-team { position: relative; z-index: 1; min-width: 36px; max-width: 84px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
     .ir-team .team-label { display: contents; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
@@ -173,7 +178,7 @@
     .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
     .ir-side > .ir-actions { display: contents; }
     .ir-actions > .btn:not(.ir-more) { display: none; }
-    .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; }
+    .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; } /* a bare 44 px target on a phone: no fill, no ring (the hover button's look is for a mouse) */
     .ir-side > .ir-fold { grid-column: auto; grid-row: auto; } /* an absolute child of the grid row would take the desktop fold cell as its box and sit 10 px low (MUST-7) */
     .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
 }
