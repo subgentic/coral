@@ -129,14 +129,14 @@ let detailId = 0;
 const teamViews = new Map();
 async function drawTeamRepos(host, team, repos, mine) {
     if (!teamViews.has(team)) { if (teamViews.size >= 100) teamViews.delete(teamViews.keys().next().value); teamViews.set(team, { query: '', filter: 'all' }); }
-    const view = teamViews.get(team), all = repos.flatMap(r => r.worktrees || []), toolbar = text('div', 'branches-toolbar', ''), content = text('div', 'branches-repositories', '');
+    const view = teamViews.get(team), all = repos.flatMap(r => r.worktrees || []), toolbar = text('div', 'toolbar branches-tools', ''), content = text('div', 'branches-repositories', '');
     const search = document.createElement('input'); search.type = 'search'; search.className = 'field branches-search'; search.placeholder = 'Search branches'; search.setAttribute('aria-label', 'Search branches'); search.value = view.query;
     const filters = text('div', 'branches-filters', ''); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter branches');
     const matches = w => (view.filter === 'all' || view.filter === 'pr' && w.pr?.state === 'open' || view.filter === 'dirty' && (w.changed > 0 || w.untracked > 0)) && (w.name_hidden ? '' : w.branch || w.head || '').toLowerCase().includes(view.query.toLowerCase());
     let pass = 0;
     const draw = async () => { const current = ++pass; const sections = await Promise.all(repos.map(r => drawRepo(r, '', r.ask, splitKey(team).name, splitKey(team).server, matches))); if (current !== pass || mine !== teamSeq) return; content.replaceChildren(...sections); if (!all.some(matches)) content.append(text('p', 'branches-note', 'No branches match these filters.')); };
     for (const [key, label, count] of [['all', 'All', all.length], ['pr', 'Active PRs', all.filter(w => w.pr?.state === 'open').length], ['dirty', 'Uncommitted', all.filter(w => w.changed > 0 || w.untracked > 0).length]]) {
-        const b = text('button', 'btn btn-small btn-quiet', `${label} ${count}`); b.type = 'button'; b.dataset.filter = key; b.setAttribute('aria-pressed', String(view.filter === key));
+        const b = text('button', 'goals-chip', `${label} ${count}`); b.type = 'button'; b.dataset.filter = key; b.setAttribute('aria-pressed', String(view.filter === key));
         b.addEventListener('click', () => { view.filter = key; for (const n of filters.children) n.setAttribute('aria-pressed', String(n === b)); draw(); }); filters.append(b);
     }
     search.addEventListener('input', () => { view.query = search.value; draw(); });
@@ -195,7 +195,7 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
         const members = [...(w.agents || [])];
         if (w.current && !members.some(a => a.session_id === currentSid) && state.currentSession?.session_id === currentSid) members.unshift(state.currentSession);
         const marks = [w.current && 'this agent', w.nothing_to_merge && 'no commits left to merge', w.upstream_gone && 'upstream branch deleted', w.quiet && 'no commit in 14 days'].filter(Boolean);
-        const stack = document.createElement('span'); stack.className = 'branches-stack';
+        const stack = document.createElement('span'); stack.className = 'branches-stack'; stack.setAttribute('role', 'img'); stack.setAttribute('aria-label', members.map(a => a.display_name || a.name).join(', '));
         for (const a of members.slice(0, 3)) { const d = parts.agentNode({ name: a.display_name || a.name, run: () => {} }).firstChild, c = text('span', 'ir-agent', ''); d.setAttribute('aria-hidden', 'true'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', a.display_name || a.name); c.title = a.display_name || a.name; c.append(d); stack.append(c); } // each passive avatar names its agent accessibly
         if (members.length > 3) stack.append(text('span', 'branches-mark', `+${members.length - 3}`));
         const detail = ask && data.base && w.head && !w.not_local && !w.unreadable ? detailView(ask, w, data.base) : null;
@@ -203,12 +203,12 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
         const view = members.length && { label: 'View changes', title: `View changes on ${name}: ${numbers(w, data.base)}`, run: async btn => { btn.disabled = true; try { (await importOnce('./branch_changes.js')).openBranchChanges(w, members, team, server); } catch { btn.textContent = 'Could not open changes. Try again.'; } finally { btn.disabled = false; } } };
         const status = w.pr?.draft && w.pr.state === 'open' ? ['Draft PR', 'blue'] : check || (!w.not_local && !w.unreadable && !w.changed && !w.untracked && !w.untracked_unknown ? ['Clean', 'neutral'] : null);
         const tone = w.pr?.checks === 'failing' ? 'red' : w.pr?.draft ? 'blue' : w.pr?.checks === 'passing' ? 'green' : w.changed || w.untracked ? 'blue' : 'neutral';
-        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, context: [numbers(w, data.base), ...marks, w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
+        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
             status: status ? { text: status[0], tone: status[1] } : undefined, agent: members.length ? { name: members[0].display_name || members[0].name, node: stack } : undefined, actions: [...(view ? [view] : []), { label: 'Copy', run: async () => { if (await copyText(name)) showToast('Branch name copied'); } }],
             fold: detail ? { open: false, controls: detail.body.id, onToggle: detail.toggle } : undefined });
         if (detail) row.append(detail.body);
         const badge = w.pr ? `${w.pr.draft && w.pr.state === 'open' ? 'Draft PR' : 'PR'} #${w.pr.number}` : w.main ? 'original folder' : '';
-        if (badge) row.querySelector('.ir-title').append(text('span', 'branches-badge', badge));
+        if (badge) row.querySelector('.ir-title').append(text('span', 'chip chip-tag branches-badge', badge));
         if (w.current) row.setAttribute('aria-current', 'true');
         if (!data.base && !w.not_local && Number.isInteger(w.commit_count) && w.commit_count >= 0) row.querySelector('.ir-context')?.setAttribute('title', 'Includes commits inherited from earlier branches.');
         list.append(row);
