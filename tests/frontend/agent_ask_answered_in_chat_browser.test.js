@@ -1,4 +1,5 @@
-// #19355 (backend #18553): a single agent's question row in Needs you has "Answered in chat" beside Dismiss (on the v19 ledger: its hover beside Dismiss on a computer, without moving anything; the row's ⋯ menu on a phone, #22310). It posts {answered_in_chat:true} to /api/agent-asks/<id>/dismiss (Dismiss posts {}), says so in a toast with
+// #19355 (backend #18553): a single agent's question row in Needs you has "Answered in chat" beside Dismiss (on the row library, task #22474: the hover's "In chat" button, titled "Answered in chat", just before Dismiss on a computer, shown without
+// moving anything; the row's ⋯ menu item "Answered in chat" on a phone). It posts {answered_in_chat:true} to /api/agent-asks/<id>/dismiss (Dismiss posts {}), says so in a toast with
 // Undo (which posts {undo:true}), and the question leaves Needs you. A team's (board) question has no such button. The routes are stood in (fetch). 1280 px, and 390 px where the button is in the row's menu.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -22,17 +23,29 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-question').length >= 2`, `${at}both questions`, 15000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`document.getElementById('group-table-view').innerText.slice(0, 400)`))); });
             const row = who => `[...document.querySelectorAll('#group-table-view .nl-row')].find(tr => tr.textContent.includes(${JSON.stringify(who)}))`;
-            const chat = who => `(() => { const tr = ${row(who)}; return tr ? [...tr.querySelectorAll('.nl-hover-actions button')].find(b => /Answered in chat/.test(b.textContent)) : null; })()`;
+            const chat = who => `(() => { const tr = ${row(who)}; return tr ? [...tr.querySelectorAll('.ir-hover > button')].find(b => b.title === 'Answered in chat' && b.textContent.trim() === 'In chat') : null; })()`; // the mock's hover word, its whole name in the title
             if (mobile) {
-                const item = `[...${row('Notes builder')}.querySelectorAll('.nl-more .nl-menu [role=menuitem]')].find(b => /Answered in chat/.test(b.textContent) && b.getClientRects().length)`; // the row's ⋯ menu as shown, not its hidden inner menu
-                assert.equal(await ev(`[...${row('Planner')}.querySelectorAll('.nl-more .nl-menu [role=menuitem]')].some(b => /Answered in chat/.test(b.textContent))`), false, `${at}a team's question has no Answered in chat`);
-                await ev(`${row('Notes builder')}.querySelector('.nl-more-toggle').click(); true`);
-                await waitFor(`!!${item}`, `${at}the menu offers Answered in chat`, 8000);
-                await ev(`${item}.click(); true`);
+                const item = who => `[...${row(who)}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].find(b => /Answered in chat/.test(b.textContent) && b.getClientRects().length)`; // the row's ⋯ menu as shown (the library builds it on its first open)
+                const menuShown = who => `[...${row(who)}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].some(b => b.getClientRects().length)`;
+                await ev(`${row('Planner')}.querySelector('.ir-more').click(); true`);
+                await waitFor(menuShown('Planner'), `${at}the team question's menu opens`, 8000);
+                assert.equal(await ev(`!!${item('Planner')}`), false, `${at}a team's question has no Answered in chat`);
+                await ev(`${row('Notes builder')}.querySelector('.ir-more').click(); true`); // one menu is open at a time: this closes the team question's
+                await waitFor(`!!${item('Notes builder')}`, `${at}the menu offers Answered in chat`, 8000);
+                await ev(`${item('Notes builder')}.click(); true`);
             } else {
                 assert.equal(await ev(`!!${chat('Planner')}`), false, `${at}a team's question has no Answered in chat`);
                 assert.equal(await ev(`!!${chat('Notes builder')}`), true, `${at}the agent's question has it`);
-                assert.equal(await ev(`${chat('Notes builder')}.previousElementSibling?.textContent.trim()`), 'Dismiss', `${at}beside Dismiss`);
+                // beside Dismiss: the next hover button, or, when the hover's 186 px are full (the row library's fit, task #22474), the ⋯ just after it, whose menu holds Dismiss
+                const next = await ev(`(() => { const n = ${chat('Notes builder')}.nextElementSibling; return n ? (n.matches('.ir-more') ? 'more' : n.textContent.trim()) : ''; })()`), hoverWords = await ev(`[...${row('Notes builder')}.querySelectorAll('.ir-hover > button')].map(b => b.textContent.trim())`);
+                if (next === 'more') {
+                    await ev(`${row('Notes builder')}.querySelector('.ir-more').click(); true`);
+                    await waitFor(`[...${row('Notes builder')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].some(b => b.getClientRects().length)`, `${at}the row's ⋯ menu opens`, 8000);
+                    const items = await ev(`[...${row('Notes builder')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].map(b => b.textContent.trim())`);
+                    assert.equal(items[0], 'Dismiss', `${at}beside Dismiss: In chat is the last hover button and Dismiss the first item of the ⋯ after it ` + JSON.stringify([hoverWords, items]));
+                    await ev(`${row('Notes builder')}.querySelector('.ir-more').click(); true`);
+                    await waitFor(`${row('Notes builder')}.querySelector('.ir-more').getAttribute('aria-expanded') === 'false'`, `${at}the ⋯ menu closes`, 8000);
+                } else assert.equal(next, 'Dismiss', `${at}beside Dismiss (just after it in the hover) ` + JSON.stringify(hoverWords));
                 const place = `(() => { const r = ${row('Notes builder')}, box = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }; return [r, r.querySelector('.nl-title'), r.querySelector('.nl-hover-actions')].map(box).join(' '); })()`;
                 const atRest = await ev(place); await ev(`${row('Notes builder')}.focus({ preventScroll: true }); true`); // the keyboard on the row shows its hover buttons (:focus-within)
                 await waitFor(`getComputedStyle(${chat('Notes builder')}).visibility === 'visible'`, `${at}shown while the row has the keyboard`, 4000); // .btn's transition takes visibility a frame later
