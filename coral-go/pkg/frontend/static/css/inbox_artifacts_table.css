@@ -2,7 +2,7 @@
 .inbox-artifacts-table { container: ia-table / inline-size; min-width: 0; }
 .ia-table.ir-list.ir-table { --ir-team-w: 84px; --ir-agent-w: 108px; --ir-status-w: 104px; --ir-time-w: 72px; --ir-cols: 16px minmax(145px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px; }
 .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px minmax(110px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px 26px; }
-.artifact-table-controls { display: flex; gap: 8px; padding-block: 6px; }
+.artifact-table-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 6px; }
 .artifact-fact-strip { display: flex; gap: 5px; white-space: nowrap; overflow: hidden; align-items: center; }
 .artifact-fact-strip > :last-child { overflow: hidden; text-overflow: ellipsis; }
 @container ia-table (width < 910px) {
