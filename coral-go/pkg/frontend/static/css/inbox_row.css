@@ -57,6 +57,7 @@
 .ir-body p + p { margin-top: 6px; }
 .ir-own { margin-top: 8px; }
 .ir-own:is(:empty, :has(> :empty:only-child)) { margin-top: 0; } /* an empty answer wrapper leaves no band */
+@media (min-width: 768px) and (pointer: fine) { .ir-own:has(> .nl-answer-only) { margin-top: 0; } .ir-own:has(> .nl-answer-only .inbox-review-error:not(:empty)) { margin-top: 8px; } } /* a mouse hides the lone Write an answer button (display none): its wrapper leaves no 8 px band either (needs_answer_only_rows) */
 .ir-choices .btn { margin: 0; }
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
 .ir-choices-hover { visibility: hidden; }
@@ -168,7 +169,7 @@
     .ir-main > :is(.ir-title, .ir-context) { margin-right: 44px; }
     .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; position: relative; z-index: 2; padding-block: 12px; margin-block: -12px; } /* the line's own box holds the tap targets of its title and links, so the text is never taller than its box (no scroll overflow: a clamp test reads it as a cut) */
     .ir-main > .ir-title > .ir-name { white-space: normal; overflow: visible; }
-    .ir-context :is(a, button).ir-link { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; } /* a 44 px tap target for a link in the context line */
+    .ir-context :is(a[href], button.ir-link, a.ir-link) { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; } /* a 44 px tap target for a link in the context line */
     .ir-context { position: relative; z-index: 1; padding-block: 14px; margin-block: -14px; }
     .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
     .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context) { margin-right: 72px; }
@@ -176,13 +177,13 @@
     .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
     .ir-choices-phone { display: flex !important; }
     .ir-choices-hover { visibility: visible; }
-    .ir-row > .ir-side { grid-column: main / end; grid-row: auto; display: flex; align-items: center; gap: 5px; margin-top: 6px; min-width: 0; }
+    .ir-row > .ir-side { grid-column: main / end; grid-row: auto; display: flex; align-items: center; gap: 5px; margin-top: 10px; min-width: 0; }
     .ir-side > * { min-height: 20px; font-size: var(--fs-sm); }
     .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: 0; }
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
     .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; } /* the ★ mark takes no desktop button box (ART-MUST-2) */
-    .ir-side > .ir-team { position: relative; z-index: 1; min-width: 36px; max-width: 72px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+    .ir-side > .ir-team { position: relative; z-index: 3; min-width: 36px; max-width: 65px; margin-right: 7px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
     .ir-team .team-label { display: contents; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
@@ -199,4 +200,8 @@
     .ir-side > .ir-fold { grid-column: auto; grid-row: auto; } /* an absolute child of the grid row would take the desktop fold cell as its box and sit 10 px low (MUST-7) */
     .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
     .ir-row:has(.ir-more) > .ir-main { min-height: 34px; } /* a one-line row: the strip starts below the ⋯'s 44 px box, so the box never covers the time (Gemini NEEDS-MUST-5) */
+}
+/* large text on a phone (narrow in rem): the strip may take a second line, so the status chip and the team slot never overlap (needs_pill_chip_long at 320 px / 32 px text) */
+@media (max-width: 24rem) {
+    .ir-row > .ir-side { flex-wrap: wrap; row-gap: 4px; }
 }
