@@ -7,6 +7,9 @@ assert.equal(shortTitle('Build a todo app. It should add, edit and remove items 
 assert.equal(shortTitle('Ship the beta: every tester finishes an app'), 'Ship the beta');
 assert.equal(shortTitle('Make onboarding calmer - fewer steps'), 'Make onboarding calmer');
 assert.equal(shortTitle('Short one'), 'Short one');
+assert.equal(shortTitle('v2.1.23 new-UI release fixes (rc7 onward)'), 'v2.1.23 new-UI release fixes (rc7 onward)'); // a full stop inside a version is not a sentence end (#22411)
+assert.equal(shortTitle('Ship v2.1.24. Then rest.'), 'Ship v2.1.24');
+assert.equal(shortTitle('Fix the a.b.c parser'), 'Fix the a.b.c parser');
 const long = shortTitle('add a very long list of features to the app so that a person can keep track of everything they need to do in a week');
 assert.ok(long.length <= 61 && long.endsWith('…') && !/ …$/.test(long), long);
 assert.notEqual(shortTitle('Add a settings page for the first feature that the team wants to build next week please'), shortTitle('Add a settings page for the second feature that the team wants to build next week please'), 'two long goals from one sentence stay apart only if the cut allows it, else the number does');

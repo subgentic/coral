@@ -10,7 +10,7 @@ export function shortTitle(title) {
         else if (c === ')') round = Math.max(0, round - 1);
         else if (c === '[') square++;
         else if (c === ']') square = Math.max(0, square - 1);
-        else if (!round && !square && (CLAUSE.test(c) || (c === '-' && t[i-1] === ' ' && t[i+1] === ' '))) { end = i; break; }
+        else if (!round && !square && ((CLAUSE.test(c) && (c !== '.' || !t[i+1] || t[i+1] === ' ')) || (c === '-' && t[i-1] === ' ' && t[i+1] === ' '))) { end = i; break; }
     }
     const first = t.slice(0, end).trim() || t;
     if (first.length <= 60) return first;
