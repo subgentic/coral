@@ -180,7 +180,9 @@ export function rowOf(m, x = {}) {
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
-    const status = stat ? parts.statusChip(stat.text, stat.tone) : null, time = m.time ? (m.time.label != null ? parts.labelNode(m.time.label) : parts.timeNode(m.time.at, m.time.style)) : null;
+    let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
+    if (m.unread && m.status && m.status.text !== 'New') { const pair = document.createDocumentFragment(); pair.append(parts.statusChip('New', 'blue'), status); status = pair; } // every unread row says New on its right, beside its status when it has one (task #22510: the Operator's decision, no rail, tint or bold)
+    const time = m.time ? (m.time.label != null ? parts.labelNode(m.time.label) : parts.timeNode(m.time.at, m.time.style)) : null;
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
