@@ -58,4 +58,16 @@ const stamp = new Date().toISOString();
     const m = { kind: 'question', key: 'q:1', title: 'Keep guest checkout?', open: { run() {} }, actions: [{ label: 'Answer', run() {} }, { label: 'Dismiss', run() {} }], more: [{ label: 'Dismiss', run() {} }, { label: 'Close', run() {} }] };
     for (const phone of [true, false]) { const labels = (await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href)).menuItems(m, { phone }).map(i => i.label); assert.equal(new Set(labels).size, labels.length, `no label twice (phone ${phone}): ${labels}`); assert.ok(labels.includes('Dismiss') && labels.includes('Close')); }
 }
+// an unread row says 'New' in the status slot (Unread to a screen reader) once, and a read row says neither
+{
+    const mk = u => rowOf({ kind: 'item', file: 'doc', key: 'u:1', title: 'plan.md', unread: u, open: { run() {} } }).row;
+    const on = mk(true), off = mk(false);
+    assert.equal(on.querySelector('.ir-status .chip')?.textContent, 'New');
+    assert.match(on.getAttribute('aria-label'), /Unread/);
+    assert.equal(off.querySelector('.ir-status .chip'), null);
+    assert.doesNotMatch(off.getAttribute('aria-label'), /Unread/);
+    const both = rowOf({ kind: 'item', file: 'doc', key: 'u:2', title: 'plan.md', unread: true, status: { text: 'New', tone: 'amber' }, open: { run() {} } }).row;
+    assert.equal(both.querySelectorAll('.ir-status .chip').length, 1);
+    assert.doesNotMatch(both.getAttribute('aria-label'), /New/);
+}
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');
