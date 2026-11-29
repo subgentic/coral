@@ -130,15 +130,15 @@ function full(parent, html, parts, added) {
 function morphInto(parent, html, depth, added) {
     const prev = _state.get(parent);
     const parts = splitAgainst(html, prev && prev.parts);
-    const live = parent.childNodes;
-    const liveMatches = prev && live.length === prev.nodes.length && prev.nodes.every((nd, k) => live[k] === nd);
+    const liveMatches = prev && parent.childNodes.length === prev.nodes.length && prev.nodes.every((nd, k) => parent.childNodes[k] === nd);
     // More nodes at the end, the start or the middle with every old node unchanged (a message posted to a board; a post at the top of a newest-first list, task #22599): keep the old nodes, parse only the new parts.
     // Relies on the markup being balanced at the top level (full() keeps state only when each part parsed to one node): another count falls through to a full update.
-    if (liveMatches && parts.length > prev.parts.length) {
+    const d = prev ? parts.length - prev.parts.length : 0;
+    if (liveMatches && d > 0) {
         // splitAgainst hands back the old part objects around the new ones, so the new ones are where the objects differ.
-        const d = parts.length - prev.parts.length, k = parts.findIndex((p, i) => p !== prev.parts[i]);
-        const fresh = prev.parts.slice(k).every((p, i) => p === parts[k + d + i]) ? parseNodes(parts.slice(k, k + d).map(p => p.src).join('')) : [];
-        if (fresh.length === d) {
+        const k = parts.findIndex((p, i) => p !== prev.parts[i]);
+        let fresh;
+        if (parts.slice(k + d).every((p, i) => p === prev.parts[k + i]) && (fresh = parseNodes(parts.slice(k, k + d).map(p => p.src).join(''))).length === d) {
             morphStats.kept += prev.parts.length;
             morphStats.appended += d;
             for (const nd of fresh) parent.insertBefore(nd, prev.nodes[k] || null);
@@ -147,8 +147,7 @@ function morphInto(parent, html, depth, added) {
             return;
         }
     }
-    const aligned = liveMatches && prev.parts.length === parts.length;
-    if (!aligned) { full(parent, html, parts, added); return; }
+    if (!liveMatches || d) { full(parent, html, parts, added); return; }
     const nodes = prev.nodes.slice();
     for (let k = 0; k < parts.length; k++) {
         const now = parts[k], was = prev.parts[k];
