@@ -29,7 +29,7 @@ const TEAM = `qa-arch-${Date.now() % 100000}`;
         await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Orchestrator'))`, 'the agents are rows', 8000);
         const rows = () => ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40))`);
         assert.ok(!(await rows()).some(t => /Backend Dev/.test(t)), 'an archived agent is not in the default list');
-        assert.equal(await ev(`(document.querySelector('.team-agents-count') || {}).textContent`), '1 agent', 'and not in the count');
+        assert.equal(await ev(`document.querySelector('.goals-chip[data-filter=all]').textContent.trim()`), 'All 1', 'All excludes the archived agent');
         const pickArchived = () => ev(`(() => { const s = document.querySelector('.team-tb-more'); const o = [...s.options].find(o => /^Archived/.test(o.textContent.trim())); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         for (const [word, call, state] of [['Sleep', 'unarchive', 'sleeping'], ['Start', 'wake', 'available']]) {
             await ev(`window.__state = 'archived'; window.__calls = []; true`);

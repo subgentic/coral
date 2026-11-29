@@ -1,5 +1,5 @@
 // An ended agent is not one that needs a person (UI/UX's decision of #8269, built in #8271): the team page's "N need attention" counts only the agents waiting for input (not a queued one: it waits for a slot), the Agents tab names an agent with no
-// live terminal "Ended" (row and chip) and says why its count differs from the sidebar's: "4 agents, 2 ended". The board's /status answer is stubbed with a free, a waiting, a queued and two ended agents. 1280 and 390 px.
+// live terminal "Ended" (row and chip) and counts every non-archived member in All and the tab badge. The board's /status answer is stubbed with a free, a waiting, a queued and two ended agents. 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam, liveWaiting } = require('./helpers/team_page');
@@ -29,9 +29,10 @@ const TEAM = `qa-ended-${Date.now() % 100000}`;
             assert.match(head, /^1 needs attention$/, `${tag}: the two ended agents and the queued one are not counted: ` + head);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
             await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 5`, 'the five agents', 8000);
-            const r = await ev(`(() => ({ line: (document.querySelector('.team-agents-count') || {}).textContent, chips: [...document.querySelectorAll('.goals-chip, .team-tb-more option')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean), gone: [...document.querySelectorAll('.ir-row')].filter(x => /Gone One/.test(x.innerText)).map(x => x.innerText.replace(/\\s+/g, ' '))[0], remind: Object.fromEntries([...document.querySelectorAll('.ir-row')].map(x => [x.innerText.replace(/\\s+/g, ' ').trim().split(' ')[1] || x.innerText.slice(0, 8), !![...x.querySelectorAll('button')].find(b => /Open chat/.test(b.textContent))])), gap: Math.round((document.querySelector('.ir-list') || document.querySelector('table')).getBoundingClientRect().top - document.querySelector('.team-agents-count').getBoundingClientRect().bottom) }))()`);
+            const r = await ev(`(() => ({ all: [...document.querySelectorAll('.goals-chip[data-filter=all], .team-tb-select option[value=all]')].map(c => c.textContent.trim()), tab: window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents').querySelector('.team-tab-count').textContent, chips: [...document.querySelectorAll('.goals-chip, .team-tb-more option')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean), gone: [...document.querySelectorAll('.ir-row')].filter(x => /Gone One/.test(x.innerText)).map(x => x.innerText.replace(/\\s+/g, ' '))[0], remind: Object.fromEntries([...document.querySelectorAll('.ir-row')].map(x => [x.innerText.replace(/\\s+/g, ' ').trim().split(' ')[1] || x.innerText.slice(0, 8), !![...x.querySelectorAll('button')].find(b => /Open chat/.test(b.textContent))])) }))()`);
             assert.ok(r.remind && Object.entries(r.remind).filter(([n]) => /Gone/.test(n)).every(([, has]) => !has) , `${tag}: Open chat is not shown for an ended agent: ` + JSON.stringify(r.remind));
-            assert.equal(r.line, '5 agents', `${tag}: the count line is the agents in the list: ` + r.line); // a member whose session ended is Archived and not counted (#19674); these two never ran, so they are still rows
+            assert.ok(r.all.length > 0 && r.all.every(c => c === 'All 5'), `${tag}: All counts the five non-archived rows: ` + JSON.stringify(r.all));
+            assert.equal(r.tab, '5', `${tag}: the Agents tab counts the same five rows`); // a member whose session ended is Archived and not counted (#19674); these two never ran, so they are still rows
             assert.ok(r.chips.some(c => /^Not running\b.*2/.test(c)) && !r.chips.some(c => /Offline|Ended/.test(c)), `${tag}: the filter chip is Not running 2: ` + JSON.stringify(r.chips));
             const chipClass = await ev(`(() => { const c = n => { const row = [...document.querySelectorAll('.ir-row')].find(x => x.innerText.includes(n)); const chip = row && row.querySelector('.ir-status .chip'); return chip ? chip.className : ''; }; return { queued: c('Queued One'), asker: c('Asker'), ended: c('Gone One') }; })()`);
             assert.ok(/ir-tone-amber/.test(chipClass.asker) && !/ir-tone-amber/.test(chipClass.queued) && chipClass.queued === chipClass.ended, `${tag}: amber is for the agent that needs input; Queued is the quiet chip like Ended: ` + JSON.stringify(chipClass));
@@ -40,7 +41,7 @@ const TEAM = `qa-ended-${Date.now() % 100000}`;
             await ev(`(() => { const row = [...document.querySelectorAll('.ir-row')].find(x => /Gone One/.test(x.innerText)); const b = row && row.querySelector('button'); if (b) b.setAttribute('data-ax-probe', ''); return !!b; })()`);
             const ax = await axName(client, '[data-ax-probe]');
             assert.ok(/Not running/.test(r.gone || '') || (ax && /Not running/.test(ax.name)), `${tag}: a member with no session says Not running (its text, or the name of its button): ` + r.gone + ' / ' + JSON.stringify(ax));
-            console.log(`PASS ${tag}: ended agents are not "need attention", are named Ended, and the tab counts them in words`);
+            console.log(`PASS ${tag}: ended agents are not "need attention", are named Ended, and All/tab count the five rows`);
         }
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
