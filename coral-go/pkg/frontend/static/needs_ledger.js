@@ -145,7 +145,8 @@ export function needsLedger(cfg) {
         const title = file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
         // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206); a prompt says who asks and its command is L3 (mock v4)
         const context = [], extra = el('div', 'nl-body-extra');
-        if (isPermission) context.push({ node: el('code', 'nl-command', words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '')) });
+        const command = words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '').trim();
+        if (isPermission && command) context.push({ node: el('code', 'nl-command', command) });
         if (file) { const note = cfg.fileQuestion(row), said = note && safe(note); if (said && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(said)) { const line = el('span', 'nl-file-question', cfg.quoteFileQuestion(row) ? `“${said}”` : said); cfg.linkQuestion(row, line); context.push({ node: line }); } /* a coral://artifacts reference is a link that opens that file (#15338) */ else if (said) context.push(cfg.quoteFileQuestion(row) ? { quote: said } : said); }
         else if (!isPermission) { const link = agentLink(row); if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
         if (ctx.flat && a.goalId) context.push({ node: goalLink(a) });
