@@ -1,6 +1,7 @@
 // Answering from the Inbox (#10400, Beta tester #10394): a Needs you row for an agent that asks a question carries the card's own choices as buttons; one press sends the answer through the chat card's route
 // (POST .../answer-prompt, with the number and the label), the row says Answered and goes when the agent stops waiting, and the agent is not opened. A question with a multi-select has no buttons. Keyboard (Tab, Enter)
 // and a 44 px target at 390. 1280 and 390 px, isolated dev server; the agents are mocked, the chat reply and the answer are stubbed.
+// Task #22535 (mock v4): a phone row's choices start under its title (slot L5), not at a fixed left edge.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -43,8 +44,9 @@ const { coralReady } = require('./helpers/wait');
             if (!mobile) assert.ok(fit.cellW >= 100, `${w}: the Answer column has room for its buttons (about 110 px): ${JSON.stringify(fit)}`);
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .inbox-answer')].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().right <= innerWidth)`), '390: each is a 44 px target in both directions and on the screen');
             if (mobile) { // the choices of a phone row are a full-width pair, not a small indented one (#10874: a destructive prompt deserves room)
-                const g = await ev(`(() => { const bs = [...document.querySelectorAll('#group-table-view .inbox-answer')].map(b => b.getBoundingClientRect()), footer=document.querySelector('#group-table-view .inbox-answer').closest('.nl-actions, .inbox-v4-footer'),row=footer.getBoundingClientRect(),dismissEl=footer.querySelector('.inbox-dismiss'),dismiss=dismissEl&&dismissEl.getClientRects().length?dismissEl.getBoundingClientRect():null; return { left: Math.round(bs[0].left), right: Math.round(bs[bs.length - 1].right), rowW: Math.round(row.width),dismissLeft:dismiss?.left??innerWidth,vw: innerWidth }; })()`);
-                assert.ok(g.left <= 56 && g.rowW >= g.vw-140 && g.right <= g.dismissLeft+1, '390: choices fill the ledger row\'s action line, under its title, and leave a direct Dismiss at right (#20203): ' + JSON.stringify(g));
+                // task #22535, mock v4: the choices are slot L5, under the title (the row's main column), so they start where the title starts (the row's depth rail and kind icon sit left of both), not at a fixed 56 px
+                const g = await ev(`(() => { const bs = [...document.querySelectorAll('#group-table-view .inbox-answer')].map(b => b.getBoundingClientRect()), footer=document.querySelector('#group-table-view .inbox-answer').closest('.nl-actions, .inbox-v4-footer'),row=footer.getBoundingClientRect(),title=footer.closest('.nl-row')?.querySelector('.ir-title'),dismissEl=footer.querySelector('.inbox-dismiss'),dismiss=dismissEl&&dismissEl.getClientRects().length?dismissEl.getBoundingClientRect():null; return { left: Math.round(bs[0].left), titleLeft: title ? Math.round(title.getBoundingClientRect().left) : null, right: Math.round(bs[bs.length - 1].right), rowW: Math.round(row.width),dismissLeft:dismiss?.left??innerWidth,vw: innerWidth }; })()`);
+                assert.ok(g.titleLeft !== null && Math.abs(g.left - g.titleLeft) <= 1 && g.rowW >= g.vw-140 && g.right <= g.dismissLeft+1, '390: choices fill the ledger row\'s action line, start under its title, and leave a direct Dismiss at right (#20203): ' + JSON.stringify(g));
             }
             if (mobile) { // a toast is not drawn over the page's title row of the phone's list (#10525, #13596)
                 await ev(`import((window.__coralStatic || '/static/') + 'utils.js').then(m => m.showToast('A notice for the Inbox', false, 60000)); true`);
@@ -68,7 +70,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(sent.length, 1, `${w}: sent once`);
             // the agent stops waiting: the row goes
             await ev(`window.__waiting = false; window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 0`, `${w}: the row leaves`, 8000);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key]').length === 0`, `${w}: the row leaves`, 8000); // the ledger's rows (task #22535: the old table's tbody is gone, so its count was 0 from the start)
             // the row is gone and the page says nothing needs the person: it still says what was answered (#10720, Mobile pass 37 moment 5: "the row just vanishes ... I could not tell it went through"), in a toast that is on screen and in the empty list
             const said = await ev(`(() => { const t = [...document.querySelectorAll('#toast-host .toast, #notices .toast')].find(x => /Answered: Red/.test(x.textContent)); const r = t && t.getBoundingClientRect(); const list = document.getElementById('group-table-view'); return { toast: !!t && r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, toastText: t ? t.textContent.replace(/\\s+/g, ' ').trim() : null, list: /Answered: Red/.test(list ? list.textContent : '') }; })()`);
             assert.ok(said.toast, `${w}: the toast says Answered: Red and is on screen ${JSON.stringify(said)}`);

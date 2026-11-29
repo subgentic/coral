@@ -2,7 +2,8 @@
 //   - a phone's rows have no Dismiss of their own (the card is one tap), so the question's dialog must have it: through the Hub the owner's dialog shows Dismiss and sends exactly the close route's call
 //     (POST /api/remote/<computer>/api/board/<team>/asks/<id>/close, {note}); a grantee's refusal (403 owner_only) takes Dismiss away and says why;
 //   - the Yes/No dialog's two buttons say Yes and No in words beside their check and cross (they were icons alone), each still a 44 px target, nothing overflowing;
-//   - a file row's name and its question line do not touch on a phone card (at least 4 px apart).
+//   - a file row's name and its question line do not touch on a phone card (at least 1 px between the name's glyphs and the question's text; task #22535, mock v4:
+//     the line's box is padded for 44 px link targets, so the gap is read from its text, not its box).
 // The Hub (cloud mode) with two computers is the stubbed Hub world (helpers/hub_world.js); the questions, the file and the close answers are stubbed on top. 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { expandGoals } = require('./helpers/needs_ledger');
@@ -44,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
             await expandGoals(ev, waitFor);
 
             // a file row's name and question line (a phone card)
-            const gap = await ev(`(() => { const row = document.querySelector('#group-table-view .nl-file'); if (!row) return null; const nm = row.querySelector('.nl-file-open'), q = row.querySelector('.nl-body > .nl-meta'); if (!nm || !q || !nm.firstChild) return { missing: true }; const title = document.createRange(); title.selectNode(nm.firstChild); const titleBox = title.getBoundingClientRect(); return { gap: Math.round(q.getBoundingClientRect().top - titleBox.bottom), nameTop: Math.round(titleBox.top) }; })()`);
+            const gap = await ev(`(() => { const row = document.querySelector('#group-table-view .nl-file'); if (!row) return null; const nm = row.querySelector('.nl-file-open'), q = row.querySelector('.nl-body > .nl-meta'); if (!nm || !q || !nm.firstChild) return { missing: true }; const title = document.createRange(); title.selectNode(nm.firstChild); const titleBox = title.getBoundingClientRect(); const qTop = q.getBoundingClientRect().top + parseFloat(getComputedStyle(q).paddingTop) /* the text's top: on a phone the line's box reaches 14 px past its text to hold its links' 44 px targets (task #22535) */; return { gap: Math.round(qTop - titleBox.bottom), nameTop: Math.round(titleBox.top) }; })()`);
             check(gap && !gap.missing && (w > 760 || gap.gap >= 1 /* the shared row sets the question under the name with the row's own line height, 2 px between glyph boxes (task #22479) */), `${at}a file row's name and its question line are not touching: ` + JSON.stringify(gap));
             await snap('rows');
 
