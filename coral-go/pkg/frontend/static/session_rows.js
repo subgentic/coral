@@ -424,10 +424,10 @@ export function _renderAgentListWithSubgroups(agents, teamDefaultDir, isCompact,
     return html;
 }
 
-/** Show summary, Show model and Show task (#10816, after ce1946c0c; task #22321): kept per viewer; each adds one line. Summary and task are off unless on; Show model is on unless the person turned it off (#14977, the operator). */
+/** Show summary, Show model and Show task (#10816, after ce1946c0c; task #22321): kept per viewer; each adds one line. Summary is off unless on; Show model (#14977, the operator) and Show task (task #22337: the Task box's rows had their task line with it unticked) are on unless turned off. */
 const ROW_LINE_KEY = part => 'coral-show-' + part;
 export function isRowLineShown(part) {
-    const unset = part === 'model'; // what a viewer who never chose gets
+    const unset = part !== 'summary'; // what a viewer who never chose gets
     try { const v = browserLocal.get(ROW_LINE_KEY(part)); return v === null || v === undefined ? unset : v === 'true'; } catch { return unset; }
 }
 export function setRowLineShown(part, on) {
@@ -444,7 +444,7 @@ function modelWithLevel(s) {
 }
 function rowLinesHtml(s) {
     const line = (cls, text) => text ? `<div class="${cls}">${escapeHtml(text)}</div>` : '';
-    return line('session-line2', isRowLineShown('summary') && sessionGoalText(s)) + line('session-model', isRowLineShown('model') && s.agent_type !== 'terminal' && modelWithLevel(s));
+    return line('session-line2', isRowLineShown('summary') && sessionGoalText(s)) + line('session-model', isRowLineShown('model') && s.agent_type !== 'terminal' && (modelWithLevel(s) || typeName(s.agent_type))); // no model on record yet (a mock agent, a new one): its provider (task #22337)
 }
 
 /** 'Show server' (setting show_session_server): unset = on with 2+ servers, off with one. */

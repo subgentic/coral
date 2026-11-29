@@ -1,5 +1,5 @@
 // Show task (task #22321, the Operator: "Lets add a show task, that shows the task without the grouping"): Group and filter has Show task under Show summary and Show model. Ticked, each agent row
-// with a task shows its task line (#N, the one link, and the title on one line cut with an ellipsis), as the Task box draws it, in any grouping; off by default; the choice survives a reload; a hover
+// with a task shows its task line (#N, the one link, and the title on one line cut with an ellipsis), as the Task box draws it, in any grouping, the Task box's too (task #22337: its rows had the line with the box unticked); on by default; the choice survives a reload; a hover
 // does not move the row. At 1280 px (the sidebar's panel) and 390 px (the phone's). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -24,12 +24,19 @@ const { framesJs } = require('./helpers/wait');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {} true`);
             await rows();
-            console.log(`${tag}: Show task sits under Show summary and Show model, off for a fresh profile, and no row has a task line`);
+            console.log(`${tag}: Show task sits under Show summary and Show model, on for a fresh profile; unticked, no row has a task line, the Task box's neither`);
             const order = await ev(`[...document.querySelector('${header}').querySelectorAll('[data-display-input]')].map(b => b.dataset.displayInput).filter(k => k !== 'server')`);
             assert.deepEqual(order, ['summary', 'model', 'task'], `${tag}: ` + JSON.stringify(order));
             const box = await ev(`(() => { const b = ${B}('task'); return { checked: b.checked, label: b.closest('label').textContent.trim() }; })()`);
-            assert.deepEqual(box, { checked: false, label: 'Show task' }, `${tag}: ` + JSON.stringify(box));
-            assert.equal((await line()).on, false, `${tag}: off, no task line without the Task box`);
+            assert.deepEqual(box, { checked: true, label: 'Show task' }, `${tag}: ` + JSON.stringify(box));
+            await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="t1"] .session-task-line')`, `${tag}: on for a fresh profile, the task line`, 6000);
+            await ev(`${B}('task').click(); true`);
+            for (const task of [false, true]) {
+                await ev(`localStorage.setItem('coral-group-task', '${task}'); true`); await rows(); await ev(framesJs(2));
+                assert.equal((await line()).on, false, `${tag}: unticked, no task line (Task box ${task ? 'on' : 'off'})`);
+                assert.equal(await ev(`!!document.querySelector('${list} .status-queued')`), false, `${tag}: unticked, no queued tag either`);
+            }
+            await ev(`localStorage.setItem('coral-group-task', 'false'); true`);
             for (const team of [true, false]) {
                 const how = team ? 'grouped by Team' : 'with no grouping';
                 await ev(`localStorage.setItem('coral-group-team', '${team}'); true`); await rows();
