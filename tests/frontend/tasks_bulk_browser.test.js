@@ -20,8 +20,8 @@ const { coralReady } = require('./helpers/wait');
         const ids = [];
         for (const [t, p] of [['One', 'low'], ['Two', 'low'], ['Three', 'low'], ['Four', 'low']]) { const r = await api('POST', `/api/board/${B}/tasks`, { title: t, body: 'x', created_by: 'orch', priority: p }); assert.ok(r.status < 300, JSON.stringify(r)); ids.push(r.body.id || r.body.task.id); }
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-tasks .dt-table tbody tr').length === 4`, 'the four tasks', 15000);
-        const row = (i) => `document.querySelectorAll('#team-panel-tasks .dt-table tbody .dt-check input')[${i}]`;
+        await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 4`, 'the four tasks', 15000);
+        const row = (i) => `document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id] [data-ir-ctl=select]')[${i}]`;
         const state = () => ev(`(() => { const r = document.querySelector('#team-panel-tasks .list-bar-search-row'); const bar = document.querySelector('#team-panel-tasks .dt-bar'); return { selecting: r.classList.contains('team-toolbar-selecting'), count: bar && !bar.hidden ? bar.querySelector('.dt-bar-count').textContent : '', search: !!r.querySelector('.list-bar-search') && getComputedStyle(r.querySelector('.list-bar-search')).display !== 'none', actions: bar ? [...bar.querySelectorAll('button')].map(b => b.textContent) : [] }; })()`);
         assert.equal((await state()).selecting, false, 'not selecting at first');
         await ev(`${row(0)}.click(); ${row(1)}.click(); true`);
@@ -41,13 +41,13 @@ const { coralReady } = require('./helpers/wait');
         s = await state(); assert.equal(s.selecting, false, 'the selection is cleared and the toolbar is back after the action');
         for (const id of [ids[0], ids[1]]) assert.equal((await api('GET', `/api/board/${B}/tasks/${id}`)).body.priority || (await api('GET', `/api/board/${B}/tasks/${id}`)).body.task.priority, 'high', 'the server has it');
         // Reassign
-        const reassignedId = await ev(`${row(2)}.closest('tr').dataset.key.slice(1)`);
+        const reassignedId = await ev(`${row(2)}.closest('.ir-row').dataset.taskId`);
         await ev(`${row(2)}.click(); true`);
         await ev(`[...document.querySelectorAll('#team-panel-tasks .dt-bar-action')].find(b => b.textContent === 'Reassign').click(); true`);
         await waitFor(`!!document.querySelector('#team-panel-tasks .dt-bar-choice') && document.querySelector('#team-panel-tasks .dt-bar-choice').options.length > 1`, 'the members');
         await ev(`(() => { document.querySelector('#team-panel-tasks .dt-bar-choice').value = 'dev'; return true; })()`);
         await ev(`document.querySelector('#team-panel-tasks .dt-bar-apply').click(); true`);
-        await waitFor(`[...document.querySelectorAll('#team-panel-tasks .dt-table tbody tr')].some(r => r.querySelector('td[data-key="who"] [role=img]')?.getAttribute('aria-label') === 'dev')`, 'a task is dev\'s', 10000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].some(r => r.querySelector('[data-col="agent"] .ir-agent')?.title === 'dev')`, 'a task is dev\'s', 10000);
         const reassigned = (await api('GET', `/api/board/${B}/tasks/${reassignedId}`)).body;
         assert.equal((reassigned.task || reassigned).assigned_to, 'dev', 'the server records the chosen assignee');
         // Cancel tasks confirms in the bar: Keep puts it away, the action runs
@@ -55,9 +55,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`[...document.querySelectorAll('#team-panel-tasks .dt-bar-action')].find(b => b.textContent === 'Cancel tasks').click(); true`);
         assert.equal(await ev(`document.querySelector('#team-panel-tasks .dt-bar-confirm').textContent`), 'Cancel 1 task?', 'the confirmation in the bar');
         await ev(`document.querySelector('#team-panel-tasks .dt-bar-keep').click(); true`);
-        assert.equal(await ev(`document.querySelectorAll('#team-panel-tasks .dt-table tbody tr').length`), 4, 'Keep leaves every task');
+        assert.equal(await ev(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length`), 4, 'Keep leaves every task');
         await ev(`[...document.querySelectorAll('#team-panel-tasks .dt-bar-action')].find(b => b.textContent === 'Cancel tasks').click(); [...document.querySelectorAll('#team-panel-tasks .dt-bar button')].find(b => b.classList.contains('dt-danger') && b.textContent === 'Cancel tasks').click(); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-tasks .dt-table tbody tr').length === 3`, 'the cancelled task leaves the open list', 10000);
+        await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 3`, 'the cancelled task leaves the open list', 10000);
         console.log('PASS Tasks: select, set priority, reassign and cancel in bulk, through the selection bar');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

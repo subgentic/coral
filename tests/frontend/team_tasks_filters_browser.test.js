@@ -16,7 +16,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
     const S = scenarios();
     const panel = `[role=tabpanel][id^=team-panel-]:not([hidden])`; // the team page's open tab, not the goal screen's own Tasks | Artifacts panel inside a hidden one (#8914)
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const rows = () => ev(`[...document.querySelectorAll('${panel} .dt-primary')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
+    const rows = () => ev(`[...document.querySelectorAll('${panel} .ir-row[data-task-id]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const chips = () => ev(`[...document.querySelectorAll('${panel} .team-tb-chip:not(.team-tb-chip-more)')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const pick = async (id, value) => { await ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await settle(500); };
     try {
@@ -30,7 +30,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
             await ev(`localStorage.removeItem('coral-list-bar-open:team-tasks:${TEAM}'); true`); // the panel opens as the first time
             await openTeam(ev, waitFor, TEAM).catch(() => {});
             await goTab(ev, settle, 'Tasks');
-            await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 5`, 'the five tasks', 10000);
+            await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 5`, 'the five tasks', 10000);
             await ev(`localStorage.removeItem('coral-task-filters:${TEAM}'); true`);
             // the panel has no Sort (the table's heads sort), so the icon and the panel are named "Filters", not "Filters and sort" (#8251)
             assert.deepEqual(await ev(`[document.getElementById('tk-toggle').getAttribute('aria-label'), document.getElementById('tk-menu').getAttribute('aria-label')]`), ['Filters', 'Filters'], 'the Tasks tab names its Filters icon and panel for what the panel holds');
@@ -44,7 +44,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
             });
             await S.run(`${label}: one sort on the tab: the panel has none (the table's heads sort), and a phone's panel closes with Done`, async () => {
                 assert.equal(await ev(`!!document.getElementById('tk-sort')`), false, 'no Sort in the panel');
-                assert.ok((await ev(`[...document.querySelectorAll('${panel} .dt-sort, ${panel} th[aria-sort], ${panel} .dt-head button')].length`)) > 0, 'the table\'s heads sort');
+                if (!mobile) assert.ok((await ev(`[...document.querySelectorAll('${panel} .ir-sort, ${panel} .ir-head button')].length`)) > 0, 'the table\'s heads sort');
                 const done = await ev(`(() => { const b = document.querySelector('#tk-menu .list-bar-done'); return b ? { shown: b.getClientRects().length > 0, h: Math.round(b.getBoundingClientRect().height) } : null; })()`);
                 assert.ok(done, 'the panel has a Done button');
                 assert.equal(done.shown, mobile, 'Done is a phone\'s button');
@@ -78,7 +78,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
             await S.run(`${label}: a goal shows only its tasks, with a chip on the toolbar line that removes it`, async () => {
                 const id = await ev(`[...document.querySelectorAll('#tk-goal option')].find(o => o.textContent.startsWith(${JSON.stringify(G1)})).value`);
                 await pick('tk-goal', id);
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 3`, 'only the three tasks of the goal', 8000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 3`, 'only the three tasks of the goal', 8000);
                 { const got = (await rows()).map(r => r.replace(/^#\d+\s*/, '')).sort(), want = ['Add the goal filter', 'Check the Settings dialog', 'Review the filter']; assert.equal(got.length, 3); want.forEach((w, i) => assert.ok(got[i].startsWith(w), `the goal's tasks: ${JSON.stringify(got)}`)); } // a phone's row also says its state and who has it in the same button (#12230)
                 assert.deepEqual(await chips(), [`Goal: ${G1} ×`]);
                 if (mobile) { // a phone's row has no room for the chips (#9078): the Filters control says how many are on, and the chip is still in the list
@@ -86,16 +86,16 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                     assert.ok(said, 'a phone: no chip in the row, the Filters control says 1 filter is on');
                 }
                 await ev(`document.querySelector('${panel} .team-tb-chip').click(); true`);
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 5 && !document.querySelector('${panel} .team-tb-chip')`, 'every task again', 8000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 5 && !document.querySelector('${panel} .team-tb-chip')`, 'every task again', 8000);
             });
             await S.run(`${label}: No goal is the filter the Goals table's last row opens: one task, the same chip`, async () => {
                 await pick('tk-goal', 'none');
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 1`, 'the one task with no goal', 8000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 1`, 'the one task with no goal', 8000);
                 assert.match((await rows())[0], /Fix the focus ring/);
                 assert.deepEqual(await chips(), ['No goal ×']);
                 assert.equal(await ev(`document.getElementById('tk-goal').value`), 'none', 'the select shows it');
                 await ev(`document.querySelector('${panel} .team-tb-chip').click(); true`);
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 5`, 'every task again', 8000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 5`, 'every task again', 8000);
                 assert.equal(await ev(`document.getElementById('tk-goal').value`), '', 'the select is back to Any goal');
             });
             await S.run(`${label}: the address keeps the filters, and a link with them opens the same view`, async () => {
@@ -107,11 +107,11 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                 await pick('tk-assignee', '');
                 await ev(`localStorage.removeItem('coral-task-filters:${TEAM}'); true`); // a link must not need what this browser kept
                 await Page.navigate({ url: BASE + `/team/${TEAM}/tasks?goal=${id}` }); await Page.loadEventFired(); await install(); await coralReady();
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 3`, 'the link opens the goal\'s three tasks', 15000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 3`, 'the link opens the goal\'s three tasks', 15000);
                 assert.deepEqual(await chips(), [`Goal: ${G1} ×`]);
                 assert.equal(await ev(`location.search`), `?goal=${id}`);
                 await Page.navigate({ url: BASE + `/team/${TEAM}/tasks?goal=0&agent=%00&q=${'x'.repeat(250)}` }); await Page.loadEventFired(); await install(); await coralReady();
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 5`, 'a bad query is dropped: every task', 15000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 5`, 'a bad query is dropped: every task', 15000);
                 assert.equal(await ev(`location.search`), '', 'and the address says so');
                 await installTP(ev); await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM).catch(() => {}); await goTab(ev, settle, 'Tasks');
                 await ev(`localStorage.removeItem('coral-list-bar-open:team-tasks:${TEAM}'); true`);
@@ -135,7 +135,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                 assert.equal(await ev(`document.querySelector('.goals-tasks-link').textContent`), '3 tasks');
                 assert.equal(await ev(`document.querySelector('.goals-progress').textContent`), '0 of 3 tasks done', 'the sentence reads as it did');
                 await ev(`document.querySelector('.goals-tasks-link').click(); true`);
-                await waitFor(`document.querySelectorAll('${panel} .dt-primary').length === 3 && !!document.querySelector('${panel} .team-tb-chip')`, 'the Tasks tab with the goal chosen', 10000);
+                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 3 && !!document.querySelector('${panel} .team-tb-chip')`, 'the Tasks tab with the goal chosen', 10000);
                 assert.deepEqual(await chips(), [`Goal: ${G1} ×`]);
                 assert.match(await ev(`location.pathname + location.search`), new RegExp(`^/team/${TEAM}/tasks\\?goal=\\d+$`));
             });

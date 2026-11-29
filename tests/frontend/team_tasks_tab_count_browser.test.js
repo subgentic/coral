@@ -29,7 +29,7 @@ const TEAM = `qa-taskcount-${Date.now() % 100000}`;
             await waitFor(`${tabNow} != null`, at + 'the Tasks tab count before the list is read', 10000);
             const before = await ev(tabNow);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Tasks'); t.click(); return true; })()`);
-            await waitFor(`!!window.__tp.table() && window.__tp.rows().length > 0`, at + 'the tasks table', 10000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length > 0`, at + 'the tasks table', 10000);
             // the page's own counts read (the poll, which reads the server's strict open count) comes after the list: it is run now, and the tab must keep the list's number
             await ev(`document.dispatchEvent(new CustomEvent('coral:team-sleep-changed', { detail: { team: ${JSON.stringify(TEAM)} } })); true`);
             await settle(2500);

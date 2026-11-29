@@ -41,6 +41,8 @@ function pillElements(p) {
         m.addEventListener('change', () => { if (m.value) p.onPick(m.value); });
         group.append(m);
     }
+    // selectOnly: states the strip leaves out to fit the mock's pills; the compact select (a narrow line, a phone) still lists them
+    if (!multi) for (const it of p.selectOnly || []) { const o = el('option', null, `${it.label} ${it.count}`); o.value = it.key; o.selected = p.current === it.key; select.append(o); }
     if (!multi) select.addEventListener('change', () => p.onPick(select.value));
     return [group, select];
 }

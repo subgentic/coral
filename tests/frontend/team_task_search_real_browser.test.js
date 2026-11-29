@@ -22,8 +22,8 @@ const BASE = require('./test_base').BASE;
             await post('/tasks/claim', { subscriber_id: 'Boss', task_id: made.json.id }); await post('/tasks/' + made.json.id + '/complete', { subscriber_id: 'Boss', message: 'done ' + i });
         }
         await Page.navigate({ url: BASE + '/team/' + B + '/tasks' }); await Page.loadEventFired(); await install(); await coralReady();
-        const rows = () => ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr')].map(tr => tr.textContent.replace(/\\s+/g, ' ').trim())`);
-        await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr').length >= 3 || /All/.test(document.querySelector('#team-panel-tasks').textContent)`, 'the tasks', 15000);
+        const rows = () => ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(tr => tr.textContent.replace(/\\s+/g, ' ').trim())`);
+        await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 3 || /All/.test(document.querySelector('#team-panel-tasks').textContent)`, 'the tasks', 15000);
         const type = v => ev(`(() => { const i = document.querySelector('#team-panel-tasks input[aria-label="Search tasks"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
         for (const [word, want] of [['Write', 0], ['rename', 0, 1], ['Python', 2], ['tests', 0], ['Imp', 1], ['Implement', 1]]) {
             await type(word);

@@ -159,8 +159,8 @@
   },
   {
    "file": "team_tasks_page.js",
-   "calls": 2,
-   "surface": "Team page: tasks, follow-ups (tasksTable)",
+   "calls": 1,
+   "surface": "Team task page: follow-ups (tasksTable); the Tasks tab is shared rows now (team_tasks_rows.js)",
    "covered_by": "tasks (live Inbox)"
   },
   {

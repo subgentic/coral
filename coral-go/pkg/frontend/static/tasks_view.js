@@ -50,6 +50,9 @@ function filesButton(t, row) {
 }
 
 
+/** The sort value of each column the shared Tasks rows sort by (task, goal, agent, status, updated), for a row list that draws its own cells (team_tasks_rows.js). */
+export function taskSortValues(ctx) { const c = Object.fromEntries(taskColumns(ctx, ['state', 'task', 'who', 'goal', 'updated']).map(x => [x.key, x])); return { task: c.task.sortValue, goal: c.goal.sortValue, agent: c.who.sortValue, status: c.state.sortValue, updated: c.updated.sortValue }; }
+
 export function taskColumns(ctx, keys = ['state', 'task', 'who', 'goal', 'priority', 'updated']) {
     const all = {
         state: { key: 'state', label: 'State', min: 9, cell: (t) => DT.el('span', `dt-state ${statusClass(taskWord(t))}`, taskWord(t)), sort: true, sortValue: (t) => STATE_RANK[taskWord(t)] ?? 9, line: 1 }, // the state is its word in the state's colour (the Operator, #11189): no pill, no dot, no fill

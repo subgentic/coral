@@ -97,7 +97,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`document.querySelector('#team-panel-item .team-task-page')?.textContent.includes(${JSON.stringify(TASK)})`, 'the task by address', 15000);
             assert.equal(await backText(), '\u2190 Tasks', at + 'a deep link says Tasks');
             await ev(`document.querySelector('#team-panel-item .goals-back').click(); true`);
-            await waitFor(`location.pathname === '/team/${B}/tasks' && !!document.querySelector('#team-panel-tasks .dt-primary')`, 'Back goes to the Tasks list', 15000);
+            await waitFor(`location.pathname === '/team/${B}/tasks' && !!document.querySelector('#team-panel-tasks .ir-row[data-task-id]')`, 'Back goes to the Tasks list', 15000);
             console.log('   \u2713');
         }
         console.log('PASS team goal task back: a task opened from the goal goes Back to the goal, a deep link to the Tasks list, at 1280 and 390');

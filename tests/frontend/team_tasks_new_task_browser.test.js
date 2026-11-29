@@ -23,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelector('#team-panel-tasks .btn-create-task').click(); true`);
             await waitFor(`!!document.getElementById('create-task-title')`, `${w}: the dialog`, 8000);
             await ev(`document.getElementById('create-task-title').value = ${JSON.stringify(title)}; document.getElementById('create-task-submit').click(); true`);
-            await waitFor(`[...document.querySelectorAll('#team-panel-tasks .dt-table tbody tr')].some(r => r.textContent.includes(${JSON.stringify(title)}))`, `${w}: the new task is in the list without a reload`, 4000);
+            await waitFor(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].some(r => r.textContent.includes(${JSON.stringify(title)}))`, `${w}: the new task is in the list without a reload`, 4000);
             assert.ok(!/No tasks yet/.test(await ev(`document.querySelector('#team-panel-tasks').textContent`)) , `${w}: "No tasks yet" is gone`);
             console.log(`   ${w}: ok`);
         }

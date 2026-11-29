@@ -31,10 +31,10 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelector('#team-panel-tasks [data-filter="done"]')?.textContent.includes('5')`,'five Done tasks counted');
             const counts=await ev(`Object.fromEntries([...document.querySelectorAll('#team-panel-tasks [data-filter]')].map(b=>[b.dataset.filter,b.textContent.trim()]))`);
             assert.match(counts.open,/Open\s*0$/);assert.match(counts.all,/All\s*5$/);assert.match(counts.done,/Done\s*5$/);
-            assert.equal(await ev(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length`),0,'Open has no Done rows');
+            assert.equal(await ev(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length`),0,'Open has no Done rows');
             for(const filter of ['all','done']){
                 await ev(`document.querySelector('#team-panel-tasks [data-filter="${filter}"]').click();true`);
-                await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length===5`,filter+' retains all five results');
+                await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length===5`,filter+' retains all five results');
             }
             await ev(`document.querySelector('#team-panel-tasks [data-filter="open"]').click();document.dispatchEvent(new CustomEvent('coral:team-sleep-changed',{detail:{team:'${board}'}}));true`);
             assert.match(await ev(`${tab}.textContent`),/^Tasks(?:\s*0)?\s*$/,'tab stays strict after list read');

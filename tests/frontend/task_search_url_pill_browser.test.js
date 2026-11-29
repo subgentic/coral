@@ -15,7 +15,7 @@ const KEYWORD = 'zephyr';
     const S = scenarios();
     const panel = `[role=tabpanel][id^=team-panel-]:not([hidden])`;
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const rows = () => ev(`[...document.querySelectorAll('${panel} .dt-primary')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
+    const rows = () => ev(`[...document.querySelectorAll('${panel} .ir-row[data-task-id]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const chips = () => ev(`window.__tp.chips(/Show tasks/i)`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -37,11 +37,11 @@ const KEYWORD = 'zephyr';
         // 1. open the team page's Tasks tab with the search in the address — simulate the route
         await openTeam(ev, waitFor, TEAM).catch(() => {});
         await goTab(ev, settle, 'Tasks');
-        await waitFor(`document.querySelectorAll('${panel} .dt-primary').length >= 5`, 'the seeded tasks', 10000);
+        await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length >= 5`, 'the seeded tasks', 10000);
 
         // now re-open with a query, as the router does when the URL has ?q=
         await ev(`window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'tasks', query: 'q=${KEYWORD}' }).then(() => true)`);
-        await waitFor(`document.querySelectorAll('${panel} .dt-primary').length > 0`, 'the search results', 10000);
+        await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length > 0`, 'the search results', 10000);
 
         await S.run('the pill is All after a URL search', async () => {
             const pills = await chips();
@@ -74,7 +74,7 @@ const KEYWORD = 'zephyr';
             await window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'tasks' }); // no query in the address — filters come from localStorage
             return true;
         })()`);
-        await waitFor(`document.querySelectorAll('${panel} .dt-primary').length > 0`, 'the saved-filter results', 10000);
+        await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length > 0`, 'the saved-filter results', 10000);
 
         await S.run('the pill is All when q comes from saved filters', async () => {
             const pills = await chips();
@@ -93,7 +93,7 @@ const KEYWORD = 'zephyr';
             await window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'tasks', query: 'q=${KEYWORD}' });
             return true;
         })()`);
-        await waitFor(`document.querySelectorAll('${panel} .dt-primary').length > 0`, 'the address-path results', 10000);
+        await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length > 0`, 'the address-path results', 10000);
 
         await S.run('the pill is All after a URL search (address path)', async () => {
             const pills = await chips();
