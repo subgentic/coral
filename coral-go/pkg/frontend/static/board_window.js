@@ -258,15 +258,19 @@ function prependEarlier(container, count) {
 
 // The jump's landing: the message in the middle of the board with the focus on it (Save for Later's jump and the search's, #4510, #4771); the one before it loses its mark.
 /** instant: the jump came after pages were loaded above it (the rows moved under it, a smooth scroll would be cut short by the page's own scroll adjustments, and a row near the top loads one more page): it lands at once. */
-function revealMessage(target, instant = false) {
-    while (target.matches('.mb-table > .mb-thread-reply') && target.previousElementSibling?.matches('.mb-message')) target = target.previousElementSibling; // the Table view reads a reply inside its message (mock v4): a jump to it opens that message
+async function revealMessage(target, instant = false) {
+    const id = target.dataset.messageId;
+    while (target.matches('.mb-table > .mb-thread-reply')) { const parent = target.parentElement.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(target.dataset.replyTo)}"]`); if (!parent) break; target = parent; } // the Table view reads a reply inside its message (mock v4): a jump to it opens that message
     document.getElementById('mb-messages')?._mbUnpin?.();
     for (const old of document.querySelectorAll('#mb-messages .chat-search-target')) if (old !== target) old.classList.remove('chat-search-target');
     const run = target.closest('details');
     if (run) run.open = true; // a task-queue line inside a collapsed row
-    if (target.classList.contains('mb-message')) toggleRow(target, true); // a jump (a search hit, a saved message, a link) lands on the whole message
+    if (target.classList.contains('mb-message')) await toggleRow(target, true);
+    target = target.querySelector(`.mb-row-reply[data-message-id="${CSS.escape(id || '')}"]`) || target;
+    if (target.querySelector(':scope > .mb-row-reply-words.is-clamped')) target.querySelector(':scope > .mb-row-reply-more')?.click();
+    highlightBoard(document.getElementById('mb-messages')); // a jump (a search hit, a saved message, a link) lands on the whole message
     target.classList.add('chat-search-target');
-    const inTable = target.classList.contains('mb-message') && target.parentElement && target.parentElement.classList.contains('mb-table');
+    const inTable = !!target.closest('.mb-table');
     if (inTable) revealRow(target, instant ? 'auto' : scrollBehavior());
     else target.scrollIntoView({ block: 'center', behavior: instant ? 'auto' : scrollBehavior() });
     target.setAttribute('tabindex', '-1'); // the focus goes to the message

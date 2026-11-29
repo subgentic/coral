@@ -300,7 +300,7 @@ function keepBelowDay(row) {
 /** Scroll a row into view for a jump (a search hit, a saved message, a link). A row shorter than the box is centred; an open message taller than the box starts 8 px below the sticky day line, so the sender and
  * the first lines are what is seen (centred, the middle of a long message was, with its head under the line). behavior is the page's own (smooth, or instant for reduced motion). */
 export function revealRow(row, behavior = 'auto') {
-    const box = row.parentElement;
+    const box = row.closest('.mb-messages-scroll, .board-chat-messages');
     if (!box) return;
     const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
     const line = box.querySelector(':scope > .mb-day');
