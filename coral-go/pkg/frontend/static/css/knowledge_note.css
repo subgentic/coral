@@ -15,7 +15,7 @@
 .knowledge-rows [data-row-key="index"] .ir-kind { color: var(--state-review); } /* mock v4: the index glyph is the Index chip's purple */
 @media (max-width: 767px) { .team-knowledge-body .kn-source, .team-knowledge-body .list-bar-search-wrap { display: none; } .team-knowledge-body .team-add-note { margin-left: 0; margin-right: auto; } } /* a phone's bar is Add note and Distill (mock v4) */
 .kn-row-tags { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
-.kn-row-tag { flex: none; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-secondary); white-space: nowrap; height: 21px; box-sizing: border-box; line-height: 17px; padding: 1px 6px; border-radius: 5px; } /* a .chip .chip-tag outlined, as mock v4's tag pills */
+.kn-row-tag { flex: none; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-secondary); white-space: nowrap; } /* a .chip .chip-tag outlined, as mock v4's tag pills */
 .knowledge-rows.ir-table > .ir-head { background: var(--bg-secondary); border-bottom: 1px solid var(--border); } /* mock v4: the header is a band */
 .knowledge-rows.ir-table > .ir-row + .ir-row { border-top: 1px solid var(--border); } /* mock v4: a line between entries */
 .knowledge-rows .ir-head [aria-sort="ascending"] .ir-sort, .knowledge-rows .ir-head [aria-sort="descending"] .ir-sort { color: var(--accent); } /* the column the list is sorted by */
