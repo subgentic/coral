@@ -238,12 +238,14 @@ function listClick(e) {
     const run = (f, href) => { if (href && mod) return; if (href) e.preventDefault(); f?.(ctl); };
     const tick = () => { if (!list.classList.contains('ir-selecting') || !m.select) return false; const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return true; };
     if (!ctl) {
-        if (t.closest('a, button, input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
-        if (tick()) return;
+        if (t.closest('input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
+        if (t.closest('.ir-main') && tick()) { if (t.closest('a, button')) e.preventDefault(); return; } /* a name or link in the lines ticks too, in Select mode */
+        if (t.closest('a, button')) return;
         m.open?.run(row); return;
     }
+    if (ctl.closest('.ir-main') && tick()) { e.preventDefault(); return; } /* in Select mode a tap on the title or a link in its lines ticks the row, as on its body: it never opens anything */
     const [kind, n] = c.split(':'), i = Number(n);
-    if (kind === 'open') { if (tick()) e.preventDefault(); else run(m.open?.run, m.open?.href); } /* in Select mode a tap on the title ticks the row, as on its body: it never opens it */
+    if (kind === 'open') run(m.open?.run, m.open?.href);
     else if (kind === 'star') m.star?.run(ctl);
     else if (kind === 'team' && m.team?.run) run(m.team.run, m.team.href);
     else if (kind === 'agent' && m.agent?.run) m.agent.run(ctl);
