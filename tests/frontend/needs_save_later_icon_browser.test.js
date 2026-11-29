@@ -1,6 +1,6 @@
 // #22132 (Operator 11-28: "It can show on hover as an icon"): a Needs you file row's Save for later. At 1280 it is one square icon button, no outline (#22320) (the font's bookmark_border, 30 by 30, grey, tooltip
 // "Save for later", named for its file) in the row's hover actions, shown on hover and on keyboard focus in place of the agent's icon and the time; a click sends the existing save decision (POST .../review
-// {decision:'save'}, #11641), the row leaves for Saved, and the keyboard lands on the next row. On a phone (390, touch) the row draws no icon: "Save for later" is words in the row's ⋯ menu and sends the same
+// {decision:'save'}, #11641), the row leaves for Saved, and the keyboard lands on the next row’s Open control. On a phone (390, touch) the row draws no icon: "Save for later" is words in the row's ⋯ menu and sends the same
 // write. No row changes height on hover or focus; on a phone the right side is two lines (New, the agent and the ⋯, then the time). Three invented files on a stubbed team (one a version 2 with a question
 // line); Group by None so the rows are on screen. Shots: light and dark at both widths, keyboard focus, and the filled bookmark while the save is held open.
 const assert = require('node:assert/strict');
@@ -98,7 +98,7 @@ const team = 'savelater-' + Date.now().toString(36);
             assert.deepEqual(await ev(`window.__saves`), [{ id: (1).toString(16).padStart(64, '0'), decision: 'save' }], `${at}the existing save decision for that file`);
             await waitFor(`${rows}.length === 2 && /Pricing notes/.test(${rows}[0].textContent)`, `${at}the saved file leaves Needs you`, 10000);
             await waitFor(`/Saved for later: Launch plan\\.md/.test(document.body.textContent)`, `${at}the notice says it was saved (with Undo)`, 5000);
-            if (!mobile) await waitFor(`document.activeElement === ${rows}[0]`, `${at}the keyboard lands on the next row, not the page`, 5000).catch(async e => { throw new Error(e.message + ' ' + await ev(`(() => { const a = document.activeElement; return a ? a.tagName + '.' + a.className + ' ' + (a.dataset?.needsKey || '') + ' conn=' + a.isConnected : 'none'; })()`)); });
+            if (!mobile) await waitFor(`document.activeElement === ${rows}[0].querySelector('.nl-file-open')`, `${at}the keyboard lands on the next file’s Open control, not the page`, 5000).catch(async e => { throw new Error(e.message + ' ' + await ev(`(() => { const a = document.activeElement; return a ? a.tagName + '.' + a.className + ' ' + (a.dataset?.needsKey || '') + ' conn=' + a.isConnected : 'none'; })()`)); });
         }
         console.log('PASS a Needs you file row has Save for later: an outline bookmark on hover and focus at 1280, words in the ⋯ menu on a phone, both sending the save decision');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
