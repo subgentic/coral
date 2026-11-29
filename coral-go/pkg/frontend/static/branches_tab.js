@@ -46,6 +46,7 @@ export async function loadBranches() {
     else if (notGit) emptyState(el, NOT_GIT_AGENT);
     else if (!data.found) emptyState(el, waitingText(overdue, waiting.since));
     else { const repo = await drawRepo(data, s.session_id, { name: s.name, session_id: s.session_id, agent_type: s.agent_type || '' }, s.board_project || '', serverForSession(s.name, s.session_id)); if (mine === generation) el.replaceChildren(repo); }
+    if (mine !== generation) return; // superseded while drawing: the newer pass owns the timer
     // past the limit the folder is likely not a repository: ask once a minute, so an open tab on it does not start a pass every 15 s (Security's INFO on #531)
     timer = setTimeout(loadBranches, notYet && !overdue ? FIRST_READ_STEPS[Math.min(waiting.tries++, FIRST_READ_STEPS.length - 1)] : REFRESH_MS);
 }
@@ -79,6 +80,7 @@ export async function showTeamBranches(host, team) {
         ? "Coral has not read a repository for this team's agents. Their folders may not be in git repositories, or a slow read is paused for a few minutes."
         : `Reading the repositories this team's agents work in${Math.round((Date.now() - teamWaiting.since) / 1000) >= 5 ? `, ${Math.round((Date.now() - teamWaiting.since) / 1000)} s so far` : ''}: the first read takes a few seconds, and a large repository can take a minute.`);
     else { const repos = await Promise.all(data.repos.map(r => drawRepo(r, '', r.ask, splitKey(team).name, splitKey(team).server))); if (mine === teamSeq) host.replaceChildren(...repos); }
+    if (mine !== teamSeq) return; // superseded while drawing: the newer pass owns the timer
     // past the limit, ask once a minute like the agent's tab, so a page left open on folders that are not repositories does not start a pass every 15 s (Security's INFO on #531)
     teamTimer = setTimeout(() => { if (host.isConnected && host.offsetParent !== null) showTeamBranches(host, team); }, none && !overdue ? FIRST_READ_MS : REFRESH_MS);
 }
@@ -192,7 +194,7 @@ async function drawRepo(data, currentSid, ask, team, server) {
         const marks = [w.current && 'this agent', w.main && 'original folder', w.nothing_to_merge && 'no commits left to merge', w.upstream_gone && 'upstream branch deleted', w.quiet && 'no commit in 14 days'].filter(Boolean);
         const others = (w.agents || []).filter(a => !currentSid || a.session_id !== currentSid).map(a => a.display_name || a.name);
         const stack = document.createElement('span'); stack.className = 'branches-stack';
-        for (const a of members.slice(0, 3)) stack.append(parts.agentNode({ name: a.display_name || a.name, run: () => {} })); // the stack is a picture of who works here: the names are in the line below
+        for (const a of members.slice(0, 3)) { const d = parts.agentNode({ name: a.display_name || a.name, run: () => {} }).firstChild, c = text('span', 'ir-agent', ''); d.setAttribute('aria-hidden', 'true'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', a.display_name || a.name); c.title = a.display_name || a.name; c.append(d); stack.append(c); } // the stack is a picture of who works here (not a control): the names are in the line below
         if (members.length > 3) stack.append(text('span', 'branches-mark', `+${members.length - 3}`));
         const check = w.pr && ({ passing: ['Checks passing', 'green'], failing: ['Checks failing', 'red'], pending: ['Checks running', 'amber'] })[w.pr.checks];
         const view = members.length && { label: 'View changes', title: `View changes on ${name}: ${numbers(w, data.base)}`, run: async btn => { btn.disabled = true; try { (await importOnce('./branch_changes.js')).openBranchChanges(w, members, team, server); } catch { btn.textContent = 'Could not open changes. Try again.'; } finally { btn.disabled = false; } } };
