@@ -423,14 +423,14 @@ export function _renderAgentListWithSubgroups(agents, teamDefaultDir, isCompact,
     return html;
 }
 
-/** Show summary and Show model (#10816, after ce1946c0c): kept per viewer; each adds one line. Summary is off unless on; Show model is on unless the person turned it off (#14977, the operator). */
-const ROW_LINE_KEY = { summary: 'coral-show-summary', model: 'coral-show-model' };
+/** Show summary, Show model and Show task (#10816, after ce1946c0c; task #22321): kept per viewer; each adds one line. Summary and task are off unless on; Show model is on unless the person turned it off (#14977, the operator). */
+const ROW_LINE_KEY = part => 'coral-show-' + part;
 export function isRowLineShown(part) {
     const unset = part === 'model'; // what a viewer who never chose gets
-    try { const v = browserLocal.get(ROW_LINE_KEY[part]); return v === null || v === undefined ? unset : v === 'true'; } catch { return unset; }
+    try { const v = browserLocal.get(ROW_LINE_KEY(part)); return v === null || v === undefined ? unset : v === 'true'; } catch { return unset; }
 }
 export function setRowLineShown(part, on) {
-    try { browserLocal.set(ROW_LINE_KEY[part], on ? 'true' : 'false'); } catch { /* per-viewer only */ }
+    try { browserLocal.set(ROW_LINE_KEY(part), on ? 'true' : 'false'); } catch { /* per-viewer only */ }
 }
 const _shortAgo = sec => (sec === null || sec === undefined ? '' : sec < 60 ? 'now' : sec < 3600 ? `${Math.floor(sec / 60)}m` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`);
 
@@ -466,12 +466,11 @@ function rowLinesHtml(s) {
  *  page (and of a long chat) each time (#4985). */
  export function syncDisplayMenu() {
     const n = serversShown().length;
-    const checked = { summary: isRowLineShown('summary'), model: isRowLineShown('model'), server: isServerShownOnRows() };
-    const offered = { summary: true, model: true, server: n >= 1 };
+    const on = k => (k === 'server' ? n >= 1 && isServerShownOnRows() : isRowLineShown(k));
     for (const header of [...document.getElementsByClassName('sidebar-header'), ...document.getElementsByClassName('mobile-list-header')]) {
-        for (const input of header.querySelectorAll('[data-display-input]')) setChecked(input, checked[input.dataset.displayInput] === true);
-        for (const row of header.querySelectorAll('[data-display-row]')) setHidden(row, !offered[row.dataset.displayRow]);
-        for (const btn of header.querySelectorAll('[data-display-button]')) btn.classList.toggle('active', n >= 1 && checked.server);
+        for (const input of header.querySelectorAll('[data-display-input]')) setChecked(input, on(input.dataset.displayInput));
+        for (const row of header.querySelectorAll('[data-display-row]')) setHidden(row, row.dataset.displayRow === 'server' && n < 1);
+        for (const btn of header.querySelectorAll('[data-display-button]')) btn.classList.toggle('active', on('server'));
     }
     syncDisplayPanels(); // the phone's header is built later than the sidebar's: it takes the stored open or shut state here
 }
