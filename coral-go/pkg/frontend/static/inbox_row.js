@@ -13,7 +13,7 @@ const make = (tag, cls, text) => { const n = document.createElement(tag); if (cl
 const txt = s => markHidden(s == null ? '' : String(s), { strict: true });
 const btn = (cls, text, ctl) => { const b = make('button', cls, text); b.type = 'button'; if (ctl) b.dataset.irCtl = ctl; return b; };
 const models = new WeakMap(), heads = new WeakMap();
-const noHover = () => !!globalThis.matchMedia?.('(hover: none)').matches; // a touch screen of any width has no hover: a row's actions live in its ⋯ menu there
+const noHover = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches; // a touch screen of any width has no hover: a row's actions live in its ⋯ menu there
 let menuSeq = 0;
 
 // ── icons: static SVG (24 px box, drawn at 16 px), built with createElementNS ──
@@ -78,6 +78,7 @@ export const parts = {
         if (!agent.run) markAgent(b, agent.name, { board: agent.board, session: agent.session }); // a running agent's chat opens through the app's one agent-link listener
         return b;
     },
+    labelNode(text) { return make('span', 'ir-time ir-passive', txt(text)); }, // R4 as a literal word ('Local', 'Hub linked'), not a time
     timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(); return t; },
     progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
     starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
@@ -153,7 +154,7 @@ export function inboxRow(o) {
 const rowTitle = m => txt(m.title);
 const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitle(m)}${m.version ? ` ${txt(m.version)}` : ''}`; // the version is a word of the name, as the title shows it
 function rowLabel(m, team = '') {
-    return [rowName(m), m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? timeSaid(m.time.at) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
+    return [rowName(m), ...(m.badges || []).map(b => b?.text && txt(b.text)), m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? (m.time.label != null ? txt(m.time.label) : timeSaid(m.time.at)) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
 }
 const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('button, a, input, select')) { const w = make('span', 'ir-cell'); n.before(w); w.append(n); n = w; } n.dataset.col = col; n.setAttribute('role', role); return n; }; // a control keeps its own role inside a cell: a wrapper is the cell (task #22460)
 
@@ -166,6 +167,7 @@ export function rowOf(m, x = {}) {
     const nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', name, 'open') : make('span', 'ir-name', name); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); title.append(nm);
     if (m.id != null) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
     if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
+    for (const b of m.badges || []) if (b?.text) title.append(make('span', `chip ir-badge ir-tone-${b.tone || 'neutral'}`, txt(b.text))); // generic bordered badges beside the title ('PR #418', a host): text + tone
     const context = !table && m.context?.length ? [parts.contextLine(m.context)] : [];
     const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
     const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
@@ -177,7 +179,7 @@ export function rowOf(m, x = {}) {
     if (star && lite) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
-    const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? parts.timeNode(m.time.at, m.time.style) : null;
+    const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? (m.time.label != null ? parts.labelNode(m.time.label) : parts.timeNode(m.time.at, m.time.style)) : null;
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
