@@ -142,6 +142,18 @@ jobs:
       - name: the two prune tests alone (nothing else running on this machine, #22490)
         if: matrix.shard == 'timing'
         run: go test -count=10 -cpu 1,4 -timeout 40m -tags fts5 -run 'TestPruningALarge|TestAPruneKeeps' ./internal/background
+      - name: the two prune tests beside go test ./internal/server (contention, reported separately, #22490)
+        if: matrix.shard == 'timing'
+        run: |
+          set -uo pipefail
+          go test -count=1 -timeout 40m -tags fts5 ./internal/server > "$RUNNER_TEMP/server_beside.log" 2>&1 &
+          spid=$!
+          go test -count=10 -cpu 1,4 -timeout 40m -tags fts5 -run 'TestPruningALarge|TestAPruneKeeps' ./internal/background 2>&1 | tee "$RUNNER_TEMP/prune_beside.log"
+          prc=${PIPESTATUS[0]}
+          wait $spid; src=$?
+          echo "CONTENTION RESULT: prune tests exit=$prc, go test ./internal/server exit=$src"
+          tail -3 "$RUNNER_TEMP/server_beside.log"
+          exit 0
       - name: the timing packages (internal/board, internal/server)
         if: matrix.shard == 'timing'
         run: |
