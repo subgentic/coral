@@ -410,3 +410,26 @@ func (g *inputGate) backdateTyped(name string, d time.Duration) {
 	m.at = m.at.Add(-d)
 	g.lastTyped[name] = m
 }
+
+// Antigravity's feedback survey ("How's the CLI experience so far? [1] Good [2] Fine [3] Bad [0] Skip") takes digit keys only, as Claude's does: with it on the screen, a board nudge, a
+// task wake and the Operator's comment notice are typed (task #22393: an agy agent parked in coral-board wait never heard the Operator's comment, because every send was held "a prompt is
+// open" behind the survey), and a text that starts with a digit, which would answer it, is not.
+func TestAgySurveyDoesNotKeepTheBoardFromAnAgent(t *testing.T) {
+	n := "agy-t-survey"
+	defer ForgetSession(n)
+	a := &fakeAgent{screen: agyQuotaSurveyScreen}
+	assert.Equal(t, Sent, deliver(t, a, n, "You have 1 unread message"))
+	assert.Equal(t, []string{"You have 1 unread message"}, a.sent())
+	assert.Equal(t, Skipped, deliver(t, a, n, "1"), "a digit would answer the survey")
+	assert.Len(t, a.sent(), 1)
+}
+
+const agyQuotaSurveyScreen = `● Ran (coral-board read && echo "=== TASK 22386 ===") (ctrl+o to expand)
+
+  Registered coral-board wait --task 22386 and pausing for Operator review feedback.
+
+ How's the CLI experience so far? Help us improve:
+ [1] Good  [2] Fine  [3] Bad  [0] Skip
+
+? for shortcuts                                                           Gemini 4 Neon · xhigh
+`
