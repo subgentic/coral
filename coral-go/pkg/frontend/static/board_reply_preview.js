@@ -1,5 +1,5 @@
 /** The replies to an open message, read inside it (mock v4: the sender's circle, name and time, then the words): built from the reply rows in the list, which the Table view does not draw. */
-export function fillReplies(row, replies) {
+export function fillReplies(row, replies, all = row.parentElement?.querySelectorAll(':scope > .mb-message')) {
     const holder = row.querySelector(':scope > .mb-row-replies');
     if (!holder) return;
     const kids = replies ?? (row.parentElement ? row.parentElement.querySelectorAll(`:scope > .mb-message[data-reply-to="${CSS.escape(row.dataset.messageId)}"]`) : []);
@@ -7,7 +7,7 @@ export function fillReplies(row, replies) {
     holder.hidden = !kids.length;
     for (const kid of kids) {
         const item = document.createElement('div');
-        item.className = 'mb-row-reply';
+        item.className = 'mb-row-reply'; item.dataset.messageId = kid.dataset.messageId;
         const who = kid.querySelector('.mb-row-who')?.textContent?.trim() || 'sender';
         const header = document.createElement('div'); header.className = 'mb-row-reply-header';
         const author = document.createElement('b'); author.textContent = who;
@@ -36,6 +36,8 @@ export function fillReplies(row, replies) {
             });
             item.append(more);
         }
+        const descendants = [...(all || [])].filter(n => n.dataset.replyTo === kid.dataset.messageId);
+        if (descendants.length) { const sub = document.createElement('div'); sub.className = 'mb-row-replies'; item.append(sub); fillReplies(item, descendants, all); }
         holder.append(item);
     }
 }
