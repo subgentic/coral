@@ -28,8 +28,8 @@ const ITEMS = [art('a', 'with-goal.md', { task_id: 7, task_title: 'A task', goal
             await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-name').length >= 2`, at + 'the rows', 10000);
             for (const [name, goal] of [['with-goal.md', 'Ship the beta'], ['no-goal.md', '']]) {
                 await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-name')].find(e => e.textContent.includes(${JSON.stringify(name)})).click(); true`);
-                await waitFor(`[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Open' && b.getClientRects().length)`, at + name + ' sheet has Open', 8000);
-                await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Open' && b.getClientRects().length).click(); true`);
+                await waitFor(`[...document.querySelectorAll('.inbox-detail-pane:not([hidden]) button')].some(b => b.textContent.trim() === 'Open' && b.getClientRects().length)`, at + name + ' sheet has Open', 8000);
+                await ev(`[...document.querySelectorAll('.inbox-detail-pane:not([hidden]) button')].find(b => b.textContent.trim() === 'Open' && b.getClientRects().length).click(); true`);
                 await waitFor(`!!document.querySelector('.artifact-viewer:not([hidden])') && document.querySelector('.artifact-viewer-title').textContent.includes(${JSON.stringify(name)})`, at + name + ' viewer', 8000);
                 const line = await ev(`(() => { const b = document.querySelector('.artifact-viewer-goal'); return b && !b.hidden ? { text: b.textContent.trim(), link: !!b.querySelector('button, a') } : null; })()`);
                 if (goal) assert.ok(line && line.link && line.text === 'Goal: ' + goal, at + 'the goal line: ' + JSON.stringify(line));

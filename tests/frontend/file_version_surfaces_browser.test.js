@@ -68,8 +68,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             try { await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length >= 2`, at + 'the two rows', 15000); }
             catch (e) { const d = await ev(`JSON.stringify({ rows: document.querySelectorAll('tbody tr').length, text: (document.getElementById('group-table-view') || document.body).innerText.slice(0, 300) })`).catch(x => String(x)); throw new Error(e.message + ' | page: ' + d); }
             const rows = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map(r => r.textContent)`);
-            check(rows.some(t => t.includes('release-plan.md') && /\bv3\b/.test(t)), at + `the shared row shows its latest v3 label: ${JSON.stringify(rows)}`);
-            check(rows.filter(t => t.includes('plain-notes.md')).every(t => !/version \d+ of/.test(t)), at + `a row with no id says none: ${JSON.stringify(rows)}`);
+            check(await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].find(r=>r.querySelector('.ir-name')?.textContent==='release-plan.md')?.querySelector('.ir-ver')?.textContent==='v3'`),at+`the shared row shows its latest v3 label: ${JSON.stringify(rows)}`);
+            check(await ev(`![...document.querySelectorAll('.ia-table .ir-row[data-key]')].find(r=>r.querySelector('.ir-name')?.textContent==='plain-notes.md')?.querySelector('.ir-ver')`),at+`a row with no version has no version label: ${JSON.stringify(rows)}`);
             await removeBoards(ev, [team]).catch(() => {});
         }
 
