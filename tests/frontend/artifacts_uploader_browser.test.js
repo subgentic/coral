@@ -35,6 +35,7 @@ const BASE=require('./test_base').BASE;
      await ev(`window.__artifactRequests=[];document.querySelector('.ir-head [data-ir-ctl="sort:agent"]').click();true`);
      await waitFor(`window.__artifactRequests.includes('${word}')`,'server uploader sort '+word);
      await waitFor(`document.querySelector('.ir-head [data-col=agent]').getAttribute('aria-sort')==='${word==='uploader'?'ascending':'descending'}'`,'uploader header sort applied');
+     await waitFor(`document.querySelector('.ia-table .ir-row[data-key] .ir-agent-name')?.textContent.trim()===${JSON.stringify(expected[0])}`,'server-sorted rows rendered '+word);
      const order=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key] .ir-agent-name')].map(n=>n.textContent.trim())`);
      check(JSON.stringify(order)===JSON.stringify(expected),'uploader header applies full server '+word+': '+JSON.stringify(order));
     }
