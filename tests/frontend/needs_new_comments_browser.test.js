@@ -2,7 +2,7 @@
 // same row (the badge, the folder count and the heading agree). Opening the file at its thread clears it; another reply makes it unread again. A file with no news carries no marker. The server's rule (what
 // /api/needs-you counts, what the list says, what opening the comments clears) is in internal/server/routes; here the page's side, with the list and the comments stood in at its fetch. 1280 and 390.
 // #22094: Waiting on you is the Needs you ledger (needs_ledger.js): a file is an article.nl-row.nl-file in its goal group, its name the .nl-file-open button, unread shows .nl-new, a decided file's
-// line '.nl-file-open .nl-meta' reads 'Approved · N new comments', the list's count is the .nl-summary 'N items · M new'. Waiting on an agent and Saved are still tables.
+// line '.nl-body > .nl-meta' (the shared row's context line) reads 'Approved · N new comments', the list's count is the .nl-summary 'N items · M new'. Waiting on an agent and Saved are still tables.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -69,12 +69,14 @@ const { coralReady } = require('./helpers/wait');
                 if (!(await marker('Replied file.txt'))) failures.push(width + ': the read file with agent replies is unread again, but its row does not say New comments: ' + await ev(`(${row('Replied file.txt')}).textContent`));
                 // #16399 (Beta Tester): an approved file's new comment is to be read, not reviewed again: the row says Approved (not For review) and offers no Approve or Request changes. In the ledger no file row carries
                 // Approve / Request changes (review decisions stay in the viewer, needs_ledger.js), so the still-waiting file's For review / Approve / Request changes check is retired (removed by design: it sits under the To review subhead)
-                const decided = await ev(`(() => { const r = ${row('Decided file.txt')}, m = r.querySelector('.nl-file-open .nl-meta'); return { meta: m ? m.textContent : '', approve: !!r.querySelector('[data-slot=approve]'), changes: !!r.querySelector('[data-slot=changes]') }; })()`);
+                const decided = await ev(`(() => { const r = ${row('Decided file.txt')}, m = r.querySelector(':scope > .nl-body > .nl-meta'); return { meta: m ? m.textContent : '', approve: !!r.querySelector('[data-slot=approve]'), changes: !!r.querySelector('[data-slot=changes]') }; })()`);
                 assert.ok(/^Approved · 1 new comments?$/.test(decided.meta) && !/For review/.test(decided.meta) && !decided.approve && !decided.changes, 'an approved file with a new comment says Approved (not For review) in its line, and asks for no new decision: ' + JSON.stringify(decided));
                 // Orchestrator 2026-11-28: decided files retain row Dismiss on hover/phone menu and bulk Dismiss.
-                assert.ok(await ev(`!![...(${row('Decided file.txt')}).querySelectorAll('.nl-hover-actions button, .nl-menu button')].find(b => b.textContent.trim() === 'Dismiss')`), 'decided file retains its row Dismiss action');
-                assert.equal(await ev(`(${row('Replied file.txt')}).closest('.nl-group-body')?.querySelector('.nl-subhead')?.firstChild.textContent || ''`), 'To review', 'a file still waiting for review is listed under To review');
-                assert.ok(await ev(`(() => { const m = (${row('Decided file.txt')}).querySelector('.nl-file-open .nl-meta'), t = m.closest('.nl-title'); return /1 new comments?$/.test(m.textContent) && t.scrollWidth <= t.clientWidth + 1; })()`), 'the new comments words are whole, not cut to New comme... (#17454)');
+                const dismissIn = `!![...(${row('Decided file.txt')}).querySelectorAll('.nl-hover-actions button, .menu button')].find(b => b.textContent.trim() === 'Dismiss')`;
+                if (!(await ev(dismissIn))) { await ev(`(${row('Decided file.txt')}).querySelector('.ir-more').click(); true`); await waitFor(dismissIn, 'Dismiss is in the row\'s hover actions or its More menu (the shared row builds the menu when it opens)'); } // the menu is made on first open
+                assert.ok(await ev(dismissIn), 'decided file retains its row Dismiss action');
+                assert.equal(await ev(`(${row('Replied file.txt')}).querySelector('.ir-status')?.textContent.trim() || ''`), 'To review', 'a file still waiting for review says To review in its status (the list has no subheads now, one list under its goal)');
+                assert.ok(await ev(`(() => { const m = (${row('Decided file.txt')}).querySelector(':scope > .nl-body > .nl-meta'), t = m; return /1 new comments?$/.test(m.textContent) && t.scrollWidth <= t.clientWidth + 1; })()`), 'the new comments words are whole, not cut to New comme... (#17454)');
                 assert.ok(!(await marker('Quiet file.txt')), 'a file with no news carries no marker');
                 assert.ok(await ev(`!!(${row('Replied file.txt')}).querySelector('.nl-new')`), 'the row is unread again (New)');
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].filter(r => /Replied file/.test(r.textContent)).length`), 1, 'one row, not a second item');

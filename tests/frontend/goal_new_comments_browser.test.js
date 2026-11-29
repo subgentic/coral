@@ -13,7 +13,7 @@ const { guardSettings } = require('./helpers/settings_guard');
     const T = '#group-table-view';
     const STAMPS = Object.fromEntries([1, 2, 3, 4].map(id => [id, new Date(Date.now() - id * 60000).toISOString()])); // fixed once: the same strings in the stub and in the saved read list
     const rowOf = text => `[...document.querySelectorAll('${T} .nl-row, ${T} .goal-decision-card')].find(r => r.textContent.includes(${JSON.stringify(text)}))`;
-    const tagOn = text => ev(`(() => { const r = ${rowOf(text)}; return !![...r.querySelectorAll('.dt-tag, .goal-new-comments, .nl-meta')].find(t => t.textContent.trim() === 'New comments') || (innerWidth < 500 && /New comments/.test(r.textContent)); })()`); // a phone's Goals row is the mail row: the words lead its second line
+    const tagOn = text => ev(`(() => { const r = ${rowOf(text)}; return !![...r.querySelectorAll('.dt-tag, .goal-new-comments, .nl-meta')].find(t => t.textContent.trim() === 'New comments') || [...r.querySelectorAll('.nl-meta')].some(m => /(^| · )New comments$/.test(m.textContent.trim())) /* the shared row's context line: 'asker · New comments' */ || (innerWidth < 500 && /New comments/.test(r.textContent)); })()`); // a phone's Goals row is the mail row: the words lead its second line
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) {
