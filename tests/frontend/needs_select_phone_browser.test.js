@@ -54,7 +54,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(boxes.length >= 3 && boxes.every(([w, h]) => w >= 44 && h >= 44), `${at}each checkbox is a 44 px target: ` + JSON.stringify(boxes));
             await shot('needs-select-mode');
             for (const n of ['bulk-01', 'bulk-02']) {
-                await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-row')].find(r => /${n}/.test(r.textContent)); row.querySelector('${n === 'bulk-01' ? '.nl-meta' : '.nl-file-open'}').id = 'tap-${n}'; return true; })()`);
+                await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-row')].find(r => /${n}/.test(r.textContent)); row.querySelector('${n === 'bulk-01' ? '.nl-title' : '.nl-file-open'}').id = 'tap-${n}'; return true; })()`);
                 if (n === 'bulk-02') { await ev(framesJs(30)); await shot('needs-one-ticked'); } // the bar takes the toolbar's line: the rows settle before the next tap
                 await tap(`#tap-${n}`);
                 await waitFor(`document.querySelectorAll('${T} .nl-row.nl-is-selected').length === ${n === 'bulk-01' ? 1 : 2}`, `${at}${n} is ticked`, 6000);
