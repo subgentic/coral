@@ -47,7 +47,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').getAttribute('aria-expanded')`), 'true');
             const design = await ev(`(() => { const p = document.querySelector('#team-panel-branches'), rows = [...p.querySelectorAll('.branches-row')], r = rows[1], box = r.querySelector('.branches-detail-body'); return {
                 mono: getComputedStyle(r.querySelector('.ir-name')).fontFamily,
-                badge: r.querySelector('.branches-badge').textContent,
+                badge: r.querySelector('.ir-badge').textContent,
                 icon: getComputedStyle(r.querySelector('.ir-kind')).color,
                 status: getComputedStyle(r.querySelector('.ir-status .chip')).color,
                 clean: rows[0].querySelector('.ir-status').textContent,
@@ -87,7 +87,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + `/team/${board}/branches` }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 4`, 'four semantic branch states');
             assert.equal(await ev(`document.querySelector('.branches-tone-blue .ir-status').textContent`), 'Draft PR');
-            assert.equal(await ev(`document.querySelector('.branches-tone-red .branches-badge').textContent`), 'PR #412');
+            assert.equal(await ev(`document.querySelector('.branches-tone-red .ir-badge').textContent`), 'PR #412');
             await ev(`document.querySelector('.branches-row .ir-fold').click(); true`);
             await waitFor(`!!document.querySelector('.branches-detail-body .branches-stats')`, 'expanded diff card');
             if (process.env.CORAL_SCREENSHOT_DIR) {
