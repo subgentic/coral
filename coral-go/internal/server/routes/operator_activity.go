@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -62,6 +63,14 @@ type activityRowView struct {
 	board.OperatorAction
 	GoalTitle string `json:"goal_title,omitempty"`
 	TaskTitle string `json:"task_title,omitempty"`
+	// GoalTeam, GoalState, GoalDriver, GoalTasksDone and GoalTasksTotal (task #22436): the goal as it is now, so an Activity goal head shows its team, status pill, driver and progress with no second read: the team's
+	// display name, the goal's state (active, blocked, closed), who drives it, and its tasks done and in all (the goal page's rollup). Looked up live once per goal, never stored in the row (the chain is untouched); a row with no
+	// goal, or one deleted since, has none.
+	GoalTeam       string `json:"goal_team,omitempty"`
+	GoalState      string `json:"goal_state,omitempty"`
+	GoalDriver     string `json:"goal_driver,omitempty"`
+	GoalTasksDone  *int   `json:"goal_tasks_done,omitempty"`
+	GoalTasksTotal *int   `json:"goal_tasks_total,omitempty"`
 	// FileN, FileLatestN and FileVersions (#19828): on a row about a file that is a version of its team's series, the number of the version the row acted on, the newest number now, and the team's versions of it (oldest
 	// first, at most maxEarlierDigests, the newest kept when there are more), read from the upload records at the time of the read. Nothing is stored in the row, so the chain is untouched; a file in no series, or a row
 	// of another kind, has none.
@@ -107,6 +116,13 @@ func (h *BoardHandler) activityRows(ctx context.Context, rows []board.OperatorAc
 	out := make([]activityRowView, len(rows))
 	links := map[string]*askSubjectLinks{}
 	series := map[string][]seriesMember{}
+	type goalFacts struct {
+		team, state, driver string
+		done, total         int
+		ok                  bool
+	}
+	facts := map[string]goalFacts{}
+	labels := map[string]string{}
 	for i, r := range rows {
 		out[i].OperatorAction = r
 		if n, members, ok := h.activityFileVersions(r, series); ok {
@@ -130,6 +146,26 @@ func (h *BoardHandler) activityRows(ctx context.Context, rows []board.OperatorAc
 		}
 		if r.GoalID != nil {
 			out[i].GoalTitle = needsYouLine(l.goalTitle(ctx, *r.GoalID))
+			key := fmt.Sprintf("%s|%d", r.Team, *r.GoalID)
+			f, seen := facts[key]
+			if !seen {
+				if g, err := h.bs.GetGoal(ctx, r.Team, *r.GoalID); err == nil && g != nil {
+					label, have := labels[r.Team]
+					if !have {
+						label = h.bs.BoardLabels(ctx, []string{r.Team})[r.Team]
+						if label == "" {
+							label = r.Team
+						}
+						labels[r.Team] = label
+					}
+					f = goalFacts{team: needsYouLine(label), state: g.State, driver: needsYouLine(g.Driver), done: g.Rollup.Done, total: g.Rollup.Total, ok: true}
+				}
+				facts[key] = f
+			}
+			if f.ok {
+				done, total := f.done, f.total
+				out[i].GoalTeam, out[i].GoalState, out[i].GoalDriver, out[i].GoalTasksDone, out[i].GoalTasksTotal = f.team, f.state, f.driver, &done, &total
+			}
 		}
 		if r.TaskID != nil {
 			out[i].TaskTitle = needsYouLine(l.taskTitle(ctx, *r.TaskID))

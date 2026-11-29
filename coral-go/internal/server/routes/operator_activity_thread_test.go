@@ -130,3 +130,57 @@ func TestTheHubOwnersReadCarriesTheThreadToo(t *testing.T) {
 	assert.EqualValues(t, goal.ID, row["goal_id"])
 	assert.Equal(t, "Ship it", row["goal_title"])
 }
+
+// Task #22436: each Activity row's goal also carries the goal's team, state, driver and tasks done and in all as they are now (the goal head of the shared row views): read live, once per goal, never stored in the row.
+func TestAnActivityRowsGoalCarriesItsTeamStateDriverAndProgress(t *testing.T) {
+	e := newReviewEnv(t, true)
+	act := e.activityServer(t, true)
+	ctx := context.Background()
+	tasks, err := e.h.bs.ListTasks(ctx, "alpha")
+	require.NoError(t, err)
+	var tid int64
+	for _, tk := range tasks {
+		if tk.Title == "A work" {
+			tid = tk.ID
+		}
+	}
+	require.NotZero(t, tid)
+	goal, err := e.h.bs.CreateGoal(ctx, "alpha", board.GoalInput{Title: "Ship it", CreatedBy: "Alice", Driver: "Alice"})
+	require.NoError(t, err)
+	gid := goal.ID
+	require.NoError(t, e.h.bs.SetTaskGoal(ctx, "alpha", tid, &gid))
+	require.NoError(t, e.h.bs.RecordActivity(ctx, board.ActivityMeta{Actor: "local", Source: "local"}, board.ActGoalEdit, "goal", itoa(gid), "", "alpha"))
+	require.NoError(t, e.h.bs.RecordActivity(ctx, board.ActivityMeta{Actor: "local", Source: "local"}, board.ActMessage, "message", "9", "", "alpha"))
+
+	_, out := getActivity(t, act.URL, "", nil)
+	var goalRow, plain map[string]any
+	for _, r := range out["actions"].([]any) {
+		row := r.(map[string]any)
+		if row["goal_id"] != nil {
+			goalRow = row
+		} else {
+			plain = row
+		}
+	}
+	require.NotNil(t, goalRow)
+	assert.Equal(t, "active", goalRow["goal_state"])
+	assert.Equal(t, "Alice", goalRow["goal_driver"])
+	assert.NotEmpty(t, goalRow["goal_team"], "the team's name")
+	assert.EqualValues(t, 1, goalRow["goal_tasks_done"], "the seeded task is done")
+	assert.EqualValues(t, 1, goalRow["goal_tasks_total"])
+	for _, k := range []string{"goal_team", "goal_state", "goal_driver", "goal_tasks_done", "goal_tasks_total"} {
+		assert.NotContains(t, plain, k, "a row with no goal has none")
+	}
+
+	more, err := e.h.bs.CreateTask(ctx, "alpha", "Second", "", "medium", "Alice")
+	require.NoError(t, err)
+	require.NoError(t, e.h.bs.SetTaskGoal(ctx, "alpha", more.ID, &gid))
+	_, out = getActivity(t, act.URL, "?goal="+itoa(gid), nil)
+	row := out["actions"].([]any)[0].(map[string]any)
+	assert.EqualValues(t, 1, row["goal_tasks_done"], "read now, not kept with the row")
+	assert.EqualValues(t, 2, row["goal_tasks_total"])
+	_, _, err = e.h.bs.CloseGoal(ctx, "alpha", gid, "done", "")
+	require.NoError(t, err)
+	_, out = getActivity(t, act.URL, "?goal="+itoa(gid), nil)
+	assert.Equal(t, "done", out["actions"].([]any)[0].(map[string]any)["goal_state"], "a closed goal says so (the closed-goal progress)")
+}
