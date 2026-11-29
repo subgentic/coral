@@ -320,3 +320,4 @@
 @media (pointer:coarse), (hover:none), (max-width:767px) { .nl-question .nl-actions { visibility: visible; } }
 /* a question with no choices (task #22359): at a mouse its Write an answer is the hover's Answer, and the row keeps no empty line for it */
 @media (min-width:768px) and (pointer:fine) { .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; } }
+:root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: 18px; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
