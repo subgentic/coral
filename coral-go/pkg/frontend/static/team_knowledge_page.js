@@ -1,5 +1,5 @@
 import { responseUpdateError, splitKey } from './server_base.js';
-/* The team page's Knowledge tab (#7453 stage 3): what the team knows as a table (Entry, Updated, From), "Distill knowledge" in the bar, and a row opens the right sidebar with the entry (#7761).
+/* The team page's Knowledge tab (#7453 stage 3): what the team knows as rows of the shared library (task #22445, mock v4: Entry · Tags · From · Kind · Updated at 1280, two-band rows on a phone), "Distill knowledge" in the bar, and a row opens the right sidebar with the entry (#7761).
  * An entry is the team's index or one agent's distilled notes (GET /api/teams/detail/{team}/knowledge), Markdown with a YAML front matter. The pane shows the front matter as a block of facts (type, title, tags as chips, the
  * time as words with the exact one on hover) and the rest through the safe renderer (safe_markdown.js, as the Inbox and a task's text): distilled from agents' words, it is never run as HTML here, and a link to another
  * entry (./orchestrator.md) opens that entry in the same pane. When a distillation ends, the entry it wrote opens there. The sidebar is the documents pane with its resize handle (detail_pane.js, the goal page's column).
@@ -15,27 +15,29 @@ const { splitFrontMatter, entryForLink } = await importOnce('./knowledge_text.js
 const { renderSafe } = await importOnce('./safe_markdown.js'); // the Inbox's renderer: DOM-built, no markup from text
 const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
-const { rowFocusTarget, el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
+const { el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
 const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
 
-await loadStyles('knowledge_note.css'); // the Distill-for row's rules, and the note form's (#19560)
-const DT = await importOnce('./data_table.js');
-let knowledgeTableState = DT.tableState();
+await loadStyles('knowledge_note.css'); // the Distill-for row's rules, the note form's (#19560) and the rows' columns (task #22445)
+const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
+const { isPhoneLayout } = await importOnce('./phone_layout.js');
+let sortBy = { key: null, dir: 'asc' }; // no header pressed: the index first, then the agents by name, as entriesOf gives them
 
 const model = { team: '', data: null, refused: false, failed: '', loading: false, search: '', agent: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-knowledge-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
-/** The table's entries: the team's index first, then each agent's notes by name, and the notes a person wrote by hand (their title as the name, "Added by hand"). `file` is the file's own name, what a save is addressed to. */
+/** The table's entries: the team's index first, then each agent's notes by name, and the notes a person wrote by hand (their title as the name, "Added by hand"). `file` is the file's own name, what a save is addressed to;
+ *  `at` the file's last change (the Updated column), `kind` the Kind chip, `fromType` whether From is the team, a hand or an agent, `tags` the front matter's. */
 function entriesOf(data) {
     if (!data || !data.exists) return [];
-    const out = [];
-    if (data.index) out.push({ key: 'index', name: 'Index', file: 'index', text: data.index, from: 'The whole team' });
+    const out = [], tagsOf = text => ((splitFrontMatter(text).facts || {}).tags || []).map(String);
+    if (data.index) out.push({ key: 'index', name: 'Index', file: 'index', text: data.index, from: 'The whole team', fromType: 'team', kind: 'Index', at: data.index_updated_at || '', tags: tagsOf(data.index) });
     for (const a of [...(data.agents || [])].sort((x, y) => String(x.name).localeCompare(String(y.name)))) {
         const text = a.content || '', note = /^note-.*[^_]$/.test(String(a.name)); // a note's file never ends in '_', an agent named note-... does (#17974)
         const title = note ? (splitFrontMatter(text).facts || {}).title : '';
-        out.push({ key: `agent:${a.name}`, name: title || a.name, file: a.name, text, from: note ? 'Added by hand' : `${a.name}'s sessions` });
+        out.push({ key: `agent:${a.name}`, name: title || a.name, file: a.name, text, from: note ? 'Added by hand' : a.name, fromType: note ? 'hand' : 'agent', kind: note ? 'Hand note' : 'Distilled', at: a.updated_at || '', tags: tagsOf(text) });
     }
     return out;
 }
@@ -102,10 +104,10 @@ async function showEntry(host, entry, open) {
 /** The entry's front matter as the block the pane's Details button holds, or null when it has none. */
 const entryFacts = (entry) => { const { facts } = splitFrontMatter(entry.text || ''); return facts ? factsBlock(facts) : null; };
 
-function openEntry(entry, opener, { focus = true } = {}) {
+function openEntry(entry, opener, { focus = true, edit = false } = {}) {
     let more = null;
     const showFacts = () => { if (!more) return; more.clear(); const b = entryFacts(entry); if (b) more.add(b); };
-    const when = model.data && model.data.created_at;
+    const when = entry.at;
     const editable = entry.key !== 'index' && !isCloud(); // the team's index is written by the distillation; an agent's notes can be changed by hand
     let bodyHost = null, editButton = null, status = null;
     const foot = () => document.querySelector('#detail-pane .detail-foot');
@@ -146,7 +148,7 @@ function openEntry(entry, opener, { focus = true } = {}) {
         key: entry.key, opener, title: entry.name, sub: [whenText(when), entry.from].filter(Boolean).join(' · '), subTitle: exactTime(when), resizable: true, backLabel: 'Knowledge', focus, details: (h) => { more = h; showFacts(); },
         body: (host) => { bodyHost = host; showText(); },
         actions: editable ? [{ label: 'Edit', run: (b) => { editButton = b; startEdit(); } }] : [],
-        onClose: () => { root?.querySelectorAll('tr[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
+        onClose: () => { root?.querySelectorAll('.ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
     });
     if (editable) { // the status line sits in the bar beside the buttons, a live region that stays
         status = el('span', 'detail-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
@@ -154,7 +156,8 @@ function openEntry(entry, opener, { focus = true } = {}) {
         foot()?.prepend(status);
         foot()?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !bodyHost?.querySelector('textarea')) return; e.preventDefault(); e.stopPropagation(); const k = [...foot().querySelectorAll('button')].find(b => b.textContent === 'Keep editing'); if (k) k.click(); else [...foot().querySelectorAll('button')].find(b => b.textContent === 'Cancel')?.click(); });
     }
-    root?.querySelectorAll('tr[data-key]').forEach(r => { if (r.dataset.key === entry.key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+    root?.querySelectorAll('.ir-row[data-row-key]').forEach(r => { if (r.dataset.rowKey === entry.key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+    if (edit && editable && editButton) startEdit(); // the row's Edit: the pane opens on the box
 }
 
 async function addNote(opener) {
@@ -190,7 +193,7 @@ function emptyLine(text, hint) { const e = el('div', 'empty-state'); e.append(el
 function draw() {
     const body = root && root.querySelector('.team-knowledge-body'); if (!body) return;
     const a = document.activeElement;
-    const held = a && body.contains(a) ? (a.closest('tr[data-key]')?.dataset.key || (a.classList.contains('team-distill') ? '#distill' : '')) : '';
+    const held = a && body.contains(a) ? (a.closest('.ir-row')?.dataset.rowKey || (a.classList.contains('team-distill') ? '#distill' : '')) : '';
     body.replaceChildren();
     const running = distillJob(model.team).status === 'running';
     const everything = entriesOf(model.data), q = model.search.trim().toLowerCase();
@@ -224,17 +227,51 @@ function draw() {
     else if (model.refused) body.append(emptyLine('This team’s knowledge is too large to show through Coral Hub; open it on the computer.'));
     else if (!entries.length) { if (!model.failed) body.append(everything.length ? emptyLine('No entries match this search.') : emptyLine('No knowledge yet.', 'Add note writes one by hand. Distill knowledge reads the team’s work and writes what each agent learned. Run it when a goal is done.')); }
     else {
-        body.append(DT.dataTable({
-            label: `Knowledge, ${entries.length}`, rows: entries, rowKey: e => e.key, current: detailKey(), state: knowledgeTableState,
-            open: (e, tr) => openEntry(e, tr.querySelector('.dt-primary')),
-            columns: [
-                { key: 'entry', label: 'Entry', primary: true, width: 'grow', field: 'name', sort: true, line: 1, cell: e => DT.primaryButton(e.name) },
-                { key: 'updated', label: 'Updated', sort: 'date', sortValue: () => model.data.created_at, tone: 'tertiary', align: 'end', line: 1, cell: () => DT.timeCell(model.data.created_at) },
-                { key: 'from', label: 'From', field: 'from', sort: true, line: 0 }, // a folded row is one line: the entry and when it was updated (#8981)
-            ],
-        }).el);
+        body.append(entryRows(entries));
     }
-    if (held) (held === '#distill' ? body.querySelector('.team-distill') : rowFocusTarget(body, held))?.focus({ preventScroll: true });
+    if (held) (held === '#distill' ? body.querySelector('.team-distill') : [...body.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === held))?.focus({ preventScroll: true });
+}
+
+// ── the rows (task #22445, mock v4): Entry · Tags · From · Kind · Updated at 1280 (From is R2, Kind R3, Updated R4); a phone draws the tags under the name and Kind, From and Updated in the strip ──
+const TONE = { Index: 'purple', 'Hand note': 'blue' }; // Distilled is the quiet grey chip
+const SORTS = { entry: e => e.name, from: e => e.from, kind: e => e.kind, updated: e => Date.parse(e.at) || 0 };
+const FROM_ICON = { team: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6m13 9v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8', hand: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' };
+function sorted(entries) {
+    const f = SORTS[sortBy.key]; if (!f) return entries;
+    const sign = sortBy.dir === 'asc' ? 1 : -1;
+    return [...entries].sort((x, y) => { const a = f(x), b = f(y); return sign * (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: 'base' })); });
+}
+/** From when it is not an agent: the team's or a hand's glyph and the words (a picture of where the entry came from, not a control). */
+function fromNode(e) {
+    const w = el('span', 'knowledge-from'), NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    for (const [k, v] of Object.entries({ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+    p.setAttribute('d', FROM_ICON[e.fromType]); s.append(p); w.append(s, el('span', 'knowledge-from-name', e.from)); w.title = e.from; return w;
+}
+const tagsNode = tags => { const w = el('span', 'kn-row-tags'); for (const t of tags) w.append(el('span', 'kn-row-tag', t)); return w; };
+function entryModel(e, table) {
+    const editable = e.key !== 'index' && !isCloud(), running = distillJob(model.team).status === 'running';
+    const open = (btn, o = {}) => openEntry(e, btn?.closest?.('.ir-row')?.querySelector('.ir-name') || btn, o);
+    const actions = [{ label: 'Open', run: b => open(b) }, editable ? { label: 'Edit', run: b => open(b, { edit: true }) } : e.key === 'index' && !running ? { label: 'Distill', title: 'Distill knowledge', run: () => distill() } : null].filter(Boolean);
+    const tags = e.tags.length ? tagsNode(e.tags) : null;
+    return { kind: 'item', file: e.fromType === 'hand' ? 'doc' : 'book', kindLabel: e.fromType === 'hand' ? 'Note' : 'Knowledge', key: e.key, title: e.name, cls: 'knowledge-row',
+        context: !table && tags ? [{ node: tags }] : [],
+        cols: table ? [{ key: 'tags', node: tags || el('span') }] : [],
+        agent: e.fromType === 'agent' ? { name: e.from } : { name: e.from, node: fromNode(e) },
+        status: { text: e.kind, tone: TONE[e.kind] || 'neutral' }, time: e.at ? { at: e.at } : null, actions,
+        open: { run: row => open(row) } };
+}
+function entryRows(entries) {
+    const table = !isPhoneLayout(), list = rowList({ label: `Knowledge, ${entries.length}`, table, cls: 'knowledge-rows' });
+    if (table) list.append(rowHeader({ columns: [{ key: 'entry', label: 'Entry', sort: true }, { key: 'tags', label: 'Tags' }, { key: 'from', label: 'From', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'updated', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }],
+        sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy = { key, dir }; draw(); } }));
+    const current = detailKey();
+    for (const e of sorted(entries)) {
+        const { row } = rowOf(entryModel(e, table), { table });
+        if (current === e.key) row.setAttribute('aria-current', 'true');
+        if (table && !e.at) { const t = row.querySelector('.ir-side > .ir-time') || row.querySelector('.ir-side').appendChild(el('span', 'ir-time ir-passive')); t.textContent = '—'; t.setAttribute('aria-label', 'not known'); }
+        list.append(row);
+    }
+    return list;
 }
 
 /** The result of a distillation, in the pane (#7761): the entry it wrote or changed (the team's index first) opens in the sidebar when the tab is on screen. Nothing opens when nothing changed or the person is elsewhere
@@ -259,7 +296,7 @@ document.addEventListener('coral:distill-status', (e) => {
 
 /** Show the team's knowledge in `host`. hooks: onCount(n). */
 export function showKnowledge(host, team, h = {}) {
-    if (team !== model.team) { knowledgeTableState = DT.tableState(); Object.assign(model, { team, data: null, refused: false, failed: '', loading: false, search: '', agent: '' }); }
+    if (team !== model.team) { sortBy = { key: null, dir: 'asc' }; Object.assign(model, { team, data: null, refused: false, failed: '', loading: false, search: '', agent: '' }); }
     hooks = h;
     if (!host.dataset.built) {
         host.dataset.built = '1';

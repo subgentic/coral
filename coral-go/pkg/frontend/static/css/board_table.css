@@ -24,22 +24,26 @@
 .mb-table .mb-message-header .mb-select-checkbox { pointer-events: auto; }
 .mb-table .mb-message:has(.mb-select-checkbox) .mb-row-toggle { padding-inline-start: 2.25rem; }
 
-/* The head: ONE button, so a row is one Tab stop; its name is the sender, the words and the tags. */
-.mb-row-toggle { display: grid; grid-template-columns: 0.875rem 1.25rem 11rem minmax(0, 1fr) auto max-content; align-items: center; gap: 0.5rem 0.875rem; width: 100%; min-height: 2.25rem; padding: 0.375rem 0.875rem; border: 0; border-radius: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
+/* The head (task #22445, mock v4): ONE button, so a row is one Tab stop; the shared row's slots: kind · words / context · sender · status · time · chevron */
+.mb-row-toggle { display: grid; grid-template-columns: 18px minmax(0, 1fr) 116px 114px 62px 26px; align-items: start; column-gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
 .mb-row-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.mb-row-chev { width: 0; height: 0; border-style: solid; border-width: 0.3125rem 0 0.3125rem 0.4375rem; border-color: transparent transparent transparent var(--text-secondary); justify-self: center; }
+.mb-row-toggle > * { min-width: 0; min-height: 22px; display: flex; align-items: center; }
+.mb-row-kind { justify-content: center; color: var(--text-muted); }
+.mb-row-kind.is-q { color: var(--warning-text); }
+.mb-row-main { flex-direction: column; align-items: stretch; }
+.mb-row-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 22px; font-weight: var(--fw-strong); }
+.mb-row-tags { font-size: var(--fs-ledger-meta); line-height: 18px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row-tags:empty { display: none; }
+.mb-row-sender { gap: 6px; font-size: var(--fs-ledger-meta); color: var(--text-secondary); }
+.mb-row-avatar { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--mb-avatar); color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.mb-row-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row-status { justify-content: flex-end; }
+.mb-row-n { color: var(--text-secondary); background: var(--bg-tertiary); }
+/* An open question wants an answer: the warning amber of every state that asks something of a person (UI/UX #9728) */
+:is(.mb-row-status, .mb-row-tags-open) .mb-ask-badge:not(.is-answered) { border: 0; color: var(--warning-text); background: color-mix(in srgb, var(--warning-text) 14%, transparent); }
+.mb-row-toggle .message-time { justify-content: flex-end; margin: 0; opacity: 1; font-size: var(--fs-ledger-meta); color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mb-row-chev { justify-content: center; color: var(--text-secondary); }
 .mb-open > .mb-row-toggle .mb-row-chev { transform: rotate(90deg); }
-.mb-row-avatar { width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--mb-avatar); color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: 1; }
-.mb-row-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: var(--fw-medium); } /* the sender 13/500, nothing bolder (#9686, UI/UX #9358) */
-.mb-row-snippet { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); color: var(--text-secondary); }
-.mb-table:not(.mb-fold) .mb-row-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } /* two lines at every width: one line cut a question's useful part at ~100 characters on wide screens (#16842, walk 34 F15; was < 1100 px only, #15324 walk 21 L5) */
-.mb-open > .mb-row-toggle .mb-row-snippet { visibility: hidden; } /* the whole message is under it */
-.mb-row-tags { display: flex; align-items: center; justify-content: flex-end; gap: 0.375rem; min-width: 0; max-width: 22rem; overflow: hidden; }
-/* The row says one thing besides the sender, the words and the time: an OPEN question (#9686). The mentions, the task, the reply mark, the "+N" and an answered question are with the open message (.mb-row-tags-open). */
-.mb-row-tags > :not(.mb-ask-badge), .mb-row-tags > .mb-ask-badge.is-answered { display: none; }
-/* An open question wants an answer: the warning amber, the colour of every state that asks something of a person (Needs input, the phone's dot), never the blue of links (UI/UX #9728). */
-.mb-row-tags .mb-ask-badge:not(.is-answered), .mb-row-tags-open .mb-ask-badge:not(.is-answered) { border: 0; background: var(--bg-tertiary); color: var(--warning); box-shadow: inset 0 0 0 1px var(--border); }
-.mb-row-toggle .message-time { margin: 0; opacity: 1; font-size: var(--fs-base); color: var(--text-secondary); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* The tags: quiet marks, never louder text. */
 .mb-row-tag, .mb-row-tags .mb-external-badge, .mb-row-tags-open .mb-external-badge { border: 1px solid var(--control-border); color: var(--text-secondary); white-space: nowrap; background: none; }
@@ -77,15 +81,9 @@
 .mb-table[data-pill="mentions"] > :is(.mb-message:not(.mb-mine), .mb-queue-run, .mb-day) { display: none; }
 
 /* ── A narrow box (a phone, the dock; board_table.js watchFold sets .mb-fold): two lines a row, the tags with the open message ── */
-.mb-fold .mb-row-toggle { grid-template-columns: 0.875rem 1.25rem minmax(0, 1fr) auto auto; grid-template-areas: "chev avatar snippet tags time"; align-items: center; row-gap: 0; min-height: var(--control-touch-height, 44px); padding-block: 0.25rem; }
-.mb-fold .mb-row-chev { grid-area: chev; }
-.mb-fold .mb-row-avatar { grid-area: avatar; }
-.mb-fold .mb-row-who { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* one line a row: the avatar is the sender, its name is the button's name and the hover */
-.mb-fold .mb-row-toggle .message-time { grid-area: time; }
-.mb-fold .mb-row-snippet { grid-area: snippet; }
-.mb-fold .mb-row-tags { grid-area: tags; }
-.mb-fold .mb-row-tags > .mb-ask-badge { width: 0.5rem; height: 0.5rem; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: var(--warning); overflow: hidden; white-space: nowrap; text-indent: 100%; } /* the open question is a dot on a phone */
-.mb-fold .mb-open > .mb-row-toggle .mb-row-snippet { display: none; }
+.mb-fold .mb-row-toggle { grid-template-columns: 18px auto auto minmax(0, 1fr) 26px; grid-template-areas: "k m m m c" ". s w t ."; column-gap: 8px; row-gap: 4px; min-height: var(--control-touch-height, 44px); }
+.mb-fold .mb-row-kind { grid-area: k; } .mb-fold .mb-row-main { grid-area: m; } .mb-fold .mb-row-chev { grid-area: c; }
+.mb-fold .mb-row-status { grid-area: s; } .mb-fold .mb-row-status:empty { display: none; } .mb-fold .mb-row-sender { grid-area: w; } .mb-fold .mb-row-toggle .message-time { grid-area: t; justify-content: flex-start; }
 .mb-table.mb-fold .mb-message.mb-open > :not(.mb-row-toggle):not(.mb-message-header) { margin-inline: 0.875rem; max-width: none; }
 .mb-fold .mb-row-actions .btn { min-height: var(--control-touch-height, 44px); }
 .mb-fold .mb-row-reply-open, .mb-fold .mb-row-reply-more { min-height: var(--control-touch-height, 44px); }

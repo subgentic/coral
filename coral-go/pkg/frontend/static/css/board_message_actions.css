@@ -1,6 +1,13 @@
 /* Visible board bookmarks; the table reserves their own space beside the row toggle (#16823). */
 .mb-message .mb-message-header .mb-save-btn { display: inline-flex; opacity: 1; }
-.mb-table .mb-message-header { right: 0; padding-right: 0.875rem; }
+.mb-table .mb-message-header { right: 0; min-height: 42px; padding-right: 50px; }
 .mb-table .mb-message-header .mb-save-btn { pointer-events: auto; margin-left: auto; }
-.mb-table .mb-row-toggle { padding-right: 3.5rem; }
+.mb-table:not(.mb-fold) .mb-message-header .mb-save-btn:not([aria-pressed="true"]) { display: none; } /* Save for later is in the row's More (task #22445, mock v4); a saved message keeps its mark */
+.mb-table .mb-message:has(.mb-save-btn[aria-pressed="true"]) > .mb-row-toggle { padding-right: 3.5rem; }
+/* The hover actions (mock v4): Reply · Copy link · More over the status and the time, at a mouse */
+.mb-row-hover { display: none; }
+.mb-table:not(.mb-fold) .mb-message:is(:hover, :focus-within) > .mb-message-header > :is(.mb-row-hover, .mb-msg-more) { display: inline-flex; gap: 5px; margin-left: auto; pointer-events: auto; }
+.mb-table:not(.mb-fold) .mb-message:is(:hover, :focus-within) > .mb-message-header > .mb-msg-more { margin-left: 0; width: 28px; min-height: 28px; justify-content: center; align-items: center; }
+.mb-table:not(.mb-fold) .mb-message:is(:hover, :focus-within) > .mb-row-toggle :is(.mb-row-status, .message-time) { visibility: hidden; }
+.mb-row-hover .btn { margin: 0; }
 .mb-messages-scroll, .board-chat-messages { --mb-actions-space: 3.5rem; scroll-padding-bottom: var(--mb-actions-space); padding-bottom: var(--mb-actions-space); }

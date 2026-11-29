@@ -7,3 +7,12 @@
 .team-panel .team-knowledge-body .list-bar-search-row { flex-wrap: wrap; } /* at 200% text, search and both actions need two lines; keep the table page inside its gutter */
 .team-distill-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
 .team-distill-who select { min-height: 44px; max-width: 100%; }
+
+/* The Knowledge rows (task #22445, mock v4): Entry · Tags · From · Kind · Updated; the team's own cell is not drawn (every entry is this team's) */
+.knowledge-rows.ir-table { --ir-cols: var(--ir-sel-cw) minmax(270px, 1.6fr) minmax(140px, 0.75fr) 132px 114px 62px; }
+.knowledge-rows .ir-side > .ir-team { display: none; }
+.kn-row-tags { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.kn-row-tag { flex: none; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-secondary); font-size: var(--fs-sm); line-height: 17px; white-space: nowrap; }
+.knowledge-from { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-secondary); }
+.knowledge-from > svg { flex: none; color: var(--text-muted); }
+.knowledge-from-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

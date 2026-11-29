@@ -76,7 +76,7 @@ const TEAM = `qa-note-${Date.now() % 100000}`;
             assert.ok(/Tag on green\./.test(await ev(`window.__tp.pane().innerText`)));
             const rows = await ev(`window.__tp.rows()`);
             assert.ok(rows.some(r => /^Release rules\b.*Added by hand/.test(r)), JSON.stringify(rows));
-            assert.ok(rows.some(r => /^Backend Dev\b.*Backend Dev's sessions/.test(r)), 'the agent row is as it was: ' + JSON.stringify(rows));
+            assert.ok(rows.some(r => /^Backend Dev\b.*Distilled/.test(r)), 'the agent row is as it was: ' + JSON.stringify(rows));
             await shot('knowledge-add-note-saved');
         });
         await S.run('a title that is taken says so and keeps the text', async () => {

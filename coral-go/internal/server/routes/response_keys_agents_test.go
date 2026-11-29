@@ -60,7 +60,7 @@ func TestTeamAgentsTabStatusSendsTheKeysTheFrontendReads(t *testing.T) {
 	requireKeys(t, "status task", tasks[0].(map[string]any), "id", "status", "title")
 }
 
-// The team Knowledge list: GET /api/teams/detail/{team}/knowledge (team_knowledge_page.js reads exists, index, created_at and each agent's name and content).
+// The team Knowledge list: GET /api/teams/detail/{team}/knowledge (team_knowledge_page.js reads exists, index, index_updated_at and each agent's name, content and updated_at: the Updated column, task #22445).
 func TestTeamKnowledgeListSendsTheKeysTheFrontendReads(t *testing.T) {
 	_, h, _, _ := setupSessionsTestServer(t)
 	dir := filepath.Join(h.cfg.CoralDir(), "agent_knowledge", "keys-team")
@@ -70,9 +70,9 @@ func TestTeamKnowledgeListSendsTheKeysTheFrontendReads(t *testing.T) {
 	r := chi.NewRouter()
 	r.Get("/api/teams/detail/{name}/knowledge", h.GetTeamKnowledge)
 	body := decodeListBody(t, r, "/api/teams/detail/keys-team/knowledge")
-	requireKeys(t, "knowledge", body, "exists", "index", "created_at", "agents")
+	requireKeys(t, "knowledge", body, "exists", "index", "index_updated_at", "agents")
 	assert.Equal(t, true, body["exists"])
-	requireKeys(t, "knowledge agent", firstRow(t, "knowledge", body, "agents"), "name", "content")
+	requireKeys(t, "knowledge agent", firstRow(t, "knowledge", body, "agents"), "name", "content", "updated_at")
 	assert.Equal(t, map[string]any{"exists": false}, decodeListBody(t, r, "/api/teams/detail/no-such-team/knowledge"), "a team with none says exists false and nothing else")
 }
 

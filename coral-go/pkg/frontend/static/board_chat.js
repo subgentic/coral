@@ -19,7 +19,8 @@ import { resolveBoardArtifacts } from './board_artifacts.js';
 import { initGrowingTextarea } from './growing_textarea.js';
 import { announceNotice } from './notifications.js';
 import { outcomeUnknownLine } from './outcome_unknown.js';
-import { setAllRows, applyAskUpdates, onRowActions, boardView, saveBoardView, rowParts, applyView, forgetOpenRows, refreshReplies, retagMentions, watchFold, dayLineBefore } from './board_table.js'; // the Board as a table (#7922): the team page's module at dock width
+import { setAllRows, applyAskUpdates, onRowActions, boardView, saveBoardView, applyView, forgetOpenRows, refreshReplies, retagMentions, watchFold, dayLineBefore } from './board_table.js';
+const { rowParts, replyCounts } = await importOnce('./board_row_head.js'); // the row head (task #22445): not at start // the Board as a table (#7922): the team page's module at dock width
 import { messageTimeHtml } from './message_time.js';
 import { keyRoute, build } from './routes.js';
 import { browserLocal } from './safe_storage.js';
@@ -374,6 +375,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     const lastWhen = (it) => it.kind === 'queue' ? it.msgs[it.msgs.length - 1].created_at : it.m.created_at;
     applyView(msgsEl, boardView());
     watchFold(msgsEl, { always: true }); // the dock is narrow: its rows are always the folded two lines
+    const replies = replyCounts(messages);
     morphHtml(msgsEl, loadEarlierHtml + items.map((item, i) => {
         const day = item.nested ? '' : dayLineBefore(item.kind === 'queue' ? item.msgs[0].created_at : item.m.created_at, i > 0 ? lastWhen(items[i - 1]) : null);
         if (item.kind === 'queue') return day + renderTaskQueueRun(item, _formatTime);
@@ -390,7 +392,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         const selectedClass = _boardChatSelectMode && _boardChatSelectedIds.has(m.id) ? ' mb-message-selected' : '';
         const checkbox = _boardChatSelectMode ? `<input type="checkbox" class="check mb-select-checkbox" data-msg-id="${Number(m.id)}" ${_boardChatSelectedIds.has(m.id) ? 'checked' : ''} data-on-click="board-chat-msg-select">` : '';
         const parent = m.reply_to ? messages.find(x => x.id === m.reply_to) : null;
-        const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel: '', replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', more: false, idp: 'dbd' });
+        const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel: '', replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', more: false, idp: 'dbd', replies: replies[m.id] || 0 });
         return day + `<div class="mb-message ${spacing}${alignClass}${selectedClass}${parts.classes}${item.nested ? ' mb-thread-reply' : ''}"${parts.attrs} data-message-id="${Number(m.id)}"${m.reply_to ? ` data-reply-to="${Number(m.reply_to)}"` : ''}${messageAttachmentAttrs(m)} style="${boardMessageColorStyle(color)}">
             ${parts.toggle}
             <div class="mb-message-header">

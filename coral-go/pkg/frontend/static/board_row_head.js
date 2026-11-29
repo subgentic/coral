@@ -1,0 +1,43 @@
+/* A board message's row head in the Table view (task #22445, goal #347; the approved mock v4): the shared row's slots as the board's own markup, since the Chat view, the poll, Select, Export and the agent dock work on
+ * the same .mb-message rows. L1 the kind (a question's hand, a post's bubble) · L2 the message's first words / L3 the context line (the task, whom it mentions or answers) · R2 the sender · R3 the status (an open or
+ * answered Question, else the reply count) · R4 the time · R5 the chevron. The head is one button that opens the row in place. Strings only (escaped); loaded by the board's surfaces when they draw, not at start. */
+import { escapeHtml, escapeAttr } from './html_escape.js';
+import { authorLabel } from './board_author.js';
+import { askBadge } from './board_message_text.js';
+import { tagsOf, chipsOf, layoutChips, contextHtml, snippetOf, isRowOpen, openParts } from './board_table.js';
+
+const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const HAND = svg('M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12M9 12V9.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4a1.5 1.5 0 0 0-3 0');
+const BUBBLE = svg('M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z');
+const CHEV = svg('M9 6l6 6-6 6', 2);
+
+/** The fill of a sender's circle: the eight avatar tokens the tables' people use (variables.css, each 4.5:1 or more against white, the same in both themes). A name always gets the same one. */
+function avatarColor(name) {
+    let h = 0;
+    for (const c of String(name || '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
+    return `var(--avatar-${h % 8 + 1})`;
+}
+
+/** What a message's row adds to the board's own markup, as strings: `toggle` (the one-button head), `tagsOpen` (the tags again at the top of the open message), `actions` (Reply, Copy link, More) and the row's classes.
+ * agent is the sender's name, timeHtml the message's <time>, moreLabel the name of its More button, replies how many messages answer it (the status when it is not a Question). */
+export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self = 'operator', more = true, idp = 'mbd', replies = 0 }) {
+    const tags = tagsOf(m, { replyName, self }), open = isRowOpen(m.id), chips = chipsOf(m, tags), who = authorLabel(m, agent);
+    const initial = (Array.from(String(who || '?'))[0] || '?').toUpperCase();
+    const status = tags.ask ? askBadge(m) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : '';
+    const op = open ? openParts(m.id, agent, moreLabel, more, layoutChips(chips, { all: true })) : null;
+    return {
+        bodyId: `${idp}-${Number(m.id)}`, // each surface its own ids: the team page and the dock can show the same message at once
+        classes: `${open ? ' mb-open' : ''}${tags.ask ? ' mb-q' : ''}${tags.mine ? ' mb-mine' : ''}${replyName ? ' mb-is-reply' : ''}`,
+        toggle: `<button type="button" class="mb-row-toggle" data-on-click="mb-row-toggle" aria-expanded="${escapeAttr(String(open))}" aria-controls="${escapeAttr(idp)}-${Number(m.id)}"><span class="mb-row-kind${tags.ask ? ' is-q' : ''}">${tags.ask ? HAND : BUBBLE}</span><span class="mb-row-main"><span class="mb-row-snippet">${escapeHtml(snippetOf(m.content))}</span><span class="mb-row-tags" data-chips="${escapeAttr(JSON.stringify(chips))}">${contextHtml(chips)}</span></span><span class="mb-row-sender"><span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span></span><span class="mb-row-status">${status}</span>${timeHtml}<span class="mb-row-chev" aria-hidden="true">${CHEV}</span></button>`,
+        tagsOpen: op ? op.tagsOpen : '',
+        actions: op ? op.actions : '',
+        attrs: more ? ` data-more="${escapeAttr(moreLabel)}"` : '', // what an opened row needs to build its actions (a collapsed row has none: a long board is a lot of rows)
+    };
+}
+
+/** How many messages answer each one: { [id]: n }, built once a drawing. */
+export function replyCounts(messages) {
+    const n = Object.create(null);
+    for (const m of messages || []) if (m && m.reply_to) n[m.reply_to] = (n[m.reply_to] || 0) + 1;
+    return n;
+}

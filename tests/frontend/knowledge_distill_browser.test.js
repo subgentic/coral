@@ -133,7 +133,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         await until(`!document.querySelector('.session-group-header .team-distill-chip')`, 'the chip gone');
         check('the Distilling chip is gone', !(await chip()));
         await openKnowledge();
-        await until(`document.querySelectorAll('#team-panel-knowledge tbody tr').length > 0`, 'the entries');
+        await until(`document.querySelectorAll('#team-panel-knowledge .ir-row').length > 0`, 'the entries');
         const done = await panelText();
         check('the tab lists the knowledge: the team\'s index, with its Updated column', /Index/.test(done) && /Updated/.test(done), done.slice(0, 160));
 
