@@ -39,7 +39,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             }
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-            const rowFind = n => `[...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => r.getAttribute('aria-label') === ${JSON.stringify(n)})`; // a file row of the ledger is named by its file
+            const rowFind = n => `[...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => r.querySelector('.nl-file-open')?.textContent.trim() === ${JSON.stringify(n)})`; // a file row of the ledger is found by its file name (its label is longer now: 'File: name. To review. ...')
             const rowGone = n => `!(${rowFind(n)})`;
             const rowThere = n => `!!(${rowFind(n)})`;
             await waitFor(Object.values(names).map(rowThere).join(' && '), at + 'the four real review rows', 20000);
@@ -94,7 +94,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     const q = await where(n, part); if (!q) break;
                     await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.x, y: q.y, button: 'none', buttons: 0, clickCount: 0 });
                     await ev(`(async () => { await ${framesJs(2)}; return true; })()`);
-                    const still = await ev(`(() => { const e = document.elementFromPoint(${q.x}, ${q.y}), tr = e && e.closest('${T} .nl-row'); return !!(tr && tr.getAttribute('aria-label') === ${JSON.stringify(n)}); })()`);
+                    const still = await ev(`(() => { const e = document.elementFromPoint(${q.x}, ${q.y}), tr = e && e.closest('${T} .nl-row'); return !!(tr && tr.querySelector('.nl-file-open')?.textContent.trim() === ${JSON.stringify(n)}); })()`);
                     if (still) p = q;
                 }
                 check(!!p, at + `${label}: found ${n}'s ${part}`); if (!p) return;
