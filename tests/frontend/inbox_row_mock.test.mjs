@@ -82,6 +82,6 @@ const stamp = new Date().toISOString();
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(path.join(dir, 'css/inbox_row.css'), 'utf8');
     assert.ok(!/\.ir-prog::before/.test(css) && /\.ir-prog:not\(\.ir-cols\)::before/.test(css), 'the bar skips .ir-cols');
-    assert.ok(/\.ir-actions \.btn\.ir-primary\s*\{/.test(css), '.ir-primary is styled');
+    assert.ok(/\.ir-actions \.btn\.btn-primary\s*\{/.test(css), '.btn-primary row actions are styled');
 }
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');

@@ -105,7 +105,7 @@
 .ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: none; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
 .ir-actions > .btn:first-child { flex: 0 1 auto; }
 .ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
-.ir-actions .btn.ir-primary { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* a primary hover action (Wake, Start) reads as the primary one */
+.ir-actions .btn.btn-primary { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* a primary hover action (Wake, Start) reads as the primary one */
 .ir-actions .btn-icon, .ir-row :is(.ir-star, .ir-fold) { width: 28px; min-width: 28px; padding: 0; }
 .ir-actions .btn-icon { border-color: var(--control-border); }
 .ir-row .ir-star[aria-pressed=false] { visibility: hidden; }
@@ -134,7 +134,8 @@
 .ir-hcell { min-width: 0; display: flex; align-items: center; position: relative; }
 .ir-sort { display: flex; align-items: center; min-width: 0; max-width: 100%; letter-spacing: inherit; text-transform: inherit; }
 .ir-sort-arrow { flex: none; width: 12px; margin-left: 2px; text-align: center; opacity: 0.55; }
-.ir-hcell[aria-sort=ascending] .ir-sort-arrow, .ir-hcell[aria-sort=descending] .ir-sort-arrow { color: var(--accent); opacity: 1; } /* its room is in its own cell: it never runs into the next header (task #22450) */
+.ir-hcell[aria-sort=ascending] .ir-sort, .ir-hcell[aria-sort=descending] .ir-sort { color: var(--accent); }
+.ir-hcell:not([aria-sort=none]) .ir-sort-arrow { opacity: 1; } /* its room is in its own cell: it never runs into the next header (task #22450) */
 
 /* a touch screen wider than a phone (a coarse pointer) has no hover: the ⋯ sits in the time's place at rest, the status stays */
 @media (pointer: coarse) and (min-width: 768px) {
