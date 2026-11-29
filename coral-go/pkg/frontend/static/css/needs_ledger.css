@@ -357,3 +357,6 @@
 }
 /* A file row's Save for later is a hover-bar icon button of mock v4 (the Orchestrator's ruling on task #22535, over #22320's quiet grey): its glyph is the button ink, --text-primary. */
 .needs-ledger .ir-actions .nl-save-later { color: var(--text-primary); }
+@media (min-width: 768px) {
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .needs-tools:not(:has(*)) { display: none; } /* its icons live in .nl-toolbar-actions: the empty span would still take a gap and push the 1280 row onto a second line (Gemini NEEDS-MUST-6) */
+}
