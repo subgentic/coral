@@ -154,7 +154,7 @@ export function inboxRow(o) {
 const rowTitle = m => txt(m.title);
 const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitle(m)}${m.version ? ` ${txt(m.version)}` : ''}`; // the version is a word of the name, as the title shows it
 function rowLabel(m, team = '') {
-    return [rowName(m), ...(m.badges || []).map(b => b?.text && txt(b.text)), ...(m.unread ? ['Unread'] : []), m.unread && m.status?.text === 'New' ? '' : m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? (m.time.label != null ? txt(m.time.label) : timeSaid(m.time.at)) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
+    return [...(m.unread ? ['Unread'] : []), rowName(m), ...(m.badges || []).map(b => b?.text && txt(b.text)), m.unread && m.status?.text === 'New' ? '' : m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? (m.time.label != null ? txt(m.time.label) : timeSaid(m.time.at)) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
 }
 const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('button, a, input, select')) { const w = make('span', 'ir-cell'); n.before(w); w.append(n); n = w; } n.dataset.col = col; n.setAttribute('role', role); return n; }; // a control keeps its own role inside a cell: a wrapper is the cell (task #22460)
 
