@@ -93,7 +93,7 @@ const team = 'row-' + Date.now().toString(36);
                 await ev(`document.querySelector('${T} .nl-summary .btn-quiet:last-child')?.click(); true`);
             } else {
                 M.assertPhoneStrip(rest, at);
-                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has ⋯ and ▾`);
+                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => ${mobile} === !g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has ${mobile ? 'its ▾ and no ⋯ (mock v4: "▾ on Goal, ⋯ on leaf"; task #22535)' : '⋯ and ▾'}`);
                 assert.equal(await ev(`[...document.querySelectorAll('${T} .nl-phone-chip')].map(b => b.textContent).join('|')`), 'Group: Goal|Tasks: On', `${at}the phone says Group by and Show tasks under its header (mock v4)`);
                 assert.ok(await ev(`(() => { const c = document.querySelector('${T} .nl-phone-chips').getBoundingClientRect(), r = document.querySelector('${T} .ir-list').getBoundingClientRect(); return c.height > 0 && c.bottom <= r.top; })()`), `${at}the chips sit above the list`);
                 await ev(`document.querySelector('${T} .nl-phone-chip').click(); true`);
