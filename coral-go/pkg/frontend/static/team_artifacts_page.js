@@ -504,7 +504,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (selectionBar !== table.bar) { heldFiles.end(); selectionBar = table.bar; wireHeld(table.bar); } // a new table is a new selection bar: the confirmation of the old one is over
             // This table never folds: optional columns disappear as its container narrows.
             if (phoneTeam) { const bleed = document.createElement('div'); bleed.className = 'goals-bleed'; bleed.append(table.el); body.append(bleed); } else body.append(table.el); Toolbar.mountSelection(toolbarRow, artifactState.selected.size ? table.bar : null);
-            if (!model.scope && !phoneTeam && matchMedia('(max-width: 760px)').matches) toolbarRow?.append(table.selectButton); // a team's list on a phone selects by long press, with no Select button
+            if (!inboxTable && !model.scope && !phoneTeam && matchMedia('(max-width: 760px)').matches) toolbarRow?.append(table.selectButton); // a team's list on a phone selects by long press, with no Select button
         }
         root._share?.attach();
         if (model.truncated) body.append(el('p', 'goals-note', 'Some older artifacts are not included in this list.'));

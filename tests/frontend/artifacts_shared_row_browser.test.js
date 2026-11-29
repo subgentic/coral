@@ -51,7 +51,7 @@ const WORLD = `(() => {
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
    const rest=await ev(readRowsJs(scope));await shot('artifacts-shared-'+width+'-'+theme);assertRowNames(rest);
    const toolbar=await ev(`(()=>{const c=document.querySelector('.artifact-table-controls'),r=c.closest('.list-bar-search-row'),f=r.querySelector('.list-bar-toggle'),h=r.querySelector('.inbox-folder-head'),b=c.getBoundingClientRect(),fb=f.getBoundingClientRect();return {controls:b.top,filter:fb.top,head:h.getBoundingClientRect().bottom,headShown:!!h.getClientRects().length};})()`);
-   if(mobile)assert.ok(Math.abs(toolbar.controls-toolbar.filter)<5,'phone order/group/select and Filters share one row: '+JSON.stringify(toolbar));
+   if(mobile){assert.ok(Math.abs(toolbar.controls-toolbar.filter)<5,'phone order/group/select and Filters share one row: '+JSON.stringify(toolbar));await waitFor(`[...document.querySelectorAll('.phone-bar-title-text')].some(n=>n.textContent==='Artifacts')`,'phone heading retains the Artifacts name',5000);}
    else assert.ok(toolbar.controls>=toolbar.head,'Group follows the title row');
    if(!mobile){
     assert.ok(await ev(`document.querySelector('.ia-table .ir-name-cell').getBoundingClientRect().width>=234`),'default 1280 protects the 234px Name track before optional columns');
