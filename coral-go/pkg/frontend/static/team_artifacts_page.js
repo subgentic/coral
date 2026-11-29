@@ -452,7 +452,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             loadArtifacts({ append: model.items.length > 0 && !!model.cursor, keep: true });
         }));
         const toolbarRow = bar.node.querySelector('.list-bar-search-row');
-        toolbarRow?.querySelector('.dt-select-toggle')?.remove();
+        toolbarRow?.querySelector(':scope > .dt-select-toggle')?.remove();
         Toolbar.mountSelection(toolbarRow, null);
         if (!model.scope && toolbarRow && !external) { // All | For review N (#8594): the one tag people look for, one press away; nothing while the team has none
             const pills = reviewPills();

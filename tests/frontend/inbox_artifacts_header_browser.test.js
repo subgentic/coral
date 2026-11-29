@@ -34,7 +34,7 @@ const WORLD = `(() => {
         const h2 = q('#group-table-title'), cnt = q('.session-group-count'), search = q('.list-bar-search-wrap, .list-bar-search'), filt = q('.list-bar-toggle, .list-bar-more');
         const old = view.querySelectorAll('.inbox-artifacts-main > .group-table-head, .inbox-artifacts-count').length;
         const load = [...view.querySelectorAll('*')].find(e => !e.children.length && /^Loading artifacts/.test(e.textContent.trim()));
-        return { phoneTitle: document.querySelector('.phone-bar-title-text')?.textContent, h2: h2 && r(h2), cnt: cnt && r(cnt), cntText: cnt && cnt.textContent, cntColor: cnt && getComputedStyle(cnt).color, textColor: h2 && getComputedStyle(h2).color, search: search && r(search), filt: filt && r(filt), old, load: load && r(load), row: row && r(row),
+        return { controls:q('.artifact-table-controls') && r(q('.artifact-table-controls')), phoneSearch:document.querySelector('.phone-bar-search-row') && r(document.querySelector('.phone-bar-search-row')), phoneTitle: document.querySelector('.phone-bar-title-text')?.textContent, h2: h2 && r(h2), cnt: cnt && r(cnt), cntText: cnt && cnt.textContent, cntColor: cnt && getComputedStyle(cnt).color, textColor: h2 && getComputedStyle(h2).color, search: search && r(search), filt: filt && r(filt), old, load: load && r(load), row: row && r(row),
             tableTop: (view.querySelector('.ia-table, .dt-box, table, .vl-panel') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, viewScroll: view.scrollWidth, viewClient: view.clientWidth,
             outside: row ? [...row.querySelectorAll('.inbox-folder-head, .list-bar-search-wrap, .list-bar-toggle, .list-bar-more')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className) : ['no row'] }; })()`);
     try {
@@ -65,7 +65,8 @@ const WORLD = `(() => {
                 else check(Math.abs(m.h2.cy - m.cnt.cy) <= 10 && m.h2.r <= m.cnt.l + 1, `${at}the count follows the title on one line: ${JSON.stringify([m.h2, m.cnt])}`);
                 if (mobile) check(m.phoneTitle === 'Artifacts', `${at}the phone bar names the folder`);
                 else check(m.search.t >= m.h2.b - 1 && m.search.t >= m.cnt.b - 1, `${at}the search is under the title, not above it: ${JSON.stringify([m.h2, m.search])}`);
-                check(zoom && w < 768 ? m.filt.t >= m.search.t : (m.filt.t < m.search.b && m.filt.l >= m.search.r - 1), `${at}the filter icon is on the search's row, after it (at 200% on a phone it may wrap under it): ${JSON.stringify([m.search, m.filt])}`);
+                if (mobile) {check(m.phoneSearch && m.phoneSearch.b>m.phoneSearch.t, `${at}search is visible in the phone bar`);check(m.controls && (zoom ? m.filt.t>=m.controls.t-1 && m.filt.b<=m.controls.b+1 : Math.abs(m.filt.cy-m.controls.cy)<=2), `${at}Filters is inline with the phone order/group/select controls: ${JSON.stringify([m.controls,m.filt])}`);}
+                else check(zoom && w < 768 ? m.filt.t >= m.search.t : (m.filt.t < m.search.b && m.filt.l >= m.search.r - 1), `${at}the filter icon is on the search's row, after it (at 200% on a phone it may wrap under it): ${JSON.stringify([m.search, m.filt])}`);
             } else check(false, `${at}the header parts are missing: ${JSON.stringify(m)}`);
             check(m.outside.length === 0 && m.viewScroll <= m.viewClient + 1, `${at}nothing is cut or wider than the page (${JSON.stringify(m.outside)}, ${m.viewScroll} of ${m.viewClient})`);
             if (['1440 px dark', '1440 px light', '390 px dark', '390 px light', '390 px 200% text'].includes(label)) await shot('artifacts-header-' + label.replace(/ /g, '-'));
