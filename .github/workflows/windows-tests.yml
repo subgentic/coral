@@ -139,6 +139,9 @@ jobs:
       - name: pkg/tunnel on its own
         if: matrix.shard == 'tunnel'
         run: go test -count=1 -timeout 40m -tags fts5 "./$TUNNEL_PKG"
+      - name: the two prune tests alone (nothing else running on this machine, #22490)
+        if: matrix.shard == 'timing'
+        run: go test -count=10 -cpu 1,4 -timeout 40m -tags fts5 -run 'TestPruningALarge|TestAPruneKeeps' ./internal/background
       - name: the timing packages (internal/board, internal/server)
         if: matrix.shard == 'timing'
         run: |
@@ -146,7 +149,7 @@ jobs:
           read -ra timing <<< "$TIMING_PKGS"
           pkgs=(); for t in "${timing[@]}"; do pkgs+=("./$t"); done
           echo "go test on Windows: ${#pkgs[@]} timing packages: ${pkgs[*]}"
-          go test -count=1 -timeout 40m -tags fts5 "${pkgs[@]}"
+          go test -count=1 -timeout 40m -tags fts5 -skip 'TestPruningALarge|TestAPruneKeeps' "${pkgs[@]}"
       - name: the slow tests of this shard
         if: matrix.shard == 'slow-1' || matrix.shard == 'slow-2'
         run: |
