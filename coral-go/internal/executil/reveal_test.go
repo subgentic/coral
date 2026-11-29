@@ -10,23 +10,18 @@ import (
 )
 
 func TestRevealArgsPerOS(t *testing.T) {
+	// Each case gets a path as that OS writes it, whatever computer the test runs on: Explorer needs the backslashes of a Windows path, Finder and xdg-open the slashes of a Unix one (the old table turned every case's path
+	// into this computer's separators, so on Windows the darwin case expected "/a b/c.txt" of "\a b\c.txt", task #22451).
 	cases := []struct {
-		goos, label, name string
-		args              []string
+		goos, label, path, name string
+		args                    []string
 	}{
-		{"darwin", "Show in Finder", "open", []string{"-R", "/a b/c.txt"}},
-		{"windows", "Show in Explorer", "explorer", []string{"/select,/a b/c.txt"}},
-		{"linux", "Show in folder", "xdg-open", []string{"/a b"}},
+		{"darwin", "Show in Finder", "/a b/c.txt", "open", []string{"-R", "/a b/c.txt"}},
+		{"windows", "Show in Explorer", `C:\a b\c.txt`, "explorer", []string{`/select,C:\a b\c.txt`}},
+		{"linux", "Show in folder", "/a b/c.txt", "xdg-open", []string{filepath.Dir("/a b/c.txt")}}, // the folder, in this computer's separators: xdg-open only ever runs on Linux
 	}
 	for _, c := range cases {
-		name, args := revealArgs(c.goos, filepath.FromSlash("/a b/c.txt"))
-		if c.goos == "windows" {
-			args = []string{"/select," + filepath.FromSlash("/a b/c.txt")}
-			c.args = args
-		}
-		if c.goos == "linux" {
-			c.args = []string{filepath.FromSlash("/a b")}
-		}
+		name, args := revealArgs(c.goos, c.path)
 		assert.Equal(t, c.name, name, c.goos)
 		assert.Equal(t, c.args, args, c.goos)
 		assert.Equal(t, c.label, revealLabel(c.goos))
