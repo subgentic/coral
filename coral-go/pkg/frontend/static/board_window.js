@@ -399,7 +399,7 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
     }
     // An older page can introduce the parent after a search already opened its reply.
     // Transfer that open state to the visible thread once, retaining the hit's ID.
-    const search = boardSearchState(), hit = container.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(String(search.ids[search.index] || ''))}"]`);
+    const search = boardSearchState(), id = search.ids[search.index], hit = id ? container.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(String(id))}"]`) : null;
     if (hit?.matches('.mb-thread-reply.mb-open')) { revealMessage(hit, true); return; }
     highlightBoard(container);
     if (keepAnchor) {
