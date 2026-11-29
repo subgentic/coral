@@ -25,6 +25,9 @@ function addPhoneSearch(host) {
     if (!input || !menu || menu.querySelector('.mb-phone-search')) return;
     const label = document.createElement('label'); label.className = 'mb-phone-search'; label.append('Search');
     const proxy = input.cloneNode(); proxy.id = input.id + '-phone'; proxy.value = input.value; label.append(proxy); menu.prepend(label);
+    const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(input, 'value', { configurable: true, get() { return value.get.call(this); }, set(v) { value.set.call(this, v); proxy.value = value.get.call(this); } });
+    input.addEventListener('input', () => { proxy.value = input.value; });
     proxy.addEventListener('input', () => { input.value = proxy.value; input.dispatchEvent(new Event('input', { bubbles: true })); });
     host.querySelector('.list-bar-toggle')?.addEventListener('click', () => { proxy.value = input.value; if (!menu.hidden && proxy.getClientRects().length) proxy.focus(); });
 }
