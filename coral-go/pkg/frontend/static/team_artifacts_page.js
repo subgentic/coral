@@ -51,6 +51,7 @@ Local paths like /tmp/<file> are not reachable by the user, so always upload. Fu
 
 /** One artifacts list with its own state: the team page's Artifacts tab and an agent's (createArtifactsList()), or the Inbox's Artifacts folder across every team (createArtifactsList({ inbox: true })). */
 export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
+    const mountSelection = (row, node) => { Toolbar.mountSelection(row, node); if (inboxTable) row?.classList.remove('tb-low'); }; // this adapter replaces controls instead of adding a second action row
     let artifactState = DT.tableState();
     const itemKey = item => inbox && serverOf(item) !== LOCAL_SERVER ? `${serverOf(item)}:${artifactKey(item)}` : artifactKey(item);
     // the filters: the team page's (and an agent's), or the Inbox's, which add the team
@@ -453,7 +454,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         }));
         const toolbarRow = bar.node.querySelector('.list-bar-search-row');
         toolbarRow?.querySelector(':scope > .dt-select-toggle')?.remove();
-        Toolbar.mountSelection(toolbarRow, null);
+        mountSelection(toolbarRow, null);
         if (!model.scope && toolbarRow && !external) { // All | For review N (#8594): the one tag people look for, one press away; nothing while the team has none
             const pills = reviewPills();
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
@@ -468,7 +469,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
                 label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
-                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (inboxTable && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => Toolbar.mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (inboxTable && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
+                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (inboxTable && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (inboxTable && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
                 open: (item, tr) => openArtifact(item, tr.querySelector('.ir-name, .dt-primary')),
                 paged: model.hasMore || model.truncated,
                 onPageSort: sort => setFilters({ ...model.filters, sort, ...(inboxTable ? { group: '' } : {}) }),
@@ -503,7 +504,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (!inbox && !model.scope && toolbarRow) { const columns = table.el.querySelector('.cols-hidden-bar'); if (columns) { toolbarRow.querySelector('.cols-hidden-bar')?.remove(); toolbarRow.append(columns); } }
             if (selectionBar !== table.bar) { heldFiles.end(); selectionBar = table.bar; wireHeld(table.bar); } // a new table is a new selection bar: the confirmation of the old one is over
             // This table never folds: optional columns disappear as its container narrows.
-            if (phoneTeam) { const bleed = document.createElement('div'); bleed.className = 'goals-bleed'; bleed.append(table.el); body.append(bleed); } else body.append(table.el); Toolbar.mountSelection(toolbarRow, artifactState.selected.size ? table.bar : null);
+            if (phoneTeam) { const bleed = document.createElement('div'); bleed.className = 'goals-bleed'; bleed.append(table.el); body.append(bleed); } else body.append(table.el); mountSelection(toolbarRow, artifactState.selected.size ? table.bar : null);
             if (!inboxTable && !model.scope && !phoneTeam && matchMedia('(max-width: 760px)').matches) toolbarRow?.append(table.selectButton); // a team's list on a phone selects by long press, with no Select button
         }
         root._share?.attach();
