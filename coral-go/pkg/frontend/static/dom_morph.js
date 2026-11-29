@@ -116,13 +116,15 @@ function parseNodes(html) {
     return [...t.content.childNodes];
 }
 
+const mark = (nodes, added) => { for (const nd of nodes) if (nd.nodeType === 1) added.push(nd); };
+
 function full(parent, html, parts, added) {
     morphStats.full++;
     parent.innerHTML = html;
     const nodes = [...parent.childNodes];
     if (nodes.length === parts.length) _state.set(parent, { parts, nodes });
     else _state.delete(parent); // the parser reshaped it: next time is a full update again
-    for (const nd of nodes) if (nd.nodeType === 1) added.push(nd);
+    mark(nodes, added);
 }
 
 function morphInto(parent, html, depth, added) {
@@ -130,25 +132,18 @@ function morphInto(parent, html, depth, added) {
     const parts = splitAgainst(html, prev && prev.parts);
     const live = parent.childNodes;
     const liveMatches = prev && live.length === prev.nodes.length && prev.nodes.every((nd, k) => live[k] === nd);
-    // More nodes at the end and the old ones unchanged (a message posted to a board, an agent that joined): keep every old
-    // node and parse only the tail. Anything the tail's own parse would reshape falls through to a full update.
-    // What this relies on: the markup is balanced at the top level, each part a complete node. innerHTML on the whole string
-    // and a parse of the tail alone then give the same nodes. That holds for the old parts because the state is only kept
-    // when they parsed to exactly one node each (full() below), and liveMatches checks the live children are those nodes; for
-    // the tail it is checked after the fact, by the tail parsing to exactly as many nodes as it has parts. A tail that the
-    // parser would nest into an earlier part (a stray end tag, an unclosed element) changes that count and takes the full path.
-    // The same when the new nodes sit at the start or in the middle (a post at the top of a newest-first list, task #22599): the old parts are the same at both ends.
+    // More nodes at the end, the start or the middle with every old node unchanged (a message posted to a board; a post at the top of a newest-first list, task #22599): keep the old nodes, parse only the new parts.
+    // Relies on the markup being balanced at the top level (full() keeps state only when each part parsed to one node): another count falls through to a full update.
     if (liveMatches && parts.length > prev.parts.length) {
-        const n = prev.parts.length, m = parts.length;
-        let k = 0, j = 0;
-        while (k < n && prev.parts[k].src === parts[k].src) k++;
-        while (j < n - k && prev.parts[n - 1 - j].src === parts[m - 1 - j].src) j++;
-        const fresh = k + j === n ? parseNodes(parts.slice(k, m - j).map(p => p.src).join('')) : [];
-        if (fresh.length && fresh.length === m - n) {
-            morphStats.kept += n;
-            morphStats.appended += fresh.length;
-            for (const nd of fresh) { parent.insertBefore(nd, prev.nodes[k] || null); if (nd.nodeType === 1) added.push(nd); }
-            _state.set(parent, { parts, nodes: [...prev.nodes.slice(0, k), ...fresh, ...prev.nodes.slice(k)] });
+        // splitAgainst hands back the old part objects around the new ones, so the new ones are where the objects differ.
+        const d = parts.length - prev.parts.length, k = parts.findIndex((p, i) => p !== prev.parts[i]);
+        const fresh = prev.parts.slice(k).every((p, i) => p === parts[k + d + i]) ? parseNodes(parts.slice(k, k + d).map(p => p.src).join('')) : [];
+        if (fresh.length === d) {
+            morphStats.kept += prev.parts.length;
+            morphStats.appended += d;
+            for (const nd of fresh) parent.insertBefore(nd, prev.nodes[k] || null);
+            mark(fresh, added);
+            _state.set(parent, { parts, nodes: prev.nodes.toSpliced(k, 0, ...fresh) });
             return;
         }
     }
@@ -176,7 +171,7 @@ function morphInto(parent, html, depth, added) {
         morphStats.replaced++;
         parent.replaceChild(fresh[0], old);
         nodes[k] = fresh[0];
-        if (fresh[0].nodeType === 1) added.push(fresh[0]);
+        mark(fresh, added);
     }
     _state.set(parent, { parts, nodes });
 }
