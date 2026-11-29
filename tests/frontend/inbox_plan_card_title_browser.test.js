@@ -1,5 +1,5 @@
 // A goal's plan card says the goal, not the file's name (#19273, walk 79 item 3, the Orchestrator's decision): a file for review named plan-goal-<n>.md is headed with the title of the goal it serves, or 'Plan' when it
-// serves none; any other file keeps its own name. Review rows (a read of the owner list) stubbed in the page, like needs_card_rows_browser. Drives Chrome over CDP through agent_view_harness.js.
+// serves none; any other file keeps its own name, and the row's accessible name (the row library's "File: <title>. To review. …", task #22474) says that title too. Review rows (a read of the owner list) stubbed in the page, like needs_card_rows_browser. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -31,7 +31,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.ok(texts.includes('Plan'), 'a plan that serves no goal is headed Plan: ' + JSON.stringify(names));
         assert.ok(texts.includes('notes.md'), 'any other file keeps its own name: ' + JSON.stringify(names));
         assert.ok(!texts.some(t => /^plan-goal-\d+\.md$/.test(t)), 'no plan card carries the file name: ' + JSON.stringify(names));
-        assert.ok(names.some(n => n.label === 'Ship the installer'), 'and the row is named the same for a screen reader: ' + JSON.stringify(names));
+        assert.ok(names.some(n => n.label.startsWith('File: Ship the installer. ')), 'and the row is named the same for a screen reader: ' + JSON.stringify(names));
         console.log('PASS a goal\'s plan card says the goal, not plan-goal-1.md');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
