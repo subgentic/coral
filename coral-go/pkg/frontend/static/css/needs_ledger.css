@@ -341,6 +341,7 @@
 /* The toolbar (Gemini NEEDS-MUST-6, mock v4's .tb-btn): at a mouse it is one line of 32 px controls (the search keeps its 10rem), and Group by and Show tasks are tinted when they are on (Group by: Goal, Show tasks: On). */
 #group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent); }
 #group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active b { color: var(--text-primary); }
+[data-theme="light"] #group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { color: var(--accent-dim); } /* #22555: the light tint behind --accent text was 3.92:1; the deeper accent is 5.7:1, the same blue look (phone_targets_census_b) */
 .needs-ledger-toolbar .nl-toolbar-actions .nl-visible-group { margin-left: 0; } /* the actions' gap spaces them */
 @media (min-width:768px) {
     .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .nl-toolbar-actions { flex-wrap: nowrap; }
