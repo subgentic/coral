@@ -60,17 +60,20 @@ async function inboxRows(path, field, personal = false, follow = 0) { // follow:
     const sums = results.filter(r => r.status === 'fulfilled' && r.value.totals).map(r => r.value.totals);
     const totals = sums.length ? sums.reduce((all, t) => { for (const [k, n] of Object.entries(t)) all[k] = (all[k] || 0) + (Number(n) || 0); return all; }, {}) : null; // each computer's true count per state, added up
     const more = results.some(r => r.status === 'fulfilled' && r.value.more);
-    return Object.defineProperties(merged, { failed: { value: failed }, updates: { value: updates }, totals: { value: totals }, more: { value: more } });
+    const missed = new Set(servers.filter((_, i) => results[i].status === 'rejected')); // the computers that gave no answer: the goal reads keep their last rows and take the rest
+    return Object.defineProperties(merged, { failed: { value: failed }, updates: { value: updates }, totals: { value: totals }, more: { value: more }, missed: { value: missed } });
 }
 
 /** Open goals from this Coral and its registered machines, preserving team identity. */
-let goalsFailed = false, doneCapped = false, allCapped = false, goalUpdates = [], goalTotals = null;
+let goalsFailed = false, doneCapped = false, allCapped = false, goalUpdates = [], goalTotals = null, goalsMissed = new Set();
 const GOAL_PAGES = 20; // 20 more pages of 100 open goals per computer at the most
 export const goalsUpdateNote = () => goalUpdates.join('. ');
 const DONE_PAGE = 100;
 /** Whether a computer sent a whole page of finished goals: there may be newer ones that are not listed (#14613); the Done list then says it shows the first ones. */
 export const doneGoalsCapped = (kind = 'done') => kind === 'all' ? allCapped : doneCapped;
 export const goalsReadFailed = () => goalsFailed;
+/** The computers the last goals read got no answer from (one refusing computer must not blank the others' goals, #22362). */
+export const goalsUnanswered = () => goalsMissed;
 /** ONE read of the goals per call, as Security's conditions on the goals reader pin (#13389: one request in flight, one per gap): the open goals, or, with `finished`, the goals that are done (state=done, the first DONE_PAGE a computer sends, oldest first). The Goals folder asks for the finished ones only while its Done pill is picked (#14601, #14641: a second read on every gap broke the one-read-per-gap rule and the Hub's query census). */
 export async function listInboxGoals(finished = false, archived = false) { // finished: true or 'done' for the done goals, 'dropped' for the dropped ones (#16371), 'all' for the open ones and one page of the finished, false for the open ones
     const tail = archived ? '&include_archived=1' : '';
@@ -82,7 +85,7 @@ export async function listInboxGoals(finished = false, archived = false) { // fi
     if (finished === 'all') { parts.push(await open()); parts.push(await closed('done,dropped')); }
     else parts.push(finished ? await closed(closedState) : await open());
     const rows = Object.defineProperties(parts.flatMap(p => p), { failed: { value: parts.some(p => p.failed) }, updates: { value: parts.flatMap(p => p.updates || []) } });
-    goalsFailed = !!rows.failed; goalUpdates = rows.updates || [];
+    goalsFailed = !!rows.failed; goalUpdates = rows.updates || []; goalsMissed = new Set(parts.flatMap(p => [...(p.missed || [])]));
     goalTotals = parts.map(p => p.totals).find(Boolean) || goalTotals;
     const capped = rows => Object.values(rows.reduce((n, d) => (n[d.server] = (n[d.server] || 0) + 1, n), {})).some(n => n >= DONE_PAGE);
     const closedRows = finished === 'all' ? parts[1] : finished ? parts[0] : [];
