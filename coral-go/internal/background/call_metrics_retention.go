@@ -60,6 +60,7 @@ func (j *CallMetricsRetention) RunOnce(ctx context.Context) int64 {
 	capped := false
 	tune := newBatchTuner(j.BatchSize, j.Pause)
 	for ctx.Err() == nil {
+		j.checkpoint(ctx) // the writes that came in during the pause may have grown the log past the threshold: copy it out before this batch adds to it (#22490)
 		batch := tune.Size()
 		if left := j.RunCap - total; left < int64(batch) {
 			batch = int(left)
@@ -109,6 +110,7 @@ func (j *CallMetricsRetention) RunOnce(ctx context.Context) int64 {
 func (j *CallMetricsRetention) pruneHourly(ctx context.Context, cutoff time.Time) (total int64) {
 	tune := newBatchTuner(j.BatchSize, j.Pause)
 	for ctx.Err() == nil {
+		j.checkpoint(ctx) // the writes that came in during the pause may have grown the log past the threshold: copy it out before this batch adds to it (#22490)
 		batch := tune.Size()
 		t0 := time.Now()
 		n, err := j.db.PruneCallMetricsHourlyBatch(ctx, cutoff, batch)
@@ -134,8 +136,8 @@ func (j *CallMetricsRetention) pruneHourly(ctx context.Context, cutoff time.Time
 	return total
 }
 
-// walCheckpointAt is the WAL size at which a prune batch checkpoints (a quarter of the 1 MiB the log is held under).
-const walCheckpointAt = 256 << 10
+// walCheckpointAt is the WAL size at which a prune batch checkpoints (an eighth of the 1 MiB the log is held under).
+const walCheckpointAt = 128 << 10
 
 // checkpoint copies the batch just deleted out of the WAL, timed with the batch (#22119): the tuner then sizes the batch by what it costs the writer in all, and no later write copies megabytes of WAL.
 func (j *CallMetricsRetention) checkpoint(ctx context.Context) {
