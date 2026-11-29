@@ -59,16 +59,16 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Plan Writer', job_title: 'Writer' }) }).then(() => true)`);
             await ev(`(() => { const original = window.fetch;
                 const row = (id, name, extra) => Object.assign({ id, name, media_type: 'text/markdown', size: 4200, created_at: new Date(Date.now() - 3600000).toISOString(), updated_at: new Date(Date.now() - 3600000).toISOString(), source: 'upload', available: true, uri: 'coral://artifacts/' + id, produced_by: 'Plan Writer', board_id: ${JSON.stringify(team)}, tags: [] }, extra);
-                const items = [row('${H3}', 'release-plan.md', { file_id: '${FILE}', version_line: ${JSON.stringify(lineOf(3))} }), row('${'7'.repeat(64)}', 'plain-notes.md', {})];
+                const items = [row('${H3}', 'release-plan.md', { file_id: '${FILE}', version:3, version_line: ${JSON.stringify(lineOf(3))} }), row('${'7'.repeat(64)}', 'plain-notes.md', {})];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
                     if (u.pathname === '/api/team-artifacts') return Promise.resolve(new Response(JSON.stringify({ artifacts: items, teams: [], all: 2, total: 2, tag_counts: {}, has_more: false, truncated: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     return original(url, opts); };
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('artifacts')).then(() => true)`);
-            try { await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length >= 2`, at + 'the two rows', 15000); }
+            try { await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length >= 2`, at + 'the two rows', 15000); }
             catch (e) { const d = await ev(`JSON.stringify({ rows: document.querySelectorAll('tbody tr').length, text: (document.getElementById('group-table-view') || document.body).innerText.slice(0, 300) })`).catch(x => String(x)); throw new Error(e.message + ' | page: ' + d); }
-            const rows = await ev(`[...document.querySelectorAll('#group-table-view tbody tr')].map(r => r.textContent)`);
-            check(rows.some(t => t.includes('release-plan.md') && t.includes(headOf(3))), at + `the row with a file id says its line: ${JSON.stringify(rows)}`);
+            const rows = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map(r => r.textContent)`);
+            check(rows.some(t => t.includes('release-plan.md') && /\bv3\b/.test(t)), at + `the shared row shows its latest v3 label: ${JSON.stringify(rows)}`);
             check(rows.filter(t => t.includes('plain-notes.md')).every(t => !/version \d+ of/.test(t)), at + `a row with no id says none: ${JSON.stringify(rows)}`);
             await removeBoards(ev, [team]).catch(() => {});
         }
