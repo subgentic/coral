@@ -50,8 +50,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     click(side.querySelector('[data-ir-ctl=star]')); click(side.querySelector('[data-ir-ctl=team]')); click(side.querySelector('[data-ir-ctl=agent]')); click(side.querySelector('[data-ir-ctl="act:0"]')); click(main.querySelector('.ir-context'));
     click(child.querySelector('[data-ir-ctl="act:1"]'));
     const box = row.querySelector('[data-ir-ctl=select]'); box.checked = true; box.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.deepEqual(ran, ['star', 'team', 'agent', 'act0', 'open', 'dismiss', 'sel:true'], 'act:1 runs that row\'s second action; a plain click opens; the checkbox reports');
-    ran.length = 0; click(fold); assert.equal(group.hidden, true); assert.equal(fold.getAttribute('aria-expanded'), 'false'); assert.match(row.getAttribute('aria-label'), /Collapsed$/); assert.deepEqual(ran, ['fold:false']);
+    assert.deepEqual(ran, ['star', 'team', 'agent', 'act0', 'fold:false', 'dismiss', 'sel:true'], 'act:1 runs that row\'s second action; a plain click on a goal head folds it (task #22509); the checkbox reports');
+    setFold(row, true); ran.length = 0; click(fold); assert.equal(group.hidden, true); assert.equal(fold.getAttribute('aria-expanded'), 'false'); assert.match(row.getAttribute('aria-label'), /Collapsed$/); assert.deepEqual(ran, ['fold:false']);
     assert.equal(fold.getAttribute('aria-label'), 'Expand goal 104: Checkout flow refresh'); setFold(row, true); assert.equal(group.hidden, false); assert.equal(modelOf(row).fold.open, true);
     // keys: Enter opens, Space folds, Down moves to the next visible row with the same control
     ran.length = 0; row.focus(); key(row, 'Enter'); key(row, ' '); assert.deepEqual(ran, ['open', 'fold:false']); key(row, 'ArrowRight'); assert.equal(group.hidden, false);
