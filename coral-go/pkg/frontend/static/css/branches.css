@@ -24,7 +24,7 @@
 /* Team mock v4: compact branch rows, with details owned by the right-rail fold. */
 .branches-row .ir-name, .branches-remote { font-family:var(--font-mono); }
 .branches-row .ir-badge { margin-left:0; }
-.branches-row .ir-title { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; }
+.branches-row > .ir-main > .ir-title { display:flex; align-items:center; gap:4px 7px; min-width:0; flex-wrap:wrap; }
 .branches-tone-green > .ir-kind { color:var(--success-text); }
 .branches-tone-red > .ir-kind { color:var(--error-text); }
 .branches-tone-blue > .ir-kind { color:var(--accent); }
