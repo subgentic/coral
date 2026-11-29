@@ -41,9 +41,16 @@ const stamp = new Date().toISOString();
 // a touch screen wider than a phone has no hover: its actions go to the ⋯ menu and the star is a mark, as on a phone
 {
     const m = { kind: 'item', file: 'doc', key: 'f:1', title: 'Checkout copy', open: { run() {} }, star: { on: true, run() {} }, actions: [{ label: 'Open', run() {} }, { label: 'Copy', run() {} }], time: { at: stamp } };
-    const had = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: /hover: none/.test(q) });
+    const had = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: /pointer: coarse/.test(q) });
     try { const { row } = rowOf(m, { phone: false }); assert.equal(row.querySelectorAll('.ir-hover .btn:not(.ir-more)').length, 0, 'no worded buttons: they are in the menu'); assert.ok(row.querySelector('.ir-more'), 'the ⋯ is there to reach them'); assert.ok(row.querySelector('.ir-star-mark'), 'the star is a mark'); }
     finally { globalThis.matchMedia = had; }
     const { row } = rowOf(m, { phone: false }); assert.equal(row.querySelectorAll('.ir-hover .btn:not(.ir-more)').length, 2, 'a mouse keeps its hover buttons');
+}
+// generic badges beside the title and a literal R4 label, both in the row's accessible name
+{
+    const { row } = rowOf({ kind: 'item', file: 'doc', key: 'b:1', title: 'feature/login', badges: [{ text: 'PR #418', tone: 'blue' }, { text: 'original folder' }], open: { run() {} }, time: { label: 'Hub linked' }, status: { text: 'Open', tone: 'green' } }, { phone: false });
+    const bs = [...row.querySelectorAll('.ir-title .ir-badge')]; assert.deepEqual(bs.map(b => b.textContent), ['PR #418', 'original folder']); assert.ok(bs[0].classList.contains('ir-tone-blue') && bs[1].classList.contains('ir-tone-neutral'));
+    assert.equal(row.querySelector('.ir-time').textContent, 'Hub linked'); assert.ok(!row.querySelector('time'), 'a literal label is not a <time>');
+    assert.equal(row.getAttribute('aria-label'), 'File: feature/login. PR #418. original folder. Open. Hub linked');
 }
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');
