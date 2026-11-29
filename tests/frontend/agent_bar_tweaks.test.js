@@ -206,7 +206,7 @@ async function run() {
                     metaDisplay: cs(q('.session-mobile-meta')),
                     bannerText: q('.session-mobile-banner') ? q('.session-mobile-banner').textContent.trim() : null,
                     padTop: getComputedStyle(li).paddingTop,
-                    height: li.getBoundingClientRect().height,
+                    height: li.getBoundingClientRect().height, modelH: (li.querySelector('.session-model') ? li.querySelector('.session-model').getBoundingClientRect().height : 0),
                     attention: li.classList.contains('needs-attention'),
                     ariaLabel: li.getAttribute('aria-label'),
                     ctxPill: q('.session-ctx-pill') ? q('.session-ctx-pill').textContent.trim() : null,
@@ -221,7 +221,7 @@ async function run() {
         // D5 badge-only: ordering preserved exactly (folders are grouped by
         // insertion order; within a folder the payload order is kept).
         const order = rows.map(r => r.sid).join(',');
-        check('every row is one line, 33 px (#9686, agent sidebar v2)', rows.every(r => r.height >= 32 && r.height <= 34), JSON.stringify(rows.map(r => r.height)));
+        check('every row is one line, 33 px (#9686, agent sidebar v2) less its model line (Show model is on by default, #14977, and an agent with no model on record shows its provider there, task #22337; mock v2 draws no model line)', rows.every(r => r.height - r.modelH >= 32 && r.height - r.modelH <= 34), JSON.stringify(rows.map(r => [r.height, r.modelH])));
         check('session ordering preserved (no attention sort)',
             order === ORDER, order);
 
