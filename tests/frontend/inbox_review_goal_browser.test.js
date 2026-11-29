@@ -50,7 +50,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(gone.rows >= 9 && gone.goalCells === 0 && gone.noGoalText === 0 && !gone.goalHead, 'a review row shows no goal, task link or Goal column: ' + JSON.stringify(gone));
                 // v19 files use a subject, review question and author icon; goal/task facts stay in Details below.
                 for(const name of ['01','04','05','10']) {
-                    assert.ok(await ev(`(()=>{const r=${row('Review file '+name+'.txt')};return !!r?.querySelector('.nl-file-open')&&!!r.querySelector('.goal-decision-agent-icon')&&!r.querySelector('.inbox-pill');})()`),'ledger anatomy for file '+name);
+                    assert.ok(await ev(`(()=>{const r=${row('Review file '+name+'.txt')};return !!r?.querySelector('.nl-file-open')&&!!r.querySelector('.ir-agent')&&!r.querySelector('.inbox-pill');})()`),'ledger anatomy for file '+name);
                 }
                 if(width===390)await ev(`document.querySelector('.nl-phone-count').click();true`);
                 // the Filters panel's Goal field
