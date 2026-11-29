@@ -901,4 +901,11 @@
     .nl-file .nl-side > .nl-side-team { grid-column: 1 / -1; grid-row: 2; max-width: 120px; margin-block: -13px; } /* its 44 px tap area overlaps the lines around it */
     .nl-file .nl-side > .nl-side-team ~ .nl-when { grid-row: 3; } /* the wait stays last */
 }
-
+/* A question with no choices (task #22359): at a mouse, in a row wide enough for its words and the controls (36em: it follows the text size), its Write an answer is a hover control at
+   the right and the row keeps no empty line for it (30 such rows ran ~3900 px). A phone, a narrow row or large text show it in the row as before. An error in its box keeps the box shown. */
+.nl-question:has(> .nl-body > .nl-answer-only) { container-type: inline-size; }
+.nl-hover-actions .nl-answer-hover { display: none; }
+@media (min-width:768px) and (pointer:fine) { @container (min-width: 36em) {
+    .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; }
+    .nl-hover-actions .btn.nl-answer-hover { display: inline-flex; }
+} }

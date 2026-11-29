@@ -146,7 +146,7 @@ export function needsLedger(cfg) {
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'), text = lines.slice(1).join('\n'); cfg.questionBox(box, row, text); body.append(box); }
         if (isQuestion) { const extra = cfg.questionExtra?.(row); if (extra) body.append(extra); }
         if (isPermission) body.append(el('code', 'nl-command', words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '')));
-        let actionNode = actions(row);
+        let actionNode = actions(row), answerOnly = null;
         const extras = [{ label: row.review ? 'Open file' : isPermission ? 'Open terminal' : isQuestion ? 'Open question' : 'Open', run: () => isPermission ? cfg.openTerminal(row) : open(row) }];
         if (actionNode instanceof Node) {
             actionNode.classList.add('nl-actions');
@@ -155,6 +155,8 @@ export function needsLedger(cfg) {
                 else if (b.getAttribute('role') === 'menuitem' && b.closest('.inbox-row-more')) extras.push({ label: b.textContent.trim(), run: () => b.click() }); // the row's own menu is hidden here (.nl-actions .inbox-row-more): its other items, an agent question's Answered in chat (#19355), go in the row's More
                 if (isQuestion && ['Answer', 'Custom answer'].includes(b.textContent.trim())) b.textContent = 'Write an answer';
             }
+            const shown = [...actionNode.querySelectorAll('button')].filter(b => !b.hidden && !b.closest('.inbox-row-more'));
+            if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer') { answerOnly = shown[0]; actionNode.classList.add('nl-answer-only'); } // a question with no choices (task #22359): at a mouse its one button joins the hover controls, so the row keeps no empty line for it
             if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.textContent.trim() === 'Write an answer') cfg.readQuestion(row); }, { capture: true });
             if (row.review) actionNode.hidden = true; // files open once; review decisions stay in the viewer
             body.append(actionNode);
@@ -166,7 +168,7 @@ export function needsLedger(cfg) {
         if (row.review) side.append(cfg.fileAgent(row));
         if (unread(row)) side.append(el('span', 'nl-new', 'New'));
         const when = el('time', 'nl-when', cfg.when(row)); when.dateTime = row.waiting_since || ''; side.append(when);
-        if (!row.review) { const hover = el('span', 'nl-hover-actions'); for (const entry of extraActions.filter(x => (!isQuestion || ['Dismiss', 'Answered in chat', 'Remove from Needs you'].includes(x.label)) && !inBody.has(x.label))) hover.append(button(entry.label, 'btn btn-small btn-quiet', entry.run)); side.prepend(hover); more(side, extraActions, title); }
+        if (!row.review) { const hover = el('span', 'nl-hover-actions'); for (const entry of extraActions.filter(x => (!isQuestion || ['Dismiss', 'Answered in chat', 'Remove from Needs you'].includes(x.label)) && !inBody.has(x.label))) hover.append(button(entry.label, 'btn btn-small btn-quiet', entry.run)); if (answerOnly) { const b = button('Write an answer', 'btn btn-small btn-quiet nl-answer-hover', () => answerOnly.click()); b.setAttribute('aria-label', answerOnly.getAttribute('aria-label') || 'Write an answer'); hover.prepend(b); } side.prepend(hover); more(side, extraActions, title); }
         else {
             cfg.dragFile?.(r, row); // a file row dragged onto Saved is saved (#11641)
             const entries = cfg.decidedFile(row) ? extraActions.filter(x => x.label === 'Dismiss') : [], save = cfg.saveLater?.(row), hover = el('span', 'nl-hover-actions nl-save-hover');
