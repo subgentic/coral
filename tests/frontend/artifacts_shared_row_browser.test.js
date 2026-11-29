@@ -1,0 +1,78 @@
+// Shared Artifacts rows: full-list server sorts, table roles and alignment, narrow container steps,
+// grouping and phone fact strips. Real folder/adapter/detail pane; stood-in file route on isolated server.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const BASE = require('./test_base').BASE;
+const { coralReady, framesJs } = require('./helpers/wait');
+const { readRowsJs, assertHover, assertFocusSwap, assertPhoneStrip, assertRowNames } = require('./helpers/inbox_row_measure');
+const WORLD = `(() => {
+    const real = window.fetch; window.__ta = []; window.__star = [];
+    const at = m => new Date(Date.now() - m * 60000).toISOString();
+    const A = [
+        { n: 1, name: 'beta-notes.txt', mt: 'text/plain', board: 'beta', m: 5, task: 12, title: 'Write the notes' },
+        { n: 2, name: 'alpha-report.md', mt: 'text/markdown', board: 'alpha', m: 20, task: 7, title: 'Build the report' },
+        { n: 3, name: 'beta-data.json', mt: 'application/json', board: 'beta', m: 40, task: 11, title: 'Export the data' },
+        { n: 4, name: 'alpha-chart.png', mt: 'image/png', board: 'alpha', m: 60, task: 8, title: 'Draw the chart' },
+        { n: 5, name: 'alpha-plan.md', mt: 'text/markdown', board: 'alpha', m: 90, task: 6, title: 'Plan the work' },
+    ].map(a => ({ id: String(a.n).padStart(64, '0'), name: a.name, media_type: a.mt, size: 1000 * a.n, created_at: at(a.m), task_id: a.task, task_title: a.title, source: 'task', uri: 'coral://artifacts/' + String(a.n).padStart(64, '0'),
+        available: true, inline: false, reference_count: 1, board_id: a.board, team: a.board, uploader: a.board === 'alpha' ? 'Writer' : 'Reviewer', produced_by: a.board === 'alpha' ? 'Writer' : 'Reviewer', goal_id: a.n < 4 ? 7 : 8, goal_title: a.n < 4 ? 'Ship the report' : 'Publish the charts', tags: ['for review'], version: 3, starred: a.n === 2 }));
+    const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } }));
+    window.fetch = (u, o = {}) => {
+        const url = new URL(String(u), location.origin), p = url.pathname, m = (o.method || 'GET').toUpperCase();
+        if (p === '/api/team-artifacts' && m === 'GET') {
+            window.__ta.push(url.search);
+            const teams = url.searchParams.getAll('team'), q = (url.searchParams.get('q') || '').toLowerCase();
+            const rows = A.filter(a => (!teams.length || teams.includes(a.board_id)) && (!q || a.name.includes(q)));
+            const limit = Number(url.searchParams.get('limit') || 100);
+            return json({ artifacts: rows.slice(0, limit), limit, offset: 0, has_more: rows.length > limit, truncated: false, total: rows.length, all: A.length,
+                teams: [{ board_id: 'alpha', team: 'alpha', all: 3 }, { board_id: 'beta', team: 'beta', all: 2 }] });
+        }
+        const sr = /^\\/api\\/artifacts\\/([0-9a-f]{64})\\/star$/.exec(p); if (sr && (m === 'PUT' || m === 'DELETE')) { window.__star.push(m + ' ' + sr[1]); return json({ starred: m === 'PUT' }); }
+        if (p === '/api/system/artifact-store/kept') return json({ kept: [] });
+        let r = /^\\/api\\/artifacts\\/([0-9a-f]{64})$/.exec(p);
+        if (r && m === 'GET') return Promise.resolve(new Response('the text of ' + r[1].replace(/^0+/, ''), { status: 200, headers: { 'content-type': 'text/plain' } }));
+        if (/^\\/api\\/artifacts\\/[0-9a-f]{64}\\/(meta|readers|comments)/.test(p)) return json({ error: 'not found' }, 404);
+        return real(u, o);
+    };
+    return true; })()`;
+(async()=>{
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
+ const shot=require('./helpers/scene_shots')(Page),scope='.ia-table';
+ try{
+  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  for(const [width,height,mobile] of [[1280,800,false],[390,844,true]])for(const theme of ['light','dark']){
+   await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile});await Emulation.setTouchEmulationEnabled({enabled:mobile});
+   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','liveListLoaded','settings');await ev(WORLD);
+   await ev(`localStorage.removeItem('coral-team-artifacts-filters:@inbox');localStorage.removeItem('coral-artifact-table-sort');document.documentElement.dataset.theme=${JSON.stringify(theme)};window.switchNavTab('hub-inbox');true`);
+   await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('artifacts')).then(()=>true)`);
+   await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key]').length===5`,'five shared artifact rows',12000);
+   assert.equal(await ev(`document.querySelector('.ia-table').getAttribute('role')`),mobile?'list':'table');
+   await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
+   const rest=await ev(readRowsJs(scope));assertRowNames(rest);
+   if(mobile){assertPhoneStrip(rest);assert.ok(await ev(`[...document.querySelectorAll('.artifact-fact-strip')].every(n=>n.getBoundingClientRect().height<25&&n.textContent.includes('·'))`),'phone fact strips stay one line');
+    await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`window.__ta.some(s=>new URLSearchParams(s).get('sort')==='name')`,'phone sort asks server',6000);
+   }else{
+    await assertHover({ev,Input:client.Input,framesJs,scope,sel:'.ir-row[data-key]',rest,zone:185});
+    await assertFocusSwap({ev,Input:client.Input,framesJs,scope,sel:'.ir-row[data-key]',rest,zone:185});
+    for(const [key,words] of Object.entries({name:['name','name_desc'],goal:['goal','goal_desc'],type:['type','type_desc'],size:['size','size_asc'],team:['team','team_desc'],agent:['uploader','uploader_desc'],status:['status','status_desc'],time:['newest','oldest']})){
+     for(let n=0;n<2;n++){
+      await ev(`window.__ta=[];document.querySelector('.ir-head [data-ir-ctl="sort:${key}"]').click();true`);
+      await waitFor(`window.__ta.some(s=>new URLSearchParams(s).get('sort')===${JSON.stringify(words[n])})`,key+' server order '+words[n],6000);
+      await waitFor(`document.querySelector('.ir-head [data-col="${key}"]').getAttribute('aria-sort')===${JSON.stringify((key==='size'||key==='time')?(n?'ascending':'descending'):(n?'descending':'ascending'))}`,key+' aria-sort',6000);
+     }
+    }
+    await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`document.querySelectorAll('.ia-table > .ir-group').length>=2`,'goal groups',6000);
+    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&r.querySelector('[data-col=goal]').textContent===''&&r.querySelector('[data-col=team]').textContent==='')`),'group children inherit goal and team');
+    await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
+    await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
+    for(const size of [1050,990,930,850,770,650,550,430]){
+     await ev(`document.querySelector('.inbox-artifacts-table').style.width='${size}px';true`);await ev(framesJs(3));
+     const bounds=await ev(`(()=>{const l=document.querySelector('.ia-table');return {w:l.clientWidth,s:l.scrollWidth}})()`);assert.ok(bounds.s<=bounds.w+1,'container '+size+' no horizontal overflow '+JSON.stringify(bounds));
+    }
+    await ev(`document.querySelector('.inbox-artifacts-table').style.width='';document.querySelector('.detail-close')?.click();true`);
+   }
+   await shot('artifacts-shared-'+width+'-'+theme);
+  }
+ }finally{await client.close();}
+ console.log('artifacts_shared_row_browser: ok');
+})().catch(e=>{console.error(e);process.exit(1);});

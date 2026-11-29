@@ -1,0 +1,79 @@
+/* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
+ * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
+import { importOnce } from './import_once.js';
+import { isPhoneLayout } from './phone_layout.js';
+import { browserLocal } from './safe_storage.js';
+import { loadStyles } from './lazy_styles.js';
+const [{ rowList, rowOf, rowHeader, swapRows, groupBody }, { el }, Item, { artifactSelection }] = await Promise.all([
+    importOnce('./inbox_row.js'), importOnce('./data_table.js'), importOnce('./artifact_item.js'), importOnce('./inbox_artifact_selection.js'), loadStyles('inbox_artifacts_table.css')]);
+const SORT_KEY = 'coral-artifact-table-sort';
+// One contract for header availability and the server's order. Never sort a loaded page.
+export const SORT_WORDS = { name: ['name', 'name_desc'], goal: ['goal', 'goal_desc'], type: ['type', 'type_desc'], size: ['size_asc', 'size'], team: ['team', 'team_desc'], uploader: ['uploader', 'uploader_desc'], status: ['status', 'status_desc'], updated: ['oldest', 'newest'] };
+const columns = [{key:'name',label:'Name'}, {key:'goal',label:'Goal'}, {key:'type',label:'Type'}, {key:'size',label:'Size',align:'end',firstDir:'desc'}, {key:'star',label:'Star',hideLabel:true}, {key:'team',label:'Team'}, {key:'uploader',label:'Uploaded by'}, {key:'status',label:'Status'}, {key:'updated',label:'Updated',firstDir:'desc'}];
+const views = new WeakMap();
+const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
+const status = words => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:'To review',tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
+const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
+export function artifactsTable(cfg) {
+    const st = cfg.state, phone = isPhoneLayout(), keyOf = cfg.rowKey || Item.itemKey;
+    if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
+    cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
+    let v = views.get(st);
+    if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());views.set(st,v); }
+    const signature=JSON.stringify([cfg.rows,phone,st.sort,cfg.group,cfg.current,[...st.selected],st.select,cfg.footer?.text,cfg.footer?.more?.busy]);
+    if(v.signature===signature)return v.result;
+    v.signature=signature;
+    const {list} = v;
+    list.classList.toggle('ir-table', !phone); list.setAttribute('role', phone ? 'list' : 'table');
+    list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
+    let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
+    st.sort ||= saved && SORT_WORDS[saved.key] && ['asc','desc'].includes(saved.dir) ? saved : {key:'updated',dir:'desc'};
+    const order = (key,dir) => { st.sort={key,dir}; browserLocal.set(SORT_KEY,JSON.stringify(st.sort)); cfg.onPageSort(SORT_WORDS[key][dir==='desc'?1:0]); };
+    const eligible = item => cfg.selectable.canSelect(item);
+    const sync = () => {
+        for (const row of list.querySelectorAll('.ir-row[data-key]')) { const on=st.selected.has(row.dataset.key); row.setAttribute('aria-selected',String(on)); const box=row.querySelector('[data-ir-ctl=select]'); if(box)box.checked=on; }
+        const available=cfg.rows.filter(eligible), box=list.querySelector('.ir-head [data-ir-ctl=selectall]');
+        if(box){const n=available.filter(i=>st.selected.has(keyOf(i))).length;box.checked=n>0&&n===available.length;box.indeterminate=n>0&&n<available.length;box.disabled=!available.length;}
+        for(const [head,items] of v.groups||[]){const cb=head.querySelector('[data-ir-ctl=select]'), n=items.filter(i=>st.selected.has(keyOf(i))).length;if(cb){cb.checked=n>0&&n===items.length;cb.indeterminate=n>0&&n<items.length;}}
+        list.classList.toggle('ir-selecting',!!st.select); v.selection?.draw(); cfg.selectable.onChange(new Set(st.selected));
+    };
+    const select = (item,on,event) => {
+        const key=keyOf(item), keys=cfg.rows.filter(eligible).map(keyOf), i=keys.indexOf(key), a=keys.indexOf(st.anchor);
+        for(const k of event?.shiftKey && a>=0 ? keys.slice(Math.min(a,i),Math.max(a,i)+1) : [key]) { if(on)st.selected.add(k);else st.selected.delete(k); }
+        st.anchor=key;sync();
+    };
+    const all = items => ({checked:items.length>0&&items.every(i=>st.selected.has(keyOf(i))),indeterminate:items.some(i=>st.selected.has(keyOf(i)))&&!items.every(i=>st.selected.has(keyOf(i))),label:'Select artifacts',onChange:on=>{items.filter(eligible).forEach(i=>{if(on)st.selected.add(keyOf(i));else st.selected.delete(keyOf(i));});sync();}});
+    const nodes=[];v.groups=[];
+    const makeRow=(item,grouped=false)=>{
+        const name=Item.readableName(item),hex=Item.managedHex(item),goal=cfg.goalCell(item),typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
+        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip',typ),el('span','chip',size));if(goal){facts.append(' · ',goal);}
+        const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
+            select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
+            open:{run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)},context:phone?[{node:facts}]:[],
+            cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',text:typ},{key:'size',text:size,align:'end'}],
+            star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
+            team:grouped?undefined:{text:cfg.placeOf(item)},agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
+            actions:[{label:'Open',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
+        if(phone)m.cols=[];
+        const r=rowOf(m,{phone,table:!phone}).row;r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
+    };
+    list.querySelector('.ir-head')?.remove();
+    if(!phone) list.prepend(rowHeader({columns:columns.map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
+    if(cfg.group==='goal'){
+        const groups=new Map();for(const item of cfg.rows){const k=`${item.board_id}:${item.goal_id||0}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
+        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${key.replace(/[^a-z0-9]/gi,'-')}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal');if(!phone)body.setAttribute('role','rowgroup');
+            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',select:all(items.filter(eligible)),team:{text:cfg.placeOf(first)},fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone}).row;
+            if(!phone){head.setAttribute('role','row');head.querySelector('.ir-title')?.setAttribute('aria-colspan','8');}
+            v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
+    }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
+    swapRows(list,nodes);
+    v.selection=artifactSelection(st,cfg.selectable,sync);v.bar=v.selection.bar;
+    v.el.querySelector('.artifact-table-controls')?.remove();const controls=el('div','artifact-table-controls');controls.setAttribute('role','toolbar');controls.setAttribute('aria-label','Artifact order and grouping');controls.append(v.selection.live);
+    const cycle=[['updated','desc','Updated ↓'],['name','asc','Name ↑'],['size','desc','Size ↓'],['type','asc','Type ↑']];
+    if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);}));}
+    controls.append(button('Group: '+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal')));
+    const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select));if(phone)controls.append(selectButton);
+    v.el.prepend(controls);v.el.querySelector('.dt-foot')?.remove();
+    if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));}v.el.append(foot);}
+    list.classList.toggle('ir-has-fold',cfg.group==='goal');list.classList.toggle('ir-selecting',!!st.select);Object.assign(v.result||={}, {el:v.el,bar:v.bar,selectButton,state:st});return v.result;
+}

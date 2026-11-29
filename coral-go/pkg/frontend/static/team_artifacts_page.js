@@ -3,6 +3,7 @@ import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifact
 import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged } from './inbox_servers.js';
 import { teamLabel } from './server_status.js';
 import { state } from './state.js';
+import { isPhoneLayout } from './phone_layout.js';
 /* The team page's Artifacts tab (#7453): the team's artifacts as a table (Name, Type, Size, Task, Created) under the search, Filters and Sort bar the old tab had, and the document in the detail pane. The name opens the pane: the preview, every detail the old
  * row's (i) showed, and the actions pinned under it (Open, Download, Copy link, Keep, Delete). The server does the matching: a search covers every artifact, not the loaded page (team_artifact_filters.js is the query). Everything drawn is built with the DOM and
  * textContent: names, task titles and the words about where a file came from are written by agents and other computers. Lazy: team_page.js imports it. */
@@ -49,7 +50,7 @@ It appears in the Artifacts tab right away. A team agent's upload also appears i
 Local paths like /tmp/<file> are not reachable by the user, so always upload. Full docs: artifacts.md in the Coral agent docs.`;
 
 /** One artifacts list with its own state: the team page's Artifacts tab and an agent's (createArtifactsList()), or the Inbox's Artifacts folder across every team (createArtifactsList({ inbox: true })). */
-export function createArtifactsList({ inbox = false } = {}) {
+export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
     let artifactState = DT.tableState();
     const itemKey = item => inbox && serverOf(item) !== LOCAL_SERVER ? `${serverOf(item)}:${artifactKey(item)}` : artifactKey(item);
     // the filters: the team page's (and an agent's), or the Inbox's, which add the team
@@ -262,7 +263,7 @@ export function createArtifactsList({ inbox = false } = {}) {
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
         F.save(filterKey(), next);
-        loadArtifacts();
+        loadArtifacts(inboxTable ? { keep: true } : {});
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────
@@ -410,7 +411,7 @@ export function createArtifactsList({ inbox = false } = {}) {
         ensureBar();
         const a = document.activeElement;
         const held = a && body.contains(a) && !bar.node.contains(a) ? (a.dataset.artifactId || (a.classList.contains('dt-more') ? '#load-more' : a.classList.contains('team-artifacts-retry') ? '#retry' : '')) : '';
-        for (const c of [...body.children]) if (c !== bar.node) c.remove();
+        for (const c of [...body.children]) if (c !== bar.node && !(inboxTable && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
         if (!external && bar.node.parentElement !== body) body.prepend(bar.node);
         const counting = !model.error && !model.loading && model.items.length > 0; // the count is not a line above the table: a screen reader hears it (sr-only), and "Showing 100 of 163" is under the table with Load more (#7729)
         const status = el('p', counting ? 'sr-only team-count-line' : `goals-note team-count-line${model.error ? ' team-artifacts-error' : !model.loading && !model.items.length ? ' empty-state-line' : ''}`, statusLine());
@@ -443,14 +444,15 @@ export function createArtifactsList({ inbox = false } = {}) {
             const shown = by ? orderByGroup(model.items, by) : model.items;
             const phoneTeam = !inbox && !model.scope && matchMedia('(max-width: 760px)').matches; // a team's own list on a phone: the shared phone form (#12230)
             if (phoneTeam) toolbarRow?.classList.add('phone-list-bar');
-            const table = artifactTable({
+            const table = (inboxTable || artifactTable)({
+                ...(inboxTable ? { group: model.filters.group, goalCell, placeOf, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group }), starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
                 label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
-                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: phoneTeam ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => Toolbar.mountSelection(toolbarRow, keys.size ? table.bar : null), ...(phoneTeam ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
-                open: (item, tr) => openArtifact(item, tr.querySelector('.dt-primary')),
+                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (inboxTable && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => Toolbar.mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (inboxTable && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
+                open: (item, tr) => openArtifact(item, tr.querySelector('.ir-name, .dt-primary')),
                 paged: model.hasMore || model.truncated,
-                onPageSort: sort => setFilters({ ...model.filters, sort }),
+                onPageSort: sort => setFilters({ ...model.filters, sort, ...(inboxTable ? { group: '' } : {}) }),
                 details: model.scope ? detailsLink : null,
                 star: item => { const hex = managedHex(item); return hex ? starControl(item, { hex, name: readableName(item) }) : null; },
                 nameBadge: item => {
