@@ -41,12 +41,14 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     await goTab(ev, settle, tab); await settle(700);
                     await shot(`toolbar-${tab.toLowerCase()}-${label}`);
                     const t = await probe(); assert.ok(t, `${tab} has a toolbar row`);
-                    if (!(mobile && tab === 'Tasks')) edges.push(t.left); // (a phone's Tasks toolbar has no search field: mock v4)
-                    assert.equal(t.search, !(mobile && tab === 'Tasks'), `${tab}: the search field ${mobile && tab === 'Tasks' ? 'is not there (mock v4: a phone has the state select, Sort and + Task)' : 'is there'}`);
+                    const subbar = mobile && tab === 'Agents'; // a phone's Agents toolbar is mock v4's sub-bar, [All N ▾] [Working N], with no search field (task #22446, Gemini MUST-13): team_toolbar_v4 checks it
+                    const noSearch = subbar || (mobile && tab === 'Tasks'); // nor has a phone's Tasks toolbar (mock v4: the state select, Sort and + Task)
+                    if (!noSearch) edges.push(t.left); // a toolbar with no field has none to line up
+                    assert.equal(t.search, !noSearch, `${tab}: the search field ${noSearch ? 'is not' : 'is'} there`);
                     assert.equal(t.filters, want.filters, `${tab}: the Filters icon ${want.filters ? 'is' : 'is not'} there`);
                     assert.equal(t.more, !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
                     assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : (want.action || ''), `${tab}: the action`); // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
-                    if (want.pills) assert.ok(mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${mobile ? 'a phone has the compact select' : want.many ? 'seven pills with counts need 62 rem: the compact select stands in at 1280 (#9861)' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select })})`);
+                    if (want.pills) assert.ok(subbar ? t.select && t.pills : mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${subbar ? 'the compact select and the Working pill' : mobile ? 'a phone has the compact select' : want.many ? 'seven pills with counts need 62 rem: the compact select stands in at 1280 (#9861)' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select })})`);
                     else assert.ok(!t.pills && !t.select, `${tab}: no pills`);
                     assert.ok(t.last, `${tab}: the action is the last control at the right`);
                     if (tab === 'Goals') { // the tasks that serve no goal are the table's last row, not a line under the toolbar

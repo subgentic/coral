@@ -39,10 +39,28 @@
     #team-page-add-agent::after { content: ''; position: absolute; left: 0; top: -6px; width: 100%; height: 44px; } /* a 44 px touch target round a 32 px button */
     #team-page-more-menu > .team-more-add { display: none !important; } /* + Agent is in the bar: ⋯ does not say it again (601-760 px keeps it in ⋯, team_page.css) */
     /* little room (320 px, or 200% text): the name keeps its room; + Agent is "+" (its name stays Add agent) and the badge is its dot (the live region says the words) */
-    @container (max-width: 24rem) {
+    @container (max-width: 22rem) { /* 22: a 390 px phone (its bar 382 px, or less beside a scrollbar) keeps "+ Agent" and the badge's words, as the mock; 200 % text (44 rem) or a narrower phone takes the compact form */
         #team-page-add-agent { padding: 0 12px; }
         #team-page-add-agent::before { content: '+'; font-size: var(--fs-lg); }
         .team-status-chip { gap: 0; }
         .team-status-chip > .team-status-words { display: none; }
     }
+}
+/* The team toolbar as team mock v4 draws it (Gemini MUST-13, task #22446): the search field leads with the magnifier on every tab; on a computer the pill strip is the field's 32 px, its 1 px border inside that; a phone's Agents tab is the
+   mock's sub-bar, [All N ▾] (the compact select) and [Working N] (the strip's Working pill), with no search field. */
+.team-panel .team-toolbar-row > .list-bar-search-wrap::before { content: ""; position: absolute; z-index: 1; left: 0.625rem; top: 50%; width: 0.875rem; height: 0.875rem; transform: translateY(-50%); background: var(--text-muted); pointer-events: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.team-panel .team-toolbar-row > .list-bar-search-wrap > .list-bar-search { padding-left: 1.875rem; }
+@media (min-width: 768px) and (pointer: fine) { .team-panel .team-toolbar-row .team-tb-pills { box-sizing: border-box; height: var(--toolbar-control-h); } .team-panel .team-toolbar-row .team-tb-pills > .goals-chips { box-sizing: border-box; height: 100%; } .team-panel .team-toolbar-row .team-tb-pills .goals-chip { min-height: 0; height: 100%; } } /* Agents' pills sit in a .goals-chips group beside its More select */
+@media (max-width: 760px) {
+    .team-panel .team-toolbar-row:has(#team-agents-search) { flex-wrap: nowrap; }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .list-bar-search-wrap { display: none; }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-select { display: block; flex: none; order: -1; field-sizing: content; } /* [All N ▾] first and as wide as its words, then [Working N], as the mock */
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-select:has(option[value="all"]:checked) { border-color: var(--accent); } /* the view it shows is marked, as a pressed Working */
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills { display: flex; border: 0; overflow: visible; }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills > :not(.goals-chip[data-filter="working"], .goals-chips), .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills > .goals-chips > :not([data-filter="working"]) { display: none; }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills > .goals-chips { border: 0; overflow: visible; }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills .goals-chip[data-filter="working"] { min-height: var(--control-touch-height, 44px); border: 1px solid var(--control-border); border-radius: var(--radius-md); }
+    .team-panel .team-toolbar-row:has(#team-agents-search) > .team-tb-pills .goals-chip[data-filter="working"][aria-pressed="true"] { border-color: var(--accent); }
 }
