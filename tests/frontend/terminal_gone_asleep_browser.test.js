@@ -40,7 +40,7 @@ const BASE = require('./test_base').BASE;
                 const chips = await ev(`(() => { const info = id => [...document.querySelectorAll('.session-group-item[data-session-id="' + id + '"] .terminal-gone-chip, .session-group-item[data-session-id="' + id + '"] .session-state-pill')].map(e => e.textContent.trim());
                     return { gone: info('gone-a-id'), nap: info('nap-b-id'), ended: info('ended-d-id') }; })()`);
                 if (chips.gone.join('|') !== 'Terminal gone') failures.push(`${width} ${theme}: terminal-gone row has duplicate state chips: ${JSON.stringify(chips.gone)}`);
-                assert.deepEqual(chips.nap, ['Sleeping'], 'plain sleeper unchanged');
+                assert.deepEqual(chips.nap, [], 'a plain sleeper draws no chip: the sidebar v2 mock keeps a state pill for a usage limit only (#22105), the row still says Sleeping in its label (asserted below)');
                 assert.deepEqual(chips.ended, ['Ended'], 'an ended agent says one word, Ended, with no Sleeping pill beside it (#15777)');
                 if (process.env.CORAL_SCREENSHOT_DIR) {
                     fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
