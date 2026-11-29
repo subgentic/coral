@@ -47,6 +47,8 @@ export function needsTasksButton(on, change) {
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
 }
 const OPEN = '[data-ir-ctl=open]'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
+/** Needs you was left for another folder: its next drawing is a fresh open, and no row it had the keyboard on takes it back (#12319, needs_opener_spent; task #22535). */
+export function forgetNeedsFocus() { held = null; }
 export function needsLedger(cfg) {
     const { rows, state, keyOf, about, unread, name, actions, open, agentLink, goalLink, taskLink, bulkActions, eligible } = cfg;
     const root = el('section', 'needs-ledger'); root.setAttribute('aria-label', 'Needs you'); root.classList.toggle('nl-tools-open', !!state.toolsOpen);
@@ -253,7 +255,7 @@ export function needsLedger(cfg) {
                 select: selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), context: [{ strong: counts }],
                 status: word === 'blocked' ? { text: 'Blocked', tone: 'amber' } : gf ? { text: 'Active', tone: 'blue' } : undefined, time: at(newestRow) ? { at: at(newestRow) } : undefined,
                 fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
-            if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; on a phone the head's ⋯ beside its ▾ (mock v4) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
+            if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; a phone's head has only its ▾ and a tap on its title opens the goal (mock v4: "▾ on Goal, ⋯ on leaf") */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
             else m.icon = el('span', 'nl-direct-icon');
             const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle

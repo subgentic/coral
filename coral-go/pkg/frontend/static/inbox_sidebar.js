@@ -79,7 +79,7 @@ const Toolbar = await importOnce('./team_toolbar.js'); // the selection bar take
 const GS = await importOnce('./goal_short.js'); // a goal's short name and #N (#15245)
 const { mountGoal } = await importOnce('./goal_view.js');
 const { arrangeReviewRows, reviewGroupLookup } = await importOnce('./inbox_review_groups.js');
-const { needsLedger, needsGroupButton, needsTasksButton } = await importOnce('./needs_ledger.js');
+const { needsLedger, needsGroupButton, needsTasksButton, forgetNeedsFocus } = await importOnce('./needs_ledger.js');
 const { questionWasRead, markQuestionRead, isQuestionItem } = await importOnce('./needs_question_read.js');
 const GoalDecisions = await importOnce('./goal_decisions.js'); // Goals ledger; Inbox itself is lazy (#21846)
 const { waitingOnAgent, needsReviewAttention, reviewChangeLabels, hasNewVersion, decidedWithNews, decidedWord, sentBackSince, sentBackChip, sentBackExcerpt, producerArchived } = await importOnce('./inbox_review_state.js');
@@ -1876,6 +1876,7 @@ registerGroupSource('hub-inbox', {
 function setGroup(key, { auto = false } = {}) {
     if (!groupMeta(key)) key = 'needs';
     const was = group;
+    if (was === 'needs' && key !== 'needs') forgetNeedsFocus(); // a later Needs you is a fresh open: no old row takes the keyboard (#12319)
     if (was && was !== key && (queries[was] || '') && !hubFrame(was)) filterInbox(''); // the sidebar's search is for the list on screen: it does not follow the person to another folder or wait for their next visit, hiding a real item with no word of why (#17020, walk 46)
     group = key;
     liveGoals();
