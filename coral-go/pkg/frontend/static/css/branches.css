@@ -2,11 +2,9 @@
 #agentic-panel-branches { overflow:auto; min-width:0; padding:12px; }
 #team-panel-branches { overflow:auto; padding:16px 24px 24px; } /* the team page's tab starts where the other tabs' bodies do (#17433) */
 @media (max-width:760px) { #team-panel-branches { padding:12px 16px 16px; } }
-.branches-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.branches-row { padding:8px 0; border-bottom:1px solid var(--border); min-width:0; }
-.branches-row:last-child { border-bottom:0; padding-bottom:0; }
-.branches-row[aria-current="true"] .branches-name { color:var(--accent); }
-.branches-name { font-weight:var(--fw-strong); color:var(--text-primary); overflow-wrap:anywhere; }
+.branches-row[aria-current="true"] .ir-name { color:var(--accent); }
+@media (min-width:768px) { .ir-list.branches-list { --ir-agent-w:68px; } } /* the agent stack is wider than one circle; a phone has no agent column */
+.branches-stack { display:inline-flex; align-items:center; gap:2px; }
 .branches-meta, .branches-note { color:var(--text-secondary); font-size:var(--fs-sm); overflow-wrap:anywhere; }
 .branches-note { margin:0 0 8px; }
 .branches-repo { min-width:0; padding:12px 16px; background:var(--bg-secondary); border:1px solid var(--border); border-radius:var(--radius-lg); } /* one repository, one card (#17433) */
@@ -16,7 +14,6 @@
 .branches-more { background:none; border:0; padding:4px 0; margin-top:4px; color:var(--accent); font:inherit; font-size:var(--fs-sm); cursor:pointer; min-height:32px; }
 .branches-commits { list-style:none; margin:4px 0 8px; padding:0; display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); overflow-wrap:anywhere; }
 .branches-sha { font-family:var(--font-mono, monospace); color:var(--text-secondary); }
-.branches-changes { margin: 6px 0; min-height: 44px; text-align: left; white-space: normal; }
 .branches-changes-dialog { max-width: var(--dlg-max); max-height: calc(100dvh - 24px); padding: 16px; overflow: auto; background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-ml); }
 .branch-changes-header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .branch-changes-header h2 { margin: 0 0 12px; overflow-wrap: anywhere; min-width: 0; }
