@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom();
-const { snippetOf, taskRef, tagsOf, dayLabel, sameDay, rowParts, toggleRow, isRowOpen } = await importUi('board_table');
+const { snippetOf, taskRef, tagsOf, dayLabel, sameDay, toggleRow, isRowOpen } = await importUi('board_table');
+const { rowParts } = await importUi('board_row_head');
 const { setBoardMentionNames } = await importUi('board_message_text');
 
 setBoardMentionNames(['Backend Dev', 'QA Engineer']);
@@ -18,7 +19,9 @@ assert.equal(snippetOf('Some _emphasis_ and __strong__ words'), 'Some emphasis a
 assert.equal(snippetOf('The _private_flag setting and _x_'), 'The private_flag setting and x', 'an edge underscore of a snake_case word goes only when it opens the word');
 assert.equal(snippetOf('> quoted line\nif a > b then'), 'quoted line if a > b then', 'a quote mark at the start of a line goes; a comparison stays');
 assert.equal(snippetOf('about ~5 items and ~~gone~~'), 'about ~5 items and gone', 'a lone tilde stays; a struck-through pair loses its marks');
-assert.equal(snippetOf('## Report 7\n\nA table:\n\n| name | value |\n|------|-------|\n| a | 1 |\n\n---\n\nAnd the end.'), 'Report 7 A table: And the end.', 'a Markdown table and a rule are no words');
+assert.equal(snippetOf('## Report 7\n\nA table:\n\n| name | value |\n|------|-------|\n| a | 1 |\n\n---\n\nAnd the end.'), 'Report 7 A table:', 'a Markdown table and a rule are no words; a heading takes the paragraph under it');
+assert.equal(snippetOf('Staging is ready. @Operator\n\nDry run targets the sandbox.'), 'Staging is ready. @Operator', 'the row title is the first paragraph (mock v4)');
+assert.equal(snippetOf('```\ncode\n```\n\nAfter the code.'), 'After the code.', 'a code block is no title');
 
 assert.equal(taskRef('See #7740, #7757 and #7740 again; not C#, not a#b, not http://x/#12, not #123456789'), '7740');
 assert.equal(taskRef('```\n#99\n```'), '');
@@ -55,8 +58,8 @@ const { applyAskUpdates } = await importUi('board_table');
 }
 
 const now = new Date(2026, 9, 26, 12, 0, 0);
-assert.equal(dayLabel(new Date(2026, 9, 26, 1, 0).toISOString(), now), 'Today');
-assert.equal(dayLabel(new Date(2026, 9, 25, 23, 59).toISOString(), now), 'Yesterday');
+assert.equal(dayLabel(new Date(2026, 9, 26, 1, 0).toISOString(), now), 'Today · Oct 26', 'mock v4: the day and its date');
+assert.equal(dayLabel(new Date(2026, 9, 25, 23, 59).toISOString(), now), 'Yesterday · Oct 25');
 assert.match(dayLabel(new Date(2026, 9, 20, 9, 0).toISOString(), now), /Oct/);
 assert.match(dayLabel(new Date(2025, 9, 20, 9, 0).toISOString(), now), /2025/);
 assert.equal(dayLabel('nonsense', now), '');
@@ -92,10 +95,9 @@ try {
         const body = document.createElement('div'); body.className = 'mb-message-body';
         const link = document.createElement('a'); link.href = 'https://example.com/reply'; link.id = 'reply-source'; link.textContent = 'Reply body'; body.append(link); child.append(body);
         await toggleRow(parent, true, [child]);
-        const expected = name?.trim() || 'sender', button = holder.querySelector('.mb-row-reply-open');
-        assert.equal(button.getAttribute('aria-label'), 'Open reply by ' + expected, 'empty/missing sender has a useful accessible name');
-        assert.equal(button.dataset.msgId, child.dataset.messageId, 'reply id stays in one data attribute');
-        assert.equal(button.getAttribute('autofocus'), null);
+        const expected = name?.trim() || 'sender';
+        assert.equal(holder.querySelector('.mb-row-reply-open, button:not(.mb-row-reply-more)'), null, 'mock v4: a reply is read inside its message, no Open reply button');
+        assert.equal(holder.querySelector('[autofocus]'), null);
         assert.equal(holder.querySelector('b').textContent, expected);
         assert.equal(holder.querySelector('.mb-row-reply-time').textContent, time.textContent);
         assert.equal(holder.querySelector('img, svg, [onerror], [onload], [onfocus]'), null, 'metadata is text, never HTML');

@@ -25,6 +25,7 @@ assert.ok(candidates('<i class="material-icons"> add </i>').has('add'), 'element
 // #15691: a setting's value named by a source key is not an icon's text, but the same word as an icon still is
 assert.ok(!candidates(`body.package_source = 'upload'; if (st.source === 'upload') {} x = { source: 'upload', title: 'T' }`).has('upload'), 'a package source is not an icon');
 assert.ok(candidates(`el.textContent = 'upload'; icon: 'upload'`).has('upload'), 'an icon named upload still counts');
+assert.ok(!candidates(`x = { kind: 'item', file: 'book' }`).has('book') && candidates(`el.textContent = 'book'`).has('book'), 'a shared row\'s file kind is not an icon; the same word as icon text still is (task #22445)');
 const modelFile = '/repo/static/artifact_markdown_model.js';
 const lexerChecks = "type === 'list'; x.type === 'list'";
 assert.equal(candidates(lexerChecks, modelFile).has('list'), false, 'only the model lexer comparisons are excluded');

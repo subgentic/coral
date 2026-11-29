@@ -18,7 +18,7 @@ const NOT_CHIPS = {
     'artifact-tag-add': 'a button', 'artifact-tag-list': 'the editor row', 'artifact-tag-offer': 'a suggestion row', 'artifact-tag-remove': 'a remove button',
     'artifact-tag-status': 'a status line under the tag editor', 'folder-tag-current': 'a row that holds tags',
     'goals-chips': 'the row of filter toggles', 'group-chip': 'a button', 'group-chip-count': 'the count inside the group button', 'keys-chip': 'a key button',
-    'list-bar-chip': 'a removable filter: a button', 'live-pills': 'a container', 'live-pills-stack': 'a container', 'mb-new-pill-btn': 'a button', 'mb-row-tags-open': 'a container',
+    'list-bar-chip': 'a removable filter: a button', 'live-pills': 'a container', 'live-pills-stack': 'a container', 'mb-new-pill-btn': 'a button', 'mb-row-tags': 'the row\'s context line: words, not a chip (mock v4)',
     'model-chip-add-err': 'a message in the model menu', 'model-chip-add-form': 'a form in the model menu', 'model-chip-add-row': 'a row in the model menu', 'model-chip-caret': 'an icon',
     'options-chip': 'a toggle button', 'perm-chip': 'a toggle button', 'tag-dropdown': 'a dropdown', 'tag-dropdown-create': 'a dropdown row',
     'tag-dropdown-item': 'a dropdown row', 'terminal-gone-chip': 'a button that restarts the terminal',

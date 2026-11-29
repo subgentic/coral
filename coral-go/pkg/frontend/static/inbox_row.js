@@ -190,7 +190,7 @@ export function rowOf(m, x = {}) {
     if (m.star) star = lite ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, act);
     if (star && lite) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
-    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
+    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName) : table ? make('span', 'ir-agent') : null;
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
     let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
     if (m.unread && m.status && m.status.text !== 'New') { const pair = document.createDocumentFragment(); pair.append(parts.statusChip('New', 'blue'), status); status = pair; } // every unread row says New on its right, beside its status when it has one (task #22510: the Operator's decision, no rail, tint or bold)

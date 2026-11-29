@@ -26,7 +26,7 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '2026-10-25T05:00:00
         return true; })()`);
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; const fs = require('node:fs'); fs.mkdirSync(d, { recursive: true }); await settle(350); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const paneText = () => ev(`window.__tp.pane() ? window.__na.text(window.__tp.pane()) : ''`);
-    const openRow = async (rx) => { assert.ok(await ev(`(() => { const b = [...window.__tp.table().querySelectorAll('button')].find(x => ${rx}.test(window.__na.name(x))); if (!b) return false; b.focus(); b.click(); return true; })()`), `no row button ${rx}`); await settle(300); };
+    const openRow = async (rx) => { assert.ok(await ev(`(() => { const b = [...document.querySelector('#team-panel-knowledge .knowledge-rows').querySelectorAll('button')].find(x => ${rx}.test(window.__na.name(x))); if (!b) return false; b.focus(); b.click(); return true; })()`), `no row button ${rx}`); await settle(300); };
     const title = () => ev(`(() => { const p = window.__tp.pane(); const h = p && p.querySelector('.detail-title'); return h ? h.textContent : null; })()`);
     const width = () => ev(`Math.round(window.__tp.pane().getBoundingClientRect().width)`);
     const key = async (k, code, vk) => { await client.Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
@@ -38,7 +38,7 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '2026-10-25T05:00:00
         await seed(ev, TEAM); await stub();
         if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
         await openTeam(ev, waitFor, TEAM).catch(() => {});
-        await goTab(ev, settle, 'Knowledge'); await waitFor(`!!window.__tp.rows() && window.__tp.rows().length >= 4`, 'the knowledge table', 10000);
+        await goTab(ev, settle, 'Knowledge'); await waitFor(`document.querySelectorAll('#team-panel-knowledge .knowledge-rows .ir-row').length >= 4`, 'the knowledge rows (a table at 1280, a list on a phone)', 10000);
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -67,7 +67,7 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '2026-10-25T05:00:00
             await ev(`[...window.__tp.pane().querySelectorAll('.knowledge-md a')].find(a => a.textContent === 'Orchestrator').click(); true`); await settle(400);
             assert.equal(await title(), 'Orchestrator', 'the pane now shows the Orchestrator entry');
             assert.equal(await ev(`window.__tp.pane().querySelectorAll('.knowledge-md').length`), 1, 'one pane, one document');
-            assert.equal(await ev(`window.__tp.table().querySelector('tr[aria-current="true"] .dt-primary').textContent`), 'Orchestrator', 'the table marks the open entry');
+            assert.equal(await ev(`document.querySelector('#team-panel-knowledge .knowledge-rows').querySelector('.ir-row[aria-current="true"] .ir-name').textContent`), 'Orchestrator', 'the table marks the open entry');
             await ev(`[...window.__tp.pane().querySelectorAll('.knowledge-md a')].find(a => a.textContent === 'Backend Dev').click(); true`); await settle(400);
             assert.equal(await title(), 'Backend Dev', 'a link inside an agent entry opens the other entry');
             assert.match(await paneText(), /Backend knowledge text\./);
@@ -117,18 +117,18 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '2026-10-25T05:00:00
             assert.equal(await ev(`getComputedStyle(window.__tp.pane().querySelector('.detail-close')).display`), 'none', 'one way back on a phone: the X is not drawn beside the Back link');
             assert.equal(p.grip, 'none', 'no handle on a phone'); assert.equal(p.scrollX, false, 'the page does not scroll sideways');
             await ev(`window.__tp.pane().querySelector('.detail-back').click(); true`); await settle(300);
-            assert.equal(await ev(`window.__tp.pane() === null`), true, 'the way back closes the view'); assert.ok(await ev(`!!window.__tp.table()`), 'the table is there again');
+            assert.equal(await ev(`window.__tp.pane() === null`), true, 'the way back closes the view'); assert.ok(await ev(`!!document.querySelector('#team-panel-knowledge .knowledge-rows')`), 'the rows are there again');
         });
         await S.run('on a phone an entry opened by a tap leaves its title with no focus ring (:focus-visible does not match), and one opened from the keyboard keeps it', async () => {
             await ev(`window.__tp.pane() && window.__tp.pane().querySelector('.detail-close').click(); document.activeElement.blur(); true`); await settle(200); // the close puts the focus back on the row by script, which would carry its ring to the next focus: a person's tap starts from nothing focused
             const state = () => ev(`(() => { const h = window.__tp.pane().querySelector('.detail-title'), a = document.activeElement; return { onTitle: a === h, focusVisible: !!a && a.matches(':focus-visible'), outline: getComputedStyle(h).outlineStyle }; })()`);
-            const pt = await ev(`(() => { const b = [...window.__tp.table().querySelectorAll('button')].find(x => /^Index$/.test(window.__na.name(x))); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+            const pt = await ev(`(() => { const b = [...document.querySelector('#team-panel-knowledge .knowledge-rows').querySelectorAll('button')].find(x => /^Index$/.test(window.__na.name(x))); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
             await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [pt] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] });
             await waitFor(`!!window.__tp.pane() && document.activeElement === window.__tp.pane().querySelector('.detail-title')`, 'the title to have the focus after the tap', 8000);
             const tapped = await state(); assert.deepEqual(tapped, { onTitle: true, focusVisible: false, outline: 'none' }, 'after a tap: ' + JSON.stringify(tapped));
             await ev(`window.__tp.pane().querySelector('.detail-close').click(); document.activeElement.blur(); true`); await settle(200);
             await client.Input.dispatchKeyEvent({ type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-            await ev(`[...window.__tp.table().querySelectorAll('button')].find(x => /^Index$/.test(window.__na.name(x))).click(); true`);
+            await ev(`[...document.querySelector('#team-panel-knowledge .knowledge-rows').querySelectorAll('button')].find(x => /^Index$/.test(window.__na.name(x))).click(); true`);
             await waitFor(`!!window.__tp.pane() && document.activeElement === window.__tp.pane().querySelector('.detail-title')`, 'the title to have the focus after the keyboard', 8000);
             const keyed = await state(); assert.deepEqual([keyed.onTitle, keyed.focusVisible, keyed.outline !== 'none'], [true, true, true], 'after the keyboard: ' + JSON.stringify(keyed));
         });

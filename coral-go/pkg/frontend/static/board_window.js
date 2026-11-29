@@ -8,11 +8,14 @@ import { isCloud, keyLabel, splitKey } from './server_base.js';
 import { nameSaveButton, aboutRow, BOARD_SAVE_BUTTON } from './saved_marks.js';
 import { renderTaskQueueRun, groupTaskQueueRuns } from './board_system_lines.js';
 const { threadItems, hasThreads, answersLoaded } = await importOnce('./board_threads.js'); // a part of the board page's group: loaded with it
-import { authorLabel } from './board_author.js';
+const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
 import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColorStyle, escapeHtml, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, askBadge, renderBoardMessageBody } from './utils.js';
 let boardLeadName = () => ''; importOnce('./board_members.js').then(m => { boardLeadName = m.boardLeadName; }).catch(() => {}); // not awaited: board_members.js loads the board's own modules, and this one is among them
 const { isSelectMode, isSelected } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
-import { rowParts, toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies } from './board_table.js';
+import { toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies, countPills } from './board_table.js';
+const { rowParts, replyCounts } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
+let counted = { of: null, n: 0, by: {} }; // the reply counts of the loaded messages, read again when they change
+const repliesTo = id => { const all = bs._allMessages; if (counted.of !== all || counted.n !== all.length) counted = { of: all, n: all.length, by: replyCounts(all) }; return counted.by[id] || 0; };
 import { messageTimeHtml } from './message_time.js';
 import { messageAttachmentAttrs, messageAttachmentsHtml } from './board_attachments.js';
 import { resolveBoardArtifacts } from './board_artifacts.js';
@@ -172,7 +175,7 @@ function renderBoardItem(item, prev) {
     const moreLabel = `Actions for the message from ${agent}, ${formatTime(m.created_at)}${snippet ? `: ${snippet}` : ''}`; // each one names its own message (three at one minute are three names)
     const deleteLabel = `Delete the message from ${agent}, ${formatTime(m.created_at)}`; // names the message: an icon alone has no name
     const parent = m.reply_to ? bs._allMessages[indexOfId(bs._allMessages, m.reply_to)] : null;
-    const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel, replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', self: OPERATOR_ID.toLowerCase() }); // the table's head, actions and flags (board_table.js)
+    const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel, replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', self: OPERATOR_ID.toLowerCase(), replies: repliesTo(m.id) }); // the table's head, actions and flags (board_table.js)
     const checkbox = isSelectMode() ? `<input type="checkbox" class="check mb-select-checkbox" data-msg-id="${Number(m.id)}" ${isSelected(m.id) ? 'checked' : ''} data-on-click="mb-msg-select">` : '';
     return `
         <div class="mb-message ${spacing}${alignClass}${selectedClass}${parts.classes}${item.nested ? ' mb-thread-reply' : ''}"${parts.attrs} role="listitem" data-message-id="${escapeAttr(String(m.id))}"${m.reply_to ? ` data-reply-to="${Number(m.reply_to)}"` : ''}${messageAttachmentAttrs(m)} style="${boardMessageColorStyle(color)}">
@@ -182,6 +185,7 @@ function renderBoardItem(item, prev) {
                 <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${escapeHtml(authorLabel(m, agent, bs.currentProject || ''))}</span>
                 ${externalMessageBadge(m)}${hubUserBadge(m)}${askBadge(m)}
                 ${messageTimeHtml(m.created_at)}${loadedModule('./team_pause.js')?.queuedBadge(m) || ''}
+                <span class="mb-row-hover"><button type="button" class="btn btn-small" data-on-click="mb-msg-reply" data-msg-id="${Number(m.id)}" data-sender="${escapeAttr(agent)}" aria-label="${escapeAttr('Reply to ' + agent)}">Reply</button><button type="button" class="btn btn-small" data-on-click="mb-msg-copy-link" data-msg-id="${Number(m.id)}">Copy link</button></span>
                 ${BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), String(m.job_title || m.subscriber_id || ''))}
                 <button class="btn btn-quiet btn-icon btn-xs mb-delete-msg-btn" data-on-click="mb-msg-delete" data-msg-id="${Number(m.id)}" title="Delete message" aria-label="${escapeAttr(deleteLabel)}"><span class="material-icons" aria-hidden="true">delete</span></button>
                 <button type="button" class="mb-msg-more ic-more" data-on-click="mb-msg-more" aria-haspopup="dialog" title="Message actions" aria-label="${escapeAttr(moreLabel)}"></button>
@@ -255,6 +259,7 @@ function prependEarlier(container, count) {
 // The jump's landing: the message in the middle of the board with the focus on it (Save for Later's jump and the search's, #4510, #4771); the one before it loses its mark.
 /** instant: the jump came after pages were loaded above it (the rows moved under it, a smooth scroll would be cut short by the page's own scroll adjustments, and a row near the top loads one more page): it lands at once. */
 function revealMessage(target, instant = false) {
+    while (target.matches('.mb-table > .mb-thread-reply') && target.previousElementSibling?.matches('.mb-message')) target = target.previousElementSibling; // the Table view reads a reply inside its message (mock v4): a jump to it opens that message
     document.getElementById('mb-messages')?._mbUnpin?.();
     for (const old of document.querySelectorAll('#mb-messages .chat-search-target')) if (old !== target) old.classList.remove('chat-search-target');
     const run = target.closest('details');
@@ -360,7 +365,7 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
         nameBoardButtons(container);
         resolveBoardArtifacts(container, splitKey(bs.currentProject || '').server, bs.currentProject || '');
     }
-    syncDays(container);
+    syncDays(container); countPills(container);
     refreshReplies(container);
     loadedModule('./board_quick_reply.js')?.mount(container);
     if (earlierFocused) {
@@ -432,7 +437,7 @@ export function appendNewMessages(count) {
     if (replace) replace.replaceWith(tmp.content); else container.appendChild(tmp.content);
     for (const el of added) { nameBoardButtons(el); resolveBoardArtifacts(el, splitKey(bs.currentProject || '').server, bs.currentProject || ''); }
     if (wasAtBottom) trimBoardWindow(container);
-    syncDays(container);
+    syncDays(container); countPills(container);
     refreshReplies(container);
     loadedModule('./board_quick_reply.js')?.mount(container);
     updateBoardHeader(container);

@@ -1,13 +1,9 @@
-/** The replies to an open message, as buttons that go to each one: built from the rows now in the list (a reply is a row of its own, in order, indented). */
+/** The replies to an open message, read inside it (mock v4: the sender's circle, name and time, then the words): built from the reply rows in the list, which the Table view does not draw. */
 export function fillReplies(row, replies) {
     const holder = row.querySelector(':scope > .mb-row-replies');
     if (!holder) return;
     const kids = replies ?? (row.parentElement ? row.parentElement.querySelectorAll(`:scope > .mb-message[data-reply-to="${CSS.escape(row.dataset.messageId)}"]`) : []);
     holder.replaceChildren();
-    if (kids.length) {
-        const title = document.createElement('div'); title.className = 'mb-row-replies-title';
-        title.textContent = `Replies (${kids.length})`; holder.append(title);
-    }
     holder.hidden = !kids.length;
     for (const kid of kids) {
         const item = document.createElement('div');
@@ -17,10 +13,8 @@ export function fillReplies(row, replies) {
         const author = document.createElement('b'); author.textContent = who;
         const time = document.createElement('span'); time.className = 'mb-row-reply-time';
         time.textContent = kid.querySelector('.mb-row-toggle time')?.textContent || '';
-        const open = document.createElement('button'); open.type = 'button'; open.className = 'mb-row-reply-open';
-        open.setAttribute('data-on-click', 'mb-jump-msg'); open.dataset.msgId = kid.dataset.messageId;
-        open.setAttribute('aria-label', `Open reply by ${who}`); open.textContent = 'Open reply';
-        header.append(author, time, open); item.append(header);
+        const face = kid.querySelector('.mb-row-avatar')?.cloneNode(true); // the reply's sender as the row draws them: the circle, the name in bold, the time (mock v4); the reply is read here, not as a row of its own
+        header.append(...(face ? [face] : []), author, time); item.append(header);
         const words = document.createElement('div'); words.className = 'mb-row-reply-words';
         const sourceBody = kid.querySelector('.mb-message-body');
         if (sourceBody) {

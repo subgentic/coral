@@ -48,7 +48,7 @@ const { coralReady, nextFrame } = require('./helpers/wait');
             if(!clear)problems.push(width+': bookmark is clipped under composer');
             if(process.env.CORAL_BOARD_SHOTS){const fs=require('node:fs');fs.mkdirSync(process.env.CORAL_BOARD_SHOTS,{recursive:true});fs.writeFileSync(process.env.CORAL_BOARD_SHOTS+'/board-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
         }
-        if(!identity.saveVisible)problems.push('Save bookmark is visible without More');
+        if(identity.saveVisible)problems.push('an unsaved message shows no bookmark on its row: Save for later is in its More (task #22445, mock v4)');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'the actions sheet title:\n  ' + problems.join('\n  '));
     console.log('PASS the actions sheet is titled with the sender and the whole time');
