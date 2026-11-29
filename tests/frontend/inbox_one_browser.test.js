@@ -193,7 +193,7 @@ const AGENTS = (waiting) => waiting ? [
             assert.equal(await ev(`document.querySelector('#inbox-saved-bar .list-bar-search') === null`), true, at + 'and no second search box');
             await ev(`document.querySelector('${pane} [data-display-button]').click(); true`);
             // Mark done (in More) moves a row to Done, and Reopen brings it back
-            const menuPick = word => ev(`(async () => { const r = document.querySelector('${ROW}'), t = r.querySelector('.ir-more'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); await new Promise(f => setTimeout(f, 400)); const b = [...r.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === '${word}'); if (!b) return false; b.click(); return true; })()`); // the shared row builds its ⋯ menu on first open (task #22405)
+            const menuPick = word => ev(`(async () => { const r = document.querySelector('${ROW}'), t = r.querySelector('.ir-more'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); const find = () => [...r.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === '${word}'); let b = find(); for (let n = 0; !b && n < 60; n++) { await new Promise(f => requestAnimationFrame(f)); b = find(); } if (!b) return false; b.click(); return true; })()`); // the shared row builds its ⋯ menu on first open (task #22405)
             assert.equal(await menuPick('Mark done'), true, at + 'More holds Mark done');
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, at + 'Mark done moves the row out of Open', 8000);
             assert.equal(await ev(`document.getElementById('inbox-live').textContent`), 'Marked done', at + 'a polite line says so');
