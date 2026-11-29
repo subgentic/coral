@@ -132,7 +132,7 @@ export function needsLedger(cfg) {
         add(':scope > .ir-main', 'nl-body'); add(':scope > .ir-side', 'nl-side'); add('.ir-title', 'nl-title'); add('.ir-context', 'nl-meta'); add('.ir-time', 'nl-when'); add('.ir-ver', 'nl-version'); add('.ir-hover', 'nl-hover-actions'); add('.ir-more', 'nl-more-toggle');
         if (fresh) add('.ir-status > .chip', 'nl-new');
         if (m.file) { add('.ir-name', 'nl-file-open'); add('.ir-hover > .btn-icon:not(.ir-more)', 'nl-save-later'); }
-        const box = q('[data-ir-ctl=select]'); if (box) box.classList.add('check', 'nl-check');
+        const box = q('[data-ir-ctl=select]'); if (box) { box.classList.add('check', 'nl-check'); if (!box.parentElement.matches('label')) { const hit = document.createElement('label'); hit.className = 'nl-check-hit nl-row-hit'; box.replaceWith(hit); hit.append(box); } } /* the box sits in a label: on a touch screen the label is its 44 px target (needs_select_phone, touch_needs_tablet) */
         return box;
     }
     function rowNode(row, depth, ctx) {

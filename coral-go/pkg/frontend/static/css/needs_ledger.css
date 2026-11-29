@@ -321,3 +321,14 @@
 /* a question with no choices (task #22359): at a mouse its Write an answer is the hover's Answer, and the row keeps no empty line for it */
 @media (min-width:768px) and (pointer:fine) { .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; } }
 :root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: 18px; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
+/* a touch tablet (a coarse pointer at 768 px or wider) has no phone strip: each control on a row is still a 44 px target (touch_needs_tablet, #17694), with no row taller than at a mouse */
+@media (pointer:coarse) and (min-width:768px) {
+    .needs-ledger .ir-main > .ir-title { padding-block: 11px; margin-block: -11px; }
+    .needs-ledger .ir-title > .ir-name { padding-block: 11px; margin-block: -11px; }
+    .needs-ledger .ir-side > .ir-agent { padding: 11px; margin: -11px; }
+    .needs-ledger .ir-row .ir-more { position: relative; }
+    .needs-ledger .ir-row .ir-more::after { content: ''; position: absolute; left: -8px; top: -8px; width: 44px; height: 44px; }
+}
+/* a row's select box sits in its label (needs_ledger.js alias): at a mouse it is the box's own size; on a touch screen it is a 44 px target that takes no more room than the box's column */
+.needs-ledger .ir-sel > .nl-row-hit { margin: 0; align-self: center; }
+@media (pointer:coarse) { .needs-ledger .ir-sel > .nl-row-hit { justify-content: center; align-items: center; margin: -11px; } }
