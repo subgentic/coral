@@ -45,6 +45,7 @@ const WORLD = `(() => {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`localStorage.removeItem('coral.inbox.tab'); localStorage.removeItem('coral-team-artifacts-filters:@inbox'); document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; ${WORLD}`);
+            await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('artifacts')).then(() => true)`);
             await waitFor(`!!document.querySelector('#group-table-view .list-bar-search-row #group-table-title') && !!document.querySelector('#group-table-view .list-bar-search-wrap, #group-table-view .list-bar-search')`, `${at}the header is drawn`, 10000);
             await waitFor(`[...document.querySelectorAll('#group-table-view *')].some(e => !e.children.length && /^Loading artifacts/.test(e.textContent.trim()))`, `${at}the loading line shows while the list is read`, 8000);
