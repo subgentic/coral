@@ -1,11 +1,16 @@
 /** The replies to an open message, read inside it (mock v4: the sender's circle, name and time, then the words): built from the reply rows in the list, which the Table view does not draw. */
-const pending = new WeakSet();
+const pending = new WeakSet(), batches = new WeakMap();
+function batchRows(box) {
+    if (!box) return [];
+    if (!batches.has(box)) { batches.set(box, box.querySelectorAll(':scope > .mb-message')); queueMicrotask(() => batches.delete(box)); }
+    return batches.get(box);
+}
 function refreshSearch(box) {
     if (!box || pending.has(box)) return;
     pending.add(box);
     queueMicrotask(() => { pending.delete(box); box._mbHighlight?.(); });
 }
-export function fillReplies(row, replies, all = row.parentElement?.querySelectorAll(':scope > .mb-message')) {
+export function fillReplies(row, replies, all = batchRows(row.parentElement)) {
     const holder = row.querySelector(':scope > .mb-row-replies');
     if (!holder) return;
     const kids = replies ?? (row.parentElement ? row.parentElement.querySelectorAll(`:scope > .mb-message[data-reply-to="${CSS.escape(row.dataset.messageId)}"]`) : []);
