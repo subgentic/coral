@@ -52,7 +52,7 @@ const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
-const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
+const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
 const { closedGoalRows, madeByPerson } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)
 const WA = await importOnce('./inbox_waiting_agent.js'); // the Operator's answered asks and sent comments, still waiting on an agent (#19904, #19916)
 const AW = await importOnce('./inbox_agent_wait.js'), { stillWaitingOnAgent } = AW; // what Waiting on an agent says of the agent (#19904)
@@ -1070,9 +1070,7 @@ async function readGoals() {
         const want = group === 'goals' && !goalFilters.state ? 'all' : GF.CLOSED.includes(goalFilters.state) ? goalFilters.state : '', fresh = openAt > 0 && Date.now() - openAt < 60000, kind = want && fresh ? want : '', read = await listInboxGoals(kind || false, goalFilters.archived); ok = !goalsReadFailed();
         if (ok && kind) { if (kind === 'all') { closedKnown.done = true; closedKnown.dropped = true; } else closedKnown[kind] = true; }
         if (ok && !kind) { openAt = Date.now(); followWithDone = !!want; } // a page opened on Done or Dropped read the open goals first: those follow at once
-        if (ok) { const isOf = k => g => String(g.state || '').toLowerCase() === k, isClosed = g => GF.CLOSED.includes(String(g.state || '').toLowerCase()); goals = kind === 'all' ? read : kind ? [...goals.filter(g => !isOf(kind)(g)), ...read] : [...read, ...goals.filter(isClosed)]; } // one read per gap: the other kinds stay as the last read left them
-        else if (!goals.length) goals = [];
-
+        { const miss = ok ? new Set() : goalsUnanswered(), isOf = k => g => String(g.state || '').toLowerCase() === k, isClosed = g => GF.CLOSED.includes(String(g.state || '').toLowerCase()); goals = kind === 'all' ? [...read, ...goals.filter(g => miss.has(g.server))] : kind ? [...goals.filter(g => miss.has(g.server) || !isOf(kind)(g)), ...read] : [...read, ...goals.filter(g => isClosed(g) || miss.has(g.server))]; } // a computer that gave no answer keeps its last goals and the ones that answered are taken now: one refusing computer does not blank the list (#22362) // one read per gap: the other kinds stay as the last read left them
     } catch { ok = false; } // a read that throws keeps the last open goals: the badge does not drop to 0 and come back (#16631)
     if (!isCloud() && Date.now() - goalSettingsAt >= 30000) try { // Local hidden state lives in this computer's settings; Hub goals carry per-computer done_state.
         goalSettingsAt = Date.now();
@@ -1830,8 +1828,8 @@ registerGroupSource('hub-inbox', {
             const hasDone = goals.some(g => String(g.state || '').toLowerCase() === 'done');
             const narrowed = GF.isFiltered({ ...goalFilters, state: goalFilters.state === 'active' ? '' : goalFilters.state }); // the list opens on Active (#16371): that chip alone is the default, not a narrowing
             const pendingGoals = goalInventoryPending() || (!!_goalsReading && !openAt && !goals.length);
-            const emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.');
-            return { title: 'Goals', noun: ['goal', 'goals'], rows, ...(waitingNote ? { note: waitingNote } : {}), empty: { line: emptyLine, hint: pendingGoals || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
+            const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.');
+            return { title: 'Goals', noun: ['goal', 'goals'], rows, ...(waitingNote ? { note: waitingNote } : {}), empty: { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
                 signature: JSON.stringify([pendingGoals, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
                 node: () => GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam,
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),
