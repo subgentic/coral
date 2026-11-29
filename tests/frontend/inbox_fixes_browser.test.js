@@ -1,4 +1,4 @@
-// The Inbox (#7122, UI/UX's #7114 findings 7 to 11): a Needs you row says the team and the folder beside the agent (and the question when the agent sent one); Tasks are ordered by priority, then time, with a
+// The Inbox (#7122, UI/UX's #7114 findings 7 to 11): a Needs you row says the team (its Team slot on the row library, task #22474) beside the agent (and the question when the agent sent one); Tasks are ordered by priority, then time, with a
 // High chip and the number of high ones on the tab; the reply box says the task stays open and "Open the task" is a button; the same "the transcript is gone" sentence is said once for a list, not on every
 // row; and the top bar has no Saved button to repeat the Inbox's own count (#9929). Drives Chrome over CDP through agent_view_harness.js against the isolated dev server (its rows are removed again).
 const assert = require('node:assert/strict');
@@ -29,8 +29,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
         // Needs you: the folder beside the agent, the team where there is one, the question under the name when there is one (#9486: no Waiting for column)
-        const needs = await ev(`([...document.querySelectorAll('#group-table-view .nl-row')].map(r=>({name:r.querySelector('.nl-meta .agent-name')?.textContent,team:r.querySelector('.nl-meta')?.textContent||'',ask:r.querySelector('.nl-command')?.textContent||''})))`);
-        const qa = needs.find(n=>n.name==='qa'), rev = needs.find(n=>n.name==='rev');
+        // on the row library (task #22474) a permission row's agent is its avatar (.ir-agent), its team the row's Team slot (.ir-team), its command the code under the title (.nl-command)
+        const needs = await ev(`([...document.querySelectorAll('#group-table-view .nl-row')].map(r=>({id:r.dataset.needsKey.replace(/^local:/,''),name:r.querySelector('.ir-agent')?.title||'',team:r.querySelector('.ir-team')?.textContent||'',label:r.getAttribute('aria-label')||'',ask:r.querySelector('.nl-command')?.textContent||''})))`);
+        const qa = needs.find(n=>n.id==='qa-id'), rev = needs.find(n=>n.id==='rev-id');
         assert.ok(qa && qa.team.includes(B) && qa.ask==='Run npm test in the frontend folder','the qa row names its team and whole command: '+JSON.stringify(needs));
         assert.ok(rev && !rev.team.includes(B),'the unassigned agent has no invented team: '+JSON.stringify(needs));
         // Tasks: priority first, a High chip, the count of high ones on the tab

@@ -1,5 +1,5 @@
-// A "For review" row in Needs you says who uploaded the file (#11456): "from Lead Developer", with its team when two or more teams wait, "sender unknown" when no uploader is recorded, for a file with a task and for one with none; text only (what hides or
-// reorders it is dropped); the opened item says the same in its header. The artifacts and tasks are stubbed. 1280 (the table) and 390 (the phone's rows).
+// A "For review" row in Needs you says who uploaded the file (#11456): on the row library (task #22474) the uploader's avatar at the row's right, titled with the name ("Lead Developer") and labelled "Open Lead Developer",
+// "Unknown agent" when no uploader is recorded, for a file with a task and for one with none; text only (what hides or reorders it is written out); the opened item says "from <name> · <team>" in its header. The artifacts and tasks are stubbed. 1280 (the table) and 390 (the phone's rows).
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -13,8 +13,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const T = '#group-table-view';
-    // On the ledger (#22094) a file row is an article.nl-row: the file's name is its title button, and who sent it is the avatar at its right (a link titled and labelled with the name; no "from" text line, no Team cell: the team shows on a goal's heading)
-    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].map(r => { const who = [...r.querySelectorAll('.goal-decision-agent-icon')].filter(e => e.getBoundingClientRect().width > 0); return { text: r.textContent.replace(/\\s+/g, ' ').trim(), sub: who.map(e => e.title || e.getAttribute('aria-label') || '').join('|'), visible: who.length === 1 }; })`);
+    // On the ledger (#22094) a file row is an article.nl-row: the file's name is its title button, and who sent it is the row library's avatar at its right (.ir-agent, titled with the name and labelled "Open <name>"; task #22474)
+    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].map(r => { const who = [...r.querySelectorAll('.ir-agent')].filter(e => e.getBoundingClientRect().width > 0); return { text: r.textContent.replace(/\\s+/g, ' ').trim(), sub: who.map(e => e.title).join('|'), label: who.map(e => e.getAttribute('aria-label') || '').join('|'), visible: who.length === 1 }; })`);
     const expand = () => ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // files with no goal sit in the closed 'Not tied to a goal' group until a question is waiting
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -37,7 +37,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`['checkout-mockup.html', 'guide-role-design.html', 'orphan-notes.html'].every(n => [...document.querySelectorAll('${T} .nl-row.nl-file')].some(r => r.textContent.includes(n)))`, at + 'the three for-review rows', 15000); await expand();
             const rows = await rowsOf(), by = n => rows.find(r => r.text.includes(n)) || { text: '', sub: '', visible: false };
                         const a = by('checkout-mockup.html'), b = by('guide-role-design.html'), c = by('orphan-notes.html');
-            check(a.sub === 'Lead Developer', at + 'a file with a task says who sent it, at the head of the top line: ' + JSON.stringify(a.sub));
+            check(a.sub === 'Lead Developer' && a.label === 'Open Lead Developer', at + 'a file with a task says who sent it, on its avatar: ' + JSON.stringify(a.sub));
             check(b.sub === 'Frontend<U+202E> Dev<U+200B>', at + 'a file with no task says who sent it too, what hides or reorders the name written out, not drawn: ' + JSON.stringify(b.sub));
             check(c.sub === 'Unknown agent', at + 'a file with no uploader on record says so: ' + JSON.stringify(c.sub));
             check(a.visible && b.visible && c.visible, at + 'the line is on screen on every row, once');
