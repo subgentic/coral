@@ -13,6 +13,7 @@ const make = (tag, cls, text) => { const n = document.createElement(tag); if (cl
 const txt = s => markHidden(s == null ? '' : String(s), { strict: true });
 const btn = (cls, text, ctl) => { const b = make('button', cls, text); b.type = 'button'; if (ctl) b.dataset.irCtl = ctl; return b; };
 const models = new WeakMap(), heads = new WeakMap();
+const noHover = () => !!globalThis.matchMedia?.('(hover: none)').matches; // a touch screen of any width has no hover: a row's actions live in its ⋯ menu there
 let menuSeq = 0;
 
 // ── icons: static SVG (24 px box, drawn at 16 px), built with createElementNS ──
@@ -78,7 +79,7 @@ export const parts = {
         return b;
     },
     timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(); return t; },
-    progress(done, total) { const w = make('span', 'ir-prog'), bar = make('span', 'ir-prog-bar'); bar.setAttribute('aria-hidden', 'true'); bar.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(bar, `${done}/${total} tasks done`); return w; },
+    progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
     starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
     hoverBar(actions, more, name, { zone = 186, phone = false } = {}) {
         const h = make('span', 'ir-actions ir-hover'), { drawn, moved } = phone ? { drawn: [], moved: actions } : fitActions(actions, more, zone);
@@ -158,9 +159,9 @@ const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('bu
 
 /** The normal way in: a row from its model (spec section 3). x: { phone, table, span, moreMenu }; span: in a table, the data columns a goal head's title cell spans. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
 export function rowOf(m, x = {}) {
-    const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone, name = rowTitle(m); // a table row is a normal two-band row on a phone (spec 12.1 point 8)
+    const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone, name = rowTitle(m), act = m.name != null ? txt(m.name) : name, lite = phone || noHover(); // act: the words a row's controls name it by (m.name, else its title), so two rows that start alike do not share a name // a table row is a normal two-band row on a phone (spec 12.1 point 8)
     let sel = null;
-    if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${name}`); }
+    if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${act}`); }
     const title = make('div', 'ir-title');
     const nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', name, 'open') : make('span', 'ir-name', name); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); title.append(nm);
     if (m.id != null) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
@@ -169,15 +170,15 @@ export function rowOf(m, x = {}) {
     const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
     const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
     if (table) for (const cell of cols) body.push(cellOf(cell, cell.dataset.col)); // a table: cells of the grid; otherwise the cells sit in the Prog track, after the progress bar
-    let prog = m.progress ? parts.progress(m.progress.done, m.progress.total) : null;
+    let prog = m.progress ? parts.progress(m.progress.done, m.progress.total, m.progress.tone) : null;
     if (!table && cols.length) { const w = make('span', 'ir-cols'); w.style.gap = '10px'; w.append(...(prog ? [prog] : []), ...cols); prog = w; }
     let star = null;
-    if (m.star) star = phone ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, name);
-    if (star && phone) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
+    if (m.star) star = lite ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, act);
+    if (star && lite) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
     const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? parts.timeNode(m.time.at, m.time.style) : null;
-    const actions = (m.actions?.length || m.more?.length || (phone && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], name, { zone: table ? 185 : 186, phone }) : null;
+    const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
     const r = inboxRow({ kind: m.kind, cls: m.cls, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
@@ -205,7 +206,7 @@ function choicesOf(c) {
 export function modelOf(row) { return models.get(row)?.m; }
 
 /** The "Done when:" strip under an open goal. */
-export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief', `Done when: ${txt(text)}`); b.style.setProperty('--ir-depth', String(depth)); return b; }
+export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief'); b.append(make('strong', '', 'Done when:'), ` ${txt(text)}`); b.style.setProperty('--ir-depth', String(depth)); return b; }
 /** The container a goal head folds (role=group, rowgroup with o.table); label: the goal's words. */
 export function groupBody(id, open, label = '', o = {}) { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', o.table ? 'rowgroup' : 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
@@ -249,9 +250,9 @@ function listClick(e) {
     else if (kind === 'ctx') { const s = m.context?.[i], o = s?.goal || s?.task || s?.agent; run(o?.run, o?.href); }
     else if (kind === 'menu' || kind === 'amenu') openMenu(ctl, kind === 'menu' ? menuItems(m, x) : fitted(m, x).drawn[i].menu, x);
 }
-const fitted = (m, x) => (x.phone ?? isPhoneLayout()) ? { drawn: [], moved: m.actions || [] } : fitActions(m.actions || [], m.more || [], x.table ? 185 : 186);
+const fitted = (m, x) => ((x.phone ?? isPhoneLayout()) || noHover()) ? { drawn: [], moved: m.actions || [] } : fitActions(m.actions || [], m.more || [], x.table ? 185 : 186);
 function menuItems(m, x) {
-    const phone = x.phone ?? isPhoneLayout(), flat = a => a.menu ? a.menu : [a];
+    const phone = (x.phone ?? isPhoneLayout()) || noHover(), flat = a => a.menu ? a.menu : [a];
     return [...(phone && m.open ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])];
 }
 async function openMenu(toggle, items, x) {
@@ -303,7 +304,7 @@ export function rowHeader(o) {
     for (const col of o.columns) {
         const c = cell(col.key, col.align === 'end' ? ' ir-end' : ''), words = make('span', `ir-head-text${col.hideLabel ? ' sr-only' : ''}`, col.label);
         if (!col.sort) { c.append(words); continue; }
-        const b = btn('ir-sort', null, `sort:${col.key}`), on = o.sort?.key === col.key, arrow = make('span', 'ir-sort-arrow', on ? (o.sort.dir === 'asc' ? '↑' : '↓') : '');
+        const b = btn('ir-sort', null, `sort:${col.key}`), on = o.sort?.key === col.key, arrow = make('span', 'ir-sort-arrow', on ? (o.sort.dir === 'asc' ? '↑' : '↓') : '↕');
         arrow.setAttribute('aria-hidden', 'true'); b.title = col.label; b.append(words, arrow); c.append(b); c.setAttribute('aria-sort', on ? (o.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     }
     return head;

@@ -1,0 +1,49 @@
+// The shared Inbox row's mock details (task #22472, Gemini's MUSTs): a row's controls are named by m.name (else the title), the progress strip's N/M is bold with the fill in the goal's tone,
+// the Done when strip has a bold label, and every sortable header has an arrow (muted when idle). jsdom, no browser: node inbox_row_mock.test.mjs.
+import assert from 'node:assert';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dir = path.resolve(here, '../../coral-go/pkg/frontend/static');
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:8420/' });
+for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Element', 'Node', 'CustomEvent', 'localStorage', 'sessionStorage', 'getComputedStyle', 'CSS', 'location', 'history']) if (dom.window[k] !== undefined) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
+const R = await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href);
+const { rowOf, rowList, inboxRow, swapRows, modelOf, setFold, groupBody, goalBrief, rowHeader, fitActions, rowTime, taskState, parts } = R;
+
+const stamp = new Date().toISOString();
+// two rows that start alike: m.name tells their controls apart, the row's own title stays
+{
+    const mk = (title, name) => rowOf({ kind: 'item', file: 'doc', key: `f:${title}`, title, ...(name ? { name } : {}), open: { run() {} }, star: { on: false, run() {} }, select: { checked: false, onChange() {} }, actions: [{ label: 'Open', run() {} }], time: { at: stamp } }, { phone: false }).row;
+    const a = mk('Checkout copy', 'Checkout copy v1'), b = mk('Checkout copy');
+    assert.equal(a.querySelector('.ir-name').textContent, 'Checkout copy'); assert.equal(a.querySelector('.ir-star').getAttribute('aria-label'), 'Star Checkout copy v1');
+    assert.equal(a.querySelector('.ir-hover .btn').getAttribute('aria-label'), 'Open: Checkout copy v1'); assert.equal(a.querySelector('[data-ir-ctl=select]').getAttribute('aria-label'), 'Select Checkout copy v1');
+    assert.equal(b.querySelector('.ir-star').getAttribute('aria-label'), 'Star Checkout copy', 'no m.name: the title names the controls');
+}
+// progress: N/M in its own bold element, the words after it, the tone as a class (the bar is the strip's ::before)
+{
+    const p = parts.progress(3, 5, 'blue');
+    assert.equal(p.textContent, '3/5 tasks done'); assert.equal(p.querySelector('b').textContent, '3/5'); assert.ok(p.classList.contains('ir-prog-blue')); assert.equal(p.style.getPropertyValue('--ir-p'), '60%');
+    assert.ok(!parts.progress(1, 2).className.includes('ir-prog-'), 'no tone: the default fill');
+}
+// the Done when strip: a bold label, the words after it
+{
+    const b = goalBrief('the checks are green', 1);
+    assert.equal(b.textContent, 'Done when: the checks are green'); assert.equal(b.querySelector('strong').textContent, 'Done when:'); assert.equal(b.style.getPropertyValue('--ir-depth'), '1');
+}
+// sortable headers: an idle one shows the muted two-way arrow, the sorted one its direction, a plain one no button
+{
+    const h = rowHeader({ columns: [{ key: 'a', label: 'Name', sort: true }, { key: 'b', label: 'Time', sort: true }, { key: 'c', label: 'Note' }], sort: { key: 'b', dir: 'desc' }, onSort() {} });
+    const arrows = [...h.querySelectorAll('.ir-sort-arrow')].map(n => n.textContent);
+    assert.deepEqual(arrows, ['↕', '↓']); assert.equal(h.querySelectorAll('.ir-sort').length, 2);
+}
+// a touch screen wider than a phone has no hover: its actions go to the ⋯ menu and the star is a mark, as on a phone
+{
+    const m = { kind: 'item', file: 'doc', key: 'f:1', title: 'Checkout copy', open: { run() {} }, star: { on: true, run() {} }, actions: [{ label: 'Open', run() {} }, { label: 'Copy', run() {} }], time: { at: stamp } };
+    const had = globalThis.matchMedia; globalThis.matchMedia = q => ({ matches: /hover: none/.test(q) });
+    try { const { row } = rowOf(m, { phone: false }); assert.equal(row.querySelectorAll('.ir-hover .btn:not(.ir-more)').length, 0, 'no worded buttons: they are in the menu'); assert.ok(row.querySelector('.ir-more'), 'the ⋯ is there to reach them'); assert.ok(row.querySelector('.ir-star-mark'), 'the star is a mark'); }
+    finally { globalThis.matchMedia = had; }
+    const { row } = rowOf(m, { phone: false }); assert.equal(row.querySelectorAll('.ir-hover .btn:not(.ir-more)').length, 2, 'a mouse keeps its hover buttons');
+}
+console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');

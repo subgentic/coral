@@ -1,8 +1,8 @@
 /* The shared Inbox row (goal #347, spec v5): layout only; height, hover and focus stay on the view's row class. */
 .ir-list {
     --ir-sel-w: 30px; --ir-step: 30px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: 24px; --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
-    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
-    --ir-rail: color-mix(in srgb, var(--text-primary) 12%, transparent);
+    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
+    --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent);
     min-width: 0;
 }
@@ -12,9 +12,10 @@
 .ir-list:not(.ir-has-select) .ir-sel, .ir-list:not(.ir-has-star) .ir-star, .ir-list:not(.ir-has-fold) .ir-fold { display: none; }
 /* the card (mock v4's .u-list / .u-row; spec v5 section 5 corrected on task #22450): one surface, a line between rows, an open goal's head tinted, hover and selected fills. A table list keeps its own look. */
 .ir-list:not(.ir-table) { --ir-surface: var(--card-fill); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--ir-surface); box-shadow: var(--card-shadow); }
-.ir-list:not(.ir-table) .ir-row { border-top: 1px solid var(--border); }
-.ir-list:not(.ir-table) > .ir-row:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.ir-list:not(.ir-table) > .ir-row:last-child, .ir-list:not(.ir-table) > .ir-group:last-child > .ir-row:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.ir-list:not(.ir-table) .ir-row { border-top: 1px solid var(--border); border-radius: 0; } /* a middle row is square: the first and last take the card's corners (a view's row class may round it) */
+.ir-list:not(.ir-table) > .ir-row:first-child, .ir-list:not(.ir-table) > :first-child > .ir-row:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; } /* the list's own border is the card's top line */
+.ir-list:not(.ir-table) > .ir-row:last-child, .ir-list:not(.ir-table) > .ir-group:last-child > .ir-row:last-child, .ir-list:not(.ir-table) > :last-child > .ir-row:last-child, .ir-list:not(.ir-table) > :last-child > .ir-row:has(+ [hidden]) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.ir-list:not(.ir-table) > :only-child > .ir-row:first-child:has(+ [hidden]), .ir-list:not(.ir-table) > .ir-row:only-child { border-radius: var(--radius-lg); }
 .ir-list:not(.ir-table) .ir-row:has(> .ir-side > .ir-fold[aria-expanded=true]) { background: color-mix(in srgb, var(--text-primary) 4%, var(--ir-surface)); }
 .ir-list:not(.ir-table) .ir-row:has(> .ir-sel input:checked) { background: rgba(var(--accent-rgb), 0.10); }
 .ir-list:not(.ir-table) .ir-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
@@ -35,19 +36,21 @@
 .ir-kind-permission { --ir-tone: var(--warning-text); }
 .ir-row > :is(.ir-main, .ir-side) { display: contents; }
 :where(.ir-name, .ir-link, .ir-agent, .ir-sort, .ir-team .team-label-link, .ir-context strong :is(.agent-name, button)) { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; text-underline-offset: 2px; cursor: pointer; }
-:where(.ir-link, .ir-team .team-label-link, .ir-context strong :is(.agent-name, button)) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+:root .ir-row :is(.ir-link, .ir-team .team-label-link, .ir-context strong :is(.agent-name, button)) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); } /* one underline rule for every link in every view (a view's own rule cannot take it off) */
+:root .ir-row :is(.ir-link, .ir-team .team-label-link, .ir-context strong :is(.agent-name, button)):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 :where(.ir-main > .ir-title, .ir-side > .ir-team, .ir-name-cell > .ir-title, .ir-col, .ir-head-text, .ir-agent-name, .ir-actions .btn) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .ir-main > * { grid-column: main / end; min-width: 0; max-width: var(--ir-body-max); }
 .ir-main > :is(.ir-title, .ir-context) { grid-column: main; max-width: none; }
-.ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: 22px; }
+.ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: max(22px, 1.4em); } /* a line grows with the font: at a large text size two lines of a title do not overlap */
 .ir-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text-primary); display: flex; align-items: baseline; } /* a long name ends in an ellipsis, the same in every view; its version stays */
-.ir-context { line-height: 18px; overflow-wrap: anywhere; }
+.ir-context { line-height: max(18px, 1.35em); overflow-wrap: anywhere; }
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
-.ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; }
+.ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; } /* inline-block: the hover underline is under the title's words, not its #id */
 .ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; white-space: nowrap; }
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ir-row:is(:hover, :focus-within) .ir-name { text-decoration: underline; }
+.ir-name { text-decoration: none; }
+.ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
 .ir-body { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); }
 .ir-body p { margin: 0; }
@@ -57,7 +60,9 @@
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
 .ir-choices-hover { visibility: hidden; }
 .ir-choices-phone { display: none !important; }
-.ir-brief { margin: 0 14px 6px calc(var(--ir-sel-cw) + 14px + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+.ir-brief { position: relative; margin: 0; padding: 7px 14px 7px calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); border-top: 1px solid var(--border); line-height: var(--lh-body); }
+.ir-brief::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(14px + var(--ir-sel-cw)); width: calc(var(--ir-depth, 1) * var(--ir-step)); background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); pointer-events: none; }
+.ir-brief strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 
 :is(.ir-context, .ir-body-label, .ir-brief, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
 :is(.ir-context, .ir-body-label, .ir-brief, .ir-ver, .ir-col) { font-size: var(--fs-ledger-meta); }
@@ -66,7 +71,11 @@
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
 .ir-side > :is(.ir-star, .ir-team, .ir-agent, .ir-time, .ir-fold, .ir-actions) { justify-self: end; }
 .ir-side > .ir-prog { grid-column: prog; gap: 6px; white-space: nowrap; }
-.ir-prog-bar { width: 44px; height: 4px; border-radius: var(--radius-sm); background: linear-gradient(to right, var(--success) var(--ir-p, 0%), var(--ir-track) 0); }
+.ir-prog::before { content: ""; flex: none; width: 44px; height: 5px; border-radius: var(--radius-lg); background: linear-gradient(to right, var(--ir-bar, var(--success)) var(--ir-p, 0%), var(--ir-track) 0); } /* the bar is the strip's own pseudo-element (one element fewer a row); its fill takes the goal's tone */
+.ir-prog-blue { --ir-bar: var(--accent); }
+.ir-prog-amber { --ir-bar: var(--warning); }
+.ir-prog-green { --ir-bar: var(--success); }
+.ir-prog b { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-side > .ir-star { grid-column: star; }
 .ir-side > .ir-team { grid-column: team; max-width: var(--ir-team-w); display: inline-block; line-height: 22px; }
 .ir-team .team-label { display: inline; }
@@ -76,7 +85,7 @@
 .ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; }
 .ir-side > .ir-time { grid-column: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ir-side > .ir-fold { grid-column: fold; }
-.ir-fold[aria-expanded=false] { transform: rotate(-90deg); }
+.ir-fold[aria-expanded=false] svg { transform: rotate(-90deg); } /* the icon turns, not the button: a 28 x 32 button turned would shift 2 px */
 .ir-tone-blue { --ir-tone: var(--accent); }
 .ir-tone-green { --ir-tone: var(--success-text); }
 .ir-tone-amber { --ir-tone: var(--warning-text); }
@@ -85,12 +94,12 @@
 .chip[class*=ir-tone-] { color: var(--ir-tone); background: color-mix(in srgb, var(--ir-tone) 14%, transparent); }
 .chip.ir-tone-neutral { color: var(--text-secondary); background: var(--bg-tertiary); }
 
-.ir-side > .ir-actions { grid-column: status / fold; max-width: calc(var(--ir-status-w) + var(--ir-gap) + var(--ir-time-w)); overflow: hidden; gap: 5px; visibility: hidden; }
-.ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border-color: var(--control-border); flex: none; }
+.ir-side > .ir-actions { grid-column: status / fold; max-width: calc(var(--ir-status-w) + var(--ir-gap) + var(--ir-time-w)); gap: 5px; visibility: hidden; } /* not clipped: a 28 px button on the 22 px line shows whole */
+.ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: none; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
 .ir-actions > .btn:first-child { flex: 0 1 auto; }
-.ir-actions .btn, .ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
+.ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
 .ir-actions .btn-icon, .ir-row :is(.ir-star, .ir-fold) { width: 28px; min-width: 28px; padding: 0; }
-.ir-actions .btn-icon { border-color: transparent; }
+.ir-actions .btn-icon { border-color: var(--control-border); }
 .ir-row .ir-star[aria-pressed=false] { visibility: hidden; }
 .ir-cell { display: flex; align-items: center; min-width: 0; }
 .ir-row .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility (.btn eases all): a control shown by its row's focus takes the keyboard at once (task #22460) */
@@ -116,18 +125,29 @@
 .ir-head { display: grid; min-height: 34px; padding: 0 14px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: var(--ls-caps); }
 .ir-hcell { min-width: 0; display: flex; align-items: center; position: relative; }
 .ir-sort { display: flex; align-items: center; min-width: 0; max-width: 100%; letter-spacing: inherit; text-transform: inherit; }
-.ir-sort-arrow { flex: none; width: 12px; margin-left: 2px; text-align: center; } /* its room is in its own cell: it never runs into the next header (task #22450) */
+.ir-sort-arrow { flex: none; width: 12px; margin-left: 2px; text-align: center; opacity: 0.55; }
+.ir-hcell[aria-sort=ascending] .ir-sort-arrow, .ir-hcell[aria-sort=descending] .ir-sort-arrow { color: var(--accent); opacity: 1; } /* its room is in its own cell: it never runs into the next header (task #22450) */
 
+/* a touch screen wider than a phone has no hover: the ⋯ sits in the time's place at rest, the status stays */
+@media (hover: none) and (min-width: 768px) {
+    .ir-side > .ir-actions { visibility: visible; grid-column: time; justify-self: end; margin-left: 0; }
+    .ir-actions > .btn:not(.ir-more) { display: none; }
+    .ir-row:has(.ir-actions) .ir-time { visibility: hidden; }
+    .ir-row:is(:focus-within):has(.ir-actions) .ir-status.ir-passive { visibility: visible; }
+}
 /* a phone: the right side is one strip */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .ir-list[class] { --ir-sel-cw: 0px; --ir-step: 14px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
     .ir-head { display: none; }
+    .ir-row > .ir-rail { background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); } /* mock v4's phone rails: 5 px into each 14 px step */
     .ir-list:not(.ir-selecting) .ir-sel { display: none; }
     .ir-list.ir-selecting { --ir-sel-cw: 22px; }
     .ir-row { padding: 10px 12px; }
     .ir-main > :is(.ir-title, .ir-context) { margin-right: 44px; }
     .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; }
     .ir-main > .ir-title > .ir-name { white-space: normal; overflow: visible; }
+    .ir-context :is(a, button).ir-link { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; } /* a 44 px tap target for a link in the context line */
+    .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
     .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context) { margin-right: 72px; }
     .ir-main > * { max-width: none; }
     .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
@@ -146,8 +166,12 @@
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
     .ir-agent-dot { width: 20px; height: 20px; }
     .ir-side > .ir-time { margin-left: auto; }
+    .ir-prog::before { width: 18px; } /* compact: the strip keeps the team's name */
+    .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
+    .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
     .ir-side > .ir-actions { display: contents; }
     .ir-actions > .btn:not(.ir-more) { display: none; }
     .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; }
-    .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 28px; }
+    .ir-side > .ir-fold { grid-column: auto; grid-row: auto; } /* an absolute child of the grid row would take the desktop fold cell as its box and sit 10 px low (MUST-7) */
+    .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
 }
