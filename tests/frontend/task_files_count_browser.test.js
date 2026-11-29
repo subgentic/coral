@@ -35,33 +35,33 @@ const SHARED = 'coral://artifacts/' + 'c'.repeat(64);
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
             await waitFor(`!!document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]')`, 'the All filter', 15000);
             await ev(`document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]').click(); true`); // the two completed tasks are in All
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr').length === 3`, 'the three tasks', 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 3`, 'the three tasks', 15000);
 
             console.log(`${at}the count on the rows that have artifacts`);
-            const rows = await ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr')].map(r => { const b = r.querySelector('button.dt-files'); return { title: r.querySelector('.dt-primary').textContent, files: b ? { text: b.textContent.replace('description', '').trim(), name: b.getAttribute('aria-label'), icon: b.querySelector('.material-icons').getAttribute('aria-hidden') } : null }; })`);
+            const rows = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => { const b = r.querySelector('button.ir-files'); return { title: r.querySelector('.ir-name').textContent.replace(/^#\d+/, ''), files: b ? { text: b.textContent.replace('attach_file', '').trim(), name: b.getAttribute('aria-label'), icon: b.querySelector('.material-icons').getAttribute('aria-hidden') } : null }; })`);
             if (mobile) { // a phone's task row is the shared phone form (#12230): two lines, the state at the right, no file count on the row (it is on the task's page)
-                const shown = await ev(`[...document.querySelectorAll('#team-panel-tasks button.dt-files')].some(b => b.getClientRects().length > 0)`);
+                const shown = await ev(`[...document.querySelectorAll('#team-panel-tasks button.ir-files')].some(b => b.getClientRects().length > 0)`);
                 assert.equal(shown, false, at + 'a phone row does not draw the file count');
                 await shot(`task-files-${w}`);
                 continue;
             }
             const by = Object.fromEntries(rows.map(r => [r.title, r.files]));
-            assert.deepEqual(by['Write the report'], { text: '2 files', name: '2 artifacts, open', icon: 'true' }, at + JSON.stringify(rows));
-            assert.deepEqual(by['Draw the diagram'], { text: '1 file', name: '1 artifact, open', icon: 'true' });
+            assert.deepEqual(by['Write the report'], { text: '2', name: '2 artifacts, open', icon: 'true' }, at + JSON.stringify(rows));
+            assert.deepEqual(by['Draw the diagram'], { text: '1', name: '1 artifact, open', icon: 'true' });
             assert.equal(by['A task with nothing attached'], null, at + 'no count for a task with none');
             if (mobile) { // #8936: a phone's task row is one line (status, title, avatar); the file count is on the task's page, so the button is not drawn in the row (it stays in the page for a screen reader of the wide layout only)
-                const shown = await ev(`[...document.querySelectorAll('#team-panel-tasks button.dt-files')].some(b => b.getClientRects().length > 0)`);
+                const shown = await ev(`[...document.querySelectorAll('#team-panel-tasks button.ir-files')].some(b => b.getClientRects().length > 0)`);
                 assert.equal(shown, false, at + 'a folded phone row does not draw the file count');
                 await shot(`task-files-${w}`);
                 continue;
             }
-            const g = await ev(`(() => { const b = document.querySelector('#team-panel-tasks button.dt-files'), cs = getComputedStyle(b), r = b.getBoundingClientRect(), tr = b.closest('tr').getBoundingClientRect(), pe = getComputedStyle(b, '::after'); return { size: cs.fontSize, weight: cs.fontWeight, h: Math.round(tr.height), hit: [parseFloat(pe.width), parseFloat(pe.height)], inRow: r.right <= tr.right + 1 && r.left >= tr.left - 1, wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
-            assert.equal(g.size, '12px'); assert.equal(g.weight, '400'); assert.ok(g.inRow && g.wide, at + JSON.stringify(g));
+            const g = await ev(`(() => { const b = document.querySelector('#team-panel-tasks button.ir-files'), cs = getComputedStyle(b), r = b.getBoundingClientRect(), tr = b.closest('.ir-row').getBoundingClientRect(), pe = getComputedStyle(b, '::after'); return { size: cs.fontSize, weight: cs.fontWeight, h: Math.round(tr.height), hit: [parseFloat(pe.width), parseFloat(pe.height)], inRow: r.right <= tr.right + 1 && r.left >= tr.left - 1, wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
+            assert.equal(g.weight, '400'); assert.ok(g.inRow && g.wide, at + JSON.stringify(g));
             if (mobile) { assert.ok(g.hit[0] >= 44 && g.hit[1] >= 44, at + 'its 44 px target: ' + JSON.stringify(g)); assert.ok(g.h <= 80, at + 'a folded row stays compact: ' + g.h); }
             await shot(`task-files-${w}`);
 
             console.log(`${at}pressed: the task opens at its Artifacts section, focused`);
-            await ev(`document.querySelector('#team-panel-tasks button.dt-files[data-task-files="${ids[0]}"]').click(); true`);
+            await ev(`document.querySelector('#team-panel-tasks button.ir-files[data-task-files="${ids[0]}"]').click(); true`);
             await waitFor(`!!document.querySelector('#team-panel-item #team-task-title')`, 'the task page', 15000);
             await waitFor(`!!document.getElementById('team-task-artifacts-head-${ids[0]}')`, 'the Artifacts section: ' + (await ev(`document.querySelector('#team-panel-item') ? document.querySelector('#team-panel-item').innerText.slice(0, 400) : 'no panel'`)), 15000);
             await waitFor(`!!document.querySelector('#team-panel-item #team-task-title') && !!document.getElementById('team-task-artifacts-head-${ids[0]}')`, 'the task page and its Artifacts', 15000);

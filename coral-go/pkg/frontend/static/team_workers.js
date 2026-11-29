@@ -101,10 +101,10 @@ export async function mountWorkers(host, team) {
 
 let page = null, watcher = null;
 const chipOf = (w) => { const c = el('span', 'team-agent-from', `From "${w}"`); c.dataset.from = w; return c; };
-/** Put the From chip on each agent a worker started: on its row of the Agents table, and on its own page under the heading. */
+/** Put the From chip on each agent a worker started: on its row of the Agents tab, and on its own page under the heading. */
 function chipUp(pg) {
-    for (const tr of pg.querySelectorAll('tr[data-key]')) {
-        const w = S.launched[tr.dataset.key], cell = tr.querySelector('.team-agent-name');
+    for (const tr of pg.querySelectorAll('.ir-row[data-row-key]')) { // an agent's row of the shared rows: the chip goes after its name
+        const w = S.launched[tr.dataset.rowKey], cell = tr.querySelector('.ir-title');
         if (w && cell && !cell.querySelector('.team-agent-from')) cell.append(chipOf(w));
     }
     const line = pg.querySelector('.goals-detail-line'), heading = pg.querySelector('.goals-detail-line')?.previousElementSibling;

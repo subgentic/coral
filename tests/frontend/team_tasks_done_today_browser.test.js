@@ -28,9 +28,9 @@ const B = 'done-today-' + Date.now().toString(36);
                 const x = await post(`/tasks/${cid}/cancel`, { subscriber_id: 'Boss', message: 'not needed' }); // a cancel names its reason assert.ok(x.status < 300, 'the task is cancelled: ' + JSON.stringify(x));
             }
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length >= 2`, `${w}: the tasks`, 20000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 2`, `${w}: the tasks`, 20000);
             await waitFor(`!/Loading tasks/.test(document.getElementById('team-panel-tasks').textContent) && document.querySelector('#team-panel-tasks [data-filter="open"][aria-pressed="true"], #team-panel-tasks .goals-chip[aria-pressed="true"]')`, `${w}: the tasks are drawn and a view is chosen`, 20000);
-            const titles = () => ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr.dt-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
+            const titles = () => ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
             const pill = key => ev(`(() => { const b = [...document.querySelectorAll('#team-panel-tasks [data-filter="${key}"], #team-panel-tasks button')].find(x => x.dataset.filter === ${JSON.stringify(key)} || new RegExp('^' + ${JSON.stringify(key)}, 'i').test(x.textContent.trim())); return b ? { text: b.textContent.replace(/\\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') ?? b.getAttribute('aria-selected') } : null; })()`);
             let rows = await titles();
             assert.equal(rows.length, mobile ? 2 : 3, `${w}: the default (Open) view shows the open tasks, not the one finished today or the one cancelled: ${JSON.stringify(rows)}`);
@@ -48,14 +48,14 @@ const B = 'done-today-' + Date.now().toString(36);
                 assert.equal(rows.length, 3, `${w}: the task that just finished keeps its row in Open for one read: ${JSON.stringify(rows)}`);
                 assert.ok(rows.some(r => r.includes('Finishes while you look') && /Done/.test(r)), `${w}: marked Done: ${JSON.stringify(rows)}`);
                 await ev(`import((window.__coralStatic || '/static/') + 'team_tasks_page.js').then(m => m.loadTasks()).then(() => true)`);
-                await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length === 2`, `${w}: and leaves Open at the next read`, 10000);
+                await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 2`, `${w}: and leaves Open at the next read`, 10000);
             }
             await ev(`[...document.querySelectorAll('#team-panel-tasks button')].find(b => b.dataset.filter === 'done').click(); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length >= 2`, `${w}: the Done view`, 5000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 2`, `${w}: the Done view`, 5000);
             rows = await titles();
             assert.ok(rows.some(r => r.includes('Finished a moment ago')) && rows.some(r => r.includes('Cancelled a moment ago')), `${w}: Done shows the finished one and the cancelled one: ${JSON.stringify(rows)}`);
             await ev(`[...document.querySelectorAll('#team-panel-tasks button')].find(b => b.dataset.filter === 'all').click(); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length === ${await num('all')}`, `${w}: the All view lists every task`, 5000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === ${await num('all')}`, `${w}: the All view lists every task`, 5000);
             await ev(`[...document.querySelectorAll('#team-panel-tasks button')].find(b => b.dataset.filter === 'open').click(); true`); // the page remembers the view a person chose: the next width starts on the default (Open) again
         }
         console.log('\nPASS Open lists and counts only open tasks; Open + Done = All');

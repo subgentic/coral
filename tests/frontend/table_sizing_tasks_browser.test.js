@@ -21,17 +21,17 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks .dt-table tbody tr').length >= 3`, `${w}: the tasks`, 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 3`, `${w}: the tasks`, 15000);
             await new Promise(r => setTimeout(r, 500)); // sleep-ok: the table settles after its first draw
-            const m = await ev(`(() => { const box = document.querySelector('#team-panel-tasks .dt-box'), th = k => box.querySelector('thead th[data-key="' + k + '"]'), shown = e => !!e && e.getClientRects().length > 0 && !e.classList.contains('dt-col-tight') && !e.classList.contains('dt-col-unused'),
-                td = box.querySelector('tbody tr td[data-key="task"]'), probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;width:24ch;font:' + getComputedStyle(td).font; td.append(probe); const ch24 = probe.getBoundingClientRect().width; probe.style.width = '16ch'; const ch16 = probe.getBoundingClientRect().width; probe.remove();
-                const w = k => shown(th(k)) ? Math.round(th(k).getBoundingClientRect().width) : 0;
-                return { scroll: box.scrollWidth > box.clientWidth + 1, ch24: Math.round(ch24), ch16: Math.round(ch16), task: w('task'), goal: w('goal'), state: w('state'), who: w('who'), updated: w('updated') }; })()`);
+            const m = await ev(`(() => { const box = document.querySelector('#team-panel-tasks .ir-list'), th = k => box.querySelector('.ir-head [data-col="' + k + '"]'), shown = e => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0,
+                td = box.querySelector('.ir-row[data-task-id] .ir-name'), probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;width:24ch;font:' + getComputedStyle(td).font; td.append(probe); const ch24 = probe.getBoundingClientRect().width; probe.style.width = '16ch'; const ch16 = probe.getBoundingClientRect().width; probe.remove();
+                const w = k => shown(th(k)) ? Math.round(th(k).getBoundingClientRect().width) : 0, row = box.querySelector('.ir-row[data-task-id]'), rw = c => Math.round(row.querySelector(c).getBoundingClientRect().width);
+                return { scroll: box.scrollWidth > box.clientWidth + 1, ch24: Math.round(ch24), ch16: Math.round(ch16), task: w('name'), goal: w('goal'), state: rw('.ir-status'), who: w('agent'), updated: rw('.ir-time') }; })()`);
             assert.equal(m.scroll, false, `${w}: the table does not scroll sideways: ` + JSON.stringify(m));
             assert.ok(m.task >= m.ch24 - 1, `${w}: the Task column is at least 24 characters (${m.ch24} px), it was cut to 129 px at 1024: ` + JSON.stringify(m));
             assert.ok(m.goal === 0 || m.goal >= m.ch16 - 1, `${w}: the Goal is at least 16 characters or has gone: ` + JSON.stringify(m));
             if (m.goal) assert.ok(m.task >= m.goal * 1.4 && m.task <= m.goal * 2.8, `${w}: the Task and the Goal share the room about 2 to 1: ` + JSON.stringify(m));
-            assert.ok(m.state <= 130 && m.who <= 130 && m.updated <= 130, `${w}: the short columns stay short: ` + JSON.stringify(m));
+            assert.ok(m.state <= 130 && m.updated <= 130, `${w}: the short columns stay short (the agent column is a flexible track, 7rem to 1fr): ` + JSON.stringify(m));
             // the Goal is drawn at 1024 and up unless the Task and the Goal would not both fit: a dropped Goal leaves all the room to the Task, so Task < 24 ch + 16 ch says there was none (the short columns are 3 px wider on Linux fonts: 378 px of room against 380 there, 384 on a Mac, #10925)
             if (w >= 1024) assert.ok(m.goal > 0 || m.task < m.ch24 + m.ch16, `${w}: the Goal is still drawn at ${w}, unless there is no room for a 24-character Task and a 16-character Goal: ` + JSON.stringify(m));
             { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/tasks-sizing-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }

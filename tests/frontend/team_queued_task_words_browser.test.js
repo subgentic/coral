@@ -42,25 +42,25 @@ const TEAM = `qa-queued-${Date.now() % 100000}`, OTHER = `qa-hub-${Date.now() % 
         await openTeam(ev, waitFor, TEAM);
         await goTab(ev, settle, 'Agents');
         await waitFor(`/Orchestrator/.test(document.body.textContent) && /Say hello to the team/.test(document.body.textContent)`, 'the Orchestrator and its task on the Agents tab', { timeout: 8000 });
-        const agents = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row]')].find(x => /Orchestrator/.test(x.textContent) && /Say hello/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+        const agents = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row], .ir-row')].find(x => /Orchestrator/.test(x.textContent) && /Say hello/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
         assert.match(agents, /waiting for Orchestrator to pick it up/i, 'the Agents tab says what the queued task waits on: ' + agents);
         // a task that waits on another says which, not that it waits for its agent (#10222)
-        const second = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row]')].find(x => /Backend Dev/.test(x.textContent) && /Needs the first one/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+        const second = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row], .ir-row')].find(x => /Backend Dev/.test(x.textContent) && /Needs the first one/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
         assert.match(second, new RegExp('waiting on #' + id + '\\b'), 'the Agents tab says which task it waits on: ' + second);
         assert.doesNotMatch(second, /to pick it up/, 'and not that it waits for the agent: ' + second);
         // the task's own page
         await goTab(ev, settle, 'Tasks');
         await waitFor(`/Say hello to the team/.test(document.body.textContent)`, 'the task on the Tasks tab', { timeout: 8000 });
-        await waitFor(`[...document.querySelectorAll('button.dt-primary, a, button')].some(x => /Say hello to the team/.test(x.textContent))`, 'the row to open (Say hello to the team)', { timeout: 20000 });
-        await ev(`(() => { const b = [...document.querySelectorAll('button.dt-primary, a, button')].find(x => /Say hello to the team/.test(x.textContent)); b.click(); return true; })()`);
+        await waitFor(`[...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].some(x => /Say hello to the team/.test(x.textContent))`, 'the row to open (Say hello to the team)', { timeout: 20000 });
+        await ev(`(() => { const b = [...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].find(x => /Say hello to the team/.test(x.textContent)); b.click(); return true; })()`);
         await waitFor(`document.querySelector('.goals-detail-line')`, 'the task page', { timeout: 8000 });
         const line = await ev(`document.querySelector('.goals-detail-line').parentElement.textContent.replace(/\\s+/g, ' ')`);
         assert.match(line, /Queued/); assert.match(line, /Waiting for Orchestrator to pick it up/, 'the task page says what it waits on: ' + line);
         await ev(`window.__tp.find('button, a', /Back|Tasks/i)?.click(); true`).catch(() => {});
         await goTab(ev, settle, 'Tasks');
         await waitFor(`/Needs the first one/.test(document.body.textContent)`, 'the waiting task on the Tasks tab', { timeout: 8000 });
-        await waitFor(`[...document.querySelectorAll('button.dt-primary, a, button')].some(x => /Needs the first one/.test(x.textContent))`, 'the row to open (Needs the first one)', { timeout: 20000 });
-        await ev(`(() => { const b = [...document.querySelectorAll('button.dt-primary, a, button')].find(x => /Needs the first one/.test(x.textContent)); b.click(); return true; })()`);
+        await waitFor(`[...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].some(x => /Needs the first one/.test(x.textContent))`, 'the row to open (Needs the first one)', { timeout: 20000 });
+        await ev(`(() => { const b = [...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].find(x => /Needs the first one/.test(x.textContent)); b.click(); return true; })()`);
         await waitFor(`document.querySelector('.goals-detail-line')`, 'the second task page', { timeout: 8000 });
         const line2 = await ev(`document.querySelector('.goals-detail-line').parentElement.textContent.replace(/\\s+/g, ' ')`);
         assert.match(line2, new RegExp('Waiting on #' + id + '\\.'), 'the task page says which task it waits on: ' + line2);
@@ -68,12 +68,12 @@ const TEAM = `qa-queued-${Date.now() % 100000}`, OTHER = `qa-hub-${Date.now() % 
         // a blocker on another board is named with its board, on the Agents tab and the task's page (#10287)
         await ev(`window.__tp.find('button, a', /Back|Tasks/i)?.click(); true`).catch(() => {});
         await goTab(ev, settle, 'Agents'); await settle(400);
-        const third = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row]')].find(x => /Hub Dev/.test(x.textContent) && /Needs the hub/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+        const third = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row], .ir-row')].find(x => /Hub Dev/.test(x.textContent) && /Needs the hub/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
         assert.match(third, new RegExp('waiting on ' + OTHER + ' #' + farId + '\\b'), 'the Agents tab names the board of a blocker on another one: ' + third);
         await goTab(ev, settle, 'Tasks');
         await waitFor(`/Needs the hub/.test(document.body.textContent)`, 'the cross-board task on the Tasks tab', { timeout: 8000 });
-        await waitFor(`[...document.querySelectorAll('button.dt-primary, a, button')].some(x => /Needs the hub/.test(x.textContent))`, 'the row to open (Needs the hub)', { timeout: 20000 });
-        await ev(`(() => { const b = [...document.querySelectorAll('button.dt-primary, a, button')].find(x => /Needs the hub/.test(x.textContent)); b.click(); return true; })()`);
+        await waitFor(`[...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].some(x => /Needs the hub/.test(x.textContent))`, 'the row to open (Needs the hub)', { timeout: 20000 });
+        await ev(`(() => { const b = [...document.querySelectorAll('.ir-row, button.dt-primary, a, button')].find(x => /Needs the hub/.test(x.textContent)); b.click(); return true; })()`);
         await waitFor(`document.querySelector('.goals-detail-line')`, 'the cross-board task page', { timeout: 8000 });
         const line3 = await ev(`document.querySelector('.goals-detail-line').parentElement.textContent.replace(/\\s+/g, ' ')`);
         assert.match(line3, new RegExp('Waiting on ' + OTHER + ' #' + farId + '\\.'), 'the task page names the board too: ' + line3);
@@ -81,7 +81,7 @@ const TEAM = `qa-queued-${Date.now() % 100000}`, OTHER = `qa-hub-${Date.now() % 
         await ev(`window.__taskStatus = 'in_progress'; true`);
         await ev(`window.__tp.find('button, a', /Back|Tasks/i)?.click(); true`).catch(() => {});
         await goTab(ev, settle, 'Agents'); await settle(600);
-        const after = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row]')].find(x => /Orchestrator/.test(x.textContent) && /Say hello/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+        const after = await ev(`(() => { const r = [...document.querySelectorAll('tr, [role=row], .ir-row')].find(x => /Orchestrator/.test(x.textContent) && /Say hello/.test(x.textContent)); return r ? r.textContent.replace(/\\s+/g, ' ') : ''; })()`);
         assert.doesNotMatch(after, /waiting for Orchestrator to pick it up/i, 'once picked up the Agents tab no longer says it waits: ' + after);
         console.log('PASS a queued first task says what it waits on, on the Agents tab and its own page, and stops once picked up');
     } finally { await removeBoards(ev, [TEAM, OTHER]).catch(() => {}); await client.close(); }

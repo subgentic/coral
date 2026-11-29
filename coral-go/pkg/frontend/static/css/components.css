@@ -3897,8 +3897,6 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 .team-allworkers select { min-width: 0; max-width: 100%; width: 100%; }
 .team-ra-orch { flex-basis: 100%; margin: 0; }
 .team-agent-differs { color: var(--warning-text); }
-.team-agents-count { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--fs-sm); }
-.team-agents-count:empty { display: none; }
 .team-agents-list { display: flex; flex-direction: column; }
 .team-agent-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border-light); }
 .team-agent-row.drag-over { background: var(--bg-hover); }

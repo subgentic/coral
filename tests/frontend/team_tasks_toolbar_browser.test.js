@@ -20,7 +20,7 @@ const board = 'task-tb-' + Date.now().toString(36);
         for (const width of [1600, 1280, 1024]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
             await Page.navigate({ url: `${BASE}/team/${board}/tasks` }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr').length >= 3`, width + ': the task rows', 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 3`, width + ': the task rows', 15000);
             const bar = await ev(`(() => { const row = document.querySelector('#team-panel-tasks .list-bar-search-row'), btn = row.querySelector('.team-tb-action'), pane = document.getElementById('team-panel-tasks').getBoundingClientRect(), r = btn.getBoundingClientRect();
                 const shown = e => !!e && e.getClientRects().length > 0;
                 return { btnLeft: Math.round(r.left), btnRight: Math.round(r.right), btnShown: shown(btn), paneRight: Math.round(pane.right), rowOver: row.scrollWidth - row.clientWidth, pills: shown(row.querySelector('.team-tb-pills')), select: shown(row.querySelector('.team-tb-select')), text: btn.textContent.trim() }; })()`);

@@ -21,7 +21,7 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
             if (/^\\/api\\/board\\/[^/]+\\/tasks$/.test(url.pathname)) { (window.__taskReads = window.__taskReads || []).push(url.search); if (url.searchParams.get('counts') === '1') return j({ tasks: [], total_open: 3, total_completed: 1 }); } if (/^\\/api\\/board\\/[^/]+\\/tasks$/.test(url.pathname)) return j({ tasks: [...(window.__more ? [...ALL, T(4, 'A task made while the tab was open', 'pending')] : ALL), T(9, 'Finished long ago', 'completed')], next_cursor: '', total_open: window.__more ? 4 : 3, total_completed: 1 });
             if (/^\\/api\\/board\\/[^/]+\\/tasks\\/3$/.test(url.pathname)) return j(ALL[2]);
             return R(u, o); }; return true; })()`);
-    const rows = () => ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr')].map(r => window.__na.text(r))`);
+    const rows = () => ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => window.__na.text(r))`);
     const typeSearch = v => ev(`(() => { const i = document.querySelector('#team-panel-tasks input[aria-label="Search tasks"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -69,7 +69,7 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
             await ev(`window.hideCreateTaskModal && window.hideCreateTaskModal(); true`); await settle(200);
         });
         await S.run("a task's page shows what blocks it and its cost", async () => {
-            await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-tasks .dt-primary')].find(x => /Write docs/.test(x.textContent)); b.click(); return true; })()`); await settle(600);
+            await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].find(x => /Write docs/.test(x.textContent)); b.click(); return true; })()`); await settle(600);
             await waitFor(`!!document.querySelector('#team-panel-item .team-task-extra')`, 'the details under the facts (blocked by, cost)', 4000);
             const t = await ev(`window.__na.text(document.getElementById('team-panel-item'))`);
             assert.ok(/Blocked By\s*unmet\s*#1 — Fix the login bug/i.test(t), `Blocked by names the task: ${t.slice(0, 400)}`); assert.ok(/Cost\s*\$1\.50/.test(t), 'Cost');

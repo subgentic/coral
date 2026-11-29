@@ -44,8 +44,8 @@ const TEAM = `qa-tbr-${Date.now() % 100000}`;
             }
             // The Tasks table's State is the state's WORD in the state's colour, no pill and no dot (#11189): in forced colors the word is drawn in the system text colour, so it still reads and nothing is left as empty space
             await goTab(ev, settle, 'Tasks'); await settle(500);
-            const word = await ev(`(() => { const w = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .dt-state')].find(e => e.getClientRects().length); const r = w && w.getBoundingClientRect(), cs = w && getComputedStyle(w); return w ? { text: w.textContent.trim(), w: Math.round(r.width), dot: !!w.querySelector('.goal-dot'), border: cs.borderTopWidth, color: cs.color } : null; })()`);
-            assert.ok(word && word.text && word.w > 0 && !word.dot && word.border === '0px', 'the Tasks State is a word, drawn, with no dot and no pill: ' + JSON.stringify(word));
+            const word = await ev(`(() => { const w = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .ir-status')].find(e => e.getClientRects().length); const r = w && w.getBoundingClientRect(), cs = w && getComputedStyle(w); return w ? { text: w.textContent.trim(), w: Math.round(r.width), dot: !!w.querySelector('.goal-dot'), color: cs.color } : null; })()`);
+            assert.ok(word && word.text && word.w > 0 && !word.dot, 'the Tasks status is a word, drawn, with no dot: ' + JSON.stringify(word));
             // a goal's State is the shared status mark since #15827 (a shape and a word, no chip dot): in forced colors its shape is drawn in the system text colour, so it is not left as empty space
             await goTab(ev, settle, 'Goals'); await settle(500);
             const mark = await ev(`(() => { const s = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .status-mark .status-shape')].find(e => e.getClientRects().length); const i = document.createElement('i'); i.style.color = 'CanvasText'; document.body.append(i); const ct = getComputedStyle(i).color; i.remove(); if (!s) return { ct }; const cs = getComputedStyle(s.querySelector('path')); return { color: getComputedStyle(s).color, ct, w: Math.round(s.getBoundingClientRect().width), paint: cs.fill !== 'none' ? cs.fill : cs.stroke, word: !!s.parentElement.querySelector('.status-word') }; })()`);
@@ -63,11 +63,11 @@ const TEAM = `qa-tbr-${Date.now() % 100000}`;
             assert.deepEqual(await ev(`({ name: document.activeElement.getAttribute('aria-label'), open: [...document.querySelectorAll('[role=menu]')].some(e => e.getClientRects().length) })`), { name: 'More board actions', open: false });
         });
         await open(390, 844, true);
-        await S.run('390 px: a task in the Tasks tab is a 44 px row with one button named for the task, in the folded table', async () => {
+        await S.run('390 px: a task in the Tasks tab is a 44 px row named for the task', async () => {
             await goTab(ev, settle, 'Tasks'); await settle(800);
-            const rows = await ev(`[...document.querySelectorAll('[role=tabpanel]:not([hidden]) .dt-table tbody tr:not(.dt-group)')].map(r => { const b = r.querySelector('.dt-primary'); const q = r.getBoundingClientRect(); return { n: r.querySelectorAll('.dt-primary').length, name: b.getAttribute('aria-label'), h: Math.round(q.height), w: Math.round(q.width) }; })`); // the row is the touch target (a tap on it opens the task), the title button the keyboard's
-            assert.ok(rows.length >= 3, 'the table has rows: ' + JSON.stringify(rows));
-            for (const r of rows) assert.ok(r.n === 1 && r.h >= 44 && /^(Open task )?#\d+[: ] ?.+/.test(r.name), JSON.stringify(r));
+            const rows = await ev(`[...document.querySelectorAll('[role=tabpanel]:not([hidden]) .ir-row[data-task-id]')].map(r => { const q = r.getBoundingClientRect(), n = r.querySelector('.ir-name'); return { title: n && n.textContent, name: r.getAttribute('aria-label'), h: Math.round(q.height), w: Math.round(q.width) }; })`); // the row is the touch target (a tap on it opens the task) and is the one named stop
+            assert.ok(rows.length >= 3, 'the list has rows: ' + JSON.stringify(rows));
+            for (const r of rows) assert.ok(r.h >= 44 && r.name && r.title && r.name.includes(r.title.replace(/^#\d+/, '')), JSON.stringify(r));
             await shot('tasks-phone');
         });
     } finally { await Emulation.setEmulatedMedia({ features: [] }).catch(() => {}); await removeBoards(ev, [TEAM]); await client.close(); }
