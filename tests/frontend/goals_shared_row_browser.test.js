@@ -10,6 +10,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const { swapTheme } = require('./helpers/theme');
 const M = require('./helpers/inbox_row_measure');
 const team = 'grow-' + Date.now().toString(36);
+// Measure glyph ranges, not transparent link padding extending beyond the wrapper.
+const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .ir-title, ' + scope + ' .ir-row .ir-context')].flatMap(n => {
+    const box = n.getBoundingClientRect(), walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), bad = []; let text;
+    while ((text = walker.nextNode())) { if (!text.textContent.trim()) continue; const range = document.createRange(); range.selectNodeContents(text);
+        for (const r of range.getClientRects()) if (r.width && r.height && (r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1)) bad.push({ cls: n.className, text: text.textContent, box: [box.left, box.top, box.right, box.bottom], glyph: [r.left, r.top, r.right, r.bottom] });
+    } return bad;
+}))`;
+
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect(); const { Input } = client;
@@ -81,7 +89,13 @@ const team = 'grow-' + Date.now().toString(36);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .gl-task, ${T} .gl-subject')].every(r => getComputedStyle(r).borderTopLeftRadius === '0px' && getComputedStyle(r).borderBottomRightRadius === '0px')`), `${at}middle rows are square`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-task .ir-name')].every(n => getComputedStyle(n).textDecorationLine === 'none')`), `${at}a title is not underlined at rest`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-goal .ir-team .team-label-link')].every(n => getComputedStyle(n).textDecorationLine === 'underline')`), `${at}a goal's team link is underlined: one rule for links`);
-            if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-row .ir-title, ${T} .ir-row .ir-context')].every(n => n.scrollHeight <= n.clientHeight + 1)`), `${at}a title or a context line is never taller than its box (a clamp test reads that as a cut)`);
+            if (mobile) {
+                await shot('goals-phone-text-bounds');
+                assert.deepEqual(await ev(`${TEXT_BOUNDS}('${T}')`), [], `${at}title and context text ranges fit inside their wrappers`);
+                const mutant = await ev(`(() => { const n = document.querySelector('${T} .ir-goal .ir-title'), style = n.getAttribute('style'); try { n.style.maxHeight = '1px'; n.style.overflow = 'hidden'; return ${TEXT_BOUNDS}('${T}'); } finally { if (style === null) n.removeAttribute('style'); else n.setAttribute('style', style); } })()`);
+                assert.ok(mutant.length > 0, `${at}a real max-height clip must fail the text-range guard`);
+                console.log('MUTANT expected FAIL: phone title max-height:1px clips text: ' + JSON.stringify(mutant));
+            }
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-task a.ir-name, ${T} .ir-task button.ir-name')].every(n => n.getBoundingClientRect().height >= 44)`), `${at}a title is a 44 px tap target on a phone`);
             if (!mobile) assert.ok(await ev(`(() => { const a = document.querySelector('${T} .ir-task .ir-actions .btn') || document.querySelector('${T} .ir-actions .btn'); const cs = getComputedStyle(a.parentElement); return !a || (cs.overflowX === 'visible' && parseFloat(getComputedStyle(a).height) === 28 && parseFloat(getComputedStyle(a).borderTopWidth) === 1); })()`), `${at}hover buttons are whole 28 px bordered buttons, not clipped`);
             assert.ok(await ev(`(() => { const b = document.querySelector('${T} .ir-goal .ir-fold'); b.setAttribute('aria-expanded', 'false'); const ok = getComputedStyle(b).transform === 'none' && getComputedStyle(b.querySelector('svg')).transform !== 'none'; b.setAttribute('aria-expanded', 'true'); return ok; })()`), `${at}a folded goal turns its arrow, not its button`);
