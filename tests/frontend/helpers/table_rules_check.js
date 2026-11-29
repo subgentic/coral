@@ -192,7 +192,7 @@ module.exports.run = GROUP => (async () => {
                     const sample = await ev(`(() => {
                         const cards = [...document.querySelectorAll('#group-table-view .goal-decision-card')];
                         return { overflow: document.documentElement.scrollWidth - innerWidth, cards: cards.map(c => {
-                            const t = c.querySelector('.goal-decision-title'), b = c.getBoundingClientRect(), r = t.getBoundingClientRect(), toggle = c.querySelector('.goal-decision-toggle'), hit = (innerWidth === 390 ? c.querySelector('.goal-decision-head') : toggle).getBoundingClientRect(), menu = c.querySelector('.gl-menu>button').getBoundingClientRect();
+                            const t = c.querySelector('.goal-decision-title'), b = c.getBoundingClientRect(), r = t.getBoundingClientRect(), toggle = c.querySelector('.goal-decision-toggle'), hit = (innerWidth === 390 ? c.querySelector('.goal-decision-head') : toggle).getBoundingClientRect(), menu = (c.querySelector('.ir-more') || c.querySelector('.ir-row')).getBoundingClientRect();
                             return { title: t.textContent, id: c.querySelector('.goal-decision-id')?.textContent, state: c.querySelector('.goal-decision-state')?.getAttribute('aria-label'), source: c.querySelector('.goal-decision-team')?.textContent, bounded: r.left >= b.left - 1 && r.right <= b.right + 1 && b.left >= -1 && b.right <= innerWidth + 1, hit: { width: hit.width, height: hit.height }, menu: { width: menu.width, height: menu.height }, expanded: toggle.getAttribute('aria-expanded') };
                         }) };
                     })()`);
