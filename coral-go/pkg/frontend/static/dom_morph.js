@@ -137,34 +137,19 @@ function morphInto(parent, html, depth, added) {
     // when they parsed to exactly one node each (full() below), and liveMatches checks the live children are those nodes; for
     // the tail it is checked after the fact, by the tail parsing to exactly as many nodes as it has parts. A tail that the
     // parser would nest into an earlier part (a stray end tag, an unclosed element) changes that count and takes the full path.
-    if (liveMatches && parts.length > prev.parts.length && prev.parts.every((was, k) => was.src === parts[k].src)) {
-        const tail = parseNodes(parts.slice(prev.parts.length).map(p => p.src).join(''));
-        if (tail.length === parts.length - prev.parts.length) {
-            morphStats.kept += prev.parts.length;
-            morphStats.appended += tail.length;
-            for (const nd of tail) { parent.appendChild(nd); if (nd.nodeType === 1) added.push(nd); }
-            _state.set(parent, { parts, nodes: [...prev.nodes, ...tail] });
-            return;
-        }
-    }
-    // More nodes in the middle or at the start and every old node unchanged around them (a post that arrives at the top of a newest-first list, task #22599): the old nodes are kept and only the
-    // inserted markup is parsed, with the same check as the tail above (it must parse to exactly as many nodes as it has parts).
+    // The same when the new nodes sit at the start or in the middle (a post at the top of a newest-first list, task #22599): the old parts are the same at both ends.
     if (liveMatches && parts.length > prev.parts.length) {
-        let k = 0;
-        while (k < prev.parts.length && prev.parts[k].src === parts[k].src) k++;
-        let j = 0;
-        while (j < prev.parts.length - k && prev.parts[prev.parts.length - 1 - j].src === parts[parts.length - 1 - j].src) j++;
-        if (k + j === prev.parts.length) {
-            const mid = parts.slice(k, parts.length - j);
-            const fresh = parseNodes(mid.map(p => p.src).join(''));
-            if (fresh.length === mid.length) {
-                const before = prev.nodes[k] || null;
-                morphStats.kept += prev.parts.length;
-                morphStats.appended += fresh.length;
-                for (const nd of fresh) { parent.insertBefore(nd, before); if (nd.nodeType === 1) added.push(nd); }
-                _state.set(parent, { parts, nodes: [...prev.nodes.slice(0, k), ...fresh, ...prev.nodes.slice(k)] });
-                return;
-            }
+        const n = prev.parts.length, m = parts.length;
+        let k = 0, j = 0;
+        while (k < n && prev.parts[k].src === parts[k].src) k++;
+        while (j < n - k && prev.parts[n - 1 - j].src === parts[m - 1 - j].src) j++;
+        const fresh = k + j === n ? parseNodes(parts.slice(k, m - j).map(p => p.src).join('')) : [];
+        if (fresh.length && fresh.length === m - n) {
+            morphStats.kept += n;
+            morphStats.appended += fresh.length;
+            for (const nd of fresh) { parent.insertBefore(nd, prev.nodes[k] || null); if (nd.nodeType === 1) added.push(nd); }
+            _state.set(parent, { parts, nodes: [...prev.nodes.slice(0, k), ...fresh, ...prev.nodes.slice(k)] });
+            return;
         }
     }
     const aligned = liveMatches && prev.parts.length === parts.length;
