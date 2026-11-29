@@ -211,11 +211,11 @@ function drawChips(host) {
         pills: { label: 'Show agents that are', current: model.filter, items: chips.strip, more: chips.more,
             onPick: key => { model.filter = key; draw(); root.querySelector(`.goals-chip[data-filter="${key}"]`)?.focus({ preventScroll: true }); say(`Showing ${visibleAgents().length} agent${visibleAgents().length === 1 ? '' : 's'}`); } },
     }));
-    const more = host.querySelector('.team-tb-more');
-    if (more) {
-        more.options[0].textContent = 'More states';
-        const group = more.parentElement, strip = el('div', 'goals-chips');
-        strip.append(...[...group.children].filter(child => child !== more));
+    const moreSelect = host.querySelector('.team-tb-more');
+    if (moreSelect) {
+        moreSelect.options[0].textContent = 'More states';
+        const group = moreSelect.parentElement, strip = el('div', 'goals-chips');
+        strip.append(...[...group.children].filter(child => child !== moreSelect));
         group.classList.remove('goals-chips'); group.classList.add('team-tb-with-more');
         group.prepend(strip);
     }
