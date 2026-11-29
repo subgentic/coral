@@ -37,7 +37,6 @@
     "wf-step-editor-item": "a list inside a pane or the rail (slice 4's second pass)",
     "wt-item": "a list inside a pane or the rail (slice 4's second pass)",
     "al-row": "the Activity ledger row (tile, subject + verdict, Operator-answer callout) drawn to the approved Inbox Activity mocks (#19813 v1); not a sidebar list row (#19816)",
-    "nl-row": "Main Needs you multi-line item row, approved v19 #22094: reserved answers, kind icon and right time, not a sidebar navigation row.",
     "ir-row": "The shared Inbox row (goal #347, inbox_row.css): mock v4's card rows, a line between rows, hover, selected and open-goal fills on .ir-list:not(.ir-table); spec v5 section 5 corrected on task #22450 (Orchestrator's option 2)."
   }
 }
