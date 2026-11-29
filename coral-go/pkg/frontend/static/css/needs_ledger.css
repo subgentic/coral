@@ -909,3 +909,7 @@
     .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; }
     .nl-hover-actions .btn.nl-answer-hover { display: inline-flex; }
 } }
+
+/* #22355: the renderer restores this scroller explicitly; browser anchoring must
+   not compensate again for the toolbar and rows replaced during refresh. */
+#group-table-view[data-group="hub-inbox:needs"] { overflow-anchor: none; }
