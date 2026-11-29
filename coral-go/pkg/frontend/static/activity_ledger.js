@@ -96,7 +96,7 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
         open: open ? { run: () => x.openRow(r), label: `Open ${kind === 'goal' || kind === 'task' ? `#${r.item_id} ` : ''}${p.on}` } : undefined, // the words it shows, its #id too, so its name holds them (WCAG 2.5.3)
         context, body: note,
         progress: kind === 'goal' && r.action === 'goal_close' && Number(goalFact(r, 'tasks_total') ?? r.tasks_total) > 0 ? { done: Number(goalFact(r, 'tasks_done') ?? r.tasks_done) || 0, total: Number(goalFact(r, 'tasks_total') ?? r.tasks_total) } : undefined, // a closed goal's progress, when the record carries it (task #22436)
-        team: team ? { key: team } : undefined, inheritTeam: !team,
+        team: team ? { key: team, full: x.teamWords ? x.teamWords(r) : '' } : undefined, inheritTeam: !team, // the folder's words: hidden characters written out (#18244) and, with several computers, ' · computer' (#21538)
         agent: from ? agentOf(from) : kind === 'goal' && goalFact(r, 'driver') ? agentOf(String(goalFact(r, 'driver'))) : undefined, // a goal's row: its driver (task #22436), as the mock draws it
         status: statusOf(r, p), time: { at: r.at, style: 'clock' },
         actions, more,
