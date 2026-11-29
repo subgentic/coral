@@ -55,11 +55,19 @@ const { coralReady } = require('./helpers/wait');
                 overlap: getComputedStyle(r.querySelector('.branches-stack > :nth-child(2)')).marginLeft,
                 copy: r.getAttribute('aria-label'),
                 count: p.querySelector('.branches-count').textContent,
-                toolbar: !!p.querySelector('.branches-tools .branches-refresh')
+                toolbar: !!p.querySelector('.branches-tools .branches-refresh'),
+                badgeMargin: parseFloat(getComputedStyle(r.querySelector('.ir-badge')).marginLeft),
+                filterRadius: parseFloat(getComputedStyle(p.querySelector('.branches-filters')).borderTopLeftRadius),
+                refreshGap: Math.abs(p.querySelector('.branches-refresh').getBoundingClientRect().right - p.querySelector('.branches-list').getBoundingClientRect().right),
+                refreshBorder: parseFloat(getComputedStyle(p.querySelector('.branches-refresh')).borderTopWidth)
             }; })()`);
             assert.match(design.mono, /mono/i); assert.equal(design.badge, 'PR #418'); assert.equal(design.clean, 'Clean');
             assert.equal(design.icon, design.status, 'branch icon uses its semantic passing colour');
             assert.ok(design.bordered); assert.equal(design.overlap, '-6px'); assert.equal(design.count, '2 worktrees'); assert.ok(design.toolbar);
+            assert.equal(design.badgeMargin, 0, 'wrapped badge aligns with the branch name');
+            assert.ok(design.filterRadius > 0, 'filter group has rounded corners');
+            assert.ok(design.refreshGap < 1, 'Refresh aligns with the card right edge');
+            assert.ok(design.refreshBorder >= 1, 'Refresh is a bordered secondary button');
             if (!mobile) {
                 await ev(`document.querySelector('#team-panel-branches [data-filter="dirty"]').click(); true`);
                 await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 1`, 'Uncommitted filter');

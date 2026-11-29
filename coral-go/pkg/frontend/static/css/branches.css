@@ -23,6 +23,7 @@
 .branches-changes-dialog .branch-close { min-height: 44px; flex-shrink: 0; }
 /* Team mock v4: compact branch rows, with details owned by the right-rail fold. */
 .branches-row .ir-name, .branches-remote { font-family:var(--font-mono); }
+.branches-row .ir-badge { margin-left:0; }
 .branches-row .ir-title { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; }
 .branches-tone-green > .ir-kind { color:var(--success-text); }
 .branches-tone-red > .ir-kind { color:var(--error-text); }
@@ -41,8 +42,8 @@
 .branches-count { margin-left:auto; white-space:nowrap; }
 .branches-tools { margin-bottom:12px; padding:var(--toolbar-pad-bare); }
 .branches-search { width:200px; min-width:100px; }
-.branches-filters { display:flex; align-items:center; gap:4px; }
-.branches-refresh { margin-left:auto; }
+.branches-filters { display:flex; align-items:center; gap:0; }
+.branches-refresh { margin:0 0 0 auto; }
 @media (max-width:767px) {
     .branches-tools { min-height:44px; }
     .branches-search, .branches-filters [data-filter]:not([data-filter="all"]), .branches-count { display:none; }
