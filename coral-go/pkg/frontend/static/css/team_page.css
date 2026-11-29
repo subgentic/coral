@@ -527,7 +527,7 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 .agents-rows.ir-table .ir-side > :is(.ir-team, .ir-agent) { display: none; }
 .agents-rows [data-col=model] { padding-left: 14px; }
 /* the model as a quiet mono chip and the lead's badge (mock v4) */
-.agent-model { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.agent-model { display: inline-block; box-sizing: border-box; vertical-align: middle; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .agent-lead { margin-left: 8px; font-size: var(--fs-sm); line-height: 16px; padding: 0 6px; border-radius: var(--radius-sm); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: var(--fw-medium); }
 
 /* The extra status select sits beside the segmented filter strip. */
