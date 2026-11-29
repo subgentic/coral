@@ -2,6 +2,7 @@
    the agent stack and the Archived teams heading. */
 .tl-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tl-list.ir-list { --ir-agent-w: 76px; } /* three circles and "+N" (the mock's 76 px agent slot) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .tl-list.ir-list { --ir-agent-w: 0px; } } /* a phone's strip holds the agents: no column is kept for them, so the line under the name fits (the mock) */
 .tl-row.tl-warn { --ir-tone: var(--warning-text); }
 .tl-row.tl-active { --ir-tone: var(--accent); }
 .tl-row.tl-ok { --ir-tone: var(--success); }
