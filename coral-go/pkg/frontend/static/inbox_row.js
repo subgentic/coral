@@ -253,9 +253,9 @@ function listClick(e) {
     else if (kind === 'menu' || kind === 'amenu') openMenu(ctl, kind === 'menu' ? menuItems(m, x) : fitted(m, x).drawn[i].menu, x);
 }
 const fitted = (m, x) => ((x.phone ?? isPhoneLayout()) || noHover()) ? { drawn: [], moved: m.actions || [] } : fitActions(m.actions || [], m.more || [], x.table ? 185 : 186);
-function menuItems(m, x) {
+export function menuItems(m, x) {
     const phone = (x.phone ?? isPhoneLayout()) || noHover(), flat = a => a.menu ? a.menu : [a];
-    return [...(phone && m.open ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])];
+    const seen = new Set(); return [...(phone && m.open ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])].filter(i => !seen.has(i.label) && seen.add(i.label)); // a label is listed once at any width (Dismiss is never in the menu twice)
 }
 async function openMenu(toggle, items, x) {
     if (!toggle.getAttribute('aria-controls')) {
@@ -263,6 +263,7 @@ async function openMenu(toggle, items, x) {
         menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
     }
     (await importOnce('./menu_button.js')).toggleMenu(toggle);
+    if (toggle.getAttribute('aria-expanded') === 'true') (await importOnce('./menu_above_bar.js')).aboveTabBar(document.getElementById(toggle.getAttribute('aria-controls')));
 }
 function listChange(e) {
     const t = e.target; if (!(t instanceof HTMLInputElement) || t.closest('[data-ir-own]')) return;
