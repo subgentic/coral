@@ -16,9 +16,8 @@
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=size] { display: none; }
 }
 @container ia-table (width < 970px) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 100px; }
  .ia-table:not(.ir-has-fold) :is(.ir-trow, .ir-head) { column-gap: 6px; }
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px minmax(234px,1fr) 114px 76px 22px 100px 104px 72px; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 100px; --ir-cols: 16px minmax(234px,1fr) 114px 76px 22px 100px 104px 72px; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=team] { display: none; }
 }
 @container ia-table (width < 900px) {
