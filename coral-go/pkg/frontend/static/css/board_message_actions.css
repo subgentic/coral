@@ -31,3 +31,8 @@
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) > .list-bar-bar .list-bar-search-row { flex-wrap: nowrap; container-type: normal; } /* team_page.css makes it an inline-size container, whose max-content width is 0 */
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) > .list-bar-bar .list-bar-search-wrap { display: none; }
 }
+
+.mb-phone-search { display: none; }
+@media (max-width: 767px) {
+    .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) .mb-phone-search { display: flex; flex-direction: column; gap: 4px; }
+}

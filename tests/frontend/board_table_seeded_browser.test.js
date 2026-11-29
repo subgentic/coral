@@ -127,8 +127,10 @@ const spec = (i) => {
             }
 
             log(`${label}: a search counts and steps across collapsed rows`);
-            await ev(`document.querySelector('#bm-search').focus(); true`); await Input.insertText({ text: NEEDLE });
+            if (mobile) { await ev(`document.querySelector('#bm-toggle').click(); true`); await waitFor(`!!document.querySelector('#bm-search-phone')?.getClientRects().length`, 'phone search inside Filters', { timeout: 5000 }); }
+            await ev(`document.querySelector('${mobile ? '#bm-search-phone' : '#bm-search'}').focus(); document.activeElement.select(); true`); await Input.insertText({ text: NEEDLE });
             await waitFor(`/^1 of 3 matches$/.test((document.querySelector('#mb-tools .mb-search-results') || {}).textContent || '')`, 'three matches counted', { timeout: 8000 });
+            if (mobile) await ev(`document.querySelector('#bm-toggle').click(); true`);
             await waitFor(`!!document.querySelector('#mb-messages .mb-message-current')`, 'the current match', { timeout: 8000 }); await settle(400);
             const cur = async () => ev(`(() => { const r = document.querySelector('#mb-messages .mb-message-current'); if (!r) return null; const b = r.querySelector('.mb-message-body, .mb-row-reply-words').getBoundingClientRect(); const c = ${box}.getBoundingClientRect(); return { id: Number(r.dataset.messageId), open: (r.closest('.mb-message') || r).classList.contains('mb-open'), expanded: (r.closest('.mb-message') || r).querySelector('.mb-row-toggle').getAttribute('aria-expanded'), inView: b.height > 0 && r.getBoundingClientRect().top >= c.top - 1 && r.getBoundingClientRect().top < c.bottom - 40, marks: r.querySelectorAll('mark.mb-hit').length }; })()`);
             const seen = [];

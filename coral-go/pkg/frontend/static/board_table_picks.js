@@ -6,6 +6,7 @@ export function addPicks(bar, { pills, sw, pillOpts, pill, view }) {
         for (const [k, l] of opts) { const o = new Option(l, k); o.dataset.label = l; s.append(o); }
         s.value = on; s.addEventListener('change', () => strip.querySelector(`[${attr}="${s.value}"]`)?.click()); strip.addEventListener('click', () => { s.value = strip.querySelector('[aria-pressed="true"]')?.getAttribute(attr) || s.value; }); return s; };
     if (pills) pills.after(pick('mb-pill-pick', 'Show', pillOpts, pill, pills, 'data-pill'));
+    addPhoneSearch(bar.closest('.mb-tools'));
     sw.after(pick('mb-view-pick', 'Board view', [['table', 'View: Table'], ['chat', 'View: Chat']], view, sw, 'data-view'));
 }
 
@@ -16,4 +17,14 @@ export function countPills(box) {
     const n = { all: c('.mb-message'), questions: c('.mb-q'), mentions: c('.mb-mine') };
     for (const b of bar.querySelectorAll('[data-pill]')) b.lastChild.textContent = n[b.dataset.pill];
     for (const o of bar.querySelectorAll('.mb-pill-pick option')) o.textContent = `${o.dataset.label} ${n[o.value]}`;
+}
+
+/** Table keeps its phone toolbar compact, with the same search available inside Filters. */
+function addPhoneSearch(host) {
+    const input = host?.querySelector('.list-bar-search'), menu = host?.querySelector('.list-bar-menu');
+    if (!input || !menu || menu.querySelector('.mb-phone-search')) return;
+    const label = document.createElement('label'); label.className = 'mb-phone-search'; label.append('Search');
+    const proxy = input.cloneNode(); proxy.id = input.id + '-phone'; proxy.value = input.value; label.append(proxy); menu.prepend(label);
+    proxy.addEventListener('input', () => { input.value = proxy.value; input.dispatchEvent(new Event('input', { bubbles: true })); });
+    host.querySelector('.list-bar-toggle')?.addEventListener('click', () => { proxy.value = input.value; if (!menu.hidden && proxy.getClientRects().length) proxy.focus(); });
 }
