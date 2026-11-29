@@ -40,8 +40,9 @@ export function clearNewPill() { bs._unseen = 0; renderNewPill(); }
 export function jumpToLatest() {
     const container = document.getElementById('mb-messages');
     if (!container) return;
-    container.scrollTop = container.scrollHeight;
+    const top = container.classList.contains('mb-table'); // the Table's latest post is at its top
+    container.scrollTop = top ? 0 : container.scrollHeight;
     clearNewPill();
     container.focus({ preventScroll: true });
-    requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; }); // the focus can leave the composer, and a phone's page unfolds around it (#10088): once more, on the settled layout
+    requestAnimationFrame(() => { container.scrollTop = top ? 0 : container.scrollHeight; }); // the focus can leave the composer, and a phone's page unfolds around it (#10088): once more, on the settled layout
 }

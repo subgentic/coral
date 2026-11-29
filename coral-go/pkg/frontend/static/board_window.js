@@ -113,6 +113,31 @@ export function isAtBottom(container) {
     return (container.scrollHeight - container.scrollTop - container.clientHeight) < 50;
 }
 
+// The Table view lists the newest post first (mock v4, task #22544): its rows are drawn newest to oldest, "load earlier" adds rows at the bottom, a new post arrives at the top and the pin follows the top. The Chat view stays oldest first. The box's class says which is drawn.
+export const flipped = c => !!c && c.classList.contains('mb-table');
+/** The edge a new post lands on and the pin follows: the top of the Table, the bottom of the Chat. */
+export function atLatest(c) { return flipped(c) ? c.scrollTop < 50 : isAtBottom(c); }
+export function goLatest(c) { c.scrollTop = flipped(c) ? 0 : c.scrollHeight; }
+const nearOlder = (c, px) => flipped(c) ? c.scrollHeight - c.scrollTop - c.clientHeight < px : c.scrollTop < px; // where earlier posts are loaded from
+/** Top-level blocks (a message with the replies drawn under it) in the order the box draws them. */
+function inDrawOrder(items, c) {
+    if (!flipped(c)) return items;
+    const blocks = [];
+    for (const it of items) { if (it.nested && blocks.length) blocks[blocks.length - 1].push(it); else blocks.push([it]); }
+    return blocks.reverse().flat();
+}
+
+/** The row at the top edge of the view and how far it sits below it: rows that go in above it (a new post at the Table's top) must not move it. */
+function anchorOf(c) {
+    const box = c.getBoundingClientRect();
+    for (const r of c.querySelectorAll(ROW)) { const b = r.getBoundingClientRect(); if (b.bottom > box.top + 1) return { id: r.dataset.messageId || r.dataset.queueRun, top: b.top - box.top }; }
+    return null;
+}
+function placeAnchor(c, a) {
+    const r = c.querySelector(`:scope > [data-message-id="${CSS.escape(String(a.id))}"], :scope > [data-queue-run="${CSS.escape(String(a.id))}"]`);
+    if (r) c.scrollTop += r.getBoundingClientRect().top - c.getBoundingClientRect().top - a.top;
+}
+
 // Scrolling near the top loads the page before the oldest message shown, as "Load earlier" does. Not the scroll that moving
 // keyboard focus onto "Load earlier" makes (the browser scrolls it into view): that is the reader reaching the button, who
 // then presses it or not (Frontend's finding on #4492).
@@ -130,14 +155,14 @@ function wireBoardScroll(container) {
         if (e.target.closest?.('.mb-load-earlier')) focusScrollUntil = performance.now() + 300;
     });
     // The newest message stays in view when the box changes height (the keyboard comes up or goes, the composer grows): a box that was at the end is at the end again (#10088); one scrolled up stays where it was.
-    let pinned = isAtBottom(container);
+    let pinned = atLatest(container);
     container._mbUnpin = () => { pinned = false; }; // a jump to a message (a search hit, a link) is a read higher up: the pin is stale until the scroll event says where the box is, and a resize in that frame must not drag it to the end (#14950)
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (pinned && container.clientHeight > 0) container.scrollTop = container.scrollHeight; }).observe(container);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (pinned && container.clientHeight > 0) goLatest(container); }).observe(container);
     container.addEventListener('scroll', () => {
-        pinned = isAtBottom(container);
+        pinned = atLatest(container);
         if (performance.now() < focusScrollUntil && document.activeElement?.closest?.('.mb-load-earlier')) return;
-        if (container.scrollTop < 80 && bs._loadedOffset > 0) loadEarlierMessages();
-        if (bs._unseen && isAtBottom(container)) clearNewPill();
+        if (nearOlder(container, 80) && bs._loadedOffset > 0) loadEarlierMessages();
+        if (bs._unseen && atLatest(container)) clearNewPill();
     }, { passive: true });
 }
 
@@ -236,7 +261,9 @@ function rowFirstId(row) {
 // and what the reader opened; the first of them follows the new rows' last for grouping. Returns false (and the caller draws it all) when the rows shown are not
 // the loaded messages after the page, in select mode, or when a task-queue run could join across the page's edge.
 function prependEarlier(container, count) {
-    const first = container.querySelector(ROW);
+    const down = flipped(container); // the Table: the oldest row shown is the last, and the earlier rows go below it
+    const rowsShown = down ? [...container.querySelectorAll(ROW)] : null;
+    const first = down ? rowsShown[rowsShown.length - 1] : container.querySelector(ROW);
     if (!first || isSelectMode() || first.classList.contains('mb-queue-run') || container.querySelector(':scope > .empty-state, :scope > .loading-indicator')) return false;
     if (!bs._allMessages[count] || bs._allMessages[count].id !== rowFirstId(first)) return false;
     const items = groupTaskQueueRuns(bs._allMessages.slice(0, count + 1), true); // with the first message shown, to see what it would join
@@ -244,13 +271,17 @@ function prependEarlier(container, count) {
     if (tail.kind !== 'msg' || tail.m.id !== bs._allMessages[count].id) return false;
     const fresh = items.slice(0, -1);
     const tmp = document.createElement('template');
-    tmp.innerHTML = fresh.map((item, i) => renderBoardItem(item, i > 0 ? fresh[i - 1] : null)).join('');
+    const drawn = fresh.map((item, i) => renderBoardItem(item, i > 0 ? fresh[i - 1] : null));
+    tmp.innerHTML = (down ? drawn.reverse() : drawn).join('');
     const added = [...tmp.content.children];
     const prev = fresh[fresh.length - 1];
     const grouped = !!prev && prev.kind === 'msg' && boardSenderName(prev.m) === boardSenderName(tail.m);
     first.className = first.className.replace(/mb-message-(first|grouped)/, grouped ? 'mb-message-grouped' : 'mb-message-first'); // in place: the same class order as a whole render
-    const lead = first.previousElementSibling && first.previousElementSibling.classList.contains('mb-day') ? first.previousElementSibling : first; // the day line above the first row stays above the new rows
-    lead.before(tmp.content);
+    if (down) first.after(tmp.content);
+    else {
+        const lead = first.previousElementSibling && first.previousElementSibling.classList.contains('mb-day') ? first.previousElementSibling : first; // the day line above the first row stays above the new rows
+        lead.before(tmp.content);
+    }
     for (const el of added) { nameBoardButtons(el); resolveBoardArtifacts(el, splitKey(bs.currentProject || '').server, bs.currentProject || ''); }
     updateBoardHeader(container);
     return true; // (renderMessages draws the day dividers after it)
@@ -313,8 +344,9 @@ export async function jumpToFirst() {
         await loadEarlierMessages();
         if (bs._loadedOffset >= before) break;
     }
-    container.scrollTop = 0;
-    const first = container.querySelector(ROW);
+    const rows = [...container.querySelectorAll(ROW)];
+    container.scrollTop = flipped(container) ? container.scrollHeight : 0; // the Table's oldest post is its last row
+    const first = flipped(container) ? rows[rows.length - 1] : rows[0];
     if (first) { first.setAttribute('tabindex', '-1'); first.focus({ preventScroll: true }); }
 }
 
@@ -354,14 +386,17 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
     // Save scroll position before replacing content
     const prevScrollTop = container.scrollTop;
     const prevScrollHeight = container.scrollHeight;
-    const wasAtBottom = isAtBottom(container);
+    const wasAtBottom = atLatest(container);
+    const anchor = flipped(container) && !wasAtBottom ? anchorOf(container) : null;
     // "Load earlier" pressed from the keyboard is drawn again with the list: focus goes to the new one (UX on #4492).
     const earlierFocused = !!document.activeElement?.closest?.('#mb-messages > .mb-load-earlier');
 
     // Runs of task-queue lines are one collapsed row (#3343), except in select mode.
     if (!(prepended > 0 && !hasThreads(messages) && prependEarlier(container, prepended))) {
         const items = threadItems(groupTaskQueueRuns(messages, !isSelectMode()));
-        container.innerHTML = boardHeaderHtml() + items.map((item, i) => renderBoardItem(item, i > 0 ? items[i - 1] : null)).join('');
+        const html = new Map(items.map((item, i) => [item, renderBoardItem(item, i > 0 ? items[i - 1] : null)])); // each grouped with the post before it in time, then drawn in the box's order
+        const drawn = flipped(container) ? inDrawOrder(items, container).map(it => html.get(it)).join('') + boardHeaderHtml() : boardHeaderHtml() + items.map(it => html.get(it)).join('');
+        container.innerHTML = drawn;
         nameBoardButtons(container);
         resolveBoardArtifacts(container, splitKey(bs.currentProject || '').server, bs.currentProject || '');
     }
@@ -393,10 +428,12 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
     }
     highlightBoard(container);
     if (keepAnchor) {
-        // Older messages went in above: what you were reading stays where it was.
-        container.scrollTop = prevScrollTop + (container.scrollHeight - prevScrollHeight);
+        // Older messages went in above (the Table: below, where the reader's place does not move): what you were reading stays where it was.
+        container.scrollTop = flipped(container) ? prevScrollTop : prevScrollTop + (container.scrollHeight - prevScrollHeight);
     } else if (wasAtBottom) {
-        container.scrollTop = container.scrollHeight;
+        goLatest(container);
+    } else if (anchor) {
+        placeAnchor(container, anchor);
     } else {
         container.scrollTop = prevScrollTop;
     }
@@ -408,21 +445,23 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
 // render when the rows shown don't match the loaded messages.
 export function appendNewMessages(count) {
     const container = document.getElementById('mb-messages');
-    announceArrivals(bs._allMessages.slice(-count), isAtBottom(container)); // (a board read higher up is told by the pill below instead)
+    const up = flipped(container); // the Table: the newest row is the first, and a new post goes above it
+    announceArrivals(bs._allMessages.slice(-count), atLatest(container)); // (a board read higher up is told by the pill below instead)
     const rows = container.querySelectorAll(ROW);
-    const last = rows[rows.length - 1];
+    const last = up ? rows[0] : rows[rows.length - 1]; // the newest row shown
     const lastIdx = last ? indexOfId(bs._allMessages, rowFirstId(last)) : -1;
     if (!last || last.classList.contains('mb-thread-reply') || answersLoaded(bs._allMessages, count) || lastIdx < 0 || lastIdx >= bs._allMessages.length - count || container.querySelector(':scope > .empty-state, :scope > .loading-indicator')) {
         renderMessages(bs._allMessages);
         return;
     }
-    const wasAtBottom = isAtBottom(container);
+    const wasAtBottom = atLatest(container);
+    const anchor = up && !wasAtBottom ? anchorOf(container) : null; // rows go in above what is being read: found again by position (the browser's own scroll anchoring may already have kept it)
     const collapse = !isSelectMode();
     let start, prev, replace = null;
     if (last.classList.contains('mb-queue-run') && collapse) {
         start = lastIdx; // the run is drawn again with the new lines it gains
         replace = last;
-        const before = rows.length > 1 ? rows[rows.length - 2] : null;
+        const before = rows.length > 1 ? rows[up ? 1 : rows.length - 2] : null;
         prev = before && before.classList.contains('mb-message') ? { kind: 'msg', m: bs._allMessages[indexOfId(bs._allMessages, rowFirstId(before))] } : null;
         if (prev && !prev.m) prev = null;
     } else {
@@ -432,9 +471,10 @@ export function appendNewMessages(count) {
     const shown = new Set([...container.querySelectorAll('[data-message-id]')].filter(e => !replace?.contains(e)).map(e => Number(e.dataset.messageId))); // a reply is drawn under its message, away from its place in time (#17644): a message that has a row is not drawn again
     const items = groupTaskQueueRuns(bs._allMessages.slice(start).filter(m => !shown.has(Number(m.id))), collapse);
     const tmp = document.createElement('template');
-    tmp.innerHTML = items.map((item, i) => renderBoardItem(item, i > 0 ? items[i - 1] : prev)).join('');
+    const drawn = items.map((item, i) => renderBoardItem(item, i > 0 ? items[i - 1] : prev));
+    tmp.innerHTML = (up ? drawn.reverse() : drawn).join('');
     const added = [...tmp.content.children];
-    if (replace) replace.replaceWith(tmp.content); else container.appendChild(tmp.content);
+    if (replace) replace.replaceWith(tmp.content); else if (up) container.prepend(tmp.content); else container.appendChild(tmp.content);
     for (const el of added) { nameBoardButtons(el); resolveBoardArtifacts(el, splitKey(bs.currentProject || '').server, bs.currentProject || ''); }
     if (wasAtBottom) trimBoardWindow(container);
     syncDays(container); countPills(container);
@@ -442,8 +482,11 @@ export function appendNewMessages(count) {
     loadedModule('./board_quick_reply.js')?.mount(container);
     updateBoardHeader(container);
     highlightBoard(container);
-    if (wasAtBottom) container.scrollTop = container.scrollHeight;
-    else noteUnseenMessages(count);
+    if (wasAtBottom) goLatest(container);
+    else {
+        if (anchor) placeAnchor(container, anchor);
+        noteUnseenMessages(count);
+    }
 }
 
 // Drops the oldest loaded messages beyond BOARD_KEEP, and their rows, once a page more has built up (see BOARD_KEEP).
@@ -456,7 +499,9 @@ function trimBoardWindow(container) {
     if (target && Number(target.dataset.messageId) < firstKept) return;
     bs._allMessages = bs._allMessages.slice(drop);
     bs._loadedOffset += drop;
-    for (const row of container.querySelectorAll(ROW)) {
+    const oldestFirst = [...container.querySelectorAll(ROW)];
+    if (flipped(container)) oldestFirst.reverse(); // the Table draws the oldest last
+    for (const row of oldestFirst) {
         if (row.classList.contains('mb-queue-run')) {
             const lines = [...row.querySelectorAll('.mb-queue-line')].map(l => Number(l.dataset.messageId));
             if (lines[lines.length - 1] < firstKept) { row.remove(); continue; }
@@ -484,7 +529,7 @@ export function updateBoardHeader(container) {
     const line = container.querySelector(':scope > .mb-earlier-line');
     if (line && !fresh) line.remove();
     else if (line) { if (line.outerHTML !== fresh.outerHTML) line.replaceWith(fresh); }
-    else if (fresh) container.prepend(fresh);
+    else if (fresh) { if (flipped(container)) container.append(fresh); else container.prepend(fresh); } // the Table ends with its first post: the line is below the rows
 }
 
 /** "Loading earlier messages\u2026" over the top of the box while a page is out: it takes no room, so the rows do not move when it comes and goes. */

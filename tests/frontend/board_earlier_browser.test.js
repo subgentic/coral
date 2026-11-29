@@ -38,6 +38,7 @@ function page(q) {
     const counts = () => ev(`window.__coral.boardCounts()`);
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
+        await Page.addScriptToEvaluateOnNewDocument({ source: "try { localStorage.setItem('coral.board.view', 'chat'); } catch (e) {}" }); // the Chat view: this suite is about the oldest-first scroll model (the Table lists the newest first, board_table_newest_first_browser.test.js, task #22544)
         // The message pages are synthetic, but the team must exist: the team page checks
         // /artifacts for board_not_found before showing its panels (#8848).
         const homeLoaded = Page.loadEventFired();

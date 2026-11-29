@@ -51,7 +51,7 @@ globalThis.setInterval = window.setInterval = (fn, ms) => {
 };
 
 const mb = await importUi('message_board');
-const renderedIds = () => [...document.querySelectorAll('#mb-messages [data-message-id]')].map(e => Number(e.dataset.messageId));
+const renderedIds = () => [...document.querySelectorAll('#mb-messages [data-message-id]')].map(e => Number(e.dataset.messageId)).reverse(); // the Table draws the newest first (task #22544): read here oldest first, the order the messages came in
 const query = s => new URL(s, 'https://hub.example/').searchParams;
 
 // ── Board on a keyset server ──
