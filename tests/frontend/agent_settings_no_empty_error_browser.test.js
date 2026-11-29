@@ -28,8 +28,8 @@ const { coralReady } = require('./helpers/wait');
             : Fetch.continueRequest({ requestId: e.requestId })));
         const openAgent = async () => {
             await Page.navigate({ url: BASE + `/team/${B}/agents` }); await Page.loadEventFired(); await install();
-            await waitFor(`!!document.querySelector('[id^=team-panel]:not([hidden]) tbody tr .dt-primary, [id^=team-panel]:not([hidden]) tbody tr')`, 'the agent row', 15000);
-            await ev(`(document.querySelector('[id^=team-panel]:not([hidden]) tbody tr .dt-primary') || document.querySelector('[id^=team-panel]:not([hidden]) tbody tr')).click(); true`);
+            await waitFor(`!!document.querySelector('[id^=team-panel]:not([hidden]) .ir-row .ir-name, [id^=team-panel]:not([hidden]) .ir-row')`, 'the agent row', 15000);
+            await ev(`(document.querySelector('[id^=team-panel]:not([hidden]) .ir-row .ir-name') || document.querySelector('[id^=team-panel]:not([hidden]) .ir-row')).click(); true`);
             await waitFor(`/Review settings/.test(document.body.innerText) && !!document.querySelector('.sv-bar, [class*="sv-bar"]') || /No changes to save/.test(document.body.innerText)`, 'the agent page with its Save bar', 15000);
         };
 

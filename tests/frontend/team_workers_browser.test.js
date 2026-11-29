@@ -101,7 +101,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`/Take Reviewer off/.test(document.getElementById('confirm-modal-message')?.textContent || '')`, 'the confirmation', 5000);
             await ev(`document.getElementById('confirm-modal-yes').click(); true`);
             await waitFor(`!Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => tr.querySelector('.workers-name')?.textContent === 'Reviewer')`, 'Reviewer gone', 15000);
-            check(`${theme}: an agent a worker started carries a From chip on its row`, (await ev(`document.querySelector('#wk-host tr[data-key="Dev"] .team-agent-from')?.textContent`)) === 'From "Worker"', await ev(`Array.from(document.querySelectorAll('#wk-host tr[data-key]')).map(t => t.dataset.key).join(',')`));
+            check(`${theme}: an agent a worker started carries a From chip on its row`, (await ev(`document.querySelector('#wk-host [data-row-key="Dev"] .team-agent-from')?.textContent`)) === 'From "Worker"', await ev(`Array.from(document.querySelectorAll('#wk-host .ir-row[data-row-key]')).map(t => t.dataset.rowKey).join(',')`));
             check(`${theme}: Remove from this team asked and took it off`, !(await mine()).some(w => w.name === 'Reviewer'));
 
             // a phone

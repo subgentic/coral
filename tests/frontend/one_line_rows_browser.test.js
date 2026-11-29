@@ -15,11 +15,11 @@ const GOALS = [
     const shot = require('./helpers/scene_shots')(Page, 'one-line-rows');
     const B = 'rw-' + Date.now().toString(36);
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
-    const heights = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(r => r.querySelector('td') && r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))`);
+    const heights = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(r => (r.querySelector('td') || r.classList.contains('ir-row')) && r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))`);
 
     let phone = false; // a phone's rows are 56 px mail rows (#9545): one line, taller than a table row
     // the rows are read once they are drawn (#14307: a fixed settle() was read before the Needs you list drew its rows, 0 rows, on a slow Windows runner; at a CPU throttle of 20 it failed every run): wait for the count, then measure; a count that never comes is the assertion's own message
-    const one = async (label, what, sel, min, max = phone ? 56 : 48) => { await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(r => r.querySelector('td') && r.getClientRects().length).length >= ${min}`, `${label}: ${what} rows drawn`, 10000).catch(() => {}); const h = await heights(sel); assert.ok(h.length >= min, `${label}: ${what} has its rows (${h.length})`); assert.ok(h.every(x => x <= max), `${label}: every ${what} row is ${max === 48 || max === 56 ? 'one line' : 'at most the name and one more line'} (heights ${JSON.stringify(h)})`); };
+    const one = async (label, what, sel, min, max = phone ? 56 : 48) => { await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(r => (r.querySelector('td') || r.classList.contains('ir-row')) && r.getClientRects().length).length >= ${min}`, `${label}: ${what} rows drawn`, 10000).catch(() => {}); const h = await heights(sel); assert.ok(h.length >= min, `${label}: ${what} has its rows (${h.length})`); assert.ok(h.every(x => x <= max), `${label}: every ${what} row is ${max === 48 || max === 56 ? 'one line' : 'at most the name and one more line'} (heights ${JSON.stringify(h)})`); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {
@@ -53,7 +53,7 @@ const GOALS = [
             // team goals + agents
             for (const tab of ['goals', 'agents']) {
                 await Page.navigate({ url: BASE + `/team/${B}/${tab}` }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'liveListLoaded', 'settings'); await settle(2000);
-                await one(label, 'team ' + tab, '.team-panel tr', 2, phone && /goals/i.test(tab) ? 150 /* #15343: the title, the outcome and the state */ : phone && /tasks|artifacts/i.test(tab) ? 64 : undefined); await shot(`${label}-team-${tab}`); // a phone's team lists are two-line rows (#12230)
+                await one(label, 'team ' + tab, '.team-panel tr, .team-panel .ir-row', 2, phone && /goals/i.test(tab) ? 150 /* #15343: the title, the outcome and the state */ : phone && /tasks|artifacts/i.test(tab) ? 64 : phone && /agents/i.test(tab) ? 96 /* the library's phone row: the name, what it is doing, and the status strip */ : undefined); await shot(`${label}-team-${tab}`); // a phone's team lists are two-line rows (#12230)
             }
         }
         console.log('PASS one line rows: the team Goals and Agents keep every row on one line at 1280 and 390; Needs you and the Inbox Goals (cards since #20264 and #21846) fit');
