@@ -231,7 +231,7 @@ function agentModel(ag, table, searchShown) {
     if (open) open.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`);
     const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
-    const actions = [chat && { label: 'Open chat', run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
+    const actions = [chat && { label: 'Open chat', run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
     const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
     const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(t0.title || doing, () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
