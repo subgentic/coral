@@ -98,7 +98,17 @@ const { coralReady } = require('./helpers/wait');
                 }
                 assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`),/13 items/,'the list says it holds all thirteen files, the pinned one once');
                 { const n = await ev(`(() => { const r = ${row('Review file 01.txt')}, t = r.querySelector('.nl-file-open'); return { text: t.firstChild.textContent, label: r.getAttribute('aria-label'), save: r.querySelector('.nl-save-later')?.getAttribute('aria-label') }; })()`);
-                  assert.equal(n.text, 'Review file 01.txt', 'the file name is the row\'s title in full'); assert.equal(n.label, 'Review file 01.txt', 'and the row\'s accessible name'); assert.equal(n.save, 'Save for later: Review file 01.txt', `${width}: Save for later stays a separate action on the row`); }
+                  assert.equal(n.text, 'Review file 01.txt', 'the file name is the row\'s title in full'); assert.match(n.label, /^File: Review file 01\.txt\. To review\. /, 'and the row\'s accessible name (the row library\'s "File: <name>. To review. …", task #22474)');
+                  if (width > 390) assert.equal(n.save, 'Save for later: Review file 01.txt', `${width}: Save for later stays a separate action on the row`);
+                  else { // a phone folds a row's actions into its ⋯ (the row library, task #22474): Save for later is an item of that menu
+                      const more = `(${row('Review file 01.txt')}).querySelector('.ir-more')`;
+                      assert.equal(await ev(`(${more})?.getAttribute('aria-label')`), 'More actions: Review file 01.txt', `${width}: the row has its ⋯`);
+                      await ev(`(${more}).click();true`);
+                      await waitFor(`(m => m.getAttribute('aria-expanded') === 'true' && document.getElementById(m.getAttribute('aria-controls'))?.hidden === false)(${more})`, `${width}: the ⋯ opens its menu`, 4000);
+                      const items = await ev(`[...document.getElementById((${more}).getAttribute('aria-controls')).querySelectorAll('[role^=menuitem]')].map(b => b.textContent.trim())`);
+                      assert.ok(items.includes('Save for later'), `${width}: Save for later stays a separate action, in the row's ⋯: ` + JSON.stringify(items));
+                      await ev(`(${more}).click();true`); await waitFor(`(${more}).getAttribute('aria-expanded') === 'false'`, `${width}: the menu closes`, 4000);
+                  } }
 
                 const dir=process.env.CORAL_SCREENSHOT_DIR||(process.env.RUNNER_TEMP&&path.join(process.env.RUNNER_TEMP,'out'));
                 if(dir){fs.mkdirSync(dir,{recursive:true});for(const theme of ['light','dark']){await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);fs.writeFileSync(path.join(dir,`inbox-review-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}}

@@ -48,17 +48,30 @@ const AGENTS = [
                 console.log('PASS ' + at + 'no mail rows on a desktop');
                 continue;
             }
-            // Needs you on a phone is the ledger (v19): each wait an article.nl-row, its title bold while new, the New mark and the time at the right, Dismiss in the row's menu, every row inside the width
+            // Needs you on a phone is the ledger (v19) on the row library (task #22474): each wait an article.nl-row named "Permission: <title>. …", its title bold while new, the New mark and the time at the right, Dismiss in the row's ⋯ menu, every row inside the width
             const LROWS = `(() => { document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); return [...document.querySelectorAll('${T} .nl-row')].map(r => { const q = s => r.querySelector(s), R = e => e.getBoundingClientRect(), b = R(r), when = q('.nl-when'), more = q('.nl-more-toggle'), title = q('.nl-title');
                 return { h: Math.round(b.height), title: title ? title.textContent : '', label: r.getAttribute('aria-label') || '', bold: title ? +getComputedStyle(title).fontWeight : 0, isNew: !!q('.nl-new'), when: when ? when.textContent : '', whenRight: when ? Math.round(innerWidth - R(when).right) : -1,
                     fits: Math.round(b.left) >= 0 && Math.round(b.right) <= innerWidth && r.scrollWidth <= r.clientWidth + 1, command: (q('.nl-command') || {}).textContent || '', more: more ? Math.round(Math.min(R(more).width, R(more).height)) : 0,
-                    dismiss: [...r.querySelectorAll('.nl-menu button, .nl-hover-actions button, .nl-actions button')].some(x => x.textContent.trim() === 'Dismiss') }; }); })()`; // a group without a question is folded (v19): it is opened, so every row is measured as drawn
-            let r = await ev(LROWS);
+                    moreLabel: more ? more.getAttribute('aria-label') || '' : '' }; }); })()`; // a group without a question is folded (v19): it is opened, so every row is measured as drawn
+            // on a phone a row's actions are in its ⋯ (the row library's menu, task #22474): each row's menu is opened, its items read, and closed again
+            const menus = async () => { const out = [];
+                for (let k = 0; k < await ev(`document.querySelectorAll('${T} .nl-row').length`); k++) {
+                    const more = `document.querySelectorAll('${T} .nl-row')[${k}].querySelector('.ir-more')`;
+                    if (!(await ev(`!!(${more})`))) { out.push([]); continue; }
+                    await ev(`${more}.click(); true`);
+                    await waitFor(`(m => m && m.getAttribute('aria-expanded') === 'true' && document.getElementById(m.getAttribute('aria-controls'))?.hidden === false)(${more})`, at + 'a row\'s ⋯ opens its menu', 4000);
+                    out.push(await ev(`[...document.getElementById((${more}).getAttribute('aria-controls')).querySelectorAll('[role^=menuitem]')].map(b => b.textContent.trim())`));
+                    await ev(`${more}.click(); true`);
+                    await waitFor(`(${more}).getAttribute('aria-expanded') === 'false'`, at + 'and closes it', 4000);
+                }
+                return out; };
+            const withMenus = async () => { const list = await ev(LROWS), items = await menus(); return list.map((x, k) => ({ ...x, menu: items[k], dismiss: (items[k] || []).includes('Dismiss') })); };
+            let r = await withMenus();
             await shot(`inbox-mail-needs-${w}`);
             assert.equal(r.length, 2, at + 'two Needs you rows ' + JSON.stringify(r));
             for (const x of r) {
-                assert.ok(x.title && x.label === x.title && x.bold >= 600 && x.isNew, at + 'a named row (its label is its title), the title bold and the New mark while unread ' + JSON.stringify(x));
-                assert.ok(x.dismiss && x.more >= 44, at + 'Dismiss stays one tap away in the row\'s 44 px menu (#20203; v19 has no inline row buttons on a phone) ' + JSON.stringify(x));
+                assert.ok(x.title && x.label.startsWith(`Permission: ${x.title}. `) && x.bold >= 600 && x.isNew, at + 'a named row (its label is its kind and title, the row library\'s name), the title bold and the New mark while unread ' + JSON.stringify(x));
+                assert.ok(x.dismiss && x.more >= 44 && x.moreLabel === `More actions: ${x.title}`, at + 'Dismiss stays one tap away in the row\'s 44 px menu (#20203; v19 has no inline row buttons on a phone) ' + JSON.stringify(x));
                 assert.ok(x.when && x.whenRight >= 0 && x.whenRight <= 60 && x.fits, at + 'the time is at the right and the row is inside the width ' + JSON.stringify(x));
             }
             assert.ok(r.some(x => /go test \.\/pkg\/\.\.\. -run TestMailRows/.test(x.command) && /^Agent One /.test(x.title)) && r.some(x => /^Agent Two /.test(x.title)), at + 'each row names its agent and what it asks (the command whole) ' + JSON.stringify(r));
@@ -72,11 +85,11 @@ const AGENTS = [
             const signIn = { ...AGENTS[1], name: 'ag-three', session_id: '00000003-0000-4000-8000-000000000003', display_name: 'Agent Three', waiting_kind: 'login', waiting_summary: 'Sign in', board_project: 'team-c' };
             await reseed([AGENTS[0], signIn]);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2 && [...document.querySelectorAll('${T} .nl-row')].some(r => /Agent Three/.test(r.textContent))`, at + 'a permission row and a sign-in row', 8000);
-            let al = await ev(LROWS);
+            let al = await withMenus();
             assert.ok(al.length === 2 && al.every(x => x.dismiss && x.fits) && new Set(al.map(x => x.whenRight)).size === 1, at + 'every waiting row has Dismiss, with aligned times (#20203): ' + JSON.stringify(al));
             await reseed([signIn]);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 1`, at + 'a list of one sign-in row', 8000);
-            al = await ev(LROWS);
+            al = await withMenus();
             assert.ok(al.length === 1 && al[0].dismiss && al[0].fits, at + 'a lone sign-in row has Dismiss and stays inside the width: ' + JSON.stringify(al));
             await reseed(AGENTS);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2`, at + 'the two waiting agents again', 8000);
