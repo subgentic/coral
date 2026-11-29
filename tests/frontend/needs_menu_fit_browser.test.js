@@ -87,6 +87,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 const more = `document.querySelector('#shared-menu-fit .ir-more')`;
                 for (const nearBar of [false, true]) for (const fallback of [false, true]) {
                     await ev(`(()=>{const h=document.getElementById('shared-menu-fit');h.style.top='${nearBar?560:240}px';h.querySelector('.ir-body').style.height='${nearBar?0:160}px';return true})()`);
+                    if (!fallback) await ev(`(()=>{const m=document.getElementById(${more}.getAttribute('aria-controls'));if(m){delete m.showPopover;delete m.hidePopover;}return true})()`);
                     if (fallback) await ev(`(()=>{const m=document.getElementById(${more}.getAttribute('aria-controls'));Object.defineProperty(m,'showPopover',{value:undefined,configurable:true});Object.defineProperty(m,'hidePopover',{value:undefined,configurable:true});return true})()`);
                     await ev(`${more}.focus();${more}.click();true`);
                     await waitFor(`document.getElementById(${more}.getAttribute('aria-controls'))?.hidden===false`,at+'shared row menu opens');await ev(framesJs(3));
