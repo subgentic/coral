@@ -1,6 +1,7 @@
 /* The Inbox's Teams folder on the shared rows (task #22530, team mock v4 "0. Teams list"): loaded with teams_list.js, not at start. The row library draws the card; this sheet adds the team glyph's colour,
    the agent stack and the Archived teams heading. */
 .tl-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#group-table-view .tl-wrap { margin-top: -1px; } /* the mock's 12 px from the toolbar's controls to the list (Codex Designer's MUST 2); a phone's 18 px is -2px (its 32 px controls sit centred in the 48 px row), in the 767 px block */
 .tl-list.ir-list { --ir-agent-w: 76px; } /* three circles and "+N" (the mock's 76 px agent slot) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .tl-list.ir-list { --ir-agent-w: 0px; } } /* a phone's strip holds the agents: no column is kept for them, so the line under the name fits (the mock) */
 .tl-row.tl-warn { --ir-tone: var(--warning-text); }
@@ -20,12 +21,10 @@
     .tl-stack > .ir-agent-dot { width: 18px; height: 18px; }
     .tl-more { display: none; } /* the phone strip shows three circles (the mock) */
     .tl-list .ir-row > .ir-side { margin-top: 5px; } /* the mock's phone team row is 85 px: its strip sits 5 px under the line (Codex Designer's MUST 1) */
-    #group-table-view .tl-wrap { margin-inline: calc(10px - var(--space-2xl)); } /* the mock's phone list is 10 px in from each edge, inside the page's own padding */
+    #group-table-view .tl-wrap { margin-inline: calc(10px - var(--space-2xl)); margin-top: -2px; } /* the mock's phone list is 10 px in from each edge, inside the page's own padding */
 }
 @media (max-width: 767px) { #group-table-view .gt-toolbar > .team-tb-select.tl-pick { display: inline-flex; flex: none; width: auto; min-width: 0; } } /* a phone's "All 5 ▾" sits in the bar (the mock) */
 :root #group-table-view[data-group='hub-inbox:chats-group'] .inbox-folder-toolbar.list-bar-bar { padding-bottom: 0; } /* the rows select nothing: no room is kept for a selection line (as Goals, goal_ledger.css) */
-#group-table-view .tl-wrap { margin-top: -1px; } /* the mock's 12 px from the toolbar's controls to the list (Codex Designer's MUST 2) */
-@media (max-width: 767px) { #group-table-view .tl-wrap { margin-top: -2px; } } /* a phone's: 18 px from its 32 px controls, which sit centred in the 48 px row */
 /* The head in two rows on a computer (the mock, as Needs you's #17450): row one the title and + New team, row two the search, the pills and the Filters icon. */
 @media (min-width: 768px) {
     .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) { flex-wrap: wrap; row-gap: 8px; }
