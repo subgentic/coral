@@ -49,6 +49,29 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
    })()`);
    for(const folder of folders){try{
     await open(folder);
+    if(folder==='artifacts'){ // Orchestrator #291016: mock v4/spec v5 replaces Computer column/sort with shared slots + origin filter/preview.
+     const rows=`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')]`,pick=`document.getElementById('ia-server')||[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
+     await waitFor(`${rows}.length===2`, 'both source-qualified artifact rows');
+     assert.ok(await ev(`${rows}.some(r=>r.dataset.key.startsWith('box-2:'))&&${rows}.some(r=>!r.dataset.key.startsWith('box-2:'))`),'Artifacts keeps both computer identities');
+     assert.ok(await ev(`!document.querySelector('.ia-table [data-col=server]')`),'approved Artifacts table has no Computer column');
+     await ev(`(()=>{const b=[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(e=>e.getClientRects().length);b.click();return true;})()`);
+     await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Artifacts Computer filter');
+     await ev(`(()=>{window.__serverReads=[];const s=${pick};s.value='box-2';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+     await waitFor(`${rows}.length===1&&${rows}.every(r=>r.dataset.key.startsWith('box-2:'))`,'Computer filter narrows Artifacts to remote source');
+     assert.ok(await ev(`window.__serverReads.includes('/api/remote/box-2/api/team-artifacts')`),'Computer filter reads the chosen source route');
+     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden]) .detail-facts')`,'remote artifact detail facts');
+     assert.ok(await ev(`[...document.querySelectorAll('.detail-facts .detail-chip')].some(c=>/Computer:.*Remote box/.test(c.textContent))`),'detail pane names the source computer');
+     await ev(`document.querySelector('.detail-close').click();(()=>{const s=${pick};s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));})();true`);
+     await waitFor(`${rows}.length===2`,'clearing Computer restores both sources');
+     await waitFor(`!!document.getElementById('ia-team')&&[...document.getElementById('ia-team').options].some(o=>o.value==='@box-2/same-team')`,'source-qualified Team choices');
+     await ev(`(()=>{const s=document.getElementById('ia-team');s.value='@box-2/same-team';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+     await waitFor(`${rows}.length===1&&${rows}[0].dataset.key.startsWith('box-2:')`,'Team filter selects the remote identity');
+     assert.ok(await ev(`${rows}.every(r=>!!r.querySelector('.ir-team'))`),'shared Team slot remains in the selected-team view');
+     await ev(`(()=>{const s=document.getElementById('ia-team');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+     await waitFor(`${rows}.length===2`,'clearing Team restores both identities');
+     assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'Artifacts fits both widths');
+     console.log('PASS Artifacts source keys, Computer filter/request/detail and Team round trip '+width);continue;
+    }
     if(folder==='goals'){ // #21846: the source-qualified team label replaces the old Server/Team columns.
      await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-card').length===2`,'two source-qualified goal sets');
      const labels=await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-team')].map(e=>e.textContent)`);
@@ -95,18 +118,16 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      continue;
     }
     // Artifacts (#9408): a Computer column of its own (th data-key server) beside the plain Team, one line each; the row's hover and preview name it where a narrow list drops both; the Server filter stays in the panel
-    const artifacts=folder==='artifacts',saved=folder==='saved',col=saved?'team':'server',is=t=>saved?`e.textContent.includes('${t}')`:`e.textContent==='${t}'`; // the one Saved list (#20508) names the computer inside its Team cell, as the Needs you card does, so its cells are read there
+    const saved=folder==='saved',col=saved?'team':'server',is=t=>saved?`e.textContent.includes('${t}')`:`e.textContent==='${t}'`; // the one Saved list (#20508) names the computer inside its Team cell, as the Needs you card does, so its cells are read there
     if(!saved)await waitFor(`!!document.querySelector('#group-table-view th[data-key="server"]')`,'Server column in '+folder,5000);
-    if(artifacts)assert.ok(await ev(`[...document.querySelectorAll('#group-table-view th[data-key="server"]')].every(h=>h.textContent.trim().startsWith('Computer'))&&[...document.querySelectorAll('#group-table-view td[data-key="team"]')].every(e=>!/This computer|Remote box/.test(e.textContent))`),'the column is called Computer and Team is the plain team name');
     if(['tasks','goals','needs'].includes(folder))assert.ok(await ev(`(()=>{const keys=[...document.querySelectorAll('#group-table-view th[data-key]')].map(e=>e.dataset.key);return keys.indexOf('server')>0&&keys.indexOf('server')===keys.indexOf('team')-1;})()`),'Server immediately precedes Team');
     if(folder.startsWith('chats'))assert.ok(await ev(`(()=>{const keys=[...document.querySelectorAll('#group-table-view th[data-key]')].map(e=>e.dataset.key);if(${JSON.stringify(folder)}==='chats-group')return keys.indexOf('when')<0&&keys.indexOf('server')===keys.indexOf('title')+1;return keys.indexOf('when')>=0&&keys.indexOf('server')===keys.indexOf('when')+1;})()`),'Server follows When (#8961: one line a chat, Title, Agent, When, then Server; Server and then Agent drop first)');
     const cells=`[...document.querySelectorAll('#group-table-view td[data-key="${col}"]')]`;
     await waitFor(`${cells}.some(e=>${is('This computer')})&&${cells}.some(e=>${is('Remote box')})`,'both origins in '+folder,8000);
     // one line a row on a phone (#8961, #8981, #8931): a chat, a Saved item and an artifact row drop their Server or Team column, and the computer stays on the row's hover (the title of its name); Needs you and Tasks keep Server
-    const lean=artifacts||folder.startsWith('chats')||folder==='saved'||folder==='goals'; // Goals is one line a row on a phone too (#8960): its Server column gives way under 52 rem like the chats'
+    const lean=folder.startsWith('chats')||folder==='saved'||folder==='goals'; // Goals is one line a row on a phone too (#8960): its Server column gives way under 52 rem like the chats'
     if(width===390&&!lean)assert.ok(await ev(`${cells}.every(e=>e.getClientRects().length>0)`),'Server visible on phone');
     // #9426: the Team and Computer cells show their words whole at 1280 ("Remote team", "This computer", "Remote box" are not cut: scrollWidth within clientWidth), the Goal column giving way first
-    if(artifacts&&width===1280)assert.ok(await ev(`(()=>{const cs=k=>[...document.querySelectorAll('#group-table-view td[data-key="'+k+'"]')].filter(e=>e.getClientRects().length);const whole=k=>cs(k).length>=2&&cs(k).every(e=>[e,...e.querySelectorAll('*')].every(x=>x.scrollWidth<=x.clientWidth+1));return whole('team')&&whole('server')&&cs('team').some(e=>e.textContent.includes('Remote team'))&&cs('server').some(e=>e.textContent.includes('This computer'));})()`),'artifacts 1280: Team (Remote team) and Computer (This computer, Remote box) are whole, not cut');
     // #9904: Needs you and Tasks at 1280 show Team (and Waiting) whole: the Team cell carries the computer too ("Remote team · Remote box") and was cut at 14 characters while Task, Agent and Folder had room to spare
     // the columns are laid out in pixels a moment after the rows appear (the table sizes itself, #12754): measure that layout, not the first one, or the check passes on a machine that is quick and fails on one that is not (#12905)
     if(folder==='tasks'&&width===1280)await waitFor(`!!document.querySelector('#group-table-view .dt-box.dt-sized')&&[...document.querySelectorAll('#group-table-view th[data-key]')].filter(h=>h.getClientRects().length).every(h=>h.getBoundingClientRect().width>0)`,folder+': the table is laid out in pixels',8000);
@@ -115,8 +136,8 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
     if(width===390&&lean)assert.ok(await ev(`${cells}.every(e=>e.getClientRects().length===0)&&[...document.querySelectorAll('#group-table-view tbody .dt-primary')].some(b=>/This computer|Remote box/.test(b.title))`),folder+': the column is dropped on a phone and the computer is on the row\'s hover');
     assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'no horizontal overflow');
     const sortable=await ev(`(() => {const s=[...document.querySelectorAll('#group-table-view .dt-sortbar select')].find(s=>[...s.options].some(o=>o.value==='server'));if(s&&s.getClientRects().length){s.value='server';s.dispatchEvent(new Event('change',{bubbles:true}));return true;}const h=document.querySelector('#group-table-view th[data-key="server"]');const b=h?.querySelector('button');if(b){b.click();return true;}return false;})()`);
-    if(!artifacts&&!folder.startsWith('chats'))assert.ok(sortable,'Server sort control in '+folder); // a chat row is one line with no sort controls (#8961): its order is the newest first
-    if(!artifacts&&!folder.startsWith('chats'))await waitFor(`(()=>{const values=${cells}.map(e=>e.textContent);return values.length>1&&values.every((v,i)=>!i||values[i-1].localeCompare(v)<=0);})()`,'Server ascending order in '+folder);
+    if(!folder.startsWith('chats'))assert.ok(sortable,'Server sort control in '+folder); // a chat row is one line with no sort controls (#8961): its order is the newest first
+    if(!folder.startsWith('chats'))await waitFor(`(()=>{const values=${cells}.map(e=>e.textContent);return values.length>1&&values.every((v,i)=>!i||values[i-1].localeCompare(v)<=0);})()`,'Server ascending order in '+folder);
     const shotDir=process.env.CORAL_SCREENSHOT_DIR||(process.env.RUNNER_TEMP&&path.join(process.env.RUNNER_TEMP,'out'));
     if(shotDir){fs.mkdirSync(shotDir,{recursive:true});for(const theme of ['light','dark']){await setTheme(ev,theme);fs.writeFileSync(path.join(shotDir,`inbox-server-${folder}-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}}
     await ev(`document.querySelector('#group-table-view .list-bar-toggle').click();true`);
@@ -127,26 +148,6 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
     await waitFor(`${cells}.length>0&&${cells}.every(e=>${is('Remote box')})`,'Server filter narrows '+folder);
     // Clear the choice before testing mode changes or the next folder.
     await ev(`(()=>{const s=${select};s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
-    if(artifacts){
-     // #8892: selecting one team removes its redundant Team column; Server and
-     // its sort return. Clearing the team restores the cross-team layout (#8839).
-     const team=`document.querySelector('#group-table-view #ia-team')`;
-     await waitFor(`!!(${team})&&[...(${team}).options].some(o=>o.value==='same-team')`,'Artifacts Team filter choice');
-     await ev(`(()=>{const s=${team};s.value='same-team';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
-     await waitFor(`!!document.querySelector('#group-table-view th[data-key="server"]')&&!document.querySelector('#group-table-view th[data-key="team"]')`,'selected team shows Server instead of Team');
-     const servers=`[...document.querySelectorAll('#group-table-view td[data-key="server"]')]`;
-     await waitFor(`${servers}.length===1&&${servers}.every(e=>e.textContent==='This computer'&&e.getClientRects().length>0)`,'selected local team has its visible Server cell');
-     // Use the phone's visible Sort by select, or the desktop's header button.
-     assert.ok(await ev(`(()=>{const s=document.querySelector('#group-table-view .dt-sortbar select');if(s&&s.getClientRects().length){if(![...s.options].some(o=>o.value==='server'))return false;s.value='server';s.dispatchEvent(new Event('change',{bubbles:true}));return true;}const b=document.querySelector('#group-table-view th[data-key="server"] button.dt-sort');if(!b||!b.getClientRects().length)return false;b.click();return true;})()`),'selected team exposes a visible Server sort control');
-     await waitFor(`document.querySelector('#group-table-view th[data-key="server"]')?.getAttribute('aria-sort')==='ascending'`,'selected team Server ascending sort');
-     await ev(`(()=>{const s=document.querySelector('#group-table-view .dt-sortbar select');if(s&&s.getClientRects().length)document.querySelector('#group-table-view .dt-sortbar-dir').click();else document.querySelector('#group-table-view th[data-key="server"] button.dt-sort').click();return true;})()`);
-     await waitFor(`document.querySelector('#group-table-view th[data-key="server"]')?.getAttribute('aria-sort')==='descending'`,'selected team Server descending sort');
-     await ev(`(()=>{const s=${team};s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
-     await waitFor(`!!document.querySelector('#group-table-view th[data-key="team"]')&&!!document.querySelector('#group-table-view th[data-key="server"]')`,'clearing team restores Team and its Computer column (#9408)');
-     await waitFor(`${cells}.length===2&&${cells}.some(e=>e.textContent.includes('This computer'))&&${cells}.some(e=>e.textContent.includes('Remote box'))`,'clearing team restores both sources');
-     assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .dt-sortbar select option')].some(o=>o.value==='server')`),false,'clearing team also removes Server from Sort by');
-     console.log('PASS Artifacts team/Server column and sort round trip '+width);
-    }
     console.log('PASS server '+folder+' '+width);
    }catch(e){failures.push(folder+' '+width+': '+e.message);console.error(failures.at(-1));}}
    if(width===1280){ // reads the Server cell of a chat row: a phone's mail rows have none (#9545)

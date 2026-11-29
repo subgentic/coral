@@ -35,7 +35,7 @@ const WORLD = `(() => {
         const old = view.querySelectorAll('.inbox-artifacts-main > .group-table-head, .inbox-artifacts-count').length;
         const load = [...view.querySelectorAll('*')].find(e => !e.children.length && /^Loading artifacts/.test(e.textContent.trim()));
         return { h2: h2 && r(h2), cnt: cnt && r(cnt), cntText: cnt && cnt.textContent, cntColor: cnt && getComputedStyle(cnt).color, textColor: h2 && getComputedStyle(h2).color, search: search && r(search), filt: filt && r(filt), old, load: load && r(load), row: row && r(row),
-            tableTop: (view.querySelector('.dt-box, table, .vl-panel') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, viewScroll: view.scrollWidth, viewClient: view.clientWidth,
+            tableTop: (view.querySelector('.ia-table, .dt-box, table, .vl-panel') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top, viewScroll: view.scrollWidth, viewClient: view.clientWidth,
             outside: row ? [...row.querySelectorAll('.inbox-folder-head, .list-bar-search-wrap, .list-bar-toggle, .list-bar-more')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className) : ['no row'] }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -52,7 +52,7 @@ const WORLD = `(() => {
             const L = await measure();
             check(L.load && L.search && L.load.t >= L.search.b - 1, `${at}"Loading artifacts…" is under the header, where the table will be: ${JSON.stringify([L.search, L.load])}`);
             await ev(`window.__hold = false; window.__release && window.__release(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view tbody tr').length === 3`, `${at}three rows`, 10000);
+            await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length === 3`, `${at}three rows`, 10000);
             await ev(`new Promise(r => setTimeout(r, 600)).then(() => true)`); // sleep-ok: late redraws finish before the boxes are read
             const m = await measure();
             check(m.old === 0, `${at}the page's own head and count are gone (${m.old})`);
