@@ -60,13 +60,13 @@ const BASE = require('./test_base').BASE;
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
             await waitFor(`document.querySelectorAll('#group-table-view .al-row').length >= 1 && window.__activityAsked >= 1`, 'the Activity rows', 10000);
             await settle(300);
-            const act = await ev(`[...document.querySelectorAll('#group-table-view .al-row .al-team')].map(s => ({ text: s.textContent, link: s.querySelector('a.team-label-link')?.getAttribute('href') || '' }))`);
+            const act = await ev(`[...document.querySelectorAll('#group-table-view .al-row .ir-team')].map(s => ({ text: s.textContent, link: s.querySelector('a.team-label-link')?.getAttribute('href') || '' }))`);
             assert.ok(act.length >= 2 && act.every(a => a.link.startsWith('/team/')) && new Set(act.map(a => a.link)).size === 2, 'the Activity label links to the team on its own computer: ' + JSON.stringify(act));
             assert.ok(act.every(a => (a.text.match(/Box Two/g) || []).length <= 1 && (a.text.match(/This computer/g) || []).length <= 1), 'the computer is named once in the Activity team words (#21571): ' + JSON.stringify(act));
             await shot(`activity-${width}-dark`); await theme('light'); await shot(`activity-${width}-light`); await theme('dark');
         }
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-        const row = await ev(`(() => { const a = document.querySelector('#group-table-view .al-row .al-team a.team-label-link'); const before = location.pathname; a.click(); return before; })()`);
+        const row = await ev(`(() => { const a = document.querySelector('#group-table-view .al-row .ir-team a.team-label-link'); const before = location.pathname; a.click(); return before; })()`);
         await waitFor(`location.pathname.startsWith('/team/')`, 'a click on the Activity label opens the team', 8000);
         console.log('PASS the team name in the Inbox label links to the team page (Needs you and Activity), keyboard reachable, click opens the team (was ' + row + ')');
     } finally { await require('./helpers/board_cleanup').removeBoards(ev, ['alpha']); await client.close(); }

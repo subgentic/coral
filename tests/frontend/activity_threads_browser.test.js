@@ -1,4 +1,4 @@
-// U3: the same goal/task fold as Needs you, with readable decisions and personal words.
+// U3: the goal/task grouping, with readable decisions and personal words; on the shared row since task #22405 (a goal folds, its tasks' actions under them).
 const assert=require('node:assert/strict');
 const { touchTap } = require('./helpers/touch_tap');
 const {connect}=require('./agent_view_harness');
@@ -18,26 +18,28 @@ const BASE=require('./test_base').BASE;
    await waitFor(`document.querySelector('.inbox-activity-group-toggle select')?.getClientRects().length>0`,'Activity Group by goal option');
    await ev(`(()=>{const s=document.querySelector('.inbox-activity-group-toggle select');s.value='task';s.dispatchEvent(new Event('change',{bubbles:true}))})();document.getElementById('inbox-activity-toggle').click();true`);
    await waitFor(`document.querySelectorAll('.activity-folder .al-subgroup-head').length===2`,'source-qualified task headings');
-   assert.equal(await ev(`document.querySelectorAll('.activity-folder .al-row').length`),2,'decided tasks start shut; loose/legacy rows stay visible');
+   // the shared row (task #22405, spec v5 section 8): a goal head folds its tasks and their actions and starts open; a task's actions are always drawn under it
+   assert.equal(await ev(`document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').length`),8,'every action is drawn under its open goal; loose/legacy rows stay visible');
    assert.equal(await ev(`!!document.querySelector('.activity-folder .al-group-head b')`),false,'goal text never becomes HTML');
-   const headings=await ev(`[...document.querySelectorAll('.activity-folder .al-group-head')].map(e=>e.textContent)`);
-   assert.equal(headings.filter(t=>t.startsWith('Goal #1')).length,2,'same goal number in two teams never merges');
-   assert.ok(headings.some(t=>t.startsWith('Not linked to a goal')),'rows without a recorded goal are honestly labelled');
-   const tap=async(index)=>{await ev(framesJs());const p=await ev(`(()=>{const b=document.querySelectorAll('.activity-folder .al-group-toggle')[${index}];b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,hit:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}})()`);assert.ok(p.h>=44&&p.hit,'on-screen task target '+JSON.stringify(p));if(width===390)await touchTap(client, { x:p.x,y:p.y });else{await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});}};
-   await tap(0);await waitFor(`document.querySelectorAll('.activity-folder .al-row').length>2`,'first task opens');
-   assert.ok((await ev(`[...document.querySelectorAll('.activity-folder .al-group-toggle')].map(b=>b.getAttribute('aria-expanded'))`)).includes('false'),'other team stays shut');
-   await tap(1);await waitFor(`document.querySelectorAll('.activity-folder .al-row').length===8`,'both tasks open',5000,`({width:innerWidth,rows:document.querySelectorAll('.activity-folder .al-row').length,heads:[...document.querySelectorAll('.activity-folder .al-group-toggle')].map(b=>[b.textContent,b.getAttribute('aria-expanded')]),kept:localStorage.getItem('coral-inbox-task-open')})`);
+   const headings=await ev(`[...document.querySelectorAll('.activity-folder .al-group-head')].map(e=>e.querySelector('.ir-title').textContent.replace(/\\s+/g,' ').trim())`);
+   assert.equal(headings.filter(t=>/^#1(?!\d)/.test(t)).length,2,'same goal number in two teams never merges: '+JSON.stringify(headings));
+   assert.ok(headings.some(t=>t.startsWith('Not tied to a goal')),'rows without a recorded goal are honestly labelled: '+JSON.stringify(headings));
+   const tap=async(index)=>{await ev(framesJs());const p=await ev(`(()=>{const b=document.querySelectorAll('.activity-folder .al-group-head [data-ir-ctl=fold]')[${index}];b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,w:r.width,hit:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}})()`);assert.ok(p.hit&&(width!==390||p.h>=44&&p.w>=44),'on-screen goal fold target '+JSON.stringify(p));if(width===390)await touchTap(client, { x:p.x,y:p.y });else{await client.Input.dispatchMouseEvent({type:'mouseMoved',x:p.x,y:p.y});await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});}};
+   const shown=`[...document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)')].filter(r=>r.getClientRects().length).length`;
+   await tap(0);await waitFor(`${shown}<8`,'the first goal shuts');
+   assert.deepEqual(await ev(`[...document.querySelectorAll('.activity-folder .al-group-head [data-ir-ctl=fold]')].map(b=>b.getAttribute('aria-expanded'))`),['false','true','true'],'the other goals stay open');
+   await tap(0);await waitFor(`${shown}===8`,'the goal opens again',5000,`({width:innerWidth,shown:${shown},heads:[...document.querySelectorAll('.activity-folder .al-group-head [data-ir-ctl=fold]')].map(b=>b.getAttribute('aria-expanded'))})`);
    if(process.env.CORAL_SCREENSHOT_DIR)require('node:fs').writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-threads-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
-   assert.ok(await ev(`[...document.querySelectorAll('.activity-folder .al-group-head')].every(tr=>{const next=tr.nextElementSibling;return !next?.classList.contains('dt-row')||tr.querySelector('th').getBoundingClientRect().bottom<=next.getBoundingClientRect().top+1})`),'group headings never cover their first action');
+   assert.ok(await ev(`[...document.querySelectorAll('.activity-folder .al-group-head')].every(h=>{const first=h.nextElementSibling?.querySelector('.ir-row');return !first||h.getBoundingClientRect().bottom<=first.getBoundingClientRect().top+1})`),'group headings never cover their first row');
    const words=await ev(`document.querySelector('.activity-folder').textContent`);
-   for(const label of ['Approved','Asked for changes','Denied','Answered','Dismissed'])assert.ok((await ev(`[...document.querySelectorAll('.al-v')].map(e=>e.textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, ''))`)).includes(label),label+' is a visible verdict word');
+   for(const label of ['Approved','Sent back','Denied','Replied','Dismissed'])assert.ok((await ev(`[...document.querySelectorAll('.activity-folder .ir-status')].map(e=>e.textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, ''))`)).includes(label),label+' is a visible verdict word (the shared row\'s words, spec v5 section 12)');
    assert.ok(words.includes('My words for changes')&&words.includes('My words for deny')&&words.includes('My words for dismiss'),'personal words stay with decisions');
    assert.ok(words.includes('Yes, keep @Designer informed.')&&!words.includes('@Reviewer'),'answer formatting preserves other mentions');
    assert.ok(!(await ev(`document.querySelector('.activity-folder').textContent`)).includes('Waiting on you'),'decided rows never imply an unread request');
    await ev(`document.getElementById('inbox-activity-toggle').click();const e=document.getElementById('inbox-activity-decision');e.value='changes';e.dispatchEvent(new Event('change',{bubbles:true}));true`);
-   await waitFor(`document.querySelectorAll('.activity-folder .al-row').length===1`,'Decision filter selects Asked for changes');
-   assert.ok(await ev(`document.querySelector('.activity-folder .al-row').textContent.includes('My words for changes')`));
-   assert.ok(await ev(`document.querySelector('.activity-folder .al-subgroup-head').textContent.includes('1 shown')`),'counts reflect filtered rows');
+   await waitFor(`document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').length===1`,'Decision filter selects Asked for changes');
+   assert.ok(await ev(`document.querySelector('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').textContent.includes('My words for changes')`));
+   assert.ok(await ev(`/^1 action$/.test(document.querySelector('.activity-folder .al-group-head .ir-context').textContent.trim())`),'counts reflect filtered rows');
    if(process.env.CORAL_SCREENSHOT_DIR)require('node:fs').writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-decision-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
    assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'no horizontal overflow');
   }

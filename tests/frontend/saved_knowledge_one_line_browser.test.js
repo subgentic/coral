@@ -37,7 +37,7 @@ const board = 'saved-line-' + Date.now().toString(36);
                     if (folder) { await ev(`window.switchNavTab('hub-inbox'); true`); await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(folder)})).then(() => true)`); }
                     // The rows are the ones measure() finds on screen, and the first measurement with enough of them is the one checked: a redraw between a wait on the DOM and a later measure left it none on Windows (#20972).
                     let rows = [];
-                    const measureSaved = () => ev(`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')].filter(r => r.getClientRects().length > 0).map(r => ({ h: Math.round(r.getBoundingClientRect().height), title: !!r.querySelector('.sl-name')?.getClientRects().length }))`); // Saved is the calm list since #22108 (the Saved mock): saved_one_list_browser pins its shape
+                    const measureSaved = () => ev(`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')].filter(r => r.getClientRects().length > 0).map(r => ({ h: Math.round(r.getBoundingClientRect().height), title: !!r.querySelector('.ir-name')?.getClientRects().length }))`); // Saved is the calm list since #22108 (the Saved mock): saved_one_list_browser pins its shape
                     for (const end = Date.now() + 15000; ; await new Promise(r => setTimeout(r, 50))) { rows = await (name === 'Saved' ? measureSaved() : measure()); if (rows.length >= (name === 'Saved' ? 3 : 1)) break; if (Date.now() > end) break; }
                     assert.ok(rows.length >= (name === 'Saved' ? 3 : 1), at + 'rows');
                     for (const r of rows) {
@@ -48,7 +48,7 @@ const board = 'saved-line-' + Date.now().toString(36);
                     }
                     if (width === 390 && name === 'Saved') { // 200% text: a phone's Saved name wraps (the Saved mock, #22108); nothing is cut or scrolls sideways (#8981)
                         await ev(`document.documentElement.style.fontSize = '32px'; true`); await new Promise(r => setTimeout(r, 600)); // sleep-ok: the table's fold observer settles
-                        const wide = await ev(`({ page: document.documentElement.scrollWidth - document.documentElement.clientWidth, names: [...document.querySelectorAll('#group-table-view .saved-ledger .sl-name')].filter(n => n.getClientRects().length).map(n => n.scrollWidth - n.clientWidth) })`);
+                        const wide = await ev(`({ page: document.documentElement.scrollWidth - document.documentElement.clientWidth, names: [...document.querySelectorAll('#group-table-view .saved-ledger .ir-name')].filter(n => n.getClientRects().length).map(n => n.scrollWidth - n.clientWidth) })`);
                         assert.ok(wide.page <= 1 && wide.names.length >= 3 && wide.names.every(d => d <= 1), at + '200% text: the names wrap (the Saved mock at 390), nothing is cut or scrolls sideways: ' + JSON.stringify(wide));
                         await ev(`document.documentElement.style.fontSize = ''; true`);
                     }

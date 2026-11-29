@@ -27,7 +27,7 @@ const HEX = 'a'.repeat(64);
             await (await import(prefix + 'inbox_sidebar.js')).openInboxGroup('activity');
         })()`);
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length === 1`, 'the one action');
-        await ev(`document.querySelector('#group-table-view .al-row button.al-title').click(); true`);
+        await ev(`document.querySelector('#group-table-view .al-row button.ir-name').click(); true`);
         await waitFor(`!!document.querySelector('dialog.activity-file-dialog[open]')`, 'the file dialog opens', 8000);
         const d = await ev(`(() => { const x = document.querySelector('dialog.activity-file-dialog'); return { head: x.querySelector('h2').textContent, file: x.querySelector('.activity-file-name').textContent, said: x.querySelector('.activity-file-said').textContent, buttons: [...x.querySelectorAll('.activity-thread-actions .btn')].map(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()), icons: [...x.querySelectorAll('.activity-thread-actions .btn .material-icons')].map(i => i.textContent), placeholder: x.querySelector('textarea').placeholder, attach: /Attach image/.test(x.textContent), hint: /Paste or drop/.test(x.textContent), boxes: x.querySelectorAll('textarea').length }; })()`);
         assert.match(d.head, /Approved$/); assert.equal(d.file, 'plan.md'); assert.match(d.said, /Orchestrator was told/);

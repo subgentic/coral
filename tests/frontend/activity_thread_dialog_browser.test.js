@@ -43,7 +43,7 @@ const BASE = require('./test_base').BASE;
         }
         assert.ok(pills.some(p => /^Words sent\s*0?$/.test(p) || p === 'Words sent'), `the Words sent chip counts none of the hidden rows: ${JSON.stringify(pills)}`);
         // the answered question opens as a thread
-        await ev(`[...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.al-title').click(); true`);
+        await ev(`[...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.ir-name').click(); true`);
         await waitFor(`!!document.querySelector('dialog.activity-thread-dialog[open] .activity-thread-msg')`, 'the thread dialog opens', 8000);
         await waitFor(`document.querySelectorAll('.activity-thread-msg').length === 3`, 'three messages: the question, the answer, the later reply (not the unrelated one)');
         assert.deepEqual(await ev(`[...document.querySelectorAll('.activity-thread-msg .activity-thread-name')].map(e => e.textContent)`), ['Ada', 'You', 'Ada'], 'in order, the Operator as You');
@@ -84,14 +84,14 @@ const BASE = require('./test_base').BASE;
         await ev(`[...document.querySelectorAll('.activity-thread-actions .btn')].find(b => b.textContent.trim() === 'Close').click(); true`);
         await waitFor(`!document.querySelector('dialog.activity-thread-dialog')`, 'Close shuts it');
         // a thread the board no longer has: the record's words stand in
-        await ev(`window.__noThread = true; [...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.al-title').click(); true`);
+        await ev(`window.__noThread = true; [...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.ir-name').click(); true`);
         await waitFor(`document.querySelectorAll('.activity-thread-msg').length === 2 && /no longer/.test(document.querySelector('.activity-thread-status').textContent)`, 'the record kept the question and the answer', 8000);
         assert.deepEqual(await ev(`[...document.querySelectorAll('.activity-thread-body')].map(e => e.textContent.trim())`), ['Ship it?', 'yes, ship it']);
         for (const theme of ['light', 'dark']) { await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`); await shot('activity-thread-fallback-' + theme); }
         // Reopen question (#15792): the answered question goes back to Needs you, unanswered, and the dialog closes
         await ev(`[...document.querySelectorAll('.activity-thread-actions .btn')].find(b => b.textContent.trim() === 'Close').click(); true`);
         await waitFor(`!document.querySelector('dialog.activity-thread-dialog')`, 'the fallback dialog shuts');
-        await ev(`window.__noThread = false; window.__closes = []; [...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.al-title').click(); true`);
+        await ev(`window.__noThread = false; window.__closes = []; [...document.querySelectorAll('#group-table-view .al-row')].find(r => /Ship it/.test(r.textContent)).querySelector('button.ir-name').click(); true`);
         await waitFor(`!!document.querySelector('dialog.activity-thread-dialog[open] .activity-thread-reopen')`, 'the thread opens with Reopen question', 8000);
         await ev(`document.querySelector('.activity-thread-reopen').click(); true`);
         await waitFor(`(window.__closes || []).length === 1 && !document.querySelector('dialog.activity-thread-dialog')`, 'Reopen question posts the undo with unanswer and shuts the dialog', 8000);

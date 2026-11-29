@@ -56,7 +56,7 @@ function statusOf(r, p) {
 const goalSeg = (r, x) => ({ goal: { id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });
 const taskSeg = (r, x) => ({ task: { id: Number(r.task_id), title: r.task_title || '', run: x.openTask ? () => x.openTask(r) : undefined } });
 
-/** One record's row model. `x`: the folder's { parts(r), opens(r), openRow(r), openLabel(r), moreFor(r), fromWords(r), agentName?(r), openGoal?, openTask?, openAgent?, keyOf(r), versions };
+/** One record's row model. `x`: the folder's { parts(r), opens(r), openRow(r), moreFor(r), fromWords(r), agentName?(r), openGoal?, openTask?, openAgent?, keyOf(r), versions };
  *  `at`: { depth, links: 'all'|'task'|'none', goalTeam } where the row sits (spec section 8). */
 export function toRow(r, x, at = { depth: 0, links: 'all' }) {
     const perm = r.action === 'prompt_allow' || r.action === 'prompt_reject', p0 = x.parts(r);
@@ -93,7 +93,7 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
         file: kind === 'item' ? fileGlyph(r) : undefined,
         id: kind === 'goal' || kind === 'task' ? r.item_id : undefined,
         title: p.on, version: r.file_n ? (r.file_latest_n > r.file_n ? `version ${r.file_n} of ${r.file_latest_n}` : `version ${r.file_n}`) : '',
-        open: open ? { run: () => x.openRow(r), label: `Open ${x.openLabel(r)}` } : undefined,
+        open: open ? { run: () => x.openRow(r), label: `Open ${kind === 'goal' || kind === 'task' ? `#${r.item_id} ` : ''}${p.on}` } : undefined, // the words it shows, its #id too, so its name holds them (WCAG 2.5.3)
         context, body: note,
         progress: kind === 'goal' && r.action === 'goal_close' && Number(goalFact(r, 'tasks_total') ?? r.tasks_total) > 0 ? { done: Number(goalFact(r, 'tasks_done') ?? r.tasks_done) || 0, total: Number(goalFact(r, 'tasks_total') ?? r.tasks_total) } : undefined, // a closed goal's progress, when the record carries it (task #22436)
         team: team ? { key: team } : undefined, inheritTeam: !team,
@@ -114,7 +114,7 @@ function goalHead(key, rs, x, open, onToggle) {
     const st = GOAL_STATE[String(goalFact(r, 'state') || '').toLowerCase()], driver = goalFact(r, 'driver');
     return { kind: 'goal', key: `g:${key}`, cls: 'al-row al-group-head', data: { groupKey: key },
         id: linked ? r.goal_id : undefined, title: linked ? r.goal_title || `Goal #${r.goal_id}` : 'Not tied to a goal',
-        open: linked && x.openGoal ? { run: () => x.openGoal(r), label: `Open goal #${r.goal_id}` } : undefined,
+        open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words (#id and title), as a task head is
         context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
         status: linked && st ? { text: st[0], tone: st[1] } : undefined, agent: linked && driver ? { name: String(driver), run: x.openAgent ? () => x.openAgent(String(driver)) : undefined } : undefined,
         time: { at: newest.at, style: 'clock' }, actions: linked && x.openGoal ? [{ label: 'Open goal', run: () => x.openGoal(r) }] : [],
@@ -123,7 +123,7 @@ function goalHead(key, rs, x, open, onToggle) {
 /** A task's row under its goal: the task and its story in the menu (#14444); its state is not read here, so its ring box keeps its room empty (spec section 3). */
 function taskRow(key, r, x, g, at) {
     return { kind: 'task', key: `t:${key}`, depth: 1, cls: 'al-row al-subgroup-head', data: { groupKey: key }, id: r.task_id, title: r.task_title || `Task #${r.task_id}`,
-        open: x.openTask ? { run: () => x.openTask(r), label: `Open task #${r.task_id}` } : undefined, inheritTeam: true, time: at ? { at, style: 'clock' } : undefined, // its newest action's time, like its goal's head
+        open: x.openTask ? { run: () => x.openTask(r) } : undefined, inheritTeam: true, time: at ? { at, style: 'clock' } : undefined, // its newest action's time, like its goal's head
         actions: x.openTask ? [{ label: 'Open task', run: () => x.openTask(r) }] : [],
         more: g?.onStory ? [{ label: g.storyOpen ? 'Hide story' : 'Story', run: g.onStory }] : [] };
 }

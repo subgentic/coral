@@ -42,15 +42,15 @@ const LONG = 'Not now: the build is red, the release notes are not written and I
             assert.ok(text.includes('a file'), `${width}: an older starred row falls back to "a file"`);
             assert.ok(text.includes(LONG), `${width}: a long note is whole, not cut`);
             if (width === 1280) {
-                const cols = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(tr => { const v = tr.querySelector('.al-v'), seg = tr.querySelector('.al-sub .al-said'); return { did: v && v.textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, ''), at: !!(v && v.closest('.al-head')), on: (tr.querySelector('.al-title') || {}).textContent, detail: seg ? seg.textContent.trim() : '' }; })`);
-                assert.deepEqual(cols.map(c => c.did), ['Dismissed', 'Answered', 'Answered', 'Answered', 'Dismissed', 'Unstarred', 'Starred', 'Changed the tags', 'Shared'], `${width}: what you did is the verb alone: ${JSON.stringify(cols.map(c => c.did))}`);
+                const cols = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(tr => { const v = tr.querySelector(':scope > .ir-side > .ir-status'), seg = tr.querySelector('.ir-context'); return { did: v && v.textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, ''), at: !!v, on: (tr.querySelector('.ir-title .ir-name') || {}).textContent, detail: seg ? seg.textContent.trim() : '' }; })`); // the shared row (task #22405): the verb is the status slot, on the title line at its right
+                assert.deepEqual(cols.map(c => c.did), ['Dismissed', 'Replied', 'Replied', 'Replied', 'Dismissed', 'Unstarred', 'Starred', 'Changed the tags', 'Shared'], `${width}: what you did is the verb alone (an answer is Replied, spec v5 section 12): ${JSON.stringify(cols.map(c => c.did))}`);
                 assert.deepEqual(cols.map(c => c.on), ['a question', 'Orchestrator’s question', 'Which of the two designs should ship in v2.0.61?', 'a question', 'Ship it?', 'release-plan.md', 'a file', 'tagged-plan.md', 'shared-plan.md'], `${width}: the name is the object alone: ${JSON.stringify(cols.map(c => c.on))}`);
                 assert.ok(cols.every(c => c.at), `${width}: what you did is on the title line, at its right (Operator, task #22185)`);
                 const d = cols.map(c => c.detail.replace(/[\s\u00a0]*\u00b7$/, '')); // the dot that joins the next part is not the answer
                 assert.ok(d[0] === '' && d[1].startsWith('\u201c1 is fine for now\u201d') && d[2] === '\u201cOption 2\u201d to Orchestrator' && d[3].startsWith('\u201cYes\u201d') && d[4].includes(LONG) && d.slice(5).every(x => x === ''), `${width}: the answer is inline on the second line: ${JSON.stringify(d)}`);
             } else {
                 // a phone row (#22100): the kind mark, the name and what you did, the time and the one menu, every one inside the width
-                const ph = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => ({ mark: !!r.querySelector('.al-lead svg'), title: !!r.querySelector('.al-title'), did: !!r.querySelector('.al-v'), fits: r.scrollWidth <= r.clientWidth + 1 }))`);
+                const ph = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => ({ mark: !!r.querySelector(':scope > .ir-kind svg'), title: !!r.querySelector('.ir-name'), did: !!r.querySelector('.ir-status'), fits: r.scrollWidth <= r.clientWidth + 1 }))`);
                 assert.ok(ph.length >= 5 && ph.every(c => c.mark && c.title && c.did && c.fits), `${width}: each phone row has its mark, name and verb and fits the width: ${JSON.stringify(ph)}`);
             }
         }

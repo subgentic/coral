@@ -55,8 +55,8 @@ const HEX = 'c'.repeat(64);
         const t = await ev(`document.getElementById('group-table-view').textContent.replace(/\\s+/g, ' ')`);
         assert.match(t, /Closed/); assert.match(t, /Created/); // the verb is YOU DID, the goal is ON (#14423) assert.ok(t.includes(SECOND) && t.includes(FIRST), 'both of this run\'s goals are listed');
         // the action identity of this run's rows: two creates and two closes, and each goal has one of each
-        const words = await ev(`${mine}.map(r => (((r.querySelector('.al-v') || r).textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, '').trim() === 'Closed') ? 'close' : ((r.querySelector('.al-v') || r).textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, '').trim() === 'Created') ? 'create' : '?') + ':' + (r.textContent.includes(${JSON.stringify(FIRST)}) ? 'first' : r.textContent.includes(${JSON.stringify(SECOND)}) ? 'second' : '?'))`);
-        assert.deepEqual([...words].sort(), ['close:first', 'close:second', 'create:first', 'create:second'], `each goal has a created row and a closed row: ${JSON.stringify(words)}`); assert.match(t, /this computer/); assert.match(t, /not needed any more/);
+        const words = await ev(`${mine}.map(r => (((r.querySelector(':scope > .ir-side > .ir-status') || r).textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, '') === 'Closed') ? 'close' : ((r.querySelector(':scope > .ir-side > .ir-status') || r).textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, '') === 'Created') ? 'create' : '?') + ':' + (r.textContent.includes(${JSON.stringify(FIRST)}) ? 'first' : r.textContent.includes(${JSON.stringify(SECOND)}) ? 'second' : '?'))`);
+        assert.deepEqual([...words].sort(), ['close:first', 'close:second', 'create:first', 'create:second'], `each goal has a created row and a closed row: ${JSON.stringify(words)}`); assert.match(t, /not needed any more/); // where it was done from is said only for Coral Hub on the shared row (mock v4: "via Coral Hub"; task #22405)
         assert.equal(await ev(`document.querySelector('.activity-check')`), null, 'an intact record says nothing above the table (#18620: the count and its caveat were not words anyone could use)');
         assert.match(await ev(`document.querySelector('#group-table-view .al-row').textContent`), new RegExp(SECOND), 'newest first');
         console.log('   ✓');
@@ -66,10 +66,10 @@ const HEX = 'c'.repeat(64);
         for (const w of [1440, 1280, 1024, 900]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false });
             await new Promise(r => setTimeout(r, 900)); // sleep-ok: the table follows its box
-            widths[w] = await ev(`(() => { const b = document.querySelector('#group-table-view .al-title'); const box = document.querySelector('#group-table-view .al-list'); return { on: b ? Math.round(b.getBoundingClientRect().width) : 0, scrolls: box ? document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 : null }; })()`);
+            widths[w] = await ev(`(() => { const b = document.querySelector('#group-table-view .al-row .ir-main > .ir-title'); const box = document.querySelector('#group-table-view .al-list'); return { on: b ? Math.round(b.getBoundingClientRect().width) : 0, scrolls: box ? document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 : null }; })()`);
         }
         const bad = Object.entries(widths).filter(([, z]) => z.on < 120 || z.scrolls !== false);
-        assert.deepEqual(bad, [], `the On column is at least 120 px wide and nothing scrolls sideways, at each width: ${JSON.stringify(widths)}`);
+        assert.deepEqual(bad, [], `the subject (the row's title line) is at least 120 px wide and nothing scrolls sideways, at each width: ${JSON.stringify(widths)}`);
         // the list is cards now (#15774): the columns no longer drop one by one; the words keep their floor and nothing scrolls sideways, which is asserted above
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         console.log('   \u2713');
@@ -77,13 +77,13 @@ const HEX = 'c'.repeat(64);
         console.log('2. The sidebar search narrows the rows');
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.filterInbox(${JSON.stringify(FIRST)})).then(() => true)`);
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length === 2`, 'the two rows of that goal (created, closed)', 8000);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => (((r.querySelector('.al-v') || r).textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, '').trim() === 'Closed') ? 'close' : ((r.querySelector('.al-v') || r).textContent.replace(/^[\\u2713\\u21a9\\u2715]\\s*/, '').trim() === 'Created') ? 'create' : '?')).sort()`), ['close', 'create'], 'the search keeps both of the goal\'s rows');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => (((r.querySelector(':scope > .ir-side > .ir-status') || r).textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, '') === 'Closed') ? 'close' : ((r.querySelector(':scope > .ir-side > .ir-status') || r).textContent.trim().replace(/^[\\u2713\\u21ba\\u21a9\\u2715\\u00d7]\\s*/, '') === 'Created') ? 'create' : '?')).sort()`), ['close', 'create'], 'the search keeps both of the goal\'s rows');
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.filterInbox('')).then(() => true)`);
         await waitFor(`${mine}.length === 4`, 'this run\'s four rows again', 8000);
         console.log('   ✓');
 
         console.log('3. A goal row opens the goal');
-        await ev(`[...document.querySelectorAll('#group-table-view .al-row')].find(r => r.textContent.includes(${JSON.stringify(FIRST)})).querySelector('.al-title').click(); true`);
+        await ev(`[...document.querySelectorAll('#group-table-view .al-row')].find(r => r.textContent.includes(${JSON.stringify(FIRST)})).querySelector('button.ir-name').click(); true`);
         await waitFor(`document.getElementById('goals-detail-title')?.textContent === ${JSON.stringify(FIRST)}`, 'the goal page', 15000);
         console.log('   ✓');
 
@@ -92,8 +92,8 @@ const HEX = 'c'.repeat(64);
         await ev(`(() => { const real = window.fetch; window.fetch = (u, o) => String(u).startsWith('/api/activity') ? Promise.resolve(new Response(JSON.stringify({ actions: [{ id: 9, at: new Date().toISOString(), actor: 'local', action: 'approve', item_kind: 'file', item_id: '${HEX}', version: '${HEX}', team: '${B}', source: 'local', hint: 'phone', title: 'plan.md', note: '' }], check: { rows: 1, intact: true, note: 'Edits made outside Coral are shown unless the whole record was rewritten.' } }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o); return true; })()`);
         await openFolder(false);
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length === 1`, 'the stubbed row', 10000);
-        assert.match(await ev(`document.querySelector('#group-table-view .al-row').textContent`), /plan\.md.*Approved.*this computer, phone \(reported by the page\)/s);
-        await ev(`document.querySelector('#group-table-view .al-row .al-title').click(); true`);
+        assert.match(await ev(`document.querySelector('#group-table-view .al-row').textContent`), /plan\.md.*Approved/s);
+        await ev(`document.querySelector('#group-table-view .al-row button.ir-name').click(); true`);
         // an approved file opens its decision dialog (#15792); Open file is the way to the viewer
         await waitFor(`!!document.querySelector('dialog.activity-file-dialog[open]')`, 'the file decision dialog', 10000);
         await ev(`[...document.querySelectorAll('.activity-file-dialog .btn')].find(b => b.textContent.trim().endsWith('Open file')).click(); true`);

@@ -88,7 +88,7 @@ const AGENTS = (waiting) => waiting ? [
             if (!mobile) await step('a saved message page starts at its title; Escape goes back to the Saved list with the focus on that message, not to another tab', async () => {
                 await ev(`window.switchNavTab('hub-inbox'); true`); await click('Saved', `${pane} .view-list-item[data-key="saved"]`); await settle(400);
                 const key = await ev(`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row[data-key^="msg:"]')][1].dataset.key`); // the one Saved list keys a message row msg:<id> (#22108)
-                await click('the message', `#group-table-view .sl-row[data-key="${key}"] .sl-name`); await settle(500);
+                await click('the message', `#group-table-view .sl-row[data-key="${key}"] .ir-name`); await settle(500);
                 assert.equal((await active()).cls.includes('wf-item-title'), true, 'a message page starts at its title');
                 await escape(); await settle(500);
                 assert.equal(await ev(`document.querySelector('#group-table-title').textContent`), 'Saved', 'back at the Saved list');
@@ -106,10 +106,10 @@ const AGENTS = (waiting) => waiting ? [
             });
             if (mobile) await step('the Saved list on a phone (#22108): the message and its menu on the row, the whole row on screen, nothing behind a sideways scroll, and it is a list', async () => {
                 await ev(`window.switchNavTab('hub-inbox'); document.querySelector('${pane} .view-list-item[data-key="saved"]').click(); true`); await settle(500);
-                const r = await ev(`(() => { const list = document.querySelector('#group-table-view .saved-ledger'); const row = list.querySelector('.sl-row'); const rb = row.getBoundingClientRect(); const v = document.querySelector('#group-table-view'); const btn = row.querySelector('.sl-name'), more = row.querySelector('.sl-actions button'); const bb = btn && btn.getBoundingClientRect(), mb = more && more.getBoundingClientRect();
-                    return { h: Math.round(rb.height), btnIn: !!bb && bb.left >= -1 && bb.right <= innerWidth + 1, moreIn: !!mb && mb.right <= innerWidth + 1 && mb.width >= 43, text: btn ? btn.textContent.length : 0, over: v.scrollWidth - v.clientWidth, tag: list.tagName, items: [...list.children].every(c => c.tagName === 'LI') }; })()`);
+                const r = await ev(`(() => { const list = document.querySelector('#group-table-view .saved-ledger'); const row = list.querySelector('.sl-row'); const rb = row.getBoundingClientRect(); const v = document.querySelector('#group-table-view'); const btn = row.querySelector('.ir-name'), more = row.querySelector('[data-ir-ctl="menu"]'); const bb = btn && btn.getBoundingClientRect(), mb = more && more.getBoundingClientRect();
+                    return { h: Math.round(rb.height), btnIn: !!bb && bb.left >= -1 && bb.right <= innerWidth + 1, moreIn: !!mb && mb.right <= innerWidth + 1 && mb.width >= 43, text: btn ? btn.textContent.length : 0, over: v.scrollWidth - v.clientWidth, role: list.getAttribute('role'), items: [...list.querySelectorAll('.ir-row')].every(c => c.getAttribute('role') === 'listitem') }; })()`);
                 assert.ok(r.h >= 44, 'a row: ' + JSON.stringify(r)); assert.ok(r.btnIn && r.moreIn && r.text > 0, 'the row and its menu are on screen: ' + JSON.stringify(r)); assert.ok(r.over <= 1, 'no sideways scroll: ' + JSON.stringify(r));
-                assert.equal(r.tag, 'UL'); assert.ok(r.items, 'every row is a list item');
+                assert.equal(r.role, 'list'); assert.ok(r.items, 'every row is a list item (the shared row: role=list and listitem, task #22405)');
             });
         }
     } finally { await client.close(); }
