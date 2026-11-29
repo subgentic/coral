@@ -239,6 +239,7 @@ function listClick(e) {
     if (!ctl) {
         if (t.closest('a, button, input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
         if (list.classList.contains('ir-selecting') && m.select) { const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return; }
+        if (m.fold) { toggleFold(row, m); return; } // a goal head folds on any empty click, its context line too
         m.open?.run(row); return;
     }
     const [kind, n] = c.split(':'), i = Number(n);
