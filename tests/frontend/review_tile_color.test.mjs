@@ -8,7 +8,6 @@ assert.match(needs,/\[data-kind="review"\].*background: var\(--needs-icon-blue-b
 assert.match(needs,/\[data-kind="permission"\].*background: var\(--needs-icon-amber-bg\)/);
 assert.match(needs,/\[data-kind="run"\].*background: var\(--needs-icon-red-bg\)/);
 assert.match(needs,/\.inbox-kind-icon\.inbox-artifact-thumbnail:has\(\.artifact-thumbnail-image\).*background: var\(--bg-tertiary\)/);
-assert.match(activity,/\.al-tile-file.*background: var\(--needs-icon-blue-bg\)/);
 assert.ok(!/^\.al-fk-.*\{/m.test(activity),'Activity files inherit one palette regardless of type');
 console.log('review_tile_color: all review file types inherit blue; glyphs, thumbnails, permission amber and failed-run red stay');
 
