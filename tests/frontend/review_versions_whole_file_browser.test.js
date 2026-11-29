@@ -73,7 +73,11 @@ const id = n => n.toString(16).padStart(64, '0');
         assert.ok(saved.length === 1 && /\(version 3\)/.test(saved[0]), 'one Saved row, the newest, with its version in brackets (#22108): ' + JSON.stringify(saved));
 
         // Remove from Saved: back to Needs you as one row
-        await ev(`window.__decisions.length = 0; [...document.querySelector('.saved-ledger .sl-row').querySelectorAll('.sl-act')].find(b => /Remove from Saved/.test(b.textContent)).click(); true`); // its own button on a computer (the mock), not in More
+        const removedByButton = await ev(`(() => { window.__decisions.length = 0; const row = document.querySelector('.saved-ledger .sl-row'), button = [...row.querySelectorAll('.sl-act')].find(b => /Remove from Saved/.test(b.textContent)); if (button) { button.click(); return true; } row.querySelector('button[aria-haspopup=menu]').click(); return false; })()`);
+        if (!removedByButton) { // Headless Linux can report hover:none at desktop width: Saved intentionally puts its actions in the touch menu.
+            await waitFor(`!![...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(b => /Remove from Saved/.test(b.textContent))`, 'Remove from Saved in the no-hover menu', 4000);
+            await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(b => /Remove from Saved/.test(b.textContent)).click(); true`);
+        }
         await waitFor(`window.__decisions.length >= 3`, 'unsave went to every version', 8000);
         assert.deepEqual((await decisions()).sort(), ['unsave:1', 'unsave:2', 'unsave:3']);
         await openNeeds(); await refresh();

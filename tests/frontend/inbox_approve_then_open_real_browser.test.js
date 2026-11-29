@@ -15,6 +15,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const api = (method, path, body, headers) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: ${JSON.stringify(headers || { 'Content-Type': 'application/json' })}, body: ${body === undefined ? 'undefined' : typeof body === 'string' ? JSON.stringify(body) : JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;
+    const approveReady = `(() => { const viewer = document.querySelector('#artifact-viewer:not([hidden])'), button = viewer?.querySelector('.artifact-review-approve:not([hidden])'); return !!(button && !button.disabled && !viewer.dataset.contentPending); })()`;
     const messages = async () => { const r = await api('GET', `/api/board/${B}/messages?limit=200`); const b = r.body; return Array.isArray(b) ? b : (b.messages || []); };
     const tagsOf = async name => { const r = await api('GET', `/api/board/${B}/artifacts`); return ((r.body.artifacts || []).find(a => a.name === name) || {}).tags; };
     let sid = null, sname = null;
@@ -47,15 +48,16 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`[...document.querySelectorAll('${T} .nl-group-toggle')].every(b => b.getAttribute('aria-expanded') === 'true')`, at + 'the groups are open', 5000);
             // Approve (v19, the approved Needs you mock): a file row has no Approve and the selection bar has Dismiss and Mark read only; Approve is the viewer's (#287650: decisions in the viewer). So
             // an Approve here opens the file by its name with a real press and approves it in the viewer's review bar, then closes the viewer: what #11633 is about (the next rows still open) is the same.
+            // A visible Approve is still disabled until preview loading finishes (#15636); a real click before that does nothing.
             const press = async n => {
                 const p = await where(n, 'name'); check(!!p, at + `Approve ${n}: the row's name could be reached`); if (!p) return;
                 await click(p.x, p.y);
-                await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])')`, at + `Approve ${n}: the viewer shows Approve`, 8000).catch(() => {});
+                await waitFor(approveReady, at + `Approve ${n}: the preview is rendered and Approve is enabled`, 8000);
                 const q = await reveal(`document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve')`);
                 check(!!q, at + `Approve ${n}: the viewer's Approve could be reached`); if (!q) return;
                 await click(q.x, q.y);
                 await ev(`(()=>{const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return true})()`);
-                await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + `Approve ${n}: approved in the viewer`, 8000).catch(() => {});
+                await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '')`, at + `Approve ${n}: approved in the viewer`, 8000);
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
                 await waitFor(`document.getElementById('artifact-viewer').hidden`, at + `Approve ${n}: the viewer closes`, 4000).catch(() => {});
             };
@@ -109,9 +111,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await openBy(names.d, 'body', 'after two Approves, by the body');
             await openBy(names.b, 'name', 'after two Approves, by the name');
             // Approve inside the viewer (the review bar), then close it: the rows still open
-            { const p = await where(names.d, 'name'); check(!!p, at + 'Approve in the viewer: d could be reached'); if (p) await click(p.x, p.y); await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])')`, at + 'the viewer shows Approve', 8000).catch(() => {});
+            { const p = await where(names.d, 'name'); check(!!p, at + 'Approve in the viewer: d could be reached'); if (p) await click(p.x, p.y); await waitFor(approveReady, at + 'the preview is rendered and Approve is enabled', 8000);
               await ev(`document.querySelector('#artifact-viewer .artifact-review-approve').click(); true`);
-              await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state').textContent)`, at + 'approved in the viewer', 8000).catch(() => {});
+              await waitFor(`/Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state').textContent)`, at + 'approved in the viewer', 8000);
               await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
               await waitFor(`document.getElementById('artifact-viewer').hidden`, at + 'the viewer closes', 4000).catch(() => {}); }
             await waitFor(rowGone(names.d), at + 'the row approved in the viewer leaves', 15000).catch(() => {});
