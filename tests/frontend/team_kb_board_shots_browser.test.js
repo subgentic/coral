@@ -31,7 +31,7 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '', index: `---\ntyp
     const seedBoard = async () => {
         if (seeded) return; seeded = true;
         const B = `/api/board/${TEAM}`;
-        for (const [id, job] of [['API Builder', 'Developer'], ['UI Designer', 'Designer'], ['QA Scout', 'QA'], ['Release Pilot', 'DevOps']]) await post(ev, `${B}/subscribe`, { subscriber_id: id, job_title: job });
+        for (const id of ['API Builder', 'UI Designer', 'QA Scout', 'Release Pilot']) await post(ev, `${B}/subscribe`, { subscriber_id: id, job_title: id }); // a team's board names each agent by its job title, the name the mock shows
         await post(ev, `${B}/messages`, { subscriber_id: 'Release Pilot', content: 'Staging email smoke test for #419 is ready to run as soon as the staging SMTP permission is approved. @Operator\n\nDry run targets only the synthetic sandbox sink (zero customer addresses).' });
         const up = await post(ev, `${B}/messages`, { subscriber_id: 'UI Designer', content: 'Uploaded checkout-mock-v3.html for review for #412: sticky summary footer and promo states verified at 1280 + 390. @Orchestrator @QA Scout\n\n1. Promo error Banner and empty-cart illustration updated in Dark and Light.\n2. All phone checks passed at 390x844 with 0px horizontal overflow.' });
         await post(ev, `${B}/messages`, { subscriber_id: 'QA Scout', content: 'Confirmed zero layout shift on hover and tab-focus across promo inputs.', reply_to: up.id });
@@ -50,11 +50,11 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '', index: `---\ntyp
             await open(w, mobile);
             await goTab(ev, settle, 'Knowledge');
             await waitFor(`document.querySelectorAll('#team-panel-knowledge .ir-row').length >= 5`, 'the knowledge rows', 10000);
-            const k = await ev(`(() => { const rows = [...document.querySelectorAll('#team-panel-knowledge .ir-row')]; return { n: rows.length, kinds: rows.map(r => r.querySelector('.chip')?.textContent), times: rows.map(r => r.querySelector('.ir-time')?.textContent || ''), tags: rows.map(r => [...r.querySelectorAll('.kn-row-tag')].map(t => t.textContent).join(',')), head: [...document.querySelectorAll('#team-panel-knowledge [role=columnheader]')].map(h => h.textContent.trim()), wide: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
+            const k = await ev(`(() => { const rows = [...document.querySelectorAll('#team-panel-knowledge .ir-row')]; return { n: rows.length, kinds: rows.map(r => r.querySelector('.chip[class*="ir-tone-"]')?.textContent), times: rows.map(r => r.querySelector('.ir-time')?.textContent || ''), tags: rows.map(r => [...r.querySelectorAll('.kn-row-tag')].map(t => t.textContent).join(',')), head: [...document.querySelectorAll('#team-panel-knowledge [role=columnheader]')].map(h => h.textContent.trim()), wide: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
             check(`${w}: five entries, Kind chips Index · Hand note · Distilled`, k.n === 5 && k.kinds[0] === 'Index' && k.kinds.includes('Hand note') && k.kinds.filter(x => x === 'Distilled').length === 3, JSON.stringify(k.kinds));
             check(`${w}: each entry has its own Updated time`, new Set(k.times).size === 5 && k.times.every(Boolean), JSON.stringify(k.times));
             check(`${w}: the tags are drawn`, k.tags[0] === 'team index,overview', JSON.stringify(k.tags));
-            if (!mobile) check('1280: the header is Entry · Tags · From · Kind · Updated', k.head.join('|') === 'Entry|Tags|From|Kind|Updated', JSON.stringify(k.head));
+            if (!mobile) check('1280: the header is Entry · Tags · From · Kind · Updated', k.head.map(h => h.replace(/[↑↓]$/, '')).join('|') === 'Entry|Tags|From|Kind|Updated', JSON.stringify(k.head));
             check(`${w}: no sideways scroll (Knowledge)`, k.wide);
             await shot(`kb-knowledge-${w}`);
             await goTab(ev, settle, 'Board');
@@ -66,6 +66,8 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '', index: `---\ntyp
             check(`${w}: the context line names the task and the mention`, /#412/.test(b.ctx) && /@Operator/.test(b.ctx), JSON.stringify(b.ctx));
             check(`${w}: the question's status is Question; the post with a reply says 1 reply`, /Question/.test(b.status) && b.replies === '1 reply', JSON.stringify([b.status, b.replies]));
             check(`${w}: no sideways scroll (Board)`, b.wide);
+            const fit = await ev(`(() => { const rows = [...document.querySelectorAll('.mb-table > .mb-message[data-message-id]')].filter(r => r.getClientRects().length && r.getBoundingClientRect().height); return rows.map(r => { const h = r.querySelector(':scope > .mb-row-toggle'), hb = h.getBoundingClientRect(), c = h.querySelector('.mb-row-chev').getBoundingClientRect(), who = h.querySelector('.mb-row-sender').getBoundingClientRect(), te = h.querySelector('.message-time'), t = te.getBoundingClientRect(); return { tfit: te.scrollWidth <= te.clientWidth + 1, gap: Math.round(hb.right - c.right), overlap: who.right > t.left + 1, cols: getComputedStyle(h).gridTemplateColumns, kids: [...h.children].map(k => k.className + ':' + Math.round(k.getBoundingClientRect().left) + '-' + Math.round(k.getBoundingClientRect().right)).join(' '), row: Math.round(r.getBoundingClientRect().width), head: Math.round(hb.width) }; }); })()`);
+            check(`${w}: a row's head is as wide as the row (no room kept for a hidden Reply), the chevron at the right edge, the time whole and clear of the sender`, fit.every(f => f.gap <= 32 && !f.overlap && f.tfit && f.head >= f.row - 4), JSON.stringify(fit));
             await shot(`kb-board-${w}`);
             if (!mobile) {
                 await ev(`(() => { const r = [...document.querySelectorAll('.mb-table > .mb-message[data-message-id]')].find(x => /checkout-mock-v3/.test(x.textContent)); r.querySelector('.mb-row-toggle').click(); return true; })()`);

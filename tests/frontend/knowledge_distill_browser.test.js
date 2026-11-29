@@ -105,7 +105,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         // One read says it: the page redraws the tab once more after its first paint (Loading knowledge… again, on a slow machine), so a second read after the wait could land on that redraw (#18975)
         const empty = await until(`(() => { const p = document.getElementById('team-panel-knowledge'); return !!p && /No knowledge yet/.test(p.textContent) && !/Loading knowledge/.test(p.textContent) && !!p.querySelector('.team-distill'); })()`, 'the empty knowledge view with Distill');
         check('no knowledge yet: the empty view with Distill', empty === true);
-        await ev(`document.querySelector('#team-panel-knowledge .team-distill').click(); true`);
+        await ev(`(async () => { document.querySelector('#team-panel-knowledge .team-distill').click(); const t0 = Date.now(); while (!(document.getElementById('confirm-modal')?.getClientRects().length > 0)) { if (Date.now() - t0 > 5000) throw new Error('no Distill question'); await new Promise(r => setTimeout(r, 50)); } document.getElementById('confirm-modal-yes').click(); return true; })()`); // Distill asks first: what it does and costs (task #22445)
         await until(`window.__posts === 1 && /Distilling…/.test(document.getElementById('team-panel-knowledge').textContent)`, 'the run started');
         check('Distill starts one run and the button says Distilling…, off', (await ev('window.__posts')) === 1 && /Distilling…/.test(await panelText()) && (await ev(`document.querySelector('#team-panel-knowledge .team-distill').disabled`)));
 
@@ -139,7 +139,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
 
         // ── A partial run (QA's #3325 note 2): complete, but some agents couldn't be distilled ──
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); true`);
-        await ev(`document.querySelector('#team-panel-knowledge .team-distill').click(); true`);
+        await ev(`(async () => { document.querySelector('#team-panel-knowledge .team-distill').click(); const t0 = Date.now(); while (!(document.getElementById('confirm-modal')?.getClientRects().length > 0)) { if (Date.now() - t0 > 5000) throw new Error('no Distill question'); await new Promise(r => setTimeout(r, 50)); } document.getElementById('confirm-modal-yes').click(); return true; })()`); // Distill asks first: what it does and costs (task #22445)
         await until(`window.__posts === 2`, 'the partial re-distill');
         await ev(`window.__distill = { team_name: 'alpha', status: 'complete', finished_at: '2026-10-14T06:07:00Z', failed_agents: [{ agent: 'lead', error: 'claude CLI failed: exit status 1' }, { agent: 'qa', error: '' }], collaboration_error: 'claude CLI timed out after 2m0s' }; true`);
         await until(`[...document.querySelectorAll('.toast .toast-message')].some(t => /couldn't be distilled/.test(t.textContent))`, 'the partial toast');
@@ -147,7 +147,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
             (await toasts()).some(t => /Knowledge for alpha is ready, but 2 agents couldn't be distilled/.test(t)), JSON.stringify(await toasts()));
 
         // ── A failure with earlier knowledge: that knowledge, with a note ──
-        await ev(`document.querySelector('#team-panel-knowledge .team-distill').click(); true`);
+        await ev(`(async () => { document.querySelector('#team-panel-knowledge .team-distill').click(); const t0 = Date.now(); while (!(document.getElementById('confirm-modal')?.getClientRects().length > 0)) { if (Date.now() - t0 > 5000) throw new Error('no Distill question'); await new Promise(r => setTimeout(r, 50)); } document.getElementById('confirm-modal-yes').click(); return true; })()`); // Distill asks first: what it does and costs (task #22445)
         await until(`window.__posts === 3`, 'the re-distill');
         await ev(`window.__distill = { team_name: 'alpha', status: 'failed', error: 'claude exited 1', finished_at: '2026-10-14T06:10:00Z' }; true`);
         await until(`[...document.querySelectorAll('.toast .toast-message')].some(t => /Knowledge distillation for alpha failed: claude exited 1/.test(t.textContent))`, 'the failure toast');
@@ -160,7 +160,7 @@ const BUNDLE = { exists: true, index: '# Team alpha\\n\\nWhat the team knows.', 
         await leave();
         await openKnowledge();
         await until(`/No knowledge yet/.test((document.getElementById('team-panel-knowledge') || {}).textContent || '')`, 'the empty page');
-        await ev(`document.querySelector('#team-panel-knowledge .team-distill').click(); true`);
+        await ev(`(async () => { document.querySelector('#team-panel-knowledge .team-distill').click(); const t0 = Date.now(); while (!(document.getElementById('confirm-modal')?.getClientRects().length > 0)) { if (Date.now() - t0 > 5000) throw new Error('no Distill question'); await new Promise(r => setTimeout(r, 50)); } document.getElementById('confirm-modal-yes').click(); return true; })()`); // Distill asks first: what it does and costs (task #22445)
         await until(`window.__posts === 4`, 'Distill starts a run again');
         check('Distill starts a run again', (await ev('window.__posts')) === 4);
 

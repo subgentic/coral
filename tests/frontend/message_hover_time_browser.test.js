@@ -71,15 +71,15 @@ const BASE = require('./test_base').BASE;
                 await waitFor(`getComputedStyle(document.querySelector('#live-history-messages .chat-bubble.assistant .chat-save-btn')).opacity==='1'`,'focus reveals the whole action row');
             }
             await shot('chat-'+width+'-'+theme);
-            await ev(`(async()=>{const u=window.__coralStatic||'/static/';(await import(u+'utils.js')).showView('messageboard-view');(await import(u+'message_board.js')).selectBoardProject('b-hover-time');})()`);
+            await ev(`(async()=>{try{localStorage.setItem('coral.board.view','chat')}catch{} /* the chat's times (the table's row says how long ago, mock v4; its head, hidden in Chat, holds that .mb-row-ago time) */ const u=window.__coralStatic||'/static/';(await import(u+'utils.js')).showView('messageboard-view');(await import(u+'message_board.js')).selectBoardProject('b-hover-time');})()`);
             await waitFor(`document.querySelectorAll('#mb-messages .mb-message').length===2`,'board fixture');
             await hover('#mb-messages .mb-message[data-message-id="2"]');
             if(!before){
-                assert.equal(await ev(`document.querySelector('#mb-messages [data-message-id="1"] .message-time').textContent`),'17:30');
-                assert.equal(await ev(`getComputedStyle(document.querySelector('#mb-messages [data-message-id="2"] .message-time')).opacity`),'1');
+                assert.equal(await ev(`document.querySelector('#mb-messages [data-message-id="1"] .message-time:not(.mb-row-ago)').textContent`),'17:30');
+                assert.equal(await ev(`getComputedStyle(document.querySelector('#mb-messages [data-message-id="2"] .message-time:not(.mb-row-ago)')).opacity`),'1');
                 await ev(`document.querySelector('#mb-messages [data-message-id="2"] .mb-save-btn').focus();true`);
                 await client.Input.dispatchMouseEvent({type:'mouseMoved',x:0,y:0});
-                assert.equal(await ev(`getComputedStyle(document.querySelector('#mb-messages [data-message-id="2"] .message-time')).opacity`),'1','keyboard focus shows board time');
+                assert.equal(await ev(`getComputedStyle(document.querySelector('#mb-messages [data-message-id="2"] .message-time:not(.mb-row-ago)')).opacity`),'1','keyboard focus shows board time');
                 assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false,'no page overflow');
             }
             await shot('board-'+width+'-'+theme);

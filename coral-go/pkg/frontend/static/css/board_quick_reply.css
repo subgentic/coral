@@ -1,5 +1,5 @@
 .mb-qr{position:absolute;right:.875rem;top:50%;transform:translateY(-50%);z-index:1;margin:0;transition:opacity .1s}
 @media(hover:hover){.mb-qr{opacity:0;pointer-events:none}
 .mb-message:not(.mb-open):hover>.mb-qr,.mb-message:not(.mb-open):focus-within>.mb-qr{opacity:1;pointer-events:auto}}
-@media(hover:none){.mb-table .mb-message:not(.mb-open){padding-inline-end:5rem}}
+/* no room is kept at a closed row's end on a touch screen: since task #22445 (mock v4) a closed table row draws no Reply (board_table.css hides all but its head), its time sits at the right */
 .mb-open>.mb-qr{display:none}

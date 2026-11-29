@@ -17,13 +17,14 @@ const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
 const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
+const { moreMenu } = await importOnce('./more_menu.js');
 
 await loadStyles('knowledge_note.css'); // the Distill-for row's rules, the note form's (#19560) and the rows' columns (task #22445)
 const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
-let sortBy = { key: null, dir: 'asc' }; // no header pressed: the index first, then the agents by name, as entriesOf gives them
+let sortBy = { key: 'updated', dir: 'desc' }; // newest first, as mock v4's Updated ↓
 
-const model = { team: '', data: null, refused: false, failed: '', loading: false, search: '', agent: '' };
+const model = { team: '', data: null, refused: false, failed: '', loading: false, search: '', source: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-knowledge-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
@@ -33,11 +34,12 @@ const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type 
 function entriesOf(data) {
     if (!data || !data.exists) return [];
     const out = [], tagsOf = text => ((splitFrontMatter(text).facts || {}).tags || []).map(String);
-    if (data.index) out.push({ key: 'index', name: 'Index', file: 'index', text: data.index, from: 'The whole team', fromType: 'team', kind: 'Index', at: data.index_updated_at || '', tags: tagsOf(data.index) });
+    // each entry's own time (task #22445); a server without them gives the bundle's
+    if (data.index) out.push({ key: 'index', name: 'Index', file: 'index', text: data.index, from: 'The whole team', fromType: 'team', kind: 'Index', at: data.index_updated_at || data.created_at || '', tags: tagsOf(data.index) });
     for (const a of [...(data.agents || [])].sort((x, y) => String(x.name).localeCompare(String(y.name)))) {
         const text = a.content || '', note = /^note-.*[^_]$/.test(String(a.name)); // a note's file never ends in '_', an agent named note-... does (#17974)
         const title = note ? (splitFrontMatter(text).facts || {}).title : '';
-        out.push({ key: `agent:${a.name}`, name: title || a.name, file: a.name, text, from: note ? 'Added by hand' : a.name, fromType: note ? 'hand' : 'agent', kind: note ? 'Hand note' : 'Distilled', at: a.updated_at || '', tags: tagsOf(text) });
+        out.push({ key: `agent:${a.name}`, name: title || a.name, file: a.name, text, from: note ? 'Added by hand' : a.name, fromType: note ? 'hand' : 'agent', kind: note ? 'Hand note' : 'Distilled', at: a.updated_at || data.created_at || '', tags: tagsOf(text) });
     }
     return out;
 }
@@ -181,12 +183,26 @@ export async function distillTeam(team, sessionId) {
     try { await startDistill(team, sessionId); if (sessionId) showToast('Distilling this agent’s knowledge…'); } catch (err) { showToast(`Could not start: ${err && err.message ? err.message : 'no answer'}`, true); }
 }
 
-async function distill() {
-    const team = model.team, one = members(team).some(m => m.id === model.agent) ? model.agent : '';
+function distill() { // what Distill does and costs, before it runs (#17485): the one button here that spends model usage and rewrites files. The agent is the one the source filter picked (#19560), else every agent
+    const one = members(model.team).find(m => m.name === model.source);
+    const words = one ? `Distill knowledge reads ${one.name}’s conversations and asks Claude to write its notes: two model calls, a few minutes, on your Claude plan. It rewrites ${one.name}’s notes, edits included; the other agents’ notes and the team’s index stay as they are.`
+        : 'Distill knowledge reads every agent’s conversations and asks Claude to write their notes: two model calls per agent and one for the team, a few minutes, on your Claude plan. It rewrites each agent’s notes, edits included. Notes you add are kept.';
+    importOnce('./confirm_dialog.js').then(({ showConfirmModal }) => showConfirmModal('Distill knowledge', words, () => runDistill(one ? one.id : ''), null, { label: 'Distill', danger: false }));
+}
+async function runDistill(one) {
+    const team = model.team;
     try { await startDistill(team, one || undefined); say(one ? 'Distilling this agent’s knowledge…' : 'Distilling the team’s knowledge…'); } catch (e) { say(`Could not start: ${e && e.message ? e.message : 'no answer'}`); }
     draw();
 }
 
+/** The source filter (mock v4's "All sources ▾"): every entry, the team's index, the notes added by hand, or one agent's. */
+function sourceMenu(entries) {
+    const agents = [...new Set([...entries.filter(e => e.fromType === 'agent').map(e => e.from), ...members(model.team).map(m => m.name)])].sort((a, b) => String(a).localeCompare(String(b)));
+    const opts = [['', 'All sources'], ['team', 'The whole team'], ['hand', 'Added by hand'], ...agents.map(a => [a, a])];
+    if (model.source && !opts.some(o => o[0] === model.source)) model.source = '';
+    const box = moreMenu('team-knowledge-source', opts.map(([v, label]) => ({ label, pressed: model.source === v, run: () => { model.source = v; draw(); } })), { label: 'Source', wrapClass: 'task-more kn-source' });
+    const b = box.querySelector('button'); b.className = 'btn btn-small kn-source-btn'; b.textContent = `${opts.find(o => o[0] === model.source)[1]} ▾`; b.setAttribute('aria-label', `Source: ${opts.find(o => o[0] === model.source)[1]}`); return box;
+}
 /** The tabs' one empty line: the sentence, and an optional hint under it. */
 function emptyLine(text, hint) { const e = el('div', 'empty-state'); e.append(el('p', 'empty-state-line', text)); if (hint) e.append(el('p', 'empty-state-hint', hint)); return e; }
 
@@ -197,24 +213,14 @@ function draw() {
     body.replaceChildren();
     const running = distillJob(model.team).status === 'running';
     const everything = entriesOf(model.data), q = model.search.trim().toLowerCase();
-    const entries = q ? everything.filter(e => String(e.name || '').toLowerCase().includes(q)) : everything;
-    const d = btn('btn btn-small team-distill', running ? 'Distilling…' : 'Distill knowledge', distill); d.disabled = running;
-    if (running) d.setAttribute('aria-label', 'Distill knowledge, running');
+    const entries = everything.filter(e => (!q || String(e.name || '').toLowerCase().includes(q)) && (!model.source || (e.fromType === 'agent' ? e.from : e.fromType) === model.source));
+    const d = btn('btn btn-small btn-primary team-distill', running ? 'Distilling…' : isPhoneLayout() ? 'Distill' : 'Distill knowledge', distill); d.disabled = running;
+    d.setAttribute('aria-label', running ? 'Distill knowledge, running' : 'Distill knowledge');
     // The one toolbar line (#7717): the search field and Distill knowledge at the right (no count line: the table is the count).
     const bar = Toolbar.build({ id: 'team-knowledge-search', label: 'Search knowledge', placeholder: 'Search knowledge', value: model.search, onSearch: text => { model.search = text; draw(); }, action: d });
     const add = btn('btn btn-small team-add-note', 'Add note', () => addNote(add)); add.classList.add('team-tb-action'); d.before(add); add.hidden = isCloud(); // through the Hub a note is not written (the route is never in the tunnel, #19630); Add note first, Distill knowledge at the far right (#17485)
     body.append(bar);
-    // Which agents (#19560): all of them, or one member; the choice is the team's own, so it stays while the page is open.
-    const who = members(model.team);
-    if (who.length > 1 && !running) {
-        const row = el('div', 'team-distill-who'), id = 'team-distill-who-select', lab = el('label', null, 'Distill for'); lab.htmlFor = id;
-        const sel = el('select'); sel.id = id; sel.append(Object.assign(el('option', null, 'All agents'), { value: '' }), ...who.map(m => Object.assign(el('option', null, m.name), { value: m.id })));
-        sel.value = who.some(m => m.id === model.agent) ? model.agent : ''; sel.addEventListener('change', () => { model.agent = sel.value; draw(); });
-        row.append(lab, sel); body.append(row);
-    }
-    // What Distill does and costs, before it is pressed (#17485): it is the one button here that spends model usage and rewrites files.
-    if (!running && who.some(m => m.id === model.agent)) body.append(el('p', 'goals-note team-distill-hint', 'Distill knowledge reads this agent’s conversations and asks Claude to write its notes: two model calls, a few minutes, on your Claude plan. It rewrites this agent’s notes, edits included; the other agents’ notes and the team’s index stay as they are.'));
-    else if (!running) body.append(el('p', 'goals-note team-distill-hint', 'Distill knowledge reads every agent’s conversations and asks Claude to write their notes: two model calls per agent and one for the team, a few minutes, on your Claude plan. It rewrites each agent’s notes, edits included. Notes you add are kept.'));
+    bar.querySelector('.list-bar-search-wrap').after(sourceMenu(everything)); // All sources: the team, by hand or one agent (mock v4); Distill takes the agent it picks
     // A run in progress says how long it has gone and what it is doing; a failed one keeps its error here (#15272).
     const job = distillJob(model.team), pr = job.progress || {};
     if (running) {
@@ -225,7 +231,7 @@ function draw() {
     if (model.failed) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, model.failed), btn('btn btn-small', 'Retry', () => load())); body.append(f); }
     if (model.loading) body.append(el('p', 'goals-note', 'Loading knowledge…'));
     else if (model.refused) body.append(emptyLine('This team’s knowledge is too large to show through Coral Hub; open it on the computer.'));
-    else if (!entries.length) { if (!model.failed) body.append(everything.length ? emptyLine('No entries match this search.') : emptyLine('No knowledge yet.', 'Add note writes one by hand. Distill knowledge reads the team’s work and writes what each agent learned. Run it when a goal is done.')); }
+    else if (!entries.length) { if (!model.failed) body.append(everything.length ? emptyLine(q ? 'No entries match this search.' : 'No entries from this source.') : emptyLine('No knowledge yet.', 'Add note writes one by hand. Distill knowledge reads the team’s work and writes what each agent learned. Run it when a goal is done.')); }
     else {
         body.append(entryRows(entries));
     }
@@ -247,7 +253,7 @@ function fromNode(e) {
     for (const [k, v] of Object.entries({ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
     p.setAttribute('d', FROM_ICON[e.fromType]); s.append(p); w.append(s, el('span', 'knowledge-from-name', e.from)); w.title = e.from; return w;
 }
-const tagsNode = tags => { const w = el('span', 'kn-row-tags'); for (const t of tags) w.append(el('span', 'kn-row-tag', t)); return w; };
+const tagsNode = tags => { const w = el('span', 'kn-row-tags'); for (const t of tags) w.append(el('span', 'chip chip-tag kn-row-tag', t)); return w; };
 function entryModel(e, table) {
     const editable = e.key !== 'index' && !isCloud(), running = distillJob(model.team).status === 'running';
     const open = (btn, o = {}) => openEntry(e, btn?.closest?.('.ir-row')?.querySelector('.ir-name') || btn, o);
@@ -256,12 +262,13 @@ function entryModel(e, table) {
     return { kind: 'item', file: e.fromType === 'hand' ? 'doc' : 'book', kindLabel: e.fromType === 'hand' ? 'Note' : 'Knowledge', key: e.key, title: e.name, cls: 'knowledge-row',
         context: !table && tags ? [{ node: tags }] : [],
         cols: table ? [{ key: 'tags', node: tags || el('span') }] : [],
-        agent: e.fromType === 'agent' ? { name: e.from } : { name: e.from, node: fromNode(e) },
+        agent: e.fromType === 'agent' ? { name: e.from, showName: true } : { name: e.from, node: fromNode(e) },
         status: { text: e.kind, tone: TONE[e.kind] || 'neutral' }, time: e.at ? { at: e.at } : null, actions,
         open: { run: row => open(row) } };
 }
 function entryRows(entries) {
-    const table = !isPhoneLayout(), list = rowList({ label: `Knowledge, ${entries.length}`, table, cls: 'knowledge-rows' });
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, room = document.getElementById('team-panel-knowledge')?.clientWidth || innerWidth; // the five columns need about 40 rem: at 200% text a desktop box holds the list, not a table squeezed to nothing
+    const table = !isPhoneLayout() && room >= 40 * rem, list = rowList({ label: `Knowledge, ${entries.length}`, table, cls: 'knowledge-rows' });
     if (table) list.append(rowHeader({ columns: [{ key: 'entry', label: 'Entry', sort: true }, { key: 'tags', label: 'Tags' }, { key: 'from', label: 'From', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'updated', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }],
         sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy = { key, dir }; draw(); } }));
     const current = detailKey();
@@ -296,7 +303,7 @@ document.addEventListener('coral:distill-status', (e) => {
 
 /** Show the team's knowledge in `host`. hooks: onCount(n). */
 export function showKnowledge(host, team, h = {}) {
-    if (team !== model.team) { sortBy = { key: null, dir: 'asc' }; Object.assign(model, { team, data: null, refused: false, failed: '', loading: false, search: '', agent: '' }); }
+    if (team !== model.team) { sortBy = { key: 'updated', dir: 'desc' }; Object.assign(model, { team, data: null, refused: false, failed: '', loading: false, search: '', source: '' }); }
     hooks = h;
     if (!host.dataset.built) {
         host.dataset.built = '1';

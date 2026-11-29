@@ -12,7 +12,7 @@ import { authorLabel } from './board_author.js';
 import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColorStyle, escapeHtml, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, askBadge, renderBoardMessageBody } from './utils.js';
 let boardLeadName = () => ''; importOnce('./board_members.js').then(m => { boardLeadName = m.boardLeadName; }).catch(() => {}); // not awaited: board_members.js loads the board's own modules, and this one is among them
 const { isSelectMode, isSelected } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
-import { toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies } from './board_table.js';
+import { toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies, countPills } from './board_table.js';
 const { rowParts, replyCounts } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
 let counted = { of: null, n: 0, by: {} }; // the reply counts of the loaded messages, read again when they change
 const repliesTo = id => { const all = bs._allMessages; if (counted.of !== all || counted.n !== all.length) counted = { of: all, n: all.length, by: replyCounts(all) }; return counted.by[id] || 0; };
@@ -259,6 +259,7 @@ function prependEarlier(container, count) {
 // The jump's landing: the message in the middle of the board with the focus on it (Save for Later's jump and the search's, #4510, #4771); the one before it loses its mark.
 /** instant: the jump came after pages were loaded above it (the rows moved under it, a smooth scroll would be cut short by the page's own scroll adjustments, and a row near the top loads one more page): it lands at once. */
 function revealMessage(target, instant = false) {
+    while (target.matches('.mb-table > .mb-thread-reply') && target.previousElementSibling?.matches('.mb-message')) target = target.previousElementSibling; // the Table view reads a reply inside its message (mock v4): a jump to it opens that message
     document.getElementById('mb-messages')?._mbUnpin?.();
     for (const old of document.querySelectorAll('#mb-messages .chat-search-target')) if (old !== target) old.classList.remove('chat-search-target');
     const run = target.closest('details');
@@ -364,7 +365,7 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
         nameBoardButtons(container);
         resolveBoardArtifacts(container, splitKey(bs.currentProject || '').server, bs.currentProject || '');
     }
-    syncDays(container);
+    syncDays(container); countPills(container);
     refreshReplies(container);
     loadedModule('./board_quick_reply.js')?.mount(container);
     if (earlierFocused) {
@@ -436,7 +437,7 @@ export function appendNewMessages(count) {
     if (replace) replace.replaceWith(tmp.content); else container.appendChild(tmp.content);
     for (const el of added) { nameBoardButtons(el); resolveBoardArtifacts(el, splitKey(bs.currentProject || '').server, bs.currentProject || ''); }
     if (wasAtBottom) trimBoardWindow(container);
-    syncDays(container);
+    syncDays(container); countPills(container);
     refreshReplies(container);
     loadedModule('./board_quick_reply.js')?.mount(container);
     updateBoardHeader(container);

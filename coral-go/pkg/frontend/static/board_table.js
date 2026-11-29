@@ -21,9 +21,16 @@ export const isRowOpen = (id) => opened.has(String(id));
 /** Another team: no row stays open. */
 export const forgetOpenRows = () => opened.clear();
 
-/** A message's first line of words for its row: Markdown marks and links reduced to their text, one line, never more than 300 characters (the stylesheet cuts it to the row). */
+/** A message's title for its row (mock v4): its first paragraph of words (a heading takes the paragraph under it too), Markdown marks and links reduced to their text, one line, never more than 300 characters (the stylesheet cuts it to the row). */
 export function snippetOf(content) {
-    const text = String(content || '')
+    const paras = String(content || '').replace(/```[\s\S]*?```/g, '\n\n').split(/\n[ \t]*\n/).filter(p => wordsOf(p));
+    const first = paras[0] || '';
+    const text = wordsOf(/^\s{0,3}#{1,6}\s/.test(first) && paras[1] ? `${first}\n${paras[1]}` : first);
+    const chars = Array.from(text);
+    return chars.length > SNIPPET_CHARS ? chars.slice(0, SNIPPET_CHARS).join('') : text;
+}
+function wordsOf(content) {
+    return String(content || '')
         .replace(/```[\s\S]*?```/g, ' ')
         .replace(/^[ \t]*\|.*$/gm, ' ') // a Markdown table's lines (the pipes and dashes are no words)
         .replace(/^[ \t]*(?:[-*_][ \t]*){3,}$/gm, ' ')
@@ -35,8 +42,6 @@ export function snippetOf(content) {
         .replace(/(^|[\s(])_+(?=\S)/g, '$1').replace(/(\S)_+(?=[\s).,;:!?]|$)/g, '$1') // emphasis marks at the edge of a word go; an underscore inside one (snake_case, a file name) is the person's own (#10597)
         .replace(/\s+/g, ' ')
         .trim();
-    const chars = Array.from(text);
-    return chars.length > SNIPPET_CHARS ? chars.slice(0, SNIPPET_CHARS).join('') : text;
 }
 
 /** The task a text names ("#7740"): the first number that is not a message's (after message, post, reply or comment) (#17339). */
@@ -89,7 +94,7 @@ export function layoutChips(chips, { all = false } = {}) {
 /** The row's context line (task #22445, mock v4): the task it names, whom it mentions and whom it answers, as words joined by " · " (the open message draws them as marks). */
 export const contextHtml = chips => [...chips.filter(c => c.k === 'task'), ...chips.filter(c => c.k === 'mention' || c.k === 'in-reply')].map(c => `<span${c.self ? ' class="is-self"' : ''}>${escapeHtml(c.t)}</span>`).join(' · ');
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), md = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const dayYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -98,8 +103,7 @@ export function dayLabel(iso, now = new Date()) {
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '';
     const days = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
+    if (days === 0 || days === 1) return `${days ? 'Yesterday' : 'Today'} · ${md.format(d)}`; // Today · Nov 29 (mock v4)
     return (d.getFullYear() === now.getFullYear() ? day : dayYear).format(d);
 }
 
@@ -176,7 +180,7 @@ export function applyAskUpdates(all, updates) {
 /** A Question's badge says its new state on a row that is already drawn: the head's status, the open message's marks and the chat header's badge. */
 export function refreshAsk(row, m) {
     const head = row.querySelector(':scope > .mb-row-toggle .mb-row-tags'), status = row.querySelector(':scope > .mb-row-toggle .mb-row-status');
-    if (status && m.ask) status.innerHTML = askBadge(m);
+    if (status && m.ask) status.innerHTML = askBadge(m, true);
     if (head && head.dataset.chips) {
         const chips = JSON.parse(head.dataset.chips).map(c => (c.k === 'ask' ? { ...c, h: askBadge(m) } : c));
         head.dataset.chips = JSON.stringify(chips);
@@ -226,10 +230,13 @@ export function applyView(container, view) {
     for (const b of document.querySelectorAll('#mb-tools [data-table-only]')) b.hidden = view !== 'table'; // Expand all and Collapse all are the table's
 }
 
-const PILLS = [['all', 'All'], ['questions', 'Questions'], ['mentions', 'Mentions me']];
+const PILLS = [['all', 'All'], ['questions', 'Questions'], ['mentions', 'Mentions']];
+const picks = () => importOnce('./board_table_picks.js', 'the board toolbar');
+/** Each pill's count (board_table_picks.js). */
+export const countPills = box => picks().then(m => m.countPills(box)).catch(() => {});
 
 /** The toolbar's line under the search: the pills (All, Questions, Mentions me) at the left, the Table | Chat switch at the right. Built once per host; onView(view) and onPill(pill) are called on a choice. */
-export function mountTableTools(host, { view, pill = 'all', onView, onPill, pills: withPills = true }) {
+export function mountTableTools(host, { view, pill = 'all', onView, onPill, pills: withPills = true, exportBtn = false }) {
     let bar = host.querySelector(':scope > .mb-table-tools');
     if (bar) return bar;
     bar = document.createElement('div');
@@ -240,7 +247,7 @@ export function mountTableTools(host, { view, pill = 'all', onView, onPill, pill
     pills.setAttribute('aria-label', 'Show');
     for (const [key, label] of PILLS) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'goals-chip mb-pill'; b.dataset.pill = key; b.textContent = label;
+        b.type = 'button'; b.className = 'goals-chip mb-pill'; b.dataset.pill = key; b.append(label, Object.assign(document.createElement('span'), { className: 'mb-pill-n' }));
         b.setAttribute('aria-pressed', String(key === pill));
         b.addEventListener('click', () => { for (const x of pills.children) x.setAttribute('aria-pressed', String(x === b)); onPill(key); });
         pills.append(b);
@@ -256,8 +263,11 @@ export function mountTableTools(host, { view, pill = 'all', onView, onPill, pill
         b.addEventListener('click', () => { for (const x of sw.children) x.setAttribute('aria-pressed', String(x === b)); onView(key); });
         sw.append(b);
     }
-    bar.append(...(withPills ? [pills] : []), sw);
+    const out = withPills ? [pills, sw] : [sw];
+    if (exportBtn) { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-small mb-export-btn'; x.textContent = 'Export'; x.dataset.onClick = 'mb-export'; out.push(x); } // the board's own Export (mock v4)
+    bar.append(...out);
     host.append(bar);
+    picks().then(m => m.addPicks(bar, { pills: withPills && pills, sw, pillOpts: PILLS, pill, view })).catch(() => {}); // a phone's two menus (mock v4)
     return bar;
 }
 

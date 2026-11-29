@@ -1,4 +1,4 @@
-// A reply sent from an open board message shows once (walk 46, #17019): the thread said "Replies (2)" with two You rows while the board held one message. On the team's Board and on the Inbox's Teams, 1280 px:
+// A reply sent from an open board message shows once (walk 46, #17019): the thread said "Replies (2)" (mock v4 dropped that title: the items are counted) with two You rows while the board held one message. On the team's Board and on the Inbox's Teams, 1280 px:
 // open a message, press Reply, send, and when the reply has arrived the message lists one reply, there is one row for it and the rows' ids are all different. Real board over the API through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -32,7 +32,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`[...document.querySelectorAll('#mb-messages > .mb-message')].some(r => (r.textContent || '').includes(${JSON.stringify(text)}))`, `${label}: the reply is drawn`, 15000);
             await settle(1500); // a poll or a push may bring it again
             const s = await ev(`(() => { const rows = [...document.querySelectorAll('#mb-messages > .mb-message')], ids = rows.map(r => r.dataset.messageId), mine = rows.filter(r => (r.querySelector('.mb-message-body') || r).textContent.includes(${JSON.stringify(text)})); const title = document.querySelector('${rowSel} .mb-row-replies-title'); return { ids, dup: ids.filter((x, i) => ids.indexOf(x) !== i), mine: mine.length, title: title ? title.textContent : null, items: document.querySelectorAll('${rowSel} .mb-row-reply').length }; })()`);
-            if (s.dup.length || s.mine !== 1 || s.items !== replies || s.title !== `Replies (${replies})`) problems.push(`${label}: the reply shows once: ` + JSON.stringify(s));
+            if (s.dup.length || s.mine !== 1 || s.items !== replies) problems.push(`${label}: the reply shows once: ` + JSON.stringify(s));
         }
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'a reply:\n  ' + problems.join('\n  '));

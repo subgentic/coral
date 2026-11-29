@@ -1,5 +1,5 @@
 // A reply shows once even when the board changes around it (walk 56, #17644; #17019's pin covered only the plain path): the person's reply is drawn under the message it answers (a thread draws a reply away from its place
-// in time), and a plain message that arrives after it, or a slow round trip of the reply's own POST, must not draw that reply a second time at the end ("Replies (2)" with two You rows until a reload).
+// in time), and a plain message that arrives after it, or a slow round trip of the reply's own POST, must not draw that reply a second time at the end ("Replies (2)" with two You rows; the items are counted since mock v4 dropped the title until a reload).
 // Team Board and Inbox Teams, 1280 px. Real board over the API; the POST's answer is delayed 2.5 s in the page, and a poll (the 10 s timer's, here pollBoardNow) runs while it is out.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -38,7 +38,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`[...document.querySelectorAll('#mb-messages > .mb-message')].some(r => (r.textContent || '').includes('PLAIN after the reply on ${label}'))`, `${label}: the plain message is drawn`, 15000);
             await settle(3200); // the delayed POST answers now and polls again
             const s = await ev(`(() => { const rows = [...document.querySelectorAll('#mb-messages > .mb-message')], ids = rows.map(r => r.dataset.messageId), mine = rows.filter(r => (r.querySelector('.mb-message-body') || r).textContent.includes(${JSON.stringify(text)})); const title = document.querySelector('${rowSel} .mb-row-replies-title'); return { ids, dup: ids.filter((x, i) => ids.indexOf(x) !== i), mine: mine.length, title: title ? title.textContent : null, items: document.querySelectorAll('${rowSel} .mb-row-reply').length }; })()`);
-            if (s.dup.length || s.mine !== 1 || s.items !== shownReplies || s.title !== `Replies (${shownReplies})`) problems.push(`${label}: the reply shows once: ` + JSON.stringify(s));
+            if (s.dup.length || s.mine !== 1 || s.items !== shownReplies) problems.push(`${label}: the reply shows once: ` + JSON.stringify(s));
         }
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'a reply:\n  ' + problems.join('\n  '));

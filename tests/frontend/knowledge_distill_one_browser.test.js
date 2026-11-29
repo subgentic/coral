@@ -1,6 +1,6 @@
-// Distill knowledge for ONE agent, not only the whole team (#19560, the Operator). The team's Knowledge tab has "Distill for": All agents (the default: the POST has no body, as it always did) or one member
-// (the POST names it: {"session_id": ...}); the choice changes what the hint says; an agent on a team has "Distill knowledge" in its own menu, an agent on no team has none. At 1280 and 390 px the choice is
-// inside the page and 44 px tall. The distill route and the team's knowledge are scripted in the page.
+// Distill knowledge for ONE agent, not only the whole team (#19560, the Operator). The team's Knowledge tab's source filter (mock v4's All sources, task #22445) picks one member, and Distill
+// takes it (the POST names it: {"session_id": ...}); All sources posts no body, as it always did. Distill asks first, saying what it does and costs; an agent on a team has "Distill knowledge" in its own
+// menu, an agent on no team has none. At 390 px the bar is Add note and Distill. The distill route and the team's knowledge are scripted in the page.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
@@ -34,28 +34,30 @@ const TEAM = `qa-distill-one-${Date.now() % 100000}`;
             await ev(`(async () => { const kd = await import((window.__coralStatic || '/static/') + 'knowledge_distill.js'); kd.distillHooks.pollMs = 150; return true; })()`);
             await openTeam(ev, waitFor, TEAM).catch(() => {}); await settle(800);
             await ev(`window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'knowledge' }); true`);
-            await waitFor(`!!${P} && !!${P}.querySelector('#team-distill-who-select') && !/Loading knowledge/.test(${P}.textContent)`, 'the Distill-for choice', 8000);
-            const opts = await ev(`[...${P}.querySelectorAll('#team-distill-who-select option')].map(o => o.textContent + '=' + o.value)`);
-            assert.deepEqual(opts, ['All agents=', 'Backend Dev=sid-2', 'Orchestrator=sid-1'], w + ': All agents first, then each member of the team (not the agent on no team)');
-            assert.equal(await ev(`document.querySelector('label[for=team-distill-who-select]')?.textContent`), 'Distill for');
-            const fit = await ev(`(() => { const s = ${P}.querySelector('#team-distill-who-select').getBoundingClientRect(), p = ${P}.getBoundingClientRect(); return { h: s.height, inside: s.right <= p.right + 1 && s.left >= p.left - 1, side: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
-            assert.ok(fit.h >= 44 && fit.inside && fit.side, w + ': the choice is 44 px tall and inside the page, nothing runs sideways: ' + JSON.stringify(fit));
-            assert.match(await ev(`${P}.querySelector('.team-distill-hint').textContent`), /reads every agent/, 'all agents: the hint is the team one');
-
+            const yes = async re => { await waitFor(`document.getElementById('confirm-modal')?.getClientRects().length > 0 && ${re}.test(document.getElementById('confirm-modal-message').textContent)`, 'the Distill question ' + re, 5000);
+                assert.equal(await ev(`document.getElementById('confirm-modal-yes').textContent`), 'Distill'); await ev(`document.getElementById('confirm-modal-yes').click(); true`); };
+            await waitFor(`!!${P} && !!${P}.querySelector('.team-distill') && !/Loading knowledge/.test(${P}.textContent)`, 'the Distill button', 8000);
+            // what Distill does and costs is asked before it runs (#17485, now a question: mock v4 has no line under the bar); the team run posts no body
             await ev(`${P}.querySelector('.team-distill').click(); true`);
+            await yes('/reads every agent.*two model calls per agent and one for the team.*Notes you add are kept/');
             await waitFor(`window.__posts === 1`, 'the team run', 5000);
-            assert.deepEqual(await ev('window.__bodies'), [null], 'All agents posts no body');
+            assert.deepEqual(await ev('window.__bodies'), [null], 'All sources posts no body');
             await ev(`window.__distill = { status: 'none' }; true`);
-            await waitFor(`!${P}.querySelector('.team-distill').disabled && !!${P}.querySelector('#team-distill-who-select')`, 'the run over', 5000);
-
-            await ev(`(() => { const s = ${P}.querySelector('#team-distill-who-select'); s.value = 'sid-2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await waitFor(`/reads this agent/.test(${P}.querySelector('.team-distill-hint').textContent)`, 'the one-agent hint', 5000);
-            assert.match(await ev(`${P}.querySelector('.team-distill-hint').textContent`), /other agents’ notes and the team’s index stay/);
-            await ev(`${P}.querySelector('.team-distill').click(); true`);
-            await waitFor(`window.__posts === 2`, 'the one-agent run', 5000);
-            assert.equal(await ev('window.__bodies[1]'), JSON.stringify({ session_id: 'sid-2' }), 'one member posts its session');
-            await ev(`window.__distill = { status: 'none' }; true`);
-            await waitFor(`!${P}.querySelector('.team-distill').disabled`, 'the run over again', 5000);
+            await waitFor(`!${P}.querySelector('.team-distill').disabled`, 'the run over', 5000);
+            if (!mobile) { // one agent (#19560): the source filter (mock v4's All sources) picks it, and Distill takes it; a phone's bar is Add note and Distill (mock v4), its agent menu has the one-agent run
+                await ev(`(async () => { const t0 = Date.now(); while (!document.querySelector('#team-knowledge-source-menu:not([hidden])')) { document.getElementById('team-knowledge-source').click(); if (Date.now() - t0 > 5000) throw new Error('the source menu did not open'); await new Promise(r => setTimeout(r, 50)); } return true; })()`);
+                const opts = await ev(`[...document.querySelectorAll('#team-knowledge-source-menu [role^=menuitem]')].map(o => o.textContent.trim())`);
+                assert.deepEqual(opts, ['All sources', 'The whole team', 'Added by hand', 'Backend Dev', 'Orchestrator'], w + ': All sources first, then the team, by hand and each member of the team (not the agent on no team): ' + JSON.stringify(opts));
+                await ev(`[...document.querySelectorAll('#team-knowledge-source-menu [role^=menuitem]')].find(o => o.textContent.trim() === 'Backend Dev').click(); true`);
+                await waitFor(`/Backend Dev/.test(document.getElementById('team-knowledge-source')?.textContent || '')`, 'the filter on Backend Dev', 5000);
+                await ev(`${P}.querySelector('.team-distill').click(); true`);
+                await yes('/reads Backend Dev.s conversations.*other agents’ notes and the team’s index stay/');
+                await waitFor(`window.__posts === 2`, 'the one-agent run', 5000);
+                assert.equal(await ev('window.__bodies[1]'), JSON.stringify({ session_id: 'sid-2' }), 'one member posts its session');
+                await ev(`window.__distill = { status: 'none' }; true`);
+                await waitFor(`!${P}.querySelector('.team-distill').disabled`, 'the run over again', 5000);
+            }
+            assert.ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), w + ': nothing runs sideways');
 
             // an agent's own menu is on the agents' list: leave the team page first
             await ev(`window.exitTeamPage({ force: true }); true`);

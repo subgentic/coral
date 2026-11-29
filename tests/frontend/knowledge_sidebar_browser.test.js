@@ -38,7 +38,7 @@ const BUNDLE = { exists: true, team_name: TEAM, created_at: '2026-10-25T05:00:00
         await seed(ev, TEAM); await stub();
         if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
         await openTeam(ev, waitFor, TEAM).catch(() => {});
-        await goTab(ev, settle, 'Knowledge'); await waitFor(`!!window.__tp.rows() && window.__tp.rows().length >= 4`, 'the knowledge table', 10000);
+        await goTab(ev, settle, 'Knowledge'); await waitFor(`document.querySelectorAll('#team-panel-knowledge .knowledge-rows .ir-row').length >= 4`, 'the knowledge rows (a table at 1280, a list on a phone)', 10000);
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });

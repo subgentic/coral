@@ -173,7 +173,7 @@ export function rowOf(m, x = {}) {
     if (m.star) star = phone ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, name);
     if (star && phone) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
-    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
+    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName) : table ? make('span', 'ir-agent') : null;
     const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? parts.timeNode(m.time.at, m.time.style) : null;
     const actions = (m.actions?.length || m.more?.length || (phone && (m.open || m.star))) ? parts.hoverBar(m.actions || [], m.more || [], name, { zone: table ? 185 : 186, phone }) : null;
     let fold = null;
