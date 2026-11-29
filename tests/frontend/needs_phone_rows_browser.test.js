@@ -1,4 +1,5 @@
-// #11671 (the operator, Gmail-style rows on a phone), on the Needs you list (article.nl-row, #22094, the approved ledger): a phone's row carries only its own controls (a file's name button, a question's answers, More), every one a 44 px
+// #11671 (the operator, Gmail-style rows on a phone), on the Needs you list (article.nl-row, #22094; the row library since task #22474): a phone's row carries only navigation (its name, the agent's avatar) and its own controls
+// (a question's answers, the ⋯, whose menu the library builds on its first open), every one a 44 px
 // target; a tap opens it; Select in the phone title bar (#top-phone-bar .nl-phone-select) shows each row's check, a check adds the row, and the selection bar (.nl-summary: "N selected", Dismiss, Mark as read, Clear) acts on it,
 // one request per item through the same routes as a row's own buttons, one toast with Undo; a selection that does not fit an action turns it off. Review and question rows at 390 and 360 px and a phone-sized window whose
 // pointer is not coarse, real touch through CDP. Retired with the old table (#22094, by design): the long press and the swipe (selection is Select and the check; a file's Dismiss is the bar's; welcome_swipe_browser keeps
@@ -60,15 +61,19 @@ const { coralReady } = require('./helpers/wait');
             const selected = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-is-selected')].map(r => r.textContent.slice(0, 60))`);
             const startSelect = async () => { await tapAt(`document.querySelector('#top-phone-bar .nl-phone-select')`); assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row .nl-check')].every(c => c.getClientRects().length > 0)`), at + 'Select shows every row\'s check'); };
 
-            // a phone row carries only its own controls, each a 44 px target (the file's name opens it, the question's answers, More)
-            const visible = await ev(`[...document.querySelectorAll('${T} .nl-row button, ${T} .nl-row summary')].filter(b => { const c = b.getBoundingClientRect(); return b.getClientRects().length > 0 && c.width > 2 && c.height > 2 && getComputedStyle(b).visibility !== 'hidden' && !b.closest('details.nl-more:not([open]) .nl-menu'); }).map(b => ({ label: b.getAttribute('aria-label') || b.textContent, own: b.matches('.nl-file-open, .nl-actions button, .nl-more-toggle'), small: b.getBoundingClientRect().height < 43.5 }))`);
-            assert.deepEqual(visible.filter(b => !b.own || b.small), [], at + 'a phone row carries navigation and its own buttons only, each 44 px tall: ' + JSON.stringify(visible));
+            // a phone row carries only navigation and its own controls, each a 44 px target (the name opens it, the avatar opens its agent, the question's answers, the ⋯)
+            const visible = await ev(`[...document.querySelectorAll('${T} .nl-row button, ${T} .nl-row summary')].filter(b => { const c = b.getBoundingClientRect(); return b.getClientRects().length > 0 && c.width > 2 && c.height > 2 && getComputedStyle(b).visibility !== 'hidden'; }).map(b => ({ label: b.getAttribute('aria-label') || b.textContent, own: b.matches('.ir-name, .ir-agent, .ir-choices button, .ir-more'), small: b.getBoundingClientRect().height < 43.5 }))`);
+            assert.deepEqual(visible.filter(b => !b.own), [], at + 'a phone row carries navigation and its own buttons only: ' + JSON.stringify(visible));
+            if (visible.some(b => b.small)) late.push(at + 'every control of a phone row is 44 px tall (library bug L3 while a row\'s name, .ir-name, is not): ' + JSON.stringify(visible.filter(b => b.small))); // said at the end, so the rest of the pass still runs
             assert.equal(await ev(`document.querySelectorAll('${T} .nl-row [data-goal-pill], ${T} .nl-row [data-task-pill]').length`), 0, at + 'no Goal or Task chip in a row: the goal is its group heading');
             // the question's More opens on the first tap, at once, even with menu_button.js 1.5 s late (v2.0.24: the press reached nothing on a cold runner)
             await tapAt(`${rowOf('Which port should the test server use?')}.querySelector('.nl-more-toggle')`);
-            await waitFor(`!!${rowOf('Which port should the test server use?')}.querySelector('details.nl-more[open] .nl-menu .menu-item')`, at + 'the first tap on More opens its menu at once', 600);
-            assert.deepEqual(await ev(`[...${rowOf('Which port should the test server use?')}.querySelectorAll('.nl-menu .menu-item')].map(b => [b.textContent, b.getBoundingClientRect().height >= 43.5])`), [['Open question', true], ['Dismiss', true]], at + 'the question\'s More holds Open question and Dismiss, 44 px each');
-            await ev(`${rowOf('Which port should the test server use?')}.querySelector('details.nl-more').open = false; true`);
+            await waitFor(`[...${rowOf('Which port should the test server use?')}.querySelectorAll('.ir-actions [role=menu] .menu-item')].some(b => b.getClientRects().length)`, at + 'the first tap on More opens its menu at once', 600);
+            const menu = await ev(`[...${rowOf('Which port should the test server use?')}.querySelectorAll('.ir-actions [role=menu] .menu-item')].map(b => [b.textContent, b.getBoundingClientRect().height >= 43.5])`), words = menu.map(m => m[0]);
+            assert.ok(words.some(t => /^Open( question)?$/.test(t)) && words.includes('Dismiss') && menu.every(m => m[1]), at + 'the question\'s More holds Open question and Dismiss, 44 px each: ' + JSON.stringify(menu)); // the library's phone menu starts with the row's Open, then its folded hover actions (Answer, Dismiss)
+            if (new Set(words).size !== words.length) late.push(at + 'the question\'s More says each action once: ' + JSON.stringify(words)); // said at the end, so the rest of the pass still runs
+            await ev(`${rowOf('Which port should the test server use?')}.querySelector('.ir-more').click(); true`);
+            await waitFor(`${rowOf('Which port should the test server use?')}.querySelector('.ir-more').getAttribute('aria-expanded') === 'false'`, at + 'the ⋯ menu closes', 4000);
             // a tap opens the question
             await tapAt(`${rowOf('Which port should the test server use?')}.querySelector('.nl-title')`, true); // the row's left padding beside its title's first line, clear of the meta line's links that a finger's touch adjustment reaches (#20308)
             await waitFor(`!!document.querySelector('dialog[open]')`, at + 'a tap opens the question', 6000);

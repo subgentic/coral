@@ -1,21 +1,24 @@
-// Needs you row icons say what is asked (#13819, the Operator: an arrow into a box on a question reads as "input", not "someone is asking you"; the approved list of #22094 draws them): a question put to the Operator (a plain one and a
-// yes/no one) is a waving hand, a file for review is its type's mark (code for an HTML file), a proposal is a checklist. Real rows (article.nl-row) at 390 and 1280, light and dark; every icon is a glyph of the icon font (the list's own
-// span.material-icons.nl-icon, whose only text is its glyph's name, or the kind icon .inbox-kind-icon drawn by CSS with no text), keeps its screen-reader name, and a question is not called "Needs input". The artifacts, the question and the
-// proposal are stubbed. Isolated dev server. (The shared SVG file-type artwork the old table used for a file is gone by design: the approved list draws a file's type as a glyph, needs_ledger_browser.)
+// Needs you row icons say what is asked (#13819, the Operator: an arrow into a box on a question reads as "input", not "someone is asking you"; the approved list of #22094 draws them, on the row library since task #22474):
+// a question put to the Operator (a plain one and a yes/no one) is the library's raised hand, a file for review is its type's mark (the web-page mark for an HTML file, named "Web page"), a proposal is a checklist named
+// "To approve". Real rows (article.nl-row) at 390 and 1280, light and dark; every icon is the row's kind slot (.ir-kind, role img, its screen-reader name the kind), drawn as the library's SVG mark, or for a kind the library
+// has no mark for (a proposal) as a glyph of the icon font, 18 px, with no text but its glyph's name; a question is not called "Needs input". The artifacts, the question and the proposal are stubbed. Isolated dev server.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
-const WANT = { 'Which hub': ['waving_hand', 'Question'], 'Ship batch': ['waving_hand', 'Question'], 'Plan 1': ['code', 'File for review'], 'Fix the login': ['checklist', 'To approve'] };
+// the mark: an SVG of the library (its path, inbox_row.js ICON) or an icon-font glyph's name
+const WANT = { 'Which hub': [{ svg: 'M7 11V6.5' }, 'Question'], 'Ship batch': [{ svg: 'M7 11V6.5' }, 'Question'], 'Plan 1': [{ svg: 'M3 9h18' }, 'Web page'], 'Fix the login': [{ glyph: 'checklist' }, 'To approve'] };
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], T = '#group-table-view', team = 'nki-' + Date.now().toString(36);
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const icon = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); const i = tr && tr.querySelector(':scope > .nl-icon, :scope > .inbox-kind-icon'); if (!i) return null; const cs = getComputedStyle(i), b = i.getBoundingClientRect(), before = getComputedStyle(i, '::before').content.replace(/"/g, '');
-        return { own: i.matches('.nl-icon'), glyph: i.matches('.nl-icon') ? i.textContent : before, before, label: i.getAttribute('aria-label'), role: i.getAttribute('role'), text: i.textContent, font: cs.fontFamily, w: Math.round(b.width), h: Math.round(b.height), shown: !!i.getClientRects().length, color: cs.color, bg: cs.backgroundColor }; })()`);
+    const icon = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); const i = tr && tr.querySelector(':scope > .ir-kind'); if (!i) return null;
+        const g = i.querySelector('.material-icons, .inbox-kind-icon'), svg = i.querySelector('svg'), mark = g || svg || i, b = mark.getBoundingClientRect(), gcs = g && getComputedStyle(g);
+        return { cls: i.className, glyph: g ? (g.textContent || getComputedStyle(g, '::before').content.replace(/"/g, '').replace(/^none$/, '')) : null, /* its own text, or the glyph its CSS draws from data-kind (needs_filters.js kindIcon) */ paths: svg ? [...svg.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ') : '', label: i.getAttribute('aria-label'), role: i.getAttribute('role'), innerName: g ? g.getAttribute('aria-label') : null,
+            text: i.textContent, font: gcs ? gcs.fontFamily : '', w: Math.round(b.width), h: Math.round(b.height), shown: !!i.getClientRects().length && getComputedStyle(i).visibility !== 'hidden' }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[390, 844, true], [1280, 820, false]]) {
@@ -40,14 +43,14 @@ const WANT = { 'Which hub': ['waving_hand', 'Question'], 'Ship batch': ['waving_
             try { await waitFor(`Object.keys(${JSON.stringify(WANT)}).every(n => [...document.querySelectorAll('${T} .nl-row')].some(r => r.getClientRects().length && r.textContent.includes(n)))`, at + 'the four rows', 15000); } catch (e) { throw new Error(e.message + ' ' + await ev(`JSON.stringify([...document.querySelectorAll('${T} .nl-row, ${T} .nl-group-toggle')].map(r => [r.className, r.getClientRects().length, r.textContent.slice(0, 60)]))`)); }
             for (const theme of ['light', 'dark']) {
                 await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`); await ev(framesJs(2));
-                for (const [needle, [glyph, label]] of Object.entries(WANT)) {
+                for (const [needle, [mark, label]] of Object.entries(WANT)) {
                     const i = await icon(needle), what = `${at}${theme} ${needle}`;
                     check(!!i, what + ': the row has its icon');
                     if (!i) continue;
-                    check(i.glyph === glyph, `${what}: the glyph is ${glyph}: ${JSON.stringify(i)}`);
-                    check(i.label === label && i.role === 'img' && (i.own ? i.text === glyph && i.before === 'none' : i.text === ''), `${what}: named "${label}" for a screen reader, no text of its own but its glyph's name: ${JSON.stringify(i)}`);
+                    check(mark.svg ? i.glyph === null && i.paths.includes(mark.svg) : i.glyph === mark.glyph, `${what}: the mark is ${JSON.stringify(mark)}: ${JSON.stringify(i)}`);
+                    check(i.label === label && i.role === 'img' && i.innerName === null && (i.text === '' || i.text === mark.glyph), `${what}: named "${label}" for a screen reader once, no text of its own but its glyph's name: ${JSON.stringify(i)}`);
                     check(i.label !== 'Needs input', `${what}: not called "Needs input"`);
-                    check(/Material Icons/.test(i.font) && i.shown && i.w >= 18 && i.h >= 18, `${what}: drawn by the icon font in its 18 px column: ${JSON.stringify(i)}`);
+                    check(i.shown && (mark.svg ? i.w >= 16 && i.h >= 16 : /Material Icons/.test(i.font) && i.w >= 18 && i.h >= 18), `${what}: drawn in the kind slot (the library's 16 px mark, or the icon font's 18 px glyph): ${JSON.stringify(i)}`);
                 }
                 await shot(`needs-icons-${w}-${theme}`);
             }
@@ -55,5 +58,5 @@ const WANT = { 'Which hub': ['waving_hand', 'Question'], 'Ship batch': ['waving_
         }
     } finally { await ev(`fetch('/api/board/${team}', { method: 'DELETE' }).then(r => r.status)`).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
-    console.log('PASS Needs you icons: a question is a question mark, a file a document, a proposal a checklist, at 390 and 1280, light and dark');
+    console.log('PASS Needs you icons: a question is a raised hand, a web page its mark, a proposal a checklist, at 390 and 1280, light and dark');
 })().catch(e => { console.error(e); process.exit(1); });
