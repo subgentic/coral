@@ -131,7 +131,7 @@ async function drawTeamRepos(host, team, repos, mine) {
     if (!teamViews.has(team)) { if (teamViews.size >= 100) teamViews.delete(teamViews.keys().next().value); teamViews.set(team, { query: '', filter: 'all' }); }
     const view = teamViews.get(team), all = repos.flatMap(r => r.worktrees || []), toolbar = text('div', 'toolbar branches-tools', ''), content = text('div', 'branches-repositories', '');
     const search = document.createElement('input'); search.type = 'search'; search.className = 'field branches-search'; search.placeholder = 'Search branches'; search.setAttribute('aria-label', 'Search branches'); search.value = view.query;
-    const filters = text('div', 'branches-filters', ''); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter branches');
+    const filters = text('div', 'goals-chips branches-filters', ''); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter branches');
     const matches = w => (view.filter === 'all' || view.filter === 'pr' && w.pr?.state === 'open' || view.filter === 'dirty' && (w.changed > 0 || w.untracked > 0)) && (w.name_hidden ? '' : w.branch || w.head || '').toLowerCase().includes(view.query.toLowerCase());
     let pass = 0;
     const draw = async () => { const current = ++pass; const sections = await Promise.all(repos.map(r => drawRepo(r, '', r.ask, splitKey(team).name, splitKey(team).server, matches))); if (current !== pass || mine !== teamSeq) return; content.replaceChildren(...sections); if (!all.some(matches)) content.append(text('p', 'branches-note', 'No branches match these filters.')); };
@@ -140,7 +140,7 @@ async function drawTeamRepos(host, team, repos, mine) {
         b.addEventListener('click', () => { view.filter = key; for (const n of filters.children) n.setAttribute('aria-pressed', String(n === b)); draw(); }); filters.append(b);
     }
     search.addEventListener('input', () => { view.query = search.value; draw(); });
-    const refresh = text('button', 'btn btn-small btn-quiet branches-refresh', 'Refresh'); refresh.type = 'button'; refresh.addEventListener('click', () => showTeamBranches(host, team));
+    const refresh = text('button', 'btn btn-small branches-refresh', 'Refresh'); refresh.type = 'button'; refresh.addEventListener('click', () => showTeamBranches(host, team));
     toolbar.append(search, filters, refresh); await draw(); if (mine === teamSeq) host.replaceChildren(toolbar, content);
 }
 
