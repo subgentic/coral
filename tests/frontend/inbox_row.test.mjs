@@ -80,7 +80,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.equal(unknown.side.querySelector('.ir-status').childElementCount, 0);
     const item = rowOf({ kind: 'item', file: 'html', key: 'a:1', title: 'Checkout mock', version: 'version 3', context: [{ quote: 'Is the address step right?' }, '', { goal: { id: 104, title: 'Checkout', href: '/goals/104' } }, { task: { id: 7, title: 'Address form', run() {} } }], status: { text: 'To review', tone: 'blue' } }, { phone: false });
     assert.equal(item.row.querySelector('.ir-kind').getAttribute('aria-label'), 'Web page'); assert.equal(item.main.querySelector('.ir-ver').textContent, 'version 3');
-    assert.equal(item.main.querySelector('.ir-context').textContent, '“Is the address step right?” · ⚑ #104 Checkout · #7 Address form', 'segments joined with " · "; an empty one leaves no dangling dot');
+    assert.equal(item.main.querySelector('.ir-context').textContent, '“Is the address step right?” · #104 Checkout · task #7 Address form', 'segments joined with " · "; an empty one leaves no dangling dot');
+    { const f = item.main.querySelector('a.ir-link > svg.ir-flag:first-child'); assert.ok(f && f.getAttribute('aria-hidden') === 'true' && f.getAttribute('width') === '12', 'a goal link starts with the flag svg (mock v4), not a ⚑ character'); assert.ok(!item.main.textContent.includes('⚑')); }
     assert.equal(item.main.querySelector('a.ir-link').getAttribute('href'), '/goals/104'); assert.ok(item.main.querySelector('a.ir-link').hasAttribute('data-route'));
     const q = rowOf({ kind: 'question', key: 'q:2', title: 'Keep it?', body: { text: ['Analytics show 40% leave.', 'Keep guest checkout?'] }, choices: { show: 'hover', actions: [{ label: 'Yes', primary: true, run() {} }, { label: 'No', run() {} }] } }, { phone: false });
     assert.deepEqual([...q.main.querySelectorAll('.ir-body p')].map(p => p.textContent), ['Analytics show 40% leave.', 'Keep guest checkout?']);
@@ -157,6 +158,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     list.append(head, row); document.body.append(list);
     assert.equal(row.getAttribute('role'), 'row'); assert.equal(row.querySelector('.ir-main').getAttribute('role'), 'none'); assert.equal(row.querySelector('.ir-side').getAttribute('role'), 'none');
     assert.deepEqual([...row.querySelectorAll('[data-col]')].map(c => [c.dataset.col, c.getAttribute('role')]), [['sel', 'cell'], ['name', 'rowheader'], ['goal', 'cell'], ['size', 'cell'], ['star', 'cell'], ['team', 'cell'], ['agent', 'cell'], ['status', 'cell'], ['time', 'cell'], ['fold', 'cell']], 'the cells in the header\'s order (an empty R5 too: a list without fold hides it, out of the tree)');
+    const star = row.querySelector('.ir-star'); assert.equal(star.tagName, 'BUTTON'); assert.equal(star.getAttribute('role'), null, 'the star keeps its native button role (task #22460)'); assert.ok(star.parentElement.matches('span.ir-cell[role=cell][data-col=star]'), 'a wrapper is the star\'s cell');
+    for (const c of row.querySelectorAll('[role=cell]')) assert.ok(!c.matches('button, a, input, select'), `no control is itself a cell: ${c.dataset.col}`);
     assert.ok(row.querySelector('[data-col=name] > .ir-kind + .ir-title'), 'the name cell: L1 icon, then the name'); assert.equal(row.querySelector('.ir-context'), null, 'one line: no L3');
     assert.equal(row.querySelector('.ir-actions').getAttribute('aria-label'), 'Actions'); assert.equal(row.querySelector('.ir-agent-name').textContent, 'Designer', 'the uploader with its name');
     click(head.querySelector('[data-ir-ctl="sort:time"]')); click(head.querySelector('[data-ir-ctl="sort:size"]')); click(head.querySelector('[data-ir-ctl="sort:name"]'));
@@ -215,4 +218,15 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.deepEqual(taskState('completed'), { text: 'Done', tone: 'green', ring: 'done' }); assert.deepEqual(taskState('pending'), { text: 'Queued', tone: 'neutral', ring: 'waiting' }); assert.equal(taskState('nonsense'), null);
     for (const s of ['in_progress', 'review_pending', 'blocked', 'parked', 'completed', 'pending', 'skipped', 'draft']) { const r = parts.taskRing(s); assert.equal(r.querySelector('svg').namespaceURI, 'http://www.w3.org/2000/svg', s); assert.equal(r.getAttribute('role'), 'img'); }
 }
-console.log('PASS inbox_row: slots in order for 5 kinds, row names, delegated listeners and keys, the hover budget, phone menu, swapRows focus, table roles and sort, any other kind with cols, versioned names, a table goal head, an inline body label, rowTime, taskState');
+{ // linkOr: an href only for an in-app route or https (Security's MUST, task #22459); every other scheme draws plain text, no link, no button
+    const { safeHref } = R;
+    for (const ok of ['/goals/104', '#team/a', 'https://example.com/x', 'HTTPS://example.com']) assert.ok(safeHref(ok), ok);
+    for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'data:text/html,<b>x</b>', 'http://example.com', '//evil.example/x', '/\\evil.example/x', 'vbscript:x', 'file:///etc/passwd', 'mailto:a@b.c', '', undefined, null, 7]) assert.ok(!safeHref(bad), String(bad));
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://example.com', '//evil.example/x', '/\\evil.example/x']) {
+        const run = () => { throw new Error('ran'); }, r = rowOf({ kind: 'item', key: `bad:${bad}`, title: 'A file', open: { href: bad, run }, context: [{ goal: { id: 1, title: 'G', href: bad } }, { task: { id: 2, title: 'T', href: bad, run } }], team: { text: 'team', href: bad } });
+        assert.equal(r.row.querySelectorAll('a[href]').length, 0, `${bad}: no link`); assert.equal(r.row.querySelector('.ir-name').tagName, 'SPAN', `${bad}: the name is plain text`);
+        assert.equal(r.main.querySelector('.ir-link')?.tagName, 'SPAN', `${bad}: a context link is plain text`); assert.ok(!r.row.querySelector('.ir-name[data-ir-ctl], .ir-link[data-ir-ctl]'), `${bad}: nothing to press`);
+    }
+    const good = rowOf({ kind: 'item', key: 'good', title: 'A file', open: { href: '/files/1' } }); assert.equal(good.row.querySelector('a.ir-name').getAttribute('href'), '/files/1');
+}
+console.log('PASS inbox_row: slots in order for 5 kinds, row names, delegated listeners and keys, the hover budget, phone menu, swapRows focus, table roles and sort, any other kind with cols, versioned names, a table goal head, an inline body label, rowTime, taskState, safe hrefs in linkOr, a cell wraps its control');

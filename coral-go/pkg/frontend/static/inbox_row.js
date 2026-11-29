@@ -52,7 +52,9 @@ const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Numb
 
 // ── parts: the builders rowOf uses, for cells outside a row grid too ──
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
-const linkOr = (o, cls, text, ctl) => { const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
+/** A link goes only to an in-app route ('/' or '#', never '//' or '/\\', which a browser reads as another host) or an https: address (Security's MUST on task #22459). */
+export const safeHref = h => typeof h === 'string' && (/^#/.test(h) || /^\/(?![/\\])/.test(h) || /^https:\/\//i.test(h));
+const linkOr = (o, cls, text, ctl) => { if (o.href && !safeHref(o.href)) return make('span', cls, text); /* javascript:, data:, http: or protocol-relative: plain text, no link and no button */ const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
 const own = (node, cls) => { const w = make('div', cls); w.dataset.irOwn = ''; w.append(node); return w; };
 export const parts = {
     taskRing(state) { const s = taskState(state), i = make('span', `ir-ring ir-ring-${s ? `${s.ring} ir-tone-${s.tone}` : 'none'}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? `Task ${s.text.toLowerCase()}` : 'Task'); if (s) i.append(svg(s.ring)); return i; },
@@ -102,8 +104,8 @@ function segNode(s, i) {
     if (s.quote != null) return make('span', 'ir-quote', `“${txt(s.quote)}”`);
     if (s.strong != null) return make('strong', '', txt(s.strong));
     if (s.agent) { const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
-    if (s.goal) return linkOr(s.goal, 'ir-link', `⚑ #${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`);
-    if (s.task) return linkOr(s.task, 'ir-link', `#${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`);
+    if (s.goal) { const n = linkOr(s.goal, 'ir-link', `#${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`), f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); n.prepend(f); return n; } // mock v4: the goal's flag, in its colour, before #ID
+    if (s.task) return linkOr(s.task, 'ir-link', `task #${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`); // mock v4: 'task #ID Title'
     if (s.reply) { const w = make('span', 'ir-reply'); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); return w; }
     if (s.node) { const w = make('span'); w.dataset.irOwn = ''; w.append(s.node); return w; } // inline in the line; the view's own node
     return null;
@@ -152,7 +154,7 @@ const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitl
 function rowLabel(m, team = '') {
     return [rowName(m), m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? timeSaid(m.time.at) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
 }
-const cellOf = (n, col, role = 'cell') => { n.dataset.col = col; n.setAttribute('role', role); return n; };
+const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('button, a, input, select')) { const w = make('span', 'ir-cell'); n.before(w); w.append(n); n = w; } n.dataset.col = col; n.setAttribute('role', role); return n; }; // a control keeps its own role inside a cell: a wrapper is the cell (task #22460)
 
 /** The normal way in: a row from its model (spec section 3). x: { phone, table, span, moreMenu }; span: in a table, the data columns a goal head's title cell spans. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
 export function rowOf(m, x = {}) {
@@ -175,7 +177,7 @@ export function rowOf(m, x = {}) {
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
     const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? parts.timeNode(m.time.at, m.time.style) : null;
-    const actions = (m.actions?.length || m.more?.length || (phone && (m.open || m.star))) ? parts.hoverBar(m.actions || [], m.more || [], name, { zone: table ? 185 : 186, phone }) : null;
+    const actions = (m.actions?.length || m.more?.length || (phone && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], name, { zone: table ? 185 : 186, phone }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
     const r = inboxRow({ kind: m.kind, cls: m.cls, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
@@ -208,7 +210,7 @@ export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief', `
 export function groupBody(id, open, label = '', o = {}) { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', o.table ? 'rowgroup' : 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
 export function setFold(head, open) {
-    const m = modelOf(head), b = head.querySelector(':scope > .ir-side > .ir-fold');
+    const m = modelOf(head), b = head.querySelector(':scope > .ir-side .ir-fold');
     if (m?.fold) m.fold.open = open;
     if (b) { b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^(Collapse|Expand)/, open ? 'Collapse' : 'Expand')); }
     if (m) head.setAttribute('aria-label', rowLabel(m, head.dataset.irTeam));
@@ -289,7 +291,7 @@ export function swapRows(listEl, nodes) {
     listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes);
     const byKey = k => k == null ? null : [...listEl.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === k);
     if (place) { const r = byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
-    if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); (c || r || (focus.at >= 0 ? visibleRows(listEl)[focus.at] : null) || listEl).focus({ preventScroll: true }); }
+    if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); r?.classList.add('ir-refocus'); (c || r || (focus.at >= 0 ? visibleRows(listEl)[focus.at] : null) || listEl).focus({ preventScroll: true }); r?.classList.remove('ir-refocus'); } // a control hidden at rest (an off star) is shown while it takes the focus back: a hidden element takes no focus (task #22460)
     if (menu) { const c = byKey(menu.key)?.querySelector(`[data-ir-ctl="${menu.ctl}"]`); if (c) c.click(); }
 }
 
