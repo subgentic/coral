@@ -2,14 +2,14 @@
 // Real Inbox rows at 390/1280 in light/dark; retain existing glyphs and accessible labels.
 // On the ledger (#22094): a question's icon is waving_hand named "Question", a file's is an icon-font glyph by type (code for HTML, description for Markdown and video) named "File for review", drawn from the font's ligature (role img, so a screen reader hears only the name); a proposal keeps the shared kind icon (checklist, "To approve"). HTML, video and Markdown file icons still share one computed palette, with 4.5:1 against the row in light and dark.
 // On the row library (task #22474, mock v4's slot L1): each row's kind is the library's .ir-kind, role img, named by its kind word, drawing the library's SVG: a hand for a Question, a framed page for a Web page (HTML),
-// a page for any other file ("File": Markdown and video); a proposal keeps its icon-font checklist named "To approve". The three file icons still share one computed palette with 4.5:1 against the row in light and dark.
+// a page for any other file ("Document", mock v4's fallback kind: Markdown and video; the Orchestrator's ruling on task #22535); a proposal keeps its icon-font checklist named "To approve". The three file icons still share one computed palette with 4.5:1 against the row in light and dark.
 // Retired on the ledger (#22094): the decorative SVG file-type picture (#20714) and the blue file tile (#21161): the approved mock draws a file's type as a plain glyph in the icon column (covered by needs_ledger and needs_kind_icons), so there is no tile background or SVG stroke to compare.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
-const WANT = { 'Which hub': ['question', 'Question'], 'Ship batch': ['question', 'Question'], 'Plan 1': ['html', 'Web page'], 'Video review': ['doc', 'File'], 'Markdown review': ['doc', 'File'], 'Fix the login': ['checklist', 'To approve'] };
+const WANT = { 'Which hub': ['question', 'Question'], 'Ship batch': ['question', 'Question'], 'Plan 1': ['html', 'Web page'], 'Video review': ['doc', 'Document'], 'Markdown review': ['doc', 'Document'], 'Fix the login': ['checklist', 'To approve'] };
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
