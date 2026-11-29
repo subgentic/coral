@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"os"
 	"sort"
 	"time"
 )
@@ -194,4 +195,19 @@ func (d *DB) truncateWAL(ctx context.Context) {
 	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA busy_timeout = 30000`)
 	var busy, logFrames, done int
 	_ = conn.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done)
+}
+
+// WALBytes is the size of the database's write-ahead log file now: 0 for an in-memory database or when it cannot be read (#22490). A prune checkpoints only once the log is past a threshold, so most batches
+// pay for no checkpoint and no truncate: on a Windows runner starved of disk those fsyncs held the writer over a second.
+func (d *DB) WALBytes() int64 {
+	var seq int
+	var name, file string
+	if err := d.QueryRow(`SELECT seq, name, file FROM pragma_database_list WHERE name = 'main'`).Scan(&seq, &name, &file); err != nil || file == "" {
+		return 0
+	}
+	fi, err := os.Stat(file + "-wal")
+	if err != nil {
+		return 0
+	}
+	return fi.Size()
 }
