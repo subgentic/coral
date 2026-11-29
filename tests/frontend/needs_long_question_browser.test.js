@@ -66,15 +66,16 @@ const PLAN = 'Plan for the Reading List app (task #1) — OK to proceed? 1) Scop
             assert.ok(rows.filter(x => x.text.length > 150 && (mobile || !/^Wants to know/.test(x.text))).every(x => x.lines >= 2), `${w}: a long question wraps onto more than one line`);
             assert.ok(rows.every(x => x.outside === 0), `${w}: the answer buttons stay inside their row: ` + JSON.stringify(rows.map(x => x.outside)));
             assert.ok(rows.every(x => !x.overlapsNext), `${w}: no row runs over the next: ` + JSON.stringify(rows.map(x => x.overlapsNext)));
-            // The question box uses the row's width up to its side column, at most 900 px (Operator, rc8, task #22385: it was capped at 68ch, ~700 px, wrapping early beside a wide empty right side); a phone's box fills its row as before.
-            const boxes = await ev(`${ROWS}.map(row => { const b = row.querySelector('.nl-question-box'); if (!b) return null; const body = b.parentElement, side = row.querySelector(':scope > .nl-side'), cs = getComputedStyle(body), bb = b.getBoundingClientRect(), sb = side && side.getClientRects().length ? side.getBoundingClientRect() : null;
-                return { len: b.textContent.length, w: Math.round(bb.width), right: Math.round(bb.right), sideLeft: sb ? Math.round(sb.left) : null, room: Math.round(body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) }; }).filter(Boolean)`);
+            // The question box uses the row's width, at most 900 px (Operator, rc8, task #22385: it was capped at 68ch, ~700 px, wrapping early beside a wide empty right side; the row library, task #22474, caps a body at
+            // --ir-body-max: 900px and runs it under the right-side slots, which sit on the title's line); a phone's box fills its row as before. room: from the box's left to the row's content edge.
+            const boxes = await ev(`${ROWS}.map(row => { const b = row.querySelector('.nl-question-box'); if (!b) return null; const side = row.querySelector(':scope > .nl-side'), cs = getComputedStyle(row), bb = b.getBoundingClientRect(), rb = row.getBoundingClientRect(), sb0 = side && side.getClientRects().length ? side.getBoundingClientRect() : null, sb = sb0 && sb0.top < bb.bottom && sb0.bottom > bb.top ? sb0 : null; // a side column beside the box (a phone's strip is under the lines, not beside them)
+                return { len: b.textContent.length, w: Math.round(bb.width), right: Math.round(bb.right), sideLeft: sb ? Math.round(sb.left) : null, room: Math.round(rb.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) - bb.left) }; }).filter(Boolean)`);
             console.log(`${w}: question boxes ` + JSON.stringify(boxes));
             const long = boxes.reduce((a, b) => b.len > a.len ? b : a);
             assert.ok(boxes.every(b => b.w <= 901 && (b.sideLeft === null || b.right <= b.sideLeft + 1)), `${w}: a question box is at most 900 px and stops before the side column: ` + JSON.stringify(boxes));
             if (mobile) assert.ok(boxes.every(b => Math.abs(b.w - b.room) <= 1), `${w}: a phone's question box fills its row, as before: ` + JSON.stringify(boxes));
             else assert.ok(long.w >= Math.min(900, long.room) - 1, `${w}: the long question's box uses the row's width up to 900 px, not ~700 px: ` + JSON.stringify(long));
-            if (w === 1680) assert.ok(long.room > 900 && long.w > 880, `${w}: on a wide screen the row has more than 900 px and the box takes 900 of them: ` + JSON.stringify(long));
+            if (w === 1680) assert.ok(long.room >= 900 && Math.abs(long.w - 900) <= 1, `${w}: on a wide screen the row has 900 px or more and the box takes 900 of them: ` + JSON.stringify(long));
         }
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
