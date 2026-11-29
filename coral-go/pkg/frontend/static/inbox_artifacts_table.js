@@ -39,6 +39,7 @@ export function artifactsTable(cfg) {
     const order = (key,dir) => { st.sort={key,dir}; browserLocal.set(SORT_KEY,JSON.stringify(st.sort)); cfg.onPageSort(SORT_WORDS[key][dir==='desc'?1:0]); };
     const eligible = item => cfg.selectable.canSelect(item);
     const sync = () => {
+        if(!phone&&cfg.controlsHost&&!cfg.controlsHost.classList.contains('team-toolbar-selecting'))cfg.controlsHost.style.setProperty('--artifact-toolbar-height',cfg.controlsHost.getBoundingClientRect().height+'px');
         for (const row of list.querySelectorAll('.ir-row[data-key]')) { const on=st.selected.has(row.dataset.key); row.setAttribute('aria-selected',String(on)); const box=row.querySelector('[data-ir-ctl=select]'); if(box)box.checked=on; }
         if(v.pressSelection&&!st.selected.size){st.select=false;v.pressSelection=false;}
         const available=cfg.rows.filter(eligible), box=list.querySelector('.ir-head [data-ir-ctl=selectall]');
