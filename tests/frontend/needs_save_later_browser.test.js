@@ -54,8 +54,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             } else {
                 check(!(await ev(`!!${rowOf('plan-1.md')}.querySelector('.nl-save-later')?.getClientRects().length`)), at + 'a phone row draws no bookmark icon');
                 await ev(`${rowOf('plan-1.md')}.querySelector('.nl-more-toggle').click(); true`);
-                await waitFor(`[...${rowOf('plan-1.md')}.querySelectorAll('.nl-menu [role=menuitem]')].some(b => b.getClientRects().length && b.textContent.trim() === 'Save for later')`, at + 'the row\'s ⋯ menu has Save for later', 5000);
-                await ev(`[...${rowOf('plan-1.md')}.querySelectorAll('.nl-menu [role=menuitem]')].find(b => b.textContent.trim() === 'Save for later').click(); true`);
+                await waitFor(`[...${rowOf('plan-1.md')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].some(b => b.getClientRects().length && b.textContent.trim() === 'Save for later')`, at + 'the row\'s ⋯ menu has Save for later', 5000);
+                await ev(`[...${rowOf('plan-1.md')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].find(b => b.textContent.trim() === 'Save for later').click(); true`);
             }
             await waitFor(`${ROWS}.length === 2`, at + 'the saved row leaves Needs you', 8000);
             check(JSON.stringify(await rowsOf()) === JSON.stringify(['plan-2', 'plan-3']), at + 'the others stay: ' + JSON.stringify(await rowsOf()));

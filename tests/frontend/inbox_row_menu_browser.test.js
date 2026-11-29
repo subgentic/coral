@@ -62,7 +62,7 @@ const AGENTS = [
                 continue;
             }
             const rows = await ev(`[...document.querySelectorAll('${T} .nl-row')].map(r => { const b=r.querySelector('.nl-more-toggle'),box=b.getBoundingClientRect();return {title:r.querySelector('.nl-title').textContent,w:box.width,h:box.height,name:b.getAttribute('aria-label'),inside:r.contains(b),answers:r.querySelectorAll('.inbox-answer').length};})`);
-            check(at+'each waiting row has a named 44px More target',rows.length===3&&rows.every(r=>r.w>=44&&r.h>=44&&r.inside&&r.name?.startsWith('More actions for ')),JSON.stringify(rows));
+            check(at+'each waiting row has a named 44px More target',rows.length===3&&rows.every(r=>r.w>=44&&r.h>=44&&r.inside&&/^More actions[: ]/.test(r.name||'')),JSON.stringify(rows));
             check(at+'sign-in has no answer control',rows.find(r=>r.title==='Agent Three')?.answers===0);
             check(at+'no sideways scroll',await ev(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`));
             const first = `document.querySelector('${T} .nl-permission')`;
@@ -70,14 +70,14 @@ const AGENTS = [
             const ax=await axName(client,`${T} .nl-permission .nl-more-toggle`);
             check(at+'More is named in the accessibility tree',!!ax);
             await ev(`(${first}).querySelector('.nl-more-toggle').focus();(${first}).querySelector('.nl-more-toggle').click();true`);
-            await waitFor(`(${first}).querySelector('.nl-menu')?.matches(':popover-open')`,at+'tap opens row menu');
+            await waitFor(`(${first}).querySelector('.ir-actions [role=menu]')?.hidden === false`,at+'tap opens row menu');
             await key('Escape','Escape',27);
-            await waitFor(`!(${first}).querySelector('.nl-more').open`,at+'Escape closes row menu');
-            check(at+'Escape closes menu and returns focus',await ev(`!(${first}).querySelector('.nl-more').open&&document.activeElement===(${first}).querySelector('.nl-more-toggle')`));
+            await waitFor(`(${first}).querySelector('.nl-more-toggle').getAttribute('aria-expanded')!=='true'`,at+'Escape closes row menu');
+            check(at+'Escape closes menu and returns focus',await ev(`(${first}).querySelector('.nl-more-toggle').getAttribute('aria-expanded')!=='true'&&document.activeElement===(${first}).querySelector('.nl-more-toggle')`));
             await key('Enter','Enter',13);
-            await waitFor(`(${first}).querySelector('.nl-menu')?.matches(':popover-open')`,at+'keyboard opens row menu');
+            await waitFor(`(${first}).querySelector('.ir-actions [role=menu]')?.hidden === false`,at+'keyboard opens row menu');
             // The menu action executes once despite an immediate row redraw.
-            await ev(`(()=>{const b=[...(${first}).querySelectorAll('.nl-menu button')].find(b=>b.textContent==='Dismiss');b.click();window.__state.liveSessions=window.__state.liveSessions.map(a=>({...a,waiting_since:new Date(Date.parse(a.waiting_since)-1000).toISOString()}));window.__inboxTab.updateInboxTab();return true;})()`);
+            await ev(`(()=>{const b=[...(${first}).querySelectorAll('.ir-actions [role=menu] button')].find(b=>b.textContent==='Dismiss');b.click();window.__state.liveSessions=window.__state.liveSessions.map(a=>({...a,waiting_since:new Date(Date.parse(a.waiting_since)-1000).toISOString()}));window.__inboxTab.updateInboxTab();return true;})()`);
             await waitFor('window.__dismissed.length===1',at+'one Dismiss request despite redraw',6000);
             const sent=await ev('window.__dismissed[0]');
             check(at+'Dismiss targets only Agent One',/\/api\/sessions\/live\/ag-one\/dismiss-wait$/.test(sent.url)&&sent.body.session_id===AGENTS[0].session_id,JSON.stringify(sent));
@@ -86,8 +86,8 @@ const AGENTS = [
             await ev(`window.__liveFixture=${JSON.stringify([AGENTS[1]])};window.__state.liveSessions=window.__liveFixture;window.__inboxTab.updateInboxTab();true`);
             await waitFor(`document.querySelector('${T} .nl-question .nl-more-toggle')`,at+'second agent menu');
             await ev(`document.querySelector('${T} .nl-question .nl-more-toggle').focus();document.querySelector('${T} .nl-question .nl-more-toggle').click();true`);
-            await waitFor(`document.querySelector('${T} .nl-question .nl-menu')?.matches(':popover-open')`,at+'second agent menu visible');
-            await ev(`[...document.querySelectorAll('${T} .nl-question .nl-menu button')].find(b=>b.textContent==='Dismiss').focus();true`);
+            await waitFor(`document.querySelector('${T} .nl-question .ir-actions [role=menu]')?.hidden === false`,at+'second agent menu visible');
+            await ev(`[...document.querySelectorAll('${T} .nl-question .ir-actions [role=menu] button')].find(b=>b.textContent==='Dismiss').focus();true`);
             await key('Enter','Enter',13);await waitFor('window.__dismissed.length===2',at+'keyboard Dismiss request',6000);
             check(at+'keyboard Dismiss targets Agent Two once',await ev(`window.__dismissed[1].body.session_id===${JSON.stringify(AGENTS[1].session_id)}`));
             await shot(`inbox-row-dismiss-${w}-${theme}`);

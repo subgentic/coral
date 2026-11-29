@@ -36,24 +36,24 @@ const BASE = require('./test_base').BASE;
             await ev(`__obs.takeRecords().forEach(e => { __busy += e.duration; }); true`);
             assert.ok(await ev('__busy') < 2000, `${width}: scrolling to the last goal row blocked the page for ${await ev('Math.round(__busy)')} ms`);
             // the row menu (details.nl-more) is drawn for a coarse pointer or a phone only: a desktop row's actions are its hover buttons (.nl-hover-actions), so at 1280 there is no menu to open (by design, needs_ledger.css)
-            if (!mobile) { assert.equal(await ev(`[...document.querySelectorAll('.needs-ledger .nl-more')].filter(d=>d.getClientRects().length).length`), 0, '1280: no row menu on a desktop'); continue; }
+            if (!mobile) { assert.equal(await ev(`[...document.querySelectorAll('.needs-ledger .nl-row .ir-more')].filter(d=>d.getClientRects().length&&getComputedStyle(d).visibility!=='hidden').length`), 0, '1280: no row menu on a desktop'); continue; }
             // Scrolling may redraw rows; acquire the connected last-row control.
-            await ev(`window.__toggle=[...document.querySelectorAll('.needs-ledger .nl-row .nl-more-toggle')].filter(t=>t.getClientRects().length).at(-1); window.__details=__toggle.closest('details'); __toggle.scrollIntoView({block:'end'}); __toggle.focus({preventScroll:true}); true`);
+            await ev(`window.__toggle=[...document.querySelectorAll('.needs-ledger .nl-row .nl-more-toggle')].filter(t=>t.getClientRects().length).at(-1); window.__details=__toggle.closest('.ir-actions'); __toggle.scrollIntoView({block:'end'}); __toggle.focus({preventScroll:true}); true`);
             const measure = `(() => { const t=__toggle.closest('.needs-ledger'), rows=[...t.querySelectorAll('.nl-row,.nl-group-head')].map(r=>r.getBoundingClientRect().top), scroll=[]; for(let e=__toggle.parentElement;e;e=e.parentElement) scroll.push([e.tagName,e.id,e.scrollTop,e.scrollHeight]); const b=t.getBoundingClientRect(); return {rows,scroll,height:b.height}; })()`;
             const before = await ev(measure);
             await shot(`closed-${width}`);
             await ev(`__toggle.click(); true`);
-            await waitFor(`__details.open`, 'menu open '+width).catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`({connected:__toggle.isConnected,open:__details.open,rect:__toggle.getBoundingClientRect().toJSON()})`)));});
+            await waitFor(`__toggle.getAttribute('aria-expanded')==='true'`, 'menu open '+width).catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`({connected:__toggle.isConnected,open:__toggle.getAttribute('aria-expanded'),rect:__toggle.getBoundingClientRect().toJSON()})`)));});
             await ev(framesJs(2));
             const after = await ev(measure);
-            const menu = await ev(`(() => {const m=__details.querySelector('.nl-menu'),r=m.getBoundingClientRect(),t=__toggle.getBoundingClientRect();return {position:getComputedStyle(m).position,top:r.top,bottom:r.bottom,left:r.left,right:r.right,above:r.bottom<=t.top,hit:m.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};})()`);
+            const menu = await ev(`(() => {const m=__details.querySelector('[role=menu]'),r=m.getBoundingClientRect(),t=__toggle.getBoundingClientRect();return {position:getComputedStyle(m).position,top:r.top,bottom:r.bottom,left:r.left,right:r.right,above:r.bottom<=t.top,hit:m.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};})()`);
             await shot(`open-${width}`);
             console.log(width, JSON.stringify({before,after,menu}));
             if(JSON.stringify(before)!==JSON.stringify(after)) failures.push(`${width}: opening moved rows or scroll: ${JSON.stringify({before,after})}`);
             if(!menu.above||!menu.hit||menu.top<0||menu.bottom>height||menu.left<0||menu.right>width) failures.push(`${width}: menu must float upward and be reachable: ${JSON.stringify(menu)}`);
             await ev(`__details.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
             await ev(framesJs(2));
-            assert.equal(await ev('__details.open'), false, 'Escape closes the menu');
+            assert.equal(await ev("__toggle.getAttribute('aria-expanded')"), 'false', 'Escape closes the menu');
             assert.deepEqual(await ev(measure), before, 'closing restores the same rows and scroll');
         }
         assert.deepEqual(failures, [], failures.join('\n'));
