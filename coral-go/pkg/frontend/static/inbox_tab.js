@@ -159,7 +159,7 @@ export function showInboxTabContent({ folder = '', quiet = false } = {}) {
     if (!isCloud() || nativeInbox()) {
         const local = document.getElementById('inbox-local');
         if (local) local.hidden = false;
-        importOnce('./inbox_sidebar.js').then(m => m.showInbox({ folder, quiet })).catch(() => {}); // the groups, their tables and a task's or a message's page
+        return importOnce('./inbox_sidebar.js').then(m => m.showInbox({ folder, quiet })).catch(() => {}); // the groups, their tables and a task's or a message's page
         return;
     }
     if (document.getElementById('inbox-frame')) return;

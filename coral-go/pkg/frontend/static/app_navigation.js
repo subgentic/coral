@@ -79,7 +79,7 @@ export function switchNavTab(tab, opts = {}) {
         // The hub's /inbox page in a frame where the hub serves the dashboard, the dashboard's own Inbox (Needs you, Saved for later) on every other Coral (#4811); the tab writes no address of its own.
         const chatOpen = chatsInInbox && state.currentSession && state.currentSession.type === 'history';
         showView(chatOpen ? 'history-session-view' : 'inbox-view');
-        importOnce('./inbox_tab.js').then(m => m.showInboxTabContent(chatsInInbox ? { folder: opts.folder || (state.inboxFolder && state.inboxFolder.key) || 'chats', quiet: chatOpen } : { folder: opts.folder || '' }));
+        state.inboxShowing = importOnce('./inbox_tab.js').then(m => m.showInboxTabContent(chatsInInbox ? { folder: opts.folder || (state.inboxFolder && state.inboxFolder.key) || 'chats', quiet: chatOpen || !!opts.quiet } : { folder: opts.folder || '', quiet: !!opts.quiet })); // quiet: its folders only, no table and no address (a team page opens over it, #22446); the route waits for it
     } else if (tab === 'skills') {
         // The Skills Store: the Operator's list, the approval view and Import (skills_tab.js), local Coral only; it writes its own address.
         showView('skills-view');
@@ -116,7 +116,7 @@ export function switchNavTab(tab, opts = {}) {
 
 function tabRoute(tab, view) {
     const cur = state.currentSession;
-    if (tab === 'agents' && state.selectedTeam) return keyRoute('team', state.selectedTeam);
+    if (tab === 'agents' && state.selectedTeam && !state.teamInInbox) return keyRoute('team', state.selectedTeam); // a team on screen in the Inbox is the Inbox's: Agents opens its own home
     if (tab === 'agents' && cur && cur.type === 'live' && !isPhoneLayout()) return liveRoute(sessionServer(cur), cur.session_id);
     if (tab === 'tokens' && !isPhoneLayout() && state.analyticsView !== 'overview') return { view, sub: state.analyticsView }; // the page that was open (a phone starts at the list)
     if (tab === 'history') return historyRoute(cur?.type === 'history' ? cur.name : null, currentChatsQuery());

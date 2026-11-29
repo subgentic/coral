@@ -33,7 +33,7 @@ const { quietFocus } = await importOnce('./quiet_focus.js');
 
 const PHONE_MORE = ['knowledge', 'messages', 'branches', 'linked']; // (the last four of TEAM_TABS: the row is the others, in the operator's order, #8791) // the tabs a phone puts behind its More menu (CSS hides their tabs under 761 px)
 const LABEL = { goals: 'Goals', needs: 'Needs you', messages: 'Board', tasks: 'Tasks', agents: 'Agents', artifacts: 'Artifacts', knowledge: 'Knowledge', branches: 'Branches', linked: 'Linked teams' };
-const S = { team: '', tab: 'goals', item: null, counts: {}, built: false, countSeq: 0, navSeq: 0, noGoal: false }; // noGoal: the next Tasks tab opens filtered to the tasks that serve no goal (the Goals table's last row, #7717)
+const S = { team: '', inbox: false, tab: 'goals', item: null, counts: {}, built: false, countSeq: 0, navSeq: 0, noGoal: false }; // noGoal: the next Tasks tab opens filtered to the tasks that serve no goal (the Goals table's last row, #7717)
 const $ = (id) => document.getElementById(id);
 
 // A team no board has (a mistyped /team/<name>, #8848): the page says so and offers the way back, with none of a team's tabs, New goal or Add agent. Asked once per team of the page's life, with the same rule as
@@ -225,6 +225,8 @@ function releaseBoardActions() {
 export const refreshTeamHeader = () => { if (S.team) drawHeader(); };
 
 let backTo = null; // the agent whose dock's Board tab opened this page (#10703)
+/** This team page's address: under /inbox/teams when it was opened from the Inbox's Teams (team mock v4, "Via Inbox → Teams"), else /team. */
+const here = (team, tab, item = null, query = '') => ({ ...keyRoute('team', team, tab, item, query), ...(S.inbox ? { inbox: true } : {}) });
 let cameFrom = ''; // the address the person came into this team from, for the phone bar's arrow (#15163)
 async function backToAgent() {
     const to = backTo; backTo = null; $('team-page-back-agent').hidden = true;
@@ -233,7 +235,22 @@ async function backToAgent() {
     $('agentic-tab-board').click();
 }
 
+/** "← Teams /" before the name when the page was opened from the Inbox's Teams (team mock v4): back to that folder, by the history when it is the screen before. */
+function drawCrumb() {
+    let c = $('team-page-crumb');
+    if (!S.inbox) { c?.remove(); $('team-page-bar-back')?.setAttribute('aria-label', 'Back to Agents'); return; }
+    $('team-page-bar-back')?.setAttribute('aria-label', 'Back to Teams');
+    if (c) return;
+    c = el('nav', 'team-page-crumb'); c.id = 'team-page-crumb'; c.setAttribute('aria-label', 'Breadcrumb');
+    const folder = { view: 'inbox-boards', sub: 'boards' }, path = '/inbox/boards', a = el('a', 'team-page-crumb-link', '\u2190 Teams'); a.href = path;
+    a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); if (String(history.state?.prev || '').split('?')[0] === path) history.back(); else go(folder); });
+    const slash = el('span', 'team-page-crumb-slash', '/'); slash.setAttribute('aria-hidden', 'true');
+    c.append(a, slash);
+    $('team-page-title').before(c);
+}
+
 function drawHeader() {
+    drawCrumb();
     const h = $('team-page-title');
     h.textContent = keyLabel(S.team);
     const server = splitKey(S.team).server;
@@ -242,13 +259,20 @@ function drawHeader() {
         if (computer) h.append(el('span', 'team-page-machine', ` on ${computer.label || computer.id}`));
     }
     document.title = `${keyLabel(S.team)} · Coral`;
+    const archived = teamArchived();
+    if (archived) h.append(' ', el('span', 'chip team-page-archived-chip', 'Archived')); // an archived team is read-only (team mock v4, "Archived team opened in Inbox"): Archived on its name's line, no Add agent; More keeps Restore team
+    for (const id of ['team-page-add-agent', 'team-page-more-add']) { const x = $(id); if (x) x.hidden = archived; }
     let b = $('team-page-archived'); // an archived team opened from the Teams page says so, with Restore team (#21850)
-    if (teamArchived()) {
-        if (!b) { b = el('div', 'team-page-archived'); b.id = 'team-page-archived'; b.setAttribute('role', 'status'); $('team-page-head').append(b); }
+    if (archived) {
+        if (!b) { b = el('div', 'team-page-archived'); b.id = 'team-page-archived'; b.setAttribute('role', 'status'); }
+        const phone = isPhoneLayout(); // a computer's notice is under the name, a phone's under the tabs, in fewer words (team mock v4)
+        const strip = $('team-tabs-row') || $('team-tabs'); // the strip and its More tab are one row
+        if (phone) { if (b.previousElementSibling !== strip) strip.after(b); } else if (b.parentElement !== $('team-page-head')) $('team-page-head').append(b);
         const restore = el('button', 'btn btn-primary btn-small', 'Restore team'); restore.type = 'button'; restore.addEventListener('click', () => window.toggleTeamSleep?.(S.team, 'restore'));
-        b.replaceChildren(el('span', null, `${keyLabel(S.team)} is archived. Its board, goals and tasks are kept.`), restore);
+        b.replaceChildren(el('span', null, phone ? 'Archived \u2014 board, goals and tasks are kept.' : `${keyLabel(S.team)} is archived. Its board, goals and tasks are kept.`), restore);
     } else b?.remove();
 }
+matchMedia('(max-width: 767px)').addEventListener?.('change', () => { if (S.team && $('team-page-archived')) drawHeader(); }); // the notice follows the layout: under the name or under the tabs
 document.addEventListener('coral:team-archived-changed', () => { if (S.team && $('team-page-head')) { drawHeader(); syncStop(); } });
 
 function drawStatus(data) {
@@ -416,7 +440,7 @@ export async function goTab(tab, { focus = false, user = false, item = 0, replac
     S.tab = tab; S.item = null;
     markTab(tab);
     adoptBoardActions();
-    if (user || item) note(keyRoute('team', S.team, tab, item || null), { replace });
+    if (user || item) note(here(S.team, tab, item || null), { replace });
     S.itemPending = !!item; // a task is being opened: the Tasks list must not rewrite its address meanwhile (#8898)
     try { await fillTab(tab, item); } finally { S.itemPending = false; }
     // Lazy panel styles can change the strip's geometry after markTab measured it.
@@ -427,7 +451,7 @@ export async function goTab(tab, { focus = false, user = false, item = 0, replac
 const teamHooks = () => ({
     openTask: (task) => openTask(S.team, task.id),
     openGoal: (id) => openGoalPage(id),
-    onItem: (id) => { if (S.tab === 'goals' && !S.quiet) note(keyRoute('team', S.team, 'goals', id || null)); },
+    onItem: (id) => { if (S.tab === 'goals' && !S.quiet) note(here(S.team, 'goals', id || null)); },
     onCount: (n) => { },
     onMissing: (id) => itemNotFound('goal', id, 'goals'),
 });
@@ -461,7 +485,7 @@ async function fillTab(tab, item = 0) {
             const noGoal = S.noGoal; S.noGoal = false;
             const query = S.tasksQuery; S.tasksQuery = '';
             await m.showTasks(host, team, { ...teamHooks(), noGoal, query, onCount: (n) => { S.counts.tasks = n; drawCounts(); },
-                onFilters: (qs) => { if (!S.quiet && S.tab === 'tasks' && !S.item && !S.itemPending) note(keyRoute('team', S.team, 'tasks', null, qs), { replace: true }); } }); // the address keeps the filters (#7782)
+                onFilters: (qs) => { if (!S.quiet && S.tab === 'tasks' && !S.item && !S.itemPending) note(here(S.team, 'tasks', null, qs), { replace: true }); } }); // the address keeps the filters (#7782)
             if (stale()) return;
             if (item) await openTaskById(item);
         } else if (tab === 'artifacts') {
@@ -523,7 +547,7 @@ async function openTaskById(id) {
         openTask: (t) => openTask(S.team, t.id), // a follow-up listed on the task's page
         onBack: () => { if (fromGoal) { history.back(); focusGoalTask(full.id); } else closeItem(true); },
     });
-    note(keyRoute('team', team, 'tasks', id));
+    note(here(team, 'tasks', id));
 }
 
 /** An agent's page under the Agents tab's header: the same header and tabs, a link back that returns to the row. */
@@ -566,7 +590,7 @@ function closeItem(restoreFocus) {
     origin.hidden = false;
     if (restoreFocus && kind === 'agent') importOnce('./team_agents_page.js').then(m => m.focusAgentRow(id));
     else if (restoreFocus) {
-        note(keyRoute('team', S.team, 'tasks')); importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
+        note(here(S.team, 'tasks')); importOnce('./team_tasks_page.js').then(m => { if (!m.focusTaskRow(id)) $('team-tab-tasks')?.focus(); });
     }
 }
 
@@ -589,19 +613,21 @@ export async function openTeamPage(team, opts = {}) {
     S.noGoal = tab === 'tasks' && !!opts.noGoal;
     S.tasksQuery = tab === 'tasks' ? opts.query || '' : '';
     const changed = S.team !== team;
+    S.inbox = 'inbox' in opts ? !!opts.inbox : changed ? false : S.inbox; // opened from the Inbox's Teams: the Inbox's folders stay at the side and Inbox is the lit tab (team mock v4)
     if (changed) { S.team = team; S.counts = {}; S.tasksDone = 0; S.item = null; S.knowledgeFor = ''; }
     if (changed) { // where the person came from: the page before this one (this address when a click opens it, the one before it in history when the router did), for the phone bar's arrow (#15163)
-        const here = location.pathname + location.search, was = here.startsWith('/team/') ? history.state?.prev : here;
-        cameFrom = typeof was === 'string' && was.startsWith('/') && !was.startsWith('/team/') ? was : '';
+        const at = location.pathname + location.search, ours = u => /^\/(team|inbox\/teams)\//.test(u), was = ours(at) ? history.state?.prev : at;
+        cameFrom = typeof was === 'string' && was.startsWith('/') && !ours(was) ? was : '';
     }
     importOnce('./board_fetch.js').then(m => m.fetchProjects()).then(() => S.team === team && (drawHeader(), syncStop()), () => {}); // the board's label, and whether the team is archived (the banner, Restore team; #21850)
-    state.selectedTeam = team; // the team on screen (the sidebar marks its row; the panels moved in read it)
+    state.selectedTeam = team; state.teamInInbox = S.inbox; // the team on screen (the sidebar marks its row; the panels moved in read it)
     if (changed && state.liveSessions?.length) renderLiveSessions(state.liveSessions); // the sidebar marks the new team's row (#16669)
     state.boardPageProject = team;
     state.currentBoardServer = splitKey(team).server;
     showView('team-page-view');
-    showSidebarPane('agents'); // a team uses the agent list, never the pane of the page it was opened from (#17510)
-    for (const b of document.querySelectorAll('.top-nav-tab')) { b.classList.remove('active'); b.removeAttribute('aria-current'); } // a team page is no page of the top bar: the Inbox's mark from the page before goes (#15449); the next tab chosen marks its own
+    const home = S.inbox ? 'hub-inbox' : 'agents';
+    showSidebarPane(home); // the Inbox's folders when it was opened from the Inbox's Teams, else the agent list (#17510)
+    for (const b of document.querySelectorAll('.top-nav-tab')) { const on = b.id === `nav-tab-${home}`; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } // team mock v4: the tab it was opened under is lit, Inbox or Agents (the approved mock replaces #15449's no tab)
     buildOnce();
     if (changed) { S.attention = null; // another team: the tables of the last one go, the moved-in panels and the board's column are drawn again for this one
         for (const t of ['goals', 'tasks', 'artifacts', 'agents', 'knowledge']) { const p = panel(t); p.removeAttribute('data-built'); p.replaceChildren(); }
@@ -616,21 +642,22 @@ export async function openTeamPage(team, opts = {}) {
     drawMissing(missing.get(team) === true);
     if (changed && !missing.has(team)) teamIsMissing(team).then(gone => { if (gone && S.team === team) { drawMissing(true); drawStatus(null); } });
     if (S.item) closeItem(false);
-    if (!opts.silent) note(keyRoute('team', team, tab, opts.item || null), { replace: !!opts.replace, from: opts.from || '' });
+    if (!opts.silent) note(here(team, tab, opts.item || null), { replace: !!opts.replace, from: opts.from || '' });
     startCounts();
     await goTab(tab, { item: opts.item || 0 });
     return true;
 }
 
 /** The route changed under the page (Back, Forward, a link): show what it names without writing another address. */
-export async function applyTeamRoute(team, tab, item, query = '') {
+export async function applyTeamRoute(team, tab, item, query = '', inbox = false) {
     S.quiet = true;
     try {
+        if (S.team === team && currentTeamPage() && S.inbox !== inbox) return await openTeamPage(team, { tab, item, query, silent: true, inbox }); // the same team under the other tab (Inbox or Agents): drawn again, lit under that tab
         if (S.team === team && currentTeamPage() && !item && S.item) { closeItem(false); }
         if (S.team === team && currentTeamPage() && S.tab === tab && !S.item) {
             if (tab === 'goals') { const m = await importOnce('./goals_view.js'); if (item) m.openGoalWhenKnown(item); else if (m.openGoalId()) m.closeGoal(); return true; }
         }
-        return await openTeamPage(team, { tab, item, query, silent: true });
+        return await openTeamPage(team, { tab, item, query, silent: true, inbox });
     } finally { S.quiet = false; }
 }
 
@@ -643,6 +670,7 @@ function leaveTeamPage() {
     closeDetailPane();
     releaseBoardActions();
     importOnce('./message_board.js').then(m => m.leaveBoardPage?.()).catch(() => {});
+    if (S.inbox) { state.selectedTeam = null; state.teamInInbox = false; S.inbox = false; } // a team seen in the Inbox is not the Agents list's open team: the Agents tab opens its own home
     S.team = ''; S.item = null;
     backTo = null;
 }
