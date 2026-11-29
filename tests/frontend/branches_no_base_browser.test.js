@@ -19,14 +19,14 @@ const TEAM = `qa-no-base-${Date.now() % 100000}`;
             await ev(`window.openTeamPage(${JSON.stringify(TEAM)}, {tab:'branches'})`);
             await waitFor(`!!document.querySelector('#team-panel-branches .branches-row')`, 'Branch row'); await ev(framesJs(3));
             const result = await ev(`(() => { const p=document.getElementById('team-panel-branches'); return {text:p.textContent,left:p.querySelector('.branches-row').getBoundingClientRect().left,overflow:document.documentElement.scrollWidth>innerWidth}; })()`);
-            const cases = await ev(`(() => { const rows=[...document.querySelectorAll('#team-panel-branches .branches-row')]; const find=name=>rows.find(r=>r.querySelector('.ir-name').textContent.includes(name)); return { remote:find('remote-folder')?.textContent, older:find('old-server')?.textContent, measured:find('lisbon-planner')?.querySelector('.ir-context')?.getAttribute('title'), minimumLeft:Math.min(...rows.map(r=>r.getBoundingClientRect().left)) }; })()`);
+            const cases = await ev(`(() => { const rows=[...document.querySelectorAll('#team-panel-branches .branches-row')]; const find=name=>rows.find(r=>r.querySelector('.ir-name').textContent.includes(name)); return { remote:find('remote-folder')?.textContent, older:find('old-server')?.textContent, measured:find('lisbon-planner')?.querySelector('.ir-context')?.getAttribute('title'), names:find('lisbon-planner')?.querySelector('.branches-stack')?.getAttribute('aria-label'), minimumLeft:Math.min(...rows.map(r=>r.getBoundingClientRect().left)) }; })()`);
             if (!/Commit history not counted for this folder/.test(cases.remote) || /could not be counted/.test(cases.remote)) failures.push(width + ': non-local folder is not a count failure: ' + cases.remote);
             if (/commit|could not be counted|^ ·/.test(cases.older) || !/2 changed, 1 untracked/.test(cases.older)) failures.push(width + ': old-server count should be omitted: ' + cases.older);
             if (!/3 commits in branch history/.test(result.text) || !/inherited/.test(cases.measured)) failures.push(width + ': count must describe inherited branch history');
             if (!/1000\+ commits in branch history/.test(result.text) || !/0 commits in branch history/.test(result.text)) failures.push(width + ': cap and zero are honest history counts');
             if (cases.minimumLeft < 12) failures.push(width + ': left gutter missing on a row');
             if (!/3 commits/.test(result.text)) failures.push(width + ': history missing: ' + result.text);
-            if (!/Trip planner, Researcher/.test(result.text)) failures.push(width + ': agent names missing');
+            if (!/Trip planner, Researcher/.test(cases.names)) failures.push(width + ': agent names missing');
             if (/main worktree|counts are not shown/.test(result.text)) failures.push(width + ': jargon or misleading missing-count text');
             if (result.left < 12 || result.overflow) failures.push(width + ': spacing or overflow');
             if (process.env.CORAL_SCREENSHOT_DIR) {

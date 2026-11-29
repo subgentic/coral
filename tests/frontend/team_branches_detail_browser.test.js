@@ -2,6 +2,7 @@
 // by what the server calls them. The server's answers are stood in (the real git reads are pinned in the Go tests); 1280 and 390 px.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { setTheme } = require('./helpers/contrast');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -54,18 +55,11 @@ const { coralReady } = require('./helpers/wait');
                 overlap: getComputedStyle(r.querySelector('.branches-stack > :nth-child(2)')).marginLeft,
                 copy: r.getAttribute('aria-label'),
                 count: p.querySelector('.branches-count').textContent,
-                toolbar: !!p.querySelector('.branches-toolbar .branches-refresh')
+                toolbar: !!p.querySelector('.branches-tools .branches-refresh')
             }; })()`);
             assert.match(design.mono, /mono/i); assert.equal(design.badge, 'PR #418'); assert.equal(design.clean, 'Clean');
             assert.equal(design.icon, design.status, 'branch icon uses its semantic passing colour');
             assert.ok(design.bordered); assert.equal(design.overlap, '-6px'); assert.equal(design.count, '2 worktrees'); assert.ok(design.toolbar);
-            if (process.env.CORAL_SCREENSHOT_DIR) {
-                fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
-                for (const theme of ['dark', 'light']) {
-                    await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
-                    fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/branches-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
-                }
-            }
             if (!mobile) {
                 await ev(`document.querySelector('#team-panel-branches [data-filter="dirty"]').click(); true`);
                 await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 1`, 'Uncommitted filter');
@@ -79,6 +73,36 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 2`, 'search cleared');
             }
             assert.ok(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${w}: no sideways scroll`);
+        }
+        // Visual contract fixture: all four semantic states from the approved Team mock v4.
+        repo.worktrees = [
+            { branch: 'feat/promo-validation', head: 'bbbbbbbbbbbb', ahead: 3, behind: 0, changed: 2, untracked: 0, pr: { number: 418, state: 'open', checks: 'passing', review: 'approved' }, agents: [{ name: 'API Builder' }, { name: 'UI Designer' }] },
+            { branch: 'fix/edge-purge-retry', head: 'cccccccccccc', ahead: 2, behind: 0, changed: 0, untracked: 0, pr: { number: 412, state: 'open', checks: 'failing', review: 'review_required' }, agents: [{ name: 'API Builder' }, { name: 'QA Scout' }] },
+            { branch: 'feat/recovery-email-sink', head: 'dddddddddddd', ahead: 1, behind: 0, changed: 1, untracked: 0, pr: { number: 421, state: 'open', draft: true }, agents: [{ name: 'Release Pilot' }] },
+            { branch: 'main', head: 'aaaaaaaaaaaa', main: true, ahead: 0, behind: 0, changed: 0, untracked: 0, agents: [{ name: 'Orchestrator' }] }
+        ];
+        for (const w of [1280, 390]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: w === 390 ? 844 : 900, deviceScaleFactor: 1, mobile: w === 390 });
+            await Emulation.setTouchEmulationEnabled({ enabled: w === 390 });
+            await Page.navigate({ url: BASE + `/team/${board}/branches` }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 4`, 'four semantic branch states');
+            assert.equal(await ev(`document.querySelector('.branches-tone-blue .ir-status').textContent`), 'Draft PR');
+            assert.equal(await ev(`document.querySelector('.branches-tone-red .branches-badge').textContent`), 'PR #412');
+            await ev(`document.querySelector('.branches-row .ir-fold').click(); true`);
+            await waitFor(`!!document.querySelector('.branches-detail-body .branches-stats')`, 'expanded diff card');
+            if (process.env.CORAL_SCREENSHOT_DIR) {
+                fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
+                for (const theme of ['dark', 'light']) {
+                    await setTheme(ev, theme);
+                    fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/branches-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+                    if (w === 1280) {
+                        const pt = await ev(`(() => { const r = document.querySelectorAll('.branches-row')[1].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 12 }; })()`);
+                        await client.Input.dispatchMouseEvent({ type: 'mouseMoved', ...pt });
+                        fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/branches-${w}-${theme}-hover.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+                        await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 });
+                    }
+                }
+            }
         }
         console.log('\nPASS a branch row opens to its commits and files');
     } finally { await removeBoards(ev, boards).catch(() => {}); await client.close(); }

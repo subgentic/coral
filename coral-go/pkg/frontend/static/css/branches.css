@@ -11,7 +11,6 @@
 .branches-repo + .branches-repo { margin-top:16px; }
 .branches-remote { margin:0 0 4px; font-size:var(--fs-md); font-weight:var(--fw-strong); color:var(--text-primary); overflow-wrap:anywhere; }
 .branches-mark { color:var(--text-muted); font-size:var(--fs-sm); font-weight:var(--fw-regular); }
-.branches-more { background:none; border:0; padding:4px 0; margin-top:4px; color:var(--accent); font:inherit; font-size:var(--fs-sm); cursor:pointer; min-height:32px; }
 .branches-commits { list-style:none; margin:4px 0 8px; padding:0; display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); overflow-wrap:anywhere; }
 .branches-sha { font-family:var(--font-mono, monospace); color:var(--accent); }
 .branches-changes-dialog { max-width: var(--dlg-max); max-height: calc(100dvh - 24px); padding: 16px; overflow: auto; background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-ml); }
@@ -25,7 +24,7 @@
 /* Team mock v4: compact branch rows, with details owned by the right-rail fold. */
 .branches-row .ir-name, .branches-remote { font-family:var(--font-mono); }
 .branches-row .ir-title { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; }
-.branches-badge { border:1px solid var(--border); border-radius:4px; padding:1px 5px; color:var(--text-secondary); font-size:var(--fs-xs); white-space:nowrap; }
+.branches-badge { color:var(--text-secondary); }
 .branches-tone-green > .ir-kind { color:var(--success-text); }
 .branches-tone-red > .ir-kind { color:var(--error-text); }
 .branches-tone-blue > .ir-kind { color:var(--accent); }
@@ -41,16 +40,15 @@
 .branches-heading { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:12px 0 8px; color:var(--text-secondary); font-size:var(--fs-sm); }
 .branches-heading .branches-remote { margin:0; font-size:var(--fs-sm); }
 .branches-count { margin-left:auto; white-space:nowrap; }
-.branches-toolbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.branches-tools { margin-bottom:12px; padding:var(--toolbar-pad-bare); }
 .branches-search { width:200px; min-width:100px; }
 .branches-filters { display:flex; align-items:center; gap:4px; }
-.branches-filters [aria-pressed="true"] { background:var(--bg-tertiary); color:var(--text-primary); }
 .branches-refresh { margin-left:auto; }
 @media (max-width:767px) {
-    .branches-toolbar { min-height:44px; }
+    .branches-tools { min-height:44px; }
     .branches-search, .branches-filters [data-filter]:not([data-filter="all"]), .branches-badge, .branches-count { display:none; }
-    .branches-toolbar button { min-height:44px; }
-    .branches-base { margin-left:auto; font-size:var(--fs-xs); }
+    .branches-tools button { min-height:44px; }
+    .branches-base { margin-left:auto; font-size:var(--fs-sm); }
     .branches-heading .branches-remote { max-width:60%; overflow-wrap:anywhere; }
     .branches-detail-body { margin-left:12px; }
     .branches-commits li { flex-wrap:wrap; }
