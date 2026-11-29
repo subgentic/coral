@@ -178,7 +178,8 @@ export function needsLedger(cfg) {
             const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? ['Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;
             hover = [...(answerOnly ? [{ label: 'Answer', title: answerOnly.getAttribute('aria-label') || 'Write an answer', run: () => answerOnly.click() }] : []),
                 ...all.filter(x => (!pickOf || pickOf.includes(x.label)) && !inBody.has(x.label)).sort((x, y) => (pickOf ? pickOf.indexOf(x.label) - pickOf.indexOf(y.label) : 0)).map(x => ({ ...x, label: SHORT[x.label] || x.label, title: x.label }))];
-            more = all;
+            if (isPhoneLayout()) hover = hover.filter(h => !all.some(x => x.label === h.title)); // a phone's ⋯ lists the hover actions too: there each step is listed once, by its whole name
+            more = all; // at a mouse the ⋯ names each step in full beside the hover's short words
         }
         const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
