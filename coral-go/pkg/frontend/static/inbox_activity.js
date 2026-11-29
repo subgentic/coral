@@ -19,6 +19,7 @@ const Threads = await importOnce('./activity_threads.js');
 const Ledger = await importOnce('./activity_ledger.js');
 const AF = await importOnce('./operator_activity_filters.js'); // lazy, as the sidebar loads it: its failure is retried
 const { teamLabelLink } = await importOnce('./team_label_link.js');
+await importOnce('./activity_kind_menu.js'); // the bar's Important | Everything switch (inbox_toolbar.js mounts it) is ready before the first rows: on a cold load it is drawn with them, never ~25 ms after (task #22576)
 await loadStyles('inbox_activity.css'); // the folder's rules load with the folder, not at start (page_weight)
 await loadStyles('activity_ledger.css'); // the ledger's rows (#19816)
 await loadStyles('activity_kinds.css'); // the kind chips' rules (several at once, #16087): not at start
