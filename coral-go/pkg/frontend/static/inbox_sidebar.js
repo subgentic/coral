@@ -2081,7 +2081,6 @@ function mountInbox() {
 }
 /** Called by switchNavTab('hub-inbox') (where the dashboard builds its own Inbox): the lists are read again and the group last on screen opens as a table (a phone shows the list). */
 export async function showInbox({ folder = '', quiet = false } = {}) {
-    if (currentRoute()?.view === 'team') quiet = true; // a team page is on screen (/inbox/teams/<team>, opened while this show waited): the Inbox is drawn under it as the team's own route draws it, no table, no address (task #22446)
     if (folder !== keyOrNeeds(folder)) { if (currentRoute()?.item) quiet = true; folder = 'needs'; } // a task's own page (/inbox/tasks/<team>/<id>, from a goal or a pill) still opens over the Inbox; only the folder is gone (#22109)
     teamNeedsMount?.dispose();
     let auto = false; // Needs you was chosen for the person: it is not stored as the remembered folder

@@ -43,6 +43,7 @@ function registerRouteHandlers() {
             note(keyRoute('team', state.selectedTeam), { replace: true }); // kept: unsaved team settings
             return;
         }
+        if (currentRoute()?.view !== r.view) return; // a team opened while the team page was being left (Back to Teams, then a team at once): this older route is not drawn over it (task #22446)
         await fn(r, opts);
     });
 
