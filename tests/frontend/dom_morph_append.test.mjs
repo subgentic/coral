@@ -54,4 +54,23 @@ morphHtml(box, items(2));
 const odd = items(2) + '</div>' + item(2);
 morphHtml(box, odd);
 assert.equal(box.innerHTML, plain(odd));
+// Nodes inserted at the start or in the middle (a post that arrives at the top of a newest-first list, task #22599): the old nodes are kept, only the inserted markup is parsed.
+morphHtml(box, items(3));
+[...box.children].forEach((n, i) => { n.__tag = 'o' + i; });
+before = { ...morphStats };
+const top = item(9, ' (new)');
+added = morphHtml(box, top + items(3));
+assert.equal(box.innerHTML, plain(top + items(3)), 'a node inserted at the start: what innerHTML gives');
+assert.deepEqual([...box.children].map(n => n.__tag ?? null), [null, 'o0', 'o1', 'o2'], 'the old nodes are the same nodes');
+assert.equal(added.length, 1, 'only the inserted node is reported');
+assert.equal(morphStats.full - before.full, 0, 'no full rebuild');
+const mid = item(8, ' (mid)');
+before = { ...morphStats };
+morphHtml(box, top + item(0) + mid + item(1) + item(2));
+assert.equal(box.innerHTML, plain(top + item(0) + mid + item(1) + item(2)), 'a node inserted in the middle');
+assert.deepEqual([...box.children].map(n => n.__tag ?? null), [null, 'o0', null, 'o1', 'o2']);
+assert.equal(morphStats.full - before.full, 0);
+// An old node changed as well as one inserted: not an insert; still what innerHTML gives.
+morphHtml(box, item(7) + item(0, '!') + mid + item(1) + item(2) + item(5));
+assert.equal(box.innerHTML, plain(item(7) + item(0, '!') + mid + item(1) + item(2) + item(5)));
 console.log('dom_morph_append: ok');

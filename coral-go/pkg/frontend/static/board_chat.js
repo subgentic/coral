@@ -59,6 +59,26 @@ const SCOPE_KEY = 'coral.board.scope'; // the removed "For this agent | Whole bo
 let _boardChatScope = '';      // the member whose read the list is (empty: the whole board)
 let _boardChatReader = null;   // { id, name } the dock's agent as a board member, or null when its dock shows the whole board
 let _boardChatBoardTotal = 0;  // the whole board's count, beside the reader's own
+// The panel's Table lists the newest post first, as the Board page's does (task #22599, #22544): rows drawn newest to oldest, earlier ones load at the bottom, a new post goes in at the top and the pin follows the top. The Chat view stays oldest first.
+const _newestFirst = () => boardView() === 'table';
+const _atLatest = (el, flip = _newestFirst()) => flip ? el.scrollTop < 20 : el.scrollTop >= el.scrollHeight - el.clientHeight - 20;
+const _goLatest = (el, flip = _newestFirst()) => { el.scrollTop = flip ? 0 : el.scrollHeight; };
+function _inDrawOrder(items, flip) { // top-level blocks (a message with the replies drawn under it), newest first in the Table
+    if (!flip) return items;
+    const blocks = [];
+    for (const it of items) { if (it.nested && blocks.length) blocks[blocks.length - 1].push(it); else blocks.push([it]); }
+    return blocks.reverse().flat();
+}
+/** The row at the top edge of the view and how far it sits below it: rows that go in above it must not move it. */
+function _anchorOf(el) {
+    const box = el.getBoundingClientRect();
+    for (const r of el.querySelectorAll(':scope > .mb-message, :scope > .mb-queue-run')) { const b = r.getBoundingClientRect(); if (b.bottom > box.top + 1) return { id: r.dataset.messageId || r.dataset.queueRun, top: b.top - box.top }; }
+    return null;
+}
+function _placeAnchor(el, a) {
+    const r = el.querySelector(`:scope > [data-message-id="${CSS.escape(String(a.id))}"], :scope > [data-queue-run="${CSS.escape(String(a.id))}"]`);
+    if (r) el.scrollTop += r.getBoundingClientRect().top - el.getBoundingClientRect().top - a.top;
+}
 const scopeQuery = () => (_boardChatScope ? `&for_subscriber=${encodeURIComponent(_boardChatScope)}` : '');
 
 // The dock's search is the board page's search bar in its own instance (board_search.js), asking for the same list the dock shows: for the agent's list, the matches are the search and that list together.
@@ -68,8 +88,8 @@ const _dockSearchHooks = {
     scope: () => _boardChatScope,
     redraw: () => _dockSearch.highlight(document.getElementById('board-panel-msgs')),
     jumpTo: id => _dockJumpTo(id),
-    first: async () => { await _dockLoadAllEarlier(); const box = document.getElementById('board-panel-msgs'); if (box) box.scrollTop = 0; },
-    latest: () => { const box = document.getElementById('board-panel-msgs'); if (box) box.scrollTop = box.scrollHeight; },
+    first: async () => { await _dockLoadAllEarlier(); const box = document.getElementById('board-panel-msgs'); if (box) box.scrollTop = _newestFirst() ? box.scrollHeight : 0; }, // the first post is the Table's last row
+    latest: () => { const box = document.getElementById('board-panel-msgs'); if (box) _goLatest(box); },
     expandAll: () => setAllRows(document.getElementById('board-panel-msgs'), true),
     collapseAll: () => setAllRows(document.getElementById('board-panel-msgs'), false),
     moreItems: () => _dockMoreItems(),
@@ -273,7 +293,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
 // brings them back), unless the reader is scrolled up among them or selecting messages to export.
 function _trimBoardChatWindow(msgsEl) {
     if (_boardChatSelectMode || _boardChatMessages.length <= _BOARD_CHAT_KEEP + _BOARD_CHAT_PAGE) return;
-    if (msgsEl && msgsEl.scrollTop < msgsEl.scrollHeight - msgsEl.clientHeight - 20) return;
+    if (msgsEl && !_atLatest(msgsEl)) return;
     const drop = _boardChatMessages.length - _BOARD_CHAT_KEEP;
     _boardChatMessages = _boardChatMessages.slice(drop);
     _boardChatOffset += drop;
@@ -302,7 +322,7 @@ function _fillBoardChatTop(msgsEl) {
 function _wireBoardChatScroll(msgsEl) {
     if (msgsEl._bcScrollWired) return;
     msgsEl._bcScrollWired = true;
-    msgsEl.addEventListener('scroll', () => { if (msgsEl.scrollTop < 80 && _boardChatOffset > 0) _loadEarlierBoardChat(); }, { passive: true });
+    msgsEl.addEventListener('scroll', () => { const near = _newestFirst() ? msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80 : msgsEl.scrollTop < 80; if (near && _boardChatOffset > 0) _loadEarlierBoardChat(); }, { passive: true });
 }
 
 async function _loadEarlierBoardChat() {
@@ -322,7 +342,7 @@ async function _loadEarlierBoardChat() {
         const messages = Array.isArray(data.messages) ? data.messages : [];
 
         // Save scroll height to preserve position after prepending
-        const prevScrollHeight = msgsEl.scrollHeight;
+        const prevScrollHeight = msgsEl.scrollHeight, prevScrollTop = msgsEl.scrollTop;
 
         const had = _boardChatMessages.length;
         const byId = new Map([...messages, ..._boardChatMessages].map(m => [m.id, m]));
@@ -332,7 +352,7 @@ async function _loadEarlierBoardChat() {
         _renderBoardPanelMessages(msgsEl, false);
 
         // Restore scroll position so user stays where they were
-        msgsEl.scrollTop = msgsEl.scrollHeight - prevScrollHeight;
+        msgsEl.scrollTop = _newestFirst() ? prevScrollTop : msgsEl.scrollHeight - prevScrollHeight; // the Table adds the earlier rows below: the place does not move
         const added = _boardChatMessages.length - had;
         _sayBoardChatEarlier(added > 0 ? `${added} earlier message${added === 1 ? '' : 's'} loaded${_boardChatOffset <= 0 ? '. This is the start of the board' : ''}.` : '');
     } catch { /* ignore */ } finally {
@@ -362,7 +382,9 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         _syncScopeNote();
         return;
     }
-    const wasAtBottom = scrollToBottom || msgsEl.scrollTop >= msgsEl.scrollHeight - msgsEl.clientHeight - 20;
+    const flip = _newestFirst();
+    const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip);
+    const anchor = flip && !wasAtBottom ? _anchorOf(msgsEl) : null;
 
     // No "Load earlier" button or count (#7762): earlier messages load on scroll-up. Once the board's first message is loaded, a quiet line says so.
     const loadEarlierHtml = _boardChatOffset <= 0 ? '<div class="mb-earlier-line">Start of the board</div>' : '';
@@ -376,8 +398,10 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     applyView(msgsEl, boardView());
     watchFold(msgsEl, { always: true }); // the dock is narrow: its rows are always the folded two lines
     const replies = replyCounts(messages);
-    morphHtml(msgsEl, loadEarlierHtml + items.map((item, i) => {
-        const day = item.nested ? '' : dayLineBefore(item.kind === 'queue' ? item.msgs[0].created_at : item.m.created_at, i > 0 ? lastWhen(items[i - 1]) : null);
+    const drawn = _inDrawOrder(items, flip), at = new Map(items.map((it, i) => [it, i]));
+    const rowsHtml = drawn.map((item, k) => {
+        const i = at.get(item); // its place in time: grouping looks at the post before it in time
+        const day = item.nested ? '' : dayLineBefore(item.kind === 'queue' ? item.msgs[0].created_at : item.m.created_at, k > 0 ? (flip ? lastWhen(drawn[k - 1]) : lastWhen(items[i - 1])) : null); // a day line above the first row drawn of each day
         if (item.kind === 'queue') return day + renderTaskQueueRun(item, _formatTime);
         const m = item.m;
         const agent = boardSenderName(m);
@@ -407,10 +431,12 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
             ${replyWithHtml(m)}
             ${parts.actions}
         </div>`;
-    }).join(''));
+    }).join('');
+    morphHtml(msgsEl, flip ? rowsHtml + loadEarlierHtml : loadEarlierHtml + rowsHtml); // the Table ends with its first post: the line is below the rows
     refreshReplies(msgsEl);
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
-    if (wasAtBottom) msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (wasAtBottom) _goLatest(msgsEl, flip);
+    else if (anchor) _placeAnchor(msgsEl, anchor); // new posts went in above what is being read
     msgsEl.dataset.rendered = '1';
     _syncScopeNote();
     _dockSearch.highlight(msgsEl);
@@ -549,8 +575,12 @@ function _dockMoreItems() {
             const v = toChat ? 'chat' : 'table';
             saveBoardView(v);
             const box = document.getElementById('board-panel-msgs');
-            const bottom = box && box.scrollTop >= box.scrollHeight - box.clientHeight - 20;
-            if (box) { applyView(box, v); if (bottom) box.scrollTop = box.scrollHeight; }
+            if (box) { // Table and Chat draw the posts in opposite orders: drawn again, at the latest post if you were there, else at the post you were reading
+                const latest = _atLatest(box, v !== 'table'), was = [...box.querySelectorAll(':scope > .mb-message')].find(r => r.getBoundingClientRect().bottom > box.getBoundingClientRect().top + 1)?.dataset.messageId;
+                applyView(box, v);
+                _renderBoardPanelMessages(box, false);
+                if (latest) _goLatest(box); else if (was) box.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(String(was))}"]`)?.scrollIntoView({ block: 'start' });
+            }
         } },
         { label: _boardChatPaused ? 'Resume team' : 'Pause team', run: () => boardName && _toggleBoardChatPause(boardName) },
         { label: _boardChatSelectMode ? 'Stop exporting' : 'Export', run: () => _toggleBoardChatSelect() },
