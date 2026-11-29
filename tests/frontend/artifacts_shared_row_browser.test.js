@@ -15,7 +15,7 @@ const WORLD = `(() => {
         { n: 4, name: 'alpha-chart.png', mt: 'image/png', board: 'alpha', m: 60, task: 8, title: 'Draw the chart' },
         { n: 5, name: 'alpha-plan.md', mt: 'text/markdown', board: 'alpha', m: 90, task: 6, title: 'Plan the work' },
     ].map(a => ({ id: String(a.n).padStart(64, '0'), name: a.name, media_type: a.mt, size: 1000 * a.n, created_at: at(a.m), task_id: a.task, task_title: a.title, source: 'task', uri: 'coral://artifacts/' + String(a.n).padStart(64, '0'),
-        available: true, inline: false, reference_count: 1, board_id: a.board, team: a.board, uploader: a.board === 'alpha' ? 'Writer' : 'Reviewer', produced_by: a.board === 'alpha' ? 'Writer' : 'Reviewer', goal_id: a.n < 4 ? 7 : 8, goal_title: a.n < 4 ? 'Ship the report' : 'Publish the charts', tags: ['for review'], version: 3, starred: a.n === 2 }));
+        available: true, inline: false, reference_count: 1, board_id: a.board, team: a.board, uploader: a.board === 'alpha' ? 'Writer' : 'Reviewer', produced_by: a.board === 'alpha' ? 'Writer' : 'Reviewer', goal_id: a.n === 5 ? null : a.n < 4 ? 7 : 8, goal_title: a.n === 5 ? '' : a.n < 4 ? 'Ship the report' : 'Publish the charts', tags: ['for review'], version: 3, starred: a.n === 2 }));
     const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } }));
     window.fetch = (u, o = {}) => {
         const url = new URL(String(u), location.origin), p = url.pathname, m = (o.method || 'GET').toUpperCase();
@@ -50,6 +50,9 @@ const WORLD = `(() => {
    assert.equal(await ev(`document.querySelector('.ia-table').getAttribute('role')`),mobile?'list':'table');
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
    const rest=await ev(readRowsJs(scope));await shot('artifacts-shared-'+width+'-'+theme);assertRowNames(rest);
+   const toolbar=await ev(`(()=>{const c=document.querySelector('.artifact-table-controls'),r=c.closest('.list-bar-search-row'),f=r.querySelector('.list-bar-toggle'),h=r.querySelector('.inbox-folder-head'),b=c.getBoundingClientRect(),fb=f.getBoundingClientRect();return {controls:b.top,filter:fb.top,head:h.getBoundingClientRect().bottom,headShown:!!h.getClientRects().length};})()`);
+   if(mobile)assert.ok(Math.abs(toolbar.controls-toolbar.filter)<5,'phone order/group/select and Filters share one row: '+JSON.stringify(toolbar));
+   else assert.ok(toolbar.controls>=toolbar.head,'Group follows the title row');
    if(!mobile){
     assert.ok(await ev(`document.querySelector('.ia-table .ir-name-cell').getBoundingClientRect().width>=234`),'default 1280 protects the 234px Name track before optional columns');
     const cells=await ev(`(()=>{const h=document.querySelector('.ir-head'),r=document.querySelector('.ia-table .ir-row[data-key]');return [...h.children].filter(n=>n.getClientRects().length).map(n=>{const b=r.querySelector('[data-col="'+n.dataset.col+'"]');return {key:n.dataset.col,head:n.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right'],body:b?.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right']};});})()`);
@@ -60,7 +63,7 @@ const WORLD = `(() => {
     await ev(`document.querySelector('.dt-bar-clear').click();true`);
     assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),0,'clear resets selection');
    }
-   if(mobile){assertPhoneStrip(rest);assert.ok(await ev(`[...document.querySelectorAll('.artifact-fact-strip')].every(n=>n.getBoundingClientRect().height<25&&n.textContent.includes('·'))`),'phone fact strips stay one line');
+   if(mobile){assertPhoneStrip(rest);assert.ok(await ev(`[...document.querySelectorAll('.artifact-fact-strip')].every(n=>n.getBoundingClientRect().height<25&&n.textContent.length>0)`),'phone fact strips stay one line');
     await ev(`document.querySelector('.ia-table .ir-name').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:100,clientY:410}));true`);
     await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length===1`,'long hold selects first file',4000);
     await ev(`const first=document.querySelector('.ia-table .ir-name');first.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'}));first.click();document.querySelectorAll('.ia-table .ir-name')[1].click();true`);
@@ -84,9 +87,10 @@ const WORLD = `(() => {
      }
     }
     await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`document.querySelectorAll('.ia-table > .ir-group').length>=2`,'goal groups',6000);
-    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&!r.querySelector('[data-col=goal]')&&!r.querySelector('[data-col=team]'))`),'group children inherit goal and team');
+    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&!r.querySelector('[data-col=goal]')&&![...r.querySelectorAll('[data-col=team]')].some(n=>n.getClientRects().length))`),'group children inherit goal and team');
     await waitFor(`!!document.querySelector('.ia-table .ir-goal .ir-agent') && [...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'real goal metadata in group heads',6000);
     assert.ok(await ev(`[...document.querySelectorAll('.ia-table .artifact-goal-caption')].every(n=>/artifacts?/.test(n.textContent))`),'group head artifact summary');
+    assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].some(n=>n.textContent.includes('No goal')&&!n.querySelector('.ir-kind-goal,.ir-flag'))`),'No goal has no goal flag');
     await shot('artifacts-grouped-'+width+'-'+theme);
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);

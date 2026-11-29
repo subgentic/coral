@@ -10,6 +10,13 @@ const SORT_KEY = 'coral-artifact-table-sort';
 // One contract for header availability and the server's order. Never sort a loaded page.
 export const SORT_WORDS = { name: ['name', 'name_desc'], goal: ['goal', 'goal_desc'], type: ['type', 'type_desc'], size: ['size_asc', 'size'], team: ['team', 'team_desc'], uploader: ['uploader', 'uploader_desc'], status: ['status', 'status_desc'], updated: ['oldest', 'newest'] };
 const columns = [{key:'name',label:'Name'}, {key:'goal',label:'Goal'}, {key:'type',label:'Type'}, {key:'size',label:'Size',align:'end',firstDir:'desc'}, {key:'star',label:'Star',hideLabel:true}, {key:'team',label:'Team'}, {key:'uploader',label:'Uploaded by'}, {key:'status',label:'Status',align:'end'}, {key:'updated',label:'Updated',align:'end',firstDir:'desc'}];
+// A page may contain many goals: keep its metadata reads to three concurrent requests.
+let goalReads = 0;
+const goalQueue = [];
+async function readGoalLimited(run) {
+    if (goalReads < 3) goalReads++; else await new Promise(resolve => goalQueue.push(resolve));
+    try { return await run(); } finally { const next = goalQueue.shift(); if (next) next(); else goalReads--; }
+}
 const views = new WeakMap();
 const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const status = words => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:'To review',tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
@@ -67,11 +74,12 @@ export function artifactsTable(cfg) {
         const groups=new Map();for(const item of cfg.rows){const k=`${item.board_id}:${item.goal_id||0}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
         for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
             const meta=v.goals.get(key);
-            if(first.goal_id&&!v.goals.has(key)&&cfg.readGoal){const context=v.context;v.goals.set(key,null);Promise.resolve(cfg.readGoal(first)).then(g=>{if(v.context!==context||!g||Number(g.id)!==Number(first.goal_id))return;v.goals.set(key,g);v.signature=null;cfg.redraw?.();}).catch(()=>{});}
+            if(first.goal_id&&!v.goals.has(key)&&cfg.readGoal){const context=v.context;v.goals.set(key,null);readGoalLimited(()=>v.context===context?cfg.readGoal(first):null).then(g=>{if(v.context!==context||!g||Number(g.id)!==Number(first.goal_id))return;v.goals.set(key,g);v.signature=null;cfg.redraw?.();}).catch(()=>{});}
             const n=items.length,reviews=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i))).length;
             const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}${reviews?` · ${reviews} to review`:''}`;
             const words={proposed:'Proposed',active:'Active',blocked:'Blocked',done:'Done',dropped:'Dropped'},tones={proposed:'neutral',active:'blue',blocked:'amber',done:'green',dropped:'neutral'};
-            const head=rowOf({kind:first.goal_id?'goal':'group',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary],status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            const head=rowOf({kind:first.goal_id?'goal':'collection',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary],status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            head.classList.add('artifact-goal-head');
             if(!phone){const caption=parts.contextLine([summary]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));

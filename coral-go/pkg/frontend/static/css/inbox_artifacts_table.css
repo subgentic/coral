@@ -51,12 +51,21 @@
  .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px minmax(0,1fr) 22px 24px 104px 72px 26px; }
 }
 
-.ia-table.ir-table .ir-goal .ir-name-cell, .ia-table.ir-table .ir-group .ir-name-cell { flex-wrap: wrap; padding-block: 8px; }
+.ia-table.ir-table .artifact-goal-head .ir-name-cell { flex-wrap: wrap; padding-block: 8px; }
 .ia-table .artifact-goal-caption { flex: 1 0 100%; padding-left: 28px; box-sizing: border-box; }
 
-.list-bar-search-row:has(> .artifact-table-controls) { align-items: center; }
+.list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { align-items: center; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
- .list-bar-search-row:has(> .artifact-table-controls) { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
+ .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
  .list-bar-search-row > .artifact-table-controls { padding: 0; gap: 4px; min-width: 0; flex: 1 1 auto; }
  .list-bar-search-row > .artifact-table-controls .btn { min-height: 44px; padding-inline: 6px; }
+}
+
+.ia-table.ir-table.ir-has-fold [data-col=team] { display: none; }
+
+.list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 7; flex: none; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+ .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls)::before { display: none; }
+ .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .inbox-folder-head { display: none; }
+ .list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 5; flex: 1 1 auto; }
 }
