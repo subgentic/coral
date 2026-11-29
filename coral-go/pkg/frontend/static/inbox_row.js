@@ -236,13 +236,14 @@ function listClick(e) {
     const row = t.closest('.ir-row'), rec = row && list.contains(row) ? models.get(row) : null; if (!rec) return;
     const { m, x } = rec, mod = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button;
     const run = (f, href) => { if (href && mod) return; if (href) e.preventDefault(); f?.(ctl); };
+    const tick = () => { if (!list.classList.contains('ir-selecting') || !m.select) return false; const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return true; };
     if (!ctl) {
         if (t.closest('a, button, input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
-        if (list.classList.contains('ir-selecting') && m.select) { const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return; }
+        if (tick()) return;
         m.open?.run(row); return;
     }
     const [kind, n] = c.split(':'), i = Number(n);
-    if (kind === 'open') run(m.open?.run, m.open?.href);
+    if (kind === 'open') { if (tick()) e.preventDefault(); else run(m.open?.run, m.open?.href); } /* in Select mode a tap on the title ticks the row, as on its body: it never opens it */
     else if (kind === 'star') m.star?.run(ctl);
     else if (kind === 'team' && m.team?.run) run(m.team.run, m.team.href);
     else if (kind === 'agent' && m.agent?.run) m.agent.run(ctl);
