@@ -386,7 +386,7 @@ func (h *SessionsHandler) listArtifactComments(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if caller.Kind == commentCallerAgent && !h.agentMayReadComments(r.Context(), caller.Subject, id) {
-		commentRefuse(w, http.StatusForbidden, "not_yours", "an agent reads the comments of an artifact it uploaded or was asked into")
+		commentRefuse(w, http.StatusForbidden, "not_yours", "an agent reads the comments of an artifact it uploaded or was asked into (an Orchestrator also those of its team's files)")
 		return
 	}
 	if caller.Kind == commentCallerAgent { // the asked agent has read the threads: the owner's thread says "seen by" (#11722)
@@ -1043,8 +1043,10 @@ func (h *SessionsHandler) agentMayReadComments(ctx context.Context, session, id 
 	if _, ok := readUploadRecord(h.cfg.CoralDir(), session, id); ok {
 		return true
 	}
-	asked, err := h.ss.HasArtifactAsk(ctx, id, session)
-	return err == nil && asked
+	if asked, err := h.ss.HasArtifactAsk(ctx, id, session); err == nil && asked {
+		return true
+	}
+	return h.orchestratorOfUploadBoard(ctx, session, id, "") // the team's Orchestrator reads its team's files' threads (task #22394)
 }
 
 // redactCommentViews redacts each comment's text and the text it is on in place; false when the redactor is unavailable (nothing is then to be shown).
