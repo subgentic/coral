@@ -1,5 +1,5 @@
-// The Board tab's controls (the All / Questions / Mentions me pills and the Table | Chat switch) stay on ONE line on a phone (walk 74, #17733 item 3): at 320 and 360 px they wrapped to two,
-// 112 px tall instead of 58, which is a row of the list gone on a screen that shows four. The pills scroll sideways inside their strip (their fade says so); the switch keeps its size.
+// The Board tab's controls stay on ONE line on a phone (walk 74, #17733 item 3): at 320 and 360 px they wrapped to two, 112 px tall instead of 58, which is a row of the list gone on a screen that
+// shows four. Since task #22445 (mock v4) a phone has two menus in place of the strips, "All 4" and "View: Table", with the filter and More icons on the same line.
 // A real board on the isolated dev server (removed again). Shots in CORAL_SCREENSHOT_DIR.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,10 +29,10 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 2, mobile: true });
             await waitFor(`document.documentElement.clientWidth <= ${w + 12}`, `${w} px`, 5000);
             await new Promise(r => setTimeout(r, 400)); // sleep-ok: the bar lays out again after the resize (a page layout, no event)
-            const g = await ev(`(() => { const t = document.querySelector('.mb-table-tools'), kids = [...t.children].map(c => c.getBoundingClientRect()); const sw = document.querySelector('.mb-view-switch').getBoundingClientRect(); return { h: Math.round(t.getBoundingClientRect().height), tops: kids.map(k => Math.round(k.top)), right: Math.round(Math.max(...kids.map(k => k.right))), switchW: Math.round(sw.width), wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
-            if (new Set(g.tops).size !== 1) problems.push(`${w}: the pills and the Table | Chat switch are on different lines: ${JSON.stringify(g)}`);
+            const g = await ev(`(() => { const kids = [...document.querySelectorAll('#mb-tools .mb-pick, #mb-tools .list-bar-toggle, #mb-tools .list-bar-more-btn')].filter(c => c.getClientRects().length).map(c => c.getBoundingClientRect()); const picks = [...document.querySelectorAll('#mb-tools .mb-pick')].filter(c => c.getClientRects().length); return { n: kids.length, picks: picks.length, mids: kids.map(k => Math.round(k.top + k.height / 2)), right: Math.round(Math.max(...kids.map(k => k.right))), dump: (() => { const out = []; const walk = (e, d) => { if (d > 4 || !e.getClientRects().length) return; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); out.push('-'.repeat(d) + e.tagName + '.' + [...e.classList].join('.') + ' x' + Math.round(r.left) + ' y' + Math.round(r.top) + ' w' + Math.round(r.width) + ' h' + Math.round(r.height) + ' ' + cs.display + ' ' + cs.flexDirection + ' ' + cs.flexWrap + ' flex:' + cs.flex); for (const c of e.children) walk(c, d + 1); }; walk(document.getElementById('mb-tools'), 0); return out; })(), strips: [...document.querySelectorAll('.mb-table-tools .mb-pills, .mb-table-tools .mb-view-switch')].some(c => c.getClientRects().length), wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
+            if (g.picks !== 2 || g.strips) problems.push(`${w}: the two menus in place of the strips: ${JSON.stringify(g)}`);
+            if (Math.max(...g.mids) - Math.min(...g.mids) > 4) problems.push(`${w}: the menus and the icons are on different lines: ${JSON.stringify(g)}`);
             if (g.right > w) problems.push(`${w}: the controls run off the screen: ${JSON.stringify(g)}`);
-            if (g.switchW < 100) problems.push(`${w}: the switch was squeezed to ${g.switchW} px`);
             if (!g.wide) problems.push(`${w}: the page is wider than the screen`);
             await shot(`board-tools-${w}`);
         }

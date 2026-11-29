@@ -65,13 +65,18 @@
 1	board_export_render.js	renderMarkdown(e.content, undefined, 'board')
 1	board_export_render.js	subList
 1	board_export_render.js	tag
+1	board_row_head.js	CHEV
+1	board_row_head.js	ago
+1	board_row_head.js	contextHtml(chips)
+1	board_row_head.js	d
+1	board_row_head.js	status
+1	board_row_head.js	tags.ask ? HAND : BUBBLE
+1	board_row_head.js	w
 1	board_system_lines.js	head
 1	board_system_lines.js	lines
 1	board_table.js	cls
-1	board_table.js	layoutChips(chips)
 1	board_table.js	tagHtml
 1	board_table.js	taskLink
-1	board_table.js	timeHtml
 1	board_window.js	BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), Stri
 1	board_window.js	alignClass
 1	board_window.js	askBadge(m)

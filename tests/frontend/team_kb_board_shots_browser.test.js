@@ -1,0 +1,82 @@
+// Task #22445 (goal #347, mock v4 b4064c6b): the team page's Knowledge and Board tabs drawn from the mock's own records, at 1280 and 390. Knowledge: five entries (the index, a hand note, three agents' notes) with
+// their tags, From, Kind and per-entry Updated times (the bundle is stubbed in the shape of GET /api/teams/detail/<team>/knowledge). Board: the mock's question, post with a reply and waiting post, posted through the real
+// board API of the isolated server, in the Table view. With CORAL_SCREENSHOT_DIR set it saves one picture of each; the checks are the shape the mock asks for. Isolated dev server; drives Chrome over CDP.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { install: installTP, seed, post, openTeam, goTab } = require('./helpers/team_page');
+const BASE = require('./test_base').BASE;
+const { removeBoards } = require('./helpers/board_cleanup');
+
+const TEAM = `qa-kbb-${Date.now() % 100000}`;
+const ago = m => new Date(Date.now() - m * 60000).toISOString();
+const fm = (title, tags) => `---\ntype: Agent Knowledge\ntitle: ${title}\ntags: [${tags.join(', ')}]\n---\n\n# ${title}\n\nNotes.\n`;
+const BUNDLE = { exists: true, team_name: TEAM, created_at: '', index: `---\ntype: Team Knowledge Bundle\ntitle: ${TEAM}\ntags: [team index, overview]\n---\n\n# Index\n`, index_updated_at: ago(12), agents: [
+    { name: 'note-promo-retry', content: fm('Promo validation & retry rules', ['checkout', 'conventions']), updated_at: ago(130) },
+    { name: 'UI Designer', content: fm('UI Designer', ['tokens', 'mobile-390']), updated_at: ago(1320) },
+    { name: 'API Builder', content: fm('API Builder', ['webhooks', 'idempotency']), updated_at: ago(2880) },
+    { name: 'QA Scout', content: fm('QA Scout', ['a11y', 'smoke-tests']), updated_at: ago(5760) }] };
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { settle, coralReady } = require('./helpers/wait').bind(ev);
+    const failures = [];
+    const check = (name, ok, detail = '') => { if (ok) console.log(`  ok  ${name}`); else { failures.push(name); console.log(`  FAIL ${name} ${detail}`); } };
+    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); await settle(250); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const stub = () => ev(`(() => { window.__bundle = ${JSON.stringify(BUNDLE)}; const R = window.fetch.bind(window);
+        window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const m = String((o && o.method) || 'GET').toUpperCase();
+            if (m === 'GET' && /\\/api\\/teams\\/detail\\/[^/]+\\/knowledge$/.test(url.pathname)) return Promise.resolve(new Response(JSON.stringify(window.__bundle), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            return R(u, o); }; return true; })()`);
+    let seeded = false;
+    const seedBoard = async () => {
+        if (seeded) return; seeded = true;
+        const B = `/api/board/${TEAM}`;
+        for (const id of ['API Builder', 'UI Designer', 'QA Scout', 'Release Pilot']) await post(ev, `${B}/subscribe`, { subscriber_id: id, job_title: id }); // a team's board names each agent by its job title, the name the mock shows
+        await post(ev, `${B}/messages`, { subscriber_id: 'Release Pilot', content: 'Staging email smoke test for #419 is ready to run as soon as the staging SMTP permission is approved. @Operator\n\nDry run targets only the synthetic sandbox sink (zero customer addresses).' });
+        const up = await post(ev, `${B}/messages`, { subscriber_id: 'UI Designer', content: 'Uploaded checkout-mock-v3.html for review for #412: sticky summary footer and promo states verified at 1280 + 390. @Orchestrator @QA Scout\n\n1. Promo error Banner and empty-cart illustration updated in Dark and Light.\n2. All phone checks passed at 390x844 with 0px horizontal overflow.' });
+        await post(ev, `${B}/messages`, { subscriber_id: 'QA Scout', content: 'Confirmed zero layout shift on hover and tab-focus across promo inputs.', reply_to: up.id });
+        await post(ev, `${B}/messages`, { subscriber_id: 'API Builder', ask: true, content: '@Operator Should expired promo codes on #412 stay visible as strikethrough or clear on submit?\n\nBoth options pass the accessibility check.' });
+    };
+    const open = async (w, mobile) => {
+        await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 844 : 900, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
+        await seed(ev, TEAM); await stub(); await seedBoard();
+        if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
+        await openTeam(ev, waitFor, TEAM).catch(() => {});
+    };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const [w, mobile] of [[1280, false], [390, true]]) {
+            await open(w, mobile);
+            await goTab(ev, settle, 'Knowledge');
+            await waitFor(`document.querySelectorAll('#team-panel-knowledge .ir-row').length >= 5`, 'the knowledge rows', 10000);
+            const k = await ev(`(() => { const rows = [...document.querySelectorAll('#team-panel-knowledge .ir-row')]; return { n: rows.length, kinds: rows.map(r => r.querySelector('.chip[class*="ir-tone-"]')?.textContent), times: rows.map(r => r.querySelector('.ir-time')?.textContent || ''), tags: rows.map(r => [...r.querySelectorAll('.kn-row-tag')].map(t => t.textContent).join(',')), head: [...document.querySelectorAll('#team-panel-knowledge [role=columnheader]')].map(h => h.textContent.trim()), wide: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
+            check(`${w}: five entries, Kind chips Index · Hand note · Distilled`, k.n === 5 && k.kinds[0] === 'Index' && k.kinds.includes('Hand note') && k.kinds.filter(x => x === 'Distilled').length === 3, JSON.stringify(k.kinds));
+            check(`${w}: each entry has its own Updated time`, new Set(k.times).size === 5 && k.times.every(Boolean), JSON.stringify(k.times));
+            check(`${w}: the tags are drawn`, k.tags[0] === 'team index,overview', JSON.stringify(k.tags));
+            if (!mobile) check('1280: the header is Entry · Tags · From · Kind · Updated', k.head.map(h => h.replace(/[↑↓↕]$/, '')).join('|') === 'Entry|Tags|From|Kind|Updated', JSON.stringify(k.head));
+            check(`${w}: no sideways scroll (Knowledge)`, k.wide);
+            await shot(`kb-knowledge-${w}`);
+            await goTab(ev, settle, 'Board');
+            await ev(`(() => { const t = document.querySelector('.mb-view-btn[data-view="table"]'); if (t && t.getAttribute('aria-pressed') !== 'true') t.click(); return true; })()`);
+            await waitFor(`document.querySelectorAll('.mb-table > .mb-message[data-message-id]').length >= 4`, 'the board rows', 10000);
+            const b = await ev(`(() => { const rows = [...document.querySelectorAll('.mb-table > .mb-message[data-message-id]')].filter(r => r.getClientRects().length); const r = rows.find(x => /expired promo/.test(x.textContent)); const h = r.querySelector('.mb-row-toggle');
+                return { kind: !!h.querySelector('.mb-row-kind svg'), ctx: h.querySelector('.mb-row-tags')?.textContent.trim() || '', who: h.querySelector('.mb-row-who')?.textContent || '', status: h.querySelector('.mb-row-status')?.textContent.trim() || '', replies: rows.find(x => /checkout-mock-v3/.test(x.textContent))?.querySelector('.mb-row-status')?.textContent.trim() || '', chev: !!h.querySelector('.mb-row-chev'), wide: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
+            check(`${w}: a board row has the kind glyph, the sender and a chevron`, b.kind && b.who === 'API Builder' && b.chev, JSON.stringify(b));
+            check(`${w}: the context line names the task and the mention`, /#412/.test(b.ctx) && /@Operator/.test(b.ctx), JSON.stringify(b.ctx));
+            check(`${w}: the question's status is Question; the post with a reply says 1 reply`, /Question/.test(b.status) && b.replies === '1 reply', JSON.stringify([b.status, b.replies]));
+            check(`${w}: no sideways scroll (Board)`, b.wide);
+            const fit = await ev(`(() => { const rows = [...document.querySelectorAll('.mb-table > .mb-message[data-message-id]')].filter(r => r.getClientRects().length && r.getBoundingClientRect().height); return rows.map(r => { const h = r.querySelector(':scope > .mb-row-toggle'), hb = h.getBoundingClientRect(), c = h.querySelector('.mb-row-chev').getBoundingClientRect(), who = h.querySelector('.mb-row-sender').getBoundingClientRect(), te = h.querySelector('.message-time'), t = te.getBoundingClientRect(); return { tfit: te.scrollWidth <= te.clientWidth + 1, gap: Math.round(hb.right - c.right), overlap: who.right > t.left + 1, cols: getComputedStyle(h).gridTemplateColumns, kids: [...h.children].map(k => k.className + ':' + Math.round(k.getBoundingClientRect().left) + '-' + Math.round(k.getBoundingClientRect().right)).join(' '), row: Math.round(r.getBoundingClientRect().width), head: Math.round(hb.width) }; }); })()`);
+            check(`${w}: a row's head is as wide as the row (no room kept for a hidden Reply), the chevron at the right edge, the time whole and clear of the sender`, fit.every(f => f.gap <= 32 && !f.overlap && f.tfit && f.head >= f.row - 4), JSON.stringify(fit));
+            await shot(`kb-board-${w}`);
+            if (!mobile) {
+                await ev(`(() => { const r = [...document.querySelectorAll('.mb-table > .mb-message[data-message-id]')].find(x => /checkout-mock-v3/.test(x.textContent)); r.querySelector('.mb-row-toggle').click(); return true; })()`);
+                await settle(300); await shot(`kb-board-${w}-open`);
+            }
+        }
+    } catch (e) { failures.push(String(e && e.stack || e)); console.log(e); }
+    await removeBoards(ev, [TEAM]).catch(() => {});
+    await client.close();
+    if (failures.length) { console.log(`team_kb_board_shots: ${failures.length} failed`); process.exit(1); }
+    console.log('team_kb_board_shots: all checks passed'); process.exit(0);
+})();

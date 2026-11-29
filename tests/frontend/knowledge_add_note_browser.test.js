@@ -42,11 +42,10 @@ const TEAM = `qa-note-${Date.now() % 100000}`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await open({ exists: true, team_name: TEAM, created_at: '2026-11-14T05:00:00Z', index: '# Index\n\nThe team.', agents: [{ name: 'Backend Dev', content: 'Backend knowledge text.' }] });
-        await S.run('Add note sits beside Distill knowledge, and a line says what Distill does and costs before it runs', async () => {
-            const d = await ev(`(() => { const bar = document.querySelector('.team-knowledge-body .team-toolbar-row'); const b = [...bar.querySelectorAll('button')].map(x => x.textContent); const hint = document.querySelector('.team-distill-hint'); const a = bar.querySelector('.team-add-note').getBoundingClientRect(), t = bar.querySelector('.team-distill').getBoundingClientRect();
+        await S.run('Add note sits beside Distill knowledge (what Distill costs is asked when it is pressed: knowledge_distill_one)', async () => {
+            const d = await ev(`(() => { const bar = document.querySelector('.team-knowledge-body .team-toolbar-row'); const b = [...bar.querySelectorAll(':scope > button')].map(x => x.textContent); const hint = document.querySelector('.team-distill-hint'); const a = bar.querySelector('.team-add-note').getBoundingClientRect(), t = bar.querySelector('.team-distill').getBoundingClientRect();
                 return { b, hint: hint ? hint.textContent : '', gap: Math.round(t.left - a.right), m: [getComputedStyle(bar.querySelector('.team-add-note')).marginLeft, getComputedStyle(bar.querySelector('.team-distill')).marginLeft, bar.querySelector('.team-add-note').nextElementSibling === bar.querySelector('.team-distill'), getComputedStyle(bar).columnGap, bar.className], sameRow: Math.abs(a.top - t.top) < 4, loaded: performance.getEntriesByType('resource').some(r => /team_knowledge_note\\.js/.test(r.name)) }; })()`);
             assert.deepEqual(d.b, ['Add note', 'Distill knowledge']); assert.ok(d.sameRow && d.gap >= 4 && d.gap <= 48, JSON.stringify({ gap: d.gap, sameRow: d.sameRow, m: d.m }));
-            assert.ok(/two model calls per agent and one for the team/.test(d.hint) && /rewrites each agent.s notes, edits included/.test(d.hint) && /Notes you add are kept/.test(d.hint) && /Claude plan/.test(d.hint), d.hint);
             assert.equal(d.loaded, false, 'the form is not loaded until the button is pressed');
             await shot('knowledge-add-note-bar');
         });
@@ -76,7 +75,7 @@ const TEAM = `qa-note-${Date.now() % 100000}`;
             assert.ok(/Tag on green\./.test(await ev(`window.__tp.pane().innerText`)));
             const rows = await ev(`window.__tp.rows()`);
             assert.ok(rows.some(r => /^Release rules\b.*Added by hand/.test(r)), JSON.stringify(rows));
-            assert.ok(rows.some(r => /^Backend Dev\b.*Backend Dev's sessions/.test(r)), 'the agent row is as it was: ' + JSON.stringify(rows));
+            assert.ok(rows.some(r => /^Backend Dev\b.*Distilled/.test(r)), 'the agent row is as it was: ' + JSON.stringify(rows));
             await shot('knowledge-add-note-saved');
         });
         await S.run('a title that is taken says so and keeps the text', async () => {
@@ -91,7 +90,7 @@ const TEAM = `qa-note-${Date.now() % 100000}`;
         });
         await S.run('a team with no knowledge yet offers Add note beside Distill knowledge', async () => {
             await open({ exists: false });
-            const d = await ev(`({ line: document.querySelector('.team-knowledge-body .empty-state-line').textContent, hint: document.querySelector('.team-knowledge-body .empty-state-hint').textContent, b: [...document.querySelectorAll('.team-knowledge-body .team-toolbar-row button')].map(x => x.textContent) })`);
+            const d = await ev(`({ line: document.querySelector('.team-knowledge-body .empty-state-line').textContent, hint: document.querySelector('.team-knowledge-body .empty-state-hint').textContent, b: [...document.querySelectorAll('.team-knowledge-body .team-toolbar-row > button')].map(x => x.textContent) })`);
             assert.equal(d.line, 'No knowledge yet.'); assert.ok(/Add note writes one by hand/.test(d.hint), d.hint); assert.deepEqual(d.b, ['Add note', 'Distill knowledge']);
             await ev(`document.querySelector('.team-add-note').click(); true`);
             await waitFor(`!!document.querySelector('#detail-pane .knowledge-note-form')`, 'the form', 8000);

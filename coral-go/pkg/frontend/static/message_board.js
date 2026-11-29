@@ -10,7 +10,7 @@ import { agentWords } from './agent_words.js';
 import { state } from './state.js';
 import { initGrowingTextarea } from './growing_textarea.js';
 import { mountBoardSearch, resetBoardSearch, highlightBoard } from './board_search.js';
-import { applyView, setAllRows, forgetOpenRows, watchFold, boardView, mountTableTools, saveBoardView, onRowActions } from './board_table.js';
+import { applyView, setAllRows, forgetOpenRows, watchFold, boardView, mountTableTools, saveBoardView, onRowActions, countPills } from './board_table.js';
 import { openTask } from './task_navigation.js';
 import { launchBlockedReason } from './hub_access.js';
 import { registerActions, textOf, withId } from './actions.js';
@@ -229,8 +229,9 @@ function applyBoardTable(project) {
     mountTableTools(host, {
         view: boardView(), pill: _pill,
         onView: v => { const bottom = isAtBottom(box); saveBoardView(v); applyView(box, v); if (bottom) box.scrollTop = box.scrollHeight; },
-        onPill: p => { _pill = p; box.setAttribute('data-pill', p); },
+        onPill: p => { _pill = p; box.setAttribute('data-pill', p); }, exportBtn: true,
     });
+    countPills(box);
 }
 
 onRowActions('.mb-messages-scroll', { reply: replyToMessage, link: copyMessageLink, task: (id, el) => openTask(bs.currentProject, id, el) });

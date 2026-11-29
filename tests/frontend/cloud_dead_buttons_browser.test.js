@@ -27,9 +27,9 @@ const TEAM = `qa-dead-${Date.now() % 100000}`;
         await goTab(ev, settle, 'Knowledge');
         await waitFor(`!!document.querySelector('.team-knowledge-body .team-distill')`, 'the Knowledge tab', 10000);
     };
-    const bar = () => ev(`[...document.querySelectorAll('.team-knowledge-body .team-toolbar-row button')].filter(b => !b.hidden && b.checkVisibility({ checkVisibilityCSS: true })).map(b => b.textContent)`);
+    const bar = () => ev(`[...document.querySelectorAll('.team-knowledge-body .team-toolbar-row button:not(.kn-source-btn)')].filter(b => !b.hidden && b.checkVisibility({ checkVisibilityCSS: true })).map(b => b.textContent)`);
     const openEntry = async () => {
-        await ev(`(() => { const r = [...document.querySelectorAll('.team-knowledge-body tr[data-key]')].find(x => /Backend Dev/.test(x.textContent)); r.click(); return true; })()`);
+        await ev(`(() => { const r = [...document.querySelectorAll('.team-knowledge-body .ir-row[data-row-key]')].find(x => /Backend Dev/.test(x.textContent)); r.click(); return true; })()`);
         await waitFor(`/Backend Dev/.test(document.querySelector('#detail-pane .detail-title')?.textContent || '') && /Backend knowledge text/.test(document.querySelector('#detail-pane')?.innerText || '')`, 'the entry pane with its text', 8000); // a pane with no action has no bar at all
         return ev(`[...document.querySelectorAll('#detail-pane .detail-foot button')].map(b => b.textContent)`);
     };

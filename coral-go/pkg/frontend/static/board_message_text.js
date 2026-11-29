@@ -38,13 +38,13 @@ export function replyWithHtml(m) {
 }
 
 /** A question (post --ask, #7794): a small "Question" mark on the message, "answered" once each member it asks has answered; the title says who it still waits on. Words, not colour alone. */
-export function askBadge(m) {
+export function askBadge(m, short = false) { // short: a table head's word, Answered (mock v4)
     const ask = m && m.ask;
     if (!ask || typeof ask !== 'object') return '';
     const open = Array.isArray(ask.open) ? ask.open.map(String) : [];
     const done = ask.answered === true || open.length === 0;
     const title = done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
-    return `<span class="chip chip-tag mb-external-badge mb-ask-badge${done ? ' is-answered' : ''}" title="${escapeAttr(title)}">Question${done ? ' \u00b7 answered' : ''}</span>`;
+    return `<span class="chip chip-tag mb-external-badge mb-ask-badge${done ? ' is-answered' : ''}" title="${escapeAttr(title)}">${done && short ? 'Answered' : `Question${done ? ' \u00b7 answered' : ''}`}</span>`;
 }
 
 /** A board chat message a Coral Hub user sent through the Hub (#3377). origin is set by the

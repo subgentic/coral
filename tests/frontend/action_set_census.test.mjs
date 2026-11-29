@@ -18,7 +18,8 @@ for (const rel of files) {
 }
 assert.deepEqual(again, [], `a button that retries says Retry:\n${again.join('\n')}`);
 for (const [rel, cls] of [['static/board_window.js', 'mb-delete-msg-btn']]) {
-    const t = read(rel), at = t.indexOf(cls), btn = t.slice(at, t.indexOf('</button>', at));
+    const t = read(rel), at = t.search(new RegExp(`class="[^"]*\\b${cls}\\b`)), // the button's own class attribute, not a querySelector that names it earlier
+          btn = t.slice(at, t.indexOf('</button>', at));
     assert.ok(/material-icons[^>]*>delete</.test(btn) && !/&times;|×/.test(btn), `${rel}: ${cls} is the delete icon, not a ×: ${btn.slice(-120)}`);
 }
 for (const [rel, cls] of [['static/notifications.js', 'notification-toast-close'], ['static/chat_find.js', 'chat-find-close'], ['static/preview_pane.js', 'preview-tab-close'], ['static/update_check.js', 'update-toast-close'], ['static/worktree_dock.js', 'worktree-dock-dismiss'], ['static/artifact_comments.js', 'ac-sheet-close'], ['static/controls.js', 'macro-delete-btn'], ['templates/index.html', 'tmux-missing-banner-close'], ['templates/includes/views/live_session.html', 'composer-error-dismiss']]) {
@@ -27,7 +28,8 @@ for (const [rel, cls] of [['static/notifications.js', 'notification-toast-close'
     assert.ok(/ic-(close|delete)/.test(line) && !/&times;|×|✕/.test(line), `${rel}: ${cls} is drawn by the shared icon class, not a typed glyph: ${line.slice(0, 140)}`);
 }
 for (const [rel, cls] of [['static/changed_files.js', 'file-more-btn'], ['static/board_window.js', 'mb-msg-more']]) {
-    const t = read(rel), at = t.indexOf(cls), line = t.slice(at, t.indexOf('</button>', at));
+    const t = read(rel), at = t.search(new RegExp(`class="[^"]*\\b${cls}\\b`)), // the button's own class attribute, not a querySelector that names it earlier
+          line = t.slice(at, t.indexOf('</button>', at));
     assert.ok(/ic-more/.test(line) && !/&hellip;|&#x22EF;|⋯|…/.test(line), `${rel}: ${cls} draws the shared three-dot icon, not a typed glyph: ${line.slice(0, 160)}`);
 }
 const dead = [];
