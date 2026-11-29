@@ -24,7 +24,7 @@ export function artifactsTable(cfg) {
     if(v.signature===signature)return v.result;
     v.signature=signature;
     const {list} = v;
-    list.classList.toggle('ir-table', !phone); list.setAttribute('role', phone ? 'list' : 'table');
+    list.classList.toggle('ir-table', !phone);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
     list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
     let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
     st.sort ||= saved && SORT_WORDS[saved.key] && ['asc','desc'].includes(saved.dir) ? saved : {key:'updated',dir:'desc'};
@@ -61,9 +61,8 @@ export function artifactsTable(cfg) {
     if(!phone) list.prepend(rowHeader({columns:columns.map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
     if(cfg.group==='goal'){
         const groups=new Map();for(const item of cfg.rows){const k=`${item.board_id}:${item.goal_id||0}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
-        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${key.replace(/[^a-z0-9]/gi,'-')}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal');if(!phone)body.setAttribute('role','rowgroup');
-            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',select:all(items.filter(eligible)),team:{text:cfg.placeOf(first)},fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone}).row;
-            if(!phone){head.setAttribute('role','row');head.querySelector('.ir-title')?.setAttribute('aria-colspan','8');}
+        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${key.replace(/[^a-z0-9]/gi,'-')}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
+            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',select:all(items.filter(eligible)),team:{text:cfg.placeOf(first)},fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
     swapRows(list,nodes);
