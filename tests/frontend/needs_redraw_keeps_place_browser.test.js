@@ -39,6 +39,6 @@ const BASE = require('./test_base').BASE;
     if(after.key!==before.key)failures.push(width+' '+trigger+' focus left the reading row: '+JSON.stringify(after));
    }
   }
-  assert.deepEqual(failures,[]);
+  assert.equal(failures.join('\n'),'','the reading place moved on a refresh (each line is a width, a trigger and what moved):');
  }finally{await removeBoards(ev,[board]);await client.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
