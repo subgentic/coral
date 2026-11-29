@@ -60,7 +60,7 @@
  .list-bar-search-row > .artifact-table-controls .btn { min-height: 44px; padding-inline: 6px; }
 }
 
-.ia-table.ir-table.ir-has-fold [data-col=team] { display: none; }
+.ia-table.ir-table.ir-has-fold .artifact-child [data-col=team] { display: none; }
 
 .list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 7; flex: none; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
@@ -78,5 +78,12 @@
 .artifact-fact-strip .ir-context { min-width: 0; overflow: hidden; }
 .artifact-fact-strip .ir-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-table.ir-table .artifact-goal-head > .ir-sel { align-self: start; padding-top: 14px; }
-.ia-table .artifact-goal-caption .ir-team { margin-left: 10px; }
+/* Goal heads retain Team beside the driver; children inherit Team and have no track. */
+.ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) 84px 108px 104px 72px 26px; }
+.ia-table.ir-table .artifact-goal-head .ir-name-cell.ir-span { grid-column: 2; }
+.ia-table.ir-table .artifact-goal-head [data-col=star] { display: none; }
+.ia-table.ir-table .artifact-goal-head [data-col=team] { display: inline-block; }
+@container ia-table (width < 840px) {
+ .ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) 84px 24px 104px 72px 26px; }
+}
 .ia-table:not(.ir-table) .ir-ver { border: 0; padding: 0; }
