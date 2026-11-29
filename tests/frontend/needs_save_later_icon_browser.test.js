@@ -1,4 +1,4 @@
-// #22132 (Operator 11-28: "It can show on hover as an icon"): a Needs you file row's Save for later. At 1280 it is one square outlined icon button (the font's bookmark_border, 30 by 30, grey, tooltip
+// #22132 (Operator 11-28: "It can show on hover as an icon"): a Needs you file row's Save for later. At 1280 it is one square icon button, no outline (#22320) (the font's bookmark_border, 30 by 30, grey, tooltip
 // "Save for later", named for its file) in the row's hover actions, shown on hover and on keyboard focus in place of the agent's icon and the time; a click sends the existing save decision (POST .../review
 // {decision:'save'}, #11641), the row leaves for Saved, and the keyboard lands on the next row. On a phone (390, touch) the row draws no icon: "Save for later" is words in the row's ⋯ menu and sends the same
 // write. No row changes height on hover or focus; on a phone the right side is two lines (New, the agent and the ⋯, then the time). Three invented files on a stubbed team (one a version 2 with a question
@@ -50,9 +50,19 @@ const team = 'savelater-' + Date.now().toString(36);
                 assert.ok(s.inRow && s.w === 30 && s.h === 30, `${at}one square 30 by 30 button inside the row: ${JSON.stringify(s)}`);
                 assert.equal(s.glyph, 'bookmark_border', `${at}the outline bookmark`); assert.ok(s.glyphW > 0 && s.glyphW <= 24, `${at}the font draws it as an icon, not its name as text (${s.glyphW} px wide)`);
                 assert.equal(s.title, 'Save for later', `${at}its tooltip`); assert.ok(s.label.startsWith('Save for later: Launch plan.md'), `${at}named for its file: "${s.label}"`);
-                assert.equal(s.border, '1px solid', `${at}outlined as the other hover buttons`); assert.equal(s.color, s.grey, `${at}grey (--text-secondary), not purple or blue`);
+                assert.equal(await ev(`getComputedStyle(${rows}[0].querySelector('.nl-save-later')).borderTopColor`), 'rgba(0, 0, 0, 0)', `${at}no outline (#22320): the quiet icon button the row's other controls are, the hover fill is its affordance`); assert.equal(s.color, s.grey, `${at}grey (--text-secondary), not purple or blue`);
                 assert.ok(!s.agent && !s.time, `${at}it takes the agent's and the time's place: ${JSON.stringify(s)}`);
                 const hoverH = await ev(`${rows}.map(r => r.getBoundingClientRect().height)`); assert.deepEqual(hoverH, restH, `${at}no row changes height on hover (at rest ${restH}, hovered ${hoverH})`);
+                // #22320: on every row, tall or short, the button is centred on the row's height and the same distance inside its right edge, whatever the time says
+                const geo = [];
+                for (const n of [0, 1, 2]) {
+                    const b = await ev(`(() => { const r = ${rows}[${n}].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+                    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y });
+                    await waitFor(`!!${rows}[${n}].querySelector('.nl-save-later')?.getClientRects().length && getComputedStyle(${rows}[${n}].querySelector('.nl-hover-actions')).visibility === 'visible'`, `${at}hover shows Save for later on row ${n}`, 5000);
+                    geo.push(await ev(`(() => { const r = ${rows}[${n}], rr = r.getBoundingClientRect(), br = r.querySelector('.nl-save-later').getBoundingClientRect(); return { dy: Math.round(((br.top + br.height / 2) - (rr.top + rr.height / 2)) * 10) / 10, inset: Math.round(rr.right - br.right), w: Math.round(br.width), h: Math.round(br.height) }; })()`));
+                }
+                assert.ok(geo.every(g => Math.abs(g.dy) <= 1 && g.inset === geo[0].inset && g.inset >= 8 && g.w === 30 && g.h === 30), `${at}centred on each row and the same distance inside its right edge: ${JSON.stringify(geo)}`);
+                await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y });
                 await swapTheme(ev, 'light'); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'the theme change has finished drawing', 5000); await shot('needs-save-later-1280-light');
                 await swapTheme(ev, 'dark'); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'the theme change has finished drawing', 5000); await shot('needs-save-later-1280-dark'); await swapTheme(ev, 'light');
                 // keyboard: focus on the row shows it too, and Tab reaches it

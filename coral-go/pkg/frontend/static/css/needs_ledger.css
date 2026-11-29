@@ -838,7 +838,11 @@
 }
 
 /* #22132: a file row's Save for later, a square outlined icon button that takes the agent's and the time's place on hover or focus. */
-.nl-hover-actions .btn.nl-save-later { width: var(--needs-control-height); min-width: var(--needs-control-height); height: var(--needs-control-height); padding: 0; justify-content: center; color: var(--text-secondary); }
+/* #22320: no outline (the row's quiet icon buttons have none, the hover fill is the affordance), 30 px with a mouse and 44 px on touch, the bookmark centred in it; and out of the flow at the row's right padding edge, centred on the row's height, so a tall row (a question line) and a wide time ("15 min ago") never move it. */
+.nl-hover-actions .btn.nl-save-later { width: var(--needs-control-height); min-width: var(--needs-control-height); height: var(--needs-control-height); padding: 0; justify-content: center; align-items: center; color: var(--text-secondary); border-color: transparent; background: transparent; }
+.nl-hover-actions .btn.nl-save-later:is(:hover,:focus-visible) { color: var(--text-primary); background: color-mix(in srgb,var(--text-primary) 10%,transparent); }
+.nl-hover-actions.nl-save-hover { position: absolute; inset-block: 0; right: 14px; margin: 0; min-width: 0; align-items: center; }
+@media (pointer:coarse) { .nl-hover-actions .btn.nl-save-later { width: 44px; min-width: 44px; height: 44px; } }
 .nl-save-later .nl-icon { flex: none; width: auto; height: auto; line-height: 1; }
 .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { visibility: hidden; }
 @media (pointer:coarse) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; visibility: visible; } }
