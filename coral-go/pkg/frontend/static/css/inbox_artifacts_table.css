@@ -7,7 +7,7 @@
 .artifact-table-controls .btn[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .artifact-fact-strip { display: flex; gap: 5px; white-space: nowrap; overflow: hidden; align-items: center; }
 .artifact-fact-strip > :last-child { overflow: hidden; text-overflow: ellipsis; }
-.ia-table .ir-ver { border: 1px solid var(--control-border); border-radius: 5px; padding: 0 5px; }
+.ia-table .ir-ver { border: 1px solid var(--control-border); border-radius: var(--radius-sm); padding: 0 5px; }
 .ia-table .artifact-type { border-radius: 5px; }
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell { position: relative; }
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell::before { content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 12px; border-left: 1px solid var(--ir-rail); }
