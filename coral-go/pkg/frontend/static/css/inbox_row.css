@@ -84,7 +84,7 @@
 .ir-team .team-label-link { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } /* a long team name ends in an ellipsis at every width */
 .ir-team .team-label-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration-color: currentColor; }
 .ir-side > .ir-agent { grid-column: agent; }
-.ir-agent { gap: 6px; }
+.ir-agent:not(.ir-row) { gap: 6px; } /* avatar/name groups share this class with agent-kind grid rows; their gap must not create 29 empty row gutters */
 .ir-cell > .ir-agent { display: inline-flex; align-items: center; } /* in a table cell the avatar keeps its gap to the name (ART-MUST-1) */
 .ir-agent-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); flex: none; }
 .ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; gap: 4px; } /* gap: the New label beside a status (task #22510) */
