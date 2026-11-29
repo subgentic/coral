@@ -59,17 +59,18 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Plan Writer', job_title: 'Writer' }) }).then(() => true)`);
             await ev(`(() => { const original = window.fetch;
                 const row = (id, name, extra) => Object.assign({ id, name, media_type: 'text/markdown', size: 4200, created_at: new Date(Date.now() - 3600000).toISOString(), updated_at: new Date(Date.now() - 3600000).toISOString(), source: 'upload', available: true, uri: 'coral://artifacts/' + id, produced_by: 'Plan Writer', board_id: ${JSON.stringify(team)}, tags: [] }, extra);
-                const items = [row('${H3}', 'release-plan.md', { file_id: '${FILE}', version:3, version_line: ${JSON.stringify(lineOf(3))} }), row('${'7'.repeat(64)}', 'plain-notes.md', {})];
+                const items = [row('${H3}', 'release-plan.md', { file_id: '${FILE}', version:3, version_line: ${JSON.stringify(lineOf(3))} }), row('${'7'.repeat(64)}', 'plain-notes.md', {}), row('${'6'.repeat(64)}', 'first-version.md', {version:1})];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
-                    if (u.pathname === '/api/team-artifacts') return Promise.resolve(new Response(JSON.stringify({ artifacts: items, teams: [], all: 2, total: 2, tag_counts: {}, has_more: false, truncated: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                    if (u.pathname === '/api/team-artifacts') return Promise.resolve(new Response(JSON.stringify({ artifacts: items, teams: [], all: 3, total: 3, tag_counts: {}, has_more: false, truncated: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     return original(url, opts); };
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('artifacts')).then(() => true)`);
-            try { await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length >= 2`, at + 'the two rows', 15000); }
+            try { await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length === 3`, at + 'the three rows', 15000); }
             catch (e) { const d = await ev(`JSON.stringify({ rows: document.querySelectorAll('tbody tr').length, text: (document.getElementById('group-table-view') || document.body).innerText.slice(0, 300) })`).catch(x => String(x)); throw new Error(e.message + ' | page: ' + d); }
             const rows = await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map(r => r.textContent)`);
             check(await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].find(r=>r.querySelector('.ir-name')?.textContent==='release-plan.md')?.querySelector('.ir-ver')?.textContent==='v3'`),at+`the shared row shows its latest v3 label: ${JSON.stringify(rows)}`);
             check(await ev(`![...document.querySelectorAll('.ia-table .ir-row[data-key]')].find(r=>r.querySelector('.ir-name')?.textContent==='plain-notes.md')?.querySelector('.ir-ver')`),at+`a row with no version has no version label: ${JSON.stringify(rows)}`);
+            check(await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].find(r=>r.querySelector('.ir-name')?.textContent==='first-version.md')?.querySelector('.ir-ver')?.textContent==='v1'`),at+'an explicit version 1 retains its label');
             await removeBoards(ev, [team]).catch(() => {});
         }
 
