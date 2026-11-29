@@ -16,6 +16,7 @@ const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: r
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 import { loadStyles } from './lazy_styles.js';
+await loadStyles('team_tasks.css'); // the Tasks rows' few rules (task #22534); not at start (page_weight)
 await loadStyles('phone_lists.css'); // the phone form of a team list (#12230); not at start (page_weight)
 import { goalTitle, refreshGoalTitles, readGoal, readGoalChoices, noGoalLabel } from './task_goals.js';
 import { statusClass } from './goal_words.js';

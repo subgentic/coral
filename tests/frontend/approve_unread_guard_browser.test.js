@@ -40,6 +40,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const openTeam = async()=>{await ev(`window.openTeamPage('${team}',{tab:'needs'});true`);await waitFor(`document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row').length===3`,at+'team-scoped Needs files');};
             const press = async n=>{
                 await ev(`(()=>{const r=[...document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row')].find(r=>r.textContent.includes('plan-${n}.md'));r.querySelector('input[type=checkbox]').click();return true})()`);
+                await waitFor(`!!document.querySelector('#team-panel-needs .dt-bar-action')`,at+'the selection bar (its code loads on the first selection)');
                 await ev(`(()=>{const b=[...document.querySelectorAll('#team-panel-needs .dt-bar-action')].find(b=>(b.getAttribute('aria-label')||b.textContent)==='Approve');b.click();return true})()`);
             };
             await openTeam(); await press(1);

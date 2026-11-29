@@ -51,6 +51,7 @@ lead.click();
 assert.equal(t.el.querySelector('.dt-mail-lead').getAttribute('aria-checked'), 'true', 'the checkbox is checked when the row is selected');
 const live = t.el.querySelector('[role="status"].sr-only');
 assert.ok(live, 'the selection count has a region that stays in the page');
+for (let i = 0; i < 100 && !live.textContent; i++) await new Promise(r => setTimeout(r, 20)); // the bar's code loads on the first selection (task #22534)
 assert.equal(live.textContent, '1 selected', 'and it says how many');
 t.el.querySelector('.dt-mail-lead').click();
 assert.equal(live.textContent, '', 'and goes quiet when none is');

@@ -111,6 +111,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         const cb = (i) => `document.querySelectorAll('#dt-host tbody .dt-check input')[${i}]`;
         assert.equal(await ev(`document.querySelector('#dt-host .dt-bar').hidden`), true, 'no bar until something is selected');
         await ev(`${cb(0)}.click(); true`);
+        await waitFor(`!!document.querySelector('#dt-host .dt-bar-count')`, 'the selection bar (its code loads on the first selection)', 8000);
         assert.equal(await ev(`document.querySelector('#dt-host .dt-bar-count').textContent`), '1 selected');
         assert.equal(await ev(`document.querySelector('#dt-host .dt-check-all').indeterminate`), true, 'the header checkbox is indeterminate when some');
         await ev(`window.__log.length = 0; document.querySelectorAll('#dt-host tbody .dt-check input')[3].dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true })); true`);

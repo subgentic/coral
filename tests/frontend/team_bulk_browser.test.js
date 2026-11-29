@@ -31,6 +31,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`${q(G+' .dt-check-all')} && ${q(G+' .dt-table')}.querySelectorAll('tbody tr').length === 3`,'goals and no-goal row',15000);
         assert.equal(await ev(`${q(G+' tr[data-key="no-goal"] input')}.disabled`),true,'navigation row cannot be selected');
         await ev(`${q(G+' .dt-check-all')}.click();true`);
+        await waitFor(`!!${q(G+' .dt-bar-count')}`,'the selection bar (its code loads on the first selection)',8000);
         assert.equal(await ev(`${q(G+' .dt-bar-count')}.textContent`),'2 selected');
         await search(G,'Beta');
         await waitFor(`${q(G+' .dt-table')}.querySelectorAll('tbody tr:not([data-key="no-goal"])').length===1`,'filtered goals');
