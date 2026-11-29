@@ -49,13 +49,20 @@ const TEAM = `qa-team-${Date.now() % 100000}`;
                 assert.ok(/Goals\s*2/.test(full[0]), `Goals carries its count 2 (got ${JSON.stringify(full[0])})`);
                 assert.ok(/Tasks\s*5/.test(full[3]), `Tasks carries its count 5 (got ${JSON.stringify(full[3])})`);
                 assert.ok(/Agents\s*2/.test(full[2]), `Agents carries its count 2 (got ${JSON.stringify(full[2])})`);
+                const shown = await ev(`({ row: window.__tp.allTabs().filter(t => t.getClientRects().length).map(t => window.__tp.tabLabel(t)), more: !!document.getElementById('team-tab-more')?.getClientRects().length, menu: [...document.querySelectorAll('#team-tabs-more-menu [role=menuitem]')].map(i => i.querySelector('.team-more-label').textContent.trim()) })`);
+                if (mobile) { // #22482: a phone shows five tabs and More, and More holds the other four, in the strip's order
+                    assert.deepEqual(shown.row, TABS.slice(0, 5), 'a phone\'s row is Goals, Needs you, Agents, Tasks and Artifacts');
+                    assert.ok(shown.more, 'a phone has the More tabs button');
+                    assert.deepEqual(shown.menu, TABS.slice(5), 'More holds Knowledge, Board, Branches and Linked teams');
+                } else { assert.deepEqual(shown.row, TABS, 'a desktop shows all nine tabs'); assert.ok(!shown.more, 'a desktop has no More tabs button'); }
             });
             await S.run(`${label}: the tablist is one tab stop with Left, Right, Home and End moving between the tabs (roving tabindex, selection follows focus)`, async () => {
                 await ev(`(() => { const t = window.__tp.tabs().find(x => x.getAttribute('aria-selected') === 'true'); t.focus(); return true; })()`);
                 const tabindexes = await ev(`window.__tp.tabs().map(t => t.tabIndex)`);
                 assert.deepEqual(tabindexes.filter(i => i === 0).length, 1, `exactly one tab is a tab stop (got ${JSON.stringify(tabindexes)})`);
                 await key('ArrowRight'); assert.equal(await focusedTab(), 'Needs you', 'Right moves to Needs you');
-                const last = 'Linked teams'; /* a phone's strip has every tab too (#11239 slice B): it ends at Branches, after Board, as a desktop's does */
+                // A phone's row is five tabs and More (#22482, mock v4): the keys move between the tabs in the row (team_page.js skips the ones behind More), so End is Artifacts there; a desktop's row is all nine
+                const last = mobile ? 'Artifacts' : 'Linked teams';
                 await key('End'); assert.equal(await focusedTab(), last, `End moves to ${last}`);
                 await key('ArrowRight'); assert.equal(await focusedTab(), 'Goals', 'Right wraps to Goals');
                 await key('ArrowLeft'); assert.equal(await focusedTab(), last, `Left wraps to ${last}`);
