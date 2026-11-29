@@ -32,3 +32,22 @@
     .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) > .list-bar-search-wrap { flex: 0 1 15rem; min-width: 9rem; }
 }
 .tl-row .ir-name { font-feature-settings: "calt" 0; } /* a team's name keeps "2x" as typed, as the board's own heading does */
+/* A phone with the top bar (PHONE_BAR_QUERY, phone_layout.js; team mock v4's phone frame): the bar says "Teams 4" with + Team at its right, the account button gives way; under it one small row, "All 5 ▾",
+   Search (which shows the bar's own search field) and the Filters icon. Keyed on the folder bar's Search button, which only the Teams folder draws, and only there. */
+.tl-phone-head { display: none; }
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    body[data-nav-tab=hub-inbox]:has(#group-table-view .tl-find) #top-phone-bar { grid-template-columns: 44px auto auto minmax(0, 1fr) auto; }
+    body[data-nav-tab=hub-inbox]:has(#group-table-view .tl-find) #top-phone-bar > .phone-account-btn { display: none; }
+    body[data-nav-tab=hub-inbox]:has(#group-table-view .tl-find):not(:has(.tl-phone-head[data-search])) #top-phone-bar .phone-bar-search { display: none; }
+    body[data-nav-tab=hub-inbox]:has(#group-table-view .tl-find) #top-phone-bar > .tl-phone-head { display: contents; }
+    .tl-phone-count { grid-column: 3; grid-row: 1; padding: 0 7px; border-radius: var(--radius-xl); background: var(--bg-tertiary); color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: 20px; }
+    .tl-phone-new { grid-column: 5; grid-row: 1; justify-self: end; margin-right: 4px; }
+    :is(.tl-phone-new, .tl-find) { position: relative; min-height: 32px; }
+    :is(.tl-phone-new, .tl-find)::after { content: ""; position: absolute; inset: -6px 0; } /* a 44 px tap target behind the mock's small button */
+    #group-table-view .gt-toolbar.list-bar-search-row:has(> .tl-find) { justify-content: flex-start; gap: 8px; }
+    #group-table-view .gt-toolbar:has(> .tl-find) > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* "Teams 4" is in the top bar: the heading stays for a screen reader only, so All 5 starts the row (the mock) */
+    #group-table-view .gt-toolbar:has(> .tl-find) > .team-tb-select.tl-pick { order: 1; min-height: 32px; padding-block: 2px; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background-color: color-mix(in srgb, var(--accent) 12%, var(--bg-primary)); color: var(--accent); font-size: var(--fs-sm); }
+    #group-table-view .gt-toolbar > .team-tb-action.tl-find { order: 2; margin-left: 0; min-height: 32px; padding: 0 12px; font-size: var(--fs-sm); } /* the bar's action rule (layout.css) pushes it right at 44 px: the mock's small Search sits after All 5, its tap target is its ::after */
+    #group-table-view .gt-toolbar:has(> .tl-find) > .list-bar-toggle { order: 3; margin-left: auto; position: relative; min-height: 32px; height: 32px; }
+    #group-table-view .gt-toolbar:has(> .tl-find) > .list-bar-toggle::after { content: ""; position: absolute; inset: -6px 0; } /* the row's three controls one height (the mock), a 44 px tap target each */
+}

@@ -1120,10 +1120,12 @@ async function teamsShowPick(key) { (await importOnce('./teams_list.js')).setTea
 let newTeamButton = null;
 function teamsBar() {
     const n = CH.teamTally(), current = CH.teamsShowNow();
-    if (!newTeamButton) { newTeamButton = document.createElement('button'); newTeamButton.type = 'button'; newTeamButton.addEventListener('click', () => { window.showLaunchModal?.(); window._selectLaunchType?.('team'); }); }
+    const newTeam = () => { window.showLaunchModal?.(); window._selectLaunchType?.('team'); }, bar = isPhoneBar();
+    if (!newTeamButton) { newTeamButton = document.createElement('button'); newTeamButton.type = 'button'; newTeamButton.addEventListener('click', newTeam); }
     newTeamButton.textContent = isPhoneLayout() ? '+ Team' : '+ New team'; newTeamButton.className = `btn btn-small${isPhoneLayout() ? '' : ' btn-primary'} tl-new`; // the mock: "+ Team", outlined, in a phone's bar
+    if (bar) CH.teamsPhoneHead(n.active, newTeam); // a phone with the top bar (the mock): "Teams 4" and + Team up there, a Search button in the row
     return { pills: { label: 'Show teams', panelLabel: 'Show', current, items: [{ key: 'all', label: 'All', count: n.all }, { key: 'active', label: 'Active', count: n.active }, { key: 'archived', label: 'Archived', count: n.archived }], onPick: teamsShowPick },
-        action: newTeamButton, sig: [n, current, isPhoneLayout()] };
+        action: bar ? CH.teamsFindButton() : newTeamButton, sig: [n, current, isPhoneLayout(), bar] };
 }
 
 // ── Saved ────────────────────────────────────────────────────────────────

@@ -4,11 +4,12 @@
  *   teamsShow() / setTeamsShow(key)       -> which teams the folder lists: 'all', 'active' or 'archived'
  *   teamsNode(teams, ctx)                 -> the folder's lists; teams: [{ key, board, name, server, host, archived, archivedAt, stamp, starred, open(), star(on), actions }]
  *   teamsSignature(teams)                 -> what the rows show, so the folder is drawn again only when it changes
+ *   phoneHead(count, onNew) / findButton() -> a phone's head (the mock): "Teams 4" and + Team in the top bar, the search behind a Search button in the row below
  * Names come from boards and agents: they are only ever text. */
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
-import { isPhoneLayout } from './phone_layout.js';
+import { isPhoneLayout, isPhoneBar } from './phone_layout.js';
 const [{ rowList, rowOf, parts }, AT] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), loadStyles('teams_list.css')]);
 
 let show = 'all';
@@ -71,3 +72,31 @@ export function teamsNode(teams, ctx = {}) {
 }
 
 export const teamsSignature = teams => JSON.stringify([show, !!needsOf, teams.map(t => { const f = facts(t); return [t.key, t.name, t.host, t.archived, t.stamp, t.starred, f.line, f.status, f.agents.map(a => [a.name, a.display_name])]; })]);
+
+/* A phone's head (team mock v4, the phone frame): the top bar says "Teams 4" with + Team at its right, and the search waits behind a small Search button in the row under it (the bar's own search field
+ * shows when it is pressed). Only where the top phone bar is drawn (isPhoneBar); teams_list.css shows the head only while the Teams folder's bar has its Search button. */
+let searchOpen = false;
+const headOf = () => document.querySelector('#top-phone-bar > .tl-phone-head');
+export function phoneHead(count, onNew) {
+    const bar = document.getElementById('top-phone-bar'); if (!bar || !isPhoneBar()) return;
+    let head = headOf();
+    if (!head) {
+        head = document.createElement('span'); head.className = 'tl-phone-head';
+        const c = document.createElement('span'); c.className = 'tl-phone-count';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small tl-phone-new'; b.textContent = '+ Team'; b.setAttribute('aria-label', 'New team');
+        b.addEventListener('click', () => head._onNew?.());
+        head.append(c, b); bar.append(head);
+    }
+    head._onNew = onNew;
+    head.firstChild.textContent = String(count); head.firstChild.setAttribute('aria-label', n(count, 'active team'));
+    head.toggleAttribute('data-search', searchOpen);
+}
+let find = null;
+export function findButton() {
+    if (!find) {
+        find = document.createElement('button'); find.type = 'button'; find.className = 'btn btn-small tl-find'; find.textContent = 'Search'; find.setAttribute('aria-label', 'Search teams');
+        find.addEventListener('click', () => { searchOpen = !searchOpen; headOf()?.toggleAttribute('data-search', searchOpen); find.setAttribute('aria-expanded', String(searchOpen)); if (searchOpen) document.querySelector('#top-phone-bar .phone-bar-search')?.focus(); });
+    }
+    find.setAttribute('aria-expanded', String(searchOpen));
+    return find;
+}
