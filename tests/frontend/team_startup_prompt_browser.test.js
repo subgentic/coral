@@ -34,7 +34,9 @@ if (process.platform === 'win32') { console.log('team_startup_prompt_browser: SK
         await waitFor(`document.querySelector('#team-page-head [data-team-startup]')?.textContent.includes('Lead Developer')`,'team header names startup wait',{timeout:10000});
         assert.match(await ev(`document.querySelector('#team-page-head [data-team-startup]').textContent`),/trust/i);
         assert.match(await ev(`document.querySelector('#live-sessions-list [data-session-id="${agent.session_id}"]').textContent`),/trust/i,'agent row gives the question');
-        assert.match(await ev(`Array.from(document.querySelectorAll('tbody tr')).find(r=>r.textContent.includes('Lead Developer'))?.textContent || ''`),/trust/i,'team table gives the startup question');
+        // The Agents tab is on the shared rows (9a5e7f0b88, mock v4): the agent's row gives the startup question in its Doing column, not a table cell
+        await waitFor(`[...document.querySelectorAll('#team-panel-agents .ir-row')].some(r=>r.textContent.includes('Lead Developer'))`,'the agent row on the Agents tab',{timeout:10000});
+        assert.match(await ev(`[...document.querySelectorAll('#team-panel-agents .ir-row')].find(r=>r.textContent.includes('Lead Developer'))?.textContent || ''`),/trust/i,'team table gives the startup question');
         await shot('team-startup-header');
         await ev(`window.openTeamPage(${JSON.stringify(team)},{tab:'goals',item:${goalId}}).then(()=>true)`);
         await waitFor(`document.querySelector('.goal-main [data-team-startup]')?.textContent.includes('Lead Developer')`,'goal page names startup wait',{timeout:10000});

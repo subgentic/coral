@@ -19,8 +19,13 @@ const BASE = require('./test_base').BASE;
             await ev(`(()=>{const old=window.fetch;window.__teamWrites=[];localStorage.setItem('coral-inbox-needs-filters',JSON.stringify({agent:'Inbox person'}));window.fetch=(u,o={})=>{const p=new URL(String(u),location.href);if(p.pathname==='/api/sessions/live')return Promise.resolve(Response.json(window.T.state.liveSessions));if(p.pathname.endsWith('/dismiss-wait')&&o.method==='POST'){const body=JSON.parse(o.body);window.__teamWrites.push({path:p.pathname,body});window.T.state.liveSessions.find(row=>row.session_id===body.session_id&&row.server==='local').wait_removed=true;return Promise.resolve(Response.json({removed:true}));}if(p.pathname==='/api/settings'&&o.method==='PUT')return Promise.resolve(Response.json({ok:true}));if(p.pathname==='/api/team-artifacts')return Promise.resolve(Response.json({artifacts:[],total:0,has_more:false}));return old(u,o)};const row={name:'team-wait-agent',session_id:'team-wait-id',display_name:'Team waiting agent',agent_type:'claude',server:'local',board_project:${JSON.stringify(team)},sleeping:false,waiting_for_input:true,wait_ignored:true,waiting_kind:'permission',waiting_summary:'Permission still open',waiting_since:new Date().toISOString()};window.T.state.liveSessions=[row,{...row,server:'box-2',session_id:'other-computer-id',display_name:'Other computer agent'}];return true})()`);
             await ev(`window.openTeamPage(${JSON.stringify(team)})`);
             await waitFor(`document.querySelector('#team-tabs [role=tab]')?.getClientRects().length > 0`, 'team tabs visible');
-            const tabs = await ev(`window.__tp.allTabs().map(tab => tab.querySelector('.team-tab-label').textContent.trim())`);
-            try { assert.deepEqual(tabs.slice(0, 3), ['Goals', 'Needs you', 'Agents'], width + ': Needs you follows Goals'); }
+            const tabs = await ev(`window.__tp.allTabs().map(tab => ({ name: window.__tp.tabLabel(tab), word: tab.querySelector('.team-tab-label').textContent.trim(), shown: tab.getClientRects().length > 0 }))`);
+            try {
+                assert.deepEqual(tabs.slice(0, 3).map(t => t.name), ['Goals', 'Needs you', 'Agents'], width + ': Needs you follows Goals');
+                assert.ok(tabs[1].shown, width + ': Needs you is in the tab row, not behind More');
+                // #22482 (mock v4): a phone's row of five tabs says "Needs"; its name for a screen reader stays "Needs you"; a desktop says "Needs you"
+                assert.equal(tabs[1].word, width === 390 ? 'Needs' : 'Needs you', width + ': the Needs you tab\'s word');
+            }
             catch (error) { failures.push(error.message); continue; }
             await waitFor(`document.querySelector('#team-tab-needs .team-tab-count')?.textContent==='1'`,'unfiltered count before tab opens, excluding the same team on another computer');
             await ev(`window.__tp.allTabs().find(t => window.__tp.tabLabel(t) === 'Needs you').click(); true`);
