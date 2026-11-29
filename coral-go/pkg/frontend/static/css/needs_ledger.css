@@ -893,3 +893,10 @@
 @media(max-width:767px),(pointer:coarse) {
     .nl-file .nl-meta .team-label-link { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; }
 }
+/* A file row's team at its right, before the agent, New and the time (task #22352); a long name is cut. On a phone it is the right column's middle line, the time under it. */
+.nl-side-team { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media(max-width:767px),(pointer:coarse) {
+    .nl-file .nl-side > .nl-side-team { grid-column: 1 / -1; grid-row: 2; max-width: 120px; margin-block: -13px; } /* its 44 px tap area overlaps the lines around it */
+    .nl-file .nl-side > .nl-side-team ~ .nl-when { grid-row: 3; } /* the wait stays last */
+}
+
