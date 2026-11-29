@@ -1113,6 +1113,18 @@ function inboxChatsToolbar(key) {
 // ── Saved ────────────────────────────────────────────────────────────────
 let savedBar = null;
 /** The Saved page's toolbar (#8602): the search, the Open | Done pills and the Filters icon (Type, Team, From, Saved since, Sort) on the same filters as the sidebar's Display options. */
+/** Saved's All · Files · Messages switch (mock v4, task #22405; beside Open/Done, the Orchestrator's option 2): a filter of the tab's rows in the page, remembered per viewer, no request. */
+const SAVED_KINDS = [['all', 'All'], ['file', 'Files'], ['message', 'Messages']], SAVED_KIND_KEY = 'coral-inbox-saved-kind';
+let savedKind = (k => (SAVED_KINDS.some(([key]) => key === k) ? k : 'all'))(browserLocal.get(SAVED_KIND_KEY));
+const savedTabFiles = () => { const v = saved.savedView(); return savedFiles().filter(a => !v.query || [a.name, a.produced_by].join(' ').toLowerCase().includes(v.query.toLowerCase())).filter(a => (v.tab === 'done') === !a.tags?.includes('for review')); };
+const savedKindTally = () => { const file = savedTabFiles().length, message = saved.savedView().shown.length; return { all: file + message, file, message }; };
+function savedKindSwitch(node) {
+    const n = savedKindTally(), host = node.querySelector(':scope > .list-bar-search-row') || node;
+    let box = host.querySelector(':scope > .saved-kind-switch');
+    if (!box) { box = document.createElement('div'); box.className = 'saved-kind-switch'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Kind'); const copy = host.querySelector(':scope > .agent-copy'); host.insertBefore(box, copy); }
+    box.replaceChildren(...SAVED_KINDS.map(([key, label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small btn-quiet'; b.dataset.kind = key; b.textContent = `${label} ${n[key]}`; b.setAttribute('aria-pressed', String(savedKind === key));
+        b.addEventListener('click', () => { savedKind = key; browserLocal.set(SAVED_KIND_KEY, key); renderInboxNav(true); }); return b; }));
+}
 function inboxSavedToolbar() {
     if (!savedBar) {
         savedBar = IT.folderToolbar(saved.savedPageSpec(), next => {
@@ -1124,7 +1136,8 @@ function inboxSavedToolbar() {
     const node = savedBar.draw({ filters, options,
         pills: { label: 'Show', current: v.tab, items: [{ key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }], onPick: key => saved.setSavedTab(key) } }); // a two-part switch with no numbers: the count is said once, above the list (#22108)
     if (!node.querySelector('.agent-copy')) (node.querySelector(':scope > .list-bar-search-row') || node).append(agentCopyButton('saved_messages', 'The Operator\u2019s Saved list (Inbox, Saved): messages kept for later.')); // on the header row, like Needs you (#18802)
-    return { node, signature: JSON.stringify([filters, v.tab, v.totals, options, countSavedReviews()]) };
+    savedKindSwitch(node);
+    return { node, signature: JSON.stringify([filters, v.tab, v.totals, options, countSavedReviews(), savedKind, savedKindTally()]) };
 }
 /** The sidebar's Saved number is the Open tab's (designer, task #22181): the open messages and the saved files still to decide, never a Done one. The files are counted from the rows
  *  once every page has come in, as the Open tab lists them (a decision made since the page was read moves the row to Done at once; the page's tag count would still hold it, the beta walk's
@@ -1375,13 +1388,14 @@ function savedListSpec(where = '') {
             ] }).el };
     if (dock) return spec;
     const tabFiles = files.filter(a => (v.tab === 'done') === !a.tags?.includes('for review')); // a file still to decide is Open; one approved or denied keeps "saved" and is Done (#22133)
-    const entries = [...tabFiles.map(a => ({ kind: 'file', a, at: Date.parse(a.saved_at || a.updated_at || a.created_at || '') || 0, server: serverOf(a), team: reviewSourceLabel(a.team), when: saved.ago(a.saved_at || a.updated_at || a.created_at || '') })), ...v.shown.map(it => ({ kind: 'message', it, f: saved.savedItemFacts(it), at: Date.parse(it.saved_at || '') || 0, server: serverOf(it), team: String(it.team || ''), when: saved.savedItemFacts(it).saved }))].sort((x, y) => (saved.savedFiltersNow().sort === 'oldest' ? -1 : 1) * (y.at - x.at)); // one list, newest saved first, or oldest when the toolbar says so (#20508): a file's saved_at (#20519) orders it, and an older server's list has none, so its newest version's time stands in
+    const allEntries = [...tabFiles.map(a => ({ kind: 'file', a, at: Date.parse(a.saved_at || a.updated_at || a.created_at || '') || 0, server: serverOf(a), team: reviewSourceLabel(a.team), when: saved.ago(a.saved_at || a.updated_at || a.created_at || '') })), ...v.shown.map(it => ({ kind: 'message', it, f: saved.savedItemFacts(it), at: Date.parse(it.saved_at || '') || 0, server: serverOf(it), team: String(it.team || ''), when: saved.savedItemFacts(it).saved }))].sort((x, y) => (saved.savedFiltersNow().sort === 'oldest' ? -1 : 1) * (y.at - x.at)); // one list, newest saved first, or oldest when the toolbar says so (#20508): a file's saved_at (#20519) orders it, and an older server's list has none, so its newest version's time stands in
+    const entries = savedKind === 'all' ? allEntries : allEntries.filter(e => e.kind === savedKind); // the All · Files · Messages switch (task #22405)
     const loadingMore = savedReviewPages().some(p => p.has_more || p.error || (p.loading && !p.loaded) || p.truncated);
     const order = saved.savedFiltersNow().sort === 'oldest' ? 'oldest saved first' : 'newest saved first';
-    return { ...spec, count: `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`, empty: entries.length || loadingMore ? null : spec.empty, signature: JSON.stringify([spec.signature, v.tab, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
+    return { ...spec, count: `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`, empty: entries.length || loadingMore ? null : allEntries.length ? `No saved ${savedKind === 'file' ? 'files' : 'messages'} here.` : spec.empty, signature: JSON.stringify([spec.signature, v.tab, savedKind, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
         const wrap = DT.el('div', 'saved-files-wrap saved-ledger-wrap'), host = DT.el('div', 'saved-ledger-host');
         if (entries.length) { const line = DT.el('p', 'saved-ledger-count'); line.append(DT.el('b', '', `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`), // Done's line says done, so the two tabs do not read alike (task #22181)
-            ` \u00b7 ${[tabFiles.length ? `${tabFiles.length} file${tabFiles.length === 1 ? '' : 's'}` : '', rows.length ? `${rows.length} message${rows.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
+            ` \u00b7 ${[(nf => nf ? `${nf} file${nf === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind === 'file').length), (nm => nm ? `${nm} message${nm === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind !== 'file').length)].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
         wrap.append(host); appendReviewPaging(wrap, true);
         if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout(), moreMenu: (items, label, look) => moreMenu(items, label, { menu: true, look }) })).catch(e => console.error('saved list', e));
         return wrap; } };
@@ -1393,7 +1407,7 @@ function savedLedgerRow(e) {
         const a = e.a, name = markHidden(a.name, { strict: true }), server = splitKey(a.team).server, canAct = !isCloud() && !decisionNeedsPerson(server), version = (/^version (\d+)/.exec(a.version_line || '') || [])[1] || (a.earlier?.length ? String(a.earlier.length + 1) : ''); // the server's version line, else the versions this row stands for
         const tag = a.new_comments > 0 ? [null, 'New comments', 'blue'] : (SAVED_TAGS.find(([t]) => a.tags?.includes(t)) || []); // agents replied in its thread: that is the news, as Needs you says it
         const failed = error => showToast(error?.message || `Couldn't change ${name}.`, true), toDecide = !!a.tags?.includes('for review');
-        return { key: `file:${a.reviewKey}`, kind: 'file', name, media: a.media_type || '', version, open: () => openReview(a),
+        return { key: `file:${a.reviewKey}`, kind: 'file', name, media: a.media_type || '', version, at: e.at ? new Date(e.at).toISOString() : '', open: () => openReview(a), // at: the time saved, for the shared row's time (task #22405)
             team: { text: multipleServers() ? e.team : splitKey(a.team).name, open: () => go(keyRoute('team', a.team)) }, // "This computer" is left out when there is one
             goal: a.goal_id && a.goal_title ? { text: `#${Number(a.goal_id)} ${markHidden(String(a.goal_title), { strict: true })}`, open: () => go({ ...folderRoute, id: a.team, item: Number(a.goal_id) }) } : null,
             agent: { text: markHidden(a.produced_by || '', { strict: true }) }, text: questionOf({ review: a }) ? `"${questionOf({ review: a })}"` : '', starred: !!a.starred, tag: tag.length ? { text: tag[1], tone: tag[2] } : null, time: e.when, // the agent's question in quote marks, as the mock and Needs you (#22094)
@@ -1403,7 +1417,7 @@ function savedLedgerRow(e) {
     }
     const f = e.f, words = String(f.snip || '').trim(), cut = words.search(/[.!?\n](\s|$)/), head = (cut > 0 && cut < 90 ? words.slice(0, cut + 1) : words.slice(0, 90)) || f.title || f.which, rest = words.slice(head.length).trim();
     const it = () => saved.findSavedItem(f.id);
-    return { key: `msg:${f.id}`, kind: 'message', name: head, label: f.which, version: '', open: () => openSavedPage(f.id),
+    return { key: `msg:${f.id}`, kind: 'message', name: head, label: f.which, version: '', at: e.at ? new Date(e.at).toISOString() : '', open: () => openSavedPage(f.id),
         team: f.team ? { text: multipleServers() ? reviewSourceLabel(boardTeamKey(e.it.server, f.team)) : f.team, open: () => go(keyRoute('team', boardTeamKey(e.it.server, f.team))) } : null, goal: e.it.goal?.id && f.team ? { text: `#${Number(e.it.goal.id)} ${markHidden(String(e.it.goal.title || ''), { strict: true })}`.trim(), open: () => go({ ...folderRoute, id: boardTeamKey(e.it.server, f.team), item: Number(e.it.goal.id) }) } : null, // a board message's task goal, read live (#22133) (#22206: with more than one computer a saved message's team names its computer as a saved file does, as the old Saved table's Team cell did)
         agent: { text: f.title || '' }, text: rest, starred: false, tag: f.gone ? { text: 'Gone', tone: 'grey' } : null, time: e.when,
         remove: !f.gone && savedRouteOpen('remove') ? { label: 'Remove from Saved', run: async () => { const x = it(); if (x && await saved.savedRemove(x)) sayLive('Removed from saved'); } } : null, star: null,
@@ -1995,7 +2009,7 @@ function focusCameFrom(was) {
     if (!was) return;
     const root = $('group-table-view');
     const id = CSS.escape(String(was.id));
-    const pick = () => root && (root.querySelector(`.dt-primary[data-id="${id}"]`) || (was.kind === 'saved' ? root.querySelector(`tr[data-key="msg:${id}"] .dt-primary, .sl-row[data-key="msg:${id}"] .sl-name`) : null)); // the one Saved list keys its rows (#20508, #22108)
+    const pick = () => root && (root.querySelector(`.dt-primary[data-id="${id}"]`) || (was.kind === 'saved' ? root.querySelector(`tr[data-key="msg:${id}"] .dt-primary, .sl-row[data-key="msg:${id}"] .ir-name`) : null)); // the one Saved list keys its rows (#20508, #22108); its title is the shared row's (task #22405)
     const to = row => (row || $('group-table-title'))?.focus({ preventScroll: true });
     const row = pick();
     if (row || was.kind !== 'saved') to(row); else requestAnimationFrame(() => requestAnimationFrame(() => to(pick()))); // the Saved list is drawn by its lazy module, a frame after the table

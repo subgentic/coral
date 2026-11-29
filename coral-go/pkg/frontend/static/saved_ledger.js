@@ -1,73 +1,45 @@
-/* The Saved page as a calm list (#22108, the Saved mock of task #22107, in the style of the approved Needs you v19): one row per saved file or message, no buttons at rest.
- * A row: a grey kind icon; line 1 the name with the version in brackets; line 2 the team and the goal (links), then the start of the text, cut at the edge. At the right, in columns: a star if
- * starred, the status as a tag, the agent as an icon, the time it was saved. With the pointer on a row or the keyboard in it, Remove from Saved, Star or Remove star and More take the right side's
- * place. On a phone every row has a 44x44 "..." menu with all of that and Open; line 2 is the agent and the team, and the text, the agent icon and the time are left out.
- * Approve and Request changes are not on the row: the verdict is given in the file (the Operator's rule for Needs you). Pure drawing: the Inbox (inbox_sidebar.js) builds the rows' facts and actions.
- * Every string shown is text (textContent): names and words are what an agent wrote. */
+/* The Saved page on the shared row (goal #347, task #22405; spec v5 section 12, mock v4): one row per saved file or message. The library (inbox_row.js) draws the slots, the hover swap,
+ * the phone strip and the names; this file only turns the Inbox's row facts (inbox_sidebar.js savedLedgerRow) into row models. A file is an item with its kind's glyph, a message an item
+ * with the chat glyph; L3 is the quote of its words, then the goal; the status is its tag (Saved when it has none); R0 is its star. Remove is the hover action, the rest is the row's menu.
+ * Approve and Request changes are not on the row: the verdict is given in the file (the Operator's rule for Needs you). Every string is text: names and words are what an agent wrote. */
+import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-await loadStyles('saved_ledger.css');
+await loadStyles('saved_ledger.css'); // the count line and the kind switch
+const { rowList, rowOf, swapRows } = await importOnce('./inbox_row.js');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const icon = (name, cls = '') => { const i = el('span', `material-icons ${cls}`.trim(), name); i.setAttribute('aria-hidden', 'true'); return i; };
-const linkButton = (text, label, run, cls = '') => { const b = el('button', `sl-link ${cls}`.trim(), text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); run(); }); return b; };
-const AVATARS = ['sl-av-1', 'sl-av-2', 'sl-av-3', 'sl-av-4', 'sl-av-5', 'sl-av-6', 'sl-av-7', 'sl-av-8'];
-/** A file's kind as a grey glyph (the mock: a page, a picture, code, a web page); a document is a page. */
-const fileGlyph = (media = '', name = '') => /^image\//.test(media) ? 'image' : /html/.test(media) || /\.html?$/i.test(name) ? 'web' : /json|javascript|x-|yaml|xml|csv/.test(media) || /\.(js|ts|go|py|json|ya?ml|sh|css|sql|rs|java|c|h|csv)$/i.test(name) ? 'code' : 'description';
-const dot = () => { const s = el('span', 'sl-sep', '·'); s.setAttribute('aria-hidden', 'true'); return s; };
+/** A file's kind (the glyph): a picture, a web page, a table, code, else a document. */
+export const fileKind = (media = '', name = '') => /^image\//.test(media) ? 'image' : /html/.test(media) || /\.html?$/i.test(name) ? 'html' : /csv|spreadsheet/.test(media) || /\.(csv|tsv|xlsx?)$/i.test(name) ? 'table'
+    : /json|javascript|x-|yaml|xml/.test(media) || /\.(js|ts|go|py|json|ya?ml|sh|css|sql|rs|java|c|h)$/i.test(name) ? 'code' : 'doc';
+const TONE = { blue: 'blue', green: 'green', red: 'red', amber: 'amber', purple: 'purple' };
+const MARK = { Approved: '✓ Approved', Denied: '× Denied' }; // the mark is part of the words, so a status never rests on its colour (spec section 3)
+/** "#12 Launch the store" -> { id: 12, title }: the goal as the Inbox names it. */
+const goalSeg = g => { const m = /^#(\d+)\s*(.*)$/.exec(g.text || ''); return m ? { goal: { id: Number(m[1]), title: m[2], run: g.open } } : { goal: { id: 0, title: g.text || '', run: g.open } }; };
 
-/** The agent as a round icon with its first letter; its name is the title and the spoken name. */
-function avatar(name) {
-    const a = el('span', 'sl-avatar', (String(name || '?').trim()[0] || '?').toUpperCase());
-    a.setAttribute('role', 'img'); a.setAttribute('aria-label', name || 'Unknown agent'); a.title = name || '';
-    let h = 0; for (const c of String(name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    a.classList.add(AVATARS[h % AVATARS.length]); // the table avatar's eight colours (variables.css)
-    return a;
+/** Words that already wear quotation marks lose them: the row adds its own (no “"Ship it"”). */
+const unquote = t => String(t).trim().replace(/^(["“”'‘’])([\s\S]*)(["“”'‘’])$/, (m, a, mid) => mid.trim() || m);
+/** One saved row's model. r: inbox_sidebar.js savedLedgerRow's facts. */
+export function toRow(r) {
+    const said = r.label || r.name;
+    return {
+        kind: 'item', key: r.key, cls: `list-row sl-row sl-${r.kind}`, data: { key: r.key },
+        file: r.kind === 'file' ? fileKind(r.media, r.name) : 'message',
+        title: r.name, version: r.version ? `version ${r.version}` : '',
+        open: { run: () => r.open(), label: `Open ${said}${r.version ? `, version ${r.version}` : ''}` },
+        context: [r.text ? { quote: unquote(r.text) } : '', r.goal ? goalSeg(r.goal) : ''],
+        team: r.team?.text ? { text: r.team.text, run: r.team.open } : undefined,
+        agent: r.agent?.text ? { name: r.agent.text } : undefined,
+        status: r.tag ? { text: MARK[r.tag.text] || r.tag.text, tone: TONE[r.tag.tone] || 'neutral' } : { text: 'Saved', tone: 'neutral' },
+        time: r.at ? { at: r.at, style: 'ago' } : undefined,
+        star: r.star ? { on: !!r.star.on, run: r.star.run } : r.starred ? { on: true, run: () => {} } : undefined,
+        actions: r.remove ? [{ label: 'Remove', title: r.remove.title || r.remove.label, run: r.remove.run }] : [],
+        more: [...r.more.map(m => ({ label: m.label, title: m.title, danger: m.danger, run: m.run }))],
+    };
 }
 
-/** One row. r: { key, kind: 'file'|'message', name, version, team: { text, open }, goal: { text, open } | null, agent: { text, open? }, text, starred, tag: { text, tone } | null, time,
- *  media (a file's media type, for its icon), label (the spoken name, when it is not the name), open(), remove: { label, run } | null, star: { on, run } | null, more: [{ label, title?, danger?, run }] }. x: { phone, moreMenu(items, label) } (a wider touch screen gets the phone's menu). */
-function row(r, x) {
-    const li = el('li', `list-row sl-row sl-${r.kind}`); li.dataset.key = r.key; // the list row's look (layout.css): its hover and focus ring
-    li.append(icon(r.kind === 'file' ? fileGlyph(r.media, r.name) : 'chat_bubble_outline', 'sl-icon'));
-    const main = el('div', 'sl-main'), one = el('div', 'sl-line1'), two = el('div', 'sl-line2');
-    const name = el('button', 'sl-name', r.name); name.type = 'button'; const said = r.label || r.name; name.setAttribute('aria-label', `Open ${said}${r.version ? `, version ${r.version}` : ''}`); // a message is spoken by its whole words, numbered apart when two start alike (#6541)
-    name.addEventListener('click', e => { e.stopPropagation(); r.open(); });
-    one.append(name); if (r.version) one.append(el('span', 'sl-ver', `(version ${r.version})`));
-    const parts = [];
-    if (x.phone && r.agent?.text) parts.push(el('span', 'sl-agent-name', r.agent.text)); // a phone: line 2 is words, not 20 px targets; the row and its "..." are the targets (44 px, phone_targets)
-    if (r.team?.text) parts.push(r.team.open && !x.phone ? linkButton(r.team.text, `Open team ${r.team.text}`, r.team.open) : el('span', 'sl-team', r.team.text));
-    if (!x.phone && r.goal) { const g = linkButton('', `Open goal ${r.goal.text}`, r.goal.open, 'sl-goal'); g.append(icon('flag', 'sl-flag'), document.createTextNode(r.goal.text)); parts.push(g); }
-    if (!x.phone && r.text) parts.push(el('span', 'sl-text', r.text));
-    parts.forEach((p, i) => { if (i) two.append(dot()); two.append(p); });
-    main.append(one); if (parts.length) main.append(two);
-    li.append(main);
-    const right = el('div', 'sl-right');
-    const star = el('span', 'sl-col sl-star'); if (r.starred) { const s = icon('star', 'sl-star-on'); s.removeAttribute('aria-hidden'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Starred'); star.append(s); }
-    const tag = el('span', 'sl-col sl-tagcol'); if (r.tag) { const t = el('span', `chip chip-tag sl-tag sl-tag-${r.tag.tone || 'grey'}`, r.tag.text); tag.append(t); }
-    right.append(star, tag);
-    if (!x.phone) { const who = el('span', 'sl-col sl-who'); if (r.agent?.text) who.append(avatar(r.agent.text)); right.append(who, el('span', 'sl-col sl-time', r.time || '')); }
-    li.append(right);
-    const items = [];
-    if (r.remove) items.push({ label: r.remove.label || 'Remove from Saved', title: r.remove.title, run: r.remove.run });
-    if (r.star) items.push({ label: r.star.on ? 'Remove star' : 'Star', run: r.star.run });
-    if (x.phone || x.touch) { // a phone, or a touch screen with no hover: every action in the row's "..." menu, beside the right side
-        const acts = el('div', 'sl-actions sl-actions-phone');
-        acts.append(x.moreMenu([{ label: 'Open', run: () => r.open() }, ...items, ...r.more], said, 'dots')); // the dots, on a phone and a wider touch screen alike
-        li.append(acts);
-    } else if (items.length || r.more.length) {
-        const acts = el('div', 'sl-actions');
-        for (const it of items) { const b = el('button', 'btn btn-small sl-act', it.label); b.type = 'button'; b.setAttribute('aria-label', `${it.label}: ${said}`); if (it.title) b.title = it.title; b.addEventListener('click', e => { e.stopPropagation(); it.run(b); }); acts.append(b); }
-        if (r.more.length) acts.append(x.moreMenu(r.more, said, 'button')); // an outlined More with its arrow, like the buttons beside it (the mock)
-        li.append(acts);
-    }
-    li.addEventListener('click', e => { if (e.target.closest('button, a, .menu')) return; r.open(); }); // a click anywhere on the row opens it; its own controls do their own thing
-    return li;
-}
-
-/** Fill host with the rows, in the order given. */
+/** Fill host with the rows, in the order given; a redraw swaps the rows of the list already there (focus and scroll kept, spec section 4.1). */
 export function fillSavedLedger(host, rows, x) {
-    const list = el('ul', `saved-ledger${x.phone ? ' saved-ledger-phone' : ''}`); list.setAttribute('aria-label', `Saved, ${rows.length}`);
-    const touch = !x.phone && typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
-    for (const r of rows) list.append(row(r, { ...x, touch }));
-    host.replaceChildren(list);
+    let list = host.querySelector(':scope > .saved-ledger');
+    if (!list) { list = rowList({ tag: 'div', label: `Saved, ${rows.length}`, star: true, cls: 'saved-ledger' }); host.replaceChildren(list); }
+    else list.setAttribute('aria-label', `Saved, ${rows.length}`);
+    swapRows(list, rows.map(r => rowOf(toRow(r), { ...(x.phone != null ? { phone: x.phone } : {}), ...(x.moreMenu ? { moreMenu: x.moreMenu } : {}) }).row));
 }
