@@ -13,7 +13,7 @@ const { FOLDER_ROWS } = require('./helpers/folder_rows');
     const S = `(window.__coralStatic || '/static/')`;
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
-    const names = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row .nl-meta > .agent-link')].filter(b => b.getClientRects().length).map(b => (b.querySelector('.dt-mail-title') || b).textContent.trim())`); // a phone's row is a mail row (#9545): its button holds the name, the ask and the time; the name is the title
+    const names = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row .ir-agent')].filter(b => b.getClientRects().length).map(b => b.title)`); // the agent is the row's R2 button (the shared row): its title is the agent's name
     const folders = () => ev(`${FOLDER_ROWS}.join('|')`);
     const geometry = () => ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-search-row'); if (!r) return null; const q = r.querySelector('input[type=search]'), t = r.querySelector('.list-bar-toggle'); if (!q || !t) return { q: !!q, t: !!t };
         const field = innerWidth < 768 ? document.querySelector('#top-phone-bar .phone-bar-search') || q : q; const a = field.getBoundingClientRect(), b = t.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0;
@@ -26,7 +26,7 @@ const { FOLDER_ROWS } = require('./helpers/folder_rows');
     };
     const setField = (id, value) => ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const chipText = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-text')].map(e => e.textContent).join('|')`);
-    const waitNames = (n, what) => waitFor(`[...document.querySelectorAll('#group-table-view .nl-row .nl-meta > .agent-link')].filter(b => b.getClientRects().length).length === ${n}`, what, 8000);
+    const waitNames = (n, what) => waitFor(`[...document.querySelectorAll('#group-table-view .nl-row .ir-agent')].filter(b => b.getClientRects().length).length === ${n}`, what, 8000);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {

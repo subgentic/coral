@@ -22,10 +22,10 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!window.__releaseChat && !!document.querySelector('${T} .nl-permission')`, 'waiting row before chat');
         const inspect = async stage => {
             await ev(framesJs(8));
-            const r = await ev(`(() => { const row = document.querySelector('${T} .nl-permission'), item = row.querySelector('.nl-body'), actions = row.querySelector('.nl-actions'), box = row.getBoundingClientRect(), side = row.querySelector('.nl-side').getBoundingClientRect();
-                return { item: item.innerText, title: row.querySelector('.nl-title').textContent, itemWidth: item.getBoundingClientRect().width, actionsInside: !!actions && row.contains(actions), terminal: [...row.querySelectorAll('button')].some(b => b.textContent === 'Open terminal'), fits: row.scrollWidth <= row.clientWidth + 1 && box.right <= document.querySelector('${T}').getBoundingClientRect().right + 1 && item.getBoundingClientRect().right <= side.left + 1 }; })()`);
+            const r = await ev(`(() => { const row = document.querySelector('${T} .nl-permission'), item = row.querySelector('.nl-body'), actions = row.querySelector('.nl-actions'), box = row.getBoundingClientRect(), side = row.querySelector('.ir-time').getBoundingClientRect(); /* .ir-side is display: contents, so the time is its left edge */
+                return { item: item.innerText, title: row.querySelector('.nl-title').textContent, itemWidth: row.querySelector('.ir-title').getBoundingClientRect().width, actionsInside: !!actions && row.contains(actions), terminal: [...row.querySelectorAll('button')].some(b => /^(Open terminal|Terminal)$/.test(b.textContent)), fits: row.scrollWidth <= row.clientWidth + 1 && box.right <= document.querySelector('${T}').getBoundingClientRect().right + 1 && row.querySelector('.ir-title').getBoundingClientRect().right <= side.left + 1 }; })()`);
             check(r.itemWidth >= 120 && r.actionsInside && r.terminal && r.fits, stage + ': readable item keeps asynchronous answers and terminal in its own row: ' + JSON.stringify(r));
-            if (stage === 'before fields') check(/needs permission/.test(r.title) && !/undefined|null/.test(r.item), 'missing details keep an explicit permission status: ' + JSON.stringify(r));
+            if (stage === 'before fields') check(/(needs|asked for) permission/.test(r.title) && !/undefined|null/.test(r.item), 'missing details keep an explicit permission status: ' + JSON.stringify(r));
 
         };
         await inspect('before fields');
@@ -42,7 +42,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2`, 'mixed ' + kind + ' table');
             await ev(framesJs(8));
             const mixed = await ev(`(() => { const row = document.querySelector('${T} [data-needs-key="local:00000001-0000-4000-8000-000000000001"]'), title = row?.querySelector('.nl-title'); return { item: row?.textContent, title: title?.textContent, shown: !!title && title.getClientRects().length > 0, rest: [...document.querySelectorAll('${T} .nl-row')].filter(r => r !== row).map(r => r.textContent).join(' ') }; })()`);
-            check(mixed.shown && /needs permission/.test(mixed.title) && !/undefined|null/.test(mixed.item), 'missing details retain permission status among mixed ' + kind + ' rows: ' + JSON.stringify(mixed));
+            check(mixed.shown && /(needs|asked for) permission/.test(mixed.title) && !/undefined|null/.test(mixed.item), 'missing details retain permission status among mixed ' + kind + ' rows: ' + JSON.stringify(mixed));
             check(kind === 'question' ? mixed.rest.includes('Which port should we use?') : mixed.rest.includes('Ship the beta'), 'mixed item retains its own text: ' + JSON.stringify(mixed));
             await ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.liveSessions = [{ ...window.__waiting, waiting_summary: 'Review the component' }]; (await import(${S} + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
             await waitFor(`document.querySelector('${T} [data-needs-key="local:00000001-0000-4000-8000-000000000001"] .nl-command')?.textContent.includes('Review the component')`, 'arriving summary removes mixed placeholder');

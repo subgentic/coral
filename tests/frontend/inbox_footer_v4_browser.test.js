@@ -54,6 +54,12 @@ const { removeBoards } = require('./helpers/board_cleanup');
                         const decisions = [...r.querySelectorAll('button.btn')].filter(b => vis(b) && !b.closest('.nl-hover-actions, .nl-more, .menu, .nl-side') && !b.matches('.nl-save-later')).map(box);
                         return { kind, label: r.getAttribute('aria-label'), row: box(r), title: box(r.querySelector('.nl-title')), meta: [...r.querySelectorAll('.nl-body > .nl-meta')].filter(vis).map(box), command: r.querySelector('.nl-command') ? box(r.querySelector('.nl-command')) : null, qbox: r.querySelector('.nl-question-box') ? { ...box(r.querySelector('.nl-question-box')), full: r.querySelector('.nl-question-box').textContent } : null, decisions, open: !!r.querySelector('.nl-file-open'), inlineApprove: [...r.querySelectorAll('button')].some(b => vis(b) && /^Approve$/.test(b.textContent.trim())), save: [...r.querySelectorAll('button')].some(b => b.matches('.nl-save-later') || /Save for later/.test(b.textContent)), dismiss: [...r.querySelectorAll('button')].some(b => b.textContent.trim() === 'Dismiss') };
                     }); })()`);
+                if (mobile) for (const r of info) if (r.kind === 'review' && !r.save) { // a phone has no hover bar: the shared row keeps Save for later in its ⋯ menu
+                    const row = `[...document.querySelectorAll('${ROW}')].find(x => x.getAttribute('aria-label') === ${JSON.stringify(r.label)})`;
+                    await ev(`${row}.querySelector('.ir-more').click(); true`);
+                    r.save = await ev(`[...${row}.querySelectorAll('[role=menuitem]')].some(b => /Save for later/.test(b.textContent))`);
+                    await ev(`${row}.querySelector('.ir-more').click(); true`);
+                }
                 check(['review','ask','permission','question','goal_done'].every(k=>info.some(r=>r.kind===k)), at+theme+' all row kinds are covered: '+JSON.stringify(info.map(r=>r.kind)));
                 for (const r of info) {
                     const label = at + theme + ' ' + r.kind + ' (' + r.label + ')';
