@@ -153,6 +153,28 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('.sidebar .session-board-card .session-group-item').length === 12`, 'the six archived workers', 4000); 
         await click('.sidebar .status-workers-done button'); await click(`${ORCH} .session-label`);
         await waitFor(`!!document.querySelector('.sidebar .status-workers-sum')`, 'folded again', 4000);
+        // The Operator (task #22409): the folded line ('3 working · 1 needs you · 1 ready') opens the workers as the selected row does, by click and by key; while folded, the team's 'N sleeping agents' line waits with them.
+        const NAP = `(() => { window.__m.add('nap-412', 'N', 1, { sleeping: true, board_project: 'shop' }); const s = T.state.liveSessions.find(x => x.name === 'nap-412'); Object.assign(s, { staleness_seconds: 9000 }); window.__rows['nap-412'] = { ...s }; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`;
+        const sumLine = root => ev(`(() => { const sum = document.querySelector('${root} .status-workers-sum'), b = sum && sum.querySelector('button'); return { sum: !!sum, button: !!b && b.getAttribute('aria-expanded'), sleeping: [...document.querySelectorAll('${root} .board-card-agents :is(.sleeping-summary-row, .session-group-item.sleeping)')].filter(r => r.getClientRects().length).length, rows: document.querySelectorAll('${root} .session-board-card .session-group-item').length }; })()`);
+        await ev(NAP);
+        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum') && T.state.liveSessions.some(s => s.name === 'nap-412')`, 'a sleeping worker joins the folded team', 4000);
+        await settle(ev, 200); // sleep-ok: the redraw that follows the scene change
+        let sl = await sumLine('.sidebar');
+        assert.deepEqual([sl.button, sl.sleeping, sl.rows], ['false', 0, 1], 'folded: the line is a button (aria-expanded false) and no sleeping line shows under it: ' + JSON.stringify(sl));
+        await click('.sidebar .status-workers-sum button');
+        await waitFor(`document.querySelector('${ORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('.sidebar .status-workers-sum')`, 'a click on the folded line opens the workers', 4000);
+        sl = await sumLine('.sidebar');
+        assert.ok(!sl.sum && sl.sleeping >= 1 && sl.rows >= 6, 'open: the line goes, the workers and the sleeping one are back: ' + JSON.stringify(sl));
+        assert.equal((await orch()).expanded, 'true', 'the row says open');
+        await click(`${ORCH} .session-label`);
+        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum button')`, 'folded by the row', 4000);
+        await ev(`document.querySelector('.sidebar .status-workers-sum button').focus(); true`);
+        await press('Enter');
+        await waitFor(`document.querySelector('${ORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('.sidebar .status-workers-sum')`, 'Enter on the folded line opens the workers', 4000);
+        await click(`${ORCH} .session-label`);
+        await waitFor(`!!document.querySelector('.sidebar .status-workers-sum')`, 'folded again by the row', 4000);
+        await ev(`(() => { delete window.__m.agents['nap-412-id']; delete window.__rows['nap-412']; T.state.liveSessions = T.state.liveSessions.filter(s => s.name !== 'nap-412'); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+        await waitFor(`!T.state.liveSessions.some(s => s.name === 'nap-412') && !!document.querySelector('.sidebar .status-workers-sum')`, 'the sleeping worker gone again', 4000);
         await pick('status', 'agent-list-bar');
         await waitFor(`!!document.querySelector('.sidebar .status-head')`, 'Status again', 6000);
 
@@ -204,6 +226,18 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         await shot('team-phone-390-open');
         await click(`${PORCH} .session-label`);
         await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum')`, 'a second tap folds them again', 4000);
+        // task #22409 on the phone: folded, no sleeping line under the team; a tap on the folded line opens the workers, and the line is a finger's target.
+        await ev(NAP);
+        await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum') && T.state.liveSessions.some(s => s.name === 'nap-412')`, 'phone: a sleeping worker joins the folded team', 4000);
+        await settle(ev, 200); // sleep-ok: the redraw that follows the scene change
+        sl = await sumLine('#mobile-agent-list');
+        const tall = await ev(`(() => { const b = document.querySelector('#mobile-agent-list .status-workers-sum button'); return b ? Math.round(b.getBoundingClientRect().height) : 0; })()`);
+        assert.ok(sl.button === 'false' && sl.sleeping === 0 && tall >= 44, 'phone, folded: the line is a 44 px button and no sleeping line shows: ' + JSON.stringify({ ...sl, tall }));
+        await click('#mobile-agent-list .status-workers-sum button');
+        await waitFor(`document.querySelector('${PORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('#mobile-agent-list .status-workers-sum')`, 'phone: a tap on the folded line opens the workers', 4000);
+        sl = await sumLine('#mobile-agent-list');
+        assert.ok(!sl.sum && sl.sleeping >= 1 && sl.rows >= 6, 'phone, open: the workers and the sleeping one are back: ' + JSON.stringify(sl));
+        await shot('team-phone-390-sum-open');
         console.log('ok');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
