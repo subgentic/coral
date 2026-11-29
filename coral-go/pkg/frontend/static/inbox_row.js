@@ -37,8 +37,8 @@ const STATES = { in_progress: ['In progress', 'blue', 'active'], review_pending:
     completed: ['Done', 'green', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Skipped', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
 /** A task's status as every view says it: { text, tone, ring }, or null when it is not known (no pill, an empty ring box). */
 export function taskState(status) { const s = STATES[status]; return s ? { text: s[0], tone: s[1], ring: s[2] } : null; }
-const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'File', html: 'Web page', image: 'Image', table: 'Table', code: 'Code', message: 'Message', book: 'Knowledge' };
-const kindWord = m => m.kindLabel || (m.kind === 'item' ? FILE[m.file] || 'File' : KIND[m.kind] || 'Item'); // any other kind (a branch, a linked team) names itself with kindLabel
+const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'Document', html: 'Web page', image: 'Image', table: 'Table', code: 'Code', message: 'Message', book: 'Knowledge' };
+const kindWord = m => m.kindLabel || (m.kind === 'item' ? FILE[m.file] || 'Document' : KIND[m.kind] || 'Item'); // any other kind (a branch, a linked team) names itself with kindLabel
 const DAY = 86400e3, ago = (at, now) => Math.max(0, now - Date.parse(at));
 const dateWords = (t, now) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 /** "now", "14m ago", "3h ago", "2d ago", then "Nov 23" (with the year when not this year); style 'clock': the locale's hour and minute. */

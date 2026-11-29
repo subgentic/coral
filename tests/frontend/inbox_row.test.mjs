@@ -193,7 +193,7 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
 {
     const v = rowOf({ kind: 'item', key: 'v:1', title: 'beta-notes.txt', version: 'v3', open: { run() {} } }, { phone: false });
     assert.equal(v.row.querySelector('.ir-title').textContent, 'beta-notes.txt v3', 'the version is a separate word of the title');
-    assert.match(v.row.getAttribute('aria-label'), /^File: beta-notes\.txt v3(\.|$)/, 'and of the name');
+    assert.match(v.row.getAttribute('aria-label'), /^Document: beta-notes\.txt v3(\.|$)/, 'and of the name');
     const g = rowOf({ kind: 'goal', key: 'g:9', id: 9, title: 'Docs', select: { checked: false, onChange() {} }, team: { text: 'harbor-web' }, fold: { open: true, controls: 'ir-g-9', onToggle() {} } }, { phone: false, table: true, span: 3 });
     const nc = g.row.querySelector('[data-col=name]'); assert.equal(g.row.getAttribute('role'), 'row'); assert.equal(nc.getAttribute('role'), 'rowheader');
     assert.equal(nc.getAttribute('aria-colspan'), '4'); assert.ok(nc.classList.contains('ir-span') && !nc.style.gridColumn, 'the title cell runs to the right side by a class, no inline span');

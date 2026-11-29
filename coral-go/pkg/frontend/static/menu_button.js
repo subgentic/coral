@@ -92,7 +92,7 @@ export function openMenu(toggle, { focusFirst = true } = {}) {
     menu.addEventListener('focusin', trackFocus); toggle.addEventListener('focusin', trackFocus);
     current.stopTrackingFocus = () => { menu.removeEventListener('focusin', trackFocus); toggle.removeEventListener('focusin', trackFocus); };
     trackFocus();
-    if (menu.classList.contains('dt-mail-menu') || toggle.closest('.dt-box')) {
+    if (menu.matches('.dt-mail-menu') || toggle.closest('.dt-box, .ir-list')) {
         current.restore = liftTableMenu(toggle, menu);
         const row = toggle.closest('tr[data-key]'), scope = toggle.closest('#group-table-view');
         const anchor = row && scope ? { scope, group: scope.dataset.group, key: row.dataset.key, toggleClass: toggle.className, label: toggle.getAttribute('aria-label') } : null;
