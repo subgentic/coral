@@ -103,6 +103,14 @@ function changes(w) {
     return `${w.changed} changed, ${untracked}`;
 }
 
+/** The pull request's part of a row's line: 'PR #418 approved', 'draft' for an open draft; nothing when the PR has no review state yet. */
+function prWords(pr) {
+    if (!pr) return '';
+    if (pr.draft && pr.state === 'open') return 'draft';
+    const word = ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[pr.review];
+    return word ? `PR\u00a0#${pr.number} ${word}` : ''; // the PR number never breaks from its PR
+}
+
 /** The numbers of one worktree, as words. */
 function numbers(w, base) {
     if (!base) {
@@ -112,9 +120,19 @@ function numbers(w, base) {
             : '';
         return [history, changes(w)].filter(Boolean).join(' · ');
     }
-    if (w.is_base) return `the base branch · ${changes(w)}`;
-    const where = (w.ahead || w.behind) ? `${w.ahead} ahead, ${w.behind} behind` : 'even with the base';
-    return `${where} · ${changes(w)}`;
+    // mock v4: '3 commits ahead · 2 uncommitted', a part that is zero left out; a branch with nothing to say reads '0 commits ahead · clean working tree'
+    const parts = [];
+    if (w.ahead) parts.push(`${w.ahead} ${w.ahead === 1 ? 'commit' : 'commits'} ahead`);
+    if (w.behind) parts.push(`${w.behind} behind`);
+    if (w.not_local) parts.push('not on a local drive: not read');
+    else if (w.unreadable) parts.push('changes not readable');
+    else {
+        const n = w.changed + w.untracked;
+        if (n) parts.push(`${n}${w.untracked_more ? '+' : ''} uncommitted`);
+        if (w.untracked_unknown) parts.push('untracked not counted');
+        if (!parts.length) parts.push('0 commits ahead', 'clean working tree');
+    }
+    return parts.join(' · ');
 }
 
 /** What the tab says while its repository has not been read: the first read takes seconds (the tab's ask starts a pass on the server); past a minute it says it has not read one. */
@@ -163,15 +181,12 @@ function detailView(ask, w, base) {
         if (!d) { body.replaceChildren(text('div', 'branches-meta', failed || 'Could not read this branch. Close this and open it again to retry.')); return; }
         loaded = true;
         const parts = [];
-        parts.push(text('div', 'branches-meta', d.commits.length ? `${d.commits.length}${d.more_commits ? '+' : ''} ${d.commits.length === 1 && !d.more_commits ? 'commit' : 'commits'} over ${base}:` : `No commits over ${base}.`));
-        const log = document.createElement('ul'); log.className = 'branches-commits';
-        for (const c of d.commits) { const li = document.createElement('li'); li.append(text('span', 'branches-sha', c.id.slice(0, 7)), ' ', c.subject, ' ', text('span', 'branches-mark', `${c.author}${c.at ? ' · ' + new Date(c.at).toLocaleDateString() : ''}`)); log.append(li); }
-        if (d.commits.length) parts.push(log);
-        if (d.files.length) {
-            parts.push(text('div', 'branches-meta', `${d.files.length}${d.more_files ? '+' : ''} ${d.files.length === 1 && !d.more_files ? 'file' : 'files'} changed:`));
-            const fl = document.createElement('ul'); fl.className = 'branches-commits';
-            for (const f of d.files) { const li = document.createElement('li'); li.append(text('span', 'branches-sha', f.path), ' ', fileStats(f)); fl.append(li); }
-            parts.push(fl);
+        if (!d.commits.length) parts.push(text('div', 'branches-meta', `No commits over ${base}.`));
+        else { // mock v4: one bordered list, a row per commit (short id, subject, +N -N)
+            const log = document.createElement('ul'); log.className = 'branches-commits'; log.setAttribute('aria-label', `Commits over ${base}`);
+            for (const c of d.commits) { const li = document.createElement('li'); li.append(text('span', 'branches-sha', c.id.slice(0, 7)), text('span', 'branches-subject', c.subject), fileStats(c)); log.append(li); }
+            parts.push(log);
+            if (d.more_commits) parts.push(text('div', 'branches-meta', `Only the newest ${d.commits.length} commits are listed.`));
         }
         body.replaceChildren(...parts);
     };
@@ -182,10 +197,13 @@ function detailView(ask, w, base) {
 async function drawRepo(data, currentSid, ask, team, server, matches = () => true) {
     const box = document.createElement('section');
     box.className = 'branches-repo';
-    const heading = text('div', 'branches-heading', ''), remote = text('h3', 'branches-remote', data.remote ? `${data.remote.host}/${data.remote.owner}/${data.remote.name}` : data.remote_unknown ? 'unknown remote' : 'Repository');
+    const heading = text('div', 'branches-heading', ''), remote = text('h3', 'branches-remote', data.remote ? '' : data.remote_unknown ? 'unknown remote' : 'Repository');
+    if (data.remote) remote.append(text('span', 'branches-owner', `${data.remote.owner}/`), data.remote.name); // mock v4: the repository's name at 1280, owner/name on a phone (the host is not shown)
     heading.append(remote); box.append(heading);
     if (data.unreadable) { box.append(text('p', 'branches-note', 'Coral could not read this repository.')); return box; }
-    heading.append(text('span', 'branches-base', data.base ? `Counted against ${data.base}.` : 'No comparison branch found. Saved commits and uncommitted files are shown below.'), text('span', 'branches-count', `${(data.worktrees || []).filter(matches).length} worktrees`));
+    const baseLine = text('span', 'branches-base', ''); // 'Counted against origin/main' at 1280, 'vs origin/main' on a phone
+    if (data.base) baseLine.append(text('span', 'branches-base-long', 'Counted against '), text('span', 'branches-base-short', 'vs '), data.base); else baseLine.textContent = 'No comparison branch found. Saved commits and uncommitted files are shown below.';
+    heading.append(baseLine, text('span', 'branches-count', `${(data.worktrees || []).filter(matches).length} worktrees`));
     if (data.pr_note) box.append(text('p', 'branches-note', data.pr_note));
     const { rowList, rowOf, parts } = await importOnce('./inbox_row.js'); // a worktree is a row of the shared library (task #22432, mock v4): branch name, git numbers and marks under it, the PR's checks as its status, the agents as a stack; commits and files expand under it
     const list = rowList({ label: 'Worktrees', cls: 'branches-list', fold: true });
@@ -204,8 +222,8 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
         const status = w.pr?.draft && w.pr.state === 'open' ? ['Draft PR', 'blue'] : check || (!w.not_local && !w.unreadable && !w.changed && !w.untracked && !w.untracked_unknown ? ['Clean', 'neutral'] : null);
         const tone = w.pr?.checks === 'failing' ? 'red' : w.pr?.draft ? 'blue' : w.pr?.checks === 'passing' ? 'green' : w.changed || w.untracked ? 'blue' : 'neutral';
         const badge = w.pr ? `${w.pr.draft && w.pr.state === 'open' ? 'Draft PR' : 'PR'} #${w.pr.number}` : w.main ? 'original folder' : '';
-        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, badges: badge ? [{ text: badge, tone: 'neutral' }] : [], context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
-            status: status ? { text: status[0], tone: status[1] } : undefined, agent: members.length ? { name: members[0].display_name || members[0].name, node: stack } : undefined, actions: [...(view ? [view] : []), { label: 'Copy', run: async () => { if (await copyText(name)) showToast('Branch name copied'); } }],
+        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, badges: badge ? [{ text: badge, tone: 'neutral' }] : [], context: [numbers(w, data.base), prWords(w.pr), ...marks, w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
+            time: w.last_commit ? { at: w.last_commit } : undefined, status: status ? { text: status[0], tone: status[1] } : undefined, agent: members.length ? { name: members[0].display_name || members[0].name, node: stack } : undefined, actions: [...(view ? [view] : []), { label: 'Copy', run: async () => { if (await copyText(name)) showToast('Branch name copied'); } }],
             fold: detail ? { open: false, controls: detail.body.id, onToggle: detail.toggle } : undefined });
         if (detail) row.append(detail.body);
         if (w.current) row.setAttribute('aria-current', 'true');

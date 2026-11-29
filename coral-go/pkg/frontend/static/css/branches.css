@@ -31,9 +31,14 @@
 .branches-tone-neutral > .ir-kind { color:var(--text-muted); }
 .branches-stack > .ir-agent + .ir-agent { margin-left:-6px; }
 .branches-stack .ir-agent-dot { box-shadow:0 0 0 2px var(--bg-secondary); }
-.branches-detail-body { grid-column:1 / -1; min-width:0; margin:4px 12px 12px 40px; padding:12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-primary); }
+.branches-detail-body { grid-column:1 / -1; min-width:0; margin:4px 12px 12px 40px; }
 .branches-detail-body[hidden] { display:none; }
+.branches-detail-body > .branches-commits { margin:0; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-primary); gap:0; } /* mock v4: one bordered list, a row per commit */
 .branches-commits li { display:flex; align-items:baseline; gap:8px; min-width:0; }
+.branches-detail-body .branches-commits li { padding:8px 12px; }
+.branches-detail-body .branches-commits li + li { border-top:1px solid var(--border); }
+.branches-subject { flex:1 1 auto; min-width:0; color:var(--text-primary); }
+.branches-owner, .branches-base-short { display:none; } /* 1280 reads 'harbor-web' and 'Counted against origin/main'; a phone 'acme/harbor-web' and 'vs origin/main' */
 .branches-stats { margin-left:auto; flex-shrink:0; font-family:var(--font-mono); white-space:nowrap; }
 .branches-add { color:var(--success-text); }
 .branches-del { color:var(--error-text); }
@@ -45,6 +50,8 @@
 .branches-filters { display:flex; align-items:center; gap:0; }
 .branches-refresh { margin:0 0 0 auto; }
 @media (max-width:767px) {
+    .branches-owner, .branches-base-short { display:inline; }
+    .branches-base-long { display:none; }
     .branches-tools { min-height:44px; }
     .branches-search, .branches-filters [data-filter]:not([data-filter="all"]), .branches-count { display:none; }
     .branches-tools button { min-height:44px; }

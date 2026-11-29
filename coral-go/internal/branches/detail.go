@@ -23,6 +23,9 @@ type Commit struct {
 	Author  string `json:"author"`
 	At      string `json:"at"` // RFC 3339, as git wrote it
 	Subject string `json:"subject"`
+	// Added and Removed: the lines this commit adds and removes (git log --numstat; a binary file counts no lines).
+	Added   int `json:"added"`
+	Removed int `json:"removed"`
 }
 
 // FileChange is one file the branch changes against the base, with its lines added and removed; Binary: git counts no lines for it.
@@ -60,18 +63,30 @@ func (c *Collector) Detail(ctx context.Context, repo Repo, head string) (d Detai
 		return d, false, nil
 	}
 	d = Detail{Base: repo.Base, Commits: []Commit{}, Files: []FileChange{}}
-	out, err := c.run(ctx, root, "log", "--max-count=51", "--format=%H%x1f%an%x1f%aI%x1f%s", "--no-color", "--no-show-signature", "--end-of-options", repo.baseTip+rangeOverBase+w.tip)
+	out, err := c.run(ctx, root, "log", "--max-count=51", "--numstat", "--format=%H%x1f%an%x1f%aI%x1f%s", "--no-color", "--no-show-signature", "--end-of-options", repo.baseTip+rangeOverBase+w.tip)
 	if err != nil {
 		return d, true, err
 	}
+	over := false // the 51st commit was read only to know there are more: its lines are not kept
 	for _, line := range strings.Split(string(out), "\n") {
 		f := strings.Split(line, "\x1f")
-		if len(f) != 4 || !validSHA(f[0]) {
+		if len(f) != 4 {
+			if n := strings.SplitN(line, "\t", 3); len(n) == 3 && len(d.Commits) > 0 && !over { // a --numstat line of the commit above it
+				if a, err := strconv.Atoi(n[0]); err == nil {
+					r, _ := strconv.Atoi(n[1])
+					d.Commits[len(d.Commits)-1].Added += a
+					d.Commits[len(d.Commits)-1].Removed += r
+				}
+			}
+			continue
+		}
+		if !validSHA(f[0]) {
 			continue
 		}
 		if len(d.Commits) == MaxCommits {
 			d.MoreCommits = true
-			break
+			over = true
+			continue
 		}
 		d.Commits = append(d.Commits, Commit{ID: f[0][:12], Author: cleanText(f[1], maxSubject), At: strings.TrimSpace(f[2]), Subject: cleanText(f[3], maxSubject)})
 	}

@@ -32,6 +32,16 @@ func TestABranchOpensToItsCommitsAndFilesOverTheBase(t *testing.T) {
 		paths = append(paths, f.Path)
 	}
 	assert.ElementsMatch(t, []string{"one.txt", "two.txt"}, paths)
+	var byCommit, byFile int
+	for _, c := range d.Commits {
+		byCommit += c.Added + c.Removed
+	}
+	for _, f := range d.Files {
+		byFile += f.Added + f.Removed
+	}
+	assert.Positive(t, byCommit, "each commit carries its +N -N")
+	assert.Equal(t, byFile, byCommit, "the commits' lines add up to the files' lines")
+	assert.False(t, repo.Worktrees[i].LastCommit.IsZero(), "the row's Updated time is the branch's newest commit")
 
 	_, found, err = c.Detail(context.Background(), repo, "deadbeefdeadbeef")
 	require.NoError(t, err)
@@ -42,7 +52,7 @@ func TestABranchOpensToItsCommitsAndFilesOverTheBase(t *testing.T) {
 
 func TestOnlyACommitIdRangeRunsForLogAndDiff(t *testing.T) {
 	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	assert.True(t, readAllowed([]string{"log", "--max-count=51", "--format=%H%x1f%an%x1f%aI%x1f%s", "--end-of-options", a + ".." + b}))
+	assert.True(t, readAllowed([]string{"log", "--max-count=51", "--numstat", "--format=%H%x1f%an%x1f%aI%x1f%s", "--end-of-options", a + ".." + b}))
 	assert.True(t, readAllowed([]string{"diff", "--numstat", "--no-renames", "--end-of-options", a + "..." + b}))
 	for _, args := range [][]string{
 		{"log", "--end-of-options", "main"}, {"log", a + ".." + b}, {"log", "--end-of-options", "--all"}, {"log", "-p", "--end-of-options", a + ".." + b},

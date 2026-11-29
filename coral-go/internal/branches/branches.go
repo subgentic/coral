@@ -65,6 +65,8 @@ type Worktree struct {
 	// UpstreamGone: the branch's upstream branch was deleted. Quiet: no commit on it for 14 days. Labels only (marks.go).
 	UpstreamGone bool `json:"upstream_gone,omitempty"`
 	Quiet        bool `json:"quiet,omitempty"`
+	// LastCommit: when the branch's newest commit was made (the row's Updated time); zero when the branch is not named or its ref is not read.
+	LastCommit time.Time `json:"last_commit,omitzero"`
 	// PR is the pull request of this worktree's branch, from gh (gh.go); nil when there is none or PR state is not read.
 	PR *PR `json:"pr,omitempty"`
 
@@ -135,7 +137,7 @@ var readCommands = map[string][]string{
 	"config":       {"--get"},
 	"merge-base":   {"--is-ancestor", "--end-of-options"},
 	// A branch's detail (#17543): its commits over the base, and the files they change. Commit ids only, as a range, after --end-of-options.
-	"log":  {"--max-count=51", "--format=%H%x1f%an%x1f%aI%x1f%s", "--no-color", "--no-show-signature", "--end-of-options"},
+	"log":  {"--max-count=51", "--numstat", "--format=%H%x1f%an%x1f%aI%x1f%s", "--no-color", "--no-show-signature", "--end-of-options"},
 	"diff": {"--numstat", "--no-renames", "--no-ext-diff", "--no-color", "--end-of-options"},
 }
 

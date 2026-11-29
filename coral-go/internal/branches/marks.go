@@ -60,4 +60,5 @@ func mark(w *Worktree, refs map[string]refInfo, now time.Time) {
 	}
 	w.UpstreamGone = info.gone
 	w.Quiet = !info.committed.IsZero() && now.Sub(info.committed) >= quietAfter
+	w.LastCommit = info.committed
 }

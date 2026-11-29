@@ -18,11 +18,11 @@ const { coralReady } = require('./helpers/wait');
         await client.Fetch.enable({ patterns: [{ urlPattern: '*/branches*' }] });
         const seen = [];
         const repo = { remote: { host: 'github.com', owner: 'acme', name: 'harbor-web' }, base: 'main', more: 0, at: new Date().toISOString(), remote_unknown: false, ask: { name: 'beta77-repo', session_id: 'sess-1', agent_type: 'claude' },
-            worktrees: [{ branch: 'main', head: 'aaaaaaaaaaaa', ahead: 0, behind: 0, changed: 0, untracked: 0, main: true }, { branch: 'feature/stopwatch', head: 'bbbbbbbbbbbb', ahead: 1, behind: 0, changed: 2, untracked: 0, pr: { number: 418, state: 'open', checks: 'passing' }, agents: [{ name: 'Designer', session_id: 'sess-2' }, { name: 'Developer 2', session_id: 'sess-1', agent_type: 'claude' }] }] };
+            worktrees: [{ branch: 'main', head: 'aaaaaaaaaaaa', ahead: 0, behind: 0, changed: 0, untracked: 0, main: true }, { branch: 'feature/stopwatch', head: 'bbbbbbbbbbbb', ahead: 1, behind: 0, changed: 2, untracked: 0, last_commit: new Date(Date.now() - 6 * 60000).toISOString(), pr: { number: 418, state: 'open', checks: 'passing' }, agents: [{ name: 'Designer', session_id: 'sess-2' }, { name: 'Developer 2', session_id: 'sess-1', agent_type: 'claude' }] }] };
         safePaused(client, async e => {
             const path = new URL(e.request.url).pathname;
             const json = (code, o) => client.Fetch.fulfillRequest({ requestId: e.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(o)).toString('base64') });
-            if (path.endsWith('/branches/detail')) { seen.push(new URL(e.request.url).searchParams.get('head')); await json(200, { base: 'main', commits: [{ id: 'bbbbbbbbbbbb', author: 'rich', at: '2026-11-14T10:00:00Z', subject: 'Add the stopwatch' }], files: [{ path: 'stopwatch.html', added: 40, removed: 2 }] }); }
+            if (path.endsWith('/branches/detail')) { seen.push(new URL(e.request.url).searchParams.get('head')); await json(200, { base: 'main', commits: [{ id: 'bbbbbbbbbbbb', author: 'rich', at: '2026-11-14T10:00:00Z', subject: 'Add the stopwatch', added: 40, removed: 2 }], files: [{ path: 'stopwatch.html', added: 40, removed: 2 }] }); }
             else if (path.endsWith('/branches')) await json(200, { available: true, repos: [repo] });
             else await client.Fetch.continueRequest({ requestId: e.requestId });
         });
@@ -42,7 +42,14 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').click(); true`);
             await waitFor(`/Add the stopwatch/.test(document.getElementById('team-panel-branches').textContent)`, `${w}: the commit is listed`, 4000);
             const t = await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.branches-detail-body').textContent`);
-            assert.match(t, /1 commit over main/); assert.match(t, /stopwatch\.html/); assert.match(t, /\+40 .2/);
+            assert.doesNotMatch(t, /commit over main|file changed/, `${w}: one list of commits, no 'commit over' or 'file changed' blocks (mock v4)`);
+            assert.match(t, /bbbbbbb\s*Add the stopwatch\s*\+40\s.2/, `${w}: a row per commit: id, subject, +N -N`);
+            assert.deepEqual(await ev(`(() => { const u = document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.branches-detail-body > ul.branches-commits'); return u ? [u.children.length, parseFloat(getComputedStyle(u).borderTopWidth)] : null; })()`), [1, 1], `${w}: the list itself is the one bordered box`);
+            const line = await ev(`(() => { const r = document.querySelectorAll('#team-panel-branches .branches-row')[1], p = document.querySelector('#team-panel-branches'), vis = e => [...e.querySelectorAll('*')].reduce((a, n) => a, e.innerText); return { copy: r.querySelector('.ir-context').innerText.trim(), time: r.querySelector('.ir-time').innerText.trim(), remote: p.querySelector('.branches-remote').innerText.trim(), base: p.querySelector('.branches-base').innerText.trim() }; })()`);
+            assert.equal(line.copy, '1 commit ahead · 2 uncommitted', `${w}: the row's line leaves out zero parts: ${line.copy}`);
+            assert.match(line.time, /^6m ago$|^6 min/, `${w}: the row says when its branch last changed: ${line.time}`);
+            assert.equal(line.remote, mobile ? 'acme/harbor-web' : 'harbor-web', `${w}: the repository line`);
+            assert.equal(line.base, mobile ? 'vs main' : 'Counted against main', `${w}: the base line`);
             assert.deepEqual(seen, ['bbbbbbbbbbbb'], `${w}: asked once for that branch's head`);
             assert.equal(await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').getAttribute('aria-expanded')`), 'true');
             const design = await ev(`(() => { const p = document.querySelector('#team-panel-branches'), rows = [...p.querySelectorAll('.branches-row')], r = rows[1], box = r.querySelector('.branches-detail-body'); return {
@@ -51,7 +58,7 @@ const { coralReady } = require('./helpers/wait');
                 icon: getComputedStyle(r.querySelector('.ir-kind')).color,
                 status: getComputedStyle(r.querySelector('.ir-status .chip')).color,
                 clean: rows[0].querySelector('.ir-status').textContent,
-                bordered: parseFloat(getComputedStyle(box).borderTopWidth) >= 1,
+                bordered: parseFloat(getComputedStyle(box.querySelector('ul')).borderTopWidth) >= 1,
                 overlap: getComputedStyle(r.querySelector('.branches-stack > :nth-child(2)')).marginLeft,
                 copy: r.getAttribute('aria-label'),
                 count: p.querySelector('.branches-count').textContent,
@@ -84,10 +91,10 @@ const { coralReady } = require('./helpers/wait');
         }
         // Visual contract fixture: all four semantic states from the approved Team mock v4.
         repo.worktrees = [
-            { branch: 'feat/promo-validation', head: 'bbbbbbbbbbbb', ahead: 3, behind: 0, changed: 2, untracked: 0, pr: { number: 418, state: 'open', checks: 'passing', review: 'approved' }, agents: [{ name: 'API Builder' }, { name: 'UI Designer' }] },
-            { branch: 'fix/edge-purge-retry', head: 'cccccccccccc', ahead: 2, behind: 0, changed: 0, untracked: 0, pr: { number: 412, state: 'open', checks: 'failing', review: 'review_required' }, agents: [{ name: 'API Builder' }, { name: 'QA Scout' }] },
-            { branch: 'feat/recovery-email-sink', head: 'dddddddddddd', ahead: 1, behind: 0, changed: 1, untracked: 0, pr: { number: 421, state: 'open', draft: true }, agents: [{ name: 'Release Pilot' }] },
-            { branch: 'main', head: 'aaaaaaaaaaaa', main: true, ahead: 0, behind: 0, changed: 0, untracked: 0, agents: [{ name: 'Orchestrator' }] }
+            { branch: 'feat/promo-validation', last_commit: new Date(Date.now() - 6 * 60000).toISOString(), head: 'bbbbbbbbbbbb', ahead: 3, behind: 0, changed: 2, untracked: 0, pr: { number: 418, state: 'open', checks: 'passing', review: 'approved' }, agents: [{ name: 'API Builder' }, { name: 'UI Designer' }] },
+            { branch: 'fix/edge-purge-retry', last_commit: new Date(Date.now() - 48 * 60000).toISOString(), head: 'cccccccccccc', ahead: 2, behind: 0, changed: 0, untracked: 0, pr: { number: 412, state: 'open', checks: 'failing', review: 'review_required' }, agents: [{ name: 'API Builder' }, { name: 'QA Scout' }] },
+            { branch: 'feat/recovery-email-sink', last_commit: new Date(Date.now() - 19 * 60000).toISOString(), head: 'dddddddddddd', ahead: 1, behind: 0, changed: 1, untracked: 0, pr: { number: 421, state: 'open', draft: true }, agents: [{ name: 'Release Pilot' }] },
+            { branch: 'main', last_commit: new Date(Date.now() - 1440 * 60000).toISOString(), head: 'aaaaaaaaaaaa', main: true, ahead: 0, behind: 0, changed: 0, untracked: 0, agents: [{ name: 'Orchestrator' }] }
         ];
         for (const w of [1280, 390]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: w === 390 ? 844 : 900, deviceScaleFactor: 1, mobile: w === 390 });
