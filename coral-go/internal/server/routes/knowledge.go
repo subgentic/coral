@@ -308,24 +308,27 @@ func (h *SessionsHandler) GetTeamKnowledge(w http.ResponseWriter, r *http.Reques
 
 	// Build response with file contents
 	type agentKnowledge struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
+		Name      string `json:"name"`
+		Content   string `json:"content"`
+		UpdatedAt string `json:"updated_at,omitempty"` // the file's last change: the Knowledge tab's Updated (task #22445)
 	}
 
 	var agentFiles []agentKnowledge
 	for name, concept := range bundle.Agents {
 		agentFiles = append(agentFiles, agentKnowledge{
-			Name:    name,
-			Content: concept.FinalMD,
+			Name:      name,
+			Content:   concept.FinalMD,
+			UpdatedAt: concept.UpdatedAt,
 		})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"exists":     true,
-		"team_name":  bundle.TeamName,
-		"created_at": bundle.CreatedAt,
-		"index":      bundle.IndexMD,
-		"agents":     agentFiles,
+		"exists":           true,
+		"team_name":        bundle.TeamName,
+		"created_at":       bundle.CreatedAt,
+		"index":            bundle.IndexMD,
+		"index_updated_at": bundle.IndexUpdatedAt,
+		"agents":           agentFiles,
 	})
 }
 
