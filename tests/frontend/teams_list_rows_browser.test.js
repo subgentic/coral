@@ -89,8 +89,12 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
             check(`${at}no sideways scroll`, r.wide);
             const gap = await ev(`(() => { const host = document.getElementById('group-table-view'), bar = host.querySelector('.inbox-folder-toolbar .list-bar-search-row'), list = host.querySelector('.tl-wrap'); if (!bar || !list) return { gap: -1 }; const b = bar.getBoundingClientRect(), l = list.getBoundingClientRect();
                 const between = [...host.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.height > 2 && r.bottom > b.bottom + 1 && r.top < l.top - 1 && !e.contains(list); }).map(e => e.tagName + '.' + String(e.className).replace(/ /g, '.') + ':' + Math.round(e.getBoundingClientRect().height));
-                return { gap: Math.round(l.top - b.bottom), between }; })()`);
+                const ctl = [...bar.querySelectorAll('select, button, input')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height > 2), seen = Math.max(...ctl.map(e => e.getBoundingClientRect().bottom));
+                const rows = [...list.querySelectorAll('.ir-row')].map(e => Math.round(e.getBoundingClientRect().height));
+                return { gap: Math.round(l.top - b.bottom), seenGap: Math.round(l.top - seen), rows, between }; })()`);
             check(`${at}the list sits right under the toolbar`, gap.gap >= 0 && gap.gap <= 20, JSON.stringify(gap));
+            check(`${at}the toolbar's controls are ${mobile ? 18 : 12} px above the list (the mock, Codex Designer's MUST 2)`, Math.abs(gap.seenGap - (mobile ? 18 : 12)) <= 1, JSON.stringify(gap));
+            if (mobile) check(`${at}a phone's team row is 85 px, 86 with its divider (the mock, Codex Designer's MUST 1)`, gap.rows.length >= 4 && gap.rows.every(h => h >= 84 && h <= 86), JSON.stringify(gap.rows));
             await shot(`teams-list-${w}-${theme}`);
             if (!mobile && theme === 'dark') {
                 const hov = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .ir-row')]; const words = x => [...x.querySelectorAll('.ir-actions button')].map(b => b.classList.contains('ir-more') ? b.getAttribute('aria-label') : b.textContent.trim()); return { live: words(rows[0]), archived: words(rows.at(-1)) }; })()`);
