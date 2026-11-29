@@ -35,13 +35,15 @@ const syncFoldButtons = () => { for (const b of foldButtons) { if (b.isConnected
 /** The toolbar's expand-all / collapse-all for the goals on the page. */
 export function goalFoldButton() {
     const b = foldAllButton('goals', { isOpen: allOpen, setAll: open => { for (const c of cardsOf()) { folds.set(c.key, open); c.paint(); if (open) c.load(); } syncFoldButtons(); } });
-    b.classList.add('goals-fold-all'); foldButtons.add(b);
+    const label = el('span', 'fold-all-label'), sync = b.sync; b.classList.remove('btn-quiet', 'btn-icon'); b.append(label);
+    b.sync = () => { sync(); label.textContent = b.getAttribute('aria-label').startsWith('Collapse') ? 'Collapse all' : 'Expand all'; b.hidden = b.hidden || flat; }; // mock v4: a bordered control with its words; nothing folds in Flat tasks, so it is hidden there
+    b.classList.add('goals-fold-all'); foldButtons.add(b); b.sync();
     return b;
 }
 /** The toolbar's View switch: Nested (goal > task > files and questions) or Flat tasks (every task of the goals in one list, each with its team and goal). */
 const viewButtons = new Set();
 export function goalViewButton() {
-    const b = button('btn btn-quiet goals-view-switch', '', () => { flat = !flat; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); if (mounted) mounted.setView(); });
+    const b = button('btn goals-view-switch', '', () => { flat = !flat; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); });
     b.sync = () => { b.replaceChildren('View: ', el('b', null, flat ? 'Flat tasks' : 'Nested')); b.setAttribute('aria-pressed', String(flat)); b.title = flat ? 'Show goals with their tasks nested' : 'Show every task in one flat list'; b.setAttribute('aria-label', b.title); };
     b.sync(); viewButtons.add(b); return b;
 }
@@ -130,7 +132,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             const stamps = [g.updated_at || g.updatedAt, ...st.tasks.map(t => t.updated_at), ...st.items.map(a => a.review?.at || a.created_at), ...asks.map(a => a.answered_at || a.at)].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a));
             const total = allTasksOf(g.rollup || {}), tone = { active: 'blue', blocked: 'amber', done: 'green' }[g.state] || 'neutral';
             const head = rowOf({ kind: 'goal', key: `g:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-goal-row goal-decision-head', data: { 'goal-key': key, 'goal-id': String(g.id) },
-                open: { run: opener => opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total ? { done: Number(g.rollup?.done) || 0, total } : undefined, team: teamModel, status: { text: safe(stateWord(g)), tone },
+                open: { run: opener => opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total ? { done: Number(g.rollup?.done) || 0, total, tone: tone === 'neutral' ? '' : tone } : undefined, team: teamModel, status: { text: safe(stateWord(g)), tone },
                 context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : [])], agent: g.driver ? { name: g.driver } : undefined, time: stamps[0] ? { at: stamps[0] } : undefined,
                 actions: [{ label: 'Open goal', run: open }], more: [{ label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
                 fold: { open: expanded, controls: groupId, onToggle: fold } }).row;
@@ -157,7 +159,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         }
         const flatModel = t => {
             const asks = asksOf(), mine = a => Number(a.task_id) === Number(t.id), q = asks.filter(a => mine(a) && !a.answered).length, f = st.items.filter(a => mine(a) && decisionState(a) === 'review').length;
-            return taskModel(t, { team, goalTitle: g.title, goalId: g.id, teamNode: teamModel, depth: 0, context: [[q ? `${q} ${q === 1 ? 'question' : 'questions'}` : '', f ? `${f} ${f === 1 ? 'file' : 'files'}` : ''].filter(Boolean).join(' · ')] });
+            return taskModel(t, { team, goalTitle: g.title, goalId: g.id, goalRun: open, teamNode: teamModel, depth: 0, context: [[q ? `${q} ${q === 1 ? 'question' : 'questions'}` : '', f ? `${f} ${f === 1 ? 'file' : 'files'}` : ''].filter(Boolean).join(' · ')] });
         };
         async function readTasks() {
             const rows = new Map(), seen = new Set(); let cursor = '';

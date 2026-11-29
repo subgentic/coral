@@ -15,12 +15,12 @@ const taskDone = t => ['completed', 'skipped'].includes(t.status);
 const stateOfTask = t => t.status === 'skipped' ? 'skipped' : t.status === 'parked' || isParked(t) ? 'parked' : t.status;
 const copy = (kind, text) => importOnce('./agent_copy_button.js').then(m => m.copyForAgent(kind, text));
 
-/** The row of one task. depth 1 under its goal; 0 in Flat tasks (the team and a goal link then show). opts: { team, goalTitle, goalId, teamNode, context, depth } */
-export function taskModel(t, { team, goalTitle = '', goalId = 0, teamNode = null, context = [], depth = 1 }) {
+/** The row of one task. depth 1 under its goal; 0 in Flat tasks (the team and a goal link then show). opts: { team, goalTitle, goalId, goalRun, teamNode, context, depth } */
+export function taskModel(t, { team, goalTitle = '', goalId = 0, goalRun = null, teamNode = null, context = [], depth = 1 }) {
     const state = stateOfTask(t), word = taskState(state), run = opener => openTask(team, t.id, opener, { from: goalTitle });
-    const blocker = state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : [];
+    const blocker = state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : state === 'parked' && t.parked_reason ? [clean(t.parked_reason)] : []; // why it waits: the blocker, or the park reason (mock v4)
     return { kind: 'task', key: `t:${team}:${t.id}`, depth, id: t.id, title: clean(t.title), state, done: taskDone(t), cls: `list-row gl-row gl-task${taskDone(t) ? ' gl-done' : ''}`,
-        data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle } }] : []), ...context, ...blocker],
+        data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle, ...(goalRun ? { run: goalRun } : {}) } }] : []), ...context, ...blocker],
         ...(depth ? { inheritTeam: true } : { team: teamNode }), status: word ? { text: word.text, tone: word.tone } : undefined,
         agent: t.assigned_to || t.completed_by ? { name: t.assigned_to || t.completed_by } : undefined, time: t.updated_at || t.created_at ? { at: stamp(t.updated_at || t.created_at) } : undefined,
         actions: [{ label: 'Open task', run }, { label: 'Copy', title: `Copy #${t.id}`, run: () => copy('task', `Task #${t.id}: ${t.title}. Team ${team}. Run coral-board task detail ${t.id}.`) }] };
@@ -32,7 +32,7 @@ export function subjectModels(files, questions, { team, stateOf, openFile, openQ
     const all = [...questions.map(a => ({ a, question: true })), ...files.map(a => ({ a, question: false }))].sort((a, b) => Number(dealt(a)) - Number(dealt(b)));
     return all.map(({ a, question }) => {
         if (question) {
-            const done = !!a.answered, open = opener => openQuestion(a, opener), text = clean(a.text || 'Question'), first = text.split('\n')[0];
+            const done = !!a.answered, open = opener => openQuestion(a, opener), text = clean(a.text || 'Question').replace(/^@Operator\s+/, ''), first = text.split('\n')[0]; // the title leaves out the '@Operator ' that addressed it
             const quote = done ? a.answer_text ? `You: “${clean(a.answer_text)}”` : '' : clean(a.preview || '').trim() && clean(a.preview).trim() !== first.trim() ? `“${clean(a.preview)}”` : '';
             return { kind: 'question', key: `q:${team}:${a.id}`, depth, title: first, done, cls: `list-row gl-row gl-subject${done ? ' gl-done' : ''}`, data: { 'subject-kind': 'question' }, inheritTeam: true,
                 open: { run: open }, context: [...(a.asker ? [{ agent: { name: a.asker } }] : []), ...(quote ? [{ node: Object.assign(document.createElement('span'), { className: 'ir-quote', textContent: quote }) }] : [])],
