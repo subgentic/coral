@@ -275,7 +275,28 @@ function drawHeader() {
 matchMedia('(max-width: 767px)').addEventListener?.('change', () => { if (S.team && $('team-page-archived')) drawHeader(); }); // the notice follows the layout: under the name or under the tabs
 document.addEventListener('coral:team-archived-changed', () => { if (S.team && $('team-page-head')) { drawHeader(); syncStop(); } });
 
-function drawStatus(data) {
+/** A phone's status is a compact badge beside the name (team mock v4, Gemini's MUST-12): the status line's words, shortened ("All well", "Asleep", "Starting 1/3"); the whole sentence stays in the live region for a
+ *  screen reader, so the badge is hidden from it. A count that needs attention is not this badge: it is the team-health button itself, drawn as the count (team_archived.css), so it stays a named button. A computer's
+ *  CSS hides the badge: its header has the line itself. The badge is the title's sibling, so a long name is cut before the badge is. */
+function shortStatus(text) {
+    const t = String(text || '').trim(); let m;
+    if (!t || t === 'Status unavailable' || /^\d+ needs? attention$/.test(t)) return null;
+    if ((m = /^Waking the team: (\d+) of (\d+)/.exec(t))) return { text: `Waking ${m[1]}/${m[2]}`, tone: 'unknown' };
+    if ((m = /^(\d+) of (\d+) agents have not sent/.exec(t))) return { text: `Starting ${Number(m[2]) - Number(m[1])}/${m[2]}`, tone: 'unknown' };
+    const words = { 'Checking attention status': 'Checking', 'No agent has sent a first message yet': 'Starting', 'Finished: your turn': 'Your turn' };
+    return { text: words[t] || t, tone: t === 'All well' || t === 'Finished: your turn' ? 'well' : 'unknown' };
+}
+function syncStatusChip() {
+    const h = $('team-page-title'); if (!h) return;
+    const chip = shortStatus($('team-page-status')?.textContent); let c = $('team-page-status-chip');
+    if (!chip) { c?.remove(); return; }
+    if (!c) { c = el('span', 'team-status-chip'); c.id = 'team-page-status-chip'; c.setAttribute('aria-hidden', 'true'); h.after(c); }
+    c.className = `chip team-status-chip ${chip.tone}`;
+    c.replaceChildren(el('span', 'team-status-dot'), el('span', 'team-status-words', chip.text)); // the words in a span: with little room the badge is its dot (team_archived.css)
+}
+
+function drawStatus(data) { drawStatusLine(data); syncStatusChip(); }
+function drawStatusLine(data) {
     const s = $('team-page-status'); if (!s) return;
     let startup = $('team-page-startup');
     if (!startup) { startup = el('div'); startup.id = 'team-page-startup'; $('team-page-head').append(startup); }
@@ -310,7 +331,7 @@ function drawStatus(data) {
     const b = $('team-page-health');
     if (b) {
         b.hidden = !shown || uncertainAttention;
-        if (shown && !uncertainAttention) { b.replaceChildren(el('span', 'team-status-dot'), document.createTextNode(text)); b.firstChild.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', `Team health: ${text}`); }
+        if (shown && !uncertainAttention) { b.replaceChildren(el('span', 'team-status-dot'), el('span', 'team-health-words', text)); b.firstChild.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', `Team health: ${text}`); b.dataset.n = String(shown); }
     }
     if (s.textContent === text) return; // the same words are not said again
     s.className = `team-page-status ${stopped || uncertainAttention || asleep ? 'unknown' : shown ? 'needs sr-only' : unknown ? 'unknown' : 'well'}`; // Asleep takes the neutral dot, as waiting does

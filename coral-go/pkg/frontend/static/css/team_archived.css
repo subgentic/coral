@@ -7,5 +7,42 @@
 .team-page-crumb-slash { color: var(--text-muted, var(--text-secondary)); }
 @media (max-width: 767px) { .team-page-crumb { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .team-page-crumb { display: none; } }
-.team-page-archived-chip { vertical-align: middle; margin-left: 4px; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-secondary); background: var(--bg-tertiary); } /* "Archived" on an archived team's name line (team mock v4) */
+.team-page-archived-chip { vertical-align: middle; margin-left: 4px; color: var(--text-secondary); background: var(--bg-tertiary); } /* "Archived" on an archived team's name line (team mock v4) */
 @media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; flex-direction: column; align-items: flex-start; margin: 10px 12px 0; } #team-tabs-row + .team-page-archived > .btn { margin: 0; } } /* a phone's notice sits under the tabs, its button under its words (team mock v4) */
+/* A phone's team bar (team mock v4, Gemini's MUST-12): ONE 56 px row: the arrow, the name, its status as a compact badge, then + Agent and ⋯. The status line stays for a screen reader (its live region), shortened in
+ * the badge (team_page.js shortStatus); a count that needs attention is the team-health button drawn as the count, a tap opens Needs you. A computer draws no badge: its header has the line. Lazy, after team_page.css
+ * and mobile.css: the two ids outrank mobile.css's '.team-page #team-page-head' (44px 1fr 44px), which left + Agent and ⋯ one 44 px column and pushed ⋯ off the screen. Columns: arrow, name (cut first), badge,
+ * room, the Needs you count (#15185, when there is one and no health count), the actions. */
+.team-status-chip { display: none; }
+@media (max-width: 600px) {
+    #team-page-view:not(.team-page-no-team) #team-page-head { grid-template-columns: 44px minmax(0, max-content) auto minmax(0, 1fr) auto auto; grid-template-rows: minmax(46px, auto); min-height: 56px; box-sizing: border-box; padding: 4px 4px 6px; /* the arrow in the bar's top 48 px, as every phone bar has it (phone_bar) */ gap: 0 4px; align-items: center; container-type: inline-size; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > * { grid-row: 1; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > .team-bar-back { grid-column: 1; align-self: start; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > .team-page-title { grid-column: 2; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > :is(.team-status-chip, .team-page-health) { grid-column: 3; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > .team-bar-needs { grid-column: 5; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > .team-page-actions { grid-column: 6; align-self: start; display: flex; align-items: center; gap: 4px; margin: 0; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > #team-page-startup { grid-row: 2; grid-column: 1 / -1; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > #team-page-startup:empty { display: none; }
+    .team-page-status, .team-page-status:not(:empty) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the live region, for a screen reader only */
+    .team-status-chip { display: inline-flex; justify-self: start; color: var(--text-secondary); background: var(--bg-tertiary); } /* a .chip (the chip family's size) */
+    #team-page-view .team-page-head > .team-page-health:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; justify-self: start; box-sizing: border-box; min-width: var(--chip-height, 1.125rem); min-height: 0; height: var(--chip-height, 1.125rem); padding: 0 8px; border: 0; border-radius: var(--radius-xl); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: var(--lh-label); white-space: nowrap; position: relative; color: var(--warning-text); background: rgba(var(--warning-rgb), 0.16); } /* the count alone, as the mock draws it; its name says the whole status */
+    .team-status-chip .team-status-dot { display: inline-block; margin: 0; }
+    .team-status-chip.well { color: var(--success-text); background: rgba(var(--success-rgb), 0.14); }
+    #team-page-view .team-page-head > .team-page-health :is(.team-status-dot, .team-health-words) { display: none; }
+    #team-page-view .team-page-head > .team-page-health::before { content: attr(data-n); }
+    #team-page-view .team-page-head > .team-page-health::after { content: ''; position: absolute; inset: -12px -6px; } /* a 44 px touch target round the badge */
+    #team-page-add-agent { display: inline-flex; position: relative; align-items: center; min-height: 0; height: 32px; padding: 0 10px; white-space: nowrap; } /* "+ Agent" (the mock); its name stays Add agent (aria-label) */
+    #team-page-add-agent > .team-add-words { display: none; }
+    #team-page-add-agent[hidden] { display: none; }
+    #team-page-add-agent::before { content: '+ Agent'; font-size: var(--fs-md); }
+    #team-page-add-agent::after { content: ''; position: absolute; left: 0; top: -6px; width: 100%; height: 44px; } /* a 44 px touch target round a 32 px button */
+    #team-page-more-menu > .team-more-add { display: none !important; } /* + Agent is in the bar: ⋯ does not say it again (601-760 px keeps it in ⋯, team_page.css) */
+    /* little room (320 px, or 200% text): the name keeps its room; + Agent is "+" (its name stays Add agent) and the badge is its dot (the live region says the words) */
+    @container (max-width: 24rem) {
+        #team-page-add-agent { padding: 0 12px; }
+        #team-page-add-agent::before { content: '+'; font-size: var(--fs-lg); }
+        .team-status-chip { gap: 0; }
+        .team-status-chip > .team-status-words { display: none; }
+    }
+}
