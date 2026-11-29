@@ -51,7 +51,7 @@ export function artifactsTable(cfg) {
         const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag',typ),el('span','',size));if(goal){facts.append(' · ',goal);}
         const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
-            open:{run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)},context:phone?[{node:facts}]:[],
+            open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
             cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',node:el('span','chip dt-tag',typ)},{key:'size',text:size,align:'end'}],
             star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
             team:!grouped&&item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
