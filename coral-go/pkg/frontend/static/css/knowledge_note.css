@@ -1,6 +1,6 @@
 /* The Knowledge tab's Add note: two actions on one line and the note form (#17485). A sheet of its own, loaded by team_knowledge_page.js, so the start stylesheet carries none of it. */
-.team-panel .team-tb-action + .team-tb-action { margin-left: 8px; } /* the first takes the auto margin, the second sits beside it */
-@media (max-width: 760px) { .team-panel .team-tb-action + .team-tb-action { margin-left: auto; } } /* the row wraps: the second action may land alone on the next line, and it belongs at the right like every tab's action */
+.team-knowledge-body .team-tb-action, .team-knowledge-body .kn-source-btn { margin: 0; } /* the toolbar gap alone separates adjacent controls */
+
 .knowledge-note-form { display: flex; flex-direction: column; gap: 12px; }
 .knowledge-note-label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); color: var(--text-secondary); }
 
@@ -10,12 +10,12 @@
 .knowledge-rows.ir-table { --ir-cols: minmax(0, 1.5fr) minmax(0, 0.85fr) 8.25rem 7.125rem 4rem; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; } /* mock v4: the table is a card; From, Kind and Updated grow with the text size (at 200% their words would run past the card); Entry and Tags take the rest */
 .knowledge-rows .ir-side > .ir-team { display: none; }
 .kn-source { flex: none; }
-.team-knowledge-body .list-bar-search-wrap { flex: 0 1 13rem; } /* mock v4: a short search box, All sources beside it, Add note and Distill at the right */
+.team-knowledge-body .list-bar-search-wrap { flex: 0 1 10.9375rem; } /* mock v4: a short search box, All sources beside it, Add note and Distill at the right */
 .team-knowledge-body .team-add-note { margin-left: auto; }
 .knowledge-rows [data-row-key="index"] .ir-kind { color: var(--state-review); } /* mock v4: the index glyph is the Index chip's purple */
 @media (max-width: 767px) { .team-knowledge-body .kn-source, .team-knowledge-body .list-bar-search-wrap { display: none; } .team-knowledge-body .team-add-note { margin-left: 0; margin-right: auto; } } /* a phone's bar is Add note and Distill (mock v4) */
 .kn-row-tags { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
-.kn-row-tag { flex: none; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-secondary); white-space: nowrap; } /* a .chip .chip-tag outlined, as mock v4's tag pills */
+.kn-row-tag { flex: none; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-secondary); white-space: nowrap; height: 21px; box-sizing: border-box; line-height: 17px; padding: 1px 6px; border-radius: 5px; } /* a .chip .chip-tag outlined, as mock v4's tag pills */
 .knowledge-rows.ir-table > .ir-head { background: var(--bg-secondary); border-bottom: 1px solid var(--border); } /* mock v4: the header is a band */
 .knowledge-rows.ir-table > .ir-row + .ir-row { border-top: 1px solid var(--border); } /* mock v4: a line between entries */
 .knowledge-rows .ir-head [aria-sort="ascending"] .ir-sort, .knowledge-rows .ir-head [aria-sort="descending"] .ir-sort { color: var(--accent); } /* the column the list is sorted by */
@@ -23,3 +23,5 @@
 .knowledge-from > svg { flex: none; color: var(--text-muted); }
 .knowledge-from-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .knowledge-rows .ir-side > :is(.ir-agent, [data-ir-own]) { flex: 0 1 auto; min-width: 0; overflow: hidden; } .knowledge-rows .ir-side .knowledge-from { max-width: 100%; } } /* at 200% text Kind, From and Updated outgrow a phone's line: From gives way (its name ends in an ellipsis) */
+
+.knowledge-rows.ir-table .ir-side > .ir-agent { justify-self: start; } /* From starts at its header for team, hand and agent entries alike */

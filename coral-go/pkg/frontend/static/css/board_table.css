@@ -14,7 +14,7 @@
 
 /* ── The table ── */
 .mb-table { padding: 0 0 0.75rem; }
-#mb-messages.mb-table { max-width: none; border: 1px solid var(--border); border-radius: var(--radius-lg); } /* the table fills the pane like the other team tabs (#8504), a card (mock v4) */
+#mb-messages.mb-table { padding: 0; background: var(--card-fill); max-width: none; border: 1px solid var(--border); border-radius: var(--radius-lg); } /* the table fills the pane like the other team tabs (#8504), a card (mock v4) */
 .mb-table .mb-message { display: block; margin: 0; padding: 0; border-radius: 0; border-bottom: 1px solid var(--border); } /* a phone's chat-bubble margin and padding (mobile.css) skip table rows, so a row is the 44 px line without !important (#9741) */
 .mb-table .mb-queue-run { margin: 0; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--border); }
 
@@ -25,7 +25,7 @@
 .mb-table .mb-message:has(.mb-select-checkbox) .mb-row-toggle { padding-inline-start: 2.25rem; }
 
 /* The head (task #22445, mock v4): ONE button, so a row is one Tab stop; the shared row's slots: kind · words / context · sender · status · time · chevron */
-.mb-row-toggle { display: grid; grid-template-columns: 18px minmax(0, 1fr) 116px 114px 62px 26px; align-items: start; column-gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
+.mb-row-toggle { display: grid; grid-template-columns: 18px minmax(0, 1fr) 116px 114px 62px 26px; align-items: start; column-gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
 .mb-row-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mb-row-toggle > * { min-width: 0; min-height: 22px; display: flex; align-items: center; }
 .mb-row-kind { justify-content: center; color: var(--text-muted); }
@@ -99,3 +99,16 @@
 .mb-table .mb-message.mb-thread-reply { display: none; }
 .mb-reply-strip { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-inline-start: 3px solid var(--accent); background: var(--bg-tertiary); color: var(--text-secondary); font-size: var(--fs-sm, 12px); }
 .mb-reply-strip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Table's compact composer keeps the same textarea, attachments and send handlers; Chat retains its own layout. */
+.mb-board:has(.mb-table) .mb-post-form { padding: 0; margin-top: 8px; border-top: 0; flex: none; }
+.mb-board:has(.mb-table) .mb-post-card { flex: none; align-items: center; padding: 8px 10px; border-radius: 8px; }
+.mb-board:has(.mb-table) .field-pictures { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; align-self: auto; gap: 8px; }
+.mb-board:has(.mb-table) .mb-post-input { flex: 1; width: 0; padding: 0; min-height: 0; font-size: var(--fs-md); line-height: 22px; }
+.mb-board:has(.mb-table) .mb-post-input:placeholder-shown { white-space: nowrap; }
+.mb-board:has(.mb-table) :is(.ac-images, .ac-images-hint) { flex-basis: 100%; }
+.mb-board:has(.mb-table) :is(.ac-add-image, .mb-post-send-btn) { min-height: 32px; height: 32px; }
+@media (max-width: 767px) {
+    .mb-board:has(.mb-table) .mb-post-card { padding: 7px 9px; }
+    .mb-board:has(.mb-table) :is(.ac-add-image, .mb-post-send-btn) { min-height: 44px; height: 44px; margin-block: -8px; }
+}

@@ -171,7 +171,7 @@
 
 /* Message board — container spacing and max-width */
 #mb-messages {
-    padding-left: 8px !important; /* the same left edge as the search field and the filters above (#7315): a name and its text start there */
+
     max-width: 840px;
     margin: 0;
     /* The auto margins centre it on a wide screen, but they also stop it stretching: it took the width of its widest
@@ -180,6 +180,7 @@
     width: 100%;
     min-width: 0;
 }
+#mb-messages:not(.mb-table) { padding-left: 8px !important; } /* Chat keeps its prose inset; Table supplies its own cell padding. */
 #mb-messages:has(> .empty-state:only-child) { padding-left: 0 !important; } /* the board's own notice starts at the page's content edge like every team tab's empty state, not 8 px in (#9470) */
 
 /* Message board rows (#3590, the operator's choice; no initials badge since #7315): the name and time on one line in the sender's
