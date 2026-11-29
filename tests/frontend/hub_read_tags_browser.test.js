@@ -85,8 +85,8 @@ const HEX = n => String(n).repeat(64);
         const file = `[...document.querySelectorAll('.nl-row')].find(r=>r.textContent.includes('plan-1.md'))`;
         await waitFor(`(${file})?.querySelector('.nl-more-toggle')`,'read file row menu');
         await ev(`(${file}).querySelector('.nl-more-toggle').click();true`);
-        await waitFor(`(${file}).querySelector('.nl-menu')?.matches(':popover-open')`,'file More opens');
-        await ev(`[...(${file}).querySelectorAll('.nl-menu button')].find(b=>b.textContent==='Mark unread').click();true`);
+        await waitFor(`(${file}).querySelector('.ir-actions [role=menu]')?.hidden === false`,'file More opens');
+        await ev(`[...(${file}).querySelectorAll('.ir-actions [role=menu] button')].find(b=>b.textContent==='Mark unread').click();true`);
         await waitFor(`!window.__files[0].tags.includes('read')`,'row menu marks unread through strict Hub writer');
         assert.deepEqual(await ev(`window.__rejects`),[],'bulk and row unread never mutate another Hub tag');
         // Approve and Deny settle an earlier version quietly via the decision
