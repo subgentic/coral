@@ -36,9 +36,13 @@ const BASE = require('./test_base').BASE;
                 assert.equal(await activityCount(), before, width + ': closing does not add a handled Activity item');
             }
             await shot(`guide-kept-${width}`);
-            await ev(`document.querySelector('${row} .nl-more-toggle').click();true`);
-            await waitFor(`document.querySelector('${row} .nl-menu')?.matches(':popover-open')`,width+': row menu opens');
-            await ev(`[...document.querySelectorAll('${row} .nl-menu [role=menuitem]')].find(b=>b.textContent==='Dismiss').click();true`); // Approved ledger exposes Dismiss in the row menu.
+            // the shared row (task #22479): Dismiss is a drawn hover button when the zone has room, else an item of the ⋯ menu, which is built when it opens
+            const drawn = await ev(`(() => { const b = [...document.querySelectorAll('${row} .ir-hover button')].find(x => /^Dismiss/.test(x.getAttribute('aria-label') || '')); if (b) b.click(); return !!b; })()`);
+            if (!drawn) {
+                await ev(`document.querySelector('${row} .ir-more').click();true`);
+                await waitFor(`!!document.querySelector('${row} .menu-item')`, width + ': row menu opens');
+                await ev(`[...document.querySelectorAll('${row} .menu-item')].find(b => b.textContent.trim() === 'Dismiss').click();true`); // Approved ledger exposes Dismiss in the row menu.
+            }
             await waitFor(`!document.querySelector('${row}')`, width + ': explicit Dismiss removes guide');
             await waitFor(`fetch('/api/activity').then(r=>r.json()).then(d=>(d.actions||[]).some(r=>r.title==='Read the Coral guide'))`, width + ': real Activity records dismissed guide');
             await waitFor(`fetch('/api/activity').then(r=>r.json()).then(d=>(d.actions||[]).filter(r=>r.title==='Read the Coral guide').length === ${before + 1})`, width + ': Dismiss adds one Activity entry');

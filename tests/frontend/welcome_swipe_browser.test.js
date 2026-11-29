@@ -20,9 +20,12 @@ const { installGuard, reached } = require('./helpers/silent_dismiss');
         const W = '#group-table-view .nl-row[data-needs-key*="welcome:"]';
         await waitFor(`document.querySelectorAll('${W}').length===5`,'five Getting started rows',8000);
         assert.equal(await ev(`!document.querySelector('.inbox-getting-started') && !document.querySelector('button[aria-label="Dismiss Getting started"]')`),true,'no separate block and no Dismiss all');
-        assert.equal(await ev(`[...document.querySelectorAll('${W}')].filter(r=>[...r.querySelectorAll('.nl-menu .menu-item')].some(b=>b.textContent.trim()==='Dismiss')).length`),4,'each row but the welcome has its own Dismiss');
+        // the shared row (task #22479): a row's actions are its model's; the ⋯ menu is built when it is opened, so the count reads the model
+        assert.equal(await ev(`import((window.__coralStatic||'/static/')+'inbox_row.js').then(m=>[...document.querySelectorAll('${W}')].filter(r=>{const x=m.modelOf(r);return [...(x.actions||[]),...(x.more||[])].flatMap(a=>a.menu||[a]).some(a=>a.label==='Dismiss');}).length)`),4,'each row but the welcome has its own Dismiss');
         // Dismiss on one row: that item is remembered done, the other four stay, and the count follows. Nothing is sent to an agent.
-        await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row[data-needs-key$="welcome:asks"]'); r.querySelector('.nl-more-toggle').click(); [...r.querySelectorAll('.nl-menu .menu-item')].find(b=>b.textContent.trim()==='Dismiss').click(); return true; })()`);
+        await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row[data-needs-key$="welcome:asks"]'); const d = [...r.querySelectorAll('.ir-hover button')].find(b => /^Dismiss/.test(b.getAttribute('aria-label') || '')); (d || r.querySelector('.ir-more')).click(); return true; })()`);
+        await waitFor(`!!document.querySelector('#group-table-view .nl-row[data-needs-key$="welcome:asks"] .menu-item') || document.querySelectorAll('${W}').length===4`,'the Dismiss is drawn or the menu opens',8000);
+        await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row[data-needs-key$="welcome:asks"]'); const b = r && [...r.querySelectorAll('.menu-item')].find(b=>b.textContent.trim()==='Dismiss'); if (b) b.click(); return true; })()`);
         await waitFor(`document.querySelectorAll('${W}').length===4`,'one row dismissed',8000);
         assert.equal(await ev(`window.__puts.some(x=>/asks/.test(x.inbox_welcome_done||''))`),true,'the dismissal is remembered in the settings');
         assert.deepEqual(await reached(ev),[],'dismissal sends nothing to an agent');
