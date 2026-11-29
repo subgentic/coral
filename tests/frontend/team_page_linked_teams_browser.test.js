@@ -77,7 +77,7 @@ const STATE = {
             });
             await open('connected', { status: 200, body: { ...STATE, links: [], links_out: [] } });
             await S.run(`${label}: linked to a Hub, no links yet: it says so and offers the link out to add one`, async () => {
-                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"]') && window.__na.vis(document.querySelector('#team-page-view [aria-label="Linked teams"]'))`, 'the section is shown', 8000);
+                await waitFor(`!!document.querySelector('#team-page-links .team-links-none') && window.__na.vis(document.querySelector('#team-page-links'))`, 'the section is shown', 8000);
                 const s = await section();
                 assert.equal(s.rows.length, 0); assert.match(s.text, /no linked teams/i); assert.ok(s.links.some(l => l.href === HUB + '/team-links'), 'the way to add one');
             });

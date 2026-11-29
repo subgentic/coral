@@ -1,6 +1,4 @@
-// The team page's tabs on a phone were Goals, Agents, Tasks and Artifacts with Knowledge and Board behind a More menu (Goal #60, audit #8572 point 5). The phone's navigation model (#11236, #11239 slice B) makes them ONE
-// strip: every tab (Goals, Agents, Tasks, Artifacts, Knowledge, Board) in a row of 44 px tabs under the bar, scrolling sideways with a fade, the open tab kept in view; no More tab and no menu of tabs. The page itself never scrolls
-// sideways. Right from the last tab wraps to the first and Left from the first to the last; a tap on Board opens the Board and the strip shows it. Desktop: all seven, no More. Isolated dev server, 1280 and 390 px.
+// Mock v4: five primary phone tabs and More; desktop retains all nine. Keyboard wraps among visible tabs.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
@@ -28,19 +26,19 @@ const TEAM = `qa-tabs-more-${Date.now() % 100000}`;
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             await seed(ev, TEAM); await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`); await openTeam(ev, waitFor, TEAM); await settle(400);
             let s = await state();
-            check(`${label}: all nine tabs, no More tab`, ['goals', 'agents', 'tasks', 'artifacts', 'knowledge', 'messages', 'branches', 'needs', 'linked'].every(t => s.tabs.includes(t)) && !s.more, JSON.stringify(s));
+            check(`${label}: responsive tab set`, mobile ? JSON.stringify(s.tabs) === JSON.stringify(['goals','needs','agents','tasks','artifacts']) && s.more : s.tabs.length === 9 && !s.more, JSON.stringify(s));
             if (!mobile) continue;
             check(`${label}: each tab is 44 px, the page does not scroll sideways, the strip has its fade`, s.h.every(x => x >= 44) && s.page && (!s.scrolls || s.fade), JSON.stringify(s));
             // a tap on Board (sixth) opens it and the strip shows it; the last tab is Linked teams: Right from it wraps to the first, Left from the first wraps to it
-            await ev(`document.querySelector('#team-tabs [data-tab="messages"]').click(); true`); await settle(500);
+            await ev(`document.getElementById('team-tab-more').click(); document.querySelector('#team-tabs-more-menu [data-tab="messages"]').click(); true`); await settle(500);
             s = await state();
-            check(`${label}: a tap on Board opens it and the strip shows the open tab`, s.selected === 'messages' && s.selIn, JSON.stringify(s));
-            await ev(`document.querySelector('#team-tabs [data-tab="linked"]').focus(); true`); await key('ArrowRight', 39);
+            check(`${label}: a tap on Board opens it and the strip shows the open tab`, await ev(`document.getElementById('team-tab-messages').getAttribute('aria-selected') === 'true' && document.querySelector('#team-tab-more .team-tab-label').textContent === 'Board'`), JSON.stringify(s));
+            await ev(`document.querySelector('#team-tabs [data-tab="artifacts"]').focus(); true`); await key('ArrowRight', 39);
             s = await state();
-            check(`${label}: Right from the last tab (Linked teams) wraps to Goals`, s.focus === 'goals' || s.selected === 'goals', JSON.stringify(s));
+            check(`${label}: Right from the last primary tab (Artifacts) wraps to Goals`, s.focus === 'goals' || s.selected === 'goals', JSON.stringify(s));
             await key('ArrowLeft', 37);
             s = await state();
-            check(`${label}: Left from the first tab (Goals) wraps to Linked teams`, s.focus === 'linked' || s.selected === 'linked', JSON.stringify(s));
+            check(`${label}: Left from the first tab (Goals) wraps to Artifacts`, s.focus === 'artifacts' || s.selected === 'artifacts', JSON.stringify(s));
         }
     } finally { await removeBoards(ev, [TEAM]); await client.close(); }
     const failed = results.filter(r => !r).length;

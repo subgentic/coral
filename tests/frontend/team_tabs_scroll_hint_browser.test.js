@@ -42,8 +42,8 @@ const TEAM = `qa-hint-${Date.now() % 100000}`;
             }
             assert.equal(s.scrolls, false, 'phone tabs wrap without horizontal scrolling: ' + JSON.stringify(s));
             assert.equal(s.shown, false, 'no scroll cue when all phone tabs wrap');
-            const tabs = await ev(`(() => { const strip = document.getElementById('team-tabs').getBoundingClientRect(); return [...document.querySelectorAll('#team-tabs [role=tab]')].map(t => { const r = t.getBoundingClientRect(); return { name: t.textContent.trim(), whole: r.left >= strip.left - 1 && r.right <= strip.right + 1, h: r.height }; }); })()`);
-            assert.equal(tabs.length, 9, 'all nine tabs, including Linked teams');
+            const tabs = await ev(`(() => { const strip = document.getElementById('team-tabs').getBoundingClientRect(); return [...document.querySelectorAll('#team-tabs [role=tab]')].filter(t=>t.getClientRects().length).map(t => { const r = t.getBoundingClientRect(); return { name: t.textContent.trim(), whole: r.left >= strip.left - 1 && r.right <= strip.right + 1, h: r.height }; }); })()`);
+            assert.equal(tabs.length, 5, 'five primary phone tabs; secondary tabs are in More');
             assert.ok(tabs.every(t => t.whole && t.h >= 44), 'wrapped tabs remain whole 44 px targets: ' + JSON.stringify(tabs));
         }
     } finally { await removeBoards(ev, [TEAM]).catch(() => {}); await client.close(); }
