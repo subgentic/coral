@@ -137,7 +137,7 @@ async function run() {
         return [li.dataset.sessionId, { state: li.getAttribute('data-state'), aria: li.getAttribute('aria-label'), dotCls: dot ? dot.className : null, dotHidden: dcs ? dcs.visibility === 'hidden' : null, dotBg: dcs ? dcs.backgroundColor : null, dotAnim: dcs ? dcs.animationName : null, dotGlyph: dot ? getComputedStyle(dot, '::before').content : null, dotTitle: dot ? dot.getAttribute('title') : null, dotRing: dcs ? dcs.boxShadow : null, dotBorder: dcs ? [parseFloat(dcs.borderTopWidth), dcs.borderTopColor, dcs.borderTopStyle] : null, rowBg: getComputedStyle(li).backgroundColor,
             pills, ctxPill: q('.session-ctx-pill') ? q('.session-ctx-pill').textContent.trim() : null, attention: li.classList.contains('needs-attention'), isStuck: li.classList.contains('is-stuck'), done: li.classList.contains('session-done'),
             unread: chip ? { text: chip.textContent.trim(), title: chip.getAttribute('title'), shown: getComputedStyle(chip).display !== 'none' } : null, mobileChip: mchip ? mchip.textContent.trim() : null, banner: q('.session-mobile-banner') ? q('.session-mobile-banner').textContent.trim() : null,
-            nameX: nx, h: li.getBoundingClientRect().height, labelDecoration: getComputedStyle(name).textDecorationLine }]; })); })()`;
+            nameX: nx, h: li.getBoundingClientRect().height, modelH: q('.session-model') ? q('.session-model').getBoundingClientRect().height : 0, model: q('.session-model')?.textContent.trim() || '', labelDecoration: getComputedStyle(name).textDecorationLine }]; })); })()`;
     const TOASTS = `document.querySelectorAll('.notification-toast').length`;
 
     const guard = await require('./helpers/settings_guard').guardSettings(); // the settings this suite changes are put back in its finally (#4849)
@@ -219,9 +219,10 @@ async function run() {
         const x0 = (await stateOf()).nameX; const seq = [];
         for (const [patch, want] of [[{ working: true }, 'working'], [{ working: false, awaiting_user: true, done: true }, 'your_turn'], [{ waiting_for_input: true }, 'needs_input'], [{ waiting_for_input: false, awaiting_user: false, done: false, working: true }, 'working']]) {
             await diff(Object.assign({}, P, patch)); await nextFrame(); const r = await stateOf();
-            seq.push({ want, got: r.state, dx: Math.abs(r.nameX - x0), h: r.h, focus: await ev(`(document.activeElement.dataset || {}).sessionId === '${ID.idle}'`), order: (await ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(l => l.dataset.sessionId).join(',')`)) === EXPECTED_ORDER });
+            seq.push({ want, got: r.state, dx: Math.abs(r.nameX - x0), h: r.h, modelH: r.modelH, model: r.model, focus: await ev(`(document.activeElement.dataset || {}).sessionId === '${ID.idle}'`), order: (await ev(`Array.from(document.querySelectorAll('#live-sessions-list .session-group-item')).map(l => l.dataset.sessionId).join(',')`)) === EXPECTED_ORDER });
         }
-        check('F Idle -> Working -> Ready for input -> Needs input -> Working: state, name x ±0.5px, one line (33 px in mock v2, #22105), focus kept, order kept', seq.every(s => s.want === s.got && s.dx <= 0.5 && s.h >= 32.5 && s.h <= 38 && s.focus && s.order), JSON.stringify(seq));
+        // one line (33 px in mock v2, #22105) besides the Show model line, which is on unless turned off (#14977) and says the provider when no model is on record (task #22337: these agents have none); the row's height does not change from state to state
+        check('F Idle -> Working -> Ready for input -> Needs input -> Working: state, name x ±0.5px, one line (33 px in mock v2, #22105) plus the Show model line, the same height in every state, focus kept, order kept', seq.every(s => s.want === s.got && s.dx <= 0.5 && s.h - s.modelH >= 32.5 && s.h - s.modelH <= 38 && s.model === 'Claude' && Math.abs(s.h - seq[0].h) <= 0.5 && s.focus && s.order), JSON.stringify(seq));
 
         // ── I: notifications ──
         // Fresh page: the first full update already contains Needs input rows.
