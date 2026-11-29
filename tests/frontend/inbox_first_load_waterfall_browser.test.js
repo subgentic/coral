@@ -21,7 +21,7 @@ const {BASE}=require('./test_base');
   assert.ok(!samples.scripts.some(s=>['team_artifacts_page.js','cost_dashboard.js'].includes(s.name)),'Needs you does not load Artifacts or Analytics page modules');
   assert.ok(chain<=30,'independent Inbox script fetches overlap; serial depth '+chain);
   await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('artifacts'))`);
-  try{await waitFor(`!!document.querySelector('.inbox-artifacts-list table, .inbox-artifacts-list .empty-state-line')`,'Artifacts still renders on demand',15000);}catch(e){console.log('ARTIFACTS_STATE',await ev(`JSON.stringify({page:document.querySelector('#group-table-view')?.innerText,rows:!!document.querySelector('.inbox-artifacts-row'),path:location.pathname,scripts:performance.getEntriesByType('resource').filter(x=>x.name.includes('artifact')).map(x=>x.name)})`));throw e;}
+  try{await waitFor(`!!document.querySelector('.inbox-artifacts-list .ia-table .ir-row[data-key], .inbox-artifacts-list .empty-state-line')`,'Artifacts still renders on demand',15000);}catch(e){console.log('ARTIFACTS_STATE',await ev(`JSON.stringify({page:document.querySelector('#group-table-view')?.innerText,rows:!!document.querySelector('.inbox-artifacts-row'),path:location.pathname,scripts:performance.getEntriesByType('resource').filter(x=>x.name.includes('artifact')).map(x=>x.name)})`));throw e;}
   assert.ok(await ev(`performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname.endsWith('/team_artifacts_page.js'))`),'Artifacts page loads after the folder opens');
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

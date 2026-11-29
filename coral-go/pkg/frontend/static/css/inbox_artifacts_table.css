@@ -69,3 +69,6 @@
  #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .inbox-folder-head { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
  .list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 5; flex: 1 1 auto; }
 }
+
+.ia-table.ir-table [data-col=goal] .ir-context { width: 100%; min-width: 0; overflow: hidden; }
+.ia-table.ir-table [data-col=goal] .ir-link { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
