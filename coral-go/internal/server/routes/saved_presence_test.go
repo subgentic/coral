@@ -33,12 +33,16 @@ func newPresenceRig() *presenceRig {
 			r.fpCalls++
 			return "file-" + sid, r.fp[sid], r.fp[sid] != "", r.aborted
 		},
-		read: func(_ context.Context, sid, _ string) ([]map[string]any, string) {
+		read: func(_ context.Context, sid, _ string, keys []string) (map[string]bool, string) {
 			r.reads = append(r.reads, sid)
-			if at := r.readAt[sid]; at != "" {
-				return r.msgs[sid], at
+			var found map[string]bool
+			if r.msgs[sid] != nil {
+				found = presentKeys(r.secret, r.msgs[sid], keys)
 			}
-			return r.msgs[sid], "file-" + sid
+			if at := r.readAt[sid]; at != "" {
+				return found, at
+			}
+			return found, "file-" + sid
 		},
 	}
 	return r

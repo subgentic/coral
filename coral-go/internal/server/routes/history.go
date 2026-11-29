@@ -35,8 +35,9 @@ type HistoryHandler struct {
 	summarizeFn func(ctx context.Context, sessionID string) error
 	indexReady  func() bool
 
-	presenceOnce sync.Once
-	presence     *savedPresence // the Saved list's kept answers (#5802)
+	presenceOnce  sync.Once
+	presence      *savedPresence // the Saved list's kept answers (#5802)
+	presenceFeeds presenceFeeds  // the transcripts it follows between lists (task #22516)
 }
 
 // SetSummarizeFn sets the function used for synchronous summarization.

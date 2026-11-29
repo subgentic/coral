@@ -44,11 +44,9 @@ func (h *HistoryHandler) SavedAgentPresence(ctx context.Context, sessionID, agen
 				path, fp, ok, aborted, unsure := jsonl.TranscriptFingerprintListCtx(ctx, sid, workingDir, agentType)
 				return path, fp, ok, aborted || unsure // cut off, or a Codex rollout that only a scan could find: nothing is known (#5820)
 			},
-			read: func(ctx context.Context, sid, agentType string) ([]map[string]any, string) {
+			read: func(ctx context.Context, sid, agentType string, keys []string) (map[string]bool, string) {
 				_, workingDir := h.sessionIdentity(ctx, sid)
-				rd := jsonl.NewSessionReader() // each request reads through its own reader (#3651)
-				messages, _ := rd.ReadNewMessages(sid, workingDir, agentType)
-				return messages, rd.SessionPath(sid)
+				return h.presenceFeeds.read(messageKeySecretFor(h.cfg), sid, workingDir, agentType, keys)
 			},
 		}
 	})
@@ -74,8 +72,8 @@ const (
 // transcript's fingerprint (path, size, modification time) is the one it was made under; fingerprint and read are injected so a test counts the reads.
 type savedPresence struct {
 	now         func() time.Time
-	fingerprint func(ctx context.Context, sessionID, agentType string) (path, fingerprint string, ok, unknown bool) // the transcript file of that agent type, and its path, size and time; unknown: cut off, or not told without a scan
-	read        func(ctx context.Context, sessionID, agentType string) (messages []map[string]any, path string)     // the whole transcript and the file it was read from
+	fingerprint func(ctx context.Context, sessionID, agentType string) (path, fingerprint string, ok, unknown bool)        // the transcript file of that agent type, and its path, size and time; unknown: cut off, or not told without a scan
+	read        func(ctx context.Context, sessionID, agentType string, keys []string) (found map[string]bool, path string) // which of keys are in the transcript (nil: none was read), and the file it was read from
 
 	mu        sync.Mutex
 	order     *list.List // most recently used first; elements are *presenceEntry
@@ -136,11 +134,10 @@ func (c *savedPresence) check(ctx context.Context, secret []byte, sessionID, age
 	if len(missed) == 0 {
 		return found, true, true
 	}
-	messages, readPath := c.read(ctx, sessionID, agentType)
-	if messages == nil {
+	read, readPath := c.read(ctx, sessionID, agentType, missed)
+	if read == nil {
 		return nil, false, true // not kept: the file went between the stat and the read
 	}
-	read := presentKeys(secret, messages, missed)
 	if readPath != statPath {
 		// The read came from another file than the one that was stat'ed: the answer is true of a file the fingerprint does not watch, so it is not kept (#5802, Security's LOW 1).
 		for _, k := range missed {
@@ -169,6 +166,68 @@ func (c *savedPresence) check(ctx context.Context, secret []byte, sessionID, age
 		c.order.Remove(last)
 	}
 	return found, true, true
+}
+
+// maxPresenceFeeds bounds the sessions whose transcripts are followed between lists: past it one is dropped, not all.
+const maxPresenceFeeds = 16
+
+// presenceFeeds follows the transcripts of the sessions the Saved list asks about, so that a live session that grew is read from where the last list ended, not from its first line
+// (task #22516: a list re-decoded a 20 MB transcript whole each time it grew, which a page that polls made constant). Each feed keeps one reader (whose window is bounded) and the
+// keys of every message it has read.
+type presenceFeeds struct {
+	mu    sync.Mutex
+	feeds map[string]*presenceFeed
+}
+
+type presenceFeed struct {
+	mu    sync.Mutex
+	rd    *jsonl.SessionReader
+	keys  map[string]bool
+	total int
+}
+
+func (p *presenceFeeds) feed(id string) *presenceFeed {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if f := p.feeds[id]; f != nil {
+		return f
+	}
+	if p.feeds == nil {
+		p.feeds = map[string]*presenceFeed{}
+	}
+	if len(p.feeds) >= maxPresenceFeeds {
+		for k := range p.feeds {
+			delete(p.feeds, k)
+			break
+		}
+	}
+	f := &presenceFeed{rd: jsonl.NewSessionReader(), keys: map[string]bool{}}
+	p.feeds[id] = f
+	return f
+}
+
+// read brings the session's feed up to the file's end and says which of keys are in the transcript, and the file it read.
+func (p *presenceFeeds) read(secret []byte, sessionID, workingDir, agentType string, keys []string) (map[string]bool, string) {
+	f := p.feed(sessionID + "\x00" + agentType)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	msgs, total := f.rd.ReadNewMessages(sessionID, workingDir, agentType)
+	path := f.rd.SessionPath(sessionID)
+	if path == "" {
+		return nil, ""
+	}
+	if total != f.total+len(msgs) { // the file was replaced or shrank: the reader started over, so what was followed is no longer true
+		f.keys = make(map[string]bool, len(msgs))
+	}
+	f.total = total
+	for _, m := range msgs {
+		f.keys[messageKey(secret, m)] = true
+	}
+	found := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		found[k] = f.keys[k]
+	}
+	return found, path
 }
 
 // presentKeys is which of keys are the key of one of the messages.
