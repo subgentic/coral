@@ -1,5 +1,5 @@
 // A team with one agent asleep (#17536, walk 76 M1 and L8): its menu offers both Sleep team and Wake team (a person who put one chat to sleep must be able to wake it from the team's menu),
-// and the count by its name is the members (2), not the agents awake (1). The second item is added when the menu opens (menu_help.js, lazy: no start bytes). An all-awake team keeps one item.
+// and the count by its name is the agents awake (1; task #22328, the Operator: "count only the awake agents"; it was the members, 2). The second item is added when the menu opens (menu_help.js, lazy: no start bytes). An all-awake team keeps one item.
 // 1280 px, isolated dev server; run_cdp_suites.mjs finds it by name.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -30,9 +30,9 @@ const SESSIONS = [
         const half = await card('half'), awake = await card('awake');
         assert.ok(half && awake, 'both team cards drawn: ' + JSON.stringify([half, awake]));
         assert.deepEqual(half.labels, ['Sleep team:sleep', 'Wake team:wake'], 'a half-asleep team offers both: ' + JSON.stringify(half));
-        assert.equal(half.count, '2', 'the members, not the agents awake: ' + JSON.stringify(half));
+        assert.equal(half.count, '1', 'the agents awake (task #22328): ' + JSON.stringify(half));
         assert.deepEqual(awake.labels, ['Sleep team:sleep'], JSON.stringify(awake)); assert.equal(awake.count, '2');
-        console.log('   ok   half-asleep team: both items, count 2');
+        console.log('   ok   half-asleep team: both items, count 1');
 
         // The added item is a copy of the drawn one with its text changed (#17909, QA3's SHOULD on #17536): its icon survives, its label and mode are the other's, and clicking it posts that mode.
         const items = await ev(`(() => { const li = [...document.querySelectorAll('li.session-team-group')].find(l => l.querySelector('[data-group-name]')?.dataset.groupName === 'half');

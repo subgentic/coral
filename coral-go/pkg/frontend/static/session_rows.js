@@ -386,15 +386,16 @@ const MARK = { work: ['mk-work', 'Working'], idle: ['mk-idle', 'Awake, waiting']
 const FOLDER_SHOWN = 5;
 const isMoreOpen = groupName => { try { return browserLocal.get(`coral-more-expanded:${groupName}`) === 'true'; } catch { return false; } };
 
+/** An agent drawn as a row, not folded into "N sleeping agents": awake, or asleep with a chip that needs a hand (Terminal gone, Ended, Failed to start). A group header counts these (task #22328, the Operator: "count only the awake agents"). */
+export const inView = s => !s.sleeping || isGoneAsleep(s) || isExitedAsleep(s) || isStartFailed(s);
 export function _renderAgentListWithSubgroups(agents, teamDefaultDir, isCompact, groupName, limited = false) {
     if (!agents.length) return "";
 
     // An agent asleep because its terminal is gone stays in view with its "Terminal gone" chip
     // (#3344), not folded into the "N sleeping agents" row: it needs a Restart, not a nap.
     // One whose CLI exited stays in view too, with an "Ended" chip (#6058), and one whose start was refused for its CLI with a "Failed to start" chip (#353).
-    const stays = s => isGoneAsleep(s) || isExitedAsleep(s) || isStartFailed(s);
-    const awake = agents.filter(s => !s.sleeping || stays(s));
-    const sleeping = agents.filter(s => s.sleeping && !stays(s));
+    const awake = agents.filter(inView);
+    const sleeping = agents.filter(s => !inView(s));
 
     // One flat list: an agent's folder is shown in the header bar, not as
     // sidebar sub-groups.
