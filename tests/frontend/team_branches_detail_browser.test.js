@@ -49,7 +49,7 @@ const { coralReady } = require('./helpers/wait');
                 mono: getComputedStyle(r.querySelector('.ir-name')).fontFamily,
                 badge: r.querySelector('.branches-badge').textContent,
                 icon: getComputedStyle(r.querySelector('.ir-kind')).color,
-                status: getComputedStyle(r.querySelector('.chip')).color,
+                status: getComputedStyle(r.querySelector('.ir-status .chip')).color,
                 clean: rows[0].querySelector('.ir-status').textContent,
                 bordered: parseFloat(getComputedStyle(box).borderTopWidth) >= 1,
                 overlap: getComputedStyle(r.querySelector('.branches-stack > :nth-child(2)')).marginLeft,
