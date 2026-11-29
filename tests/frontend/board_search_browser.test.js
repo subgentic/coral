@@ -74,10 +74,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         // A jump while the box is at its end and the box changes height in the same frame (the search's results row opens above it) stayed at the end: the resize pin was stale until the scroll event (#14950, the intermittent 'the match is marked, visible and holds the focus' with the match 50 px above the view).
         const jumped = await ev(`(async () => { const c = document.getElementById('mb-messages'); const m = await import((window.__coralStatic || '/static/') + 'board_window.js'); const rows = [...c.querySelectorAll(':scope > .mb-message[data-message-id]')]; const row = rows[Math.floor(rows.length / 2)];
-            c.scrollTop = c.scrollHeight; await ${require('./helpers/wait').framesJs(2)};
+            c.scrollTop = 0; await ${require('./helpers/wait').framesJs(2)}; /* the Table's latest post is at its top: the pin that went stale (task #22544) */
             m.focusMessageById(row.dataset.messageId); const tools = document.getElementById('mb-tools'); const was = tools.style.paddingBottom; tools.style.paddingBottom = '40px';
             await new Promise(r => setTimeout(r, 1500)); /* sleep-ok: waiting for a move that must NOT happen (the stale pin's drag to the end), there is no event to wait for */ tools.style.paddingBottom = was;
-            const a = row.getBoundingClientRect(), b = c.getBoundingClientRect(); return { visible: a.top >= b.top - 2 && a.bottom <= b.bottom + 2, top: Math.round(a.top - b.top), h: Math.round(b.height), end: c.scrollHeight - c.scrollTop - c.clientHeight < 6 }; })()`);
+            const a = row.getBoundingClientRect(), b = c.getBoundingClientRect(); return { visible: a.top >= b.top - 2 && a.bottom <= b.bottom + 2, top: Math.round(a.top - b.top), h: Math.round(b.height), end: c.scrollTop < 6 }; })()`);
         check('a jump with the box at its end stays on the message when the box changes height in the same frame', jumped.visible && !jumped.end, JSON.stringify(jumped));
         let s = await snap();
         check('the tools row has the Filters icon and the More icon (the jumps are in its menu, #7686; Expand all and Collapse all belong to the table and show on the team page Board tab, #7921, #8129); no results line yet (#7183)', s.controls.join() === 'Filters,More board actions' && s.menu.join() === 'Expand all,Collapse all,Jump to first message,Jump to latest message' && s.results === null, JSON.stringify([s.controls, s.menu, s.results]));
@@ -127,13 +127,13 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         // First and Latest
         await jump('Jump to first message');
-        await settle(`document.getElementById('mb-messages').scrollTop < 4 && document.querySelectorAll('#mb-messages > .mb-message').length >= ${N}`, 'First: everything loaded, at the top');
+        await settle(`(() => { const c = document.getElementById('mb-messages'); return c.scrollHeight - c.scrollTop - c.clientHeight < 6; })() && document.querySelectorAll('#mb-messages > .mb-message').length >= ${N}`, 'First: everything loaded, at the end (the oldest post is the Table\'s last)');
         s = await snap();
         const ids = await ev(`[...document.querySelectorAll('#mb-messages > .mb-message')].map(r => Number(r.dataset.messageId))`);
-        check('First loads every earlier page and lands on the first message of the board, each once', s.atTop && s.unique && ids[0] === Math.min(...ids) && s.rows >= N, JSON.stringify([s.rows, ids[0], s.atTop]));
+        check('First loads every earlier page and lands on the first message of the board, each once', s.atBottom && s.unique && ids[ids.length - 1] === Math.min(...ids) && s.rows >= N, JSON.stringify([s.rows, ids[ids.length - 1], s.atBottom]));
         await jump('Jump to latest message');
-        await settle(`(() => { const c = document.getElementById('mb-messages'); return c.scrollHeight - c.scrollTop - c.clientHeight < 6; })()`, 'Latest: the bottom');
-        check('Latest is the bottom of the board', (await snap()).atBottom);
+        await settle(`(() => { const c = document.getElementById('mb-messages'); return c.scrollTop < 6; })()`, 'Latest: the top');
+        check('Latest is the top of the board (the Table lists the newest first)', (await snap()).atTop);
 
         // Nothing matching
         await type('#bm-search', 'zzzq-no-such');

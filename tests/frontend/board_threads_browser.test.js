@@ -37,7 +37,7 @@ const BASE = require('./test_base').BASE;
             const r1 = await post('Backend Dev', 'The self-hosted hub.', { reply_to: q1 });
             console.log(`${w} px: the reply sits under its question, the others keep their order`);
             await open(w, h, mobile);
-            assert.deepEqual(await order(), [`${q1}`, `${r1}r`, `${q2}`, `${m3}`], 'rows in thread order');
+            assert.deepEqual(await order(), [`${m3}`, `${q2}`, `${q1}`, `${r1}r`], 'rows in thread order, the newest thread first (the Table lists the newest first); the reply stays under its question');
             await shot(`board-threads-${w}`);
 
             console.log(`${w} px: Reply shows the strip; the post carries reply_to though the typed name is deleted`);
@@ -51,7 +51,7 @@ const BASE = require('./test_base').BASE;
             assert.equal(Number(sent && sent.reply_to), Number(q2), 'reply_to is the message the strip named: ' + JSON.stringify(sent));
             assert.equal(await ev(`!!document.querySelector('#mb-board .mb-reply-strip')`), false, 'the strip is gone after the post');
             const o = await order();
-            assert.deepEqual(o.slice(0, 4), [`${q1}`, `${r1}r`, `${q2}`, `${sent.id}r`], 'the new reply sits under the second question: ' + o);
+            assert.deepEqual(o.slice(0, 5), [`${m3}`, `${q2}`, `${sent.id}r`, `${q1}`, `${r1}r`], 'the new reply sits under the second question: ' + o);
 
             console.log(`${w} px: Cancel reply drops the link`);
             await ev(`document.querySelector('#mb-messages > .mb-message[data-message-id="${q1}"] .mb-row-toggle').click(); true`); await settle(200);

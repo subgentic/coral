@@ -25,7 +25,7 @@ const { doExportBoard, toggleMessageSelect, selectAllMessages, selectNoneMessage
 const { attachMentionList, loadBoardSubscribers, subscribeDashboard } = await importOnce('./board_members.js');
 const { confirmDeleteBoardMessage, copyMessageLink, loadPausedState, loadSleepState, toggleBoardPause } = await importOnce('./board_controls.js');
 const { clearNewPill, jumpToLatest } = await importOnce('./board_new_pill.js');
-const { focusMessageById, formatTime, isAtBottom, jumpToFirst, loadBoardMessages, loadEarlierMessages, openMessageActions, renderMessages } = await importOnce('./board_window.js');
+const { focusMessageById, formatTime, atLatest, goLatest, jumpToFirst, loadBoardMessages, loadEarlierMessages, openMessageActions, renderMessages } = await importOnce('./board_window.js');
 const { _pollNewMessages, startBoardPoll, stopBoardPoll } = await importOnce('./board_poll.js');
 const { replyToMessage, postBoardMessage, postEvent, mountBoardPictures } = await importOnce('./board_composer.js');
 importOnce('./board_quick_reply.js');
@@ -228,7 +228,7 @@ function applyBoardTable(project) {
     applyView(box, boardView());
     mountTableTools(host, {
         view: boardView(), pill: _pill,
-        onView: v => { const bottom = isAtBottom(box); saveBoardView(v); applyView(box, v); if (bottom) box.scrollTop = box.scrollHeight; },
+        onView: v => { const latest = atLatest(box); const was = [...box.querySelectorAll('.mb-message')].find(r => r.getBoundingClientRect().bottom > box.getBoundingClientRect().top + 1)?.dataset.messageId; saveBoardView(v); applyView(box, v); renderMessages(bs._allMessages); if (latest) goLatest(box); else { const r = box.querySelector(`.mb-message[data-message-id="${CSS.escape(String(was || ''))}"]`); if (r) r.scrollIntoView({ block: 'start' }); } }, // Table and Chat draw the posts in opposite orders: drawn again, at the latest post if you were there, or at the post you were reading
         onPill: p => { _pill = p; box.setAttribute('data-pill', p); }, exportBtn: true,
     });
     countPills(box);

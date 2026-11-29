@@ -75,7 +75,7 @@ export async function postBoardMessage() {
         showToast(savedWords(sent, resting.length ? resting.slice(0, 3).join(' ') + (resting.length > 3 ? ` (and ${resting.length - 3} more)` : '') : 'Sent'), !!sent?.pictures_not_saved); // a send is always answered: the server's words for a recipient that will read it later, else 'Sent' (#15287)
         // Fetch new messages since our last known total
         await _pollNewMessages();
-        const list = document.getElementById('mb-messages'); if (list) list.scrollTop = list.scrollHeight; // the person's own message is the newest, and in view (#10088)
+        const list = document.getElementById('mb-messages'); if (list) list.scrollTop = list.classList.contains('mb-table') ? 0 : list.scrollHeight; // the person's own message is the newest, and in view (#10088)
     } catch (e) {
         console.error('Failed to post message:', e); showToast(e.message || 'Message not sent. Your draft is still here.', true);
     }

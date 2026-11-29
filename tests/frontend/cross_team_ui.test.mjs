@@ -35,7 +35,7 @@ globalThis.fetch = window.fetch = async (url, opts = {}) => {
 const mb = await importUi('message_board');
 mb.selectBoardProject('beta');
 await settle();
-const rows = [...document.querySelectorAll('#mb-messages .mb-message')];
+const rows = [...document.querySelectorAll('#mb-messages .mb-message')].reverse(); // the Table draws the newest first (task #22544): read oldest first
 assert.equal(rows.length, 3);
 const badge = i => rows[i].querySelector('.mb-external-badge');
 assert.equal(badge(0).textContent, 'from alpha<b>', 'inbound shows the sending board, escaped');

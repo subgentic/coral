@@ -6,7 +6,7 @@ import { applyAskUpdates, refreshAsk } from './board_table.js';
 import { pollEvery } from './overload.js';
 import { platform } from './platform/detect.js';
 import { bs } from './board_state.js';
-const { ROW, appendNewMessages, isAtBottom, renderMessages, updateBoardHeader } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it
+const { ROW, appendNewMessages, atLatest, renderMessages, updateBoardHeader } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it
 const { loadBoardSubscribers } = await importOnce('./board_members.js'); // a part of the board page's group: loaded with it
 
 let pollTimer = null;
@@ -37,7 +37,7 @@ export async function _pollNewMessages() {
         const totalChanged = bs._totalMessages !== result.total;
         bs._totalMessages = result.total;
         const container = document.getElementById('mb-messages');
-        if (bs._staleRows && !isSelectMode() && !bs.pendingMessageId && (!container || isAtBottom(container))) {
+        if (bs._staleRows && !isSelectMode() && !bs.pendingMessageId && (!container || atLatest(container))) {
             // Rows shown may hold a deleted message: the latest page again. Not while you read higher up, select messages
             // or wait for a search jump; then at a later poll.
             const page = await fetchMessages(project, PAGE_SIZE);

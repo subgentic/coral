@@ -17,7 +17,7 @@ const BOARD = 'kb-up-' + Date.now().toString(36);
     const post = (p, b) => ev(`fetch('/api/board/${BOARD}' + ${JSON.stringify(p)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(b)}) }).then(r => r.status)`);
     const list = () => ev(`(() => { const l = document.getElementById('mb-messages'); return { top: l.scrollTop, ch: l.clientHeight, sh: l.scrollHeight, atEnd: l.scrollHeight - l.scrollTop - l.clientHeight <= 4, rows: l.querySelectorAll('.mb-message').length }; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "try { localStorage.setItem('coral.board.view', 'chat'); } catch (e) {}" }); // the Chat view: this suite is about the oldest-first scroll model (the Table lists the newest first, board_table_newest_first_browser.test.js, task #22544)
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await post('/subscribe', { subscriber_id: 'Boss', job_title: 'Orchestrator' });

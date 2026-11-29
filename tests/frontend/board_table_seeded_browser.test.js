@@ -53,13 +53,14 @@ const spec = (i) => {
     const ids = () => ev(`[...${rows}].map(r => Number(r.dataset.messageId))`);
     const days = () => ev(`[...${box}.querySelectorAll(':scope > .mb-day')].map(d => d.dataset.day)`);
     const orderOk = async (what) => {
-        const a = await ids();
-        assert.ok(a.every((x, i) => i === 0 || x > a[i - 1]), `${what}: the rows are in order and each once: ${a.slice(0, 8)}...`);
+        const all = await ids(), a = await ev(`[...${rows}].filter(r => !r.classList.contains('mb-thread-reply')).map(r => Number(r.dataset.messageId))`); // the Table lists the newest first (task #22544); a reply sits under its message, in time order
+        assert.equal(new Set(all).size, all.length, `${what}: each row once`);
+        assert.ok(a.every((x, i) => i === 0 || x < a[i - 1]), `${what}: the rows are newest first and each once: ${a.slice(0, 8)}...`);
         const d = (await days()).map(x => new Date(x).getTime());
-        assert.ok(d.length >= 1 && d.every((x, i) => i === 0 || x > d[i - 1]), `${what}: the day lines are in order and each once: ${JSON.stringify(await days())}`);
+        assert.ok(d.length >= 1 && d.every((x, i) => i === 0 || x < d[i - 1]), `${what}: the day lines are newest first and each once: ${JSON.stringify(await days())}`);
     };
     const scrollTop = () => ev(`${box}.scrollTop`);
-    const pagesUp = async (want) => { for (let guard = 0; guard < 40; guard++) { const n = (await ev(`window.__coral.boardCounts().shown`)); if (n >= want) return n; await ev(`${box}.scrollTop = 0; true`); await settle(250); } return ev(`window.__coral.boardCounts().shown`); };
+    const pagesUp = async (want) => { for (let guard = 0; guard < 40; guard++) { const n = (await ev(`window.__coral.boardCounts().shown`)); if (n >= want) return n; await ev(`${box}.scrollTop = ${box}.scrollHeight; true`); await settle(250); } return ev(`window.__coral.boardCounts().shown`); };
     const theme = t => ev(`(async () => { const sc = await import(${S} + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme(${JSON.stringify(t)}); return true; })()`);
     const openBoard = async (w, h, mobile, t) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -171,18 +172,18 @@ const spec = (i) => {
             await waitFor(`[...${rows}].every(r => !r.classList.contains('mb-open'))`, 'every row closed', { timeout: 20000 });
 
             log(`${label}: live messages arrive while a row is open`);
-            await ev(`${box}.scrollTop = ${box}.scrollHeight; true`); await settle(300);
-            const lastBefore = (await ids()).at(-1);
-            await ev(`${box}.querySelector('.mb-message:last-of-type > .mb-row-toggle, .mb-message:nth-last-child(1) > .mb-row-toggle')?.click(); true`);
+            await ev(`${box}.scrollTop = 0; true`); await settle(300); // the newest post is the Table's first row
+            const lastBefore = (await ids())[0];
+            await ev(`${box}.querySelector(':scope > .mb-message > .mb-row-toggle')?.click(); true`);
             const openId = await ev(`(() => { const o = ${box}.querySelector(':scope > .mb-message.mb-open'); return o ? Number(o.dataset.messageId) : null; })()`);
-            assert.ok(openId, 'a row at the bottom is open');
+            assert.ok(openId, 'the newest row is open');
             const newIds = []; for (let k = 0; k < 3; k++) newIds.push(await ev(`fetch('/api/board/${B}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'orchestrator', content: 'A live message ${k} while a row is open.' }) }).then(r => r.json()).then(j => j.id || j.message.id)`));
             // The board polls every 10 s, but a page's timers are not ours to count on: on frontier's headless Chrome the phone page's 10 s timer ticked once at 24 s and never again for 95 s (#18959: nothing cleared it, the
             // state was healthy, and a poll called by hand fetched the new rows at once). The suite asks for the poll itself (the hook a test has for it) until the rows are there; what is checked is that a poll shows live messages
             // with a row open, not when the browser runs a timer.
             await waitFor(`window.__coral.pollBoardNow().then(() => !!${box}.querySelector(':scope > .mb-message[data-message-id="${newIds[2]}"]'))`, 'the live messages', { timeout: 25000 });
-            const live = await ev(`(() => ({ open: ${box}.querySelector(':scope > .mb-message[data-message-id="${openId}"]')?.classList.contains('mb-open'), newOpen: ${box}.querySelectorAll(':scope > .mb-message[data-message-id="${newIds[0]}"].mb-open, :scope > .mb-message[data-message-id="${newIds[2]}"].mb-open').length, last: Number(${box}.querySelector(':scope > .mb-message:last-of-type')?.dataset.messageId) }))()`);
-            assert.ok(live.open && live.newOpen === 0 && live.last === newIds[2], `the open row stayed open and the new ones are closed rows at the bottom: ${JSON.stringify(live)} (last was ${lastBefore})`);
+            const live = await ev(`(() => ({ open: ${box}.querySelector(':scope > .mb-message[data-message-id="${openId}"]')?.classList.contains('mb-open'), newOpen: ${box}.querySelectorAll(':scope > .mb-message[data-message-id="${newIds[0]}"].mb-open, :scope > .mb-message[data-message-id="${newIds[2]}"].mb-open').length, last: Number(${box}.querySelector(':scope > .mb-message')?.dataset.messageId) }))()`); // the first row is the newest
+            assert.ok(live.open && live.newOpen === 0 && live.last === newIds[2], `the open row stayed open and the new ones are closed rows at the top: ${JSON.stringify(live)} (last was ${lastBefore})`);
             await orderOk('after live messages');
 
             log(`${label}: the memory after the whole board has been loaded`);
