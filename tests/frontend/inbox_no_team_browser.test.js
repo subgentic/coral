@@ -48,8 +48,8 @@ const BASE = require('./test_base').BASE;
             assert.ok(await ev(`!!document.querySelector('#group-table-view .nl-row.nl-file .nl-file-open') && !document.querySelector('#group-table-view .nl-row.nl-file .inbox-main-action, #group-table-view .nl-row.nl-file .inbox-changes')`), 'the no-team file is a Needs you file row that opens; its decisions are in the viewer (v19: no Approve on the row), checked below');
             // #18157: in the Files list a single agent's file names the agent in the Team column, not "Not on a team" (noise for one agent); the filter bar still offers that choice, so read the row
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('artifacts')).then(() => true)`);
-            await waitFor(`!!document.querySelector('#group-table-view tbody tr, #group-table-view .nl-row')`, 'the Files row');
-            const fileRow = await ev(`document.querySelector('#group-table-view tbody tr, #group-table-view .nl-row').textContent`);
+            await waitFor(`!!document.querySelector('#group-table-view .ia-table .ir-row[data-key], #group-table-view .nl-row')`, 'the Files row');
+            const fileRow = await ev(`document.querySelector('#group-table-view .ia-table .ir-row[data-key], #group-table-view .nl-row').textContent`);
             assert.ok(fileRow.includes('Solo report.txt') && !fileRow.includes('Not on a team'), 'a single agent\'s file row does not say "Not on a team": ' + JSON.stringify(fileRow));
             assert.ok(fileRow.includes('Solo writer'), 'the row names the agent: ' + JSON.stringify(fileRow));
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('needs')).then(() => true)`);
