@@ -1,5 +1,5 @@
 // #18620 (the Operator, rc4 preview: "what is all this?"): a Dismiss on a Getting started item is a row in Activity that names what was dismissed ("Dismissed Read the Coral guide"), not six
-// identical "a row in Needs you" rows; the card reads who did it and from where (no empty part between the dots); and an intact record says nothing above the table.
+// identical "a row in Needs you" rows; the row has no empty part between the dots, and a dismiss here is not said to come through the Hub (task #22405: mock v4 names no 'You'); and an intact record says nothing above the table.
 // The real isolated server records the click from PUT /api/settings (the record is shared by the shard's other suites: only this run's own row is read, and the setting is put back).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -28,8 +28,8 @@ const { guardSettings } = require('./helpers/settings_guard');
             await waitFor(`${mine}.length >= 1`, 'a row that names the item dismissed', 10000);
             const text = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ')`);
             assert.match(text, /Dismissed/); assert.doesNotMatch(text, /a row in Needs you/, 'the row names the item, not the kind: ' + text);
-            const open = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ')`); // the card holds what the expanded row did: who and where it was done from
-            assert.ok(/You/.test(open) && /this computer/.test(open), 'the card reads You and this computer: ' + open);
+            const open = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ')`); // the shared row (task #22405, mock v4): the person's own action names no 'You'; where it was done from is said only for the Hub ('via Coral Hub' on the context line, activity_shared_row checks it)
+            assert.ok(!/via Coral Hub/.test(open), 'a dismiss on this computer is not said to come through the Hub: ' + open);
             assert.ok(!/·\s*·/.test(open), 'no empty part between the dots: ' + open);
             assert.equal(await ev(`document.querySelector('.activity-check')`), null, 'an intact record says nothing above the table');
             console.log('PASS activity dismiss names the item: card, no header line');
