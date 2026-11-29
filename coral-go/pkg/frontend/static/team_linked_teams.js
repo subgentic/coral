@@ -1,5 +1,6 @@
 /* Linked teams tab (#21597): lazy content, scoped to the selected team. Hub-only availability, owner checks and safe text/link rendering remain unchanged. */
 import { splitKey, boardFetch, isCloud } from './server_base.js';
+import { importOnce } from './import_once.js';
 
 const LINKS_PATH = '/team-links'; // Coral Hub's Team links page, on the Hub this computer is linked to (#16484): its origin only, no path, query or team data
 const MAX_LINKS = 50;
@@ -16,12 +17,15 @@ async function hubLinked() {
         return { url };
     } catch { return null; }
 }
+// One row a peer: both directions make "Two-way", one makes "Incoming" (it can message this team) or "Outgoing".
 function rowsOf(state) {
-    const one = (list, how) => (Array.isArray(list) ? list : []).filter(l => l && typeof l === 'object').map(l => ({
-        team: label(l.team_label) || 'a team', machine: label(l.server_label) || (l.server_id ? 'computer ' + label(l.server_id) : ''), how,
-    }));
-    return [...one(state.links, 'can message this team'), ...one(state.links_out, 'can be messaged by this team')].slice(0, MAX_LINKS);
+    const one = (list, dir) => (Array.isArray(list) ? list : []).filter(l => l && typeof l === 'object').map(l => ({ team: label(l.team_label) || 'a team', machine: label(l.server_label) || (l.server_id ? 'computer ' + label(l.server_id) : ''), dir }));
+    const by = new Map();
+    for (const r of [...one(state.links, 'in'), ...one(state.links_out, 'out')]) { const k = `${r.team}\u0000${r.machine}`, o = by.get(k); if (o) o.dir = 'both'; else by.set(k, r); }
+    return [...by.values()].slice(0, MAX_LINKS);
 }
+const SAID = { both: 'Two-way', in: 'Incoming', out: 'Outgoing' };
+const linkIcon = () => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); p.setAttribute('d', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'); s.append(p); return s; };
 
 /** Draws the section into host (the team page's slot) for team; empties and hides it whenever there is nothing to say. */
 export async function drawLinkedTeams(host, team, { isCurrent = () => true } = {}) {
@@ -50,9 +54,11 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true } = {
     host.replaceChildren(head);
     if (!rows.length) host.append(mk('p', 'team-links-none', 'No linked teams yet.'));
     else {
-        const ul = mk('ul', 'team-links-list');
-        for (const l of rows) { const li = mk('li'); li.append(mk('b', '', l.team), mk('span', 'team-links-sub', [l.machine, l.how].filter(Boolean).join(' · '))); ul.append(li); }
-        host.append(ul);
+        const { rowList, rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
+        if (!isCurrent() || mine !== seq) return;
+        const list = rowList({ label: 'Linked teams' });
+        list.append(...rows.map((l, i) => rowOf({ kind: 'link', kindLabel: 'Linked team', key: `link:${i}`, icon: linkIcon(), title: l.team, context: l.machine ? [l.machine] : [], status: { text: SAID[l.dir], tone: 'neutral' } }).row));
+        host.append(list);
     }
     host.hidden = false;
 }
