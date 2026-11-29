@@ -45,7 +45,9 @@ const STUB = `(() => {
     // #22094: Needs you is the ledger: a proposal is an article.nl-row whose title is the proposer, whose words (.nl-other-text) are 'Proposes a goal: <title>', and whose buttons are .nl-actions (a hidden Dismiss there moves to the row's hover and More)
     const ITEM = `(r => ((r.querySelector('.nl-other-text') || {}).textContent || '').replace(/^Proposes an? (?:goal|task): /, ''))`;
     const BTNS = `(r => [...r.querySelectorAll('.nl-actions button')].filter(b => !b.hidden))`;
-    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), buttons: ${BTNS}(tr).map(b => b.textContent.trim()), dismiss: [...tr.querySelectorAll('.nl-hover-actions button, .nl-menu .menu-item')].some(b => b.textContent.trim() === 'Dismiss'), item: ${ITEM}(tr), what: (tr.querySelector('.nl-body') || {}).textContent || '' }))`);
+    // the shared row builds its More menu when it first opens, so a Dismiss that lives in the menu is found by opening it (and closing it again)
+    const hasDismiss = `(async tr => { const q = () => [...tr.querySelectorAll('.ir-hover button, .menu .menu-item')].some(b => b.textContent.trim() === 'Dismiss'); if (q()) return true; const m = tr.querySelector('.ir-more'); if (!m) return false; m.click(); let ok = false; for (let k = 0; k < 40 && !ok; k++) { await new Promise(r => requestAnimationFrame(r)); ok = q(); } m.click(); return ok; })`;
+    const rowsOf = () => ev(`Promise.all([...document.querySelectorAll('${T} .nl-row')].map(async tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), buttons: ${BTNS}(tr).map(b => b.textContent.trim()), dismiss: await ${hasDismiss}(tr), item: ${ITEM}(tr), what: (tr.querySelector('.nl-body') || {}).textContent || '' })))`);
     const openNeeds = async view => {
         await Emulation.setDeviceMetricsOverride({ width: view.w, height: view.h, deviceScaleFactor: 1, mobile: view.phone });
         await Emulation.setTouchEmulationEnabled({ enabled: view.phone });
@@ -153,10 +155,10 @@ const STUB = `(() => {
             const viewPosts = await ev(`window.__posts`);
             check(at + 'the detail shows the marked title and body; Approve in it sends no edit', viewVals[0] === 'Pay<U+202E>gnp.exe' && /git<U\+200D>status<U\+202E> now/.test(viewVals[1]) && viewPosts.length === 1 && viewPosts[0].id === 16 && Object.keys(viewPosts[0].body).length === 0, JSON.stringify([viewVals.map(v => v.slice(0, 40)), viewPosts]));
             // an expired one is dismissed in this browser
-            await ev(`[...${rowOf('An old idea')}.querySelectorAll('.nl-hover-actions button, .nl-menu .menu-item')].find(b => b.textContent.trim() === 'Dismiss').click(); true`);
+            await ev(`(async tr => { const find = () => [...tr.querySelectorAll('.ir-hover button, .menu .menu-item')].find(b => b.textContent.trim() === 'Dismiss'); let b = find(); if (!b) { tr.querySelector('.ir-more').click(); for (let k = 0; k < 40 && !b; k++) { await new Promise(r => requestAnimationFrame(r)); b = find(); } } b.click(); return true; })(${rowOf('An old idea')})`);
             await waitFor(`!/An old idea/.test(document.querySelector('${T}').textContent)`, at + 'the expired row gone', 5000);
             check(at + 'Dismiss takes an expired proposal off the list', true);
-            check(at + 'text holds 4.5:1 in the list', (await auditRegion(ev, [T])).fails.length === 0);
+            const audit = await auditRegion(ev, [T]); check(at + 'text holds 4.5:1 in the list: ' + JSON.stringify(audit.fails.slice(0, 4)), audit.fails.length === 0);
         }
         // Team settings: the three planning limits are fields, and they save to the machine (the real server)
         const wide = { w: 1280, h: 900, phone: false, theme: 'dark' };
