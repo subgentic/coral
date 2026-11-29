@@ -90,7 +90,7 @@
 .ir-side > .ir-time { grid-column: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ir-side > .ir-fold { grid-column: fold; }
 .ir-fold[aria-expanded=false] svg { transform: rotate(-90deg); } /* the icon turns, not the button: a 28 x 32 button turned would shift 2 px */
-.ir-tone-blue { --ir-tone: var(--accent); }
+.ir-tone-blue { --ir-tone: var(--link-text); } /* the light theme's darker blue: the accent on its own 14% tint is 4.25:1, this holds 4.5:1 (needs_read_state, proposals) */
 .ir-tone-green { --ir-tone: var(--success-text); }
 .ir-tone-amber { --ir-tone: var(--warning-text); }
 .ir-tone-red { --ir-tone: var(--error-text); }
