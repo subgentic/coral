@@ -227,6 +227,7 @@
     display: inline-flex;
     visibility: hidden; /* its room is kept at rest: nothing moves on hover (#22178) */
     justify-content: flex-end;
+    gap: 8px; /* Dismiss and Answered in chat apart, as the row's other actions (task #22342: their borders touched) */
     min-width: 58px; /* as wide as the time it stands over: the time and the controls share one slot, so reserving the room does not double the column */
     margin-right: -66px; /* the time's 58 px and the 8 px gap: the time sits under the controls, both end at the same edge */
 }
