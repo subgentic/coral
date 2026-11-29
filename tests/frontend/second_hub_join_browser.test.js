@@ -42,6 +42,8 @@ const SERVERS = [{ id: 'local', label: 'studio-mac', local: true, status: 'onlin
                 assert.equal(await ev(`document.querySelector('.shj-dialog').open && getComputedStyle(document.querySelector('.shj-dialog')).position`), 'fixed', at + 'the join is a dialog, as the approved mock draws it');
                 assert.match(await text('.shj-advanced'), /Advanced: add by URL and key/);
                 assert.deepEqual(await ev(`[...document.querySelectorAll('.shj-levels input')].map(i => i.value + ':' + i.checked)`), ['view:false', 'interact:true', 'launch:false'], at + 'the three levels to ask for');
+                const footBox = await ev(`(() => { const f = document.querySelector('.shj-foot'), b = f.querySelector('.btn-primary').getBoundingClientRect(), d = document.querySelector('.shj-dialog').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, dialogBottom: d.bottom, vh: innerHeight, hit: !!document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('.shj-foot') }; })()`);
+                assert.ok(footBox.bottom <= footBox.dialogBottom + 1 && footBox.bottom <= footBox.vh && footBox.hit, `${at}${theme}: the primary button is whole and reachable without scrolling the form (#22363): ${JSON.stringify(footBox)}`);
                 await sideways('the SSH form'); await shot(`join_1_ssh_${w}_${theme}`);
                 ok(`${at}${theme}: Over SSH first, three levels, the old form behind Advanced`);
 
