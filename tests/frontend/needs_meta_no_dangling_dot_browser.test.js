@@ -19,10 +19,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; return true; })`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`[...document.querySelectorAll('${T} .nl-row .nl-meta')].some(m => /Pilot Lead/.test(m.textContent)) && document.querySelector('${T} .nl-row > .inbox-kind-icon[data-kind="welcome"]')`, 'the question and the welcome rows', 15000);
+        await waitFor(`[...document.querySelectorAll('${T} .nl-row .nl-meta')].some(m => /Pilot Lead/.test(m.textContent)) && document.querySelector('${T} .nl-row .inbox-kind-icon[data-kind="welcome"]')`, 'the question and the welcome rows', 15000);
         await ev(framesJs(6));
         const res = await ev(`(() => { const vis = n => { const e = n.nodeType === 3 ? n.parentElement : n; return getComputedStyle(e).visibility !== 'hidden'; };
-            const out = { dangling: [], wrapped: false, welcome: [] };
+            const out = { dangling: [], wrapped: false, pilot: null, welcome: [] };
             for (const meta of document.querySelectorAll('${T} .nl-row .nl-meta')) {
                 const walker = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
                 for (let t = walker.nextNode(); t; t = walker.nextNode()) { const i = t.textContent.indexOf('·'); if (i < 0 || !vis(t)) continue;
@@ -31,10 +31,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     let next = (t.parentElement === meta ? t : t.parentElement).nextSibling; while (next && next.nodeType === 3 && !next.textContent.trim()) next = next.nextSibling;
                     const nr = next && (next.nodeType === 1 ? next.getBoundingClientRect() : (() => { const q = document.createRange(); q.selectNodeContents(next); return q.getBoundingClientRect(); })());
                     if (!next || !next.textContent.trim() || nr.top >= dot.bottom - 1) out.dangling.push(meta.textContent.trim()); }
-                if (/Pilot Lead/.test(meta.textContent)) { const name = meta.querySelector('.agent-name'), task = [...meta.querySelectorAll('a, button')].find(x => /^task #3/.test(x.textContent.trim())); out.wrapped = !!(name && task && task.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1); }
-                if (meta.closest('.nl-row').querySelector(':scope > .inbox-kind-icon[data-kind="welcome"]')) out.welcome.push(meta.textContent.trim()); }
+                if (/Pilot Lead/.test(meta.textContent)) { out.pilot = meta.textContent.trim(); const name = meta.querySelector('.agent-name'), task = [...meta.querySelectorAll('a, button')].find(x => /^task #3/.test(x.textContent.trim())); out.wrapped = !!(name && task && task.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1); }
+                if (meta.closest('.nl-row').querySelector('.inbox-kind-icon[data-kind="welcome"]')) out.welcome.push(meta.textContent.trim()); }
             return out; })()`);
-        assert.ok(res.wrapped, 'the task link drops under Pilot Lead at 390 (the case of the shot): ' + JSON.stringify(res));
+        // the shared row keeps no goal or task link in a question's line (one list, the prompt sits under its goal, no 'Goal:' line: task #22474 group C), so the wrapped task link of the shot cannot occur; what stays is that the line is the name alone
+        assert.ok(res.pilot === 'Pilot Lead', 'the question\'s line at 390 is the agent\'s name, with no joint left over: ' + JSON.stringify(res));
         assert.ok(res.welcome.length > 0 && res.welcome.every(t => !/·\s*$/.test(t)), 'a welcome row joins only the parts it has: ' + JSON.stringify(res.welcome));
         assert.deepEqual(res.dangling, [], 'no dot is left at the end of a line or before nothing');
         console.log('PASS a Needs you row leaves no dangling dot at 390');

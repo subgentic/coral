@@ -45,7 +45,9 @@ const STUB = `(() => {
     // #22094: Needs you is the ledger: a proposal is an article.nl-row whose title is the proposer, whose words (.nl-other-text) are 'Proposes a goal: <title>', and whose buttons are .nl-actions (a hidden Dismiss there moves to the row's hover and More)
     const ITEM = `(r => ((r.querySelector('.nl-other-text') || {}).textContent || '').replace(/^Proposes an? (?:goal|task): /, ''))`;
     const BTNS = `(r => [...r.querySelectorAll('.nl-actions button')].filter(b => !b.hidden))`;
-    const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row')].map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), buttons: ${BTNS}(tr).map(b => b.textContent.trim()), dismiss: [...tr.querySelectorAll('.nl-hover-actions button, .nl-menu .menu-item')].some(b => b.textContent.trim() === 'Dismiss'), item: ${ITEM}(tr), what: (tr.querySelector('.nl-body') || {}).textContent || '' }))`);
+    // the shared row builds its More menu when it first opens, so a Dismiss that lives in the menu is found by opening it (and closing it again)
+    const hasDismiss = `(async tr => { const q = () => [...tr.querySelectorAll('.ir-hover button, .menu .menu-item')].some(b => b.textContent.trim() === 'Dismiss'); if (q()) return true; const m = tr.querySelector('.ir-more'); if (!m) return false; m.click(); let ok = false; for (let k = 0; k < 40 && !ok; k++) { await new Promise(r => requestAnimationFrame(r)); ok = q(); } m.click(); return ok; })`;
+    const rowsOf = () => ev(`Promise.all([...document.querySelectorAll('${T} .nl-row')].map(async tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), buttons: ${BTNS}(tr).map(b => b.textContent.trim()), dismiss: await ${hasDismiss}(tr), item: ${ITEM}(tr), what: (tr.querySelector('.nl-body') || {}).textContent || '' })))`);
     const openNeeds = async view => {
         await Emulation.setDeviceMetricsOverride({ width: view.w, height: view.h, deviceScaleFactor: 1, mobile: view.phone });
         await Emulation.setTouchEmulationEnabled({ enabled: view.phone });
@@ -85,7 +87,7 @@ const STUB = `(() => {
             // opening the row shows the whole body as text, read first; Edit and approve in it opens the words to change
             const rowOf = name => `[...document.querySelectorAll('${T} .nl-row')].find(tr => ${ITEM}(tr) === ${JSON.stringify(name)})`;
             check(at + "the row's Team cell says the team's name, not its board id (#11895)", await ev(`(() => { const tr = ${rowOf('Ship the beta')}; const t = tr.textContent; return t.includes('Sprout team') && !t.includes('team-a'); })()`));
-            await ev(`window.__posts = []; ${rowOf('Ship the beta')}.querySelector('.nl-other-text').click(); true`);
+            await ev(`window.__posts = []; ${rowOf('Ship the beta')}.querySelector('.ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#proposal-dialog[open]')`, at + 'the detail from the row', 5000);
             const detail = await ev(`(() => { const d = document.querySelector('#proposal-dialog'); const f = [...d.querySelectorAll('input, textarea')]; const before = f.slice(0, 3).every(x => x.readOnly); return { posts: window.__posts.length, whole: f[1].value.endsWith('THE END OF IT.') && f[1].value.length === 3000, readonly: before, buttons: [...d.querySelectorAll('.proposal-buttons button')].filter(b => !b.hidden).map(b => b.textContent) }; })()`);
             check(at + 'opening the row shows the whole 3,000-character body as text, read first, with Close, Reject, Edit and approve, Approve; nothing is sent', detail.posts === 0 && detail.whole && detail.readonly && JSON.stringify(detail.buttons) === JSON.stringify(['Close', 'Reject…', 'Edit and approve', 'Approve']), JSON.stringify(detail));
@@ -99,7 +101,7 @@ const STUB = `(() => {
             await ev(`window.__refuse = null; window.__posts = []; true`);
             // the dialog shows what the task would carry: the instructions and outputs in full, and one line of the rest
             check(at + 'a row whose task carries instructions says so', /Carries instructions/.test(byItem['Fix the <b>login</b> page'].what) && !/Carries instructions/.test(byItem['Ship the beta'].what), byItem['Fix the <b>login</b> page'].what);
-            await ev(`window.__posts = []; ${rowOf('Fix the <b>login</b> page')}.querySelector('.nl-other-text').click(); true`);
+            await ev(`window.__posts = []; ${rowOf('Fix the <b>login</b> page')}.querySelector('.ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#proposal-dialog[open]')`, at + 'the dialog for the task', 5000);
             const carried = await ev(`(() => { const d = document.querySelector('#proposal-dialog'); return { pre: (d.querySelector('.proposal-pre') || {}).textContent, outputs: [...d.querySelectorAll('.proposal-outputs li')].map(li => li.textContent), fields: [...d.querySelectorAll('input, textarea')].slice(0, 2).map(f => f.value), also: (d.querySelector('.proposal-extra') || {}).textContent, tags: !!d.querySelector('b, img'), links: d.querySelectorAll('.proposal-pre a.mb-artifact-ref').length }; })()`);
             check(at + 'the dialog shows the instructions in full as text, the required outputs, and what else it sets', carried.pre === 'Read the plan first.\n<b>then</b> run the deploy<U+202E> script.\nSee artifact 71c21f0b).' && carried.links === 1 && JSON.stringify(carried.outputs) === JSON.stringify(['a report', 'the diff<U+200B>']) && /^Also sets: assigned to QA Engineer; priority high; blocked by #3; a reminder at .+; a draft \(not published\); under goal #5\.$/.test(carried.also) && !carried.tags, JSON.stringify(carried));
@@ -137,7 +139,7 @@ const STUB = `(() => {
             const marked = await ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => /gnp\\.exe/.test(r.textContent)); const body = (tr.querySelector('.inbox-proposal-body') || {}).textContent || ''; /* a phone draws no excerpt (#13911) */ return { text: tr.textContent, body, hidden: /[\\u202E\\u200D]/.test(tr.textContent), aria: [...tr.querySelectorAll('.nl-actions button')].map(b => b.getAttribute('aria-label')).join('|'), cutMark: /<U\\+?[0-9A-F]*$/.test(body.replace(/…$/, '')) }; })()`);
             check(at + 'a title, proposer and body with a right-to-left override or a joiner are written out as <U+202E> and <U+200D>, in the row and its button names, never drawn', !marked.hidden && /Pay<U\+202E>gnp\.exe/.test(marked.text) && /Dev<U\+202E>evil/.test(marked.text) && (marked.body === '' || (/Dev<U\+202E>evil( proposes|.*Proposes) a task/.test(marked.text) && /git<U\+200D>status<U\+202E> now/.test(marked.body))) && /Pay<U\+202E>gnp\.exe/.test(marked.aria) && !marked.cutMark && (marked.body === '' || marked.body.endsWith('…')), JSON.stringify(marked).slice(0, 400));
             // Edit says how many hidden characters the words hold: none until it is pressed, none at all for words without any
-            await ev(`${rowOf('Pay<U+202E>gnp.exe')}.querySelector('.nl-other-text').click(); true`);
+            await ev(`${rowOf('Pay<U+202E>gnp.exe')}.querySelector('.ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#proposal-dialog[open]')`, at + 'the detail for the hidden count', 5000);
             const beforeEdit = await ev(`(document.querySelector('#proposal-dialog .proposal-hidden') || { hidden: true }).hidden`);
             await ev(`[...document.querySelectorAll('#proposal-dialog button')].find(b => b.textContent === 'Edit and approve').click(); true`);
@@ -145,7 +147,7 @@ const STUB = `(() => {
             await ev(`document.querySelector('#proposal-dialog').close(); true`);
             check(at + "Edit says 'These words hold 3 hidden characters' when there are some (title 1, body 2), not before it is pressed and not for clean words (the row Edit of the beta goal has none)", beforeEdit === true && hint.shown && hint.text === 'These words hold 3 hidden characters.' && cleanBefore === true, JSON.stringify({ beforeEdit, hint, cleanBefore }));
             // the detail in view mode shows marked words in its fields, and Approve there sends no edit (the marked words are not the proposal's)
-            await ev(`window.__posts = []; ${rowOf('Pay<U+202E>gnp.exe')}.querySelector('.nl-other-text').click(); true`);
+            await ev(`window.__posts = []; ${rowOf('Pay<U+202E>gnp.exe')}.querySelector('.ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#proposal-dialog[open]')`, at + 'the detail of the marked proposal', 5000);
             const viewVals = await ev(`[...document.querySelectorAll('#proposal-dialog input, #proposal-dialog textarea')].slice(0, 2).map(f => f.value)`);
             await ev(`[...document.querySelectorAll('#proposal-dialog button')].find(b => b.textContent === 'Approve').click(); true`);
@@ -153,10 +155,10 @@ const STUB = `(() => {
             const viewPosts = await ev(`window.__posts`);
             check(at + 'the detail shows the marked title and body; Approve in it sends no edit', viewVals[0] === 'Pay<U+202E>gnp.exe' && /git<U\+200D>status<U\+202E> now/.test(viewVals[1]) && viewPosts.length === 1 && viewPosts[0].id === 16 && Object.keys(viewPosts[0].body).length === 0, JSON.stringify([viewVals.map(v => v.slice(0, 40)), viewPosts]));
             // an expired one is dismissed in this browser
-            await ev(`[...${rowOf('An old idea')}.querySelectorAll('.nl-hover-actions button, .nl-menu .menu-item')].find(b => b.textContent.trim() === 'Dismiss').click(); true`);
+            await ev(`(async tr => { const find = () => [...tr.querySelectorAll('.ir-hover button, .menu .menu-item')].find(b => b.textContent.trim() === 'Dismiss'); let b = find(); if (!b) { tr.querySelector('.ir-more').click(); for (let k = 0; k < 40 && !b; k++) { await new Promise(r => requestAnimationFrame(r)); b = find(); } } b.click(); return true; })(${rowOf('An old idea')})`);
             await waitFor(`!/An old idea/.test(document.querySelector('${T}').textContent)`, at + 'the expired row gone', 5000);
             check(at + 'Dismiss takes an expired proposal off the list', true);
-            check(at + 'text holds 4.5:1 in the list', (await auditRegion(ev, [T])).fails.length === 0);
+            const audit = await auditRegion(ev, [T]); check(at + 'text holds 4.5:1 in the list: ' + JSON.stringify(audit.fails.slice(0, 4)), audit.fails.length === 0);
         }
         // Team settings: the three planning limits are fields, and they save to the machine (the real server)
         const wide = { w: 1280, h: 900, phone: false, theme: 'dark' };
