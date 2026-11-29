@@ -1,6 +1,7 @@
 // The Inbox's Needs you rows with answer buttons by keyboard and screen reader (#10560, on #10400): each button's name says the choice and the agent ("Answer Red for dev"), Tab goes through a row's choices
-// then its Open and on to the next row, Enter answers, what came of it is said once in the page's live region ("Answered: Red"; "That question changed" when it did), and the keyboard is on something when the
-// row leaves or redraws (the next row's first control, never the page). 1280 px; the agents are mocked, the chat reply and the answer are stubbed (inbox_answer_browser's setup, two agents).
+// then its team link, the agent's avatar (a second "Open dev"), Dismiss and ⋯, and on to the next row (the row library, task #22474), Enter answers, what came of it is said once in the page's live region ("Answered: Red";
+// "That question changed" when it did), and the keyboard is on something when the row leaves or redraws (the next row or its first control, never the page). 1280 px; the agents are mocked, the chat reply and
+// the answer are stubbed (inbox_answer_browser's setup, two agents).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -41,7 +42,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`(() => { const b = document.querySelector('#group-table-view .inbox-answer'); if (!b) return false; if (window.__seen !== b) { window.__seen = b; window.__seenAt = performance.now(); return false; } return performance.now() - window.__seenAt > 500; })()`, `${w}: the table has settled (the same choice for half a second)`, 8000);
             // (1) names: the choice and the agent
             const names = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => [...r.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || b.textContent.trim()).filter(x => /^(Open (qa|dev)|Answer .* for )/.test(x)))`);
-            const want = [['Open dev', 'Answer Red for dev', 'Answer Blue for dev'], ['Open qa', 'Answer Red for qa', 'Answer Blue for qa']]; // #20203: a sole menu action is a direct button at both widths.
+            const want = [['Open dev', 'Answer Red for dev', 'Answer Blue for dev', 'Open dev'], ['Open qa', 'Answer Red for qa', 'Answer Blue for qa', 'Open qa']]; // #20203: a sole menu action is a direct button at both widths; the agent's name in the line and its avatar both open it
 
             if (JSON.stringify(names) !== JSON.stringify(want)) problems.push(`${w}: each button's name says the agent and the choice, in reading order: ${JSON.stringify(names)}`);
             // (2) Tab order: from the first choice through the row and on to the next row's
@@ -50,7 +51,8 @@ const { coralReady } = require('./helpers/wait');
             const order = [await where()];
             const dismissShown = w >= 768; // a phone's row stays one line: its Dismiss is not drawn there (#11352)
             for (let i = 0; i < (dismissShown ? 7 : 5); i++) { await key('Tab', 9); order.push(await where()); }
-            if (JSON.stringify(order.map(x => x.replace(/ for .*/, ''))) !== JSON.stringify(dismissShown ? ['Open dev', 'Open team-a team page', 'Answer Red', 'Answer Blue', 'Dismiss', 'Wants to know: Pick a color', 'Select qa', 'Open qa'] /* the team label is a link (#21538), so a tab stop after Open */ : ['Open dev', 'Answer Red', 'Answer Blue', 'Dismiss: dev', 'Open qa', 'Answer Red'])) problems.push(`${w}: Tab goes Open, choice, choice, (Dismiss on a desktop row), then the next row: ${JSON.stringify(order)}`);
+            const onQaRow = await ev(`(() => { const a = document.activeElement; return !!a && a.matches('.nl-row') && a.querySelector('.ir-agent')?.getAttribute('aria-label') === 'Open qa'; })()`);
+            if (JSON.stringify(order.map(x => x.replace(/ for .*/, ''))) !== JSON.stringify(dismissShown ? ['Open dev', 'Answer Red', 'Answer Blue', 'Open team-a team page', 'Open dev', 'Dismiss: Wants to know: Pick a color', 'More actions: Wants to know: Pick a colo', 'Question: Wants to know: Pick a color. N'] /* the line's agent, the choices, the team link (#21538), the avatar, the hover's Dismiss and ⋯, then the next row */ : ['Open dev', 'Answer Red', 'Answer Blue', 'Dismiss: dev', 'Open qa', 'Answer Red']) || !onQaRow) problems.push(`${w}: Tab goes Open, choice, choice, team, avatar, (Dismiss and ⋯ on a desktop row), then the next row (qa's: ${onQaRow}): ${JSON.stringify(order)}`);
             // (3) Enter answers dev's Red: said once, and the keyboard stays in the row
             await ev(`window.__said = []; window.__last = {}; new MutationObserver(() => { for (const id of ['notice-live', 'notice-alert']) { const t = (document.getElementById(id) || {}).textContent; if (t && window.__last[id] !== t) { window.__last[id] = t; window.__said.push(t); } } }).observe(document.body, { childList: true, characterData: true, subtree: true }); true`);
             await waitFor(`(() => { const b0 = [...document.querySelectorAll('#group-table-view .inbox-answer')].find(x => x.getClientRects().length); b0.closest('.nl-row').querySelector('.agent-name').focus(); b0.focus(); return document.activeElement === b0; })()`, `${w}: a choice takes the focus once its row has it`, 5000);
@@ -62,8 +64,8 @@ const { coralReady } = require('./helpers/wait');
             // (4) the agent stops waiting: the row leaves, the keyboard goes to the next row's first control
             await ev(`window.__done = ['dev-id']; window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, `${w}: the row leaves`, 8000); await sleep(800); // sleep-ok: the answer, the announcement and the redraw come a moment after the key
-            const afterLeave = await where();
-            if (!/^Open qa$/.test(afterLeave)) problems.push(`${w}: when the row leaves, the keyboard goes to the next row's first control (it is on ${afterLeave})`);
+            const afterLeave = await where(), onNext = await ev(`(() => { const r = document.activeElement?.closest('.nl-row'); return !!r && r.querySelector('.ir-agent')?.getAttribute('aria-label') === 'Open qa'; })()`);
+            if (!onNext) problems.push(`${w}: when the row leaves, the keyboard goes to the next row, qa's: the row or a control of it (it is on ${afterLeave})`);
             // (5) a question that changed: said, and the keyboard is on a choice of the redrawn row
             await ev(`window.__ask = 'ask-2'; const b1 = document.querySelector('#group-table-view .inbox-answer:last-of-type, #group-table-view .inbox-answer'); b1.closest('.nl-row').querySelector('.agent-name').focus(); b1.focus(); true`);
             await ev(`window.__said.length = 0; true`);
