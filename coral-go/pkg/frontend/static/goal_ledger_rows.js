@@ -1,89 +1,72 @@
-/* Approved Goals mock v4: plain tasks with one-line linked documents and questions. */
+/* The Goals page's task, file and question rows on the shared row library (goal #347, task #22407, the approved mock v4 "Unified Row Grammar"): a goal's tasks sit at depth 1, the files and questions
+ * under a task at depth 2 (under the goal at depth 1 when they have no task), each a RowModel for rowOf. Team is inherited from the goal (R1 empty); Flat tasks draws every task at depth 0 with its team and a goal link. */
 import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
 import { isParked } from './goal_words.js';
-const { el } = await importOnce('./dom_el.js');
-const { taskWord } = await importOnce('./tasks_view.js');
+const { rowOf, taskState } = await importOnce('./inbox_row.js');
 const { taskHref, openTask } = await importOnce('./task_navigation.js');
-const { moreMenu } = await importOnce('./more_menu.js');
-const { avatar } = await importOnce('./data_table.js');
-const { agentLink } = await importOnce('./agent_link.js');
 const { readableName, itemKey } = await importOnce('./artifact_item.js');
 const clean = s => markHidden(String(s || ''), { strict: true });
-export const glyph = name => { const n = el('span', 'material-icons gl-kind', name); n.setAttribute('aria-hidden', 'true'); return n; };
-export function ledgerTime(stamp, now = Date.now()) {
-    const at = Date.parse(stamp); if (!Number.isFinite(at)) return '';
-    const minutes = Math.max(0, Math.floor((now - at) / 60000));
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
-    if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-    if (minutes < 10080) return `${Math.floor(minutes / 1440)} d ago`;
-    return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(new Date(at).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
+const stamp = s => s || '';
+const FILE = a => /image/.test(a.media_type || '') ? 'image' : /html/.test(a.media_type || '') ? 'html' : /csv|tab-separated|spreadsheet/.test(a.media_type || '') ? 'table' : /json|javascript|x-sh|x-python|x-go|xml/.test(a.media_type || '') ? 'code' : 'doc';
+const DECISION = { review: ['To review', 'blue'], approved: ['✓ Approved', 'green'], sentback: ['↺ Sent back', 'amber'], denied: ['× Denied', 'red'], shared: ['Shared', 'neutral'] };
+const taskDone = t => ['completed', 'skipped'].includes(t.status);
+/** A task's status words for the shared pill: parked is its own word whatever the server's status (the task page's rule). */
+const stateOfTask = t => t.status === 'skipped' ? 'skipped' : t.status === 'parked' || isParked(t) ? 'parked' : t.status;
+const copy = (kind, text) => importOnce('./agent_copy_button.js').then(m => m.copyForAgent(kind, text));
+
+/** The row of one task. depth 1 under its goal; 0 in Flat tasks (the team and a goal link then show). opts: { team, goalTitle, goalId, teamNode, context, depth } */
+export function taskModel(t, { team, goalTitle = '', goalId = 0, teamNode = null, context = [], depth = 1 }) {
+    const state = stateOfTask(t), word = taskState(state), run = opener => openTask(team, t.id, opener, { from: goalTitle });
+    const blocker = state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : [];
+    return { kind: 'task', key: `t:${team}:${t.id}`, depth, id: t.id, title: clean(t.title), state, done: taskDone(t), cls: `list-row gl-row gl-task${taskDone(t) ? ' gl-done' : ''}`,
+        data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle } }] : []), ...context, ...blocker],
+        ...(depth ? { inheritTeam: true } : { team: teamNode }), status: word ? { text: word.text, tone: word.tone } : undefined,
+        agent: t.assigned_to || t.completed_by ? { name: t.assigned_to || t.completed_by } : undefined, time: t.updated_at || t.created_at ? { at: stamp(t.updated_at || t.created_at) } : undefined,
+        actions: [{ label: 'Open task', run }, { label: 'Copy', title: `Copy #${t.id}`, run: () => copy('task', `Task #${t.id}: ${t.title}. Team ${team}. Run coral-board task detail ${t.id}.`) }] };
 }
-export function person(who, team, session = '') {
-    if (!who) return el('span', 'gl-avatar-slot');
-    const opts = { board: team, session }, node = agentLink(who, opts), circle = avatar(who, clean(who), opts).querySelector('.dt-avatar');
-    node.replaceChildren(...(circle ? [circle] : [])); node.classList.add('gl-agent');
-    if (node.tagName !== 'BUTTON') { node.setAttribute('role', 'img'); node.setAttribute('aria-label', clean(who)); }
-    return node;
-}
-export function action(label, run, cls = '') { const b = el('button', `gl-action ${cls}`, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(b); }); return b; }
-export function rowMenu(id, items) {
-    const node = moreMenu(id, items, { label: 'Row actions', wrapClass: 'task-more gl-menu', restoreFocus: true });
-    const b = node.querySelector('button'); b.textContent = '⋯'; b.setAttribute('aria-label', 'More actions'); return node;
-}
-function nameLink(title, href, run, cls = '') {
-    const a = el('a', `gl-name ${cls}`, clean(title)); a.href = href; a.title = clean(title);
-    a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); e.stopPropagation(); run(a); }); return a;
-}
-const tagClasses = { active: 'gl-active', review: 'gl-review', new: 'gl-new', approved: 'gl-approved', done: 'gl-done', blocked: 'gl-blocked', sentback: 'gl-sentback' };
-const tag = (text, kind = '') => el('span', `chip chip-tag gl-tag ${tagClasses[kind] || ''}`, text);
-function side({ status, kind, who, team, session, stamp, actions = [], menu = [] }, id) {
-    const n = el('span', 'gl-side'), hover = el('span', 'gl-hover');
-    for (const a of actions) hover.append(action(a.label, a.run));
-    if (actions.length) n.append(hover);
-    if (status) n.append(tag(status, kind));
-    n.append(person(who, team, session)); const t = el('time', 'gl-time', ledgerTime(stamp)); if (stamp) { t.dateTime = stamp; t.title = new Date(stamp).toLocaleString(); } n.append(t);
-    if (menu.length) n.append(rowMenu(id, menu)); return n;
-}
-function clickableRow(node, run) { node.addEventListener('click', e => { if (!e.target.closest('button,a,[role=menu]')) run(node.querySelector('.gl-name')); }); }
-export function subjectRows(files, questions, { team, stateOf, openFile, openQuestion, dismissQuestion, fileContext, goalHref }) {
-    const list = el('div', 'gl-subjects');
+
+/** The rows of the files and questions of one parent: questions first, the settled ones last. depth 2 under a task, 1 under the goal. */
+export function subjectModels(files, questions, { team, stateOf, openFile, openQuestion, dismissQuestion, fileContext, depth = 2 }) {
     const dealt = r => r.question ? !!r.a.answered : ['approved', 'denied', 'sentback'].includes(stateOf(r.a));
-    const rows = [...questions.map(a => ({ a, question: true })), ...files.map(a => ({ a, question: false }))].sort((a, b) => Number(dealt(a)) - Number(dealt(b)));
-    for (const { a, question } of rows) {
-        const state = question ? a.answered ? 'answered' : 'question' : stateOf(a);
-        const done = ['answered', 'approved', 'denied', 'sentback'].includes(state), row = el('div', `gl-subject list-row gl-row${done ? ' gl-done' : ''}`);
-        if (question) row.dataset.subjectKind = 'question'; else { row.dataset.fileKey = itemKey(a); row.dataset.artifactId = itemKey(a); }
-        const open = opener => question ? openQuestion(a, opener) : openFile(a, opener, fileContext(a));
-        const title = question ? a.text || 'Question' : readableName(a), body = el('div', 'gl-subject-body');
-        const href = question ? goalHref : a.uri || `coral://artifacts/${itemKey(a)}`;
-        body.append(nameLink(title, href, open));
-        const version = Number(a.version_number || a.version || a.file_latest_n || 0); if (!question && version > 1) body.append(el('span', 'gl-version', `(version ${version})`));
-        const text = question ? state === 'answered' ? a.answer_text ? `You: “${clean(a.answer_text)}”` : '' : a.preview || a.text : a.review_note || a.review_question ? `“${a.review_note || a.review_question}”` : '';
-        if (text && (!question || clean(text).trim() !== clean(title).trim())) body.append(el('span', 'gl-preview', clean(text)));
-        const status = question ? state === 'answered' ? 'Answered' : a.unread === false ? 'Question' : 'New' : ({ review: 'To review', approved: 'Approved', sentback: 'Asked for changes', denied: 'Denied' }[state] || '');
-        const actions = question && !done ? [{ label: 'Answer', run: open }, ...(dismissQuestion ? [{ label: 'Dismiss', run: () => dismissQuestion(a) }] : [])] : [{ label: 'Open', run: open }];
-        const icon = question ? glyph('waving_hand') : glyph(/image/.test(a.media_type || '') ? 'image' : 'description'); icon.setAttribute('aria-hidden', 'true');
-        row.append(icon, body,
-            side({ status, kind: question && !done ? 'new' : state, who: a.asker || a.produced_by || a.uploaded_by, team, session: a.session_id, stamp: a.answered_at || a.review?.at || a.created_at || a.at, actions, menu: question && !done ? actions : [] }, `goal-question-${encodeURIComponent(team)}-${a.id}`));
-        clickableRow(row, open); list.append(row);
-    }
-    return list;
+    const all = [...questions.map(a => ({ a, question: true })), ...files.map(a => ({ a, question: false }))].sort((a, b) => Number(dealt(a)) - Number(dealt(b)));
+    return all.map(({ a, question }) => {
+        if (question) {
+            const done = !!a.answered, open = opener => openQuestion(a, opener), text = clean(a.text || 'Question'), first = text.split('\n')[0];
+            const quote = done ? a.answer_text ? `You: “${clean(a.answer_text)}”` : '' : clean(a.preview || '').trim() && clean(a.preview).trim() !== first.trim() ? `“${clean(a.preview)}”` : '';
+            return { kind: 'question', key: `q:${team}:${a.id}`, depth, title: first, done, cls: `list-row gl-row gl-subject${done ? ' gl-done' : ''}`, data: { 'subject-kind': 'question' }, inheritTeam: true,
+                open: { run: open }, context: [...(a.asker ? [{ agent: { name: a.asker } }] : []), ...(quote ? [{ node: Object.assign(document.createElement('span'), { className: 'ir-quote', textContent: quote }) }] : [])],
+                status: { text: done ? 'Replied' : a.unread === false ? 'Waiting' : 'New', tone: done ? 'neutral' : a.unread === false ? 'neutral' : 'blue' }, agent: a.asker ? { name: a.asker } : undefined,
+                time: (a.answered_at || a.at) ? { at: a.answered_at || a.at } : undefined, actions: done ? [{ label: 'Open', run: open }] : [{ label: 'Answer', run: open }, ...(dismissQuestion ? [{ label: 'Dismiss', run: () => dismissQuestion(a) }] : [])] };
+        }
+        const state = stateOf(a), [word, tone] = DECISION[state] || DECISION.shared, open = opener => openFile(a, opener, fileContext(a)), version = Number(a.version_number || a.version || a.file_latest_n || 0);
+        const note = a.review_note || a.review_question;
+        return { kind: 'item', key: `f:${team}:${itemKey(a)}`, depth, file: FILE(a), title: clean(readableName(a)), ...(version > 1 ? { version: `version ${version}` } : {}), done: ['approved', 'denied', 'sentback'].includes(state),
+            cls: `list-row gl-row gl-subject${['approved', 'denied', 'sentback'].includes(state) ? ' gl-done' : ''}`, data: { 'file-key': itemKey(a), 'artifact-id': itemKey(a) }, inheritTeam: true,
+            open: { href: a.uri || `coral://artifacts/${itemKey(a)}`, run: open }, context: note ? [{ quote: clean(note) }] : [], status: { text: word, tone },
+            agent: a.produced_by || a.uploaded_by || a.uploader ? { name: a.produced_by || a.uploaded_by || a.uploader, session: a.session_id } : undefined,
+            time: (a.review?.at || a.created_at) ? { at: a.review?.at || a.created_at } : undefined, actions: [{ label: 'Open', run: open }] };
+    });
 }
+
+/** The old hooks the Goals suites and the page's other code select on, kept on the shared row's nodes: the name, the quote, the status pill, the task id on the name. */
+function hooks(row, taskId) {
+    const name = row.querySelector('.ir-name'); name?.classList.add('gl-name'); if (taskId != null && name) name.dataset.taskId = String(taskId);
+    row.querySelector('.ir-quote')?.classList.add('gl-preview'); row.querySelector('.ir-status .chip')?.classList.add('gl-tag');
+    if (taskId != null) row.querySelector('.ir-status .chip')?.classList.add('goal-ledger-task-state');
+    return row;
+}
+
+/** Nodes for a goal's tasks (depth 1) each followed by its files and questions (depth 2). opts: { team, goalTitle, files, questions, ...subject options }. */
 export function taskRows(tasks, { team, goalTitle, files, questions, ...opts }) {
-    const list = el('div', 'goal-ledger-tasks'), done = t => ['completed', 'skipped'].includes(t.status);
-    for (const t of [...tasks].sort((a, b) => Number(done(a)) - Number(done(b)))) {
-        const group = el('div', 'gl-task-group'), row = el('div', `gl-task list-row gl-row${done(t) ? ' gl-done' : ''}`);
-        const open = opener => openTask(team, t.id, opener, { from: goalTitle });
-        const name = nameLink(t.title, taskHref(team, t.id), open); name.dataset.taskId = String(t.id); name.prepend(el('span', 'gl-id', `#${t.id} `));
-        const word = t.status === 'skipped' ? 'Skipped' : t.status === 'parked' || isParked(t) ? 'Parked' : taskWord(t);
-        const right = side({ status: word, kind: done(t) ? 'done' : t.status === 'blocked' || isParked(t) ? 'blocked' : t.status === 'in_progress' ? 'active' : '', who: t.assigned_to || t.completed_by, team, stamp: t.updated_at || t.created_at, actions: [{ label: 'Open task', run: open }] }, '');
-        right.querySelector('.gl-tag')?.classList.add('goal-ledger-task-state');
-        row.append(name, right); clickableRow(row, open); group.append(row);
-        const mineFiles = files.filter(a => Number(a.task_id) === Number(t.id)), mineQuestions = questions.filter(a => Number(a.task_id) === Number(t.id));
-        if (mineFiles.length || mineQuestions.length) { const subjects = subjectRows(mineFiles, mineQuestions, { team, ...opts }); subjects.dataset.subjectTaskId = String(t.id); group.append(subjects); }
-        list.append(group);
+    const nodes = [];
+    for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
+        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle })).row, t.id));
+        const mine = a => Number(a.task_id) === Number(t.id);
+        for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m).row));
     }
-    return list;
+    return nodes;
 }
+
+/** Nodes for the files and questions that belong to the goal itself, not to a task (depth 1). */
+export const subjectRows = (files, questions, opts) => subjectModels(files, questions, { ...opts, depth: 1 }).map(m => hooks(rowOf(m).row));
