@@ -1,4 +1,4 @@
-// A Needs you row's hover controls stand 8 px apart (task #22342) and go the moment the pointer or the keyboard leaves the row (task #22336, the designer's side-by-side on 37521e3aa0: the row's time showed through Dismiss for
+// A Needs you row's hover controls stand apart (task #22342: 8 px then; the row library's hover bar, task #22474, sets 5 px as mock v4 does) and go the moment the pointer or the keyboard leaves the row (task #22336, the designer's side-by-side on 37521e3aa0: the row's time showed through Dismiss for
 // ~0.15 s). The shared .btn eases `all` over 0.15 s, so its visibility stayed visible for the whole ease while the time under it was already back; the ledger's hover buttons ease only their
 // colours. At 1280 px (the phone shows its controls at rest). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ const AGENTS = [
         assert.ok(s.btns.length && s.btns.every(x => x === 'visible') && s.when === 'hidden', 'hovered: the controls, not the time ' + JSON.stringify(s));
         // the controls stand apart (task #22342: Dismiss and Answered in chat touched, border on border)
         const gaps = await ev(`(() => { const b = [...document.querySelectorAll('${T} .nl-row')[0].querySelectorAll('.nl-hover-actions .btn')].map(e => e.getBoundingClientRect()); return b.slice(1).map((r, i) => Math.round(r.left - b[i].right)); })()`);
-        assert.ok(gaps.length && gaps.every(g => g === 8), 'the hover controls are 8 px apart ' + JSON.stringify(gaps));
+        assert.ok(gaps.length && gaps.every(g => g === 5), 'the hover controls are 5 px apart (the library\'s gap: never border on border) ' + JSON.stringify(gaps));
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 818 }); await ev(framesJs(2));
         s = await ev(read);
         assert.deepEqual(s, { btns: s.btns.map(() => 'hidden'), when: 'visible' }, 'left: no control lingers over the time ' + JSON.stringify(s));

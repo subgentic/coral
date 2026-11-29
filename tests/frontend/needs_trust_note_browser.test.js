@@ -2,7 +2,8 @@
 // shallow folder, or one that other people on this computer can write into, from here. Open the agent to review it." - the whole sentence wraps inside its row, "No, exit" and Dismiss stay inside the row, and no row runs over the next.
 // Three agents waiting at once, in the Inbox's Needs you at 1280 and 390 px and in a team's Needs you tab at 1280 (the Beta's screenshot; a real board is made and removed again). Derived from inbox_trust_row_browser (the agent, its chat reply and the answer route are stubbed).
 // On the ledger (#22094): the Inbox's Needs you rows are article.nl-row and the list is section.needs-ledger; the team page's Needs tab is still the table (tbody tr). In a ledger row "No, exit" is in the row's answers and
-// Dismiss is the row's hover action at 1280 (its space is kept) and in the ⋯ menu on a phone; both are named here, so a row that lost one of them fails.
+// Dismiss is the row's hover action at 1280 (its space is kept) and in the ⋯ menu on a phone (the row library, task #22474, builds that menu on its first open: each phone row's ⋯ is opened and closed again before the
+// rows are read); both are named here, so a row that lost one of them fails.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -45,9 +46,16 @@ const MENU = { question: 'Quick safety check: Is this a project you created or o
             await waitFor(`document.querySelectorAll('${T} .inbox-only-reject').length === 3`, `${at}three trust notes`, 15000);
             await waitFor(`(() => { const t = document.querySelector('${LIST}'); const k = t.innerText + ':' + Math.round(t.getBoundingClientRect().height); if (window.__ntn !== k) { window.__ntn = k; window.__ntnAt = performance.now(); return false; } return performance.now() - window.__ntnAt > 600; })()`, `${at}the rows have settled`, 8000);
             await shot(`needs-trust-note-${where}-${w}`);
+            if (mobile && where === 'inbox') for (let i = 0; i < 3; i++) { // the library's ⋯ menu is built on its first open
+                const more = `[...document.querySelectorAll('${ROWS}')].filter(tr => tr.querySelector('.inbox-only-reject'))[${i}].querySelector('.ir-more')`;
+                await ev(`${more}.click(); true`);
+                await waitFor(`${more}.getAttribute('aria-expanded') === 'true' && [...${more}.parentElement.querySelectorAll('[role=menu] .menu-item')].some(b => b.getClientRects().length)`, `${at}row ${i + 1}'s ⋯ menu opens`, 8000);
+                await ev(`${more}.click(); true`);
+                await waitFor(`${more}.getAttribute('aria-expanded') === 'false'`, `${at}row ${i + 1}'s ⋯ menu closes`, 8000);
+            }
             const r = await ev(`(() => { const rows = [...document.querySelectorAll('${ROWS}')].filter(tr => tr.querySelector('.inbox-only-reject')); const box = e => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
                 const scroller = document.querySelector('${T}'); const clip = (e) => { let p = e.parentElement; let right = innerWidth; while (p && p !== document.body) { const cs = getComputedStyle(p); if (cs.overflowX !== 'visible') right = Math.min(right, p.getBoundingClientRect().right); p = p.parentElement; } return right; };
-                return rows.map((tr, i) => { if(tr.matches('.nl-row')) tr.focus({preventScroll:true}); const note = tr.querySelector('.inbox-only-reject'), nb = box(note), rb = box(tr), next = rows[i + 1] && box(rows[i + 1]); const btnEls = [...tr.querySelectorAll('.inbox-answers .btn, .inbox-answer, .inbox-dismiss, .inbox-review-actions .btn, .nl-hover-actions .btn, .nl-more-toggle')].filter(b => b.getClientRects().length), btns = btnEls.map(box), names = btnEls.map(b => b.textContent.trim()), menu = [...tr.querySelectorAll('.nl-menu .menu-item')].map(b => b.textContent.trim());
+                return rows.map((tr, i) => { if(tr.matches('.nl-row')) tr.focus({preventScroll:true}); const note = tr.querySelector('.inbox-only-reject'), nb = box(note), rb = box(tr), next = rows[i + 1] && box(rows[i + 1]); const btnEls = [...tr.querySelectorAll('.inbox-answers .btn, .inbox-answer, .inbox-dismiss, .inbox-review-actions .btn, .nl-hover-actions .btn, .nl-more-toggle')].filter(b => b.getClientRects().length), btns = btnEls.map(box), names = btnEls.map(b => b.textContent.trim()), menu = [...tr.querySelectorAll('.ir-actions [role=menu] .menu-item')].map(b => b.textContent.trim());
                     const range = document.createRange(); range.selectNodeContents(note); const text = [...range.getClientRects()].reduce((m, q) => Math.max(m, q.right), 0), textL = [...range.getClientRects()].reduce((m, q) => Math.min(m, q.left), 1e9);
                     return { noteLeft: Math.round(textL), btnLeft: btns.length ? Math.round(Math.min(...btns.map(b => b.l))) : null, text: note.textContent, textRight: Math.round(text), noteRight: Math.round(nb.r), clipRight: Math.round(clip(note)), noteOverflow: note.scrollWidth > note.clientWidth + 1, outside: btns.filter(b => b.b > rb.b + 1 || b.t < rb.t - 1 || b.r > innerWidth + 1).length, over: !!next && rb.b > next.t + 1, btnCount: btns.length, names, menu }; }); })()`);
             console.log(`${at}` + JSON.stringify(r.map(x => ({ tr: x.textRight, nr: x.noteRight, cr: x.clipRight, ov: x.noteOverflow, out: x.outside, over: x.over, b: x.btnCount }))));
