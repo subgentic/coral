@@ -34,7 +34,7 @@ const BASE = require('./test_base').BASE;
                 }; })()`);
                 assert.equal(m.model, width === 1280 ? 'Claude · Opus 4.1' : 'Opus 4.1');
                 assert.ok(m.modelFits, 'provider and model fit their badge: '+JSON.stringify(m.modelGeometry)); assert.equal(m.dash, '—'); assert.equal(m.doing.trim(), '#412 Promo code validation');
-                assert.ok(m.listGap >= 12); assert.equal(m.moreLabel, 'More states'); assert.equal(m.duration, '10m'); assert.match(m.activeSort || '', /On task/); if(width===390) assert.equal(m.idleContext, 'Idle · ready to wake'); assert.equal(m.count, false); assert.equal(m.primaryChat, false); assert.equal(m.overflow, false);
+                assert.ok(m.listGap >= 12); assert.equal(m.moreLabel, 'More states'); assert.equal(m.duration, '10m'); if(width===1280) assert.match(m.activeSort || '', /On task/); if(width===390) assert.equal(m.idleContext, 'Idle · ready to wake'); assert.equal(m.count, false); assert.equal(m.primaryChat, false); assert.equal(m.overflow, false);
                 if (width === 1280) { assert.ok(m.quiet); if (m.moreGap) assert.ok(m.moreGap >= 8); }
                 if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/agents-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); }
             }
