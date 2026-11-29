@@ -58,8 +58,8 @@ for(const width of [1280,390,320]){
  assert.ok(sources.every(r=>r.version==='version 3'),'both source records keep the version label');
  if(width===1280){
   await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('artifacts')).then(()=>true)`);
-  await waitFor(`!!document.querySelector('tr[data-key^="m2:"] button.dt-star')`,'existing Artifacts star for the Desktop file');
-  await ev(`document.querySelector('tr[data-key^="m2:"] button.dt-star').click();true`);
+  await waitFor(`!!document.querySelector('.ia-table .ir-row[data-key^="m2:"] button.ir-star')`,'existing Artifacts star for the Desktop file');
+  await ev(`document.querySelector('.ia-table .ir-row[data-key^="m2:"] button.ir-star').click();true`);
   await waitFor(`window.__remoteStars.length===1`,'source-scoped star uses the existing Artifacts owner');
   assert.deepEqual(await ev(`window.__remoteStars`),[{path:'/api/remote/m2/api/artifacts/'+'a'.repeat(64)+'/star',method:'PUT'}]);
  }
