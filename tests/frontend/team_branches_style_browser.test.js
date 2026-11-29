@@ -1,4 +1,4 @@
-// The team page's Branches tab (#17433, walk 30 F5): its repositories sit in padded cards like the other tabs' bodies, not flush left, and the wait for the first read says how long it has been
+// The team page's Branches tab (#17433, walk 30 F5): its repositories have padded headings above shared row-list cards, not flush left, and the wait for the first read says how long it has been
 // ("12 s so far"), not a bare "Reading". Real team on the isolated server, the branches answer stubbed. 1440 and 390 px.
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -30,10 +30,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`window.__restore(); window.__brAnswer = { repos: [{ remote: { host: 'github.com', owner: 'acme', name: 'app' }, base: 'main', worktrees: [{ branch: 'main', head: 'abc', main: true, ahead: 0, behind: 0, changed: 0, untracked: 0 }, { branch: 'feature', head: 'def', ahead: 2, behind: 1, changed: 3, untracked: 1 }] }] }; true`); await reopen('goals'); await reopen('branches');
             await waitFor(`!!document.querySelector('${P} .branches-repo')`, `${tag}: the repository card`, 8000);
             await ev(framesJs(4));
-            const m = await ev(`(() => { const host = document.querySelector('${P}'), card = document.querySelector('${P} .branches-repo'), h = getComputedStyle(host), c = getComputedStyle(card), hr = host.getBoundingClientRect(), cr = card.getBoundingClientRect();
+            const m = await ev(`(() => { const host = document.querySelector('${P}'), card = document.querySelector('${P} .branches-list'), h = getComputedStyle(host), c = getComputedStyle(card), hr = host.getBoundingClientRect(), cr = card.getBoundingClientRect();
                 return { padL: parseFloat(h.paddingLeft), padT: parseFloat(h.paddingTop), border: parseFloat(c.borderTopWidth), bg: c.backgroundColor, radius: parseFloat(c.borderTopLeftRadius), inset: Math.round(cr.left - hr.left), fits: cr.right <= hr.right + 0.5 }; })()`);
             check(m.padL >= (mobile ? 16 : 24) && m.padT >= 12, `${tag}: the tab is padded like the others: ` + JSON.stringify(m));
-            check(m.border >= 1 && m.radius > 0 && m.bg !== 'rgba(0, 0, 0, 0)' && m.inset >= (mobile ? 16 : 24) && m.fits, `${tag}: the repository is a card inside it: ` + JSON.stringify(m));
+            check(m.border >= 1 && m.radius > 0 && m.bg !== 'rgba(0, 0, 0, 0)' && m.inset >= (mobile ? 16 : 24) && m.fits, `${tag}: the shared branch list is a card inside it: ` + JSON.stringify(m));
         }
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
