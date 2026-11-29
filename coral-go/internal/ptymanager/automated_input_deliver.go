@@ -198,9 +198,10 @@ func (in AutomatedInput) blocks(why, agentType, screen string) bool {
 	return true
 }
 
-// isClaudeSurvey: the reason PromptOnScreen gives for Claude Code's session survey (its choices end in "0: Dismiss").
+// isClaudeSurvey: the reason PromptOnScreen gives for a feedback survey that takes digit keys and nothing else: Claude Code's session survey (its choices end in "0: Dismiss") and Antigravity's
+// (its choices end in "[0] Skip", task #22393: held as any dialog, it kept an agy agent deaf to the board and to the Operator's comments).
 func isClaudeSurvey(why string) bool {
-	return strings.HasPrefix(why, dialogWhy) && strings.Contains(strings.ToLower(why), "dismiss")
+	return strings.HasPrefix(why, dialogWhy) && (strings.Contains(strings.ToLower(why), "dismiss") || strings.Contains(why, agySurveyChoices))
 }
 
 // emptyBox: nothing in the box, the agent's own placeholder, or Claude's faint prompt suggestion.
