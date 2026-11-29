@@ -145,9 +145,10 @@
     .ir-list.ir-selecting { --ir-sel-cw: 22px; }
     .ir-row { padding: 10px 12px; }
     .ir-main > :is(.ir-title, .ir-context) { margin-right: 44px; }
-    .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; }
+    .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; position: relative; z-index: 2; padding-block: 12px; margin-block: -12px; } /* the line's own box holds the tap targets of its title and links, so the text is never taller than its box (no scroll overflow: a clamp test reads it as a cut) */
     .ir-main > .ir-title > .ir-name { white-space: normal; overflow: visible; }
     .ir-context :is(a, button).ir-link { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; } /* a 44 px tap target for a link in the context line */
+    .ir-context { position: relative; z-index: 1; padding-block: 14px; margin-block: -14px; }
     .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
     .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context) { margin-right: 72px; }
     .ir-main > * { max-width: none; }
