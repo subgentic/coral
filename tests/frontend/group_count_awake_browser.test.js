@@ -1,6 +1,6 @@
 // A sidebar group header counts the agents it shows as rows (task #22328, the Operator from a shot: "No task 54" over 6 rows and "48 sleeping agents"; "Lets just count only the awake agents").
 // Agents folded into the "N sleeping agents" line are not counted; one asleep with a chip that needs a hand (here Ended) is a row and is counted. The fold line keeps its own count. Team, Task and
-// Status headers, at 1280 and 390 px. And an Ended agent's mark is a plain grey ring, not the dotted one (it read as a spinner). Drives Chrome over CDP through agent_view_harness.js.
+// Status and Computer headers, at 1280 and 390 px. And an Ended agent's mark is a plain grey ring, not the dotted one (it read as a spinner). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -53,6 +53,18 @@ const { framesJs } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
             const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')).borderTopStyle`);
             assert.equal(napStyle, 'dotted', `${w}: an agent asleep keeps the dotted ring`);
+            // the Computer box: a computer's header counts its agents awake too (the Orchestrator on task #22328: every header matches)
+            await ev(`(() => { T.state.hub = true; T.state.servers = [{ id: 'srv-b', label: 'bench', status: 'online', update: 'current' }]; localStorage.setItem('coral-group-computer', 'true'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false');
+                const m = window.__m; for (const id of Object.keys(m.agents)) delete m.agents[id];
+                m.add('here-one', 'H', 2, { sleeping: false });
+                m.add('b-awake', 'A', 2, { sleeping: false, server: 'srv-b' }); m.add('b-ended', 'E', 2, { sleeping: true, sleep_reason: 'agent_exited', server: 'srv-b' });
+                for (const n of ['b-nap-1', 'b-nap-2', 'b-nap-3', 'b-nap-4']) m.add(n, 'N', 2, { sleeping: true, server: 'srv-b' });
+                T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            await waitFor(`!!document.querySelector('${list} li.server-group-header[data-server-group="srv-b"] .session-group-count')`, `${w}: the computer headers`, 6000);
+            const comp = await ev(`document.querySelector('${list} li.server-group-header[data-server-group="srv-b"] .session-group-count').textContent`);
+            assert.equal(comp, '2', `${w} Computer: the computer's header counts its agent awake and the Ended one, not the four asleep`);
+            await ev(`localStorage.removeItem('coral-group-computer'); T.state.servers = []; true`);
             await ev(`localStorage.removeItem('coral-sleeping-expanded:count-team'); localStorage.removeItem('coral-group-team'); localStorage.removeItem('coral-group-task'); true`);
             console.log(`ok ${w}`);
         }

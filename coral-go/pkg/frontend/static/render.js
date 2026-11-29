@@ -32,7 +32,7 @@ import { buildSessionTooltip } from './session_state.js';
 import './board_accents.js';
 import { followServerOrder } from './list_order.js';
 import { _isServerCollapsed, _openServerDetails } from './server_rows.js';
-import { _attachDragListeners, _renderArchivedSection, _renderSessionItem, _within, syncDisplayMenu, isGroupedByServer } from './session_rows.js';
+import { _attachDragListeners, _renderArchivedSection, _renderSessionItem, _within, syncDisplayMenu, isGroupedByServer, inView } from './session_rows.js';
 import './confirm_dialog.js';
 import { getAgentFilter, setAgentFilter, getListFilters, setListFilters } from './agent_filter.js';
 import { isFiltered as _listFiltered, EMPTY as _NO_LIST_FILTERS } from './agent_list_filters.js';
@@ -356,7 +356,7 @@ function _renderLiveSessions(sessions) {
         let h = '';
         for (const e of serversShown()) {
             const own = agents.filter(x => sessionServer(x) === e.id), collapsed = _isServerCollapsed(e.id);
-            h += serverGroupHeaderHtml(e, own.length, collapsed, _openServerDetails.has(e.id));
+            h += serverGroupHeaderHtml(e, own.filter(inView).length, collapsed, _openServerDetails.has(e.id)); // its agents awake, as every group header counts (task #22328)
             if (!collapsed) h += draw(own, e.id);
         }
         return h;
