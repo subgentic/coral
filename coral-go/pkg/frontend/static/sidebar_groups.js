@@ -228,7 +228,7 @@ function drawTable() {
         toolbarFocus.focus({ preventScroll: true });
         if (toolbarCaret) toolbarFocus.setSelectionRange(...toolbarCaret);
     }
-    if (held && host.dataset.drawn === drawn && !host.contains(document.activeElement)) [...host.querySelectorAll(focusTargets)].find(e => e.className === held.cls && JSON.stringify(e.dataset) === held.data && e.getAttribute('href') === held.href)?.focus({ preventScroll: true });
+    if (held && !host.contains(document.activeElement)) [...host.querySelectorAll(focusTargets)].find(e => e.className === held.cls && JSON.stringify(e.dataset) === held.data && e.getAttribute('href') === held.href)?.focus({ preventScroll: true });
     // the row the keyboard was on is gone (answered, or the agent stopped waiting): the keyboard goes to the row that took its place, or the last one, not to the page (#10560)
     if (held && !host.contains(document.activeElement)) { const rows = [...host.querySelectorAll('tbody tr')]; rows[Math.min(held.row, rows.length - 1)]?.querySelector('.dt-primary')?.focus({ preventScroll: true }); }
     if (typing) { const again = document.getElementById('gt-search'); if (again && again !== a) { again.focus({ preventScroll: true }); try { again.setSelectionRange(typing.start, typing.end); } catch { /* a search field has a caret */ } } } // the person is typing in the page's search: the redraw keeps their caret
