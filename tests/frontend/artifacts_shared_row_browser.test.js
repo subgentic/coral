@@ -15,7 +15,7 @@ const WORLD = `(() => {
         { n: 4, name: 'alpha-chart.png', mt: 'image/png', board: 'alpha', m: 60, task: 8, title: 'Draw the chart' },
         { n: 5, name: 'alpha-plan.md', mt: 'text/markdown', board: 'alpha', m: 90, task: 6, title: 'Plan the work' },
     ].map(a => ({ id: String(a.n).padStart(64, '0'), name: a.name, media_type: a.mt, size: 1000 * a.n, created_at: at(a.m), task_id: a.task, task_title: a.title, source: 'task', uri: 'coral://artifacts/' + String(a.n).padStart(64, '0'),
-        available: true, inline: false, reference_count: 1, board_id: a.board, team: a.board, uploader: a.board === 'alpha' ? 'Writer' : 'Reviewer', produced_by: a.board === 'alpha' ? 'Writer' : 'Reviewer', goal_id: a.n === 5 ? null : a.n < 4 ? 7 : 8, goal_title: a.n === 5 ? '' : a.n < 4 ? 'Ship the report' : 'Publish the charts', tags: ['for review'], version: 3, starred: a.n === 2 }));
+        available: true, inline: false, reference_count: 1, board_id: a.board, team: a.board, uploader: a.board === 'alpha' ? 'Writer' : 'Reviewer', produced_by: a.board === 'alpha' ? 'Writer' : 'Reviewer', goal_id: a.n === 5 ? null : a.n < 4 ? 7 : 8, goal_title: a.n === 5 ? '' : a.n < 4 ? 'Ship the report' : 'Publish the charts', tags: ['for review'], version: a.n === 1 ? 1 : 3, starred: a.n === 2 }));
     const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } }));
     window.fetch = (u, o = {}) => {
         const url = new URL(String(u), location.origin), p = url.pathname, m = (o.method || 'GET').toUpperCase();
@@ -56,6 +56,9 @@ const WORLD = `(() => {
    assert.ok(toolbar.margins.every(a=>a.every(v=>v==='0px')),'artifact controls have no inherited button margins');
    if(!mobile){
     assert.ok(await ev(`document.querySelector('.ia-table .ir-name-cell').getBoundingClientRect().width>=234`),'default 1280 protects the 234px Name track before optional columns');
+    assert.ok(await ev(`[...document.querySelectorAll('.ia-table .ir-head [data-col=type],.ia-table .ir-head [data-col=agent],.ia-table .ir-agent-name')].every(n=>n.getClientRects().length)`),'1280 retains Type and uploader names');
+    assert.ok(await ev(`[...document.querySelectorAll('.ia-table [data-col=type] .artifact-type')].every(n=>n.getBoundingClientRect().width<=n.parentElement.getBoundingClientRect().width)`),'Markdown fits its Type track');
+    assert.ok(await ev(`[...document.querySelectorAll('.ia-table .ir-ver')].some(n=>n.textContent==='v1')`),'single-version files show v1');
     const cells=await ev(`(()=>{const h=document.querySelector('.ir-head'),r=document.querySelector('.ia-table .ir-row[data-key]');return [...h.children].filter(n=>n.getClientRects().length).map(n=>{const b=r.querySelector('[data-col="'+n.dataset.col+'"]');return {key:n.dataset.col,head:n.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right'],body:b?.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right']};});})()`);
     for(const c of cells)assert.ok(Math.abs(c.head-c.body)<=1,'header/body '+c.key+' align '+JSON.stringify(c));
     const listTop=await ev(`document.querySelector('.ia-table').getBoundingClientRect().top`);
@@ -96,6 +99,8 @@ const WORLD = `(() => {
     await waitFor(`!!document.querySelector('.ia-table .ir-goal .ir-agent') && [...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'real goal metadata in group heads',6000);
     assert.ok(await ev(`[...document.querySelectorAll('.ia-table .artifact-goal-caption')].every(n=>/artifacts?/.test(n.textContent))`),'group head artifact summary');
     assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].some(n=>n.textContent.includes('No goal')&&!n.querySelector('.ir-kind-goal,.ir-flag'))`),'No goal has no goal flag');
+    assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].every(n=>n.querySelector('.ir-team .team-label-link'))`),'goal heads retain Team links');
+    assert.ok(await ev(`[...document.querySelectorAll('.artifact-child .ir-name-cell')].every(n=>getComputedStyle(n,'::after').content==='none')`),'child rails have no horizontal tick');
     await shot('artifacts-grouped-'+width+'-'+theme);
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
@@ -114,6 +119,8 @@ const WORLD = `(() => {
     await waitFor(`[...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'phone goal metadata',6000);
     assert.ok(await ev(`document.querySelector('.artifact-table-controls .dt-select-toggle')?.textContent==='Select'`),'Select survives grouped goal metadata redraws');
     assert.ok(await ev(`[...document.querySelectorAll('.ir-group .artifact-fact-strip')].every(n=>!n.querySelector('[data-goal-link],.ir-link'))`),'phone children omit the repeated goal link');
+    assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].every(n=>n.querySelector('.ir-team .team-label-link'))`),'goal heads retain Team links');
+    assert.ok(await ev(`[...document.querySelectorAll('.artifact-child .ir-name-cell')].every(n=>getComputedStyle(n,'::after').content==='none')`),'child rails have no horizontal tick');
     await shot('artifacts-grouped-'+width+'-'+theme);
    }
 
