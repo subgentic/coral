@@ -173,5 +173,25 @@ func (d *DB) CheckpointPassive(ctx context.Context) (complete bool, err error) {
 	if err := d.QueryRowContext(ctx, `PRAGMA wal_checkpoint(PASSIVE)`).Scan(&busy, &logFrames, &done); err != nil {
 		return false, err
 	}
-	return busy == 0 && done >= logFrames, nil
+	complete = busy == 0 && done >= logFrames
+	if complete {
+		d.truncateWAL(ctx)
+	}
+	return complete, nil
+}
+
+// truncateWAL resets the log and cuts the file back once a checkpoint has copied everything out of it (#22490). On Windows the log did not restart by itself after a complete checkpoint, so the file kept growing by
+// every write (1.7 MB in a prune) and each write paid to extend and sync it. It waits only 20 ms for a reader, on the writer's own connection, and gives up when one is still on the log: the next batch tries again.
+func (d *DB) truncateWAL(ctx context.Context) {
+	conn, err := d.Conn(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA busy_timeout = 20`); err != nil {
+		return
+	}
+	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA busy_timeout = 30000`)
+	var busy, logFrames, done int
+	_ = conn.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done)
 }
