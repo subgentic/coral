@@ -10,8 +10,8 @@ import { keyLabel, splitKey, boardFetch, teamFetch, isCloud, teamWorkDir, inTeam
 const { wakingSince, stopWaking } = await importOnce('./team_waking.js'); // lazy like this file (the Wake action loads it too)
 import { showView } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
-import { note, go } from './nav.js';
-import { keyRoute, parse, TEAM_TABS } from './routes.js';
+import { note, go, currentRoute } from './nav.js';
+import { keyRoute, routeKey, parse, TEAM_TABS, BOARDS_FOLDER } from './routes.js';
 import { importOnce } from './import_once.js';
 import { scrollBehavior } from './motion.js';
 import { refreshTeamAvailability } from './team_availability.js';
@@ -20,7 +20,7 @@ import { onViewShown } from './view_switch.js';
 import { setPreviewSession } from './preview_pane.js';
 import { renderLiveSessions } from './render.js';
 import { watchScrollCue } from './scroll_cue.js';
-import { isPhoneLayout } from './phone_layout.js';
+import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 const { isArchived } = await importOnce('./archived_teams.js');
 await loadStyles('team_archived.css');
 await loadStyles('team_tabs.css'); // the tab strip's steady widths (count room, no width animation): not at start (page_weight), loaded with the page before the strip is built (#15494)
@@ -272,7 +272,7 @@ function drawHeader() {
         b.replaceChildren(el('span', null, phone ? 'Archived \u2014 board, goals and tasks are kept.' : `${keyLabel(S.team)} is archived. Its board, goals and tasks are kept.`), restore);
     } else b?.remove();
 }
-matchMedia('(max-width: 767px)').addEventListener?.('change', () => { if (S.team && $('team-page-archived')) drawHeader(); }); // the notice follows the layout: under the name or under the tabs
+matchMedia(PHONE_QUERY).addEventListener?.('change', () => { if (S.team && $('team-page-archived')) drawHeader(); }); // the notice follows the layout: under the name or under the tabs
 document.addEventListener('coral:team-archived-changed', () => { if (S.team && $('team-page-head')) { drawHeader(); syncStop(); } });
 
 /** A phone's status is a compact badge beside the name (team mock v4, Gemini's MUST-12): the status line's words, shortened ("All well", "Asleep", "Starting 1/3"); the whole sentence stays in the live region for a
@@ -648,7 +648,7 @@ export async function openTeamPage(team, opts = {}) {
     showView('team-page-view');
     const home = S.inbox ? 'hub-inbox' : 'agents';
     showSidebarPane(home); // the Inbox's folders when it was opened from the Inbox's Teams, else the agent list (#17510)
-    for (const b of document.querySelectorAll('.top-nav-tab')) { const on = b.id === `nav-tab-${home}`; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } // team mock v4: the tab it was opened under is lit, Inbox or Agents (the approved mock replaces #15449's no tab)
+    if (!S.noMark) for (const b of document.querySelectorAll('.top-nav-tab')) { const on = b.id === `nav-tab-${home}`; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } // team mock v4: the tab it was opened under is lit, Inbox or Agents (the approved mock replaces #15449's no tab)
     buildOnce();
     if (changed) { S.attention = null; // another team: the tables of the last one go, the moved-in panels and the board's column are drawn again for this one
         for (const t of ['goals', 'tasks', 'artifacts', 'agents', 'knowledge']) { const p = panel(t); p.removeAttribute('data-built'); p.replaceChildren(); }
@@ -670,7 +670,11 @@ export async function openTeamPage(team, opts = {}) {
 }
 
 /** The route changed under the page (Back, Forward, a link): show what it names without writing another address. */
-export async function applyTeamRoute(team, tab, item, query = '', inbox = false) {
+export async function applyTeamRoute(team, tab, item, query = '', under) {
+    // The tab it is under (team mock v4; the team route says, the board route has switched already): /inbox/teams/<team> draws the Inbox's folders first (Teams current, no table, no address), then the page over it; a team of the Agents list lights Agents.
+    if (under) { window.switchNavTab('hub-inbox', { fromHistory: true, folder: BOARDS_FOLDER, quiet: true }); await state.inboxShowing; const r = currentRoute(); if (r?.view !== 'team' || !r.inbox || routeKey(r) !== team) return; }
+    else if (under === false) window.switchNavTab('agents', { fromHistory: true });
+    const inbox = !!under;
     S.quiet = true;
     try {
         if (S.team === team && currentTeamPage() && S.inbox !== inbox) return await openTeamPage(team, { tab, item, query, silent: true, inbox }); // the same team under the other tab (Inbox or Agents): drawn again, lit under that tab
@@ -680,6 +684,16 @@ export async function applyTeamRoute(team, tab, item, query = '', inbox = false)
         }
         return await openTeamPage(team, { tab, item, query, silent: true, inbox });
     } finally { S.quiet = false; }
+}
+
+/** /board/<team>, the old board page (#8061): the team page's Messages tab in its place. A team that is not there gets the page's "No team named" state: its Messages tab would subscribe the viewer and so create the board (#11624). */
+export async function openBoardLink(team) {
+    window.switchNavTab('agents', { fromHistory: true, noMark: true }); // the old link marks no tab (#15449, start_tab_current), a missing team included
+    S.noMark = true; // read by openTeamPage
+    try {
+        if (await teamIsMissing(team)) return await applyTeamRoute(team, 'goals', 0, '');
+        return await openTeamPage(team, { tab: 'messages', replace: true });
+    } finally { S.noMark = false; }
 }
 
 /** Leave the page: the board's column goes back to its own page and the dock's panels back to the dock. */
