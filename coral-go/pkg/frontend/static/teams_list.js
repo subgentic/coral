@@ -83,7 +83,7 @@ export function phoneHead(count, onNew) {
     if (!head) {
         head = document.createElement('span'); head.className = 'tl-phone-head';
         const c = document.createElement('span'); c.className = 'tl-phone-count';
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small tl-phone-new'; b.textContent = '+ Team'; b.setAttribute('aria-label', 'New team');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small tl-phone-new'; const plus = document.createElement('span'); plus.setAttribute('aria-hidden', 'true'); plus.textContent = '+'; b.append(plus, ' Team'); b.setAttribute('aria-label', 'New team'); // the mock's "+ Team": the plus is a glyph, the button is named New team (create_button_census)
         b.addEventListener('click', () => head._onNew?.());
         head.append(c, b); bar.append(head);
     }
