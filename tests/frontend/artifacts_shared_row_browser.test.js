@@ -77,6 +77,7 @@ const WORLD = `(() => {
     }
     await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`document.querySelectorAll('.ia-table > .ir-group').length>=2`,'goal groups',6000);
     assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&r.querySelector('[data-col=goal]').textContent===''&&r.querySelector('[data-col=team]').textContent==='')`),'group children inherit goal and team');
+    await shot('artifacts-grouped-'+width+'-'+theme);
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
     for(const grouped of [false,true]){
@@ -88,7 +89,7 @@ const WORLD = `(() => {
     }
     await ev(`document.querySelector('.inbox-artifacts-table').style.width='';document.querySelector('.detail-close')?.click();true`);
    }
-   await shot('artifacts-grouped-'+width+'-'+theme);
+   if(mobile)await shot('artifacts-grouped-'+width+'-'+theme);
   }
   assert.deepEqual(failures,[],'all narrow container checks');
  }finally{await client.close();}
