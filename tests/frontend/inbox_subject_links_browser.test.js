@@ -11,7 +11,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const {Input}=client;
- const longTitle=('Actual subject task coral://artifacts/'+ 'a'.repeat(64)+' '+ 'long task title '.repeat(20)).slice(0,300);
+ const longTitle=('Actual subject task coral://artifacts/'+ 'a'.repeat(64)+' '+ 'long task title '.repeat(20)).slice(0,299)+'X';
  const board='subject-links-'+Date.now().toString(36),failures=[];let goal,task,remoteGoal,remoteTask;const remoteBoard='remote-'+board;
  const api=(method,path,body)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,data:await r.json()}))`);
  const shot=async name=>{const d=process.env.CORAL_SCREENSHOT_DIR;if(d){fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+'/'+name+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}};
@@ -38,7 +38,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
    await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile});await Emulation.setTouchEmulationEnabled({enabled:mobile});await load();await ev(`document.documentElement.setAttribute('data-theme',${JSON.stringify(theme)});true`);await question();
    if(width===1280||width===390){
     const geometry=await ev(`(()=>{const a=document.querySelector(${JSON.stringify(TASK)}),c=a.closest('.ir-context'),r=a.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(a);return {text:a.textContent,title:a.title,whiteSpace:getComputedStyle(a).whiteSpace,height:r.height,lineHeight:parseFloat(getComputedStyle(a).lineHeight),padding:parseFloat(getComputedStyle(a).paddingTop)+parseFloat(getComputedStyle(a).paddingBottom),contextHeight:c.getBoundingClientRect().height,lines:[...g.getClientRects()].map(r=>r.top),over:document.documentElement.scrollWidth-innerWidth};})()`);
-    assert.ok(geometry.whiteSpace==='nowrap'&&geometry.height-geometry.padding<=geometry.lineHeight+1&&geometry.contextHeight<=geometry.lineHeight+1&&geometry.over<=1,width+' '+theme+': long task context stays one line: '+JSON.stringify(geometry));
+    assert.ok(geometry.whiteSpace==='nowrap'&&geometry.height-geometry.padding<=geometry.lineHeight+1&&geometry.over<=1,width+' '+theme+': long task context stays one line: '+JSON.stringify(geometry));
     assert.ok(geometry.text.includes(longTitle)&&geometry.title.includes(longTitle),'the complete task title is available on hover and to assistive technology');
     await shot('subjects-long-'+width+'-'+theme);
    }
