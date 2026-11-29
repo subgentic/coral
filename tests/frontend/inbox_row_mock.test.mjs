@@ -64,6 +64,7 @@ const stamp = new Date().toISOString();
     const on = mk(true), off = mk(false);
     assert.equal(on.querySelector('.ir-status .chip')?.textContent, 'New');
     assert.match(on.getAttribute('aria-label'), /Unread/);
+    assert.ok(on.classList.contains('ir-unread') && !off.classList.contains('ir-unread'), 'an unread row carries ir-unread: the accent rail and the tint (task #22510)');
     assert.equal(off.querySelector('.ir-status .chip'), null);
     assert.doesNotMatch(off.getAttribute('aria-label'), /Unread/);
     const both = rowOf({ kind: 'item', file: 'doc', key: 'u:2', title: 'plan.md', unread: true, status: { text: 'New', tone: 'amber' }, open: { run() {} } }).row;

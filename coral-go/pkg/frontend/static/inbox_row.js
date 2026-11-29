@@ -184,7 +184,7 @@ export function rowOf(m, x = {}) {
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
-    const r = inboxRow({ kind: m.kind, cls: m.cls, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
+    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
     const { row, main, side } = r;
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);

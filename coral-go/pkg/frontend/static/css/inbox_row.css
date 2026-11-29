@@ -182,3 +182,6 @@
     .ir-side > .ir-fold { grid-column: auto; grid-row: auto; } /* an absolute child of the grid row would take the desktop fold cell as its box and sit 10 px low (MUST-7) */
     .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
 }
+
+/* An unread row (task #22510): the left accent rail and a blue tint, as Needs you drew it before the library (needs_rows_compact #21161); its title is already 600 and a screen reader hears 'Unread' first in the row's name. Opt-in with m.unread: a list says it only where a read state exists. */
+.ir-row.ir-unread { box-shadow: inset 4px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--ir-surface)); }
