@@ -126,7 +126,7 @@ function _listHeader(agentList) {
 <div class="list-display-panel" id="mobile-display-panel" data-display-panel role="group" aria-label="Display options" hidden>\
 <div class="agent-list-bar" id="mobile-agent-list-bar" hidden></div>\
 <div class="list-display-options">\
-${['summary', 'model'].map(k => switchRow({ label: `Show ${k}`, labelClass: 'list-display-option', labelAttrs: ` data-display-row="${escapeAttr(k)}"`, attrs: ` data-display-input="${escapeAttr(k)}" data-on-change="toggle-row-line"` })).join('')}\
+${['summary', 'model', 'task'].map(k => switchRow({ label: `Show ${k}`, labelClass: 'list-display-option', labelAttrs: ` data-display-row="${escapeAttr(k)}"`, attrs: ` data-display-input="${escapeAttr(k)}" data-on-change="toggle-row-line"` })).join('')}\
 ${switchRow({ label: 'Show computer', labelClass: 'list-display-option', labelAttrs: ' data-display-row="server" hidden', attrs: ' data-display-input="server" data-on-change="toggle-show-server"' })}\
 </div>\
 </div>`; // no whitespace between the tags: every box here is a flex box, so it was never shown, and it was start bytes (#22314)

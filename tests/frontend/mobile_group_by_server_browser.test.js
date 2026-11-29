@@ -44,7 +44,7 @@ const { connect } = require('./agent_view_harness');
         assert.deepEqual(v.dupIds, [], 'no id appears twice (the sidebar keeps its ids)');
         await ev(`(() => { const b = document.querySelector('#mobile-agent-list [data-display-button]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`);
         v = await view();
-        assert.deepEqual(v.rows.map(r => [r.text, r.shown]), [['Show summary', true], ['Show model', true], ['Show computer', true]], 'Show summary, Show model and Show computer are offered with two servers (Group by computer is the Computer box now)');
+        assert.deepEqual(v.rows.map(r => [r.text, r.shown]), [['Show summary', true], ['Show model', true], ['Show task', true], ['Show computer', true]], 'Show summary, Show model, Show task (task #22321) and Show computer are offered with two servers (Group by computer is the Computer box now)');
         assert.equal(await ev(`[...document.querySelectorAll('#mobile-agent-list-bar fieldset[data-group-by] label')].map(l => l.textContent.trim()).join()`), 'Computer,Team,Task', 'the Group by boxes are in the phone panel');
         assert.equal(v.panelFits, true, 'the menu panel fits the 390 px screen');
         assert.equal(v.overflow, 0, 'no horizontal overflow');

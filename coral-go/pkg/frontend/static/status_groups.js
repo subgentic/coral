@@ -12,6 +12,7 @@ import { sessionStateInfo } from './session_state.js';
 import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
+import { isRowLineShown } from './session_rows.js';
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
 const KEYS = { server: 'coral-group-computer', team: 'coral-group-team', task: 'coral-group-task' }; // 'true' / 'false' per box; one not set = the old choices (below) if the browser made one, else the default (DEFAULTS)
@@ -102,7 +103,7 @@ export function renderStatusGroups(sessions, renderRow) {
     for (const [key, label] of GROUPS) {
         if (!by[key].length) continue;
         const folded = isFolded(key);
-        html += headHtml(key, label, by[key].length, folded) + (folded ? '' : by[key].map(s => rowHtml(s, renderRow)).join(''));
+        html += headHtml(key, label, by[key].length, folded) + (folded ? '' : by[key].map(s => shownTask(rowHtml(s, renderRow), s)).join(''));
     }
     return html;
 }
@@ -133,6 +134,8 @@ function withTaskLine(html, s) {
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
         .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
 }
+/** Show task (task #22321, the Operator: "shows the task without the grouping"): ticked, every agent row has its task line in any grouping, as with the Task box. */
+const shownTask = (html, s) => (isRowLineShown('task') ? withTaskLine(html, s) : html);
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
 /** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows; asleep agents stay in their group, last (#22105). rows(list) draws agents as that scope always does. */
@@ -198,8 +201,8 @@ const withTaskRows = (html, list) => eachRow(html, list, withTaskLine);
  * A small team (under WORKERS_MIN workers) is drawn whole. */
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
 export function teamList(saved, board, drawRows, row) {
-    const draw = l => eachRow(drawRows(l), l, startupLine); // a team's rows get the startup question too
-    const task = groupBy().task, all = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator pinned to the top
+    const task = groupBy().task, draw = l => eachRow(drawRows(l), l, task ? startupLine : (h, s) => shownTask(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line (the Task box draws its own)
+    const all = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator pinned to the top
     const [orch, ...rest] = all, workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
     const split = list => taskSplit(list, board, l => withTaskRows(draw(l), l)); // the Task box: the team's workers split On a task / No task
     if (task && !isOrch(orch)) return split(saved);
