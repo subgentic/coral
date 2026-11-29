@@ -209,18 +209,17 @@ function drawTable() {
         for (const x of tables) { const b = x.banner?.(); if (b) host.querySelector('.gt-toolbar')?.after(b); }
         for (const x of tables) { const f = x.foot?.(); if (f) (host.querySelector('.vl-panel') || host).append(f); } // a line under the page that is not part of the table (Needs you's alerts offer, #11837); a phone's panel holds the page
     }
-    if (host.dataset.drawn === drawn) { // nothing to draw again: the head's count and the status line follow in place
-        if (folderPage && bar?.node && host.contains(bar.node)) { // the head's count span only: drawing the head again would replace the h2 the keyboard may be on
-            const head = bar.node.querySelector(':scope .inbox-folder-head'), n = folderPage.count === undefined ? folderPage.rows.length : folderPage.count, c = head && head.querySelector('.session-group-count');
-            if (!head) folderHead(bar.node, folderPage);
-            else if (n != null) {
-                if (!c) { const s = document.createElement('span'); s.className = 'session-group-count'; s.textContent = String(n); head.append(s); } // the count arrived after the head was drawn (a page that reads its count first, #15834)
-                else if (c.textContent !== String(n)) c.textContent = String(n);
-                head.dataset.words = `${folderPage.title}|${n}`;
-            }
+    // The draw above established the signature; update counts and status in place.
+    if (folderPage && bar?.node && host.contains(bar.node)) { // the head's count span only: drawing the head again would replace the h2 the keyboard may be on
+        const head = bar.node.querySelector(':scope .inbox-folder-head'), n = folderPage.count === undefined ? folderPage.rows.length : folderPage.count, c = head && head.querySelector('.session-group-count');
+        if (!head) folderHead(bar.node, folderPage);
+        else if (n != null) {
+            if (!c) { const s = document.createElement('span'); s.className = 'session-group-count'; s.textContent = String(n); head.append(s); } // the count arrived after the head was drawn (a page that reads its count first, #15834)
+            else if (c.textContent !== String(n)) c.textContent = String(n);
+            head.dataset.words = `${folderPage.title}|${n}`;
         }
-        host.querySelectorAll('.group-table-status').forEach((p, i) => { const t = tables[i]?.status; if (t && p.textContent !== t) p.textContent = t; });
     }
+    host.querySelectorAll('.group-table-status').forEach((p, i) => { const t = tables[i]?.status; if (t && p.textContent !== t) p.textContent = t; });
     // Replacing rows temporarily empties the scroller and clamps its position.
     // Keep the current folder's place through every refresh, including count-only updates.
     for (const [element, top] of scrolls) element.scrollTop = top;
