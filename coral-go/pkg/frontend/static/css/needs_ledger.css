@@ -265,7 +265,7 @@
     background: var(--bg-primary);
     white-space: pre-line;
     overflow-wrap: anywhere;
-    max-width: 68ch;
+    max-width: 900px; /* the row's width up to the side column, at most 900 px (Operator, rc8, task #22385; was 68ch, ~700 px) */
 }
 
 .nl-command {
