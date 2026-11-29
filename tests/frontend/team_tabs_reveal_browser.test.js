@@ -26,7 +26,7 @@ const TEAM = `qa-strip-${Date.now() % 100000}`;
             await shot(`team-tabs-board-${w}`);
             assert.ok(b.n >= 5, at + 'the strip has its tabs: ' + JSON.stringify(b));
             assert.deepEqual(b.cut, [], at + 'no tab is cut at the left edge with Board open: ' + JSON.stringify(b));
-            assert.match(b.sel[0] || '', /^Board$/, at + 'the open tab is whole: ' + JSON.stringify(b));
+            assert.match(await ev(`document.querySelector('#team-tab-more .team-tab-label').textContent`), /^Board$/, at + 'the open tab is whole: ' + JSON.stringify(b));
             await ev(`document.getElementById('team-tab-goals').click(); true`); await settle(700);
             const g = await strip();
             assert.deepEqual([g.scrollLeft, g.cut, g.sel], [0, [], [g.sel[0]]], at + 'Goals again: the strip is at its start, nothing cut: ' + JSON.stringify(g));

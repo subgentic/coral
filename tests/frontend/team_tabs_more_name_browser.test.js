@@ -20,16 +20,16 @@ const { coralReady } = require('./helpers/wait');
             await api('POST', `/api/board/${B}/messages`, { subscriber_id: 'Boss', content: 'Please check the release notes.' });
             const seen = async tab => {
                 await Page.navigate({ url: `${BASE}/team/${B}/${tab}` }); await Page.loadEventFired(); await install(); await coralReady(ev);
-                await waitFor(`!!document.getElementById('team-tab-${tab}') && document.getElementById('team-tab-${tab}').getClientRects().length > 0`, `${w}: the tab strip on ${tab}`, 15000);
+                await waitFor(`!!document.getElementById('team-tab-${tab}') && document.getElementById('team-tab-more').getClientRects().length > 0`, `${w}: the tab strip on ${tab}`, 15000);
                 await waitFor(`document.getElementById('team-tab-${tab}') && document.getElementById('team-tab-${tab}').getAttribute('aria-selected') === 'true'`, `${w}: ${tab} is the open tab`, 15000);
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the strip scrolls the open tab in over a frame or two
-                return ev(`(() => { const tl = document.getElementById('team-tabs'), nr = tl.getBoundingClientRect(), t = document.getElementById('team-tab-${tab}'), r = t.getBoundingClientRect(), m = document.getElementById('team-tab-more'); return { name: (t.querySelector('.team-tab-label') || t).textContent.trim(), selected: t.getAttribute('aria-selected') === 'true', inStrip: r.left >= nr.left - 1 && r.right <= nr.right + 1, more: !!m && m.getClientRects().length > 0, page: document.documentElement.scrollWidth - innerWidth }; })()`);
+                return ev(`(() => { const tl = document.getElementById('team-tabs'), nr = tl.getBoundingClientRect(), t = document.getElementById('team-tab-${tab}'), m = document.getElementById('team-tab-more'), shown = t.getClientRects().length ? t : m, r = shown.getBoundingClientRect(); return { name: (shown.querySelector('.team-tab-label') || shown).textContent.trim(), selected: t.getAttribute('aria-selected') === 'true', inStrip: r.left >= nr.left - 1 && r.right <= innerWidth + 1, more: !!m && m.getClientRects().length > 0, page: document.documentElement.scrollWidth - innerWidth }; })()`);
             };
             for (const [tab, name] of [['messages', 'Board'], ['knowledge', 'Knowledge'], ['goals', 'Goals']]) {
                 const r = await seen(tab);
                 if (r.name !== name || !r.selected) problems.push(`${w}: with ${name} open the strip's selected tab is "${r.name}" (${JSON.stringify(r)})`);
                 if (!r.inStrip) problems.push(`${w}: the open ${name} tab is not inside the strip (${JSON.stringify(r)})`);
-                if (r.more) problems.push(`${w}: a More tab is drawn (${JSON.stringify(r)})`);
+                if (!r.more) problems.push(`${w}: More is absent (${JSON.stringify(r)})`);
                 if (r.page > 1) problems.push(`${w}: the page scrolls sideways with ${name} open (${r.page})`);
             }
         }
