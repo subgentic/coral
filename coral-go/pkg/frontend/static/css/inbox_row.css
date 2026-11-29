@@ -154,7 +154,6 @@
         .ir-row > .ir-side > .ir-team { display: none; }
     }
     @container (max-width: 22rem) {
-        .ir-row { --ir-status-w: calc(-1 * var(--ir-gap)); }
         .ir-row > .ir-side > .ir-status { display: none; }
     }
 }
