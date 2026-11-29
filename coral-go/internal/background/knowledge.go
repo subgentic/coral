@@ -33,6 +33,8 @@ type KnowledgeBundle struct {
 	Agents    map[string]*AgentConcept `json:"agents"`
 	Links     []KnowledgeLink          `json:"links"`
 	IndexMD   string                   `json:"index_md"`
+	// IndexUpdatedAt is index.md's last change (RFC 3339, UTC), set by ReadKnowledgeBundle (task #22445).
+	IndexUpdatedAt string `json:"index_updated_at,omitempty"`
 	// FailedAgents are the agents whose knowledge could not be extracted in this run: their
 	// earlier knowledge file, if any, is kept as it was. CollaborationError is set when the
 	// cross-referencing pass failed, so the documents were built without it.
@@ -53,6 +55,8 @@ type AgentConcept struct {
 	Pass1Raw  string `json:"pass1_raw"`
 	Pass2Raw  string `json:"pass2_raw"`
 	FinalMD   string `json:"final_md"`
+	// UpdatedAt is the file's last change (RFC 3339, UTC) when read back by ReadKnowledgeBundle: the Knowledge tab's Updated column (task #22445).
+	UpdatedAt string `json:"updated_at,omitempty"`
 }
 
 // agentMeta holds agent info during distillation.
@@ -619,13 +623,17 @@ func ReadKnowledgeBundle(coralDir, teamName string) (*KnowledgeBundle, error) {
 		return nil, err
 	}
 	indexPath := filepath.Join(dir, "index.md")
-	if _, err := os.Stat(indexPath); os.IsNotExist(err) {
+	indexInfo, err := os.Stat(indexPath)
+	if os.IsNotExist(err) {
 		return nil, nil
 	}
 
 	bundle := &KnowledgeBundle{
 		TeamName: teamName,
 		Agents:   make(map[string]*AgentConcept),
+	}
+	if indexInfo != nil {
+		bundle.IndexUpdatedAt = modTime(indexInfo)
 	}
 
 	indexData, err := os.ReadFile(indexPath)
@@ -655,14 +663,22 @@ func ReadKnowledgeBundle(coralDir, teamName string) (*KnowledgeBundle, error) {
 			continue // unchecked knowledge is not shown
 		}
 		name := strings.TrimSuffix(e.Name(), ".md")
+		updated := ""
+		if info, err := e.Info(); err == nil {
+			updated = modTime(info)
+		}
 		bundle.Agents[name] = &AgentConcept{
 			AgentName: name,
 			FinalMD:   md,
+			UpdatedAt: updated,
 		}
 	}
 
 	return bundle, nil
 }
+
+// modTime is a file's last change as RFC 3339 in UTC.
+func modTime(info os.FileInfo) string { return info.ModTime().UTC().Format(time.RFC3339) }
 
 // LoadAgentKnowledge reads the OKF knowledge file for a specific agent on a team.
 func LoadAgentKnowledge(coralDir, teamName, agentName string) string {

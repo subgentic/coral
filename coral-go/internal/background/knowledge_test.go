@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,6 +76,35 @@ timestamp: 2026-01-01T00:00:00Z
 	got = LoadAgentKnowledge(dir, "my-team", "NonExistent")
 	if got != "" {
 		t.Errorf("LoadAgentKnowledge for non-existent agent should return empty, got: %s", got)
+	}
+}
+
+// Each entry carries its file's last change, the Knowledge tab's Updated column (task #22445): index.md and every agent's file on their own.
+func TestReadKnowledgeBundleUpdatedTimes(t *testing.T) {
+	dir := t.TempDir()
+	bundleDir := filepath.Join(dir, "agent_knowledge", "times-team")
+	if err := os.MkdirAll(bundleDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	at := map[string]time.Time{"index.md": time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC), "qa.md": time.Date(2026, 11, 27, 9, 30, 0, 0, time.UTC)}
+	for name, when := range at {
+		p := filepath.Join(bundleDir, name)
+		if err := os.WriteFile(p, []byte("# "+name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := ReadKnowledgeBundle(dir, "times-team")
+	if err != nil || b == nil {
+		t.Fatalf("ReadKnowledgeBundle: %v %v", b, err)
+	}
+	if b.IndexUpdatedAt != "2026-11-20T08:00:00Z" {
+		t.Errorf("index updated %q, want 2026-11-20T08:00:00Z", b.IndexUpdatedAt)
+	}
+	if got := b.Agents["qa"].UpdatedAt; got != "2026-11-27T09:30:00Z" {
+		t.Errorf("qa updated %q, want 2026-11-27T09:30:00Z", got)
 	}
 }
 
