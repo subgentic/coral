@@ -356,6 +356,8 @@ let tally = { all: 0, active: 0, archived: 0 };
 export const teamTally = () => tally;
 /** Which teams the Teams folder lists: 'all', 'active' or 'archived'. */
 export const teamsShowNow = () => TL.teamsShow();
+/** A phone's Teams head and its Search button (teams_list.js). */
+export const teamsPhoneHead = (count, onNew) => TL.phoneHead(count, onNew), teamsFindButton = () => TL.findButton();
 /** The Teams folder (task #22530, team mock v4 "0. Teams list"): the same read as the chat folders, drawn as the shared rows of teams_list.js, the pills picking all, the live or the archived teams. */
 function teamsFolder(spec, ctx) {
     const all = spec.rows.filter(isGroup).map(s => ({ key: teamKey(s), board: groupKey(s), name: name(s) || 'Board', host: multipleServers() && s.server && s.server !== 'local' ? serverLabel(s.server) : '', archived: teamArchived(s), archivedAt: AT.archivedAt(teamKey(s)),
