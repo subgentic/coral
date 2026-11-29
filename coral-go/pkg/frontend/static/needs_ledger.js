@@ -156,7 +156,7 @@ export function needsLedger(cfg) {
                 if (isQuestion && ['Answer', 'Custom answer'].includes(b.textContent.trim())) b.textContent = 'Write an answer';
             }
             const shown = [...actionNode.querySelectorAll('button')].filter(b => !b.hidden && !b.closest('.inbox-row-more'));
-            if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer') { answerOnly = shown[0]; actionNode.classList.add('nl-answer-only'); } // a question with no choices (task #22359): at a mouse its one button joins the hover controls, so the row keeps no empty line for it
+            if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer' && !actionNode.classList.contains('inbox-yesno-actions')) { answerOnly = shown[0]; actionNode.classList.add('nl-answer-only'); } // a question with no choices (task #22359): at a mouse its one button joins the hover controls, so the row keeps no empty line for it
             if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.textContent.trim() === 'Write an answer') cfg.readQuestion(row); }, { capture: true });
             if (row.review) actionNode.hidden = true; // files open once; review decisions stay in the viewer
             body.append(actionNode);

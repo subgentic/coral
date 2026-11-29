@@ -46,7 +46,7 @@ const { coralReady } = require('./helpers/wait');
             // the question about a task in review: Approve and Request changes
             const lead = []; // two Lead questions: the older one (asked again since) and the newer one about the task in review
             for (const i of [0, 1]) {
-                await ev(`[...document.querySelectorAll('button[aria-label="Answer the question of Lead"]')][${i}].click(); true`);
+                await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')][${i}].click(); true`);
                 await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'a Lead question opens', 4000);
                 lead.push(await btns()); await closeDlg();
             }
@@ -56,7 +56,7 @@ const { coralReady } = require('./helpers/wait');
                 check(at + 'the older question: Dismiss comes first in the footer', older.footer[0] === 'Dismiss, no reply', JSON.stringify(older));
                 check(at + 'the older question has no Approve', !older.sendrow.includes('Approve'), JSON.stringify(older));
             }
-            await ev(`[...document.querySelectorAll('button[aria-label="Answer the question of Lead"]')][${olderAt === 0 ? 1 : 0}].click(); true`);
+            await ev(`[...document.querySelectorAll('.nl-actions button[aria-label="Answer the question of Lead"]')][${olderAt === 0 ? 1 : 0}].click(); true`);
             await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, at + 'the newer Lead question opens', 4000);
             const t = await btns();
             check(at + 'a task in review: Approve and Request changes beside Send reply', !!t && t.sendrow.includes('Approve') && t.sendrow.includes('Request changes'), JSON.stringify(t));
