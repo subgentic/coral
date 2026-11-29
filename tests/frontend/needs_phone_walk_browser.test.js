@@ -1,6 +1,7 @@
 // The v2.0.23 phone walk's three findings on a Needs you row (#11775, #11776), at 390 px with a real file of three versions: "2 earlier versions" is on the row (it was pushed out of sight by the file's name), the sender is not cut
 // ("Orchestrat…") while there is room beside it, and a short question to the Operator is said once, not as the row's name and again under it. Review rows and an operator question stubbed in the page. Drives Chrome over CDP through agent_view_harness.js.
 // On the ledger (#22094): the row of three versions says "version 3" beside the file's name, and the check is that those words are seen inside the row at every width (the old "2 earlier versions" line and the phone's "v3" pill are gone with the table). A file row names its agent by the avatar at the side, so "the sender is not cut" became "the avatar is drawn inside the row and its label is the whole name, Orchestrator". The question is still said once on its row.
+// On the shared row (task #22474, mock v4's R2): the avatar is the row's .ir-agent button; its tooltip is the whole name and its spoken name is "Open Orchestrator", so both are checked.
 // Retired on the ledger (#22094): the screen-reader words "2 earlier versions" (#13911): the ledger keeps one row per file and says its version; earlier versions are listed in the file viewer (covered by inbox_review_versions_browser).
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -39,13 +40,13 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(framesJs(4));
             await shot(`needs-phone-walk-${w}`);
             const m = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')], plan = rows.find(r => r.textContent.includes('plan.md')), ask = rows.find(r => r.textContent.includes('Which port')), box = plan.getBoundingClientRect(), inside = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.left >= box.left - 1 && b.right <= box.right + 1 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1; };
-                const version = plan.querySelector('.nl-version'), from = plan.querySelector('.nl-side .goal-decision-agent-icon');
+                const version = plan.querySelector('.nl-version'), from = plan.querySelector('.nl-side .ir-agent');
                 return { version: version ? version.textContent.trim() : null, versionSeen: !!version && inside(version) && version.scrollWidth <= version.clientWidth + 1,
-                    from: from ? (from.getAttribute('aria-label') || from.title || '') : null, fromSeen: !!from && inside(from),
+                    from: from ? (from.title || '') : null, fromSaid: from ? from.getAttribute('aria-label') || '' : null, fromSeen: !!from && inside(from.querySelector('.ir-agent-dot') || from), /* the drawn avatar: on a phone the button's 44 px target is padding that may reach past the row's edge (needs_pill_chip_long measures the same dot) */
                     askText: ask.textContent.replace(/\\s+/g, ' '), askCount: (ask.textContent.match(/Which port should the test server use\\?/g) || []).length }; })()`);
             check(m.version === 'version 3', at + 'the row of three versions says "version 3": ' + JSON.stringify(m));
             check(m.versionSeen, at + 'and the words are inside the row, not pushed out of it: ' + JSON.stringify(m));
-            check(m.from === 'Orchestrator' && m.fromSeen, at + 'the sender is shown whole: the avatar is inside the row and named Orchestrator: ' + JSON.stringify([m.from, m.fromSeen]));
+            check(m.from === 'Orchestrator' && /\bOrchestrator$/.test(m.fromSaid) && m.fromSeen, at + 'the sender is shown whole: the avatar is inside the row and named Orchestrator: ' + JSON.stringify([m.from, m.fromSaid, m.fromSeen]));
             check(m.askCount === 1, at + `a short question is said once on its row (${m.askCount} times): ${m.askText.slice(0, 160)}`);
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }

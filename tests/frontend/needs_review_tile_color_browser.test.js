@@ -1,21 +1,24 @@
 // #20714: HTML, video and Markdown review rows share one computed tile palette.
 // Real Inbox rows at 390/1280 in light/dark; retain existing glyphs and accessible labels.
 // On the ledger (#22094): a question's icon is waving_hand named "Question", a file's is an icon-font glyph by type (code for HTML, description for Markdown and video) named "File for review", drawn from the font's ligature (role img, so a screen reader hears only the name); a proposal keeps the shared kind icon (checklist, "To approve"). HTML, video and Markdown file icons still share one computed palette, with 4.5:1 against the row in light and dark.
+// On the row library (task #22474, mock v4's slot L1): each row's kind is the library's .ir-kind, role img, named by its kind word, drawing the library's SVG: a hand for a Question, a framed page for a Web page (HTML),
+// a page for any other file ("File": Markdown and video); a proposal keeps its icon-font checklist named "To approve". The three file icons still share one computed palette with 4.5:1 against the row in light and dark.
 // Retired on the ledger (#22094): the decorative SVG file-type picture (#20714) and the blue file tile (#21161): the approved mock draws a file's type as a plain glyph in the icon column (covered by needs_ledger and needs_kind_icons), so there is no tile background or SVG stroke to compare.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
-const WANT = { 'Which hub': ['waving_hand', 'Question'], 'Ship batch': ['waving_hand', 'Question'], 'Plan 1': ['code', 'File for review'], 'Video review': ['description', 'File for review'], 'Markdown review': ['description', 'File for review'], 'Fix the login': ['checklist', 'To approve'] };
+const WANT = { 'Which hub': ['question', 'Question'], 'Ship batch': ['question', 'Question'], 'Plan 1': ['html', 'Web page'], 'Video review': ['doc', 'File'], 'Markdown review': ['doc', 'File'], 'Fix the login': ['checklist', 'To approve'] };
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], T = '#group-table-view', team = 'nki-' + Date.now().toString(36);
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const icon = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); const i = tr && tr.querySelector(':scope > .nl-icon, :scope > .inbox-kind-icon'); if (!i) return null; const cs = getComputedStyle(i), b = i.getBoundingClientRect(), before = getComputedStyle(i, '::before').content.replace(/"/g, '');
-        return { glyph: before && before !== 'none' ? before : i.textContent.trim(), label: i.getAttribute('aria-label'), role: i.getAttribute('role'), font: cs.fontFamily, w: Math.round(b.width), color: cs.color, bg: cs.backgroundColor }; })()`);
+    const icon = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); const i = tr && tr.querySelector(':scope > .ir-kind'); if (!i) return null; const cs = getComputedStyle(i), b = i.getBoundingClientRect(), svg = i.querySelector(':scope > svg'), font = i.querySelector(':scope > .material-icons');
+        const d = svg ? [...svg.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ') : '', glyph = svg ? (d.startsWith('M7 11V6.5') ? 'question' : svg.querySelector('rect') && d.startsWith('M3 9h18') ? 'html' : d.startsWith('M14 3H7') ? 'doc' : 'svg:' + d.slice(0, 12)) : font ? (font.textContent.trim() || getComputedStyle(font, '::before').content.replace(/"/g, '')) : ''; // the library's own SVG per kind (inbox_row.js ICON: question, html, doc), or a view's icon-font glyph (a proposal's checklist)
+        return { glyph, label: i.getAttribute('aria-label'), role: i.getAttribute('role'), drawn: svg ? 'svg' : font ? 'font' : '', font: font ? getComputedStyle(font).fontFamily : '', w: Math.round(b.width), color: cs.color, bg: cs.backgroundColor }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-group-mode', 'none'); localStorage.setItem('coral-inbox-group-review-goal', 'false');` }); // Group by None: one flat list, no folded goal group
         for (const [w, h, mobile] of [[390, 844, true], [1280, 820, false]]) {
@@ -47,11 +50,11 @@ const WANT = { 'Which hub': ['waving_hand', 'Question'], 'Ship batch': ['waving_
                     if (!i) continue;
                     check(i.glyph === glyph, `${what}: the glyph is ${glyph}: ${JSON.stringify(i)}`);
                     check(i.label === label && i.role === 'img', `${what}: named "${label}" for a screen reader: ${JSON.stringify(i)}`);
-                    check(/Material Icons/.test(i.font) && i.w >= 18, `${what}: drawn by the icon font in the icon column: ${JSON.stringify(i)}`);
+                    check((i.drawn === 'svg' || (i.drawn === 'font' && /Material Icons/.test(i.font))) && i.w >= 18, `${what}: drawn in the 18 px icon column (the library's SVG, or the icon font for a proposal): ${JSON.stringify(i)}`);
                 }
                 const tiles = await ev(`(() => { const px = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgba = c => { px.clearRect(0, 0, 1, 1); px.fillStyle = '#000'; px.fillStyle = c; px.fillRect(0, 0, 1, 1); return [...px.getImageData(0, 0, 1, 1).data]; }, behind = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (rgba(c)[3] > 0) return c; } return 'rgb(255, 255, 255)'; };
                     const lum = c => { const [r, g, b] = rgba(c).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-                    return ['Plan 1', 'Video review', 'Markdown review'].map(n => { const row = [...document.querySelectorAll('${T} .nl-file')].find(r => r.textContent.includes(n)), e = row && row.querySelector(':scope > .nl-icon'); if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, fg: c.color, border: c.borderColor, contrast: Math.round(contrast(c.color, behind(e)) * 100) / 100 }; }); })()`);
+                    return ['Plan 1', 'Video review', 'Markdown review'].map(n => { const row = [...document.querySelectorAll('${T} .nl-file')].find(r => r.textContent.includes(n)), e = row && row.querySelector(':scope > .ir-kind'); if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, fg: c.color, border: c.borderColor, contrast: Math.round(contrast(c.color, behind(e)) * 100) / 100 }; }); })()`);
                 check(tiles.every(Boolean) && tiles.every(t => t.bg === tiles[0].bg && t.fg === tiles[0].fg && t.border === tiles[0].border), at+theme+': HTML, video and Markdown reviews share the same icon palette: '+JSON.stringify(tiles));
                 check(tiles.every(t => t && t.contrast >= 4.5), at+theme+': the file glyphs keep 4.5:1 against the row: '+JSON.stringify(tiles));
                 await ev(`[...document.querySelectorAll('${T} .nl-file')].find(r => r.textContent.includes('Plan 1')).scrollIntoView({block:'start',behavior:'instant'});true`); await ev(framesJs(2));
