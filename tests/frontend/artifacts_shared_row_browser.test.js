@@ -19,6 +19,7 @@ const WORLD = `(() => {
     const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } }));
     window.fetch = (u, o = {}) => {
         const url = new URL(String(u), location.origin), p = url.pathname, m = (o.method || 'GET').toUpperCase();
+        const g=/^\\/api\\/board\\/[^/]+\\/goals\\/(\\d+)$/.exec(p);if(g&&m==='GET')return json({id:Number(g[1]),state:'active',driver:'Goal Driver'});
         if (p === '/api/team-artifacts' && m === 'GET') {
             window.__ta.push(url.search);
             const teams = url.searchParams.getAll('team'), q = (url.searchParams.get('q') || '').toLowerCase();
@@ -50,7 +51,7 @@ const WORLD = `(() => {
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
    const rest=await ev(readRowsJs(scope));await shot('artifacts-shared-'+width+'-'+theme);assertRowNames(rest);
    if(!mobile){
-    assert.ok(await ev(`['type','size'].every(k=>document.querySelector('.ir-head [data-col='+k+']').getClientRects().length)`),'default 1280 shows Type and Size');
+    assert.ok(await ev(`document.querySelector('.ia-table .ir-name-cell').getBoundingClientRect().width>=234`),'default 1280 protects the 234px Name track before optional columns');
     const cells=await ev(`(()=>{const h=document.querySelector('.ir-head'),r=document.querySelector('.ia-table .ir-row[data-key]');return [...h.children].filter(n=>n.getClientRects().length).map(n=>{const b=r.querySelector('[data-col="'+n.dataset.col+'"]');return {key:n.dataset.col,head:n.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right'],body:b?.getBoundingClientRect()[['sel','name','goal','type'].includes(n.dataset.col)?'left':'right']};});})()`);
     for(const c of cells)assert.ok(Math.abs(c.head-c.body)<=1,'header/body '+c.key+' align '+JSON.stringify(c));
     await ev(`document.querySelector('.ir-head [data-ir-ctl=selectall]').click();true`);
@@ -83,7 +84,9 @@ const WORLD = `(() => {
      }
     }
     await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`document.querySelectorAll('.ia-table > .ir-group').length>=2`,'goal groups',6000);
-    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&r.querySelector('[data-col=goal]').textContent===''&&r.querySelector('[data-col=team]').textContent==='')`),'group children inherit goal and team');
+    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&!r.querySelector('[data-col=goal]')&&!r.querySelector('[data-col=team]'))`),'group children inherit goal and team');
+    await waitFor(`!!document.querySelector('.ia-table .ir-goal .ir-agent') && [...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'real goal metadata in group heads',6000);
+    assert.ok(await ev(`[...document.querySelectorAll('.ia-table .artifact-goal-caption')].every(n=>/artifacts?/.test(n.textContent))`),'group head artifact summary');
     await shot('artifacts-grouped-'+width+'-'+theme);
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
@@ -96,7 +99,14 @@ const WORLD = `(() => {
     }
     await ev(`document.querySelector('.inbox-artifacts-table').style.width='';document.querySelector('.detail-close')?.click();true`);
    }
-   if(mobile)await shot('artifacts-grouped-'+width+'-'+theme);
+   if(mobile){
+    await ev(`[...document.querySelectorAll('.artifact-table-controls button')].find(b=>b.textContent.startsWith('Group:')).click();true`);
+    await waitFor(`!!document.querySelector('.ia-table > .ir-group')`,'phone goal groups',6000);
+    await waitFor(`[...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'phone goal metadata',6000);
+    assert.ok(await ev(`[...document.querySelectorAll('.ir-group .artifact-fact-strip')].every(n=>!n.querySelector('[data-goal-link],.ir-link'))`),'phone children omit the repeated goal link');
+    await shot('artifacts-grouped-'+width+'-'+theme);
+   }
+
   }
   assert.deepEqual(failures,[],'all narrow container checks');
  }finally{await client.close();}

@@ -43,7 +43,7 @@ export function sizeText(n) {
 }
 export function typeText(item) {
     const mime = String(item.media_type || '').split(';')[0].trim().toLowerCase();
-    const named = { 'text/markdown': 'Markdown', 'text/x-markdown': 'Markdown', 'text/html': 'HTML', 'application/xhtml+xml': 'HTML', 'application/json': 'JSON', 'application/pdf': 'PDF', 'text/plain': 'Text', 'text/csv': 'CSV' };
+    const named = { 'text/markdown': 'Markdown', 'text/x-markdown': 'Markdown', 'text/html': 'HTML', 'application/xhtml+xml': 'HTML', 'application/json': 'JSON', 'application/pdf': 'PDF', 'text/plain': 'Text', 'text/csv': 'CSV', 'image/png': 'PNG' };
     if (named[mime]) return named[mime];
     for (const [prefix, label] of [['image/', 'Image'], ['audio/', 'Audio'], ['video/', 'Video']]) if (mime.startsWith(prefix)) return label;
     if (/\.(md|markdown|mdown)$/i.test(item.name || '')) return 'Markdown';
