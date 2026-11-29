@@ -1,5 +1,6 @@
-// Group by (#14729, the Operator: an option in the Filters panel to experiment): None (the default), Goal (one heading per goal; a task's items are plain rows in it, no task heading), Goal and task (a heading per task inside its goal, as built). Needs you and Activity both
-// have the option; the choice is kept in this browser (it survives a reload); the old "Group by goal" checkbox that was on is Goal and task. 1280 and 390 px. Derived from inbox_task_threads_browser (its goal/task fixture).
+// Group by (#14729, then v19 and the row library, task #22474): Needs you's toolbar menu has Goal (the default: one goal head per goal folding its rows, one list with no Questions / To review subheads,
+// and with Show tasks On a task's row over its items) and None (flat rows); the choice is kept in this browser (it survives a reload) and the old keys map to it. A phone draws no menu but says
+// "Group: Goal" and "Tasks: On" as chips above the list. 1280 and 390 px. Derived from inbox_task_threads_browser (its goal/task fixture).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -47,7 +48,10 @@ const BASE = require('./test_base').BASE;
             let c = await counts();
             check(c.goals >= 1 && c.tasks === 0, `${at}Goal: a heading per goal and no task headings: ` + JSON.stringify(c));
             check(await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /Story one/.test(r.textContent)) && [...document.querySelectorAll('#group-table-view .nl-row')].some(r => /Docs draft/.test(r.textContent))`), `${at}Goal: a task's files and the agents working on it are plain rows in the goal`);
-            check(await ev(`document.querySelectorAll('#group-table-view .nl-subhead').length >= 1`), `${at}Goal: the goal's items sit under Questions, To review and Other items`);
+            check(await ev(`document.querySelectorAll('#group-table-view .nl-subhead, #group-table-view .nl-section').length === 0`), `${at}Goal: one list, no sections and no Questions / To review / Other items subheads (task #22474)`);
+            const under = await ev(`(() => { const head = [...document.querySelectorAll('#group-table-view .nl-group-head.nl-goal')].find(h => /Threaded Needs you/.test(h.textContent)), body = head && document.getElementById(head.querySelector('[data-ir-ctl=fold]').getAttribute('aria-controls')); return { rows: body ? [...body.querySelectorAll('.nl-row')].map(r => (/(Story one|Story two|Docs draft|Goal level|Which docs|Which branch|npm test)/.exec(r.textContent) || [])[1]).filter(Boolean).sort() : [], tasks: body ? [...body.querySelectorAll('.nl-task .nl-title')].map(t => (/#(\\d+)/.exec(t.textContent) || [])[1]).sort() : [] }; })()`);
+            check(JSON.stringify(under.rows) === JSON.stringify(['Docs draft', 'Goal level', 'Story one', 'Story two', 'Which branch', 'Which docs', 'npm test']) && JSON.stringify(under.tasks) === JSON.stringify(['11', '12']), `${at}Goal: the goal's files, questions and its prompt sit in its head's fold, under their task rows (Show tasks On, the default): ` + JSON.stringify(under));
+            if (mobile) check(await ev(`[...document.querySelectorAll('#group-table-view .nl-phone-chip')].map(b => b.textContent).join('|')`) === 'Group: Goal|Tasks: On', `${at}the phone says Group by and Show tasks as chips above the list (mock v4)`);
             { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/inbox-groups-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
             await snap('group-mode');
             if (!mobile) {
