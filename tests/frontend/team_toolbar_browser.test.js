@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const VIEWS = [['1280x800', 1280, 800, false], ['390x844', 390, 844, true]];
 const TEAM = `qa-toolbar-${Date.now() % 100000}`;
 // what each tab's row must hold: the pills, the Filters icon, More, and the action's words
-const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['Board', { pills: false, filters: true, more: true }], ['Tasks', { pills: true, filters: true, action: 'New task' }],
+const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['Board', { pills: false, filters: true, more: true }], ['Tasks', { pills: true, filters: false, action: 'New task' }],
     ['Agents', { pills: true, filters: false }], ['Artifacts', { pills: false, filters: true, more: true }], ['Knowledge', { pills: false, filters: false, action: 'Distill knowledge' }]];
 
 (async () => {
@@ -41,11 +41,11 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     await goTab(ev, settle, tab); await settle(700);
                     await shot(`toolbar-${tab.toLowerCase()}-${label}`);
                     const t = await probe(); assert.ok(t, `${tab} has a toolbar row`);
-                    edges.push(t.left);
-                    assert.equal(t.search, true, `${tab}: the search field is there`);
+                    if (!(mobile && tab === 'Tasks')) edges.push(t.left); // (a phone's Tasks toolbar has no search field: mock v4)
+                    assert.equal(t.search, !(mobile && tab === 'Tasks'), `${tab}: the search field ${mobile && tab === 'Tasks' ? 'is not there (mock v4: a phone has the state select, Sort and + Task)' : 'is there'}`);
                     assert.equal(t.filters, want.filters, `${tab}: the Filters icon ${want.filters ? 'is' : 'is not'} there`);
                     assert.equal(t.more, !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
-                    assert.equal(t.action, mobile && ['Goals', 'Tasks'].includes(tab) ? 'add' : (want.action || ''), `${tab}: the action`); // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
+                    assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : (want.action || ''), `${tab}: the action`); // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
                     if (want.pills) assert.ok(mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${mobile ? 'a phone has the compact select' : want.many ? 'seven pills with counts need 62 rem: the compact select stands in at 1280 (#9861)' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select })})`);
                     else assert.ok(!t.pills && !t.select, `${tab}: no pills`);
                     assert.ok(t.last, `${tab}: the action is the last control at the right`);
@@ -79,7 +79,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                 const before = await state();
                 await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_toolbar.js'); const n = document.createElement('span'); n.textContent = '2 selected'; m.mountSelection(document.querySelector('[role=tabpanel]:not([hidden]) .list-bar-search-row'), n); return true; })()`);
                 const during = await state();
-                assert.deepEqual([during.selecting, during.bar, during.field, during.pills, during.action, during.filters], [true, true, true, false, false, false], 'selecting: the bar and the field only: ' + JSON.stringify(during));
+                assert.deepEqual([during.selecting, during.bar, during.field, during.pills, during.action, during.filters], [true, true, !mobile, false, false, false], 'selecting: the bar and the field only: ' + JSON.stringify(during));
                 if (!mobile) assert.equal(during.lines, 1, 'one line while selecting');
                 await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_toolbar.js'); m.mountSelection(document.querySelector('[role=tabpanel]:not([hidden]) .list-bar-search-row'), null); return true; })()`);
                 const after = await state();

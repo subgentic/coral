@@ -38,10 +38,11 @@ const SHARED = 'coral://artifacts/' + 'c'.repeat(64);
             await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 3`, 'the three tasks', 15000);
 
             console.log(`${at}the count on the rows that have artifacts`);
-            const rows = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => { const b = r.querySelector('button.ir-files'); return { title: r.querySelector('.ir-name').textContent.replace(/^#\\d+/, ''), files: b ? { text: b.textContent.replace('description', '').trim(), name: b.getAttribute('aria-label'), icon: b.querySelector('.material-icons').getAttribute('aria-hidden') } : null }; })`);
+            const rows = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => { const b = r.querySelector('button.ir-files'); return { title: r.querySelector('.ir-name').textContent.replace(/^#\\d+/, ''), files: b ? { text: b.textContent.trim(), name: b.getAttribute('aria-label'), icon: b.querySelector('svg.ir-clip').getAttribute('aria-hidden') } : null, context: (r.querySelector('.ir-context') || {}).textContent || '' }; })`);
             if (mobile) { // a phone's task row is the shared phone form (#12230): two lines, the state at the right, no file count on the row (it is on the task's page)
                 const shown = await ev(`[...document.querySelectorAll('#team-panel-tasks button.ir-files')].some(b => b.getClientRects().length > 0)`);
-                assert.equal(shown, false, at + 'a phone row does not draw the file count');
+                assert.equal(shown, false, at + 'a phone row does not draw the file button');
+                assert.ok(/2 files/.test(rows.find(r => r.title.includes('Write the report')).context) && /1 file(?!s)/.test(rows.find(r => r.title.includes('Draw the diagram')).context), at + 'the line under a phone title says the goal and "N files" (mock v4): ' + JSON.stringify(rows.map(r => r.context)));
                 await shot(`task-files-${w}`);
                 continue;
             }
