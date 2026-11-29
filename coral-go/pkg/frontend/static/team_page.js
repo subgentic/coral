@@ -72,7 +72,8 @@ function buildOnce() {
     }
     buildTabsMore(tabs);
     drawTabEdges = watchScrollCue(tabs);
-    window.addEventListener('resize', () => { syncTabStop(); revealInStrip(tabs, $(`team-tab-${S.tab}`)); drawTabEdges(); });
+    let phone = isPhoneLayout();
+    window.addEventListener('resize', () => { const changed = phone !== isPhoneLayout(); phone = isPhoneLayout(); drawCounts(); syncTabsMore(); syncTabStop(); revealInStrip(tabs, $(`team-tab-${S.tab}`)); drawTabEdges(); if (changed && S.tab === 'linked' && !S.item && currentTeamPage()) fillTab('linked'); });
     let stripW = tabs.clientWidth; tabs.addEventListener('scroll', () => { if (tabs.clientWidth === stripW && Math.abs(tabs.scrollLeft - (tabs._revealedTo ?? tabs.scrollLeft)) > 1) tabs._moved = true; }, { passive: true });
     const ro = new ResizeObserver(() => { if (!tabs.isConnected) { ro.disconnect(); return; } const w = tabs.clientWidth; if (w === stripW || tabs._moved) { stripW = w; return; } stripW = w; revealInStrip(tabs, $(`team-tab-${S.tab}`)); }); ro.observe(tabs); // the strip's width changes when the page does (a turned phone, the text size): it rests on a tab's edge at its new width, unless a person has scrolled it since the last reveal (#18906); the Show more tabs arrow keeps its room while tabs wait past the strip's end, so it never changes the width itself (#18972); the observer is let go with the strip
     tabs.addEventListener('keydown', (e) => {
@@ -129,7 +130,7 @@ function syncTabsMore() {
     const b = $('team-tab-more'); if (!b) return;
     const here = PHONE_MORE.includes(S.tab) && !S.item ? S.tab : '';
     b.classList.toggle('is-current', !!here);
-    const word = b.querySelector('.team-tab-label'); if (word) word.textContent = here ? LABEL[here] : 'More'; // the open tab's own name (Board, Knowledge) while one behind More is open, so the row names where the person is (#10759)
+    const word = b.querySelector('.team-tab-label'); if (word) word.textContent = here ? (here === 'linked' ? 'Linked' : LABEL[here]) : 'More'; // the open tab's own name (Board, Knowledge) while one behind More is open, so the row names where the person is (#10759)
     b.setAttribute('aria-label', here ? `${LABEL[here]}, more tabs` : 'More tabs');
     for (const m of document.querySelectorAll('#team-tabs-more-menu [data-tab]')) {
         const c = document.querySelector(`#team-tab-${m.dataset.tab} .team-tab-count`), mine = m.querySelector('.team-tab-count');
@@ -309,10 +310,12 @@ function drawCounts() {
         const n = S.counts[t];
         const text = n ? String(n) : ''; // no badge at zero or unknown: one rule for every tab
         if (c.textContent !== text) c.textContent = text;
-        // the pill is never hidden: an empty one keeps the room of a one-digit count (css), so a count arriving moves no tab (#15494 M4)
+        // Empty counts take no room on desktop; phone counts live in accessible names and More, so the primary labels never move.
         const label = $(`team-tab-${t}`).querySelector('.team-tab-label');
         // a space between the word and its count, so the tab is read "Goals 2"
-        label.textContent = `${LABEL[t]} `;
+        const word = isPhoneLayout() && t === 'needs' ? 'Needs' : LABEL[t];
+        if (label.textContent !== word) label.textContent = word;
+        $(`team-tab-${t}`).setAttribute('aria-label', `${LABEL[t]}${text ? ' ' + text : ''}`);
     }
     syncBarNeeds();
     // A background count must not move a tab under a pending tap or undo a person's scroll (#17307). Navigation and resize reveal the selected tab.
@@ -481,7 +484,7 @@ async function fillTab(tab, item = 0) {
         } else if (tab === 'linked') {
             const m = await importOnce('./team_linked_teams.js');
             if (stale()) return;
-            await m.drawLinkedTeams($('team-page-links'), team, { isCurrent: () => S.team === team });
+            await m.drawLinkedTeams($('team-page-links'), team, { isCurrent: () => !stale(), onCount: n => { S.counts.linked = n; drawCounts(); syncTabsMore(); } });
         } else if (tab === 'branches') {
             const m = await importOnce('./branches_tab.js');
             if (stale()) return;

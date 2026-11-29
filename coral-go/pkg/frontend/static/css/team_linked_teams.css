@@ -1,0 +1,10 @@
+.team-page-links > .team-links-head { align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.team-links-head .team-links-summary { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.team-links-head .team-link-hub { flex: none; margin-left: auto; }
+.team-link-hub-short { display: none; }
+.team-peer-icon { color: var(--accent); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+ .team-links-description, .team-link-hub-wide { display: none; }
+ .team-link-hub-short { display: inline; }
+ .team-links-head .team-link-hub { min-height: var(--control-touch-height, 44px); }
+}
