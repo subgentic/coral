@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { deserializeFromUrl } from './search_filters.js';
 import { selectHistorySession } from './sessions.js';
 import { startNav, go, note, onRoute, currentRoute, forgetLastPlace } from './nav.js';
-import { liveRoute, keyRoute, routeKey, AGENT_SUBTABS, parse as parseRoute, cloudRedirect, folderForSub, inboxRouteFor, BOARDS_FOLDER } from './routes.js';
+import { liveRoute, keyRoute, routeKey, AGENT_SUBTABS, parse as parseRoute, cloudRedirect, folderForSub, inboxRouteFor } from './routes.js';
 import { showTerminalView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
 import { showView, showToast } from './utils.js';
@@ -18,7 +18,7 @@ import { syncFilterDomToState } from './history_filters.js';
 import { historyServer, setHistorySource } from './history_source.js';
 import { switchNavTab, currentChatsQuery, showHome } from './app_navigation.js';
 import { START_SEARCH, liveListReady } from './initial_load.js';
-import { openTeamPage, applyTeamRoute, exitTeamPage, teamIsMissing } from './app_panels.js';
+import { openBoardLink, applyTeamRoute, exitTeamPage, teamIsMissing } from './app_panels.js';
 
 function notFound(message, listRoute) {
     showToast(message, true);
@@ -105,9 +105,7 @@ function registerRouteHandlers() {
         await liveListReady;
         if (opts && opts.restored && await teamIsMissing(routeKey(r))) return goneQuietly(); // the team the person left was deleted: Home, no "No team named" page (#10057)
         if (leftBehind(opts, r)) return; // the page module is loaded by now: what is left is synchronous up to the page's first read
-        if (r.inbox) { switchNavTab('hub-inbox', { fromHistory: true, folder: BOARDS_FOLDER, quiet: true }); await state.inboxShowing; if (currentRoute()?.view !== 'team' || !currentRoute()?.inbox || routeKey(currentRoute()) !== routeKey(r)) return; } // /inbox/teams/<team>: the Inbox's folders drawn first (Teams current, no table, no address), then the team page over it (team mock v4)
-        else switchNavTab('agents', { fromHistory: true }); // a team of the Agents list: Agents is lit (team mock v4, "Via Agents tab"; it replaces #15449's no tab)
-        await applyTeamRoute(routeKey(r), r.sub || 'goals', r.item || 0, r.query || '', !!r.inbox); // the team page (#7453); /team/<name> is its Goals tab
+        await applyTeamRoute(routeKey(r), r.sub || 'goals', r.item || 0, r.query || '', !!r.inbox); // the team page (#7453), under the Inbox or Agents (team_page.js); /team/<name> is its Goals tab
     });
 
     route('inbox-folder', async r => { // /inbox/<folder> (#8652): the Inbox on that folder; the address stays (the folder notes the same route)
@@ -126,12 +124,7 @@ function registerRouteHandlers() {
         if (r.need) (await importOnce('./inbox_link.js')).openNeed(r.need); // a link to one item of Needs you (#11797): the Inbox is on Needs you, the item opens on its card
     });
 
-    route('board', async r => { // the old board page is gone (#8061): /board/<team> opens the team page's Messages tab, in its place in the history
-        await liveListReady;
-        switchNavTab('agents', { fromHistory: true, noMark: true }); // a team page is no page of the top bar (#15449): not marked, not even for a moment (start_tab_current)
-        if (await teamIsMissing(routeKey(r))) { await applyTeamRoute(routeKey(r), 'goals', 0, ''); return; } // a stale or mistyped link: the team page's own "No team named" state; opening the Messages tab of a team that is not there would subscribe the viewer and so create the board (#11624)
-        await openTeamPage(routeKey(r), { tab: 'messages', replace: true });
-    });
+    route('board', async r => { await liveListReady; await openBoardLink(routeKey(r)); }); // the old board page is gone (#8061): /board/<team> opens the team page's Messages tab, in its place in the history (team_page.js)
 
     route('workflows', r => go({ view: 'automations', folder: 'workflows', ...(r.id ? { id: r.id } : {}), ...(r.run ? { run: r.run } : {}) }, { replace: true })); // the old Workflows address: Workflows is a folder of Automations (Goal #74)
 
