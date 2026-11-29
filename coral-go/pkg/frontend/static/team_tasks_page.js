@@ -11,7 +11,8 @@ const { statusWord, isBacklog } = await importOnce('./backlog_word.js'); // Back
 const DT = await importOnce('./data_table.js'); // the one table (#7743)
 const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is one shared helper (#12182)
 const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the robot (#15063)
-const TV = await importOnce('./tasks_view.js'); // the one Tasks view: a task list is drawn by tasksTable
+const TV = await importOnce('./tasks_view.js'); // the one Tasks view: the other lists are drawn by tasksTable
+const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: rows of the shared library
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 import { loadStyles } from './lazy_styles.js';
@@ -32,18 +33,20 @@ const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const PAGE = 50;
 const REREAD_PAGES = 5; // a refresh reads at most this many loaded pages again: a person who scrolled a big board to its end does not make 30 requests every 10 s (#9121); the pages beyond are dropped, Load more fetches them again
 const FILTERS = [['open', 'Open'], ['all', 'All'], ['queued', 'Queued'], ['active', 'In progress'], ['blocked', 'Blocked'], ['review', 'In review'], ['needs_review', 'Needs review'], ['done', 'Done']];
+const STRIP = ['open', 'all', 'active', 'review', 'blocked', 'done'], MORE = ['queued', 'needs_review']; // the strip is the mock's six (team mock v4); the other two states are in the compact select only
 const PHONE = matchMedia('(max-width: 760px)'); // the team page's phone layout (team_page.css)
 /** The empty page says what to do next: the New task button, and the team's Orchestrator when it has one (it makes the tasks the person asks for; #10371). */
 function noTasksYet() {
     const orch = (state.liveSessions || []).some(s => inTeam(s, model.project) && /orchestrator/i.test(`${s.display_name || ''} ${s.board_job_title || ''}`));
     return `No tasks yet. Add one with New task${orch ? ', or tell the Orchestrator what you want' : ''}.`;
 }
-let phoneWatched = false, newTask = null; // one New task button, moved between the search row and the chips' row
+let phoneWatched = false, newTask = null, groupBtn = null; // one New task button, moved between the search row and the chips' row
 const emptyQuery = () => ({ rows: [], phase: 0, cursor: '', total: null, doneTotal: 0, truncated: false, busy: false, error: '' });
 // Hide completed (the old tab's toggle, same stored key): the Open chip, chosen until the person picks All; kept in this browser (#7453).
 const HIDE_KEY = 'coral-hide-completed';
+const GROUP_KEY = 'coral-tasks-group'; // 'goal' groups the rows under goal heads; kept in this browser (mock v4: Group by, default None)
 const startFilter = () => (browserLocal.get(HIDE_KEY) === 'false' ? 'all' : 'open');
-const model = { dt: DT.tableState(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
+const model = { group: browserLocal.get(GROUP_KEY) === 'goal' ? 'goal' : 'none', collapsed: new Set(), dt: DT.tableState(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-tasks-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const bucket = (t) => { const w = statusWord(t, t.review_requested); return { 'Queued': 'queued', 'Waiting': 'queued', 'Backlog': 'queued', 'In progress': 'active', 'Blocked': 'blocked', 'In review': 'review', 'Done': 'done' }[w] || 'queued'; };
@@ -245,7 +248,7 @@ function draw() {
     // The one toolbar line (#7717): the list bar's own row holds the search, the state pills (one compact select when they do not fit), the Filters icon and + Task at the right.
     if (PHONE.matches) bar.node.querySelector('.list-bar-search-row')?.classList.add('phone-list-bar');
     Toolbar.adopt(bar.node.querySelector('.list-bar-search-row'), {
-        pills: { label: 'Show tasks that are', current: model.filter, items: FILTERS.map(([key, label]) => ({ key, label, count: c[key] })),
+        pills: { label: 'Show tasks that are', current: model.filter, items: STRIP.map(k => ({ key: k, label: FILTERS.find(f => f[0] === k)[1], count: c[k] })), selectOnly: MORE.map(k => ({ key: k, label: FILTERS.find(f => f[0] === k)[1], count: c[k] })),
             onPick: key => { model.filter = key; filterBeforeSearch = null; if (key === 'open' || key === 'all') browserLocal.set(HIDE_KEY, key === 'open' ? 'true' : 'false'); say(`${FILTERS.find(f => f[0] === key)[1]}: ${c[key]} tasks`); draw(); } },
         chips: TF.chips(model.filters).filter(c => c.key !== 'q').map(c => ({ label: c.label, aria: `Remove the filter: ${c.label}`, onRemove: () => { say(`Removed the filter: ${c.label}`); setFilters(TF.without(model.filters, c.key)); } })),
         action: newTask,
@@ -261,16 +264,21 @@ function draw() {
             const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', 'No tasks match this filter.'), btn('btn empty-state-action', 'Show all', () => { model.filter = 'all'; draw(); })); body.append(e);
         } else {
             const row = bar.node.querySelector('.list-bar-search-row');
-            const phone = PHONE.matches;
-            const goalKey = t => String(t.goal_id || 0), byGoal = new Set(shown.map(goalKey)).size > 1; // tasks of more than one goal: a group per goal, so goal 1's finished tasks are not mixed with goal 2's new one (#15305, walk 18 M8)
-            if (byGoal && !model.dt.sort) shown.sort((a, b) => (Number(a.goal_id || 1e12) - Number(b.goal_id || 1e12)));
-            const t = TV.tasksTable('team', shown, { ctx: rowCtx(), label: `Tasks, ${shown.length}`, tweak: cols => cols.map(c => c.key === 'goal' ? { ...c, cell: task => { const l = c.cell(task); if (l.dataset) l.textContent = `#${task.goal_id} ${l.textContent}`; return l; } } : c), // the number first: goals named alike differ when the name is cut (walk 18 M8, #15364)
-                ...(byGoal ? { groupBy: task => ({ key: goalKey(task), label: task.goal_id ? goalTitle(model.project, task.goal_id) || `Goal ${task.goal_id}` : noGoalLabel }) } : {}), open: (task) => hooks.openTask?.(task), state: model.dt,
-                ...(phone ? { bare: true, sortBar: false, mail: task => ({ lead: { icon: isBacklog(task) ? 'schedule' : 'checklist', square: true, name: isBacklog(task) ? 'backlog' : bucket(task) }, title: task.title, ask: [task.assigned_to, task.goal_id ? goalTitle(model.project, task.goal_id) : ''].filter(Boolean).join(' \u00b7 '), state: statusWord(task, task.review_requested), time: statusWord(task, task.review_requested), data: { taskId: String(task.id) } }) } : {}), // a phone: the shared form, edge-to-edge two-line rows (#12230)
-                selectable: { contextKey: model.project, actions: TB.taskBulkActions(model.project, () => { model.dt.selected.clear(); loadTasks(); }), onChange: (keys) => Toolbar.mountSelection(row, keys.size ? t.bar : null), ...(phone ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) } }); // the selection bar takes the toolbar's line while tasks are selected
-            Toolbar.mountSelection(row, model.dt.selected.size ? t.bar : null);
-            row.querySelectorAll('.dt-select-toggle').forEach(b => b.remove());
-            if (phone) { const bleed = el('div', 'goals-bleed'); bleed.append(t.el); body.append(bleed); } else body.append(t.el); // a phone: no Select button, a long press selects; the rows run to the screen's edges
+            const phone = PHONE.matches, goalKey = t => String(t.goal_id || 0), grouped = model.group === 'goal' && shown.some(t => t.goal_id);
+            const ctx = rowCtx(), st = model.dt;
+            if (grouped && !st.sort) shown.sort((a, b) => (Number(a.goal_id || 1e12) - Number(b.goal_id || 1e12)));
+            const after = () => { st.selected.clear(); st.anchor = null; loadTasks(); };
+            const tb = TR.taskBar(st, { contextKey: model.project, actions: TB.taskBulkActions(model.project, after), ...(phone ? { iconBar: true, clearLabel: 'Cancel' } : {}) }, () => { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; draw(); });
+            const mount = () => { tb.draw(); Toolbar.mountSelection(row, st.selected.size ? tb.bar : null); };
+            const list = TR.taskRows(TR.sortTasks(shown, st.sort, ctx), { phone, st, ctx, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; draw(); }, onSelect: mount, open: task => hooks.openTask?.(task),
+                openFiles: task => { hooks.openTask?.(task); importOnce('./task_artifacts_scroll.js', 'task files').then(m => m.scrollToTaskArtifacts(task.id)).catch(() => {}); },
+                ...(grouped ? { group: task => ({ key: goalKey(task), id: task.goal_id || 0, label: task.goal_id ? goalTitle(model.project, task.goal_id) || `Goal ${task.goal_id}` : noGoalLabel }), collapsed: model.collapsed, onToggle: (key, open) => { open ? model.collapsed.delete(key) : model.collapsed.add(key); },
+                    goalCount: key => { const mine = shown.filter(t => goalKey(t) === key); return { done: mine.filter(t => bucket(t) === 'done').length, total: mine.length }; } } : {}) });
+            mount();
+            row.querySelectorAll('.dt-select-toggle, .team-tb-group').forEach(b => b.remove());
+            groupBtn = groupBtn || btn('btn team-tb-group', '', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); });
+            groupBtn.replaceChildren('Group by: ', el('b', null, model.group === 'goal' ? 'Goal' : 'None')); groupBtn.setAttribute('aria-pressed', String(model.group === 'goal')); newTask.before(groupBtn);
+            const host = phone ? el('div', 'goals-bleed') : body; host.append(list, tb.live); if (phone) body.append(host); // a phone: the rows run to the screen's edges
         }
         const openLeft = !query && !!model.cursor && model.totalOpen != null && model.rows.filter(t => bucket(t) !== 'done').length < model.totalOpen; // more open tasks than the pages loaded (#9121)
         if (query ? queryHasMore() : (model.cursor && (openLeft || model.filter === 'all' || model.filter === 'done'))) body.append(btn('btn goals-more', model.loadingMore ? 'Loading…' : (query ? 'Load more' : openLeft ? 'Load more open tasks' : 'Load more done tasks'), loadMore));

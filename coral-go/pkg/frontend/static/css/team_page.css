@@ -530,3 +530,10 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 .agent-lead { margin-left: 8px; font-size: var(--fs-sm); line-height: 16px; padding: 0 6px; border-radius: var(--radius-sm); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: var(--fw-medium); }
 
 /* The extra status select sits beside the segmented filter strip. */
+
+/* the Tasks tab's rows (task #22464, mock v4): the table card and sort arrows come from the row library (#22472); no Team or Agent cell in the side (they are columns) */
+.tasks-rows.ir-table .ir-side > :is(.ir-team, .ir-agent) { display: none; }
+.tasks-rows .ir-files { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
+.tasks-rows .ir-files .material-icons { font-size: var(--icon-inline-size); }
+.tasks-rows .ir-files:hover { color: var(--text-primary); }
+.tasks-rows.tasks-no-goal [data-col=goal] { display: none; } /* the Goal column is dropped when the list is narrow (its track goes with it) */

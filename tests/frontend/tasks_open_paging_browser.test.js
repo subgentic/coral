@@ -38,21 +38,21 @@ const B = 'open-paging-' + Date.now().toString(36);
             return p;
         }; } true`);
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr[data-key], #team-panel-tasks tbody tr.dt-row').length > 0`, 'the tasks', 20000);
+        await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length > 0`, 'the tasks', 20000);
         await waitFor(`window.__tasksReads.some(r => /limit=50(&|$)/.test(r.url) && Number.isFinite(r.bytes))`, 'the first read', 10000);
         const first = await ev(`window.__tasksReads.find(r => /limit=50(&|$)/.test(r.url))`);
         assert.equal(first.rows, 50, 'the first read is one page of open tasks: ' + JSON.stringify(first));
         assert.ok(first.bytes * 4 < whole.bytes, `the first read is a small part of the open set's bytes (${first.bytes} of ${whole.bytes})`);
-        const shown = () => ev(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length`);
+        const shown = () => ev(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length`);
         assert.equal(await shown(), 50, 'fifty rows are drawn');
         assert.equal(await ev(`/Load more open tasks/.test(document.getElementById('team-panel-tasks').textContent)`), true, 'with a Load more open tasks button');
         await shot('tasks-open-paging-1280');
         for (let i = 0; i < 10 && await ev(`/Load more open tasks/.test(document.getElementById('team-panel-tasks').textContent)`); i++) {
             const n = await shown();
             await ev(`[...document.querySelectorAll('#team-panel-tasks .goals-more')].find(b => /Load more open tasks/.test(b.textContent)).click(); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-row').length > ${n}`, 'the next page', 10000);
+            await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length > ${n}`, 'the next page', 10000);
         }
-        assert.equal(await ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr.dt-row')].filter(r => /Open task/.test(r.textContent)).length`), 360, 'every open task is there once the pages are loaded');
+        assert.equal(await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].filter(r => /Open task/.test(r.textContent)).length`), 360, 'every open task is there once the pages are loaded');
         // a task of the first page finishes, then a refresh: it must not stay open on screen, the pages beyond the five re-read are dropped and Load more fetches them again (#9153)
         const finished = await ev(`fetch('/api/board/${B}/tasks?limit=1').then(r => r.json()).then(j => j.tasks[0])`);
         assert.ok((await post('/tasks/claim', { subscriber_id: 'Boss', task_id: finished.id })).status < 300);
@@ -63,7 +63,7 @@ const B = 'open-paging-' + Date.now().toString(36);
         await ev(`Promise.all(window.__tasksReadBodies).then(() => true)`);
         const refreshReads = (await ev(`window.__tasksReads.length`)) - reads;
         assert.ok(refreshReads <= 6, `a refresh makes the first read and at most five more (${refreshReads})`);
-        const openRows = () => ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr.dt-row')].filter(r => /Open task/.test(r.textContent)).map(r => r.dataset.key)`);
+        const openRows = () => ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].filter(r => /Open task/.test(r.textContent)).map(r => r.dataset.rowKey)`);
         const afterRefresh = await openRows();
         assert.ok(!afterRefresh.some(t => t === 't' + finished.id), `the task that finished (${finished.title}) is not open on screen after the refresh`);
         assert.equal(afterRefresh.length, 300, 'the first page and the five re-read pages stay, the two beyond are dropped');
@@ -71,7 +71,7 @@ const B = 'open-paging-' + Date.now().toString(36);
         for (let i = 0; i < 4 && await ev(`/Load more open tasks/.test(document.getElementById('team-panel-tasks').textContent)`); i++) {
             const n = (await openRows()).length;
             await ev(`[...document.querySelectorAll('#team-panel-tasks .goals-more')].find(b => /Load more open tasks/.test(b.textContent)).click(); true`);
-            await waitFor(`[...document.querySelectorAll('#team-panel-tasks tbody tr.dt-row')].filter(r => /Open task/.test(r.textContent)).length > ${n}`, 'the next page again', 10000);
+            await waitFor(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].filter(r => /Open task/.test(r.textContent)).length > ${n}`, 'the next page again', 10000);
         }
         // the task that finished is a task finished today: the Open view keeps it too (#10604), as Done; it is not one of the open ones
         assert.equal((await openRows()).filter(t => t !== 't' + finished.id).length, 359, 'Load more fetched the rest: every open task but the finished one');
