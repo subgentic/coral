@@ -10,25 +10,26 @@ import { modelName } from './model_labels.js'; // the Model column's words (#166
 import { boardFetch, inTeam, keyLabel, isCloud, splitKey, sessionServer, serverUrl } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
 await loadStyles('team_agent_details.css'); // the quiet Details link's rules load with the tab (#15857)
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
-const { rowFocusTarget, el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
+const { el } = await importOnce('./team_table.js');
+const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
+// lazy modules load the others they need through importOnce, so a failed load is retried
 
 const DT = await importOnce('./data_table.js');
 const { statusMark } = await importOnce('./status_mark.js'); // lazy like this page: a lazy module is loaded through importOnce (import_hygiene)
 const { mountAgentReviewSettings } = await importOnce('./agent_review_settings.js');
 const { mountAgentReminders } = await importOnce('./agent_reminders.js');
-let agentsTableState = DT.tableState();
 
 // The chips: the statuses people look for first; any other status that has agents gets its own chip after them.
 // One word for a working agent (#15830, design guidelines 4.5): Working covers busy and an idle agent whose task is started; the task number is in Doing. The strip keeps four (All, Working, Has a task, Sleeping); the other states are in a More select beside it.
 const STRIP = ['working', 'has_task', 'sleeping'], MORE = ['available', 'queued', 'waiting', 'needs_input', 'offline', 'unavailable', 'unknown', 'archived'];
 const BUCKET_WORD = { working: 'Working', has_task: 'Has a task', available: 'Waiting for work', queued: 'Queued', waiting: 'Waiting', needs_input: 'Needs input', sleeping: 'Sleeping', offline: 'Not running', archived: 'Archived', unavailable: 'Unavailable', unknown: 'Not reported' };
 const MARK = { working: 'working', needs_input: 'waiting', sleeping: 'sleeping', offline: 'done', unavailable: 'failed' }; // any other state is the grey hollow dot
-const CLASS = { available: 'goal-state-done', busy: 'goal-state-active', needs_input: 'goal-state-blocked', unavailable: 'team-state-bad' }; // the colours of the goals' own states; Sleeping and the rest stay quiet
 const PROVIDER = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', antigravity: 'Antigravity', gemini: 'Antigravity', pi: 'Pi', terminal: 'Terminal' };
 
 const model = { team: '', data: null, levels: new Map(), filter: 'all', search: '', failed: '', loading: false };
@@ -209,11 +210,59 @@ function drawChips(host) {
     }));
 }
 
+
+// ── the rows (task #22432 part B: the shared row library, mock v4): one row an agent, a table at 1280 and a two-band row on a phone ──
+const TONE = { working: 'green', needs_input: 'amber', unavailable: 'red' }; // any other state is the quiet grey chip
+const keyOf = ag => ag.subscriber_id || ag.session_id || ag.name;
+const agentRowTarget = (root, key) => { const r = root && [...root.querySelectorAll('.ir-row')].find(x => x.dataset.rowKey === String(key)); return r || null; };
+const sortBy = { key: null, dir: 'asc' };
+const SORTS = { name: ag => ag.name || '', status: statusWord, doing: doingOf, open: openTasksOf, onTask: ag => claimedAt(ag) === null ? 0 : Date.now() - claimedAt(ag), model: modelOf };
+const BLANK = { onTask: ag => claimedAt(ag) === null, model: ag => !modelOf(ag) }; // a row with nothing here is last under either order
+function sorted(rows) {
+    const f = SORTS[sortBy.key]; if (!f) return rows;
+    const sign = sortBy.dir === 'asc' ? 1 : -1, blank = BLANK[sortBy.key];
+    return [...rows].sort((x, y) => { if (blank && blank(x) !== blank(y)) return blank(x) ? 1 : -1; const a = f(x), b = f(y); return sign * (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })); });
+}
+function agentModel(ag, table, searchShown) {
+    const chat = !isArchived(ag) && chatSessionOf(ag), n = openTasksOf(ag), t = onTaskWords(ag), doing = doingOf(ag), prov = modelOf(ag);
+    const open = n ? DT.link(String(n), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', null, new URLSearchParams({ agent: ag.name }).toString()))))) : null;
+    if (open) open.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`);
+    const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
+    const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
+    const actions = [chat && { label: 'Open chat', primary: true, run: () => openChat(chat) }, resume && { label: 'Start', run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
+    const cols = !table ? [] : [
+        { key: 'doing', node: doing ? Object.assign(el('span', null, doing), { title: doing }) : el('span', null, '—') },
+        { key: 'open', align: 'end', node: open || el('span', null, '0') },
+        { key: 'model', text: prov || '—' },
+        ...(searchShown ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) || el('span') }] : []),
+    ];
+    return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
+        context: table ? [] : [doing, n ? `${n} open ${n === 1 ? 'task' : 'tasks'}` : '', t && `${t} on task`, prov].filter(Boolean),
+        status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : null, cols, actions,
+        open: { run: () => { if (chat) openChat(chat); else hooks.openAgent?.(ag, null); } } }; // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
+}
+function agentRows(rows, searchShown) {
+    const phone = isPhoneLayout(), table = !phone;
+    const list = rowList({ label: `Agents, ${rows.length}`, table, cls: 'agents-rows' });
+    const heads = [{ key: 'name', label: 'Agent', sort: true }, { key: 'doing', label: 'Doing', sort: true }, { key: 'open', label: 'Tasks', sort: true, align: 'end' }, { key: 'model', label: 'Model', sort: true }, ...(searchShown ? [{ key: 'search', label: 'Search' }] : []), { key: 'status', label: 'Status', sort: true }, { key: 'onTask', label: 'On task', sort: true, align: 'end' }];
+    if (table) {
+        list.style.setProperty('--ir-cols', `minmax(10rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 62px`);
+        list.append(rowHeader({ columns: heads, sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy.key = key; sortBy.dir = dir; draw(); } }));
+    }
+    for (const ag of sorted(rows)) {
+        const { row } = rowOf(agentModel(ag, table, searchShown), { table });
+        const tm = row.querySelector('.ir-time'); if (tm && tm.textContent) tm.textContent = onTaskWords(ag); // R4 says how long the task has run ("1 h 12 m"), not when it started
+        else if (tm && table) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
+        list.append(row);
+    }
+    return list;
+}
+
 function draw() {
     modelMemo = new WeakMap(); // the sessions may have changed since the last drawing (#18160)
     const body = root && root.querySelector('.team-agents-body'); if (!body) return;
     const a = document.activeElement;
-    const held = a && body.contains(a) ? (a.closest('tr[data-key]')?.dataset.key && a.classList.contains('dt-primary') ? `row:${a.closest('tr').dataset.key}` : a.dataset.filter ? `chip:${a.dataset.filter}` : '') : '';
+    const held = a && body.contains(a) ? (a.classList.contains('ir-row') ? `row:${a.dataset.rowKey}` : a.dataset.filter ? `chip:${a.dataset.filter}` : '') : '';
     body.replaceChildren();
     if (model.failed) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, model.failed), btn('btn btn-small', 'Retry', () => load())); body.append(f); }
     if (model.loading) { body.append(el('p', 'goals-note', 'Checking agents…')); return; }
@@ -224,23 +273,8 @@ function draw() {
     const live = data.agents.filter(a => !isArchived(a)).length;
     body.append(el('p', 'goals-note team-agents-count', `${live} agent${live === 1 ? '' : 's'}`));
     const rows = visibleAgents(), searchShown = [...model.levels.values()].some(l => l && l.level && l.level !== 'own');
-    body.append(DT.dataTable({
-        label: `Agents, ${rows.length}`, rows, rowKey: ag => ag.subscriber_id || ag.session_id || ag.name, state: agentsTableState,
-        open: (ag, tr) => { const session = !isArchived(ag) && chatSessionOf(ag); if (session) openChat(session); else hooks.openAgent?.(ag, tr.querySelector('.dt-primary')); }, // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
-        columns: [
-            { key: 'agent', label: 'Agent', primary: true, width: 'grow', line: 1, field: 'name', sort: true,
-                cell: ag => { const b = DT.primaryButton('', ''); b.classList.add('team-agent-name'); b.append(DT.avatar(ag.name)); const dot = el('span', `team-agent-dot team-agent-dot-${ag.availability === 'available' || ag.availability === 'busy' ? 'ok' : ag.availability === 'needs_input' ? 'ask' : 'quiet'}`); dot.setAttribute('aria-hidden', 'true'); dot.title = statusWord(ag); b.prepend(dot); b.append(el('span', 'team-agent-state sr-only', `, ${statusWord(ag)}`)); if (ag.availability === 'needs_input' || ag.availability === 'unavailable') { const ask = DT.chip(statusWord(ag), CLASS[ag.availability]); ask.classList.add('team-agent-ask'); ask.setAttribute('aria-hidden', 'true'); b.append(ask); } const more = el('button', 'team-agent-details dt-reveal', 'Details'); more.type = 'button'; more.setAttribute('aria-label', `Details for ${ag.name}`); more.addEventListener('click', e => { e.stopPropagation(); hooks.openAgent?.(ag, more); }); const cell = el('span', 'team-agent-namecell'); cell.append(b, more); return cell; } }, // the state as a dot by the name where the Status column has given way (a phone); a state that asks something of a person also keeps its word there, as a chip the dot already names for a screen reader (#9713)
-            { key: 'status', label: 'Status', line: 2, width: '11rem', dropAt: 28, sort: true, sortValue: statusWord, cell: ag => statusNode(ag) },
-
-            { key: 'doing', label: 'Doing', line: 2, width: '18rem', dropAt: 52, sort: true, sortValue: doingOf, cell: ag => { const t = doingOf(ag), span = el('span', null, t); if (t) span.title = t; return span; } }, // one line a row (Goal #79): the whole line is the tooltip
-            { key: 'open', label: 'Open tasks', line: 2, width: '6rem', dropAt: 36, sort: true, align: 'end', sortValue: openTasksOf, cell: ag => { const n = openTasksOf(ag); if (!n) return '0'; const link = DT.link(String(n), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', null, new URLSearchParams({ agent: ag.name }).toString()))))); link.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`); return link; } },
-            { key: 'onTask', label: 'Time on task', line: 2, width: '6.75rem', dropAt: 36, sort: true, align: 'end', sortValue: ag => claimedAt(ag) === null ? 0 : Date.now() - claimedAt(ag), blankLast: ag => claimedAt(ag) === null, cell: ag => { const w = onTaskWords(ag); if (w) return w; const none = el('span', null, '\u2014'); none.setAttribute('role', 'img'); none.setAttribute('aria-label', 'none'); return none; } }, // a row with no task is last under either order; its dash is named "none" for a screen reader
-            { key: 'provider', label: 'Provider', line: 2, width: '6rem', dropAt: 36, tone: 'tertiary', sort: true, sortValue: providerOf, cell: providerOf },
-            { key: 'model', label: 'Model', line: 2, width: '7rem', dropAt: 36, tone: 'tertiary', sort: true, sortValue: modelOf, blankLast: ag => !modelOf(ag), cell: ag => modelOf(ag) || '\u2014' },
-            ...(searchShown ? [{ key: 'search', label: 'Search', line: 2, width: '12rem', dropAt: 52, tone: 'tertiary', cell: ag => searchChip((model.levels.get(ag.name) || {}).level) || '' }] : []), // a column only while some member is above "own": an empty one was drawn, clipped at the right edge of a phone's table as a stray "…" (#11128)
-        ], oneLine: true, resize: true, sortBar: false,
-    }).el);
-    if (held) { const sel = held.startsWith('row:') ? rowFocusTarget(body, held.slice(4)) : body.querySelector(`.goals-chip[data-filter="${CSS.escape(held.slice(5))}"]`); sel?.focus({ preventScroll: true }); }
+    body.append(agentRows(rows, searchShown));
+    if (held) { const sel = held.startsWith('row:') ? agentRowTarget(body, held.slice(4)) : body.querySelector(`.goals-chip[data-filter="${CSS.escape(held.slice(5))}"]`); sel?.focus({ preventScroll: true }); }
 }
 
 // The tab keeps itself current, as Tasks does: when the window comes back to the front, and every 15 s while the tab is on screen.
@@ -261,7 +295,7 @@ function watch() {
 
 /** Show the team's agents in `host`. hooks: onCount(n), openAgent(agent, opener). */
 export function showAgents(host, team, h = {}) {
-    if (team !== model.team) { agentsTableState = DT.tableState(); Object.assign(model, { team, data: null, filter: 'all', search: '', failed: '', loading: false }); }
+    if (team !== model.team) { sortBy.key = null; sortBy.dir = 'asc'; Object.assign(model, { team, data: null, filter: 'all', search: '', failed: '', loading: false }); }
     hooks = h;
     if (!host.dataset.built) {
         host.dataset.built = '1';
@@ -279,7 +313,7 @@ export function showAgents(host, team, h = {}) {
 
 /** Put the focus back on an agent's row (the agent page's back link). */
 export function focusAgentRow(key) {
-    const t = root && rowFocusTarget(root, key);
+    const t = agentRowTarget(root, key);
     if (t) t.focus({ preventScroll: true });
 }
 

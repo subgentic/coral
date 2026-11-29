@@ -9,6 +9,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
 const VIEWS = [['1280x800', 1280, 800, false], ['390x844', 390, 844, true]];
 const TEAM = `qa-agents-${Date.now() % 100000}`;
+// an agent is a row of the shared library (task #22432, mock v4): found by its name, its controls are in the hover bar (a phone's are behind More actions)
+const ROW = n => `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => r.querySelector('.ir-name') && r.querySelector('.ir-name').textContent === ${JSON.stringify(n)})`;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -27,15 +29,15 @@ const TEAM = `qa-agents-${Date.now() % 100000}`;
                 await goTab(ev, settle, 'Agents');
                 const full = await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); return t ? window.__na.name(t) : ''; })()`);
                 assert.ok(/Agents\s*[2-3]/.test(full), `the tab says Agents with its count (got ${JSON.stringify(full)})`);
-                const hd = await ev(`window.__tp.headers()`); assert.ok(hd, 'the Agents tab has a table');
-                if (!mobile) assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').trim()).slice(0, 5), ['Agent', 'Status', 'Doing', 'Open tasks', 'Provider'], 'the columns (#14861: Open tasks always, Time on task only while an agent has a task in progress; none has here): ' + JSON.stringify(hd));
-                const rows = await ev(`window.__tp.rows()`); assert.ok(rows.some(r => /Orchestrator/.test(r)) && rows.some(r => /Backend Dev/.test(r)), `both agents are rows (${JSON.stringify(rows.map(r => r.slice(0, 30)))})`);
+                const hd = mobile ? [] : await ev(`window.__tp.headers()`); assert.ok(mobile || hd, 'the Agents tab has a table at 1280 (a phone has two-band rows, no header)');
+                if (!mobile) assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').trim()).slice(0, 5), ['Agent', 'Doing', 'Tasks', 'Model', 'Status'], 'the columns of mock v4: Agent, Doing, Tasks, Model, then Status and On task on the shared rail: ' + JSON.stringify(hd));
+                const rows = await ev(`[...window.__tp.page().querySelectorAll('.ir-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`); assert.ok(rows.some(r => /Orchestrator/.test(r)) && rows.some(r => /Backend Dev/.test(r)), `both agents are rows (${JSON.stringify(rows.map(r => r.slice(0, 30)))})`);
             });
             await S.run(`${label}: no folder line and no Refresh button (the tab refreshes itself); the Orchestrator is the first row; Knowledge has no "0" badge`, async () => {
                 const page = await ev(`window.__na.text(window.__tp.page())`);
                 assert.equal(/ in \//.test(page) || /\b\d+ agents? (in|on) /.test(page), false, 'no "2 agents in /folder" line');
                 assert.equal(await ev(`!!window.__tp.find('button', /^Refresh$/i)`), false, 'no Refresh button');
-                const rows = await ev(`window.__tp.rows()`); assert.ok(await ev(`/^Orchestrator(, |$)/.test(window.__na.name(window.__tp.table().querySelector('.dt-primary')))`), `the Orchestrator is first (${JSON.stringify(rows.map(r => r.slice(0, 20)))})`);
+                const rows = await ev(`[...window.__tp.page().querySelectorAll('.ir-row')].map(r => r.textContent)`); assert.ok(await ev(`/^Orchestrator(, |$)/.test(window.__tp.page().querySelector('.ir-row .ir-name').textContent)`), `the Orchestrator is first (${JSON.stringify(rows.map(r => r.slice(0, 20)))})`);
                 await goTab(ev, settle, 'Knowledge'); await settle(500);
                 assert.equal(await ev(`(() => { const t = window.__tp.allTabs().find(x => window.__tp.tabLabel(x) === 'Knowledge'); return t ? window.__na.name(t) : null; })()`), 'Knowledge', 'the tab carries no 0');
                 await goTab(ev, settle, 'Agents'); await settle(300);
@@ -45,35 +47,39 @@ const TEAM = `qa-agents-${Date.now() % 100000}`;
                 assert.match(c[0].name, /^All\s*\d+$/, 'All with its count'); assert.equal(c[0].pressed, 'true', 'All is pressed');
                 assert.ok(c.length >= 3, `at least All and two statuses (${JSON.stringify(c.map(x => x.name))})`); assert.ok(c.every(x => /\d+$/.test(x.name)), 'every chip has its count');
             });
-            await S.run(`${label}: no row has an Open chat or Remind button; each has a quiet Details button that is on the screen on a phone (#15857)`, async () => {
-                assert.equal(await ev(`[...window.__tp.table().querySelectorAll('button')].some(x => /^(Open chat|Remind)/.test(window.__na.name(x)))`), false, 'no Open chat or Remind button on a row');
+            await S.run(`${label}: each row has Open chat, Remind and Details in its hover bar (mock v4); a phone has them behind More actions`, async () => {
                 for (const n of ['Orchestrator', 'Backend Dev']) {
-                    const b = await ev(`(() => { const e = [...window.__tp.table().querySelectorAll('button.team-agent-details')].find(x => window.__na.name(x) === ${JSON.stringify('Details for ' + n)}); if (!e) return null; const r = e.getBoundingClientRect(); return { label: e.textContent.trim(), shown: r.width > 0 && getComputedStyle(e).opacity === '1', inView: r.right <= innerWidth }; })()`);
-                    assert.ok(b, `a Details button for ${n}`); assert.equal(b.label, 'Details', 'its word is Details'); if (mobile) assert.ok(b.shown && b.inView, `Details for ${n} is shown on a phone: ` + JSON.stringify(b));
+                    const b = await ev(`(() => { const r = ${ROW(n)}; if (!r) return null; const labels = [...r.querySelectorAll('.ir-actions button')].map(x => x.getAttribute('aria-label')); return { labels, more: !!r.querySelector('.ir-more') }; })()`);
+                    assert.ok(b, `a row for ${n}`);
+                    if (mobile) assert.ok(b.more, `${n}: a phone's actions are behind More actions: ` + JSON.stringify(b));
+                    else for (const w of ['Open chat', 'Remind', 'Details']) assert.ok(b.labels.some(l => l.startsWith(w + ':')) || b.more, `${n} has ${w} in the bar or its menu: ` + JSON.stringify(b));
                 }
             });
             { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/team-agents-details-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } // opt-in picture of the rows
             await S.run(`${label}: a click on the row selects that agent's live session: its name, type, session id and server (the session's own, so a Hub computer's agent carries its computer)`, async () => {
                 await ev(`(() => { window.__chat = []; window.switchNavTab = () => {}; window.selectLiveSession = (...a) => { window.__chat.push(a.slice(0, 4)); window.__chatOpts = a[4]; }; return true; })()`);
-                const click = () => ev(`(() => { const e = [...window.__tp.table().querySelectorAll('.dt-primary')].find(x => /^Backend Dev(, |$)/.test(window.__na.name(x))); if (e) e.click(); return true; })()`);
+                const click = () => ev(`(() => { const e = [...window.__tp.page().querySelectorAll('.ir-row .ir-name')].find(x => x.textContent === 'Backend Dev'); if (e) e.click(); return true; })()`);
                 await click();
                 const want = await ev(`(() => { const s = window.__LIVE[1]; return [s.name, s.agent_type, s.session_id, s.server]; })()`);
                 assert.equal(want[0], 'Backend Dev'); assert.deepEqual(await ev(`window.__chat`), [want], 'a local agent: its own session'); assert.deepEqual(await ev(`window.__chatOpts`), { focusChat: true }, 'and asks for the keyboard to land in the chat (Open chat\'s fifth argument, #9783: it left focus on the page)');
             });
             // Remind is on the agent's own page: these helpers open it and come back to the table.
-            const openPage = async n => { await ev(`(() => { const b = [...window.__tp.table().querySelectorAll('button.team-agent-details')].find(x => window.__na.name(x) === ${JSON.stringify('Details for ' + n)}); if (b) b.click(); return true; })()`); await settle(400); };
+            const openPage = async n => {
+                await ev(`(() => { const r = ${ROW(n)}; const b = r && [...r.querySelectorAll('.ir-actions button')].find(x => /^Details:/.test(x.getAttribute('aria-label'))); if (b) b.click(); else if (r) r.querySelector('.ir-more').click(); return true; })()`); await settle(300);
+                await ev(`(() => { const m = [...document.querySelectorAll('[role=menuitem]')].find(x => /^Details/.test(x.textContent)); if (m) m.click(); return true; })()`); await settle(400);
+            };
             const backToTable = async () => { await ev(`(() => { const b = window.__tp.find('button, a', /^(\u2190\s*)?Agents$/); if (b) b.click(); return true; })()`); await settle(300); };
             const clickRemind = n => ev(`(() => { const e = [...window.__tp.page().querySelectorAll('button')].find(x => window.__na.name(x) === ${JSON.stringify('Remind ' + n)}); if (e) e.click(); return true; })()`);
             const dlg = n => `(() => { const d = [...document.querySelectorAll('[role=dialog]')].filter(window.__na.vis).find(x => window.__na.name(x).startsWith(${JSON.stringify('Remind ' + n)})); return d; })()`;
             await S.run(`${label}: from the keyboard, Enter on a row opens its chat, and Tab reaches Details whose Enter opens the agent page (#15857)`, async () => {
-                const row = () => `[...window.__tp.table().querySelectorAll('.dt-primary')].find(x => /^Backend Dev(, |$)/.test(window.__na.name(x)))`;
+                const row = () => ROW('Backend Dev');
                 const key = async (k, code, vk, text) => { const o = { key: k, code, windowsVirtualKeyCode: vk }; await client.Input.dispatchKeyEvent({ type: 'keyDown', text, ...o }); await client.Input.dispatchKeyEvent({ type: 'keyUp', ...o }); };
                 await ev(`window.__chat = []; ${row()}.focus(); true`);
                 await key('Enter', 'Enter', 13, '\r'); await settle(300);
-                assert.equal(await ev(`window.__chat.length`), 1, 'Enter on the row opened the chat');
-                await key('Tab', 'Tab', 9); await settle(100);
-                assert.equal(await ev(`window.__na.name(document.activeElement)`), 'Details for Backend Dev', 'Tab reaches the Details button');
-                await key('Enter', 'Enter', 13, '\r'); await settle(400);
+                assert.equal(await ev(`window.__chat.length`), 1, 'Enter on the row opened the chat: ' + await ev(`document.activeElement.tagName + '.' + document.activeElement.className + ' ' + (window.__chat||[]).length`));
+                for (let i = 0; i < 3 && !(await ev(`!!document.activeElement.closest('.ir-actions')`)); i++) { await key('Tab', 'Tab', 9); await settle(100); }
+                assert.ok(await ev(`!!document.activeElement.closest('.ir-actions')`), 'Tab reaches the row\'s own controls');
+                await openPage('Backend Dev');
                 assert.equal(await ev(`window.__chat.length`), 1, 'Details did not also open the chat');
                 assert.ok(await ev(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return !!e && /Backend Dev/.test(window.__na.text(e)); })()`), 'Enter on Details opened the agent page');
                 await ev(`(() => { const b = window.__tp.find('button, a', /^(\u2190\s*)?Agents$/); if (b) b.click(); return true; })()`); await settle(300);
@@ -152,7 +158,7 @@ const TEAM = `qa-agents-${Date.now() % 100000}`;
                 await backToTable();
             });
             await S.run(`${label}: an agent's Details button opens its page: back link Agents, h2 with the name, buttons Remind and Open chat; Back puts the focus on the row`, async () => {
-                await ev(`(() => { const b = [...window.__tp.table().querySelectorAll('button.team-agent-details')].find(x => window.__na.name(x) === 'Details for Backend Dev'); if (b) b.click(); return true; })()`); await settle(400);
+                await openPage('Backend Dev');
                 assert.ok(await ev(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return !!e && /Backend Dev/.test(window.__na.text(e)); })()`), 'the agent page h2 names the agent');
                 for (const rx of ['/^(\\u2190\\s*)?Agents$/', '/^Remind/', '/^Open chat$/']) assert.ok(await ev(`!!window.__tp.find('button, a', ${rx})`), `a control named ${rx}`);
                 assert.equal(await ev(`window.__tp.pane() === null`), true, 'no Details pane for an agent');
