@@ -32,6 +32,6 @@
 .shj-error { margin: 0; color: var(--error-text); }
 .shj-foot { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; padding-top: var(--space-sm); border-top: 1px solid var(--border); }
 .shj-foot > :first-child:not(:only-child) { margin-right: auto; }
-@media (max-width: 639px) { .shj-foot { flex-direction: column-reverse; align-items: stretch; } .shj-foot > :first-child:not(:only-child) { margin-right: 0; } .shj-foot .btn { min-height: 44px; } }
+@media (max-width: 639px) { .shj-foot { flex-direction: column-reverse; align-items: stretch; position: sticky; bottom: calc(-1 * var(--space-2xl)); margin-bottom: calc(-1 * var(--space-2xl)); padding-bottom: var(--space-2xl); background: var(--bg-secondary); /* the buttons stay at the dialog's bottom edge while the long form scrolls: the primary one is never half off the fold (#22363) */ } .shj-foot > :first-child:not(:only-child) { margin-right: 0; } .shj-foot .btn { min-height: 44px; } }
 .shj-dialog { max-height: 90dvh; overflow: auto; } /* the size and the centring are the shared form dialog's and the reminder dialog's (components.css) */
 .shj-advanced { justify-self: start; }
