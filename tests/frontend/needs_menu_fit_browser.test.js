@@ -109,7 +109,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 });
             await removeBoards(ev, [team]).catch(() => {});
         }
-    } finally { try { await restoreLaunchNotice(ev); } catch (e) {} await client.close(); }
+    } finally { await removeBoards(ev, [team]).catch(() => {}); try { await restoreLaunchNotice(ev); } catch (e) {} await client.close(); }
     assert.deepEqual(failures, [], 'Menus and prompt choices escape clipping: '+failures.join('; '));
     console.log('needs_menu_fit_browser: ok');
 })().catch(e => { console.error(e && e.message || e); process.exit(1); });

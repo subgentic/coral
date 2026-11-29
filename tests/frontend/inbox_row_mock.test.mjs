@@ -51,7 +51,7 @@ const stamp = new Date().toISOString();
     const { row } = rowOf({ kind: 'item', file: 'doc', key: 'b:1', title: 'feature/login', badges: [{ text: 'PR #418', tone: 'blue' }, { text: 'original folder' }], open: { run() {} }, time: { label: 'Hub linked' }, status: { text: 'Open', tone: 'green' } }, { phone: false });
     const bs = [...row.querySelectorAll('.ir-title .ir-badge')]; assert.deepEqual(bs.map(b => b.textContent), ['PR #418', 'original folder']); assert.ok(bs[0].classList.contains('ir-tone-blue') && bs[1].classList.contains('ir-tone-neutral'));
     assert.equal(row.querySelector('.ir-time').textContent, 'Hub linked'); assert.ok(!row.querySelector('time'), 'a literal label is not a <time>');
-    assert.equal(row.getAttribute('aria-label'), 'File: feature/login. PR #418. original folder. Open. Hub linked');
+    assert.equal(row.getAttribute('aria-label'), 'Document: feature/login. PR #418. original folder. Open. Hub linked');
 }
 // the ⋯ menu lists a label once, at a phone and at a mouse (Dismiss is never twice)
 {
