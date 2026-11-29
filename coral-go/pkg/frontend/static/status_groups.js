@@ -12,7 +12,7 @@ import { sessionStateInfo } from './session_state.js';
 import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
-import { isRowLineShown } from './session_rows.js';
+import { isRowLineShown, inView } from './session_rows.js';
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
 const KEYS = { server: 'coral-group-computer', team: 'coral-group-team', task: 'coral-group-task' }; // 'true' / 'false' per box; one not set = the old choices (below) if the browser made one, else the default (DEFAULTS)
@@ -103,7 +103,7 @@ export function renderStatusGroups(sessions, renderRow) {
     for (const [key, label] of GROUPS) {
         if (!by[key].length) continue;
         const folded = isFolded(key);
-        html += headHtml(key, label, by[key].length, folded) + (folded ? '' : by[key].map(s => shownTask(rowHtml(s, renderRow), s)).join(''));
+        html += headHtml(key, label, by[key].filter(s => s.archived || inView(s)).length, folded) + (folded ? '' : by[key].map(s => shownTask(rowHtml(s, renderRow), s)).join(''));
     }
     return html;
 }
@@ -147,7 +147,7 @@ function taskSplit(list, scope, rows) {
     for (const [k, label] of SPLIT) {
         if (!by[k].length) continue;
         const key = `t:${scope}:${k}`, folded = isFolded(key);
-        html += subHead(key, label, by[k].length, folded) + (folded ? '' : rows(by[k]).replace(/<li /g, '<li data-in="1" '));
+        html += subHead(key, label, by[k].filter(inView).length, folded) + (folded ? '' : rows(by[k]).replace(/<li /g, '<li data-in="1" '));
     }
     return html;
 }

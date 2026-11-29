@@ -6,7 +6,7 @@ import { keyLabel, splitKey, sessionTeamKey, sessionFolderKey, pickTeamFolder } 
 import { distillChip } from './knowledge_distill.js';
 import { MORE_DOTS_SVG, escapeAttr, escapeHtml } from './utils.js';
 import { _sortByOrder, _getGroupOrder, _sortGroups } from './list_order.js';
-import { kebabId, _renderAgentListWithSubgroups, _renderSessionItem } from './session_rows.js';
+import { kebabId, _renderAgentListWithSubgroups, _renderSessionItem, inView } from './session_rows.js';
 import { CHEVRON_DECO, _chevron, _collapseAttrs, _isGroupCollapsed, _teamHeaderAttrs } from './group_collapse.js';
 import { getFolderTags, renderFolderTagPills } from './folder_tags.js';
 import { pinPathForKey, emptyPins, notePinKeys } from './pinned_folders.js';
@@ -92,7 +92,7 @@ function _renderTeamCard(boardName, boardSessions) {
         const sleepingClass = boardIsSleeping ? ' team-sleeping' : '';
         html += `<li class="session-board-card session-team-group session-board-card-toplevel${sleepingClass}"${accentStyle}>
             <div class="session-group-header board-card-header${escapeAttr(state.selectedTeam === boardName ? ' team-selected' : '')}"${state.selectedTeam === boardName ? ' aria-current="true"' : ''} data-group-name="${escapeAttr(boardName)}" data-on-click="team-name-open" data-board="${escapeAttr(boardName)}" data-group="${escapeAttr(boardName)}"${_teamHeaderAttrs(boardName)}>${_chevron(boardName, boardCollapsed)}
-                <div class="group-header-text"><div class="group-name-line"><span class="group-name-text" title="${escapeAttr(keyLabel(boardName))}">${_rowNameWithServer(boardName)}</span>${boardSleepIcon}${distillChip(boardName)} <span class="session-group-count">${boardSessions.length}</span></div>${_rowServerLine(boardName)}</div><span class="session-name-spacer"></span>${bKebab}
+                <div class="group-header-text"><div class="group-name-line"><span class="group-name-text" title="${escapeAttr(keyLabel(boardName))}">${_rowNameWithServer(boardName)}</span>${boardSleepIcon}${distillChip(boardName)} <span class="session-group-count">${boardSessions.filter(inView).length}</span></div>${_rowServerLine(boardName)}</div><span class="session-name-spacer"></span>${bKebab}
             </div>
             <ul class="board-card-agents${boardCollapsed ? ' board-card-collapsed' : ''}">`;
 
@@ -141,7 +141,7 @@ function _renderFolderGroup(groupName, groupSessions) {
         const changed = sorted.reduce((n, s) => n + (Number(s.changed_file_count) || 0), 0); // what its agents have changed, from the count the feed already carries (#10386, Beta: a folder row said nothing of the work in it)
         const pausedHere = sorted.some(s => s.git_state && s.git_state.paused); // live git updates are paused for the folder (#13092): its count is the last one read
         const changedBadge = changed > 0 || pausedHere ? ` <span class="group-changes${pausedHere ? ' group-changes-paused' : ''}" title="${escapeAttr(pausedHere ? `${keyLabel(groupName)}: live updates paused, the count is the last one read. In Files, press Refresh or Turn on live updates.` : `${keyLabel(groupName)}: ${changed} file${changed === 1 ? '' : 's'} changed`)}">${changed > 0 ? `${changed} changed` : ''}${pausedHere ? `${changed > 0 ? ', ' : ''}paused` : ''}</span>` : '';
-        const countBadge = ` <span class="session-group-count">${sorted.filter(s => !s.sleeping).length}</span>${changedBadge}`;
+        const countBadge = ` <span class="session-group-count">${sorted.filter(inView).length}</span>${changedBadge}`;
         const collapsed = _isGroupCollapsed(groupName);
         const groupDirRaw = sorted[0]?.working_directory || pinPathForKey(groupName);
         const groupKebab = `<div class="sidebar-kebab-wrapper group-kebab">
