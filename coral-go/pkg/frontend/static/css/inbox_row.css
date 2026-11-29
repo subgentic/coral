@@ -1,7 +1,7 @@
 /* The shared Inbox row (goal #347, spec v5): layout only; height, hover and focus stay on the view's row class. */
 .ir-list {
     --ir-sel-w: 30px; --ir-step: 30px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: 24px; --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
-    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
+    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
     --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent);
     min-width: 0;
@@ -42,12 +42,13 @@
 
 .ir-main > * { grid-column: main / end; min-width: 0; max-width: var(--ir-body-max); }
 .ir-main > :is(.ir-title, .ir-context) { grid-column: main; max-width: none; }
-.ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: max(22px, 1.4em); } /* a line grows with the font: at a large text size two lines of a title do not overlap */
+.ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: var(--ir-lh); } /* a line grows with the font: at a large text size two lines of a title do not overlap */
 .ir-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text-primary); display: flex; align-items: baseline; } /* a long name ends in an ellipsis, the same in every view; its version stays */
-.ir-context { line-height: max(18px, 1.35em); overflow-wrap: anywhere; }
+.ir-context { line-height: var(--ir-lh-ctx); overflow-wrap: anywhere; }
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; } /* inline-block: the hover underline is under the title's words, not its #id */
 .ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; white-space: nowrap; }
+.ir-badge { flex: none; margin-left: 8px; color: var(--ir-tone, var(--text-secondary)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); white-space: nowrap; vertical-align: middle; } /* mock v4's inline badge ('PR #418', a host): a .chip with a ring */
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-name { text-decoration: none; }
 .ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
@@ -128,8 +129,8 @@
 .ir-sort-arrow { flex: none; width: 12px; margin-left: 2px; text-align: center; opacity: 0.55; }
 .ir-hcell[aria-sort=ascending] .ir-sort-arrow, .ir-hcell[aria-sort=descending] .ir-sort-arrow { color: var(--accent); opacity: 1; } /* its room is in its own cell: it never runs into the next header (task #22450) */
 
-/* a touch screen wider than a phone has no hover: the ⋯ sits in the time's place at rest, the status stays */
-@media (hover: none) and (min-width: 768px) {
+/* a touch screen wider than a phone (a coarse pointer) has no hover: the ⋯ sits in the time's place at rest, the status stays */
+@media (pointer: coarse) and (min-width: 768px) {
     .ir-side > .ir-actions { visibility: visible; grid-column: time; justify-self: end; margin-left: 0; }
     .ir-actions > .btn:not(.ir-more) { display: none; }
     .ir-row:has(.ir-actions) .ir-time { visibility: hidden; }
