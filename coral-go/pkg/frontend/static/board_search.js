@@ -53,7 +53,7 @@ export function createBoardSearch(idp) {
         const current = _index >= 0 ? String(_list.ids[_index]) : null;
         const re = _filters.q ? new RegExp(escapeRegex(_filters.q), 'gi') : null;
         const has = _filters.q ? new RegExp(escapeRegex(_filters.q), 'i') : null; // to test a text node: a global expression keeps its place from one test() to the next, and skips the next node's first match
-        for (const row of container.querySelectorAll(':scope > .mb-message[data-message-id], .mb-row-reply[data-message-id]')) {
+        for (const row of container.querySelectorAll(':scope > .mb-message[data-message-id], .mb-table .mb-row-reply[data-message-id]')) {
             if (row.matches('.mb-table > .mb-thread-reply')) continue;
             const id = row.dataset.messageId;
             if (!ids.has(id)) continue;
