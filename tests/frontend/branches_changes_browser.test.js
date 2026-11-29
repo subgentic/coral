@@ -31,8 +31,10 @@ const BASE = require('./test_base').BASE;
                 return true;
             })()`);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'branches_tab.js'); const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); state.currentSession = { type: 'live', name: 'other', session_id: 'other-session', board_project: 'other-team' }; await m.showTeamBranches(document.getElementById('branch-test-host'), 'review-team'); return true; })()`);
-            assert.equal(await ev(`!!document.querySelector('#branch-test-host .branches-changes')`), true, 'Branches offers a button to open the changed files');
-            await ev(`document.querySelector('.branches-changes').click(); true`);
+            const phone = width === 390; // a phone's row keeps its actions in the ⋯ menu
+            assert.equal(await ev(`!!document.querySelector('#branch-test-host ${phone ? '[data-ir-ctl=menu]' : '[data-ir-ctl^="act:"]'}')`), true, 'Branches offers a button to open the changed files');
+            if (phone) { await ev(`document.querySelector('#branch-test-host [data-ir-ctl=menu]').click(); true`); await waitFor(`!![...document.querySelectorAll('#branch-test-host [role=menuitem]')].find(b => b.textContent === 'View changes')`, 'the ⋯ menu lists View changes'); await ev(`[...document.querySelectorAll('#branch-test-host [role=menuitem]')].find(b => b.textContent === 'View changes').click(); true`); }
+            else await ev(`document.querySelector('#branch-test-host [data-ir-ctl^="act:"]').click(); true`);
             await waitFor(`!!document.querySelector('.branches-changes-dialog .branch-file-open')`, 'Branch changes list');
             await ev(`(() => { const select = document.querySelector('.branch-compare'); select.value = 'last_commit'; select.dispatchEvent(new Event('change')); return true; })()`);
             await waitFor(`window.__fileReads.length === 2 && !document.querySelector('.branch-compare').disabled`, 'Comparison changed');
