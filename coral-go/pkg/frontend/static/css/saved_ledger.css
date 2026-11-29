@@ -4,5 +4,13 @@
 .saved-ledger-count { margin: 0 0 var(--space-md); font-size: var(--fs-md); color: var(--text-secondary); }
 .saved-ledger-count b { color: var(--text-primary); font-weight: var(--fw-strong); }
 .saved-kind-switch { display: inline-flex; gap: var(--space-xs); flex-wrap: wrap; } /* All · Files · Messages beside Open/Done (task #22405) */
-.saved-kind-switch > .btn { flex: none; margin: 0; border: 1px solid var(--border-color); } /* the mock's three outlined chips, side by side */
+.saved-kind-switch > .btn { flex: none; margin: 0; height: var(--control-compact-height); min-height: var(--control-compact-height); border: 1px solid var(--border-color); } /* the mock's three outlined chips, side by side, as tall as the search (MUST-5) */
+@media (pointer: coarse) { .saved-kind-switch > .btn { height: auto; min-height: var(--control-touch-height, 44px); } } /* a 44 px touch target */
 .saved-kind-switch > .btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+#group-table-view[data-group="hub-inbox:saved"] .inbox-folder-head .session-group-count { display: none; } /* the count is said once, on the line under the toolbar (MUST-5 on task #22405) */
+@media (max-width: 767px) {
+    #group-table-view[data-group="hub-inbox:saved"] { --space-2xl: 12px; } /* the 12 px phone gutter of Needs you and the 390 mock (MUST-6) */
+    #group-table-view[data-group="hub-inbox:saved"] .list-bar-search-row > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the app bar says Saved (it reads this head): out of the row, so it does not push the switches in */
+    #group-table-view[data-group="hub-inbox:saved"] .list-bar-search-row { justify-content: flex-start; }
+    #group-table-view[data-group="hub-inbox:saved"] .list-bar-search-row > :is(.saved-kind-switch, .list-bar-toggle, .agent-copy) { margin-inline: 0; } /* every control starts at the left edge, row after row (MUST-5) */
+}

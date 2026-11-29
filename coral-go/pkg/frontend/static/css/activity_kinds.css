@@ -11,8 +11,6 @@
 .inbox-folder-toolbar .team-tb-pills-multi .goals-chip { padding: 0 10px; } /* seven pills (Important was added, #19149) with a little less padding each, so the strip still fits whole beside the title and the search */
 .al-presets { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xs); } /* the quick dates under Since (#19871) */
 .al-preset[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
-.inbox-folder-toolbar .list-bar-menu .list-bar-field.inbox-activity-group-toggle { flex-wrap: nowrap; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-xs); min-width: 0; }
-.inbox-folder-toolbar .list-bar-menu .inbox-activity-group-toggle select { width: 100%; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 767px) { .inbox-folder-toolbar .list-bar-menu.list-bar-sheet { max-height: min(60vh, calc(100dvh - 24rem)); } } /* the sheet ends above the bottom bar, its own scroll reaching Since, Sort and Group by (#19871) */
 /* the record integrity notice and the empty state as cards (#19813 v1 section 5, #19871): an icon tile, a heading, the detail under it, on a tinted surface */
 .activity-check { display: flex; align-items: flex-start; gap: var(--space-lg); padding: var(--space-lg); background: var(--bg-secondary); font-weight: var(--fw-regular); }
@@ -23,5 +21,6 @@
 .activity-check-tile::before { content: "warning"; }
 .activity-check-title { display: block; font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-primary); }
 .activity-check-detail { color: var(--text-secondary); font-size: calc((var(--fs-base) + var(--fs-md)) / 2); line-height: 1.45; } /* the mock's 12.5 px sentence at line height 1.45 (#19935) */
-#group-table-view:has(.inbox-activity-group-toggle) .empty-state { align-items: center; text-align: center; padding: var(--space-2xl) var(--space-xl); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
-#group-table-view:has(.inbox-activity-group-toggle) .empty-state::before { content: "history"; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; aspect-ratio: 1; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg-tertiary); font-family: "Material Icons"; font-size: var(--fs-2xl); font-feature-settings: "liga"; color: var(--text-secondary); }
+#group-table-view:has(.al-visible-group) .empty-state { align-items: center; text-align: center; padding: var(--space-2xl) var(--space-xl); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+#group-table-view:has(.al-visible-group) .empty-state::before { content: "history"; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; aspect-ratio: 1; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg-tertiary); font-family: "Material Icons"; font-size: var(--fs-2xl); font-feature-settings: "liga"; color: var(--text-secondary); }
+@media (max-width: 767px) { #group-table-view[data-group="hub-inbox:activity"] { --space-2xl: 12px; } } /* the 12 px phone gutter of Needs you and the 390 mock (MUST-6 on task #22405) */

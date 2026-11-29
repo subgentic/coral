@@ -25,17 +25,16 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
     await ev(`fetch('/api/board/${team}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Dev',job_title:'Developer'})}).then(r=>r.status)`);
     await ev(`window.switchNavTab('hub-inbox');true`);};
    const activity=async()=>{await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('activity')).then(()=>true)`);await waitFor(`document.querySelectorAll('.activity-folder .al-row, .activity-folder .al-group-head').length>0`,at+'Activity records',15000);
-    if(!(await ev(`document.querySelector('.inbox-activity-group-toggle select')?.getClientRects().length>0`)))await ev(`document.getElementById('inbox-activity-toggle').click();true`);
-    await waitFor(`document.querySelector('.inbox-activity-group-toggle select')?.getClientRects().length>0`,at+"Activity's Group by");};
+    await waitFor(`document.querySelector('.al-visible-group > button')?.getClientRects().length>0`,at+"Activity's Group by");}; // on the toolbar, as the mock draws it (task #22405)
    const needs=async()=>{await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('needs')).then(()=>true)`);await waitFor(`!!document.querySelector('.nl-visible-group button')&&[...document.querySelectorAll('#group-table-view .nl-row')].some(r=>/Story one/.test(r.textContent))`,at+"Needs you's review files",20000);
     if(!(await ev(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`)))await ev(`document.querySelector('.nl-phone-count')?.click();true`); // the phone keeps the tools behind the count line
     await waitFor(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`,at+"Needs you's Group by");}; // v19 Needs you: Group by is the Goal / None menu button beside the search
    const N='.nl-visible-group';
-   const value=cls=>cls===N?ev(`document.querySelector('.nl-visible-group button b').textContent.toLowerCase()`):ev(`document.querySelector('${cls} select').value`);
+   const value=cls=>cls===N?ev(`document.querySelector('.nl-visible-group button b').textContent.toLowerCase()`):ev(`({Day:'none',Goal:'goal','Goal & task':'task'})[document.querySelector('.al-visible-group button b').textContent]`);
    const setNeeds=async v=>{await waitFor(`(() => { if (document.querySelector('.nl-visible-group [role=menu]:not([hidden])')) return true; document.querySelector('.nl-visible-group > button')?.click(); return false; })()`,at+'the Group by menu opens',10000);await ev(`[...document.querySelectorAll('.nl-visible-group [role=menuitemcheckbox]')].find(b=>b.textContent.trim().toLowerCase()==='${v}').click();true`);}; // opened until it is open: a late re-render closes the first one
-   const set=(cls,v)=>cls===N?setNeeds(v):ev(`(()=>{const s=document.querySelector('${cls} select');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})();true`);
+   const set=(cls,v)=>cls===N?setNeeds(v):ev(`(async()=>{const L={none:'Day',goal:'Goal',task:'Goal & task'};const t0=Date.now();while(!document.querySelector('.al-visible-group [role=menu]:not([hidden])')){document.querySelector('.al-visible-group > button')?.click();if(Date.now()-t0>10000)throw new Error('the Group by menu did not open');await new Promise(r=>setTimeout(r,50));}[...document.querySelectorAll('.al-visible-group [role=menuitemcheckbox]')].find(b=>b.textContent.trim()===L['${v}']).click();return true})()`);
    const stored=k=>ev(`localStorage.getItem('${k}')`);
-   const A='.inbox-activity-group-toggle';
+   const A='.al-visible-group';
    // set Activity: Needs you stays
    await load();await activity();
    assert.equal(await value(A),'none',at+'Activity starts at None');

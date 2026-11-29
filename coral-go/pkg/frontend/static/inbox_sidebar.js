@@ -1033,11 +1033,8 @@ function inboxActivityToolbar() {
     const pills = AC.showPills(activityFilters, (important, kind) => { activityFilters = { ...activityFilters, important, kind }; AF.saveFilters(activityFilters); renderInboxNav(true); });
     const node = activityBar.draw({ filters: activityFilters, pills, options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, teamLabel(t)])) }, agent: { values: AC.agents(), labels: {} }, goal: { values: AC.goals(), labels: {} } } });
     activityBar.bar.showField('server', multipleServers());
-    const menu = node.querySelector('.list-bar-menu');
-    if (menu && !menu.querySelector('.inbox-activity-group-toggle')) {
-        const label = groupModeField('inbox-activity-group-mode', 'inbox-activity-group-toggle', activityGroupMode, setActivityGroupMode);
-        menu.insertBefore(label, menu.querySelector(':scope > .list-bar-clear-all, :scope > .list-bar-done'));
-    }
+    node.querySelector('.al-visible-group')?.remove(); // Group by is on the toolbar, as the mock draws it (Gemini's MUST-4 on task #22405): Day, Goal, or Goal & task
+    (node.querySelector('.list-bar-search-row') || node).append(needsGroupButton(activityGroupMode, setActivityGroupMode, { modes: [['none', 'Day'], ['goal', 'Goal'], ['task', 'Goal & task']], id: 'activity-group-by', cls: 'al-visible-group' }));
     AC.mountPresets(node);
     return { node, signature: JSON.stringify([activityFilters, teams, AC.countsKey(activityFilters), activityGroupMode, serverChoices()]) };
 }
@@ -1119,9 +1116,10 @@ let savedKind = (k => (SAVED_KINDS.some(([key]) => key === k) ? k : 'all'))(brow
 const savedTabFiles = () => { const v = saved.savedView(); return savedFiles().filter(a => !v.query || [a.name, a.produced_by].join(' ').toLowerCase().includes(v.query.toLowerCase())).filter(a => (v.tab === 'done') === !a.tags?.includes('for review')); };
 const savedKindTally = () => { const file = savedTabFiles().length, message = saved.savedView().shown.length; return { all: file + message, file, message }; };
 function savedKindSwitch(node) {
+    loadStyles('saved_ledger.css'); // the switch is drawn on an empty Saved page too, before the ledger (and its sheet) ever loads
     const n = savedKindTally(), host = node.querySelector(':scope > .list-bar-search-row') || node;
     let box = host.querySelector(':scope > .saved-kind-switch');
-    if (!box) { box = document.createElement('div'); box.className = 'saved-kind-switch'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Kind'); const copy = host.querySelector(':scope > .agent-copy'); host.insertBefore(box, copy); }
+    if (!box) { box = document.createElement('div'); box.className = 'saved-kind-switch'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Kind'); host.insertBefore(box, host.querySelector(':scope > .list-bar-toggle') || host.querySelector(':scope > .agent-copy')); } // the switches together, then Filters (Gemini's MUST-5 on task #22405)
     box.replaceChildren(...SAVED_KINDS.map(([key, label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small btn-quiet'; b.dataset.kind = key; b.textContent = `${label} ${n[key]}`; b.setAttribute('aria-pressed', String(savedKind === key));
         b.addEventListener('click', () => { savedKind = key; browserLocal.set(SAVED_KIND_KEY, key); renderInboxNav(true); }); return b; }));
 }
