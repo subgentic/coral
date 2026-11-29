@@ -83,7 +83,7 @@ func (h *SessionsHandler) agentReplyArtifactComment(w http.ResponseWriter, r *ht
 	viaUpload := false
 	switch err := h.ss.ReserveAskReply(r.Context(), t.ID, caller.Subject, len(body), time.Now()); {
 	case errors.Is(err, store.ErrAskNone):
-		if !h.uploaderMayReply(r, id, *ls, t) {
+		if !h.uploaderMayReply(r, id, *ls, t) && !h.orchestratorMayReply(r, id, *ls, t) {
 			commentRefuse(w, http.StatusForbidden, "not_asked", notAskedWords)
 			return
 		}
@@ -175,4 +175,13 @@ func (h *SessionsHandler) uploaderMayReply(r *http.Request, id string, ls store.
 		}
 	}
 	return false
+}
+
+// orchestratorMayReply is uploaderMayReply for the team's Orchestrator (task #22394): the thread is open and top-level, its board is the Orchestrator's own and one a team agent uploaded the file on. It opens no ask
+// and wakes no agent; the caps are the store's, as for an uploader.
+func (h *SessionsHandler) orchestratorMayReply(r *http.Request, id string, ls store.LiveSession, t store.ArtifactComment) bool {
+	if t.ResolvedAt != nil || t.DeletedAt != nil || t.ParentID != nil || t.Board == "" || ptr.Value(ls.BoardName) != t.Board {
+		return false
+	}
+	return h.orchestratorOfUploadBoard(r.Context(), ls.SessionID, id, t.Board)
 }
