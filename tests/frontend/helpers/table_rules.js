@@ -29,6 +29,29 @@ const AUDIT = `(box) => {
   return { buttons, actionKeys: cols.filter(c => c.key === 'actions' || /^actions?$/i.test(c.label)).map(c => c.key), folded: !box.querySelector('thead') || box.querySelector('thead').getClientRects().length === 0 || box.classList.contains('dt-folded') || (box.classList.contains('dt-one-line') && matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px)').matches), panelW: Math.round(b.width), tableW: Math.round(tr.width), boxOver: box.scrollWidth - box.clientWidth, tableOver: Math.round(tr.right - b.right), pageOver: sc.scrollWidth - innerWidth, vw: innerWidth, rows: box.querySelectorAll('tbody tr.dt-row').length, cols };
 }`;
 
+// The same auditor for a table drawn by the shared row library (inbox_row.js, .ir-list.ir-table: a header row .ir-head of .ir-hcell, rows .ir-row with one [data-col] cell per column; task #22560, the Artifacts folder). It returns what AUDIT returns, so judge()
+// reads both. What the library table does not have: resize handles and saved widths (R5/R6 have nothing to drive there; handle stays false and a handle that appears is a finding). The one elastic column is the first after the checkbox, and --ir-cols must
+// name exactly that many "fr" tracks; a row action is a button outside the Actions cell and outside the row's own links (title, team, agent, ★, fold).
+const AUDIT_ROWS = `(box) => {
+  const vis = e => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0;
+  const heads = [...box.querySelectorAll(':scope > .ir-head > .ir-hcell')].filter(vis);
+  const frs = (getComputedStyle(box).getPropertyValue('--ir-cols').match(/\\dfr\\b/g) || []).length, elastic = heads.filter(h => h.dataset.col !== 'sel').slice(0, Math.max(frs, 0));
+  const rows = [...box.querySelectorAll(':scope > .ir-row')].filter(r => r.getClientRects().length > 0);
+  const cols = heads.map(h => {
+    const key = h.dataset.col || '', r = h.getBoundingClientRect(), t = h.querySelector('.ir-head-text:not(.sr-only)');
+    let need = 0, clipped = false;
+    if (t) { const g = document.createRange(); g.selectNodeContents(t); need = Math.ceil(g.getBoundingClientRect().width); clipped = t.scrollWidth > t.clientWidth + 1; }
+    const cells = rows.flatMap(r => [...r.querySelectorAll('[data-col="' + key + '"]')]);
+    const empty = cells.length > 0 && cells.every(c => !c.textContent.trim() && !c.querySelector('button, svg, img, progress, input, .chip, .ir-agent-dot, .ir-agent'));
+    return { key, label: (t ? t.textContent : h.textContent).trim() || key, w: Math.round(r.width), need, clipped, empty, grow: elastic.includes(h), unused: false, handle: !!h.querySelector('.dt-resize, .ir-resize'), handleVisible: vis(h.querySelector('.dt-resize, .ir-resize')), check: key === 'sel' || !!h.querySelector('input[type=checkbox]') };
+  }).filter(c => c.w > 0);
+  const b = box.getBoundingClientRect(), sc = document.scrollingElement;
+  const right = Math.max(b.right, ...rows.map(r => r.getBoundingClientRect().right), ...heads.map(h => h.getBoundingClientRect().right));
+  const buttons = rows.flatMap(r => [...r.querySelectorAll('button, a.btn')]).filter(x => !x.closest('.ir-actions, .ir-name, .ir-link, .ir-team, .ir-agent, .ir-star, .ir-fold, .ir-sel, .ir-sort, [data-display-control]'))
+    .map(x => ({ key: x.closest('[data-col]')?.dataset.col || '', text: (x.getAttribute('aria-label') || x.textContent).replace(/\\s+/g, ' ').trim().slice(0, 40) }));
+  return { library: true, buttons, actionKeys: cols.filter(c => c.key === 'actions' || /^actions?$/i.test(c.label)).map(c => c.key), folded: !box.classList.contains('ir-table') || !box.querySelector(':scope > .ir-head') || !vis(box.querySelector(':scope > .ir-head')), panelW: Math.round(b.width), tableW: Math.round(right - b.left), boxOver: box.scrollWidth - box.clientWidth, tableOver: Math.round(right - b.right), pageOver: sc.scrollWidth - innerWidth, vw: innerWidth, rows: rows.length, cols };
+}`;
+
 /** Judge one measurement (what AUDIT returned) against R1 to R3 and R8; returns the violations as sentences. */
 function judge(m, { phone = false, scrollByDesign = false } = {}) {
     const v = [];
@@ -54,4 +77,4 @@ function judge(m, { phone = false, scrollByDesign = false } = {}) {
     return v;
 }
 
-module.exports = { AUDIT, judge };
+module.exports = { AUDIT, AUDIT_ROWS, judge };

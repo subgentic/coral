@@ -13,7 +13,7 @@ const { coralReady } = require('./wait');
 const { removeBoards } = require('./board_cleanup');
 const { DATA_WORLD } = require('./census_world');
 const B = 'tbl-rules-' + Date.now().toString(36);
-const { AUDIT, judge } = require('./table_rules');
+const { AUDIT, AUDIT_ROWS, judge } = require('./table_rules');
 
 // The specs run in the page: (m = data_table.js's exports, mix) -> { label, columns, rows, opts }. The Needs you mix is the operator's own screenshot: an agent row (a question, a Dismiss beside its words) and two
 // "Goal looks done" rows, with Blocks empty for all of them and Actions empty.
@@ -68,7 +68,8 @@ const SPECS = `(() => {
     return true;
   };
   window.__audit = ${AUDIT};
-  window.__measure = (root) => { const b = [...document.querySelectorAll((root || '#zz-host') + ' .dt-box')].find(x => x.getClientRects().length > 0 && x.querySelector('table.dt-table')); return b ? window.__audit(b) : null; };
+  window.__auditRows = ${AUDIT_ROWS};
+  window.__measure = (root) => { const b = [...document.querySelectorAll((root || '#zz-host') + ' .dt-box')].find(x => x.getClientRects().length > 0 && x.querySelector('table.dt-table')); if (b) return window.__audit(b); const l = [...document.querySelectorAll((root || '#zz-host') + ' .ir-list')].find(x => x.getClientRects().length > 0 && x.querySelector(':scope > .ir-row') && (x.classList.contains('ir-table') || innerWidth < 600)); return l ? window.__auditRows(l) : null; /* a table the shared row library draws (the Artifacts folder, task #22560); on a phone it is the folded list */ };
   return true;
 })()`;
 
@@ -242,6 +243,7 @@ module.exports.run = GROUP => (async () => {
                 // widths kept from a wider window or an earlier visit: every resizable column kept at 600 px
                 await S.mount('mixed', w); const base = await measure(root);
                 if (!base.cols.length) { await clear(); continue; } // no table to resize here: the finding is already noted
+                if (base.library) { await clear(); continue; } // the row library's table has no resize handles or saved widths: R5 and R6 have nothing to drive (a handle that appears is read as R2/R3's columns, and handleVisible fails R8 on a phone)
                 const keys = []; for (const c of base.cols.filter(c => c.handle && !c.grow && !c.check)) if (await handleCenter(c.key)) keys.push(c.key); // the handles on show: the last column has none (#12409)
                 const label = await ev(`[...document.querySelectorAll('${root} table.dt-table')].find(x => x.getClientRects().length).getAttribute('aria-label').replace(/,\\s*\\d.*$/, '')`);
                 await ev(`localStorage.setItem('coral-dt-widths:' + ${JSON.stringify(label)}, ${JSON.stringify(JSON.stringify(Object.fromEntries(keys.map(k => [k, 600]))))}); true`);
