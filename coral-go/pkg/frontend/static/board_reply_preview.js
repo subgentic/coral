@@ -1,4 +1,10 @@
 /** The replies to an open message, read inside it (mock v4: the sender's circle, name and time, then the words): built from the reply rows in the list, which the Table view does not draw. */
+const pending = new WeakSet();
+function refreshSearch(box) {
+    if (!box || pending.has(box)) return;
+    pending.add(box);
+    queueMicrotask(() => { pending.delete(box); box._mbHighlight?.(); });
+}
 export function fillReplies(row, replies, all = row.parentElement?.querySelectorAll(':scope > .mb-message')) {
     const holder = row.querySelector(':scope > .mb-row-replies');
     if (!holder) return;
@@ -40,5 +46,5 @@ export function fillReplies(row, replies, all = row.parentElement?.querySelector
         if (descendants.length) { const sub = document.createElement('div'); sub.className = 'mb-row-replies'; item.append(sub); fillReplies(item, descendants, all); }
         holder.append(item);
     }
-    row.closest('.mb-messages-scroll, .board-chat-messages')?._mbHighlight?.();
+    refreshSearch(row.closest('.mb-messages-scroll, .board-chat-messages'));
 }
