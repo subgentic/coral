@@ -98,7 +98,6 @@ export function needsLedger(cfg) {
     const checkboxTop = checkbox(rows, 'Select all items');
     function meta(row, flat) {
         const a = about(row), box = el('div', 'nl-meta'), add = node => { if (!node) return; if (box.childNodes.length) box.append(document.createTextNode(' · ')); box.append(node); };
-        if (row.review) { add(teamLink(row)); return box; }
         add(agentLink(row));
         if (flat || !a.goalId || permission(row)) add(teamLink(row));
         if (flat && a.goalId) add(goalLink(a));
@@ -138,7 +137,8 @@ export function needsLedger(cfg) {
         if (row.review) { const fileButton = button(title, 'nl-file-open', () => openRow(row)); heading.replaceChildren(fileButton); { const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) fileButton.append(el('span', 'nl-version', line || `version ${v}`)); /* the server's version line ("version N of <name>", id left to Details), #14145 */ } /* the number is the review's own or the first word of its version line (the line is what the server sends) */ }
         body.append(heading);
         if (row.review) { const note = cfg.fileQuestion(row), words = note && safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note); if (words && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(words)) { const line = el('div', 'nl-meta nl-file-question', words); body.append(line); cfg.linkQuestion(row, line); } /* a coral://artifacts reference is a link that opens that file (#15338): a link cannot sit in the file's button, so this question is its own line under it */ else if (words) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', words)); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
-        body.append(meta(row, flat));
+        if (!row.review) body.append(meta(row, flat));
+        else { const link = teamLink(row); if (link) { const team = el('span', 'nl-meta nl-side-team'); team.append(link); side.append(team); } } // a file's team sits at the row's right, before its agent (task #22352, the Operator: "The team should be to the right side"), not on a line of its own
         const contextNote = cfg.contextNote(row); if (contextNote) body.append(el('div', 'nl-meta', safe(contextNote)));
         if (row.review) { const said = cfg.fileCommented?.(row); if (said) { r.dataset.commented = ''; for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); body.append(line); } } } // a file you commented on and its agent has not answered: your words and 'You commented ..., waiting for <agent>' (#20735 option A, kept on the ledger: #22262)
         if (!row.review && !isQuestion && !isPermission && words) body.append(el('div', 'nl-other-text', words));
