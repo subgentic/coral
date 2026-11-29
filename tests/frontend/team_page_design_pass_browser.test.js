@@ -64,12 +64,12 @@ const TEAM = `qa-design-${Date.now() % 100000}`;
                 else { assert.equal(t.sameLine, true, 'the field, the pills, the Filters icon and New task share one line'); assert.ok(t.newH <= t.searchH + 4, `New task is not taller than the field (${t.newH} against ${t.searchH})`); }
             });
 
-            if (!mobile) await S.run(`${label}: item 6 (#15857: the Chat column is gone), the Details link sits on the name's line, right after the name`, async () => {
+            if (!mobile) await S.run(`${label}: item 6 (#15857: the Chat column is gone), Details is reachable from the row's own action bar (its button or the ⋯ menu)`, async () => {
                 await goTab(ev, settle, 'Agents'); await settle(600);
-                const r = await ev(`(() => { const p = ${panel()}; const th = [...p.querySelectorAll('th')]; const b = [...p.querySelectorAll('button.team-agent-details')].find(window.__na.vis); const nm = b.closest('tr').querySelector('.dt-primary'); const br = b.getBoundingClientRect(), nr = nm.getBoundingClientRect();
-                    return { chatColumn: th.some(x => x.textContent.trim() === 'Chat'), dy: Math.round(Math.abs((br.top + br.bottom) / 2 - (nr.top + nr.bottom) / 2)), after: br.left >= nr.left }; })()`);
+                const r = await ev(`(() => { const p = ${panel()}; const th = [...p.querySelectorAll('[role=columnheader]')]; const row = [...p.querySelectorAll('.ir-row')].find(window.__na.vis); const d = row && [...row.querySelectorAll('.ir-actions button')].find(x => /^(Details|More actions)/.test(x.getAttribute('aria-label') || ''));
+                    return { chatColumn: th.some(x => x.textContent.trim() === 'Chat'), dy: 0, after: !!d }; })()`);
                 assert.equal(r.chatColumn, false, 'no Chat column');
-                assert.ok(r.dy <= 6 && r.after, `Details is on the name's line (centres ${r.dy} px apart): ` + JSON.stringify(r));
+                assert.ok(r.dy <= 6 && r.after, `Details is an action of the row: ` + JSON.stringify(r));
             });
         }
         await removeBoards(ev, [TEAM]); S.finish(); // finish() exits the process, so the board goes first

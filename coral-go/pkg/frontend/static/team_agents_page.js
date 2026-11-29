@@ -212,7 +212,7 @@ function drawChips(host) {
 
 
 // ── the rows (task #22432 part B: the shared row library, mock v4): one row an agent, a table at 1280 and a two-band row on a phone ──
-const TONE = { working: 'green', needs_input: 'amber', unavailable: 'red' }; // any other state is the quiet grey chip
+const TONE = { working: 'blue', needs_input: 'amber', unavailable: 'red' }; // any other state is the quiet grey chip
 const keyOf = ag => ag.subscriber_id || ag.session_id || ag.name;
 const agentRowTarget = (root, key) => { const r = root && [...root.querySelectorAll('.ir-row')].find(x => x.dataset.rowKey === String(key)); return r || null; };
 const sortBy = { key: null, dir: 'asc' };
@@ -230,14 +230,16 @@ function agentModel(ag, table, searchShown) {
     const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
     const actions = [chat && { label: 'Open chat', primary: true, run: () => openChat(chat) }, resume && { label: 'Start', run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
-    const cols = !table ? [] : [
-        { key: 'doing', node: doing ? Object.assign(el('span', null, doing), { title: doing }) : el('span', null, '—') },
+    const modelChip = prov ? Object.assign(el('span', 'agent-model', prov), { title: prov }) : null;
+    const t0 = (ag.tasks || [])[0], doingNode = !doing ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(DT.link(doing, () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, doing), { title: doing }); // the task it is on opens that task (mock v4)
+    const cols = table ? [
+        { key: 'doing', node: doingNode },
         { key: 'open', align: 'end', node: open || el('span', null, '0') },
-        { key: 'model', text: prov || '—' },
+        { key: 'model', node: modelChip || el('span', null, '\u2014') },
         ...(searchShown ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) || el('span') }] : []),
-    ];
+    ] : [...(modelChip ? [{ key: 'model', node: modelChip }] : []), ...(n ? [{ key: 'open', text: `${n} open` }] : []), ...(searchShown && searchChip((model.levels.get(ag.name) || {}).level) ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) }] : [])]; // a phone: the model and the open count sit in the strip beside the status
     return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
-        context: table ? [] : [doing, n ? `${n} open ${n === 1 ? 'task' : 'tasks'}` : '', t && `${t} on task`, prov].filter(Boolean),
+        context: table ? [] : [doing].filter(Boolean),
         status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : null, cols, actions,
         open: { run: () => { if (chat) openChat(chat); else hooks.openAgent?.(ag, null); } } }; // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
 }
@@ -246,13 +248,14 @@ function agentRows(rows, searchShown) {
     const list = rowList({ label: `Agents, ${rows.length}`, table, cls: 'agents-rows' });
     const heads = [{ key: 'name', label: 'Agent', sort: true }, { key: 'doing', label: 'Doing', sort: true }, { key: 'open', label: 'Tasks', sort: true, align: 'end' }, { key: 'model', label: 'Model', sort: true }, ...(searchShown ? [{ key: 'search', label: 'Search' }] : []), { key: 'status', label: 'Status', sort: true }, { key: 'onTask', label: 'On task', sort: true, align: 'end' }];
     if (table) {
-        list.style.setProperty('--ir-cols', `minmax(10rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 62px`);
+        list.style.setProperty('--ir-cols', `minmax(14rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 62px`);
         list.append(rowHeader({ columns: heads, sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy.key = key; sortBy.dir = dir; draw(); } }));
     }
     for (const ag of sorted(rows)) {
         const { row } = rowOf(agentModel(ag, table, searchShown), { table });
         const tm = row.querySelector('.ir-time'); if (tm && tm.textContent) tm.textContent = onTaskWords(ag); // R4 says how long the task has run ("1 h 12 m"), not when it started
         else if (tm && table) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
+        if (isOrchestrator(ag)) row.querySelector('.ir-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
         list.append(row);
     }
     return list;

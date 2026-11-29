@@ -27,14 +27,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
             if (w === 1280) for (const [id, jt] of [['orch', 'Orchestrator'], ['lead', 'Lead'], ['qa', 'QA']]) assert.equal((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: jt, session_name: id + '-s' })).status, 200);
             await ev(`document.documentElement.style.fontSize = '${fs}px'; window.__coralReady.startup('liveList', 'liveListLoaded', 'settings')`);
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'agents' }); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-agents .dt-table tbody tr').length >= 3`, `${w}: the members`, 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-agents .ir-row').length >= 3`, `${w}: the members`, 15000);
             await waitFor(`/Search: team/.test(document.querySelector('#team-panel-agents').textContent)`, `${w}: the chips`, 6000);
             const text = await ev(`document.querySelector('#team-panel-agents').textContent`);
             if (w === 1280) {
                 assert.ok(/Search: all \+ operator history/.test(text), `${w}: the top level has a chip`);
-                assert.equal(await ev(`[...document.querySelectorAll('#team-panel-agents tbody tr')].filter(r => /Search:/.test(r.textContent)).length`), 2, `${w}: a chip on the two rows above own, none on "own"`);
+                assert.equal(await ev(`[...document.querySelectorAll('#team-panel-agents .ir-row')].filter(r => /Search:/.test(r.textContent)).length`), 2, `${w}: a chip on the two rows above own, none on "own"`);
             }
-            await ev(`[...document.querySelectorAll('#team-panel-agents tbody tr .dt-primary')].find(b => /orch/.test(b.textContent)).click(); true`);
+            await ev(`[...document.querySelectorAll('#team-panel-agents .ir-row .ir-title')].find(b => /orch/.test(b.textContent)).click(); true`);
             await waitFor(`!!document.querySelector('.team-agent-page')`, `${w}: the agent page`, 6000);
             assert.ok(!/Search:/.test(await ev(`document.querySelector('.team-agent-page').textContent`)), `${w}: no chip at own`);
             await ev(`[...document.querySelectorAll('.team-agent-page .goals-pinbar button')].find(b => /Search access/.test(b.textContent)).click(); true`);

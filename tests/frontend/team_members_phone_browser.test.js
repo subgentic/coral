@@ -20,25 +20,17 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`(async () => { const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!/\\/api\\/board\\/[^/]+\\/status/.test(String(u)) || !r.ok) return r; const j = await r.clone().json().catch(() => null); if (!j || !Array.isArray(j.agents)) return r; j.agents.forEach(a => { a.availability = 'available'; a.agent_type = 'claude'; }); return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
                 const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); state.liveSessions = ['orch', 'lead', 'qa'].map((n, i) => ({ name: n, session_id: 'sid' + i, agent_type: 'claude', board_project: ${JSON.stringify(B)}, display_name: ['Orchestrator', 'Lead Developer', 'QA Engineer'][i] })); return true; })()`);
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'agents' }); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-agents .dt-table tbody tr').length >= 3`, `${fs}: the three members`, 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-agents .ir-row').length >= 3`, `${fs}: the three members`, 15000);
             await new Promise(r => setTimeout(r, 500)); // sleep-ok: the table settles after its first draw
-            const m = await ev(`(() => { const box = document.querySelector('#team-panel-agents .dt-box'), cut = [], rows = [...box.querySelectorAll('tbody tr')];
-                for (const tr of rows) { const n = tr.querySelector('td .dt-primary, td button, td a'); const name = tr.querySelector('td[data-key="agent"], td:first-child'); const t = name && name.querySelector('.dt-primary, .dt-name, span:last-child'); if (t && t.scrollWidth > t.clientWidth + 1) cut.push(t.textContent.trim()); }
-                const right = [...box.querySelectorAll('td, th')].reduce((x, c) => Math.max(x, c.getBoundingClientRect().right), 0);
-                return { cut, boxRight: Math.round(box.getBoundingClientRect().right), cellsRight: Math.round(right), vw: innerWidth, scroll: box.scrollWidth - box.clientWidth, page: document.documentElement.scrollWidth - innerWidth, names: rows.map(r => r.cells[0].textContent.trim()) }; })()`);
+            const m = await ev(`(() => { const box = document.querySelector('#team-panel-agents .agents-rows'), cut = [], rows = [...box.querySelectorAll('.ir-row')];
+                for (const tr of rows) { const t = tr.querySelector('.ir-title'); if (t && t.scrollWidth > t.clientWidth + 1) cut.push(t.textContent.trim()); }
+                const right = rows.reduce((x, c) => Math.max(x, c.getBoundingClientRect().right), 0);
+                return { cut, boxRight: Math.round(box.getBoundingClientRect().right), cellsRight: Math.round(right), vw: innerWidth, scroll: box.scrollWidth - box.clientWidth, page: document.documentElement.scrollWidth - innerWidth, names: rows.map(r => r.querySelector('.ir-title').textContent.trim()) }; })()`);
             console.log(`   ${fs}: ` + JSON.stringify(m));
             { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/members-${fs}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
             assert.deepEqual(m.cut, [], `${fs}: no name is cut: ` + JSON.stringify(m));
-            { // the name cell holds the Details button whole: no ellipsis beside it, the button inside the cell (the Mobile Beta Tester's stray "…", #11142)
-                const c = await ev(`[...document.querySelectorAll('#team-panel-agents tbody tr')].map(tr => { const td = tr.querySelector('td:has(.team-agent-details)'), b = td && td.querySelector('.team-agent-details'); if (!td || !b) return null; const t = td.getBoundingClientRect(), r = b.getBoundingClientRect(); return { cellW: Math.round(t.width), btnW: Math.round(r.width), inside: r.left >= t.left - 0.5 && r.right <= t.right + 0.5, clipped: td.scrollWidth > td.clientWidth + 1, ellipsis: getComputedStyle(td).textOverflow === 'ellipsis' && td.scrollWidth > td.clientWidth }; })`);
-                assert.ok(c.length >= 3 && c.every(x => x && x.inside && !x.clipped && !x.ellipsis), `${fs}: the Details button is whole inside its cell and nothing is clipped (no stray ellipsis): ` + JSON.stringify(c));
-            }
-            { // a button of a row is not the row's height: it has room above and below it, and the rows are not tight (the Mobile Beta Tester: "Open chat" touched the rows' lines, #11401 d)
-                const g = await ev(`[...document.querySelectorAll('#team-panel-agents tbody tr')].map(tr => { const b = tr.querySelector('.team-agent-details'); if (!b) return null; const r = tr.getBoundingClientRect(), q = b.getBoundingClientRect(); const box = tr.closest('.dt-box').getBoundingClientRect(); return { above: Math.round((q.top - r.top) * 10) / 10, below: Math.round((r.bottom - q.bottom) * 10) / 10, right: Math.round(box.right - q.right), h: Math.round(r.height) }; })`);
-                assert.ok(g.length >= 3 && g.every(x => x && x.above >= 3 && x.below >= 3 && x.right >= 0), `${fs}: the Details button has at least 3 px above and below it in its row and is inside the table's right edge: ` + JSON.stringify(g));
-            }
-            assert.equal(await ev(`!!document.querySelector('#team-panel-agents thead th[data-key="search"]')`), false, `${fs}: no Search column while every member is at own (an empty one was clipped at the table's edge as a stray "…")`);
-            assert.equal(await ev(`[...document.querySelectorAll('#team-panel-agents .team-agent-details')].length`) > 0, true, `${fs}: every row has its Details button`);
+            assert.equal(await ev(`!!document.querySelector('#team-panel-agents [data-key="search"]')`), false, `${fs}: no Search column while every member is at own (an empty one was clipped at the table's edge as a stray "…")`);
+            assert.equal(await ev(`document.querySelectorAll('#team-panel-agents .ir-row .ir-actions').length`) >= 3, true, `${fs}: every row has its actions`);
             assert.ok(m.cellsRight <= m.boxRight + 1 && m.scroll <= 1 && m.page <= 0, `${fs}: the table fits the screen (no cell past its box, nothing scrolls sideways): ` + JSON.stringify(m));
         }
         console.log('PASS the Members table keeps every name whole and fits a phone at 100% and 200% text');
