@@ -1,5 +1,5 @@
 // #21538: the "team · computer" label on an Inbox card is a link to the team's page on that computer (through a Hub too: the computer-aware /team/@<computer>/<team> route).
-// Needs you (two computers, one waiting agent each) and Activity (a row's label): the team name is an <a href> in the row, a click opens the team and not the row, the label's words are unchanged,
+// Needs you (two computers, one waiting agent each; the label is the row library's team slot .ir-team, task #22474) and Activity (a row's label): the team name is an <a href> in the row, a click opens the team and not the row, the label's words are unchanged,
 // and Tab reaches the link. Isolated dev server, 1280 (Activity also 390), dark and light shots when CORAL_SCREENSHOT_DIR is set.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -34,9 +34,9 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 2`, 'two waiting agents', 10000);
         await settle(300);
 
-        // Needs you: the label in each row's meta line (the Needs you ledger, v19: agent · team · computer)
+        // Needs you: the label in each row's team slot (the row library's R1, .ir-team: "team · computer")
         const needs = await ev(`(async () => { const { build, keyRoute } = await import(${S} + 'routes.js');
-            return { links: [...document.querySelectorAll('#group-table-view .nl-row .nl-meta a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('.nl-meta').textContent.trim(), route: a.hasAttribute('data-route') })),
+            return { links: [...document.querySelectorAll('#group-table-view .nl-row .ir-team a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('.ir-team').textContent.trim(), route: a.hasAttribute('data-route') })),
                 local: build(keyRoute('team', 'alpha', 'messages')), remote: build(keyRoute('team', '@box-2/alpha', 'messages')) }; })()`);
         assert.equal(needs.links.length, 2, 'each waiting agent row has its team name as a link: ' + JSON.stringify(needs));
         assert.ok(needs.links.every(l => l.text === 'alpha' && l.route && / · /.test(l.cell)), 'the link is the team name, the computer stays words after it: ' + JSON.stringify(needs.links));
@@ -45,10 +45,10 @@ const BASE = require('./test_base').BASE;
         await shot('needs-1280-dark'); await theme('light'); await shot('needs-1280-light'); await theme('dark');
 
         // keyboard: Tab from the row reaches the link; Enter opens the team, not the row
-        await ev(`(() => { const a = document.querySelector('#group-table-view .nl-row .nl-meta a.team-label-link'); a.focus(); return document.activeElement === a; })()`);
+        await ev(`(() => { const a = document.querySelector('#group-table-view .nl-row .ir-team a.team-label-link'); a.focus(); return document.activeElement === a; })()`);
         assert.equal(await ev(`document.activeElement.classList.contains('team-label-link')`), true, 'the link takes keyboard focus');
         const before = await ev(`location.pathname`);
-        await ev(`document.querySelector('#group-table-view .nl-row .nl-meta a.team-label-link').click(); true`);
+        await ev(`document.querySelector('#group-table-view .nl-row .ir-team a.team-label-link').click(); true`);
         await waitFor(`location.pathname.startsWith('/team/')`, 'a click on the label opens the team page', 8000);
         const path = await ev(`location.pathname`);
         assert.ok(path.startsWith('/team/') && !/\/inbox/.test(path) && path !== before, 'the click opened the team, not the card: ' + path);
