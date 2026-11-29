@@ -166,6 +166,7 @@
 
 .nl-other-text {
     margin-top: 6px;
+    cursor: pointer; /* a click on the words opens the row (needs_ledger.js) */
     white-space: pre-line;
     overflow-wrap: anywhere;
 }

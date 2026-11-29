@@ -148,7 +148,7 @@ export function needsLedger(cfg) {
         if (a.taskId && (ctx.flat || !ctx.underTask)) context.push({ node: taskLink(a) });
         const contextNote = cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
         if (file) { const draft = cfg.fileDraft?.(row); if (draft) extra.append(el('div', 'nl-meta nl-draft', draft)); const said = cfg.fileCommented?.(row); if (said) for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); extra.append(line); } } // comments not sent, and a file you commented on that its agent has not answered (#20735, #22262)
-        if (!file && !isQuestion && !isPermission && words) extra.append(el('div', 'nl-other-text', words));
+        if (!file && !isQuestion && !isPermission && words) { const text = el('div', 'nl-other-text', words); text.addEventListener('click', e => { if (e.target.closest('a, button') || String(globalThis.getSelection?.() || '') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; open(row); }); extra.append(text); } /* the body box is the row's own region, which the row library leaves alone: a click on its words opens the row, as before (proposals) */
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
         if (isQuestion) { const more = cfg.questionExtra?.(row); if (more) extra.append(more); }
         let actionNode = file ? null : actions(row), answerOnly = null;
