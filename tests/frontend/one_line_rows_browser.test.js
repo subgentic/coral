@@ -43,6 +43,11 @@ const GOALS = [
             const question=cards.find(r=>r.kind==='question'),permission=cards.find(r=>r.kind==='permission');
             assert.ok(question&&question.title.includes('npm test -- --coverage'),label+': the question row reads the ask: '+JSON.stringify(question));
             assert.ok(permission&&permission.title==='Frontend Dev asked for permission'&&permission.cmd&&permission.cmd.inside&&permission.cmd.below&&permission.cmd.text.includes('npm test -- --coverage --watch=false in the frontend folder and then push the result to the shared branch'),label+': the permission row says who asks and shows the whole command under it, inside the row: '+JSON.stringify(permission));
+            // Empty permission summaries (including a lead with no command) have no command box.
+            for (const summary of ['', 'Wants to run:   ']) {
+                await ev(`(async () => { window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => s.session_id === 'fe-id' ? {...s, waiting_summary: ${JSON.stringify(summary)}} : s); (await import((window.__coralStatic || '/static/') + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
+                await waitFor(`!!document.querySelector('#group-table-view .nl-permission') && !document.querySelector('#group-table-view .nl-permission .nl-command')`, label + ': empty permission has no command chip', 5000);
+            }
             // Goals folder
             await ev(`(() => { const R = window.fetch; window.fetch = (u, o) => /\\/api\\/goals(\\?|$)/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ goals: ${JSON.stringify(GOALS)} }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : R(u, o); return true; })()`);
             if (mobile) await ev(`(() => { const b = document.querySelector('.view-list-item[data-key="goals"]'); if (b) b.click(); return true; })()`);
