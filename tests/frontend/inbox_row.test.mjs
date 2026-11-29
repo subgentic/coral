@@ -47,10 +47,10 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.equal(list.getAttribute('role'), 'list'); assert.ok(list.classList.contains('ir-has-select') && list.classList.contains('ir-has-star') && list.classList.contains('ir-has-fold'));
     const child = rowOf({ kind: 'question', key: 'q:1', depth: 1, title: 'Keep guest checkout?', open: { run: () => ran.push('q-open') }, actions: [{ label: 'Answer', run: () => ran.push('answer') }, { label: 'Dismiss', run: () => ran.push('dismiss') }], status: { text: 'New', tone: 'blue' }, time: { at: at(60e3) } }, { phone: false }).row;
     group.append(goalBrief('the checkout is one page'), child); list.append(row, group); document.body.append(list);
-    click(side.querySelector('[data-ir-ctl=star]')); click(side.querySelector('[data-ir-ctl=team]')); click(side.querySelector('[data-ir-ctl=agent]')); click(side.querySelector('[data-ir-ctl="act:0"]')); click(main.querySelector('.ir-context'));
+    click(side.querySelector('[data-ir-ctl=star]')); click(side.querySelector('[data-ir-ctl=team]')); click(side.querySelector('[data-ir-ctl=agent]')); click(side.querySelector('[data-ir-ctl="act:0"]')); click(main.querySelector('.ir-context')); click(main.querySelector('.ir-context'));
     click(child.querySelector('[data-ir-ctl="act:1"]'));
     const box = row.querySelector('[data-ir-ctl=select]'); box.checked = true; box.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.deepEqual(ran, ['star', 'team', 'agent', 'act0', 'open', 'dismiss', 'sel:true'], 'act:1 runs that row\'s second action; a plain click opens; the checkbox reports');
+    assert.deepEqual(ran, ['star', 'team', 'agent', 'act0', 'fold:false', 'fold:true', 'dismiss', 'sel:true'], 'act:1 runs that row\'s second action; a plain click on a goal head folds then unfolds it (task #22509); the checkbox reports');
     ran.length = 0; click(fold); assert.equal(group.hidden, true); assert.equal(fold.getAttribute('aria-expanded'), 'false'); assert.match(row.getAttribute('aria-label'), /Collapsed$/); assert.deepEqual(ran, ['fold:false']);
     assert.equal(fold.getAttribute('aria-label'), 'Expand goal 104: Checkout flow refresh'); setFold(row, true); assert.equal(group.hidden, false); assert.equal(modelOf(row).fold.open, true);
     // keys: Enter opens, Space folds, Down moves to the next visible row with the same control
