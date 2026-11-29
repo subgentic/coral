@@ -1,6 +1,8 @@
 // A Needs you question with no choices keeps no empty line (task #22359, walk D: each kept ~70 px under its meta line for a Write an answer shown only on hover, so 30 rows ran ~3900 px).
 // At 1280 its Write an answer is a hover control at the right, beside Dismiss: the row is as tall as its lines, a hover moves nothing, and the button opens the question. At 390 the
 // button is in the row, as before, and no hover copy shows. Drives Chrome over CDP through agent_view_harness.js.
+// On the shared row library (task #22474, mock v4 "Plain question (no preset choices): Desktop puts Write an answer in Hover Bar (0 dead gap); Phone shows it inline"):
+// the hover word is Answer (mock v4: "Plain: Answer Dismiss ⋯"), named for the question it answers; the lowest drawn line is read from the library's slots (.ir-kind, .ir-choices).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -10,7 +12,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Input } = client;
-    const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
+    const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`, failures = [];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
@@ -27,21 +29,22 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // each row: its height, the lowest line drawn in it, and where its Write an answer is
             const read = `[...document.querySelectorAll('${T} .nl-row.nl-question')].filter(r => r.getClientRects().length).map(r => { const R = e => e.getBoundingClientRect(), b = R(r), cs = getComputedStyle(r), pad = parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
                 const seen = e => e.getClientRects().length && R(e).height > 0 && getComputedStyle(e).visibility !== 'hidden';
-                const lowest = Math.max(...[...r.querySelectorAll('.nl-title, .nl-body > .nl-meta, .nl-body > .nl-actions, .nl-side > *, .nl-check-hit, :scope > .nl-icon')].filter(seen).map(e => R(e).bottom)); // what is drawn: a hidden line's kept room is the empty line this checks for
-                const btn = (sel) => [...r.querySelectorAll(sel)].filter(e => e.textContent.trim() === 'Write an answer' && seen(e)).length;
-                return { h: Math.round(b.height), tail: Math.round(b.bottom - lowest - pad), body: btn('.nl-body .nl-actions button'), hover: btn('.nl-hover-actions button') }; })`;
+                const lowest = Math.max(...[...r.querySelectorAll('.nl-title, .nl-body > .nl-meta, .nl-body > .ir-choices, .nl-body > .ir-body-own, .nl-side > *, .nl-check-hit, :scope > .ir-kind')].filter(seen).map(e => R(e).bottom)); // what is drawn: a hidden line's kept room is the empty line this checks for
+                const btn = (sel, words) => [...r.querySelectorAll(sel)].filter(e => words.includes(e.textContent.trim()) && seen(e)).length;
+                return { h: Math.round(b.height), tail: Math.round(b.bottom - lowest - pad), body: btn('.nl-body .nl-actions button', ['Write an answer']), hover: btn('.nl-hover-actions button', ['Write an answer', 'Answer']) }; })`;
             const rest = await ev(read);
             assert.equal(rest.length, 3, `${w}: three question rows ` + JSON.stringify(rest));
             if (!mobile) {
-                assert.ok(rest.every(r => r.tail >= -1 && r.tail <= 2 && r.body === 0 && r.hover === 0), '1280: at rest a question with no choices is as tall as its lines, no empty line for a hidden button ' + JSON.stringify(rest));
+                if (!rest.every(r => r.tail >= -1 && r.tail <= 2 && r.body === 0 && r.hover === 0)) failures.push('1280: at rest a question with no choices is as tall as its lines, no empty line for a hidden button ' + JSON.stringify(rest)); // collected, so 390 is still checked
                 const p = await ev(`(() => { const b = document.querySelectorAll('${T} .nl-row.nl-question')[1].getBoundingClientRect(); return { x: Math.round(b.left + b.width / 3), y: Math.round(b.top + 12) }; })()`);
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await ev(framesJs(12));
                 const hov = await ev(read);
                 assert.deepEqual(hov.map(r => r.h), rest.map(r => r.h), '1280: a hover moves nothing ' + JSON.stringify([rest, hov]));
-                assert.equal(hov[1].hover, 1, '1280: hovered, Write an answer is a control at the right ' + JSON.stringify(hov));
-                const side = await ev(`(() => { const r = document.querySelectorAll('${T} .nl-row.nl-question')[1]; return [...r.querySelectorAll('.nl-hover-actions button')].map(b => b.textContent.trim()); })()`);
-                assert.deepEqual(side.slice(0, 2), ['Write an answer', 'Dismiss'], '1280: beside Dismiss ' + JSON.stringify(side));
-                await ev(`[...document.querySelectorAll('${T} .nl-row.nl-question')[1].querySelectorAll('.nl-hover-actions button')].find(b => b.textContent.trim() === 'Write an answer').click(); true`);
+                assert.equal(hov[1].hover, 1, '1280: hovered, Answer (Write an answer) is a control at the right ' + JSON.stringify(hov));
+                const side = await ev(`(() => { const r = document.querySelectorAll('${T} .nl-row.nl-question')[1]; return [...r.querySelectorAll('.nl-hover-actions button')].map(b => [b.textContent.trim(), b.title || b.getAttribute('aria-label') || '']); })()`);
+                assert.deepEqual(side.slice(0, 2).map(x => x[0]), ['Answer', 'Dismiss'], '1280: Answer beside Dismiss (mock v4) ' + JSON.stringify(side));
+                assert.match(side[0][1], /answer/i, '1280: the Answer control names what it does (Answer the question of its asker) ' + JSON.stringify(side));
+                await ev(`[...document.querySelectorAll('${T} .nl-row.nl-question')[1].querySelectorAll('.nl-hover-actions button')].find(b => b.textContent.trim() === 'Answer').click(); true`);
                 await waitFor(`[...document.querySelectorAll('dialog[open], [role=dialog]')].some(d => d.getClientRects().length && /Which berth size/.test(d.textContent))`, '1280: Write an answer opens the question', 6000);
                 await ev(`(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); return true; })()`);
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 });
@@ -50,6 +53,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             }
             console.log(`ok ${w}`);
         }
+        assert.deepEqual(failures, [], 'a question with no choices keeps no empty line');
         console.log('PASS a question with no choices keeps no empty line; its Write an answer is a hover control at 1280, in the row at 390');
     } finally { await removeBoards(ev, ['qa22359']).catch(() => {}); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
