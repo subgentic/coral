@@ -20,4 +20,7 @@ const make = ({ bar }) => {
 };
 { const { toggle, menu } = make({ bar: true }); aboveTabBar(menu, toggle); assert.equal(menu.style.bottom, 'calc(100% + 4px)', 'a menu that would run under the tab bar opens above its button'); }
 { const { toggle, menu } = make({ bar: false }); aboveTabBar(menu, toggle); assert.equal(menu.style.bottom, '', 'with no tab bar the same menu stays below (it fits the screen)'); }
+{ const { toggle, menu } = make({ bar: true }); menu.style.position='fixed'; aboveTabBar(menu,toggle); assert.equal(menu.style.top,'446px','lifted menu opens above its viewport toggle'); assert.equal(menu.style.bottom,'auto'); assert.equal(menu.style.maxHeight,'756px'); }
+{ const { toggle, menu } = make({ bar: true }); document.querySelector('nav').className='phone-nav'; menu.style.position='fixed'; aboveTabBar(menu,toggle); assert.equal(menu.style.top,'446px','current phone navigation is reserved too'); }
+{ const { toggle, menu } = make({ bar: true }); document.querySelector('nav').getBoundingClientRect=rect(0,0); aboveTabBar(menu,toggle); assert.equal(menu.style.bottom,'','hidden navigation reserves no space'); }
 console.log('PASS menu fit: a phone menu stops above the tab bar');

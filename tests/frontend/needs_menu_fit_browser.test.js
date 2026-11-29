@@ -85,7 +85,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 // A clipped host and a row near the phone navigation reproduce the live menu bug.
                 await ev(`(async()=>{const R=await import((window.__coralStatic||'/static/')+'inbox_row.js');const host=document.createElement('section');host.id='shared-menu-fit';Object.assign(host.style,{position:'fixed',left:'24px',right:'24px',top:'240px',bottom:'80px',overflow:'hidden',zIndex:'10',display:'flex',flexDirection:'column',justifyContent:'start',background:'var(--bg-primary)'});const list=R.rowList({label:'Shared menu regression'});const body=document.createElement('div');body.style.height='160px';body.textContent='Question details fill the shared row.';list.append(R.rowOf({body,kind:'question',key:'shared-menu-fit',title:'Where should the release go?',context:['Release question'],more:['Open','Answer','Chat','Dismiss'].map(label=>({label,run(){}}))},{phone:true}).row);host.append(list);document.body.append(host);return true})()`);
                 const more = `document.querySelector('#shared-menu-fit .ir-more')`;
-                for (const fallback of [false, true]) {
+                for (const nearBar of [false, true]) for (const fallback of [false, true]) {
+                    await ev(`(()=>{const h=document.getElementById('shared-menu-fit');h.style.top='${nearBar?560:240}px';h.querySelector('.ir-body').style.height='${nearBar?0:160}px';return true})()`);
                     if (fallback) await ev(`(()=>{const m=document.getElementById(${more}.getAttribute('aria-controls'));Object.defineProperty(m,'showPopover',{value:undefined,configurable:true});Object.defineProperty(m,'hidePopover',{value:undefined,configurable:true});return true})()`);
                     await ev(`${more}.focus();${more}.click();true`);
                     await waitFor(`document.getElementById(${more}.getAttribute('aria-controls'))?.hidden===false`,at+'shared row menu opens');await ev(framesJs(3));
@@ -93,7 +94,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     assert.ok(geometry.anchorGap<=8,at+'shared menu opens beside its toggle rather than below the tall row: '+JSON.stringify(geometry));
                     assert.ok(geometry.bounds[0]>=8&&geometry.bounds[2]<=w-8&&geometry.bounds[1]>=8&&geometry.bounds[3]<=geometry.limit-8,at+'shared menu stays above the tab bar and inside the viewport: '+JSON.stringify(geometry));
                     assert.ok(geometry.items.length===4&&geometry.items.every(b=>b.hit),at+'all four shared menu items pass hit testing: '+JSON.stringify(geometry));
-                    await shot('shared-menu-'+w+'-'+font+(fallback?'-fallback':''));
+                    await shot('shared-menu-'+w+'-'+font+(nearBar?'-near-bar':'')+(fallback?'-fallback':''));
                     for(const b of geometry.items){await client.Input.dispatchMouseEvent({type:'mousePressed',x:b.x,y:b.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:b.x,y:b.y,button:'left',clickCount:1});}
                     assert.deepEqual(await ev('window.__sharedMenuClicks'),geometry.items.map(b=>b.text),'all shared items receive a real pointer click');
                     await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
