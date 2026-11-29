@@ -35,13 +35,12 @@
 .ir-context { line-height: 18px; overflow-wrap: anywhere; }
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; }
-.ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 8px; }
+.ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 4px; }
 .ir-row:is(:hover, :focus-within) .ir-name { text-decoration: underline; }
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
 .ir-body { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); }
 .ir-body p { margin: 0; }
 .ir-body p + p { margin-top: 6px; }
-.ir-body-label { margin-bottom: 4px; }
 .ir-own { margin-top: 8px; }
 .ir-choices .btn { margin: 0; }
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
@@ -123,7 +122,8 @@
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
     .ir-side > .ir-star { order: -3; color: var(--warning); }
-    .ir-side > .ir-team { min-width: 36px; max-width: 84px; overflow: visible; display: inline-flex; }
+    .ir-side > .ir-team { min-width: 36px; max-width: 84px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+    .ir-team .team-label { display: contents; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
     .ir-side > .ir-agent { padding: 12px; margin: -12px; }

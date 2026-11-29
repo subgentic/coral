@@ -64,7 +64,7 @@ export const parts = {
     statusChip(text, tone = 'neutral') { return make('span', `chip ir-tone-${tone}`, text); },
     teamNode(team) {
         const w = make('span', 'ir-team');
-        w.append(team.key ? teamLabelLink(team.key) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
+        w.append(team.key ? teamLabelLink(team.key, { full: team.full, name: team.name }) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
         const a = w.querySelector('a, button'); if (a) a.dataset.irCtl = 'team'; w.title = w.textContent; return w;
     },
     agentNode(agent, showName = false) {
@@ -94,7 +94,7 @@ export const parts = {
     },
     bodyBox(body) {
         if (body instanceof Node) return own(body, 'ir-own ir-body-own');
-        const b = make('div', 'ir-body'); if (body.label) b.append(make('div', 'ir-body-label', body.label)); for (const t of body.text || []) b.append(make('p', '', txt(t))); return b;
+        const b = make('div', 'ir-body'), ps = (body.text?.length ? body.text : ['']).map(t => make('p', '', txt(t))); if (body.label) ps[0].prepend(make('span', 'ir-body-label', body.label), ' '); b.append(...ps); return b; // the label runs inline before the first line (mock v4)
     } };
 function segNode(s, i) {
     if (typeof s === 'string') return s.trim() ? document.createTextNode(txt(s)) : null;
@@ -105,7 +105,7 @@ function segNode(s, i) {
     if (s.goal) return linkOr(s.goal, 'ir-link', `⚑ #${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`);
     if (s.task) return linkOr(s.task, 'ir-link', `#${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`);
     if (s.reply) { const w = make('span', 'ir-reply'); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); return w; }
-    if (s.node) return own(s.node, 'ir-own');
+    if (s.node) { const w = make('span'); w.dataset.irOwn = ''; w.append(s.node); return w; } // inline in the line; the view's own node
     return null;
 }
 
@@ -148,13 +148,13 @@ export function inboxRow(o) {
 }
 
 const rowTitle = m => txt(m.title);
-const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitle(m)}`;
+const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitle(m)}${m.version ? ` ${txt(m.version)}` : ''}`; // the version is a word of the name, as the title shows it
 function rowLabel(m, team = '') {
     return [rowName(m), m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? timeSaid(m.time.at) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
 }
 const cellOf = (n, col, role = 'cell') => { n.dataset.col = col; n.setAttribute('role', role); return n; };
 
-/** The normal way in: a row from its model (spec section 3). x: { phone, table, moreMenu }. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
+/** The normal way in: a row from its model (spec section 3). x: { phone, table, span, moreMenu }; span: in a table, the data columns a goal head's title cell spans. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
 export function rowOf(m, x = {}) {
     const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone, name = rowTitle(m); // a table row is a normal two-band row on a phone (spec 12.1 point 8)
     let sel = null;
@@ -162,7 +162,7 @@ export function rowOf(m, x = {}) {
     const title = make('div', 'ir-title');
     const nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', name, 'open') : make('span', 'ir-name', name); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); title.append(nm);
     if (m.id != null) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
-    if (m.version) title.append(make('span', 'ir-ver', txt(m.version)));
+    if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
     const context = !table && m.context?.length ? [parts.contextLine(m.context)] : [];
     const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
     const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
@@ -185,6 +185,7 @@ export function rowOf(m, x = {}) {
     if (table) {
         row.classList.add('ir-trow'); row.setAttribute('role', 'row'); main.setAttribute('role', 'none'); side.setAttribute('role', 'none');
         if (row.firstChild.classList.contains('ir-sel')) cellOf(row.firstChild, 'sel');
+        const span = Number(x.span) || 0, nc = row.querySelector('.ir-name-cell'); if (span > 0 && nc) { nc.style.gridColumn = `span ${span + 1}`; nc.setAttribute('aria-colspan', String(span + 1)); } // a goal head over a table group: its title cell takes the data columns (spec 12.1)
         for (const [cls, col] of [['ir-star', 'star'], ['ir-team', 'team'], ['ir-agent', 'agent'], ['ir-status', 'status'], ['ir-time', 'time'], ['ir-fold', 'fold']]) { const n = side.querySelector(`:scope > .${cls}`); if (n) cellOf(n, col); }
         const a = side.querySelector(':scope > .ir-actions'); if (a) { a.setAttribute('role', 'cell'); a.setAttribute('aria-label', 'Actions'); }
     } else row.setAttribute('role', 'listitem');
@@ -203,8 +204,8 @@ export function modelOf(row) { return models.get(row)?.m; }
 
 /** The "Done when:" strip under an open goal. */
 export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief', `Done when: ${txt(text)}`); b.style.setProperty('--ir-depth', String(depth)); return b; }
-/** The container a goal head folds (role=group); label: the goal's words. */
-export function groupBody(id, open, label = '') { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
+/** The container a goal head folds (role=group, rowgroup with o.table); label: the goal's words. */
+export function groupBody(id, open, label = '', o = {}) { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', o.table ? 'rowgroup' : 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
 export function setFold(head, open) {
     const m = modelOf(head), b = head.querySelector(':scope > .ir-side > .ir-fold');

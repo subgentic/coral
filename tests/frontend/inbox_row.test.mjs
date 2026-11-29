@@ -186,6 +186,25 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.ok(!s.side.querySelector('.ir-cols') && !s.side.querySelector('.ir-agent'), 'no cols, no agent: nothing drawn');
 }
 
+// the amendment for task #22406: a versioned name, a table goal head over its group, an inline node segment, an inline body label
+{
+    const v = rowOf({ kind: 'item', key: 'v:1', title: 'beta-notes.txt', version: 'v3', open: { run() {} } }, { phone: false });
+    assert.equal(v.row.querySelector('.ir-title').textContent, 'beta-notes.txt v3', 'the version is a separate word of the title');
+    assert.match(v.row.getAttribute('aria-label'), /^File: beta-notes\.txt v3(\.|$)/, 'and of the name');
+    const g = rowOf({ kind: 'goal', key: 'g:9', id: 9, title: 'Docs', select: { checked: false, onChange() {} }, team: { text: 'harbor-web' }, fold: { open: true, controls: 'ir-g-9', onToggle() {} } }, { phone: false, table: true, span: 3 });
+    const nc = g.row.querySelector('[data-col=name]'); assert.equal(g.row.getAttribute('role'), 'row'); assert.equal(nc.getAttribute('role'), 'rowheader');
+    assert.equal(nc.getAttribute('aria-colspan'), '4'); assert.equal(nc.style.gridColumn, 'span 4', 'the title cell takes the name and 3 data columns');
+    assert.deepEqual([...g.row.querySelectorAll('[data-col]')].map(c => c.dataset.col), ['sel', 'name', 'star', 'team', 'agent', 'status', 'time', 'fold']);
+    assert.equal(groupBody('ir-g-9', true, 'Docs', { table: true }).getAttribute('role'), 'rowgroup'); assert.equal(groupBody('ir-g-8', true).getAttribute('role'), 'group');
+    const plain = rowOf({ kind: 'goal', key: 'g:8', title: 'x' }, { phone: false, table: true }); assert.equal(plain.row.querySelector('[data-col=name]').getAttribute('aria-colspan'), null, 'no span: one cell');
+    const seg = document.createElement('a'); seg.textContent = 'task #4';
+    const n = rowOf({ kind: 'question', key: 'q:9', title: 'Why?', context: ['Ann', { node: seg }] }, { phone: false }), w = seg.parentElement;
+    assert.equal(w.tagName, 'SPAN', 'a node segment stays in the line'); assert.equal(w.dataset.irOwn, ''); assert.equal(n.row.querySelector('.ir-context').textContent, 'Ann · task #4');
+    const lb = rowOf({ kind: 'item', key: 'n:1', title: 'x', body: { label: 'Your note:', text: ['Ship it.', 'Then tag.'] } }, { phone: false }).main.querySelector('.ir-body');
+    assert.deepEqual([...lb.children].map(c => c.tagName), ['P', 'P'], 'the body label runs inline (mock v4)'); assert.equal(lb.firstChild.textContent, 'Your note: Ship it.'); assert.equal(lb.querySelector('p > span.ir-body-label').textContent, 'Your note:');
+    assert.equal(rowOf({ kind: 'item', key: 'n:2', title: 'x', body: { label: 'Note:' } }, { phone: false }).main.querySelector('.ir-body').textContent, 'Note: ', 'a label alone');
+}
+
 // rowTime, taskState
 {
     assert.equal(rowTime(atN(10e3), 'ago', NOW), 'now'); assert.equal(rowTime(atN(14 * 60e3), 'ago', NOW), '14m ago'); assert.equal(rowTime(atN(3 * 3600e3), 'ago', NOW), '3h ago'); assert.equal(rowTime(atN(2 * 86400e3), 'ago', NOW), '2d ago');
@@ -196,4 +215,4 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.deepEqual(taskState('completed'), { text: 'Done', tone: 'green', ring: 'done' }); assert.deepEqual(taskState('pending'), { text: 'Queued', tone: 'neutral', ring: 'waiting' }); assert.equal(taskState('nonsense'), null);
     for (const s of ['in_progress', 'review_pending', 'blocked', 'parked', 'completed', 'pending', 'skipped', 'draft']) { const r = parts.taskRing(s); assert.equal(r.querySelector('svg').namespaceURI, 'http://www.w3.org/2000/svg', s); assert.equal(r.getAttribute('role'), 'img'); }
 }
-console.log('PASS inbox_row: slots in order for 5 kinds, row names, delegated listeners and keys, the hover budget, phone menu, swapRows focus, table roles and sort, any other kind with cols, rowTime, taskState');
+console.log('PASS inbox_row: slots in order for 5 kinds, row names, delegated listeners and keys, the hover budget, phone menu, swapRows focus, table roles and sort, any other kind with cols, versioned names, a table goal head, an inline body label, rowTime, taskState');
