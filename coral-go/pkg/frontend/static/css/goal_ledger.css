@@ -10,7 +10,8 @@
 .goal-decision-body>.btn{margin:8px 14px}
 .goals-view-switch{white-space:nowrap}
 .goals-view-switch b{font-weight:var(--fw-strong)}
-.gl-state-menu>.task-more-btn{font-size:var(--fs-md);min-height:32px;white-space:nowrap}
+.gl-state-menu>.task-more-btn{font-size:var(--fs-md);height:auto;min-height:var(--toolbar-control-h,32px);padding-block:0;box-sizing:border-box;white-space:nowrap}
+@media (max-width:767px),(pointer:coarse){.gl-state-menu>.task-more-btn{min-height:var(--control-touch-height,44px)}}
 #group-table-view[data-group='hub-inbox:goals'] .team-tb-pills{display:none}
 /* Keep the phone's goal controls in one row below the search. */
 @media(max-width:760px){
