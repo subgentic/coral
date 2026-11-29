@@ -32,3 +32,13 @@
 @media (max-width: 767px) { :root #group-table-view .inbox-starred-folder .inbox-folder-text > button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; } } /* a starred file's name is cut with an ellipsis on a phone (#19870, MUST-2) */
 .inbox-mail-star { margin-inline-end: 6px; font-size: var(--fs-lg); vertical-align: middle; } /* a starred chat's star on a phone, before its date (#19870, MUST-2) */
 .inbox-kind-icon[data-kind="saved_message"]::before { content: 'chat_bubble_outline'; }
+/* Task #22382: a row's team at its right, before the time, one look in every Inbox list (Needs you, Activity, Saved, Artifacts): small grey words, a long name cut with an ellipsis, its link plain until pointed at.
+   On a phone or touch the link is a 44 px tap target (it may overlap the lines around it). Each list places .inbox-side-team in its own right column. */
+.inbox-side-team { min-width: 0; max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.78125rem; font-weight: var(--fw-regular); color: var(--text-secondary); }
+.inbox-side-team .team-label { display: inline; }
+.inbox-side-team .team-label-link { color: inherit; text-decoration: none; }
+.inbox-side-team .team-label-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width:767px), (pointer:coarse) {
+    .inbox-side-team { max-width: 120px; }
+    .inbox-side-team .team-label-link { display: block; min-height: 44px; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

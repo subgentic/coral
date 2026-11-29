@@ -14,3 +14,11 @@ export function teamLabelLink(key, { full = '', name = '', cls = 'team-label' } 
     if (full.length > head.length) wrap.append(document.createTextNode(full.slice(head.length))); // " · computer"
     return wrap;
 }
+
+/** The team of an Inbox row at its right, before the time: one spot and one look in every Inbox list (task #22382, the Operator: "keep these consistent across different views"). node: the team's link (teamLabelLink) or its words.
+ * The look is .inbox-side-team (inbox_folders.css, loaded with the Inbox); each list places it in its own right column. */
+export function sideTeam(node, cls = '') {
+    const wrap = document.createElement('span'); wrap.className = `inbox-side-team${cls ? ` ${cls}` : ''}`;
+    wrap.append(typeof node === 'string' ? document.createTextNode(node) : node); wrap.title = wrap.textContent; // a long name ends in an ellipsis: its whole name is the tip
+    return wrap;
+}

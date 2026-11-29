@@ -748,7 +748,7 @@
     padding: 0 10px;
     transition-property: background-color, border-color, color, box-shadow; /* not visibility (.btn eases all): a control stayed over the row's time for 0.15 s after a leave (#22336) */
 }
-#group-table-view .needs-ledger .nl-group-head .team-label-link {
+#group-table-view .needs-ledger .nl-group-head .nl-body .team-label-link {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -896,7 +896,6 @@
     .nl-file .nl-meta .team-label-link { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; }
 }
 /* A file row's team at its right, before the agent, New and the time (task #22352); a long name is cut. On a phone it is the right column's middle line, the time under it. */
-.nl-side-team { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media(max-width:767px),(pointer:coarse) {
     .nl-file .nl-side > .nl-side-team { grid-column: 1 / -1; grid-row: 2; max-width: 120px; margin-block: -13px; } /* its 44 px tap area overlaps the lines around it */
     .nl-file .nl-side > .nl-side-team ~ .nl-when { grid-row: 3; } /* the wait stays last */
@@ -920,3 +919,26 @@
 /* #22355: the renderer restores this scroller explicitly; browser anchoring must
    not compensate again for the toolbar and rows replaced during refresh. */
 #group-table-view[data-group="hub-inbox:needs"] { overflow-anchor: none; }
+/* Task #22382 (the Operator: 'keep the location of the team common across different asks', 'Same with the goal groupings'): a question's, a prompt's, any row's and a goal head's team sit at the right
+   before the time, as a file's (#22352). At a mouse the hover controls stand over the team and the time together (one slot as wide as the wider of the two), so nothing moves on hover and nothing clashes. */
+@media (min-width:768px) and (pointer:fine) {
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > * { grid-row: 1; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > .nl-new { grid-column: 1; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > .nl-side-team { grid-column: 2; justify-self: end; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > .nl-when { grid-column: 3; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > .nl-hover-actions { grid-column: 2 / 4; justify-self: end; margin-right: 0; min-width: 0; }
+    :is(.nl-row:not(.nl-file), .nl-group-head) > .nl-side:has(> .nl-side-team) > :is(.nl-more, .nl-group-chevron) { grid-column: 4; }
+    :is(.nl-row, .nl-group-head):is(:hover,:focus-within) > .nl-side > .nl-hover-actions ~ .nl-side-team { visibility: hidden; }
+    @container (max-width: 36em) { .nl-row:not(.nl-file):is(:hover,:focus-within) > .nl-side > .nl-hover-actions ~ .nl-side-team { visibility: visible; } } /* a narrow row: the ⋯ menu, its team and time stay (task #22379) */
+}
+/* On a phone (and on touch) the right column is New and the ⋯, the team, then the time, as a file's; the team's 44 px tap area overlaps the lines around it. */
+@media(max-width:767px),(pointer:coarse) {
+    .nl-row:not(.nl-file) > .nl-side > .nl-side-team, .nl-group-head > .nl-side > .nl-side-team { max-width: 100%; margin-block: -13px; }
+}
+@media(max-width:767px) {
+    .nl-group-head > .nl-side:has(> .nl-side-team) { grid-template-rows: auto auto 44px; }
+    .nl-group-head > .nl-side > .nl-side-team { grid-column: 1 / -1; grid-row: 1; justify-self: end; }
+    .nl-group-head > .nl-side:has(> .nl-side-team) > .nl-when { grid-row: 2; }
+    .nl-group-head > .nl-side:has(> .nl-side-team) > :is(.nl-more, .nl-group-chevron) { grid-row: 3; }
+}

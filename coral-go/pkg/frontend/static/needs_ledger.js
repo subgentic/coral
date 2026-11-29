@@ -7,7 +7,9 @@ import { importOnce } from './import_once.js';
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
+import { sideTeam as sharedSideTeam } from './team_label_link.js';
 await loadStyles('needs_ledger.css');
+await loadStyles('inbox_folders.css'); // the Inbox lists' shared team look (.inbox-side-team, task #22382), also where the ledger draws outside the Inbox
 const folds = new Map();
 let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
@@ -97,10 +99,10 @@ export function needsLedger(cfg) {
         }
     }
     const checkboxTop = checkbox(rows, 'Select all items');
+    const sideTeam = (side, row, before) => { const link = row && teamLink(row); if (!link?.textContent.trim()) return; side.insertBefore(sharedSideTeam(link, 'nl-side-team'), before || null); }; // every row's team, and a goal's, in one spot at the right before the time (task #22382, the Operator: 'keep the location of the team common across different asks'; task #22352 for files)
     function meta(row, flat) {
         const a = about(row), box = el('div', 'nl-meta'), add = node => { if (!node?.textContent.trim()) return; if (box.childNodes.length) box.append(el('span', 'nl-sep', ' · ')); box.append(node); }; // only the parts present are joined: a welcome item or a run has no team (task #22344, 'Coral ·')
         add(agentLink(row));
-        if (flat || !a.goalId || permission(row)) add(teamLink(row));
         if (flat && a.goalId) add(goalLink(a));
         if (a.taskId && (flat || !permission(row))) add(taskLink(a));
         return box;
@@ -139,7 +141,7 @@ export function needsLedger(cfg) {
         body.append(heading);
         if (row.review) { const note = cfg.fileQuestion(row), words = note && safe(cfg.quoteFileQuestion(row) ? `"${note}"` : note); if (words && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(words)) { const line = el('div', 'nl-meta nl-file-question', words); body.append(line); cfg.linkQuestion(row, line); } /* a coral://artifacts reference is a link that opens that file (#15338): a link cannot sit in the file's button, so this question is its own line under it */ else if (words) heading.querySelector('.nl-file-open').append(el('span', 'nl-meta', words)); const draft = cfg.fileDraft?.(row); if (draft) body.append(el('div', 'nl-meta nl-draft', draft)); } // comments written and not sent stay on the row, as before (artifact_review_drafts)
         if (!row.review) body.append(meta(row, flat));
-        else { const link = teamLink(row); if (link) { const team = el('span', 'nl-meta nl-side-team'); team.append(link); side.append(team); } } // a file's team sits at the row's right, before its agent (task #22352, the Operator: "The team should be to the right side"), not on a line of its own
+        else sideTeam(side, row); // a file's team sits at the row's right, before its agent (task #22352, the Operator: "The team should be to the right side"), not on a line of its own
         const contextNote = cfg.contextNote(row); if (contextNote) body.append(el('div', 'nl-meta', safe(contextNote)));
         if (row.review) { const said = cfg.fileCommented?.(row); if (said) { r.dataset.commented = ''; for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); body.append(line); } } } // a file you commented on and its agent has not answered: your words and 'You commented ..., waiting for <agent>' (#20735 option A, kept on the ledger: #22262)
         if (!row.review && !isQuestion && !isPermission && words) body.append(el('div', 'nl-other-text', words));
@@ -167,7 +169,7 @@ export function needsLedger(cfg) {
         const inBody = new Set(actionNode instanceof Node ? [actionNode.querySelector('.inbox-remove-wait') && 'Remove from Needs you', actionNode.querySelector('.inbox-open-agent') && (isPermission ? 'Open terminal' : 'Open')].filter(Boolean) : []); // a still-waiting card says each step once (#22175): its body's Open agent and Remove, shown at rest, are not repeated at its top
         if (row.review) side.append(cfg.fileAgent(row));
         if (unread(row)) side.append(el('span', 'nl-new', 'New'));
-        const when = el('time', 'nl-when', cfg.when(row)); when.dateTime = row.waiting_since || ''; side.append(when);
+        const when = el('time', 'nl-when', cfg.when(row)); when.dateTime = row.waiting_since || ''; side.append(when); if (!row.review) { const a = about(row); if (flat || !a.goalId || permission(row)) sideTeam(side, row, when); } // in a goal's group the goal's head names the team
         if (!row.review) { const hover = el('span', 'nl-hover-actions'); for (const entry of extraActions.filter(x => (!isQuestion || ['Dismiss', 'Answered in chat', 'Remove from Needs you'].includes(x.label)) && !inBody.has(x.label))) hover.append(button(entry.label, 'btn btn-small btn-quiet', entry.run)); if (answerOnly) { const b = button('Write an answer', 'btn btn-small btn-quiet nl-answer-hover', () => answerOnly.click()); b.setAttribute('aria-label', answerOnly.getAttribute('aria-label') || 'Write an answer'); hover.prepend(b); } side.prepend(hover); more(side, extraActions, title); }
         else {
             cfg.dragFile?.(r, row); // a file row dragged onto Saved is saved (#11641)
@@ -248,8 +250,8 @@ export function needsLedger(cfg) {
                 toggle.dataset.ledgerGroup = g.key;
                 toggle.setAttribute('aria-expanded', String(openNow)); const title = el('span', 'nl-title'); if (g.a.goalId) title.append(el('span', 'nl-goal-id', `#${g.a.goalId}`), document.createTextNode(' '+safe(g.a.goalTitle || 'Goal'))); else title.textContent = 'Not tied to a goal'; toggle.append(title); main.append(toggle);
                 const counts = [questions.length ? `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` : '', files.length ? `${files.length} to review` : '', other.length ? `${other.length} other items` : ''].filter(Boolean).join(' · '), detail = el('div', 'nl-meta'); detail.append(el('strong', '', counts));
-                const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); if (g.a.goalId) { detail.append(document.createTextNode(' · ')); detail.append(teamLink(g.rows[0])); } main.append(detail); head.append(main);
-                const side = el('div', 'nl-side'); side.append(el('time', 'nl-when', cfg.when(ordered(g.rows)[0])));
+                const progress = cfg.goalProgress?.(g.a); if (progress) detail.append(document.createTextNode(' · '+progress)); main.append(detail); head.append(main);
+                const side = el('div', 'nl-side'); side.append(el('time', 'nl-when', cfg.when(ordered(g.rows)[0]))); if (g.a.goalId) sideTeam(side, g.rows[0], side.lastChild);
                 if (g.a.goalId) { const openGoal = () => cfg.openGoal(g.a); const hover = button('Open goal', 'btn btn-small btn-quiet nl-hover-actions', openGoal); side.prepend(hover); more(side, [{ label: 'Open goal', run: openGoal }], g.a.goalTitle); }
                 const chev = button('', 'btn btn-quiet btn-icon nl-group-chevron', () => toggle.click()), mark = icon('expand_more'); chev.append(mark);
                 groupBody.id = `needs-goal-body-${++groupBodyId}`; for (const b of [toggle, chev]) b.setAttribute('aria-controls', groupBody.id);
