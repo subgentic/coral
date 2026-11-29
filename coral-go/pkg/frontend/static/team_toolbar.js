@@ -31,7 +31,7 @@ function pillElements(p) {
     // more (#15830): the states the strip does not show, as one select after the pills (and the same options at the end of the compact select); it says the state when one of them is the view
     if (p.more && p.more.length) {
         const m = el('select', 'field list-bar-select team-tb-more'); m.setAttribute('aria-label', `${p.label}: other states`);
-        const none = el('option', null, 'More'); none.value = ''; m.append(none);
+        const none = el('option', null, 'More states'); none.value = ''; m.append(none);
         for (const it of p.more) {
             const text = `${it.label} ${it.count}`;
             const o = el('option', null, text); o.value = it.key; o.selected = p.current === it.key; m.append(o);

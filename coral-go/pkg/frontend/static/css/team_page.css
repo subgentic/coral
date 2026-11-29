@@ -50,7 +50,7 @@
 .goals-table-page { padding: var(--team-page-padding, 16px 24px 0); width: 100%; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
 .team-needs-list, #team-panel-branches { padding: var(--team-page-padding, 16px 24px 0); box-sizing: border-box; } /* Needs you and Branches keep the same gutter as the other tabs, on a phone too: Needs you touched both screen edges at 960 (#15324, walk 21 M3) and the text touched the left edge at 390 (walk 49) */
 .agentic-panel { --team-page-padding: 0; } /* dock tables fill the panel; their toolbar and cells supply the inner spacing */
-.goals-body, .team-tasks-body, .team-artifacts-body, .team-knowledge-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.goals-body, .team-agents-body, .team-tasks-body, .team-artifacts-body, .team-knowledge-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
 /* The one toolbar line of every list tab (#7717, team_toolbar.js; Messages, Tasks and Artifacts are list bars, Goals, Agents and Knowledge build a row of the same make): the search field, the state pills, the Filters and More icons, the tab's action at the right, 32 px high on a desktop.
    The pills become one compact select on the same line when the line is narrow (a container query on the row), and a phone wraps the line at most once with 44 px hit areas. */
 .team-panel .list-bar-search-row { flex-wrap: nowrap; align-items: center; gap: var(--toolbar-gap); container-type: inline-size; }
@@ -527,7 +527,7 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 .agents-rows.ir-table .ir-side > :is(.ir-team, .ir-agent) { display: none; }
 .agents-rows [data-col=model] { padding-left: 14px; }
 /* the model as a quiet mono chip and the lead's badge (mock v4) */
-.agent-model { display: inline-block; width: max-content; box-sizing: border-box; vertical-align: middle; font-family: var(--font-mono); font-size: calc(var(--fs-sm) * 21 / 22); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.agent-model { display: inline-block; width: max-content; box-sizing: border-box; vertical-align: middle; font-family: var(--font-mono); --fs-agent-model: 0.65625rem; font-size: var(--fs-agent-model); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .agent-lead { margin-left: 8px; font-size: var(--fs-sm); line-height: 16px; padding: 0 6px; border-radius: var(--radius-sm); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: var(--fw-medium); }
 
 /* The extra status select sits beside the segmented filter strip. */

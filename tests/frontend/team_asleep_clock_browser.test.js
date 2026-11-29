@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         const r = await ev(`import(${S} + 'team_agents_page.js').then(m => { const since = new Date(Date.now() - 5 * 60000).toISOString(); return { awake: m.onTaskWords({ task_since: since, availability: 'task_idle' }), asleep: m.onTaskWords({ task_since: since, availability: 'sleeping' }) }; })`);
-        assert.equal(r.awake, '5 m', 'an awake agent shows its time on the task: ' + JSON.stringify(r));
+        assert.equal(r.awake, '5m', 'an awake agent shows its time on the task: ' + JSON.stringify(r));
         assert.equal(r.asleep, '', 'a sleeping agent shows no running clock: ' + JSON.stringify(r));
         const c = await ev(`(() => { const m = document.createElement('div'); m.className = 'menu'; m.innerHTML = '<button class="menu-item">Sleep team</button><button class="menu-item menu-item-danger">Kill all</button>'; document.body.append(m);
             const a = getComputedStyle(m.children[0]).color, b = getComputedStyle(m.children[1]).color; m.remove();

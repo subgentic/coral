@@ -1,5 +1,5 @@
 // The team page's Agents view has two more columns (#14861, the Operator): Open tasks (the tasks assigned to the agent that are pending, in progress or in review; a link to the Tasks tab filtered to it) and Time on task (since the claim
-// of its task in progress: "1 h 12 m", a dash with none). Both sort. The board's /status answer is stubbed. 1280 px, and 390 px where they fold like the other columns (nothing wider than the screen).
+// of its task in progress: "1h 12m", a dash with none). Both sort. The board's /status answer is stubbed. 1280 px, and 390 px where they fold like the other columns (nothing wider than the screen).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
@@ -33,7 +33,7 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
             if (!mobile) {
                 check(grid.heads.some(x => /^Tasks/.test(x)) && grid.heads.some(x => /^On task/.test(x)), `${at}the two columns are there: ${JSON.stringify(grid.heads)}`);
                 const row = n => grid.rows.find(r => r.includes(n)) || '';
-                check(/\b3\b/.test(row('Backend Dev')) && /1 h 12 m/.test(row('Backend Dev')), `${at}Backend Dev: 3 open tasks, 1 h 12 m on its task: ${row('Backend Dev')}`);
+                check(/\b3\b/.test(row('Backend Dev')) && /1h 12m/.test(row('Backend Dev')), `${at}Backend Dev: 3 open tasks, 1h 12m on its task: ${row('Backend Dev')}`);
                 check(/\b1\b/.test(row('Frontend Dev')) && /5 m/.test(row('Frontend Dev')), `${at}Frontend Dev: 1 open task, 5 m: ${row('Frontend Dev')}`);
                 check(/\b0\b/.test(row('Orchestrator')) && /—/.test(row('Orchestrator')), `${at}Orchestrator: 0 open tasks and a dash for time: ${row('Orchestrator')}`);
                 // sortable

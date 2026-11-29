@@ -52,12 +52,12 @@ export function onTaskWords(a, now = Date.now()) {
     const at = claimedAt(a);
     if (at === null) return '';
     const mins = Math.max(0, Math.floor((now - at) / 60000));
-    if (mins < 1) return '<1 m';
-    if (mins < 60) return `${mins} m`;
+    if (mins < 1) return '<1m';
+    if (mins < 60) return `${mins}m`;
     const h = Math.floor(mins / 60), m = mins % 60;
-    if (h < 24) return m ? `${h} h ${m} m` : `${h} h`;
+    if (h < 24) return m ? `${h}h ${m}m` : `${h}h`;
     const d = Math.floor(h / 24), hh = h % 24;
-    return hh ? `${d} d ${hh} h` : `${d} d`;
+    return hh ? `${d}d ${hh}h` : `${d}d`;
 }
 let modelMemo = new WeakMap(); // each agent's model, worked out once per drawing: a sort asks for it on every compare (#18160)
 const modelOf = (a) => { let m = modelMemo.get(a); if (m === undefined) { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); m = s ? modelName(s.agent_type, s.model, sessionServer(s)) : ''; modelMemo.set(a, m); } return m; };
@@ -72,7 +72,7 @@ const taskLine = (t, a) => `#${Number(t.id)} ${t.status === 'pending' && t.parke
 /** What the agent is doing: its first task as one line, else the reason its status gives. */
 const joinedWords = (a) => (a.join_notice === 'told' ? 'Team told' : a.join_notice === 'not_told' ? 'Team not told yet' : ''); // an agent added to the team with no task yet: whether its Orchestrator was told (#17343)
 const startupOf = a => { const row = (state.liveSessions || []).find(s => inTeam(s, model.team) && (a.session_id ? s.session_id === a.session_id : s.name === a.name)); return row && row.waiting_for_input && row.waiting_kind === 'startup' ? row.waiting_summary : ''; };
-const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return t.title; return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
+const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return `#${Number(t.id)} ${t.title}`; return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
 const doingOf = (a) => startupOf(a) || (a.tasks && a.tasks.length ? taskLine(a.tasks[0], a) + (a.tasks.length > 1 ? ` (+${a.tasks.length - 1} more)` : '') : [a.reason || '', joinedWords(a)].filter(Boolean).join(' · '));
 
 /** The statuses with at least one agent, in the order of the chips, with their counts. */
@@ -216,7 +216,7 @@ function drawChips(host) {
 const TONE = { working: 'blue', needs_input: 'amber', unavailable: 'red' }; // any other state is the quiet grey chip
 const keyOf = ag => ag.subscriber_id || ag.session_id || ag.name;
 const agentRowTarget = (root, key) => { const r = root && [...root.querySelectorAll('.ir-row')].find(x => x.dataset.rowKey === String(key)); return r || null; };
-const sortBy = { key: null, dir: 'asc' };
+const sortBy = { key: 'onTask', dir: 'asc' };
 const SORTS = { name: ag => ag.name || '', status: statusWord, doing: doingOf, open: openTasksOf, onTask: ag => claimedAt(ag) === null ? 0 : Date.now() - claimedAt(ag), model: modelOf };
 const BLANK = { onTask: ag => claimedAt(ag) === null, model: ag => !modelOf(ag) }; // a row with nothing here is last under either order
 function sorted(rows) {
@@ -231,9 +231,9 @@ function agentModel(ag, table, searchShown) {
     if (open) open.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`);
     const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
-    const actions = [chat && { label: 'Open chat', run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
+    const actions = [wakeAct(ag), ag.availability !== 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, ag.availability === 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
     const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
-    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(t0.title || doing, () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
+    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
         { key: 'doing', node: doingNode },
         { key: 'open', align: 'end', node: open || el('span', null, '0') },
@@ -241,7 +241,7 @@ function agentModel(ag, table, searchShown) {
         ...(searchShown ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) || el('span') }] : []),
     ] : [...(modelChip ? [{ key: 'model', node: modelChip }] : []), ...(n ? [{ key: 'open', text: `${n} open` }] : []), ...(searchShown && searchChip((model.levels.get(ag.name) || {}).level) ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) }] : [])]; // a phone: the model and the open count sit in the strip beside the status
     return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
-        context: table ? [] : [shortDoing(ag, doing) || '\u2014'],
+        context: table ? [] : [ag.availability === 'sleeping' ? 'Idle · ready to wake' : shortDoing(ag, doing) || '\u2014'],
         status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : { label: '\u2014' }, cols, actions,
         open: { run: () => { if (chat) openChat(chat); else hooks.openAgent?.(ag, null); } } }; // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
 }
@@ -298,7 +298,7 @@ function watch() {
 
 /** Show the team's agents in `host`. hooks: onCount(n), openAgent(agent, opener). */
 export function showAgents(host, team, h = {}) {
-    if (team !== model.team) { sortBy.key = null; sortBy.dir = 'asc'; Object.assign(model, { team, data: null, filter: 'all', search: '', failed: '', loading: false }); }
+    if (team !== model.team) { sortBy.key = 'onTask'; sortBy.dir = 'asc'; Object.assign(model, { team, data: null, filter: 'all', search: '', failed: '', loading: false }); }
     hooks = h;
     if (!host.dataset.built) {
         host.dataset.built = '1';
