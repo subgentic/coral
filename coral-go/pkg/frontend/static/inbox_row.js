@@ -53,7 +53,7 @@ const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Numb
 // ── parts: the builders rowOf uses, for cells outside a row grid too ──
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 /** A link goes only to an in-app route ('/' or '#', never '//' or '/\\', which a browser reads as another host) or an https: address (Security's MUST on task #22459). */
-export const safeHref = h => typeof h === 'string' && (/^#/.test(h) || /^\/(?![/\\])/.test(h) || /^https:\/\//i.test(h));
+export const safeHref = h => typeof h === 'string' && !/[\t\r\n]/.test(h) && (/^#/.test(h) || /^\/(?![/\\])/.test(h) || /^https:\/\//i.test(h));
 const linkOr = (o, cls, text, ctl) => { if (o.href && !safeHref(o.href)) return make('span', cls, text); /* javascript:, data:, http: or protocol-relative: plain text, no link and no button */ const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
 const own = (node, cls) => { const w = make('div', cls); w.dataset.irOwn = ''; w.append(node); return w; };
 export const parts = {

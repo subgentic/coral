@@ -222,6 +222,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     const { safeHref } = R;
     for (const ok of ['/goals/104', '#team/a', 'https://example.com/x', 'HTTPS://example.com']) assert.ok(safeHref(ok), ok);
     for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'data:text/html,<b>x</b>', 'http://example.com', '//evil.example/x', '/\\evil.example/x', 'vbscript:x', 'file:///etc/passwd', 'mailto:a@b.c', '', undefined, null, 7]) assert.ok(!safeHref(bad), String(bad));
+    // a tab, CR or LF anywhere: the browser strips them from a URL, so '/\t/evil' and 'java\nscript:' would get past the prefix checks
+    assert.ok(!safeHref('/\t/evil.example/x'), 'a tab'); assert.ok(!safeHref('/\r/evil.example/x'), 'a CR'); assert.ok(!safeHref('/\n/evil.example/x'), 'an LF'); assert.ok(!safeHref('https://exa\nmple.com'), 'an LF in an https link'); assert.ok(!safeHref('#team\ta'), 'a tab in a hash route');
     for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://example.com', '//evil.example/x', '/\\evil.example/x']) {
         const run = () => { throw new Error('ran'); }, r = rowOf({ kind: 'item', key: `bad:${bad}`, title: 'A file', open: { href: bad, run }, context: [{ goal: { id: 1, title: 'G', href: bad } }, { task: { id: 2, title: 'T', href: bad, run } }], team: { text: 'team', href: bad } });
         assert.equal(r.row.querySelectorAll('a[href]').length, 0, `${bad}: no link`); assert.equal(r.row.querySelector('.ir-name').tagName, 'SPAN', `${bad}: the name is plain text`);
