@@ -54,7 +54,7 @@
 .ia-table.ir-table .artifact-goal-head .ir-name-cell { flex-wrap: wrap; padding-block: 8px; }
 .ia-table .artifact-goal-caption { flex: 1 0 100%; padding-left: 28px; box-sizing: border-box; }
 
-.list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { align-items: center; }
+.list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { align-items: center; margin-bottom: 0; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
  .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
  .list-bar-search-row > .artifact-table-controls { padding: 0; gap: 4px; min-width: 0; flex: 1 1 auto; }
