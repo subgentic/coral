@@ -743,6 +743,7 @@
     border-radius: var(--radius-md);
     min-height: var(--needs-control-height);
     padding: 0 10px;
+    transition-property: background-color, border-color, color, box-shadow; /* not visibility (.btn eases all): a control stayed over the row's time for 0.15 s after a leave (#22336) */
 }
 #group-table-view .needs-ledger .nl-group-head .team-label-link {
     color: inherit;
