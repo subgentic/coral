@@ -146,7 +146,7 @@ func TestAPromptReachesTheProgramOfAnNpmCmdShimWhole(t *testing.T) {
 					cmd.Stdout, cmd.Stderr, cmd.Dir = &out, &out, dir
 					cmd.Env = append(os.Environ(), argvEchoEnv+"=1")
 					require.NoError(t, cmd.Start())
-					timer := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
+					timer := time.AfterFunc(probeTimeout, func() { _ = cmd.Process.Kill() })
 					defer timer.Stop()
 					runErr := cmd.Wait()
 					got := strings.ReplaceAll(out.String(), "\r\n", "\n")
@@ -193,6 +193,9 @@ func TestAWrapperThatIsNotNpmsStartsWithoutThePromptAndSaysSo(t *testing.T) {
 		})
 	}
 }
+
+// probeTimeout bounds one PowerShell probe. The first PowerShell a loaded Windows runner starts can take over 30 s to come up (the first case of a shell took 30.17 s in run 46259953071 and the other five took 3 s together, #22491), so the bound is for a hung probe, not a slow start.
+const probeTimeout = 3 * time.Minute
 
 func mustLook(t *testing.T, name string) string {
 	t.Helper()
@@ -335,7 +338,7 @@ func TestAPlainPromptStillReachesAWrapperThatIsNotNpms(t *testing.T) {
 					cmd.Stdout, cmd.Stderr, cmd.Dir = &out, &out, dir
 					cmd.Env = append(os.Environ(), argvEchoEnv+"=1")
 					require.NoError(t, cmd.Start())
-					timer := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
+					timer := time.AfterFunc(probeTimeout, func() { _ = cmd.Process.Kill() })
 					defer timer.Stop()
 					_ = cmd.Wait()
 					got := strings.ReplaceAll(out.String(), "\r\n", "\n")
