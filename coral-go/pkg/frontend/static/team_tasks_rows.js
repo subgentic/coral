@@ -1,12 +1,12 @@
 /* The team page's Tasks list as rows of the shared library (task #22464, mock v4): a table at 1280 (Task, Goal, Files, Agent, Status, Updated; the goal column goes when the rows are grouped under goal heads), two-band
  * rows on a phone. A row selects (a check at 1280, a long press on a phone), and the selection bar is the one the data table draws (selection_bar.js). Lazy: team_tasks_page.js imports it. */
 import { importOnce } from './import_once.js';
+import { isCloud } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { selectionBar } from './selection_bar.js';
+const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
 const { statusWord } = await importOnce('./backlog_word.js');
-const { isCloud } = await importOnce('./server_base.js');
 const { rowList, rowOf, rowHeader, groupBody, setFold, parts } = R;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,7 +36,7 @@ export function taskRows(rows, o) {
     if (table) {
         // The Goal column goes when the list is too narrow for a 24-character Task and a 16-character Goal beside the short columns (about 1024 px of window); the Task keeps the room.
         const setCols = (noGoal) => {
-            const tracks = ['minmax(15rem, 2.4fr)', ...(grouped || noGoal ? [] : ['minmax(10rem, 1.3fr)']), hasFiles ? '4.5rem' : '0', 'minmax(5rem, 1fr)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
+            const tracks = ['minmax(15rem, 2.4fr)', ...(grouped || noGoal ? [] : ['minmax(10rem, 1.3fr)']), hasFiles ? '4.5rem' : '0', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
             list.style.setProperty('--ir-cols', `var(--ir-sel-cw) ${tracks.join(' ')}`);
             list.classList.toggle('tasks-no-goal', !grouped && noGoal);
         };

@@ -147,6 +147,7 @@ const AGENTS = [
             const sel = () => ev(`(() => { const trs = [...document.querySelectorAll('${T} tr.dt-mailed')]; const tick = e => e && getComputedStyle(e).display !== 'none'; return { on: trs.map(t => t.classList.contains('dt-selected')), pressed: trs.map(t => t.querySelector('button.dt-mail-lead').getAttribute('aria-checked')), tick: trs.map(t => tick(t.querySelector('.dt-mail-tick'))), bar: (document.querySelector('.team-tb-selection .dt-bar-count') || {}).textContent || '', lead: Math.round(trs[0].querySelector('button.dt-mail-lead').getBoundingClientRect().height), page: getComputedStyle(document.getElementById('inbox-page')).display }; })()`);
             await ev(`document.querySelectorAll('${T} tr.dt-mailed button.dt-mail-lead')[0].click(); true`);
             await waitFor(`document.querySelectorAll('${T} tr.dt-mailed.dt-selected').length === 1`, at + 'the avatar selects a task', 4000);
+            await waitFor(`!!document.querySelector('.dt-bar-count')`, at + 'the selection bar (its code loads on the first selection)', 8000);
             let q = await sel();
             const clip2 = await ev(CLIP);
             assert.ok(clip2.every(x => x.gap >= 12 && !x.clipped), at + 'and still, with a row selected ' + JSON.stringify(clip2));

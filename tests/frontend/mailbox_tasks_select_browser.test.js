@@ -102,6 +102,7 @@ const { coralReady } = require('./helpers/wait');
         const state = () => ev(`(() => { const r = document.querySelector('#group-table-view .gt-toolbar'), bar = document.querySelector('#group-table-view .dt-bar'); return { selecting: r.classList.contains('team-toolbar-selecting'), count: bar && !bar.hidden ? bar.querySelector('.dt-bar-count').textContent : '', actions: bar ? [...bar.querySelectorAll('button')].map(b => b.textContent) : [] }; })()`);
         assert.equal((await state()).selecting, false);
         await ev(`${cb(0)}.click(); ${cb(1)}.click(); true`);
+        await waitFor(`!!document.querySelector('#group-table-view .dt-bar-action')`, 'the selection bar (its code loads on the first selection)', 8000);
         let s = await state();
         assert.deepEqual([s.selecting, s.count, s.actions], [true, '2 selected', ['Mark done', 'Clear']], 'the bar takes the toolbar line ' + JSON.stringify(s));
         await ev(`[...document.querySelectorAll('#group-table-view .dt-bar-action')].find(b => b.textContent === 'Mark done').click(); true`);

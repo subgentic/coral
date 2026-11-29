@@ -34,13 +34,14 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 await shot('tasks-who-' + tag); continue;
             }
             // the Tasks rows (task #22464, mock v4): one agent cell, the doer's avatar and name; reviewers are not drawn beside it
-            const cells = await ev(`[...document.querySelectorAll('[role=tabpanel]:not([hidden]) .ir-row[data-task-id]')].map(r => { const c = r.querySelector('[data-col="agent"]'), a = c.querySelector('[data-ir-ctl=agent]'); return { id: r.dataset.taskId, label: a ? a.getAttribute('aria-label') : null, hover: a ? a.title : null, name: (c.querySelector('.ir-agent-name') || {}).textContent || '', text: a ? '' : c.textContent.trim(), dot: c.querySelectorAll('.ir-agent-dot').length }; })`);
+            const cells = await ev(`[...document.querySelectorAll('[role=tabpanel]:not([hidden]) .ir-row[data-task-id]')].map(r => { const c = r.querySelector('[data-col="agent"]'), a = c.querySelector('[data-ir-ctl=agent]'); return { id: r.dataset.taskId, label: a ? a.getAttribute('aria-label') : null, hover: a ? a.title : null, name: (c.querySelector('.ir-agent-name') || {}).textContent || '', text: a ? '' : c.textContent.trim(), dot: c.querySelectorAll('.ir-agent-dot').length, w: a ? Math.round(a.getBoundingClientRect().width) : 0 }; })`);
             const by = id => cells.find(c => c.id === String(id));
             assert.deepEqual([by(11).text, by(11).dot], ['\u2014', 0], `${tag}: nobody is a dash, no avatar: ${JSON.stringify(by(11))}`);
             const one = by(12); assert.deepEqual([one.label, one.hover, one.dot, one.name], ['Open Frontend Dev', 'Frontend Dev', 1, 'Frontend Dev'], `${tag}: an assignee is one avatar and the name: ${JSON.stringify(one)}`);
             assert.equal(by(13).name, 'Frontend Dev', `${tag}: a task in review shows the one who worked on it`);
             assert.equal(by(14).name, 'Data Science & Dashboarding', `${tag}: a done task shows who did it`);
             assert.equal(by(15).name, 'Backend Dev', `${tag}: and a done task with no reviewers the same`);
+            assert.ok(Math.max(...cells.map(c => c.w)) <= 140, `${tag}: the agent (avatar and name) is at most 140 px (8.5rem), the name cut with an ellipsis (${Math.max(...cells.map(c => c.w))} px)`);
             assert.equal(await ev(`document.querySelector('[role=tabpanel]:not([hidden]) .ir-head [data-col="agent"]').textContent.replace(/[^A-Za-z]/g, '')`), 'Agent', 'the head says Agent');
             await shot('tasks-who-' + tag);
             await ev(`(async () => { const sc = await import((window.__coralStatic || '/static/') + 'settings_core.js'); sc.applyTheme('light'); return true; })()`); await settle(400); await shot('tasks-who-' + tag + '-light');

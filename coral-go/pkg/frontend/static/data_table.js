@@ -22,7 +22,6 @@ import { markAgent } from './agent_live.js';
 import { whenText, shortWhen } from './when_text.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
-import { selectionBar } from './selection_bar.js';
 
 let lastTap = { id: '', at: -1e9 }; // the last group-heading tap the pointer path handled (every table draws again after a toggle, so this outlives the table that heard it)
 
@@ -640,7 +639,15 @@ export function dataTable(cfg) {
         void present;
     }
 
-    const drawBar = selectionBar({ bar, live, sel, st, clear: () => clear() });
+    // the bar's code (selection_bar.js) loads on the first selection, not at start (task #22534: the start path stays the size it was); a table with nothing selected has no bar to draw
+    let barDraw = null, barLoading = false;
+    const drawBar = () => {
+        if (barDraw) return barDraw();
+        if (!st.selected.size) { bar.hidden = true; return; }
+        if (barLoading) return;
+        barLoading = true;
+        importOnce('./selection_bar.js').then(m => { barDraw = m.selectionBar({ bar, live, sel, st, clear: () => clear() }); barDraw(); }, () => { barLoading = false; });
+    };
 
     function clear() { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; syncSelection(); }
     function syncSelectMode() { box.classList.toggle('dt-selecting', st.select); selectButton.textContent = st.select ? 'Done' : 'Select'; selectButton.setAttribute('aria-pressed', String(st.select)); }
