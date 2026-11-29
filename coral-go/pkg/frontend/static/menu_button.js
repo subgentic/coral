@@ -27,7 +27,7 @@ export function closeMenus({ restoreFocus = false } = {}) {
 function liftTableMenu(toggle, menu) {
     const style = menu.getAttribute('style'), popover = menu.getAttribute('popover');
     let marker = null;
-    Object.assign(menu.style, { position: 'fixed', inset: 'auto', margin: '0', translate: '', left: '0px', top: '0px', width: 'max-content', minWidth: '0', maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto' });
+    Object.assign(menu.style, { position: 'fixed', visibility: 'visible', inset: 'auto', margin: '0', translate: '', left: '0px', top: '0px', width: 'max-content', minWidth: '0', maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto' });
     if (typeof menu.showPopover === 'function') {
         menu.setAttribute('popover', 'manual');
         menu.showPopover();
