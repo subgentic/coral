@@ -54,6 +54,12 @@ const { removeBoards } = require('./helpers/board_cleanup');
             document.body.append(c); m.highlightBoard(c); const n = c.querySelectorAll('mark.mb-hit').length; c.remove(); return n; })()`);
         check('four occurrences in four text nodes of one body: four marks from one call', once === 4, `${once} marked`);
 
+        const modes = await ev(`(async () => { const m=await import((window.__coralStatic||'/static/')+'board_search.js'),id=m.boardSearchState().ids[0],c=document.createElement('div');
+            c.className='mb-table'; c.innerHTML='<div class="mb-message mb-thread-reply" data-message-id="'+id+'"><div class="mb-message-body">alpha hidden</div></div><div class="mb-message"><div class="mb-row-replies"><div class="mb-row-reply" data-message-id="'+id+'"><div class="mb-row-reply-words">alpha visible</div></div></div></div>';
+            document.body.append(c);m.highlightBoard(c);const table=[c.querySelector('.mb-thread-reply').classList.contains('mb-message-current'),c.querySelector('.mb-row-reply').classList.contains('mb-message-current')];
+            c.classList.remove('mb-table');m.highlightBoard(c);const chat=[c.querySelector('.mb-thread-reply').classList.contains('mb-message-current'),c.querySelector('.mb-row-reply').classList.contains('mb-message-current')];c.remove();return {table,chat};})()`);
+        check('Table marks the visible reply; Chat marks its standalone message, never the inactive preview',JSON.stringify(modes)==='{"table":[false,true],"chat":[true,false]}',JSON.stringify(modes));
+
         console.log('A phone');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 800, deviceScaleFactor: 2, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
