@@ -1,6 +1,7 @@
 // A branch row opens (#17543, walk 77 H1/L17): the row's button shows the commits the branch has over the base and the files they change, read when it is pressed, and the row names its agents
 // by what the server calls them. The server's answers are stood in (the real git reads are pinned in the Go tests); 1280 and 390 px.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -15,8 +16,8 @@ const { coralReady } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await client.Fetch.enable({ patterns: [{ urlPattern: '*/branches*' }] });
         const seen = [];
-        const repo = { base: 'main', more: 0, at: new Date().toISOString(), remote_unknown: false, ask: { name: 'beta77-repo', session_id: 'sess-1', agent_type: 'claude' },
-            worktrees: [{ branch: 'main', head: 'aaaaaaaaaaaa', ahead: 0, behind: 0, changed: 0, untracked: 0, main: true }, { branch: 'feature/stopwatch', head: 'bbbbbbbbbbbb', ahead: 1, behind: 0, changed: 0, untracked: 0, agents: [{ name: 'Developer 2', session_id: 'sess-1', agent_type: 'claude' }] }] };
+        const repo = { remote: { host: 'github.com', owner: 'acme', name: 'harbor-web' }, base: 'main', more: 0, at: new Date().toISOString(), remote_unknown: false, ask: { name: 'beta77-repo', session_id: 'sess-1', agent_type: 'claude' },
+            worktrees: [{ branch: 'main', head: 'aaaaaaaaaaaa', ahead: 0, behind: 0, changed: 0, untracked: 0, main: true }, { branch: 'feature/stopwatch', head: 'bbbbbbbbbbbb', ahead: 1, behind: 0, changed: 2, untracked: 0, pr: { number: 418, state: 'open', checks: 'passing' }, agents: [{ name: 'Designer', session_id: 'sess-2' }, { name: 'Developer 2', session_id: 'sess-1', agent_type: 'claude' }] }] };
         safePaused(client, async e => {
             const path = new URL(e.request.url).pathname;
             const json = (code, o) => client.Fetch.fulfillRequest({ requestId: e.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(o)).toString('base64') });
@@ -34,14 +35,49 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + `/team/${board}/branches` }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 2`, `${w}: the rows`, 4000);
             const rowText = await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].textContent`);
-            assert.match(rowText, /Agents: Developer 2/, `${w}: the row names its agent`);
+            assert.ok(await ev(`[...document.querySelectorAll('#team-panel-branches .branches-row:nth-child(2) .branches-stack [aria-label]')].some(n => n.getAttribute('aria-label') === 'Developer 2')`), `${w}: the avatar names its agent without a duplicate Agents line`);
+            assert.ok(!/Agents:|open · checks passing/.test(rowText), `${w}: no duplicate context`);
             assert.ok(await ev(`!document.querySelector('#team-panel-branches .branches-row .branches-detail-body:not([hidden])')`), `${w}: closed until pressed`);
-            await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.branches-more').click(); true`);
+            await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').click(); true`);
             await waitFor(`/Add the stopwatch/.test(document.getElementById('team-panel-branches').textContent)`, `${w}: the commit is listed`, 4000);
             const t = await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.branches-detail-body').textContent`);
             assert.match(t, /1 commit over main/); assert.match(t, /stopwatch\.html/); assert.match(t, /\+40 .2/);
             assert.deepEqual(seen, ['bbbbbbbbbbbb'], `${w}: asked once for that branch's head`);
-            assert.equal(await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.branches-more').getAttribute('aria-expanded')`), 'true');
+            assert.equal(await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').getAttribute('aria-expanded')`), 'true');
+            const design = await ev(`(() => { const p = document.querySelector('#team-panel-branches'), rows = [...p.querySelectorAll('.branches-row')], r = rows[1], box = r.querySelector('.branches-detail-body'); return {
+                mono: getComputedStyle(r.querySelector('.ir-name')).fontFamily,
+                badge: r.querySelector('.branches-badge').textContent,
+                icon: getComputedStyle(r.querySelector('.ir-kind')).color,
+                status: getComputedStyle(r.querySelector('.chip')).color,
+                clean: rows[0].querySelector('.ir-status').textContent,
+                bordered: parseFloat(getComputedStyle(box).borderTopWidth) >= 1,
+                overlap: getComputedStyle(r.querySelector('.branches-stack > :nth-child(2)')).marginLeft,
+                copy: r.getAttribute('aria-label'),
+                count: p.querySelector('.branches-count').textContent,
+                toolbar: !!p.querySelector('.branches-toolbar .branches-refresh')
+            }; })()`);
+            assert.match(design.mono, /mono/i); assert.equal(design.badge, 'PR #418'); assert.equal(design.clean, 'Clean');
+            assert.equal(design.icon, design.status, 'branch icon uses its semantic passing colour');
+            assert.ok(design.bordered); assert.equal(design.overlap, '-6px'); assert.equal(design.count, '2 worktrees'); assert.ok(design.toolbar);
+            if (process.env.CORAL_SCREENSHOT_DIR) {
+                fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
+                for (const theme of ['dark', 'light']) {
+                    await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
+                    fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/branches-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+                }
+            }
+            if (!mobile) {
+                await ev(`document.querySelector('#team-panel-branches [data-filter="dirty"]').click(); true`);
+                await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 1`, 'Uncommitted filter');
+                await ev(`document.querySelector('#team-panel-branches [data-filter="all"]').click(); true`);
+                await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 2`, 'All filter');
+                await ev(`(() => { const input = document.querySelector('.branches-search'); input.value = 'stopwatch'; input.dispatchEvent(new Event('input')); return true; })()`);
+                await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 1`, 'branch search');
+                await ev(`document.querySelector('.branches-refresh').click(); true`);
+                await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 1 && document.querySelector('.branches-search').value === 'stopwatch'`, 'refresh preserves search');
+                await ev(`(() => { const input = document.querySelector('.branches-search'); input.value = ''; input.dispatchEvent(new Event('input')); return true; })()`);
+                await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 2`, 'search cleared');
+            }
             assert.ok(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${w}: no sideways scroll`);
         }
         console.log('\nPASS a branch row opens to its commits and files');
