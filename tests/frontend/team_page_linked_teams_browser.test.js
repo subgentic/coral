@@ -29,7 +29,7 @@ const STATE = {
             return R(u, o); }; return true; })()`);
     const section = () => ev(`(() => { const s = [...document.querySelectorAll('#team-page-links')].find(e => window.__na.vis(e)); if (!s) return null;
         const a = [...s.querySelectorAll('a')].map(x => ({ text: x.textContent.replace(/\\s+/g, ' ').trim(), href: x.getAttribute('href'), target: x.getAttribute('target'), rel: x.getAttribute('rel') }));
-        return { text: s.textContent.replace(/\\s+/g, ' ').trim(), links: a, rows: [...s.querySelectorAll('li')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()), imgs: s.querySelectorAll('img').length, pwned: !!window.__pwned }; })()`);
+        return { text: s.textContent.replace(/\\s+/g, ' ').trim(), links: a, rows: [...s.querySelectorAll('.ir-row')].map(l => l.textContent.replace(/\\s+/g, ' ').trim()), imgs: s.querySelectorAll('img').length, pwned: !!window.__pwned }; })()`);
     const open = async (hub, answer, hubUrl) => {
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings'); await installTP(ev);
         await seed(ev, TEAM); await stub(hub, answer, hubUrl);
@@ -46,7 +46,7 @@ const STATE = {
             if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`).catch(() => {});
             await open('connected', { status: 200, body: STATE });
             await S.run(`${label}: linked to a Hub: both directions are listed, as text, with the computer each team is on`, async () => {
-                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] li')`, 'the section lists the links', 8000);
+                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] .ir-row')`, 'the section lists the links', 8000);
                 if (process.env.CORAL_SCREENSHOT_DIR) {
                     const fs = require('node:fs'), { setTheme } = require('./helpers/contrast');
                     fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
@@ -58,7 +58,7 @@ const STATE = {
                 }
                 const s = await section();
                 assert.equal(s.rows.length, 2, 'one row per link, both directions: ' + JSON.stringify(s.rows));
-                assert.ok(s.rows.some(r => /Design team/.test(r) && /Mac mini/.test(r) && /message/i.test(r)), 'the team that can message this one, with its computer: ' + JSON.stringify(s.rows));
+                assert.ok(s.rows.some(r => /Design team/.test(r) && /Mac mini/.test(r) && /Incoming/.test(r)), 'the team that can message this one, with its computer: ' + JSON.stringify(s.rows));
                 assert.ok(s.rows.some(r => /Docs/.test(r) && /<img/.test(r)), 'the team this one can message: its label is shown as text: ' + JSON.stringify(s.rows));
                 assert.equal(s.imgs, 0, 'a label is never markup'); assert.equal(s.pwned, false);
             });
@@ -71,7 +71,7 @@ const STATE = {
             await S.run(`${label}: links appear only in their own tab, and the address names it`, async () => {
                 for (const name of ['Tasks', 'Agents', 'Goals']) { await goTab(ev, settle, name); await settle(300); assert.equal(await section(), null, `links are absent on ${name}`); }
                 await goTab(ev, settle, 'Linked teams');
-                await waitFor(`!!document.querySelector('#team-page-links li')`, 'links return', 8000);
+                await waitFor(`!!document.querySelector('#team-page-links .ir-row')`, 'links return', 8000);
                 assert.match(await ev('location.pathname'), /\/linked$/);
                 assert.ok(await section());
             });
@@ -83,13 +83,13 @@ const STATE = {
             });
             await open('connected', { status: 200, body: STATE }, 'https://hub.example.test/some/path?team=x#frag');
             await S.run(`${label}: only the Hub's address is used: no path, query or team data`, async () => {
-                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] li')`, 'the section lists the links', 8000);
+                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] .ir-row')`, 'the section lists the links', 8000);
                 const s = await section(); const a = s.links.find(l => /Coral Hub/i.test(l.text));
                 assert.equal(a.href, 'https://hub.example.test/team-links');
             });
             await open('connected', { status: 200, body: STATE }, 'javascript:alert(1)');
             await S.run(`${label}: an unusable Hub address: the rows stay, there is no link out`, async () => {
-                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] li')`, 'the section lists the links', 8000);
+                await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] .ir-row')`, 'the section lists the links', 8000);
                 const s = await section(); assert.equal(s.rows.length, 2); assert.equal(s.links.length, 0, JSON.stringify(s.links));
             });
             await open('disabled', { status: 200, body: STATE });
