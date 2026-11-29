@@ -57,7 +57,7 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true } = {
         const { rowList, rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
         if (!isCurrent() || mine !== seq) return;
         const list = rowList({ label: 'Linked teams' });
-        list.append(...rows.map((l, i) => rowOf({ kind: 'link', kindLabel: 'Linked team', key: `link:${i}`, icon: linkIcon(), title: l.team, context: l.machine ? [l.machine] : [], status: { text: SAID[l.dir], tone: 'neutral' } }).row));
+        list.append(...rows.map((l, i) => rowOf({ kind: 'peer', kindLabel: 'Linked team', key: `peer:${i}`, icon: linkIcon(), title: l.team, context: l.machine ? [l.machine] : [], status: { text: SAID[l.dir], tone: 'neutral' } }).row));
         host.append(list);
     }
     host.hidden = false;
