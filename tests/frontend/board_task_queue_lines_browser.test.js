@@ -123,8 +123,8 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!document.querySelector('#board-panel-msgs .mb-queue-run')`, 'the team chat with collapsed task-queue rows');
         const panel = await ev(`(() => { const p = document.getElementById('board-panel-msgs');
             return { runs: p.querySelectorAll('.mb-queue-run').length, bubbles: p.querySelectorAll('.mb-message').length,
-                     humans: [...p.querySelectorAll('.mb-message-body')].map(b => b.textContent.trim()),
-                     firstRun: p.querySelector('.mb-queue-label').textContent, lastRuns: [...p.querySelectorAll('.mb-queue-label')].slice(-2).map(e => e.textContent).join(' | ') }; })()`);
+                     humans: [...p.querySelectorAll('.mb-message-body')].map(b => b.textContent.trim()).reverse(), // the panel's Table lists the newest first (task #22599): read oldest first
+                     firstRun: p.querySelector('.mb-queue-label').textContent, lastRuns: [...p.querySelectorAll('.mb-queue-label')].reverse().slice(-2).map(e => e.textContent).join(' | ') }; })()`);
         assert.equal(panel.bubbles, 7, 'the 6 human messages and the Coral notice are full messages');
         assert.equal(panel.runs, 8, 'each run of 4 task-queue lines between them is one row, and the notice splits the last two lines into two runs');
         assert.deepEqual(panel.humans.slice(0, 6), ['human 5', 'human 10', 'human 15', 'human 20', 'human 25', 'human 30']);

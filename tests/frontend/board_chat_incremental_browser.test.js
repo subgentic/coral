@@ -103,9 +103,9 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             brought.body.messages[0].content === 'the new one', brought && JSON.stringify(brought.body.messages.map(m => m.content)));
         await waitFor(`document.querySelectorAll('#board-panel-msgs .mb-message').length === 4`, 'the new message shown', { timeout: 5000, soft: true });
         const texts = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message-body')].map(e => e.textContent.trim())`);
-        check('it shows once, after the others', JSON.stringify(texts) === JSON.stringify(['before 1', 'before 2', 'before 3', 'the new one']), JSON.stringify(texts));
+        check('it shows once, before the others (the panel\'s Table lists the newest first, task #22599)', JSON.stringify(texts) === JSON.stringify(['the new one', 'before 3', 'before 2', 'before 1']), JSON.stringify(texts));
         const keptTags = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message')].map(n => n.__kept || null)`);
-        check('the earlier messages are the same nodes after the new one arrives (not rebuilt)', JSON.stringify(keptTags) === JSON.stringify(['m0', 'm1', 'm2', null]), JSON.stringify(keptTags));
+        check('the earlier messages are the same nodes after the new one arrives (not rebuilt)', JSON.stringify(keptTags) === JSON.stringify([null, 'm0', 'm1', 'm2']), JSON.stringify(keptTags));
         const newer = brought.body.messages[0].id;
         await until(() => reqs.some(r => r.q.get('after_id') === String(newer) && r.body), 'a poll after it');
         check('the next poll starts after it', reqs.some(r => r.q.get('after_id') === String(newer)));
@@ -116,7 +116,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         const shownAtOnce = await ev(`document.querySelectorAll('#board-panel-msgs .mb-message').length`);
         check('showing the panel again for the same board shows its messages at once', shownAtOnce === 4, String(shownAtOnce));
         const keptAgain = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message')].map(n => n.__kept || null)`);
-        check('and keeps the nodes it had', JSON.stringify(keptAgain) === JSON.stringify(['m0', 'm1', 'm2', null]), JSON.stringify(keptAgain));
+        check('and keeps the nodes it had', JSON.stringify(keptAgain) === JSON.stringify([null, 'm0', 'm1', 'm2']), JSON.stringify(keptAgain));
 
         await until(() => reqs.length > mark && settled(), 'its first request');
         check('and loads no page: only what is new', reqs.slice(mark).every(r => kind(r) === 'after'), JSON.stringify(reqs.slice(mark).map(kind)));

@@ -99,7 +99,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             return true;
         })()`);
         await waitFor(`document.querySelectorAll('#board-panel-msgs .mb-message').length === 5`, 'the team chat');
-        const chat = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message')].map(m => ({ body: m.querySelector('.mb-message-body').textContent.trim(), badge: !!m.querySelector('.mb-hub-user-badge') }))`);
+        const chat = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message')].map(m => ({ body: m.querySelector('.mb-message-body').textContent.trim(), badge: !!m.querySelector('.mb-hub-user-badge') })).reverse()`); // the panel's Table lists the newest first (task #22599): read oldest first
         assert.deepEqual(chat, [
             { body: 'from the hub', badge: true },
             { body: 'looks like one', badge: false },

@@ -147,6 +147,26 @@ function morphInto(parent, html, depth, added) {
             return;
         }
     }
+    // More nodes in the middle or at the start and every old node unchanged around them (a post that arrives at the top of a newest-first list, task #22599): the old nodes are kept and only the
+    // inserted markup is parsed, with the same check as the tail above (it must parse to exactly as many nodes as it has parts).
+    if (liveMatches && parts.length > prev.parts.length) {
+        let k = 0;
+        while (k < prev.parts.length && prev.parts[k].src === parts[k].src) k++;
+        let j = 0;
+        while (j < prev.parts.length - k && prev.parts[prev.parts.length - 1 - j].src === parts[parts.length - 1 - j].src) j++;
+        if (k + j === prev.parts.length) {
+            const mid = parts.slice(k, parts.length - j);
+            const fresh = parseNodes(mid.map(p => p.src).join(''));
+            if (fresh.length === mid.length) {
+                const before = prev.nodes[k] || null;
+                morphStats.kept += prev.parts.length;
+                morphStats.appended += fresh.length;
+                for (const nd of fresh) { parent.insertBefore(nd, before); if (nd.nodeType === 1) added.push(nd); }
+                _state.set(parent, { parts, nodes: [...prev.nodes.slice(0, k), ...fresh, ...prev.nodes.slice(k)] });
+                return;
+            }
+        }
+    }
     const aligned = liveMatches && prev.parts.length === parts.length;
     if (!aligned) { full(parent, html, parts, added); return; }
     const nodes = prev.nodes.slice();
