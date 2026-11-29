@@ -267,7 +267,7 @@ async function openMenu(toggle, items, x) {
         menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
     }
     (await importOnce('./menu_button.js')).toggleMenu(toggle);
-    if (toggle.getAttribute('aria-expanded') === 'true') (await importOnce('./menu_above_bar.js')).aboveTabBar(document.getElementById(toggle.getAttribute('aria-controls')));
+    if (toggle.getAttribute('aria-expanded') === 'true') (await importOnce('./menu_above_bar.js')).aboveTabBar(document.getElementById(toggle.getAttribute('aria-controls')), toggle);
 }
 function listChange(e) {
     const t = e.target; if (!(t instanceof HTMLInputElement) || t.closest('[data-ir-own]')) return;
