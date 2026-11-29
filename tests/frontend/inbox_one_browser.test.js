@@ -58,7 +58,7 @@ const AGENTS = (waiting) => waiting ? [
             const c = getComputedStyle(e), px = parseFloat(c.fontSize); const label = e.tagName + '.' + e.className + ' "' + e.textContent.trim().slice(0, 24) + '" ' + c.fontSize + '/' + c.fontWeight;
             if (c.fontFamily !== want) out.push('family ' + label); else if (!sizes.includes(px)) out.push('size ' + label); else if (!['400', '500', '600', '700'].includes(c.fontWeight)) out.push('weight ' + label); }
         return out; }`;
-    const SCALE = '[11, 12, 13, 13.5, 14, 15, 17, 20]'; // 15 px is a row's headline and 13.5 px its words (#19812, the approved list design)
+    const SCALE = '[11, 12, 12.5, 13, 13.5, 14, 15, 17, 20]'; // 15 px is a row's headline and 13.5 px its words (#19812, the approved list design); 12.5 px the shared row's metadata, --fs-ledger-meta (task #22405)
     const setAgents = waiting => ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const m = await import((window.__coralStatic || '/static/') + 'inbox_tab.js'); state.liveSessions = ${JSON.stringify(AGENTS(waiting))}; m.updateInboxTab(); return true; })()`);
     const tableTitle = () => ev(`(document.querySelector('#group-table-title') || {}).textContent`);
     try {
@@ -168,19 +168,21 @@ const AGENTS = (waiting) => waiting ? [
             // a row as the Saved mock draws it (#22108): a kind icon, the name (14/600) on line 1, the agent as an icon at the right; no buttons at rest, Remove from Saved and More on the row's hover or keyboard focus
             await mouseTo(2, 2);
             const ROW = '#group-table-view .saved-ledger .sl-row';
-            const look = await ev(`(() => { const r = document.querySelector('${ROW}'), name = r.querySelector('.sl-name'), cs = getComputedStyle(name); return { name: [cs.fontSize, cs.fontWeight], agent: r.querySelector('.sl-avatar')?.getAttribute('aria-label'), acts: getComputedStyle(r.querySelector('.sl-actions')).display }; })()`);
-            assert.deepEqual([look.name[0], look.name[1], look.agent, look.acts], ['14px', '600', 'Agent One', w === 1024 && await ev(`matchMedia('(hover: none)').matches`) ? 'flex' : 'none'], at + 'the name at 14/600, the agent as an icon, no buttons at rest: ' + JSON.stringify(look));
-            await ev(`document.querySelector('${ROW} .sl-name').focus(); true`);
-            await waitFor(`getComputedStyle(document.querySelector('${ROW} .sl-actions')).display === 'flex'`, at + 'the actions show when the keyboard is on the row', 3000);
-            assert.deepEqual(await ev(`[...document.querySelector('${ROW} .sl-actions').querySelectorAll(':scope > button, .inbox-row-more-toggle')].map(b => b.firstChild.textContent.trim())`), ['Remove from Saved', 'More'], at + 'Remove from Saved and More (a message has no star)');
-            await ev(`document.activeElement.blur(); true`);
-            const rowAt = await ev(`(() => { const r = document.querySelector('${ROW}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-            await mouseTo(rowAt.x, rowAt.y);
-            await waitFor(`getComputedStyle(document.querySelector('${ROW} .sl-actions')).display === 'flex' && getComputedStyle(document.querySelector('${ROW} .sl-right')).visibility === 'hidden'`, at + 'and on the row\'s hover, in the right side\'s place', 3000);
+            const look = await ev(`(() => { const r = document.querySelector('${ROW}'), name = r.querySelector('.ir-name'), cs = getComputedStyle(name); return { name: [cs.fontSize, cs.fontWeight], agent: r.querySelector('.ir-agent')?.title, acts: getComputedStyle(r.querySelector('.ir-actions')).visibility }; })()`); // the shared row (task #22405): the agent's dot is titled with its name; the hover actions are hidden at rest
+            assert.deepEqual([look.name[0], look.name[1], look.agent, look.acts], ['14px', '600', 'Agent One', mobile ? look.acts : w === 1024 && await ev(`matchMedia('(hover: none)').matches`) ? 'visible' : 'hidden'], at + 'the name at 14/600, the agent as an icon, no buttons at rest: ' + JSON.stringify(look));
+            if (!mobile) { // a phone has no hover bar: its actions are in the row's ⋯ (checked below)
+                await ev(`document.querySelector('${ROW} .ir-name').focus(); true`);
+                await waitFor(`getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible'`, at + 'the actions show when the keyboard is on the row', 3000);
+                assert.deepEqual(await ev(`[...document.querySelector('${ROW} .ir-actions').querySelectorAll(':scope > button')].map(b => b.getAttribute('aria-label').split(':')[0])`), ['Remove', 'More actions'], at + 'Remove and More (a message has no star)');
+                await ev(`document.activeElement.blur(); true`);
+                const rowAt = await ev(`(() => { const r = document.querySelector('${ROW}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+                await mouseTo(rowAt.x, rowAt.y);
+                await waitFor(`getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible' && [...document.querySelector('${ROW}').querySelectorAll('.ir-side > .ir-passive')].every(e => getComputedStyle(e).visibility === 'hidden')`, at + 'and on the row\'s hover, in the status and time\'s place', 3000);
+            } else assert.equal(await ev(`(() => { const m = document.querySelector('${ROW} .ir-more'); return !!m && m.getClientRects().length > 0 && /^More actions: /.test(m.getAttribute('aria-label')); })()`), true, at + 'a phone row: its actions behind the ⋯ in the strip');
             await mouseTo(2, 2);
             if (w === 1024) { // a touch screen has no hover: the actions are always drawn
                 await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
-                await waitFor(`matchMedia('(hover: none)').matches && getComputedStyle(document.querySelector('${ROW} .sl-actions')).display === 'flex'`, at + 'the actions show on touch without hover or focus', 3000);
+                await waitFor(`matchMedia('(hover: none)').matches && getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible'`, at + 'the actions show on touch without hover or focus', 3000);
             }
             assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].map(c => c.textContent.replace(/\\s+/g, ' ').trim() + (c.getAttribute('aria-pressed') === 'true' ? '*' : ''))`), ['Open*', 'Done'], at + 'Open and Done, a switch with no numbers');
             assert.deepEqual(await ev(`(${ON_SCALE})(document.getElementById('group-table-view'), ${SCALE})`), [], at + 'every text of the saved list is on the scale');
@@ -191,12 +193,12 @@ const AGENTS = (waiting) => waiting ? [
             assert.equal(await ev(`document.querySelector('#inbox-saved-bar .list-bar-search') === null`), true, at + 'and no second search box');
             await ev(`document.querySelector('${pane} [data-display-button]').click(); true`);
             // Mark done (in More) moves a row to Done, and Reopen brings it back
-            const menuPick = word => ev(`(() => { const b = [...document.querySelectorAll('${ROW} .menu-item')].find(x => x.textContent.trim() === '${word}'); if (!b) return false; b.click(); return true; })()`);
+            const menuPick = word => ev(`(async () => { const r = document.querySelector('${ROW}'), t = r.querySelector('.ir-more'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); await new Promise(f => setTimeout(f, 400)); const b = [...r.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === '${word}'); if (!b) return false; b.click(); return true; })()`); // the shared row builds its ⋯ menu on first open (task #22405)
             assert.equal(await menuPick('Mark done'), true, at + 'More holds Mark done');
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, at + 'Mark done moves the row out of Open', 8000);
             assert.equal(await ev(`document.getElementById('inbox-live').textContent`), 'Marked done', at + 'a polite line says so');
             await ev(`document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')[1].click(); true`);
-            await waitFor(`document.querySelectorAll('${ROW}').length === 2 && [...document.querySelectorAll('${ROW} .menu-item')].some(x => x.textContent.trim() === 'Reopen')`, at + 'Done lists them, with Reopen', 8000);
+            await waitFor(`document.querySelectorAll('${ROW}').length === 2`, at + 'Done lists them', 8000);
             assert.equal(await menuPick('Reopen'), true, at + 'More holds Reopen');
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, at + 'Reopen takes it out of Done', 8000);
             await ev(`document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')[0].click(); true`);
@@ -215,7 +217,7 @@ const AGENTS = (waiting) => waiting ? [
             await waitFor(`/Agent Three needs you/.test(document.getElementById('inbox-live').textContent)`, at + 'the announcement while Saved is shown', 5000);
             await setAgents(true);
             // a saved message's page: its link back, the message, and a bar with the primary last
-            await ev(`document.querySelector('${ROW} .sl-name').click(); true`);
+            await ev(`document.querySelector('${ROW} .ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#inbox-page .item-bar') && document.getElementById('inbox-page').checkVisibility()`, at + "the saved message's page", 8000);
             assert.equal(await ev(`document.querySelector('#inbox-page > .back-link').textContent`), '← Saved', at + 'back names Saved');
             assert.deepEqual(await ev(`(() => { const t = getComputedStyle(document.querySelector('#inbox-page .wf-item-title')); return [t.fontSize, t.fontWeight]; })()`), ['20px', '700'], at + 'the title is 20/700 (the item page title, Goal #84)');

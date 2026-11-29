@@ -30,7 +30,7 @@ const BASE = require('./test_base').BASE;
             await (await import(prefix + 'inbox_sidebar.js')).openInboxGroup('activity');
         })()`);
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length === 1`, 'the answered question is in Activity');
-        await ev(`document.querySelector('#group-table-view .al-row button.al-title').click(); true`);
+        await ev(`document.querySelector('#group-table-view .al-row button.ir-name').click(); true`);
         await waitFor(`document.querySelectorAll('.activity-thread-msg').length === 3`, 'the thread lists the question, the far reply and the agent\'s answer', 8000);
         assert.deepEqual(await ev(`[...document.querySelectorAll('.activity-thread-body')].map(e => e.textContent.trim())`), ['Keep the preview?', '@Ada I am done with this, kill it', 'Killed it.']);
         assert.deepEqual(await ev(`[...document.querySelectorAll('.activity-thread-name')].map(e => e.textContent)`), ['Ada', 'You', 'Ada']);

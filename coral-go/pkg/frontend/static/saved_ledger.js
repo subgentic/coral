@@ -41,5 +41,11 @@ export function fillSavedLedger(host, rows, x) {
     let list = host.querySelector(':scope > .saved-ledger');
     if (!list) { list = rowList({ tag: 'div', label: `Saved, ${rows.length}`, star: true, cls: 'saved-ledger' }); host.replaceChildren(list); }
     else list.setAttribute('aria-label', `Saved, ${rows.length}`);
-    swapRows(list, rows.map(r => rowOf(toRow(r), { ...(x.phone != null ? { phone: x.phone } : {}), ...(x.moreMenu ? { moreMenu: x.moreMenu } : {}) }).row));
+    swapRows(list, rows.map(r => named(rowOf(toRow(r), x.phone != null ? { phone: x.phone } : {}).row, r)));
+}
+/** The hover buttons say the row's whole name ("Remove: <words> (1 of 2)"), so two messages that start alike never share a button name (#6541). */
+function named(row, r) {
+    const said = r.label || r.name, title = String(r.name).trim();
+    if (said !== r.name) row.querySelectorAll('.ir-actions [aria-label]').forEach(b => { const l = b.getAttribute('aria-label'); if (l.endsWith(`: ${title}`)) b.setAttribute('aria-label', `${l.slice(0, -title.length)}${said}`); });
+    return row;
 }

@@ -1401,7 +1401,7 @@ function savedListSpec(where = '') {
         if (entries.length) { const line = DT.el('p', 'saved-ledger-count'); line.append(DT.el('b', '', `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`), // Done's line says done, so the two tabs do not read alike (task #22181)
             ` \u00b7 ${[(nf => nf ? `${nf} file${nf === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind === 'file').length), (nm => nm ? `${nm} message${nm === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind !== 'file').length)].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
         wrap.append(host); appendReviewPaging(wrap, true);
-        if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout(), moreMenu: (items, label, look) => moreMenu(items, label, { menu: true, look }) })).catch(e => console.error('saved list', e));
+        if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout() })).catch(e => console.error('saved list', e));
         return wrap; } };
 }
 /** A saved file's or message's facts and actions for the Saved page's row (saved_ledger.js, #22108). */

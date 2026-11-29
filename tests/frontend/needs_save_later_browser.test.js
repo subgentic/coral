@@ -65,10 +65,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // Saved lists it as a calm row (#22108): no Approve or Request changes on the row, the verdict is given in the file; "To review" says one is still owed
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`);
             await waitFor(`!!document.querySelector('.saved-ledger') && document.querySelector('.saved-ledger').textContent.includes('plan-1.md')`, at + 'Saved lists the file', 10000);
-            const row = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(e => e.textContent.includes('plan-1.md')); if (!r) return null; return { text: r.textContent.replace(/\\s+/g, ' '), tag: (r.querySelector('.sl-tag') || {}).textContent || '', agent: (r.querySelector('.sl-avatar') || {}).title || r.textContent, names: [...r.querySelectorAll('button')].map(b => (b.getAttribute('aria-label') || b.textContent).trim()) }; })()`);
+            const row = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(e => e.textContent.includes('plan-1.md')); if (!r) return null; return { text: r.textContent.replace(/\\s+/g, ' '), tag: ((r.querySelector('.ir-status') || {}).textContent || '').trim(), agent: (r.querySelector('.ir-agent') || {}).title || r.textContent, names: [...r.querySelectorAll('button')].map(b => (b.getAttribute('aria-label') || b.textContent).trim()) }; })()`);
             check(!!row, at + 'the saved file has a row');
             if (row) {
-                check(mobile || /"Ship plan 1\?"/.test(row.text), at + 'the file\'s question is on line 2, read from review_question as Needs you does: ' + row.text);
+                check(mobile || /["“]Ship plan 1\?["”]/.test(row.text), at + 'the file\'s question is on line 2, read from review_question as Needs you does: ' + row.text);
                 check(/Plan Writer/.test(row.agent), at + 'the sender is the row\'s agent, read from produced_by: ' + JSON.stringify(row.agent));
                 check(row.tag === 'To review', at + 'the tag says "To review": ' + JSON.stringify(row.tag));
                 check(!row.names.some(n => /^(Approve|Request changes|Deny|Comment):/.test(n)), at + 'no verdict buttons on the row: ' + JSON.stringify(row.names));
@@ -79,8 +79,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(counts.pill.every(p => p === 'Open'), at + 'the Open pill carries no number: ' + JSON.stringify(counts.pill));
             await shot(`saved-files-${w}`);
             // Remove from Saved: back to Needs you (on a desktop the row's button, on a phone the row's "..." menu)
-            if (!mobile) await ev(`document.querySelector('.saved-ledger button[aria-label="Remove from Saved: plan-1.md"]').click(); true`);
-            else { await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`); await waitFor(`!!document.querySelector('.menu-item[aria-label="Remove from Saved: plan-1.md"]')`, at + 'the menu has "Remove from Saved"', 5000); await ev(`document.querySelector('.menu-item[aria-label="Remove from Saved: plan-1.md"]').click(); true`); }
+            if (!mobile) await ev(`document.querySelector('.saved-ledger button[aria-label="Remove: plan-1.md"]').click(); true`); // the shared row's hover action: "Remove: <name>" (task #22405)
+            else { await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await waitFor(`[...document.querySelectorAll('.saved-ledger [role=menu]:not([hidden]) [role=menuitem]')].some(b => b.textContent.trim() === 'Remove')`, at + 'the menu has "Remove"', 5000); await ev(`[...document.querySelectorAll('.saved-ledger [role=menu]:not([hidden]) [role=menuitem]')].find(b => b.textContent.trim() === 'Remove').click(); true`); }
             await waitFor(`!document.querySelector('.saved-ledger') || !document.querySelector('.saved-ledger').textContent.includes('plan-1.md')`, at + 'it leaves Saved', 8000);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`${ROWS}.length === 3`, at + 'it is back in Needs you', 10000);

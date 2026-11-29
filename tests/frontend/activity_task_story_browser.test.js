@@ -1,4 +1,4 @@
-// U4 (#14444): the story under a task in Activity: each task heading has its own Story control (shut by default, its own state, independent of the heading button that opens the decisions); on, a row under the heading reads GET /api/thread for that team and task. 1280 and 390 px, real clicks; /api/thread is answered by the page.
+// U4 (#14444): the story under a task in Activity: each task heading's ⋯ menu has Story (shut by default, its own state, independent of the task's actions; on the shared row since task #22405); on, a row under the heading reads GET /api/thread for that team and task. 1280 and 390 px, real clicks; /api/thread is answered by the page.
 const assert=require('node:assert/strict');
 const { touchTap } = require('./helpers/touch_tap');
 const {connect}=require('./agent_view_harness');
@@ -23,31 +23,35 @@ const BASE=require('./test_base').BASE;
        { kind: 'file', id: 'f1', name: 'plan.md', by: 'Reviewer', state: 'approved', at: at(70) }, { kind: 'decision', id: 'd1', action: 'approve', actor: 'operator', item_kind: 'file', title: 'plan.md', note: '', at: at(60) },
        { kind: 'reply', id: 'r1', from: 'Reviewer', text: 'Thanks, merging', at: at(30) }, { kind: 'task_event', id: 'e2', event: 'done', at: at(10) } ];
        window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.href); if (u.pathname !== '/api/thread') return prev(url, opts); window.__threadCalls.push(u.search); return Promise.resolve(Response.json({ entries: [...E].reverse(), more: false, cursor: '' })); }; return true; })()`);
-   const tap=async(index)=>{await ev(framesJs());const p=await ev(`(()=>{const b=document.querySelectorAll('.activity-folder .al-group-toggle')[${index}];b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,hit:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}})()`);assert.ok(p.h>=44&&p.hit,'on-screen task target '+JSON.stringify(p));if(width===390)await touchTap(client, { x:p.x,y:p.y });else{await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});}};
-   const box=async(index)=>{await ev(`document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}].querySelector('.al-group-story').scrollIntoView({block:'center'});true`);await ev(framesJs(8));return box1(index);}; // the taller cards need the scroll to finish before the control is measured
-   const box1=async(index)=>ev(`(()=>{const tr=document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}],b=tr.querySelector('.al-group-story'),t=tr.querySelector('.al-group-toggle');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect(),q=t.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,h:Math.round(r.height),w:Math.round(r.width),pressed:b.getAttribute('aria-pressed'),inside:r.top>=q.top-1&&r.bottom<=q.bottom+1,inView:r.right<=innerWidth&&r.left>=0,toggleH:Math.round(q.height)}})()`);
    const tapAt=async p=>{if(width===390)await touchTap(client, { x:p.x,y:p.y });else{await client.Input.dispatchMouseEvent({type:'mouseMoved',x:p.x,y:p.y});await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});}};
-   assert.equal(await ev(`document.querySelectorAll('.activity-folder .al-group-story').length`),2,'each task heading has a Story control');
+   // the shared row (task #22405): a task's Story is an item in its row's ⋯ menu, under the goal's fold; the task's actions are always drawn under it (spec v5 section 8)
+   const more=async(index)=>{await ev(`document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}].scrollIntoView({block:'center'});true`);await ev(framesJs(8));
+     const row=await ev(`(()=>{const r=document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}].getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+12}})()`);
+     if(width!==390){await client.Input.dispatchMouseEvent({type:'mouseMoved',x:row.x,y:row.y});await ev(framesJs(4));} // at a mouse the ⋯ shows on the row's hover
+     return ev(`(()=>{const tr=document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}],b=tr.querySelector('.ir-more'),r=b.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,h:Math.round(r.height),w:Math.round(r.width),inView:r.right<=innerWidth&&r.left>=0&&r.width>0,hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}})()`);};
+   const pick=async(index,word)=>{const b=await more(index);assert.ok(b.inView&&b.hit&&(width!==390||b.h>=44&&b.w>=44),`the task's ⋯ is on screen${width===390?' and a 44 px target':''}: `+JSON.stringify(b));await tapAt(b);
+     await waitFor(`[...document.querySelectorAll('.activity-folder .al-subgroup-head')[${index}].parentElement.querySelectorAll('[role=menu]:not([hidden]) .menu-item')].some(m=>m.textContent.trim()===${JSON.stringify(word)})`,`the ⋯ menu offers ${word}`);
+     const m=await ev(`(()=>{const it=[...document.querySelectorAll('[role=menu]:not([hidden]) .menu-item')].find(m=>m.textContent.trim()===${JSON.stringify(word)});it.scrollIntoView({block:'nearest'});const r=it.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}})()`);await tapAt(m);};
+   assert.equal(await ev(`[...document.querySelectorAll('.activity-folder .al-subgroup-head')].filter(t=>!!t.querySelector('.ir-more')).length`),2,'each task heading has its ⋯ menu');
    assert.equal(await ev(`document.querySelectorAll('.activity-folder .thread-story').length`),0,'no story until it is asked for');
-   let sb=await box(0);
-   assert.ok(sb.pressed==='false'&&sb.h>=44&&sb.w>=44&&sb.inside&&sb.inView&&sb.toggleH>=44,'Story is a 44 px control inside its heading, unpressed: '+JSON.stringify(sb));
-   await tapAt(sb);
+   const acts=await ev(`document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').length`);
+   assert.equal(acts,8,'every action is drawn under its open goal');
+   await pick(0,'Story');
    await waitFor(`!!document.querySelector('.activity-folder .thread-story .thread-list li')`,'the story is read and drawn under the heading',10000);
-   const story=await ev(`(()=>{const head=document.querySelectorAll('.activity-folder .al-subgroup-head')[0],row=head.nextElementSibling,items=[...document.querySelectorAll('.activity-folder .thread-list li')].map(li=>li.textContent.replace(/\\s+/g,' ').trim());return{rowIsStory:!!row&&row.classList.contains('al-story-row'),itemsShown:head.querySelector('.al-group-toggle').getAttribute('aria-expanded'),pressed:head.querySelector('.al-group-story').getAttribute('aria-pressed'),items,calls:window.__threadCalls,scroll:document.documentElement.scrollWidth-document.documentElement.clientWidth}})()`);
-   assert.ok(story.rowIsStory&&story.pressed==='true','the story is a row under the heading');
-   assert.equal(story.itemsShown,'false','the story is independent of the decisions: the task is still shut');
+   const story=await ev(`(()=>{const head=document.querySelector('.activity-folder .al-story-row')?.previousElementSibling,items=[...document.querySelectorAll('.activity-folder .thread-list li')].map(li=>li.textContent.replace(/\\s+/g,' ').trim());return{rowIsStory:!!head&&head.classList.contains('al-subgroup-head'),items,calls:window.__threadCalls,acts:document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').length,scroll:document.documentElement.scrollWidth-document.documentElement.clientWidth}})()`);
+   assert.ok(story.rowIsStory,'the story is a row right under its task heading');
+   assert.equal(story.acts,acts,'the story is independent of the actions: the task\'s actions are all still drawn');
    assert.equal(story.items.length,6,'six entries: '+JSON.stringify(story.items));
    assert.ok(/Task created/.test(story.items[0])&&/Task done/.test(story.items[5]),'oldest first, ending on Task done: '+JSON.stringify([story.items[0],story.items[5]]));
    assert.ok(story.items.some(t=>/Approved/.test(t)&&/plan\.md/.test(t)),'your decision is in the story');
    assert.ok(story.calls.some(s=>/team=alpha/.test(s)&&/task=11/.test(s)&&/order=desc/.test(s)),'the read names the row\'s team and task: '+JSON.stringify(story.calls));
    assert.ok(story.scroll<=0,'no sideways scroll');
    if(process.env.CORAL_SCREENSHOT_DIR)require('node:fs').writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-story-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
-   // the heading button opens the decisions without touching the story; Story shuts the story alone
-   await tap(0);await waitFor(`document.querySelectorAll('.activity-folder .al-row').length>2`,'the heading opens the task\'s actions');
-   assert.ok(await ev(`!!document.querySelector('.activity-folder .thread-story')`),'the story stays while the actions open');
-   sb=await box(0);await tapAt(sb);
-   await waitFor(`!document.querySelector('.activity-folder .thread-story')`,'Story shuts the story');
-   assert.ok(await ev(`document.querySelectorAll('.activity-folder .al-row').length>2`),'and leaves the actions open');
+   // Hide story shuts the story alone; the actions stay
+   const idx=await ev(`[...document.querySelectorAll('.activity-folder .al-subgroup-head')].findIndex(t=>t.nextElementSibling?.classList.contains('al-story-row'))`);
+   await pick(idx,'Hide story');
+   await waitFor(`!document.querySelector('.activity-folder .thread-story')`,'Hide story shuts the story');
+   assert.equal(await ev(`document.querySelectorAll('.activity-folder .al-row:not(.al-group-head):not(.al-subgroup-head)').length`),acts,'and leaves the actions drawn');
   }
   console.log('PASS Activity: the story under a task, its own Story control, the read for that team and task, at desktop and phone');
  }finally{await client.close()}

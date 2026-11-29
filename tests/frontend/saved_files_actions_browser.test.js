@@ -43,29 +43,29 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`!!document.querySelector('.saved-ledger') && document.querySelectorAll('.saved-ledger .sl-row').length === 2`, at + 'Saved lists the two files', 15000);
             await ev(framesJs(4));
             if (!mobile) { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 }); await ev(framesJs(3)); }
-            // the row (#22108, the Saved mock): no buttons at rest; with the pointer on it, Remove from Saved, Star and More take the right side's place; a phone has one 44x44 "..." menu
+            // the shared row (task #22405, mock v4): no buttons at rest; with the pointer on it, Remove and More take Status and Time's place and the star shows in its own slot; a phone has one 44x44 "..." menu
             const row = `[...document.querySelectorAll('.saved-ledger .sl-row')].find(r => /plan-1\\.md/.test(r.textContent))`; // plan-2 is newer, so it is first (newest saved first)
-            const rest = await ev(`(() => { const r = ${row}; return { tag: r.querySelector('.sl-tag')?.textContent, actions: getComputedStyle(r.querySelector('.sl-actions')).display, approve: !!r.querySelector('[data-slot="approve"], .inbox-approve-action') }; })()`);
+            const rest = await ev(`(() => { const r = ${row}; return { tag: r.querySelector('.ir-status')?.textContent.trim(), actions: getComputedStyle(r.querySelector('.ir-actions')).visibility, approve: !!r.querySelector('[data-slot="approve"], .inbox-approve-action') }; })()`);
             check(rest.tag === 'To review' && !rest.approve, at + 'the row says To review and has no Approve: ' + JSON.stringify(rest));
             if (!mobile) {
-                check(rest.actions === 'none', at + 'no buttons at rest: ' + rest.actions);
+                check(rest.actions === 'hidden', at + 'no buttons at rest: ' + rest.actions);
                 const at1 = await ev(`(() => { const r = ${row}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: at1.x, y: at1.y }); await ev(framesJs(3));
-                const hover = await ev(`(() => { const r = ${row}; return { shown: getComputedStyle(r.querySelector('.sl-actions')).display, names: [...r.querySelectorAll('.sl-actions > button, .sl-actions .inbox-row-more-toggle')].map(b => b.getAttribute('aria-label')), right: getComputedStyle(r.querySelector('.sl-right')).visibility === 'hidden' ? 'none' : 'shown' }; })()`);
-                check(hover.shown === 'flex' && hover.right === 'none' && JSON.stringify(hover.names) === JSON.stringify(['Remove from Saved: plan-1.md', 'Star: plan-1.md', 'More actions for plan-1.md']), at + 'on hover the actions take the right side\'s place: ' + JSON.stringify(hover));
+                const hover = await ev(`(() => { const r = ${row}, star = r.querySelector('button.ir-star'); return { shown: getComputedStyle(r.querySelector('.ir-actions')).visibility, names: [...r.querySelectorAll('.ir-actions > button')].map(b => b.getAttribute('aria-label')), star: star && getComputedStyle(star).visibility === 'visible' ? star.getAttribute('aria-label') : null, right: [...r.querySelectorAll('.ir-status, .ir-time')].every(n => getComputedStyle(n).visibility === 'hidden') ? 'none' : 'shown' }; })()`);
+                check(hover.shown === 'visible' && hover.right === 'none' && hover.star === 'Star plan-1.md' && JSON.stringify(hover.names) === JSON.stringify(['Remove: plan-1.md', 'More actions: plan-1.md']), at + 'on hover Remove and More take Status and Time\'s place, the star shows: ' + JSON.stringify(hover));
             } else {
-                const dots = await ev(`(() => { const b = ${row}.querySelector('.inbox-row-more-toggle'), r = b.getBoundingClientRect(); return { w: r.width, h: r.height, label: b.getAttribute('aria-label') }; })()`);
-                check(dots.w >= 44 && dots.h >= 44 && dots.label === 'More actions for plan-1.md', at + 'a phone row has a 44x44 menu: ' + JSON.stringify(dots));
+                const dots = await ev(`(() => { const b = ${row}.querySelector('[data-ir-ctl="menu"]'), r = b.getBoundingClientRect(); return { w: r.width, h: r.height, label: b.getAttribute('aria-label') }; })()`);
+                check(dots.w >= 44 && dots.h >= 44 && dots.label === 'More actions: plan-1.md', at + 'a phone row has a 44x44 menu: ' + JSON.stringify(dots));
             }
             await shot(`saved-actions-${w}`);
             // the dots
-            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`);
+            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`);
             await waitFor(`!!document.querySelector('.saved-ledger .menu:not([hidden]) .menu-item')`, at + 'the dots open', 5000);
             const items = await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].map(x => x.textContent.trim())`);
-            check(JSON.stringify(items) === JSON.stringify(mobile ? ['Open', 'Remove from Saved', 'Star', 'Copy version ID', 'Dismiss'] : ['Copy version ID', 'Dismiss']), at + 'the dots hold: ' + JSON.stringify(items));
-            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`); await new Promise(r => setTimeout(r, 250)); // sleep-ok: the menu closes (the same button again)
+            check(JSON.stringify(items) === JSON.stringify(mobile ? ['Open', 'Remove', 'Copy version ID', 'Dismiss', 'Star'] : ['Copy version ID', 'Dismiss']), at + 'the dots hold: ' + JSON.stringify(items));
+            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await new Promise(r => setTimeout(r, 250)); // sleep-ok: the menu closes (the same button again)
             // Dismiss: out of Saved, with a toast and Undo
-            { await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`); await waitFor(`!!document.querySelector('.saved-ledger .menu-item[aria-label="Dismiss: plan-1.md"]')`, at + 'the dots have Dismiss', 5000); await ev(`document.querySelector('.saved-ledger .menu-item[aria-label="Dismiss: plan-1.md"]').click(); true`); }
+            { await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await waitFor(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].some(x => x.textContent.trim() === 'Dismiss')`, at + 'the dots have Dismiss', 5000); await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(x => x.textContent.trim() === 'Dismiss').click(); true`); }
             await waitFor(`document.querySelectorAll('.saved-ledger .sl-row').length === 1`, at + 'the ignored file leaves Saved', 8000);
             check(JSON.stringify(await rowsOf()) === JSON.stringify(['plan-2']), at + 'the other stays: ' + JSON.stringify(await rowsOf()));
             let calls = await ev(`window.__calls`);
@@ -77,9 +77,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(calls.length === 2 && calls[1].body.decision === 'unignore', at + 'Undo is one "unignore": ' + JSON.stringify(calls));
             // A read already in flight when Undo lands (the no-team read is slow, #13601): its team list was taken before the Undo's write, so it must not be the answer Saved shows
             await ev(`window.__ntDelay = 1500; true`);
-            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`);
-            await waitFor(`!!document.querySelector('.saved-ledger .menu-item[aria-label="Dismiss: plan-1.md"]')`, at + 'the dots have Dismiss (second time)', 5000);
-            await ev(`document.querySelector('.saved-ledger .menu-item[aria-label="Dismiss: plan-1.md"]').click(); true`);
+            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`);
+            await waitFor(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].some(x => x.textContent.trim() === 'Dismiss')`, at + 'the dots have Dismiss (second time)', 5000);
+            await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(x => x.textContent.trim() === 'Dismiss').click(); true`);
             await waitFor(`document.querySelectorAll('.saved-ledger .sl-row').length === 1`, at + 'the second Dismiss leaves Saved', 8000);
             await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Dismissed: plan-1\\.md/.test(t.textContent) && [...t.querySelectorAll('button')].some(b => b.textContent.trim() === 'Undo'))`, at + 'the second toast, with Undo', 8000);
             await ev(`import(${S} + 'inbox_reviews.js').then(m => { window.__inFlight = m.refreshReviews(true); return true; })`); // a refresh starts now and is held by the slow read

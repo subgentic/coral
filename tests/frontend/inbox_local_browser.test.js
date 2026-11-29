@@ -39,7 +39,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             dockShown: !!dock && getComputedStyle(dock).display !== 'none' && dock.getClientRects().length > 0 && !dock.classList.contains('collapsed') || (!!dock && dock.classList.contains('mobile-panel-overlay')), dockHasSavedTab: vis('agentic-tab-saved'),
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     let BOARD = ''; // the board this suite makes, taken away again in the finally (#4959)
-    const LINK = `[...document.querySelectorAll('#group-table-view .saved-ledger .sl-name')].find(l => l.closest('.sl-row').textContent.includes('the real board message'))`; // the saved message's row
+    const LINK = `[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row .ir-name')].find(l => l.closest('.sl-row').textContent.includes('the real board message'))`; // the saved message's row
     const ALL_ROWS = ['fe-a chat', 'qa-a chat', 'qa-b chat', 'team-a board, by the Orchestrator', 'team-a board, by the QA Engineer', 'team-b board, by the QA Engineer'];
 
     try {

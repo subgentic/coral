@@ -21,17 +21,17 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`); // a phone opens on the list: the group's name opens its table
             await waitFor(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 4`, `${tag}: four saved items`, 10000);
             const btnNames = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(b => ({ name: (b.getAttribute('aria-label') || b.textContent).replace(/\\s+/g, ' ').trim(), visible: [...b.childNodes].filter(n => !(n.classList && n.classList.contains('material-icons'))).map(n => n.textContent).join('').replace(/\\s+/g, ' ').trim() }))`);
-            const names = async () => [await btnNames('#group-table-view .sl-row .sl-name, #group-table-view .sl-row .sl-actions button')]; // each row's name and its actions (#22108: Remove from Saved, More and what More holds); a team link is the same team on every row
-            const words = x => x.toLowerCase().replace(/[,·.:;…]/g, ' ').replace(/\s+/g, ' ').trim(); // the words, not the punctuation a name puts between them
+            const names = async () => [await btnNames('#group-table-view .sl-row .ir-name, #group-table-view .sl-row .ir-actions button')]; // each row's name and its actions (#22108: Remove from Saved, More and what More holds); a team link is the same team on every row
+            const words = x => x.toLowerCase().replace(/[,·.:;…⋯★]/g, ' ').replace(/\s+/g, ' ').trim(); // the words, not the punctuation a name puts between them, nor the shared row's ⋯ and ★ glyphs (task #22405)
             const inOrder = (name, visible) => { const n = name.split(' '); let i = 0; return visible.split(' ').every(w => { const k = n.indexOf(w, i); if (k < 0) return false; i = k + 1; return true; }); }; // every visible word is in the name, in the same order (a name may add words between them: "(1 of 2)")
             const check = (rows, when) => {
                 const all = rows.flat().map(b => b.name);
                 assert.deepEqual([...new Set(all.filter((n, i) => all.indexOf(n) !== i))], [], `${tag}, ${when}: no two buttons in the list share a name`);
-                for (const b of rows.flat().filter(b => b.visible)) assert.ok(inOrder(words(b.name), words(b.visible)), `${tag}, ${when}: "${b.name}" contains its visible words "${b.visible}"`);
+                for (const b of rows.flat().filter(b => words(b.visible))) assert.ok(inOrder(words(b.name), words(b.visible)), `${tag}, ${when}: "${b.name}" contains its visible words "${b.visible}"`);
             };
             check(await names(), 'closed');
             // a message's page: More and Open name the message too (the whole text is on the page, #7660)
-            await ev(`document.querySelector('#group-table-view .sl-row .sl-name').click(); true`);
+            await ev(`document.querySelector('#group-table-view .sl-row .ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#inbox-page .ibx-saved-body .md, #inbox-page .ibx-saved-body .ibx-why')`, `${tag}: the message page with its text`, 8000);
             const page = async () => [await btnNames('#inbox-page .item-bar button, #inbox-page .item-bar .btn')];
             check(await page(), 'a message page');
@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import((window.__coralStatic || '/static/') + 'saved.js').then(m => m.loadSaved()).then(() => true)`); // the list is read again
             await waitFor(`document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 3`, `${tag}: the three items`, 10000);
             check(await names(), 'two that start alike');
-            const lone = await ev(`[...document.querySelectorAll('#group-table-view .sl-row .sl-name')].map(b => b.getAttribute('aria-label'))`); // each row's open button is spoken by the message's whole words (#22108) // a phone's Saved rows are mail rows with no Done column (#9583): the row's own name is what tells the pair apart
+            const lone = await ev(`[...document.querySelectorAll('#group-table-view .sl-row .ir-name')].map(b => b.getAttribute('aria-label'))`); // each row's open button is spoken by the message's whole words (#22108) // a phone's Saved rows are mail rows with no Done column (#9583): the row's own name is what tells the pair apart
             // told apart by what the names say, not by where the list put them
             const rowNames = lone;
             const pair = rowNames.filter(n => /The same first words/.test(n)), single = rowNames.filter(n => !/The same first words/.test(n));
