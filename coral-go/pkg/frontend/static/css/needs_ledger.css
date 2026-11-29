@@ -1,4 +1,4 @@
-/* #22094 approved v19. Scoped tokens retain its 12.5px meta, 18px glyphs and 30px desktop answers; rem values scale with text. */
+/* #22094 approved v19, on the shared row since goal #347 (task #22404): the row itself is inbox_row.css; this file keeps the summary, the toolbar, the phone summary and the owners' content (question box, command, answers). */
 
 .needs-ledger {
     --fs-needs-meta: 0.78125rem;
@@ -28,148 +28,6 @@
 .nl-selection-mode {
     display: none;
 }
-
-.nl-section {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    margin: 22px 0 6px;
-    color: var(--text-secondary);
-    font-size: var(--fs-needs-meta);
-    font-weight: var(--fw-title);
-}
-
-.nl-section:first-child {
-    margin-top: 0;
-}
-
-.nl-count {
-    font-weight: var(--fw-regular);
-    color: var(--text-muted);
-    margin-left: 6px;
-}
-
-.nl-list {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--table-surface,var(--bg-elevated));
-    min-width: 0;
-}
-
-.nl-row,.nl-group-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 14px;
-    border-top: 1px solid var(--border);
-    min-width: 0;
-    position: relative;
-}
-
-.nl-list>.nl-row:first-child,.nl-list>.nl-group-head:first-child {
-    border-top: 0;
-}
-
-.nl-group-head {
-    align-items: flex-start;
-}
-
-.nl-group-head.nl-open {
-    background: var(--bg-tertiary);
-}
-
-.nl-body {
-    flex: 1;
-    min-width: 0;
-}
-
-.nl-title {
-    font-size: var(--fs-lg,0.875rem);
-    font-weight: var(--fw-strong);
-    overflow-wrap: anywhere;
-}
-
-.nl-version {
-    font-weight: var(--fw-regular);
-    color: var(--text-muted);
-    margin-left: 8px;
-}
-
-.nl-meta,.nl-subhead {
-    font-size: var(--fs-needs-meta);
-    color: var(--text-secondary);
-}
-
-.nl-meta {
-    margin-top: 1px;
-    overflow-wrap: anywhere;
-}
-
-.nl-meta strong {
-    color: var(--text-primary);
-    font-weight: var(--fw-strong);
-}
-
-.nl-meta a,.nl-meta button {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    text-decoration-color: color-mix(in srgb,currentColor 40%,transparent);
-    font: inherit;
-}
-
-.nl-meta .agent-link {
-    font-weight: var(--fw-strong);
-}
-
-.nl-meta .nl-sep-end { visibility: hidden; } /* a dot at the end of a line whose next part wrapped (task #22344) */
-
-.nl-icon {
-    flex: 0 0 18px;
-    width: 18px;
-    height: 21px;
-    font-size: var(--fs-needs-icon);
-    display: inline-grid;
-    place-items: center;
-    color: var(--text-secondary);
-    margin-top: 0;
-}
-
-.nl-permission>.nl-icon {
-    color: var(--warning);
-}
-
-.nl-group-head.nl-goal>.nl-icon {
-    color: var(--needs-goal-color);
-}
-
-.nl-file-open,.nl-group-toggle {
-    font: inherit;
-    font-weight: var(--fw-strong);
-    color: inherit;
-    background: none;
-    border: 0;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-    min-width: 0;
-}
-
-.nl-file-open:hover {
-    text-decoration: underline;
-}
-
-.nl-group-toggle {
-    width: 100%;
-    min-height: 21px;
-}
-
-.nl-group-toggle:focus-visible,.nl-file-open:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
 .nl-check-hit {
     display: flex;
     flex: 0 0 16px;
@@ -187,76 +45,6 @@
     accent-color: var(--accent);
     flex: none;
 }
-
-.nl-file .nl-check-hit {
-    align-self: flex-start;
-    margin: 2px 0 0;
-}
-
-.nl-is-selected {
-    background: color-mix(in srgb,var(--accent) 12%,transparent);
-}
-
-.nl-side {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-    flex: none;
-    font-size: var(--fs-needs-meta);
-}
-
-.nl-when {
-    color: var(--text-secondary);
-    white-space: nowrap;
-    min-width: 58px;
-    text-align: right;
-}
-
-.nl-new {
-    display: inline-block;
-    background: color-mix(in srgb,var(--accent) 10%,transparent);
-    color: var(--accent);
-    border-radius: var(--radius-xl);
-    font-size: var(--fs-needs-meta);
-    font-weight: var(--fw-strong);
-    line-height: 18px;
-    padding: 0 7px;
-    white-space: nowrap;
-}
-
-.nl-hover-actions {
-    display: inline-flex;
-    visibility: hidden; /* its room is kept at rest: nothing moves on hover (#22178) */
-    justify-content: flex-end;
-    gap: 8px; /* Dismiss and Answered in chat apart, as the row's other actions (task #22342: their borders touched) */
-    min-width: 58px; /* as wide as the time it stands over: the time and the controls share one slot, so reserving the room does not double the column */
-    margin-right: -66px; /* the time's 58 px and the 8 px gap: the time sits under the controls, both end at the same edge */
-}
-
-.nl-row:not(.nl-file) .nl-side > .nl-new { order: -1; } /* the controls sit right before the time (they share its slot), so the New badge goes ahead of them */
-
-.nl-more {
-    display: none;
-}
-
-.nl-row:hover,.nl-row:focus-within {
-    background: color-mix(in srgb,var(--text-primary) 6%,transparent);
-}
-
-.nl-row:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-}
-
-.nl-row:is(:hover,:focus-within) .nl-hover-actions,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions {
-    visibility: visible;
-}
-
-.nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
-    visibility: hidden;
-}
-
 .nl-question-box {
     margin-top: 8px;
     padding: 10px 12px;
@@ -308,95 +96,8 @@
 }
 .nl-question .nl-actions .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility: a choice shown by its row's focus takes the keyboard at once (#22291) */
 
-.nl-file .nl-actions {
-    display: none;
-}
-
-.nl-group-body {
-    border-top: 1px solid var(--border);
-    padding: 4px 14px 10px 44px;
-}
-
-.nl-group-body[hidden] {
-    display: none;
-}
-
-.nl-group-body>.nl-row {
-    padding: 11px 0;
-}
-
-.nl-group-body>.nl-question {
-    padding: 11px 0 12px;
-}
-
-.nl-subhead {
-    font-weight: var(--fw-title);
-    margin: 0;
-    padding: 8px 0 0;
-}
-
-.nl-file {
-    align-items: flex-start;
-}
-
-.nl-file .nl-side {
-    align-self: flex-start;
-}
-
-.nl-file .nl-icon {
-    align-self: flex-start;
-}
-
-.nl-menu {
-    margin: 0;
-    inset: auto;
-    position: absolute;
-    right: 0;
-    top: 42px;
-    z-index: 5;
-    min-width: 160px;
-}
-
-.nl-menu .menu-item {
-    display: flex;
-    width: 100%;
-    justify-content: flex-start;
-    min-height: 44px;
-    white-space: nowrap;
-}
-
-.nl-more-toggle {
-    list-style: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    cursor: pointer;
-}
-
-.nl-more-toggle::-webkit-details-marker {
-    display: none;
-}
-
-.nl-more-toggle .nl-icon {
-    margin: 0;
-}
-
-.nl-more-toggle:focus-visible {
-    outline: 2px solid var(--accent);
-}
-
 .needs-ledger .nl-actions .inbox-dismiss,.needs-ledger .nl-actions .inbox-row-more {
     display: none!important;
-}
-
-.nl-group-head:not(.nl-goal)>.nl-icon {
-}
-
-.nl-goal-id {
-    font-weight: var(--fw-regular);
-    color: var(--text-muted);
-    margin-right: 6px;
 }
 
 .needs-ledger .nl-actions .inbox-answer {
@@ -408,13 +109,9 @@
     font-size: var(--fs-needs-meta);
 }
 
-.nl-group-body .nl-question .nl-actions {
-    min-height: var(--needs-control-height);
-}
-
-.needs-ledger .btn {
+.needs-ledger :not(.ir-actions) > .btn {
     margin: 0;
-}
+} /* not the shared row's hover actions: their -5px keeps a row's first line 22 px (inbox_row.css) */
 
 .needs-ledger .nl-actions .inbox-custom-answer:before {
     content: none!important;
@@ -463,32 +160,6 @@
 .needs-ledger .nl-actions .btn,.needs-ledger .nl-summary .btn {
     margin: 0;
 }
-
-.needs-ledger .nl-menu .menu-item {
-    margin: 0;
-}
-
-.needs-ledger .nl-group-body .nl-actions {
-    padding: 0;
-    gap: 8px;
-}
-
-.needs-ledger .nl-side .btn {
-    margin: 0;
-}
-
-.needs-ledger .inbox-kind-icon {
-    width: 18px;
-    height: 21px;
-    flex: 0 0 18px;
-    color: var(--text-secondary);
-    background: none;
-    border: 0;
-    border-radius: 0;
-    font-size: var(--fs-needs-icon);
-    margin: 0;
-}
-
 .needs-ledger .nl-actions .inbox-review-error:empty {
     display: none;
 }
@@ -502,187 +173,15 @@
 .needs-ledger-toolbar .nl-toolbar-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-left:auto; flex:none; }
 
 .needs-ledger-toolbar .nl-toolbar-actions .btn,.needs-ledger-toolbar .nl-toolbar-actions .agent-copy { margin:0; flex:none; }
-
-@media (pointer:coarse) {
-    .nl-question .nl-actions {
-        visibility: visible;
-    }
-
-    .nl-hover-actions,.nl-row:is(:hover,:focus-within) .nl-hover-actions,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions {
-        display: none;
-    }
-
-    .nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
-        display: block;
-        visibility: visible;
-    }
-
-    .nl-more {
-        display: block;
-        position: relative;
-    }
-
-    .nl-group-toggle,.nl-file-open {
-        min-height: 44px;
-    }
-
-    .nl-actions .btn,.nl-summary .btn {
-        min-height: 44px;
-    }
-
-    .nl-check-hit {
-        position: relative;
-    }
-
-    .nl-check-hit:before {
-        content: "";
-        position: absolute;
-        inset: -14px;
-    }
-
-}
-
-@media (hover:none) {
-    .nl-question .nl-actions {
-        visibility: visible;
-    }
-
-}
-
 @media(max-width:767px),(pointer:coarse) {
     .needs-ledger .nl-actions .btn {
         min-height: 44px;
         height: auto;
-        flex: 1 1 auto;
-    }
+        flex: none;
+    } /* each choice its own width, as mock v4 draws them */
 
     .needs-ledger .nl-actions .inbox-answer {
         min-height: 44px;
-    }
-
-}
-
-@media(max-width:767px) {
-    .needs-ledger {
-        max-width: 100%;
-    }
-
-    .nl-summary {
-        padding-left: 0;
-    }
-
-    .nl-selection-mode {
-        display: inline-flex;
-        margin-left: auto;
-        min-height: 44px;
-    }
-
-    .nl-check-hit {
-        display: none;
-    }
-
-    /* #22182: a real phone target, including fine pointers. */
-    .nl-selection-active .nl-check-hit {
-        display: flex;
-        width: 44px;
-        min-width: 44px;
-        min-height: 44px;
-        flex-basis: 44px;
-        justify-content: flex-start;
-        align-items: flex-start;
-    }
-
-    .nl-row,.nl-group-head {
-        padding: 12px;
-        gap: 10px;
-    }
-
-    .nl-side {
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 2px;
-        max-width: 90px;
-    }
-
-    .nl-when {
-        min-width: 0;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-
-    .nl-group-body {
-        padding-left: 12px;
-        padding-right: 12px;
-    }
-
-    .nl-row .nl-body {
-        min-width: 0;
-    }
-
-    .nl-actions>.btn {
-        flex: 1 1 auto;
-        justify-content: center;
-        min-height: 44px;
-    }
-
-    .nl-more {
-        display: block;
-        position: relative;
-        margin-right: 0;
-    }
-
-    .nl-hover-actions,.nl-row:is(:hover,:focus-within) .nl-hover-actions,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions {
-        display: none;
-    }
-
-    .nl-row:is(:hover,:focus-within) .nl-hover-actions~.nl-when,.nl-group-head:is(:hover,:focus-within) .nl-hover-actions~.nl-when {
-        display: block;
-        visibility: visible;
-    }
-
-    .nl-question .nl-actions {
-        visibility: visible;
-    }
-
-    .nl-group-toggle {
-        min-height: 44px;
-    }
-
-    .nl-file-open { min-height: 44px; width: 100%; }
-    .nl-file-open .nl-version { display: block; margin-left: 0; }
-
-    .nl-row .nl-icon {
-        flex-basis: 18px;
-    }
-
-    .nl-group-head .nl-group-chevron .nl-icon {
-        font-size: var(--fs-lg);
-        height: 18px;
-    }
-
-    .nl-title {
-        overflow-wrap: anywhere;
-    }
-
-    .nl-menu {
-        right: 8px;
-    }
-
-    .nl-file .nl-side {
-        display: grid;
-        grid-template-columns: auto auto;
-        align-items: center;
-        max-width: none;
-        gap: 2px 4px;
-    }
-
-    .needs-ledger .nl-actions .btn {
-        font-size: var(--fs-lg);
-    }
-
-    .nl-visible-group {
-        margin-left: auto;
     }
 
 }
@@ -737,24 +236,6 @@
 .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .nl-toolbar-actions { order: 4; max-width: 100%; }
 .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .team-tb-select { display: none; }
 .needs-ledger-toolbar .list-bar-search-wrap:not(:has(input)) { display: none; }
-
-/* Review corrections: shared outlined controls and the mock's compact phone header. */
-.nl-hover-actions.btn,.nl-hover-actions .btn {
-    color: var(--text-primary);
-    background: transparent;
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-md);
-    min-height: var(--needs-control-height);
-    padding: 0 10px;
-    transition-property: background-color, border-color, color, box-shadow; /* not visibility (.btn eases all): a control stayed over the row's time for 0.15 s after a leave (#22336) */
-}
-#group-table-view .needs-ledger .nl-group-head .team-label-link {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-.nl-question > .nl-side { padding-right: 14px; }
-
 .nl-visible-group > button { display: inline-flex; align-items: center; gap: 5px; }
 #group-table-view .needs-ledger-toolbar .team-tb-pills button:not([aria-pressed=true]),
 #group-table-view .needs-ledger-toolbar .inbox-kind-control > button,
@@ -771,8 +252,14 @@
     flex: 0 0 10px;
     margin: 5px 4px 0;
 }
-.nl-direct-check, .nl-phone-summary { display: none; }
-.nl-selection-active .nl-direct-check { display: flex; }
+.nl-phone-summary { display: none; }
+.nl-phone-chips { display: none; }
+@media(max-width:767px) {
+    .nl-phone-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+    .needs-ledger.nl-tools-open .nl-phone-chips { display: none; }
+    .nl-phone-chip { background: rgba(var(--accent-rgb), 0.10); border-color: rgba(var(--accent-rgb), 0.35); color: var(--text-primary); }
+    .nl-phone-chip-key { color: var(--text-secondary); }
+}
 @media(max-width:767px) {
     body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-search-row,
     body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-search,
@@ -793,29 +280,11 @@
     #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar { display: none; }
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search-row { display: block; }
     .needs-ledger:not(.nl-has-selection) .nl-summary { display: none; }
-    .nl-question > .nl-side { padding-right: 0; }
-    .nl-group-head > .nl-side {
-        display: grid;
-        grid-template-columns: 44px 44px;
-        grid-template-rows: auto 44px;
-        align-items: center;
-        gap: 0;
-    }
-    .nl-group-head > .nl-side .nl-when { grid-column: 1 / -1; }
-    .nl-group-head > .nl-side .nl-more { grid-column: 1; grid-row: 2; margin: 0; }
-    .nl-group-head > .nl-side > .nl-group-chevron { grid-column: 2; grid-row: 2; }
 }
 
 .nl-phone-title { font-size: var(--fs-xl); color: var(--text-primary); }
-
-.nl-file-open .nl-meta { display: block; font-weight: var(--fw-regular); margin-top: 2px; }
-
-/* The supplementary designer check: shared count alignment and short Direct titles. */
 .nl-summary > .nl-check-hit { align-self: center; margin-top: 0; }
 #group-table-view:has(.needs-ledger) .inbox-filter-hidden { padding-left: 14px; }
-@media (max-width: 767px) { .nl-group-head:not(.nl-goal) .nl-group-toggle { display: flex; align-items: flex-end; } }
-
-/* Keep bulk controls in the scrolling workspace, including narrow phones. */
 @media(max-width:767px) {
     .nl-has-selection .nl-summary {
         position: sticky;
@@ -830,44 +299,10 @@
     .nl-has-selection .nl-summary > strong { white-space: nowrap; }
     .needs-ledger.nl-has-selection .nl-summary .btn { padding-inline: 6px; }
 }
-
-@media(max-width:767px) {
-    .nl-file .nl-side .nl-when { grid-column: 1 / -1; justify-self: end; }
-    .nl-file .nl-side .nl-hover-actions { display: none; }
-}
-
 @media(max-width:767px) {
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar { flex-wrap: wrap; }
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search { display: block; order: 10; flex: 1 0 100%; }
 }
-
-/* #22132: a file row's Save for later, a square outlined icon button that takes the agent's and the time's place on hover or focus. */
-/* #22320: no outline (the row's quiet icon buttons have none, the hover fill is the affordance), 30 px with a mouse and 44 px on touch, the bookmark centred in it; and out of the flow at the row's right padding edge, centred on the row's height, so a tall row (a question line) and a wide time ("15 min ago") never move it. */
-.nl-hover-actions .btn.nl-save-later { width: var(--needs-control-height); min-width: var(--needs-control-height); height: var(--needs-control-height); padding: 0; justify-content: center; align-items: center; color: var(--text-secondary); border-color: transparent; background: transparent; }
-.nl-hover-actions .btn.nl-save-later:is(:hover,:focus-visible) { color: var(--text-primary); background: color-mix(in srgb,var(--text-primary) 10%,transparent); }
-.nl-hover-actions.nl-save-hover { position: absolute; inset-block: 0; right: 14px; margin: 0; min-width: 0; align-items: center; }
-@media (pointer:coarse) { .nl-hover-actions .btn.nl-save-later { width: 44px; min-width: 44px; height: 44px; } }
-.nl-save-later .nl-icon { flex: none; width: auto; height: auto; line-height: 1; }
-.nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { visibility: hidden; }
-@media (pointer:coarse) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; visibility: visible; } }
-@media (max-width:767px) { .nl-file:is(:hover,:focus-within) .nl-side:has(> .nl-save-hover)>.goal-decision-agent-icon { display: inline-flex; visibility: visible; } }
-/* #22132: the agent's link is 44 px tall at rest, so the side keeps that height while the 30 px button stands in for it: the row does not change height on hover. */
-.nl-file .nl-side:has(> .nl-save-hover) { min-height: 44px; }
-@media (min-width:768px) and (pointer:fine) { /* the filled bookmark stays while the save is on its way, even when the pointer has left (a phone shows no icon) */
-    .nl-file.nl-saving .nl-save-hover { display: inline-flex; visibility: visible; } /* shown, not only laid out: it keeps the keyboard until the row goes (task #22379: hidden the moment focus left, once the hover controls stopped easing visibility, #22336) */
-    .nl-file.nl-saving .nl-side:has(> .nl-save-hover)>:is(.goal-decision-agent-icon,.nl-when) { display: none; }
-}
-/* #22132 on a phone: two lines at the right, as the question rows: New, the agent and the ⋯ (Save for later) on the first, the time under them. */
-@media(max-width:767px),(pointer:coarse) {
-    .nl-file .nl-side:has(> .nl-more) { display: grid; grid-template-columns: repeat(3, auto); justify-content: end; justify-items: end; align-items: center; column-gap: 4px; row-gap: 0; max-width: none; } /* wider than the phone side's 90 px: the name and its question wrap beside it, never under it */
-    .nl-file .nl-side:has(> .nl-more) > * { grid-column: 1 / -1; }
-    .nl-file .nl-side:has(> .nl-more) > .nl-new { grid-column: 1; grid-row: 1; }
-    .nl-file .nl-side:has(> .nl-more) > .goal-decision-agent-icon { grid-column: 2; grid-row: 1; }
-    .nl-file .nl-side:has(> .nl-more) > .nl-more { grid-column: 3; grid-row: 1; }
-    .nl-file .nl-side:has(> .nl-more) > .nl-when { grid-row: 2; }
-}
-
-/* Touch checkboxes keep a real hit box, including tablet widths. */
 @media(pointer:coarse) {
     .nl-check-hit { width:44px; min-width:44px; min-height:44px; flex-basis:44px; justify-content:flex-start; align-items:flex-start; }
     .nl-check-hit:before { inset:0; }
@@ -876,47 +311,12 @@
 @media(max-width:767px) {
     .needs-ledger-toolbar .nl-toolbar-actions .list-bar-toggle { margin:0; }
 }
-
-@media(max-width:767px),(pointer:coarse) {
-    .needs-ledger .nl-meta .agent-name { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
-    .needs-ledger .nl-meta a:not(.team-label-link) { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; } /* a row's task or goal link is a 44 px target too (#22262; the team link's area is task #22225's) */
-}
-
-.needs-ledger .nl-row > .nl-icon { height:20px; }
-
 @media(max-width:767px) { .needs-ledger-toolbar .nl-visible-group > button { max-width:100%; white-space:normal; } }
-
-@media(max-width:767px) { .needs-ledger .nl-menu { left:auto!important; right:8px!important; max-width:calc(100vw - 16px); box-sizing:border-box; } }
-
-/* The header chevron folds the same group as its title; keep a phone-sized hit target. */
-.needs-ledger .nl-group-chevron { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
-
-/* File metadata reserves its touch target instead of covering the title above. */
-@media(max-width:767px),(pointer:coarse) {
-    .nl-file .nl-meta .team-label-link { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; }
-}
-/* A file row's team at its right, before the agent, New and the time (task #22352); a long name is cut. On a phone it is the right column's middle line, the time under it. */
-.nl-side-team { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media(max-width:767px),(pointer:coarse) {
-    .nl-file .nl-side > .nl-side-team { grid-column: 1 / -1; grid-row: 2; max-width: 120px; margin-block: -13px; } /* its 44 px tap area overlaps the lines around it */
-    .nl-file .nl-side > .nl-side-team ~ .nl-when { grid-row: 3; } /* the wait stays last */
-}
-/* A question with no choices (task #22359): at a mouse, in a row wide enough for its words and the controls (36em: it follows the text size), its Write an answer is a hover control at
-   the right and the row keeps no empty line for it (30 such rows ran ~3900 px). A phone, a narrow row or large text show it in the row as before. An error in its box keeps the box shown. */
-.nl-row:not(.nl-file) { container-type: inline-size; } /* a row's width decides where its controls go (below and task #22359) */
-/* A row too narrow for its words and its hover controls (task #22379: at 200% text the row's reserved Open terminal and Dismiss left its title 75 px, one word a line): at a mouse it shows the ⋯ menu,
-   as on a phone, and its time at rest and on hover. 36em follows the text size. A file row's Save for later stands out of the flow and keeps its place. */
-@media (min-width:768px) and (pointer:fine) { @container (max-width: 36em) {
-    .nl-row:not(.nl-file) .nl-side > .nl-hover-actions { display: none; }
-    .nl-row:not(.nl-file):is(:hover,:focus-within) .nl-side > .nl-hover-actions ~ .nl-when { visibility: visible; }
-    .nl-row:not(.nl-file) .nl-side > .nl-more { display: block; position: relative; }
-} }
-.nl-hover-actions .nl-answer-hover { display: none; }
-@media (min-width:768px) and (pointer:fine) { @container (min-width: 36em) {
-    .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; }
-    .nl-hover-actions .btn.nl-answer-hover { display: inline-flex; }
-} }
-
-/* #22355: the renderer restores this scroller explicitly; browser anchoring must
-   not compensate again for the toolbar and rows replaced during refresh. */
 #group-table-view[data-group="hub-inbox:needs"] { overflow-anchor: none; }
+
+/* The shared row's Needs you parts (task #22404, mock v4). */
+.needs-ledger .nl-command { display: inline; margin: 0; padding: 1px 6px; vertical-align: baseline; white-space: pre-wrap; overflow-wrap: anywhere; } /* a long command wraps inside the row (a phone) */
+.nl-body-extra > :first-child { margin-top: 0; }
+@media (pointer:coarse), (hover:none), (max-width:767px) { .nl-question .nl-actions { visibility: visible; } }
+/* a question with no choices (task #22359): at a mouse its Write an answer is the hover's Answer, and the row keeps no empty line for it */
+@media (min-width:768px) and (pointer:fine) { .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; } }
