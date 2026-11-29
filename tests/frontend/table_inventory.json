@@ -146,12 +146,6 @@
    "covered_by": "tasks (live Inbox)"
   },
   {
-   "file": "team_agents_page.js",
-   "calls": 1,
-   "surface": "Team page: agents",
-   "covered_by": "tasks"
-  },
-  {
    "file": "team_workers.js",
    "calls": 1,
    "surface": "Team page: approved workers",

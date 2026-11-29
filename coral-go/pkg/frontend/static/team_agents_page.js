@@ -3,7 +3,6 @@
  * in a polite status. An agent that already has a repeating reminder has Edit reminder and Remove reminder on its page. Everything drawn is built with the DOM and textContent: names, reasons and task titles are written by agents.
  * Lazy: team_page.js imports it. */
 import { importOnce } from './import_once.js';
-import { loadStyles } from './lazy_styles.js';
 import { foldWayBack } from './way_back.js';
 import { state } from './state.js';
 import { modelName } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
@@ -12,7 +11,6 @@ import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
-await loadStyles('team_agent_details.css'); // the quiet Details link's rules load with the tab (#15857)
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)

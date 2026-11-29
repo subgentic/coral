@@ -3897,16 +3897,6 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 .team-allworkers select { min-width: 0; max-width: 100%; width: 100%; }
 .team-ra-orch { flex-basis: 100%; margin: 0; }
 .team-agent-differs { color: var(--warning-text); }
-/* The state as a dot beside the agent's name, only where the one-line row has dropped its Status column (a phone at 200% text, under 16 rem): green working or ready, amber needs you, grey asleep or ended; its word is its name and its tooltip (#9588). */
-.team-agent-dot { display: none; flex: none; width: 0.5rem; height: 0.5rem; margin-inline-end: 6px; border-radius: 50%; background: var(--text-muted); vertical-align: middle; }
-.team-agent-dot-ok { background: var(--success); }
-.team-agent-dot-ask { background: var(--warning); }
-.team-agent-state { display: none; } /* the word the dot stands for, after the name: the button reads <name>, <state> (#9747); only where the dot shows, the Status column says it elsewhere */
-@container (max-width: 28rem) { .team-agent-dot { display: inline-block; } .team-agent-state { display: inline; } } /* with the Status column: it drops under 28 rem (a phone), so the name keeps the room and the state stays as this dot (#9713) */
-.state-label.team-agent-ask { display: none; flex: none; margin-inline-start: 8px; }
-.team-agent-ask .goal-dot { display: none; } /* the row's own dot already has the colour: two dots said it twice and cost width (#9713) */
-@container (max-width: 28rem) { .state-label.team-agent-ask { display: inline-flex; } }
-@container (max-width: 16rem) { .state-label.team-agent-ask { display: none; } } /* a phone at 200% text: the dot and the row's name carry it, there is no room for the word */
 .team-agents-count { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--fs-sm); }
 .team-agents-count:empty { display: none; }
 .team-agents-list { display: flex; flex-direction: column; }
