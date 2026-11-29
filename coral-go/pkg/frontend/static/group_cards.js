@@ -43,7 +43,6 @@ function _renderTeamCard(boardName, boardSessions) {
                     ${SVGO.o0}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/></svg>
                     ${sleepLabel}
                 </button>
-                <button class="menu-item overflow-menu-item" data-on-click="team-sleep" data-board="${escapeAttr(boardName)}" data-mode="archive">${SVGO.o0}<rect x="2" y="3" width="12" height="3" rx="0.5"/><path d="M3 6v7h10V6"/><path d="M6.5 9h3"/></svg>Archive team</button>
                 <button class="menu-item overflow-menu-item" data-on-click="team-reset" data-board="${escapeAttr(boardName)}">
                     ${SVGO.o0}<path d="M1 8a7 7 0 0 1 12.9-3.8"/><path d="M15 8a7 7 0 0 1-12.9 3.8"/><polyline points="13 1 14 4.2 10.5 4.2"/><polyline points="3 15 2 11.8 5.5 11.8"/></svg>
                     Reset team (clear context)
@@ -86,6 +85,7 @@ function _renderTeamCard(boardName, boardSessions) {
                 </div>
                 <hr class="overflow-menu-divider overflow-menu-divider-danger">
                 ${killAllItem(boardName)}
+                <button class="menu-item overflow-menu-item overflow-menu-danger" data-on-click="team-sleep" data-board="${escapeAttr(boardName)}" data-mode="archive">${SVGO.o0}<rect x="2" y="3" width="12" height="3" rx="0.5"/><path d="M3 6v7h10V6"/><path d="M6.5 9h3"/></svg>Archive team</button>${'' /* last, just above Remove team (task #22387, the Operator); in the last group (overflow-menu-danger: the room and line between its items, #15957), not red: nothing is deleted */}
                 ${deleteTeamItem(boardName)}
             </div>
         </div>`;
