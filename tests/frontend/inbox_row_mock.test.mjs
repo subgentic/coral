@@ -58,4 +58,16 @@ const stamp = new Date().toISOString();
     const m = { kind: 'question', key: 'q:1', title: 'Keep guest checkout?', open: { run() {} }, actions: [{ label: 'Answer', run() {} }, { label: 'Dismiss', run() {} }], more: [{ label: 'Dismiss', run() {} }, { label: 'Close', run() {} }] };
     for (const phone of [true, false]) { const labels = (await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href)).menuItems(m, { phone }).map(i => i.label); assert.equal(new Set(labels).size, labels.length, `no label twice (phone ${phone}): ${labels}`); assert.ok(labels.includes('Dismiss') && labels.includes('Close')); }
 }
+// a reply context's 'to <agent>' is the bold agent link, as a context line's own agent is
+{
+    const { row } = rowOf({ kind: 'item', file: 'doc', key: 'r:1', title: 'plan.md', context: [{ reply: { quote: 'ok?', to: { name: 'Orchestrator' } } }], open: { run() {} } });
+    assert.equal(row.querySelector('.ir-reply strong')?.textContent, 'Orchestrator');
+}
+// the progress bar is drawn only on a real progress strip (not the phone's column strip), and a primary hover action has a rule
+{
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(path.join(dir, 'css/inbox_row.css'), 'utf8');
+    assert.ok(!/\.ir-prog::before/.test(css) && /\.ir-prog:not\(\.ir-cols\)::before/.test(css), 'the bar skips .ir-cols');
+    assert.ok(/\.ir-actions \.btn\.ir-primary\s*\{/.test(css), '.ir-primary is styled');
+}
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');

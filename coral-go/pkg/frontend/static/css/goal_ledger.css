@@ -15,11 +15,12 @@
 /* Keep the phone's goal controls in one row below the search. */
 @media(max-width:760px){
 .gl-summary{padding-left:0;margin-bottom:10px}
-#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row{display:flex;flex-wrap:nowrap;gap:var(--toolbar-gap)}
+#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row{display:flex;flex-wrap:nowrap;--toolbar-gap:6px;gap:var(--toolbar-gap)}
 #group-table-view[data-group='hub-inbox:goals'] .list-bar-count{display:none}
 #group-table-view[data-group='hub-inbox:goals'] .agent-copy{order:3;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .goals-view-switch{order:4;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .goals-fold-all{order:5;flex:none}
+#group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .fold-all-label,#group-table-view[data-group='hub-inbox:goals'] .goals-view-switch .gv-lead{display:none}
 #group-table-view[data-group='hub-inbox:goals'] .team-tb-action{order:6;margin-left:auto;flex:none}
 }
 #group-table-view[data-group='hub-inbox:goals'] .session-group-count{display:none}
