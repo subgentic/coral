@@ -1,4 +1,4 @@
-// #19355 (backend #18553): a single agent's question row in Needs you has "Answered in chat" beside Dismiss. It posts {answered_in_chat:true} to /api/agent-asks/<id>/dismiss (Dismiss posts {}), says so in a toast with
+// #19355 (backend #18553): a single agent's question row in Needs you has "Answered in chat" beside Dismiss (on the v19 ledger: its hover beside Dismiss on a computer, without moving anything; the row's ⋯ menu on a phone, #22310). It posts {answered_in_chat:true} to /api/agent-asks/<id>/dismiss (Dismiss posts {}), says so in a toast with
 // Undo (which posts {undo:true}), and the question leaves Needs you. A team's (board) question has no such button. The routes are stood in (fetch). 1280 px, and 390 px where the button is in the row's menu.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -20,17 +20,23 @@ const { coralReady } = require('./helpers/wait');
                     if (post && /\\/api\\/agent-asks\\/31\\/dismiss$/.test(url)) { const b = JSON.parse(o.body || '{}'); if (window.__fail) { window.__failed = (window.__failed || 0) + 1; return json({ message: 'The question is already closed.' }, 409); } window.__dismissed.push(b); window.__open = !!b.undo; return json({ ok: true }); }
                     return R(u, o); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
-            await waitFor(`document.querySelectorAll('#group-table-view .inbox-ask-name, #group-table-view .inbox-review-name').length >= 2`, `${at}both questions`, 15000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`document.getElementById('group-table-view').innerText.slice(0, 400)`))); });
-            const row = who => `[...document.querySelectorAll('#group-table-view tbody tr')].find(tr => tr.textContent.includes(${JSON.stringify(who)}))`;
-            const chat = who => `(() => { const tr = ${row(who)}; return tr ? [...tr.querySelectorAll('button')].find(b => /Answered in chat/.test(b.textContent)) : null; })()`;
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row.nl-question').length >= 2`, `${at}both questions`, 15000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`document.getElementById('group-table-view').innerText.slice(0, 400)`))); });
+            const row = who => `[...document.querySelectorAll('#group-table-view .nl-row')].find(tr => tr.textContent.includes(${JSON.stringify(who)}))`;
+            const chat = who => `(() => { const tr = ${row(who)}; return tr ? [...tr.querySelectorAll('.nl-hover-actions button')].find(b => /Answered in chat/.test(b.textContent)) : null; })()`;
             if (mobile) {
-                await ev(`(() => { const tr = ${row('Notes builder')}; const dots = tr.querySelector('.inbox-more-btn, [data-slot="dots"] button, button[aria-haspopup]'); dots.click(); return true; })()`);
-                await waitFor(`[...document.querySelectorAll('[role=menuitem], .more-menu button, .dt-menu button')].some(b => /Answered in chat/.test(b.textContent))`, `${at}the menu offers Answered in chat`, 8000);
-                await ev(`[...document.querySelectorAll('[role=menuitem], .more-menu button, .dt-menu button')].find(b => /Answered in chat/.test(b.textContent)).click(); true`);
+                const item = `[...${row('Notes builder')}.querySelectorAll('.nl-more .nl-menu [role=menuitem]')].find(b => /Answered in chat/.test(b.textContent) && b.getClientRects().length)`; // the row's ⋯ menu as shown, not its hidden inner menu
+                assert.equal(await ev(`[...${row('Planner')}.querySelectorAll('.nl-more .nl-menu [role=menuitem]')].some(b => /Answered in chat/.test(b.textContent))`), false, `${at}a team's question has no Answered in chat`);
+                await ev(`${row('Notes builder')}.querySelector('.nl-more-toggle').click(); true`);
+                await waitFor(`!!${item}`, `${at}the menu offers Answered in chat`, 8000);
+                await ev(`${item}.click(); true`);
             } else {
                 assert.equal(await ev(`!!${chat('Planner')}`), false, `${at}a team's question has no Answered in chat`);
                 assert.equal(await ev(`!!${chat('Notes builder')}`), true, `${at}the agent's question has it`);
-                assert.ok(await ev(`[...${row('Notes builder')}.querySelectorAll('button')].some(b => /^Dismiss$/.test(b.textContent))`), `${at}beside Dismiss`);
+                assert.equal(await ev(`${chat('Notes builder')}.previousElementSibling?.textContent.trim()`), 'Dismiss', `${at}beside Dismiss`);
+                const place = `(() => { const r = ${row('Notes builder')}, box = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }; return [r, r.querySelector('.nl-title'), r.querySelector('.nl-hover-actions')].map(box).join(' '); })()`;
+                const atRest = await ev(place); await ev(`${row('Notes builder')}.focus({ preventScroll: true }); true`); // the keyboard on the row shows its hover buttons (:focus-within)
+                await waitFor(`getComputedStyle(${chat('Notes builder')}).visibility === 'visible'`, `${at}shown while the row has the keyboard`, 4000); // .btn's transition takes visibility a frame later
+                assert.equal(await ev(place), atRest, `${at}showing it moves and resizes nothing`); await ev(`document.activeElement.blur(); true`);
                 // a refused close (HTTP 409) says why in the row and leaves the button usable again
                 await ev(`window.__fail = true; ${chat('Notes builder')}.click(); true`);
                 await waitFor(`window.__failed === 1`, `${at}the refused close was sent`, 8000);
