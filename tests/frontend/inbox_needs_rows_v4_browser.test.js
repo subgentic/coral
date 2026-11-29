@@ -1,5 +1,5 @@
-// #22094 moves goal context to its parent group and task context to row metadata.
-// Replace old two-line clipping/grey single-line checks with linked goal/task identity and containment; retain choice collapsing and actual task navigation.
+// #22094 moves goal context to its parent group; task #22474 puts the rows on the shared row library (mock v4). With Show tasks On (the default) a question sits under its task's row (#9), which sits
+// under the goal head (#4); with Show tasks Off the task is a real link on the row's context line ("task #9 Draft the notes") that opens the task in the Inbox. Choice collapsing is kept.
 // #19247 N3: a row's goal and task are one grey line, its text two lines at most. Fixtures from #13144 (UI Accessibility's gap on the icon fix): the kind icon sets no row height on ANY kind of Needs you row, not only the agent's: a file for review (with a question and without) and an operator's question, on a
 // computer, at 100% text and at real 200% text (root 32 px). For each row, its height with the icon and with the icon hidden must be the same, and the icon must be inside its row, in front of the words, not over them.
 const { connect } = require('./agent_view_harness');
@@ -38,6 +38,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length >= 2`, 'agents', 8000);
         await ev(`(async () => { const ago = m => new Date(Date.now() - m * 60000).toISOString(); window.__qaState.liveSessions = window.__qaState.liveSessions.map((s, i) => ({ ...s, waiting_for_input: true, waiting_kind: i ? 'question' : 'permission', waiting_since: ago(5 + i * 90), ...(i ? { goal: { id: 4, title: 'Ship the release notes' }, task: { id: 9, title: 'Draft the notes' } } : {}) })); (await import(${S} + 'inbox_tab.js')).updateInboxTab(); return true; })()`);
         await ev(framesJs(10));
+        // Show tasks On (the default): the question is a row under its task's row, under its goal's head
+        const on = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), body = row?.closest('.nl-group-body'), task = body && [...body.querySelectorAll('.nl-task')].find(t => /#9/.test(t.querySelector('.nl-title')?.textContent || '')); return { depth: row?.dataset.depth, goal: body?.previousElementSibling?.querySelector('.nl-title')?.textContent, task: task?.querySelector('.nl-title')?.textContent, before: !!task && !!(task.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
+        check(on.depth === '2' && /#4.*Ship the release notes/.test(on.goal) && /#9.*Draft the notes/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
+        // Show tasks Off: the task is named on the row's own line, as a link
+        await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
+        await waitFor(`[...document.querySelectorAll('[role=menuitem], .menu-item')].some(b => b.textContent.trim() === 'Off' && b.getClientRects().length)`, 'the Show tasks menu', 5000);
+        await ev(`[...document.querySelectorAll('[role=menuitem], .menu-item')].find(b => b.textContent.trim() === 'Off' && b.getClientRects().length).click(); true`);
+        await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));
             const r = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), meta = row.querySelector('.nl-meta'), task = [...meta.querySelectorAll('a')].find(a => /task #9/.test(a.textContent)), group = row.closest('.nl-group-body').previousElementSibling; return { goal: group.querySelector('.nl-title').textContent, task: task?.textContent, taskHref: task?.getAttribute('href'), contained: meta.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
@@ -50,5 +58,5 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(await waitFor(`!!document.querySelector('#inbox-page .team-task-page') && document.querySelector('#inbox-page .team-task-page').textContent.includes('Draft the notes')`, 'the task page', 8000).then(() => true, () => false), `${w}: the task link leaves the list for the task in the Inbox`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs'))`); await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 4`, 'back to Needs you', 20000);
         }
-    } finally { await client.close(); await removeBoards(ev, ['qn']).catch(() => {}); if (failures.length) { console.error(failures.join('\n')); process.exitCode = 1; } else console.log('ok'); }
+    } finally { await ev(`localStorage.removeItem('coral-inbox-needs-show-tasks'); true`).catch(() => {}); await removeBoards(ev, ['qn']).catch(() => {}); await client.close(); if (failures.length) { console.error(failures.join('\n')); process.exitCode = 1; } else console.log('ok'); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

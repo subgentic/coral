@@ -1,6 +1,7 @@
 // A question shows the goal and task it was asked about (#12194, the operator's comment on #12143; the board carries them since #12164): the dialog has a "Goal #7: Ship the beta · Task #12: Fix login" line under who asked, each a
-// link that opens that goal or task in the Inbox in place, preserving its question/draft until Back; the question's Needs you row says "Goal #7 · Task #12" after its name (the titles in its tooltip); a question about neither shows nothing. A question from another
-// computer shows the words without a link. 1280 and 390 px; the question route is stubbed (as in operator_asks_browser).
+// link that opens that goal or task in the Inbox in place, preserving its question/draft until Back. In Needs you (the shared row library, task #22474) the goal is the head of the question's group
+// ("#7 Ship the beta"); with Show tasks Off the row's context line names the asker and then "task #12 Fix the login page" as a link, and with Show tasks On (the default) the question sits under
+// task #12's row instead; a question about neither shows no task. A question from another computer shows the words without a link. 1280 and 390 px; the question route is stubbed (as in operator_asks_browser).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -16,7 +17,7 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile, what] of [[1280, 800, false, 'task'], [1280, 800, false, 'goal'], [1280, 800, false, 'none'], [390, 844, true, 'task'], [390, 844, true, 'goal'], [390, 844, true, 'none']]) { // one scenario a fresh page: an in-place route leaves the page
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`); // each scenario starts clean: the last one's in-place route is remembered
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); const tasksOn = what === 'none'; await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coral-inbox-needs-show-tasks', '${tasksOn ? 'on' : 'off'}'); true`); // each scenario starts clean: the last one's in-place route is remembered; Show tasks On for the question about neither, Off for the others
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
             const at = `${w}: `;
@@ -31,10 +32,11 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
             if (what !== 'none') await ev(`window.__asks[0].may_no_longer_apply=${JSON.stringify(what === 'task' ? 'task_completed' : 'task_reassigned')};true`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 3`, at + 'three rows of Needs you (' + what + ')', 10000).catch(async e => { console.error('STATE', await ev('location.pathname + " rows=" + document.querySelectorAll("#group-table-view .nl-row").length + " tab=" + (localStorage.getItem("coral.inbox.tab") || "")')); throw e; });
-            // v19: the goal is the group's heading ("#7 Ship the beta"); the row's line names the asker and the task as links (task #12 <title>)
-            const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => ({ who: (r.querySelector('.nl-meta')?.textContent || '').split(' \u00b7 ')[0].trim(), mark: [...r.querySelectorAll('.nl-meta a, .nl-meta button')].map(x => x.textContent.trim()).find(t => /^task #/.test(t)) || '' }))`);
+            // the goal is the group's heading ("#7 Ship the beta"); Show tasks Off: the row's line names the asker and the task as links (task #12 <title>); On: the row sits under task #12's row
+            const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(r => ({ who: (r.querySelector('.nl-meta')?.textContent || '').split(' \u00b7 ')[0].trim(), mark: [...r.querySelectorAll('.nl-meta a, .nl-meta button')].map(x => x.textContent.trim()).find(t => /^task #/.test(t)) || '', depth: r.dataset.depth, under: ([...document.querySelectorAll('#group-table-view .nl-task')].filter(t => t.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING && t.parentElement === r.parentElement).at(-1)?.querySelector('.nl-title')?.textContent || '') }))`);
             const orch = rows.find(r => r.who === 'Orchestrator'), dev = rows.find(r => r.who === 'Dev');
-            assert.ok(orch && /^task #12 Fix the login page/.test(orch.mark), at + 'the row names the task it was asked about, as a link: ' + JSON.stringify(orch));
+            if (tasksOn) assert.ok(orch && orch.depth === '2' && /^#12\s*Fix the login page/.test(orch.under) && orch.mark === '', at + 'Show tasks On: the row sits under the row of the task it was asked about: ' + JSON.stringify(orch));
+            else assert.ok(orch && /^task #12 Fix the login page/.test(orch.mark), at + 'the row names the task it was asked about, as a link: ' + JSON.stringify(orch));
             assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head.nl-goal')].some(h => /#7/.test(h.textContent) && /Ship the beta/.test(h.textContent))`), at + 'the goal is the heading of its group: #7 Ship the beta');
             assert.ok(dev && dev.mark === '', at + 'a question about neither shows no task on its row: ' + JSON.stringify(dev));
             if (what !== 'none') assert.ok(await ev(`document.querySelector('#group-table-view').textContent.includes('May no longer apply.')`), at+'the task caution appears on its Needs you row');
