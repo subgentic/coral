@@ -30,7 +30,8 @@
 .ir-row > .ir-kind { grid-column: kind; grid-row: 1; }
 .ir-kind, .ir-ring { width: 18px; height: 22px; display: inline-grid; place-items: center; color: var(--ir-tone, var(--text-muted)); flex: none; }
 .ir-kind-goal { --ir-tone: var(--state-review); }
-.ir-kind-goal path { fill: currentColor; }
+.ir-kind-goal path, .ir-flag path { fill: currentColor; }
+.ir-flag { color: var(--state-review); vertical-align: -1px; margin-right: 3px; flex: none; } /* a goal link's flag (mock v4's flagMini) */
 .ir-kind-permission { --ir-tone: var(--warning-text); }
 .ir-row > :is(.ir-main, .ir-side) { display: contents; }
 :where(.ir-name, .ir-link, .ir-agent, .ir-sort, .ir-team .team-label-link, .ir-context strong :is(.agent-name, button)) { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; text-underline-offset: 2px; cursor: pointer; }
@@ -44,7 +45,7 @@
 .ir-context { line-height: 18px; overflow-wrap: anywhere; }
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; }
-.ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; }
+.ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; white-space: nowrap; }
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-row:is(:hover, :focus-within) .ir-name { text-decoration: underline; }
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
@@ -91,7 +92,9 @@
 .ir-actions .btn-icon, .ir-row :is(.ir-star, .ir-fold) { width: 28px; min-width: 28px; padding: 0; }
 .ir-actions .btn-icon { border-color: transparent; }
 .ir-row .ir-star[aria-pressed=false] { visibility: hidden; }
-.ir-row:is(:hover, :focus-within) :is(.ir-choices-hover, .ir-star, .ir-actions) { visibility: visible; }
+.ir-cell { display: flex; align-items: center; min-width: 0; }
+.ir-row .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility (.btn eases all): a control shown by its row's focus takes the keyboard at once (task #22460) */
+.ir-row:is(:hover, :focus-within, .ir-refocus) :is(.ir-choices-hover, .ir-star, .ir-actions) { visibility: visible; }
 .ir-row:is(:hover, :focus-within):has(.ir-actions) .ir-passive { visibility: hidden; }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
 

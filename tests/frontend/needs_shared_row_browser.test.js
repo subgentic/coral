@@ -1,7 +1,7 @@
 // Needs you on the shared Inbox row (goal #347, task #22404, the approved mock v4 "Unified Row Grammar"): goals, tasks, files, questions and a permission prompt use one set of slots.
 // At 1280: Team (R1), Agent (R2), Status (R3) and Time (R4) line up on every row; a goal's items are rows under it, a task's items under the task (30 px a level); a hover puts the actions
 // over Status and Time only: no row moves by a pixel, and Team and Agent stay where they are and stay clickable. Show tasks reads the tasks the rows name in ONE request after the first
-// paint, keeps them between draws, and Off draws no task rows and asks nothing. At 390: Group by and Show tasks said as two chips under the header (a tap opens the toolbar), the title beside ⋯ or ▾, and one strip under the lines, the time at its end, no sideways scroll.
+// paint, keeps them between draws, and Off draws no task rows and asks nothing. At 390: Group by and Show tasks said as two chips under the header (a tap opens the toolbar), the title beside ⋯, or a goal head's ▾ alone, and one strip under the lines, the time at its end, no sideways scroll.
 // The prompts sit under their goal and the goal's head carries no task progress (the Orchestrator's decisions A-C on task #22404). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -93,7 +93,7 @@ const team = 'row-' + Date.now().toString(36);
                 await ev(`document.querySelector('${T} .nl-summary .btn-quiet:last-child')?.click(); true`);
             } else {
                 M.assertPhoneStrip(rest, at);
-                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has ⋯ and ▾`);
+                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => !g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has only its ▾ (mock v4): a tap on it opens the goal`);
                 assert.equal(await ev(`[...document.querySelectorAll('${T} .nl-phone-chip')].map(b => b.textContent).join('|')`), 'Group: Goal|Tasks: On', `${at}the phone says Group by and Show tasks under its header (mock v4)`);
                 assert.ok(await ev(`(() => { const c = document.querySelector('${T} .nl-phone-chips').getBoundingClientRect(), r = document.querySelector('${T} .ir-list').getBoundingClientRect(); return c.height > 0 && c.bottom <= r.top; })()`), `${at}the chips sit above the list`);
                 await ev(`document.querySelector('${T} .nl-phone-chip').click(); true`);
