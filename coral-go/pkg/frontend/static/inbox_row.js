@@ -94,6 +94,7 @@ export const parts = {
     contextLine(segs = []) {
         const line = make('div', 'ir-context'); let first = true;
         segs.forEach((s, i) => { const n = segNode(s, i); if (!n) return; if (!first) line.append(' · '); line.append(n); first = false; });
+        line.querySelectorAll('.ir-link,a[data-route]').forEach(n => { n.title ||= n.textContent; });
         return line;
     },
     bodyBox(body) {

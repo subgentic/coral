@@ -44,6 +44,7 @@
 .ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: var(--ir-lh); } /* a line grows with the font: at a large text size two lines of a title do not overlap */
 .ir-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text-primary); display: flex; align-items: baseline; } /* a long name ends in an ellipsis, the same in every view; its version stays */
 .ir-context { line-height: var(--ir-lh-ctx); overflow-wrap: anywhere; }
+.ir-context :is(.ir-link, a[data-route]) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } /* a subject stays one line; the question and command still wrap */
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; } /* inline-block: the hover underline is under the title's words, not its #id */
 .ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; white-space: nowrap; }
