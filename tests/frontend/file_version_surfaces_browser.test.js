@@ -12,7 +12,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const S = `(window.__coralStatic || '/static/')`;
     const vis = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && !e.hidden && e.getClientRects().length > 0; })()`;
     const head = () => ev(`(document.querySelector('#artifact-viewer .artifact-viewer-versionline') || {}).textContent || ''`);
-    const failures = [];
+    const failures = [], createdBoards = [];
     const check = (ok, what) => { if (!ok) failures.push(what); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -20,7 +20,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         // ---- the Inbox review row, at both widths
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true]]) {
             const at = `${w} px, the Inbox row: `;
-            const team = 'fvs-' + Date.now().toString(36);
+            const team = 'fvs-' + Date.now().toString(36);createdBoards.push(team);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Plan Writer', job_title: 'Writer' }) }).then(() => true)`);
@@ -53,7 +53,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         // ---- the Artifacts list on a phone (390): the row's snippet carries the version line
         {
             const at = '390 px, the Artifacts list row: ';
-            const team = 'fvp-' + Date.now().toString(36);
+            const team = 'fvp-' + Date.now().toString(36);createdBoards.push(team);
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Plan Writer', job_title: 'Writer' }) }).then(() => true)`);
@@ -117,7 +117,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(1))}`, at + 'choosing v1 replaces the line', 8000);
             check(!(await head()).includes('version 3'), at + 'v1 is never labelled v3');
         }
-    } finally { try { client.close(); } catch { /* closed */ } }
+    } finally { await removeBoards(ev,createdBoards).catch(()=>{});await client.close().catch(()=>{}); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('file_version_surfaces: ok');
 })().catch(e => { console.error(e); process.exit(1); });
