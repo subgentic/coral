@@ -53,7 +53,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 check(m.unread.isNew && !m.read.isNew, at + `an unread row is marked (ir-unread) and a read row is not (task #22510): ${m.unread.isNew} / ${m.read.isNew}`);
                 check(m.unread.newContrast >= 4.5, at + `the status words keep 4.5:1 against the row: ${m.unread.newContrast}`);
                 check(m.read.color === m.unread.color && m.read.color !== m.read.metaColor && m.read.weight > m.read.metaWeight, at + `a read title leads its metadata and keeps the unread title ink (#21161): ${m.read.color} / ${m.unread.color}`);
-                check(m.read.iconColor === m.unread.iconColor, at + 'file icons keep one palette in both read states: ' + JSON.stringify([m.read.iconColor, m.unread.iconColor]));
+                check(m.read.iconColor === m.unread.iconColor && m.read.iconBg === m.unread.iconBg, at + 'file icons keep one palette in both read states: ' + JSON.stringify([m.read.iconColor, m.unread.iconColor]));
                 check(m.read.iconContrast >= 4.5 && m.unread.iconContrast >= 4.5, at + 'file glyph contrast is at least 4.5:1: ' + JSON.stringify(m));
                 check(m.read.contrast >= 4.5 && m.unread.contrast >= 4.5, at + `contrast is at least 4.5:1: ${m.unread.contrast.toFixed(2)} / ${m.read.contrast.toFixed(2)}`);
                 check(m.unread.srNew && !m.read.srNew, at + 'a screen reader still hears which row is new: the name of an unread row says Unread and that of a read row does not: ' + JSON.stringify([m.unread.srNew, m.read.srNew]));
