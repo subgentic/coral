@@ -109,7 +109,7 @@ const sceneShots = require('./helpers/scene_shots');
             // An archived team opened shows the banner with Restore team.
             await ev(`window.__restored = false; window.openTeamPage('docs-site').then(() => true)`);
             await waitFor(`!!document.querySelector('#team-page-archived button')`, `${at}the archived banner`, 8000);
-            assert.ok(/Docs Site is archived\. Its board, goals and tasks are kept\./.test(await ev(`document.getElementById('team-page-archived').textContent`)), `${at}the banner words`);
+            assert.ok((mobile ? /Archived \u2014 board, goals and tasks are kept\./ : /Docs Site is archived\. Its board, goals and tasks are kept\./).test(await ev(`document.getElementById('team-page-archived').textContent`)), `${at}the banner words (a phone's are the mock's fewer words under the tabs: team mock v4, task #22446)`);
             await shot('banner-' + w);
         }
         if (process.env.CORAL_ARCHIVE_MOCK) {

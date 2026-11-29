@@ -207,3 +207,9 @@ for (const sub of ['tasks', 'boards']) {
     assert.equal(build({view:'inbox-'+sub,sub}),'/inbox/'+sub);
 }
 for (const bad of ['/inbox/tasks/x/0','/inbox/tasks/x/-1','/inbox/tasks/x/NaN','/inbox/tasks/%00/1','/inbox/tasks/%2e%2e/1','/inbox/tasks/x/1/extra','/inbox/boards/%ZZ','/inbox/boards/%2e%2e','/inbox/boards/x/extra']) assert.equal(parse(bad),null,bad);
+// A team page opened from the Inbox's Teams (team mock v4, "Via Inbox → Teams", task #22446): /inbox/teams/<team>[/<tab>[/<n>]] is the team route with inbox: true, written back the same way
+rt('/inbox/teams/qa', { view: 'team', server: null, id: 'qa', sub: null, inbox: true });
+rt('/inbox/teams/@m2/qa/goals/12', { view: 'team', server: 'm2', id: 'qa', sub: 'goals', item: 12, inbox: true });
+rt('/inbox/teams/qa/board', { view: 'team', server: null, id: 'qa', sub: 'messages', inbox: true });
+for (const bad of ['/inbox/teams', '/inbox/teams/qa/nope', '/inbox/teams/%2e%2e', '/inbox/teams/@BAD!/qa', '/inbox/teams/qa/goals/0']) assert.equal(parse(bad), null, bad);
+console.log('ok inbox teams routes');
