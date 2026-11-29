@@ -1,8 +1,9 @@
 // #13144 / #13701: every Needs you kind has a named glyph (needs_filters' kind icon, the glyph of every row the approved list of #22094
-// does not draw itself). In the approved list (article.nl-row) a permission prompt leads with its lock (span.material-icons.nl-icon) in
-// the row's leading column, in front of the title; the row, which is the open control, names its kind, and hiding the glyph leaves the
-// row height unchanged, including at 200% text: the icon's own height adds nothing (a spacer of its width and no height in its place gives the
-// same row), and without its column the title may at most take one line less (the icon's width can move a title near its wrap point).
+// does not draw itself). In the approved list (article.nl-row, on the row library since task #22474) a permission prompt leads with the
+// library's lock (span.ir-kind with its SVG) in the row's kind column, in front of the title; the icon is named "Permission" for a screen reader,
+// the row, which is the open control, names its kind, and hiding the glyph leaves the row height unchanged, including at 200% text: the icon's own
+// height adds nothing (a spacer of its width and no height in its place gives the same row), and without its column the title may at most take one
+// line less (the icon's width can move a title near its wrap point).
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { INBOX_WORLD } = require('./helpers/inbox_world');
@@ -38,12 +39,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(kinds.every(x => /Material Icons/.test(x.font) && x.size >= 14 && x.size <= 22), at + 'drawn in the icon font at the tile size: ' + JSON.stringify(kinds.map(x => [x.k, x.font, x.size])));
 
             // B: in the real list: the icon leads the row's title in its leading column, the row (the open control) stays, the row's height is the same without it
-            const measureRow = () => ev(`(() => { const tr = document.querySelector('${T} .nl-row.nl-permission'), i = tr && tr.querySelector(':scope > .nl-icon'), title = tr && tr.querySelector('.nl-title'), h = () => Math.round(tr.getBoundingClientRect().height);
+            const measureRow = () => ev(`(() => { const tr = document.querySelector('${T} .nl-row.nl-permission'), i = tr && tr.querySelector(':scope > .ir-kind'), title = tr && tr.querySelector('.nl-title'), h = () => Math.round(tr.getBoundingClientRect().height);
                 if (!i || !title) return null; const withIcon = h(); i.style.height = '0px'; i.style.overflow = 'hidden'; const spacer = h(); i.style.height = ''; i.style.overflow = ''; i.style.display = 'none'; const without = h(); i.style.display = ''; const line = parseFloat(getComputedStyle(title).lineHeight) || 20;
                 const words = [...tr.querySelectorAll('.nl-body')].map(n => n.textContent).join(' ');
-                return { label: i.getAttribute('aria-label'), role: i.getAttribute('role'), glyph: i.textContent, font: getComputedStyle(i).fontFamily, before: i.getBoundingClientRect().right <= title.getBoundingClientRect().left + 1, sameLine: (() => { const a = i.getBoundingClientRect(), r = tr.getBoundingClientRect(); return a.top - r.top >= 0 && a.top - r.top <= 24; })(), name: tr.getAttribute('aria-label') || '', withIcon, spacer, without, line, hasName: /Backend Dev/.test(words), noLigatureText: !/lock|help_outline|rate_review/.test(words), inCell: tr.contains(i), iconRight: Math.round(i.getBoundingClientRect().right), titleLeft: Math.round(title.getBoundingClientRect().left), color: getComputedStyle(i).color }; })()`);
+                const g = i.querySelector('svg'), gb = g ? g.getBoundingClientRect() : null;
+                return { label: i.getAttribute('aria-label'), role: i.getAttribute('role'), kind: i.classList.contains('ir-kind-permission'), text: i.textContent, svg: !!g && g.getAttribute('aria-hidden') === 'true' && gb.width >= 14 && gb.height >= 14, before: i.getBoundingClientRect().right <= title.getBoundingClientRect().left + 1, sameLine: (() => { const a = i.getBoundingClientRect(), r = tr.getBoundingClientRect(); return a.top - r.top >= 0 && a.top - r.top <= 24; })(), name: tr.getAttribute('aria-label') || '', withIcon, spacer, without, line, hasName: /Backend Dev/.test(words), noLigatureText: !/lock|help_outline|rate_review/.test(words), inCell: tr.contains(i), iconRight: Math.round(i.getBoundingClientRect().right), titleLeft: Math.round(title.getBoundingClientRect().left), color: getComputedStyle(i).color }; })()`);
             const row = await measureRow();
-            check(!!row && row.label === 'Permission prompt' && row.role === 'img' && row.glyph === 'lock' && /Material Icons/.test(row.font) && row.inCell, at + 'the permission row has its lock, named for a screen reader: ' + JSON.stringify(row));
+            check(!!row && row.label === 'Permission' && row.role === 'img' && row.kind && row.svg && row.text === '' && row.inCell, at + 'the permission row has its lock, drawn, named for a screen reader: ' + JSON.stringify(row));
             check(!!row && row.before && row.iconRight <= row.titleLeft + 1, at + 'the icon is in front of the title, not over it: ' + JSON.stringify(row));
             check(!!row && row.withIcon === row.spacer && row.withIcon - row.without >= 0 && row.withIcon - row.without <= row.line + 1, at + `the row keeps its height (${row && row.withIcon} with the icon, ${row && row.spacer} with a spacer of its width, ${row && row.without} without, a line is ${row && row.line})`);
             check(!!row && row.hasName && row.noLigatureText, at + 'the row text is its words, no icon names (the glyph\'s name is only in the icon, read by its label): ' + JSON.stringify(row));
