@@ -126,6 +126,7 @@ export function needsLedger(cfg) {
             actionNode.classList.add('nl-actions');
             for (const b of actionNode.querySelectorAll('button')) {
                 if (b.textContent.trim() === 'Dismiss') { extras.push({ label: 'Dismiss', run: () => b.click() }); b.hidden = true; }
+                else if (b.getAttribute('role') === 'menuitem' && b.closest('.inbox-row-more')) extras.push({ label: b.textContent.trim(), run: () => b.click() }); // the row's own menu is hidden here (.nl-actions .inbox-row-more): its other items, an agent question's Answered in chat (#19355), go in the row's More
                 if (isQuestion && ['Answer', 'Custom answer'].includes(b.textContent.trim())) b.textContent = 'Write an answer';
             }
             if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.textContent.trim() === 'Write an answer') cfg.readQuestion(row); }, { capture: true });
@@ -139,7 +140,7 @@ export function needsLedger(cfg) {
         if (row.review) side.append(cfg.fileAgent(row));
         if (unread(row)) side.append(el('span', 'nl-new', 'New'));
         const when = el('time', 'nl-when', cfg.when(row)); when.dateTime = row.waiting_since || ''; side.append(when);
-        if (!row.review) { const hover = el('span', 'nl-hover-actions'); for (const entry of extraActions.filter(x => (!isQuestion || ['Dismiss', 'Remove from Needs you'].includes(x.label)) && !inBody.has(x.label))) hover.append(button(entry.label, 'btn btn-small btn-quiet', entry.run)); side.prepend(hover); more(side, extraActions, title); }
+        if (!row.review) { const hover = el('span', 'nl-hover-actions'); for (const entry of extraActions.filter(x => (!isQuestion || ['Dismiss', 'Answered in chat', 'Remove from Needs you'].includes(x.label)) && !inBody.has(x.label))) hover.append(button(entry.label, 'btn btn-small btn-quiet', entry.run)); side.prepend(hover); more(side, extraActions, title); }
         else {
             cfg.dragFile?.(r, row); // a file row dragged onto Saved is saved (#11641)
             const entries = cfg.decidedFile(row) ? extraActions.filter(x => x.label === 'Dismiss') : [], save = cfg.saveLater?.(row), hover = el('span', 'nl-hover-actions nl-save-hover');
