@@ -71,7 +71,7 @@
 .ir-side > * { grid-row: 1; align-self: start; min-height: 22px; display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-ledger-meta); }
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
 .ir-side > :is(.ir-star, .ir-team, .ir-agent, .ir-time, .ir-fold, .ir-actions) { justify-self: end; }
-.ir-side > .ir-prog { grid-column: prog; gap: 0; white-space: nowrap; flex: none; }
+.ir-side > .ir-prog { grid-column: prog; gap: 0; white-space: nowrap; }
 .ir-prog:not(.ir-cols)::before { content: ""; flex: none; margin-right: 6px; width: 44px; height: 5px; border-radius: var(--radius-lg); background: linear-gradient(to right, var(--ir-bar, var(--success)) var(--ir-p, 0%), var(--ir-track) 0); } /* the bar is the strip's own pseudo-element (one element fewer a row); its fill takes the goal's tone */
 .ir-prog-blue { --ir-bar: var(--accent); }
 .ir-prog-amber { --ir-bar: var(--warning); }
@@ -143,6 +143,20 @@
     .ir-side > .ir-team { overflow: visible; position: relative; z-index: 1; } /* the team link keeps its 44 px area: not clipped, above the next row (L7) */
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: 11px; margin-block: -11px; }
 }
+/* a narrow list at large text (1280 px at 200%): the list's own width decides, in rem so it grows with the text; progress goes first, then team, then status, so a title keeps its room (task #22527) */
+.ir-list:not(.ir-table) { container-type: inline-size; }
+@media (min-width: 768px) {
+    @container (max-width: 36rem) {
+        .ir-row > .ir-side > .ir-prog { display: none; }
+    }
+    @container (max-width: 28rem) {
+        .ir-row > .ir-side > .ir-team { display: none; }
+    }
+    @container (max-width: 22rem) {
+        .ir-row { --ir-status-w: calc(-1 * var(--ir-gap)); }
+        .ir-row > .ir-side > .ir-status { display: none; }
+    }
+}
 /* a phone: the right side is one strip */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .ir-list[class] { --ir-sel-cw: 0px; --ir-step: 14px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
@@ -168,7 +182,7 @@
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
     .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; } /* the ★ mark takes no desktop button box (ART-MUST-2) */
-    .ir-side > .ir-team { position: relative; z-index: 1; min-width: 36px; max-width: 84px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+    .ir-side > .ir-team { position: relative; z-index: 1; min-width: 36px; max-width: 72px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
     .ir-team .team-label { display: contents; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
@@ -184,6 +198,7 @@
     .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; } /* a bare 44 px target on a phone: no fill, no ring (the hover button's look is for a mouse) */
     .ir-side > .ir-fold { grid-column: auto; grid-row: auto; } /* an absolute child of the grid row would take the desktop fold cell as its box and sit 10 px low (MUST-7) */
     .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
+    .ir-row:has(.ir-more) > .ir-main { min-height: 34px; } /* a one-line row: the strip starts below the ⋯'s 44 px box, so the box never covers the time (Gemini NEEDS-MUST-5) */
 }
 
 /* An unread row (task #22510) says New in its status slot on the right and 'Unread' first in its name; no rail, tint or bold (the Operator's decision), ir-unread is a hook only. */
