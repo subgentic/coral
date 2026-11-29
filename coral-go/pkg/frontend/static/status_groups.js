@@ -103,7 +103,7 @@ export function renderStatusGroups(sessions, renderRow) {
     for (const [key, label] of GROUPS) {
         if (!by[key].length) continue;
         const folded = isFolded(key);
-        html += headHtml(key, label, by[key].filter(s => s.archived || inView(s)).length, folded) + (folded ? '' : by[key].map(s => shownTask(rowHtml(s, renderRow), s)).join(''));
+        html += headHtml(key, label, by[key].filter(s => s.archived || inView(s)).length, folded) + (folded ? '' : by[key].map(s => withTaskLine(rowHtml(s, renderRow), s)).join(''));
     }
     return html;
 }
@@ -129,13 +129,11 @@ const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a ro
 /** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
 const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
 function withTaskLine(html, s) {
-    if (!hasTask(s)) return html;
+    if (!hasTask(s) || !isRowLineShown('task')) return html; // Show task (task #22337): the line is the box's, in every grouping; the Task box only splits
     const t = s.board_task, id = Number(t.id), queued = t.status === 'pending';
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
         .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
 }
-/** Show task (task #22321, the Operator: "shows the task without the grouping"): ticked, every agent row has its task line in any grouping, as with the Task box. */
-const shownTask = (html, s) => (isRowLineShown('task') ? withTaskLine(html, s) : html);
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
 /** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows; asleep agents stay in their group, last (#22105). rows(list) draws agents as that scope always does. */
@@ -194,24 +192,23 @@ export function lay(regular, limits, archived, renderRow, wrap) {
 
 /** Draw()'s rows with each agent's task line: the markup is split per row (each starts at its <li) and the ones with a task get theirs. */
 const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAttr(s.session_id || ''), s])); return html.split(/(?=<li )/).map(c => { const m = c.match(/data-session-id="([^"]*)"/), s = m && by.get(m[1]); return s ? f(c, s) : c; }).join(''); };
-const withTaskRows = (html, list) => eachRow(html, list, withTaskLine);
 
 /** The Team view's orchestrator card (the mock's "under the orchestrator"): the orchestrator's row, which opens or closes its workers when clicked while selected (#22045, was a "5 workers" button, #21686); folded, the line under it says "3 working · 1 needs you · 1 ready";
  * open, the workers follow and end with "6 done today", which opens the team's archived workers. saved: the team's agents in their saved order; draw: draws some of them as the card always did; row: draws one agent's row (an archived agent has no place in draw's lists).
  * A small team (under WORKERS_MIN workers) is drawn whole. */
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
 export function teamList(saved, board, drawRows, row) {
-    const task = groupBy().task, draw = l => eachRow(drawRows(l), l, task ? startupLine : (h, s) => shownTask(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line (the Task box draws its own)
+    const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line
     const all = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator pinned to the top
     const [orch, ...rest] = all, workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
-    const split = list => taskSplit(list, board, l => withTaskRows(draw(l), l)); // the Task box: the team's workers split On a task / No task
+    const split = list => taskSplit(list, board, draw); // the Task box: the team's workers split On a task / No task
     if (task && !isOrch(orch)) return split(saved);
     if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return draw(all);
     const fold = workers.length >= WORKERS_MIN; // a small team has no fold button (with the Task box its workers are split under the orchestrator all the same)
     const key = 'w:' + board, folded = task ? !!foldedMap()[key] : isFolded(key), // with the Task box the split is the point: the workers start open (the button still folds them)
          n = g => workers.filter(s => groupOf(s) === g).length;
     const sum = [`${n('working')} working`, n('needs') ? `<span class="status-shape st-needs" aria-hidden="true"></span>${Number(n('needs'))} needs you` : '', `${n('idle')} ready`].filter(x => x && !x.startsWith('0 ')).join(' · ');
-    let html = (task ? withTaskRows(draw([orch]), [orch]) : draw([orch])); // the orchestrator is the team's first row, whatever the grouping (with the Task box it keeps its task line, and is in neither split group)
+    let html = draw([orch]); // the orchestrator is the team's first row, whatever the grouping (with the Task box it is in neither split group)
     if (fold) { const end = html.indexOf('>') + 1; html = html.slice(0, end).replace(/( aria-label="[^"]*)"/, `$1, ${Number(workers.length)} workers" aria-expanded="${escapeAttr(String(!folded))}"`).replace(' data-on-click="session-open"', ` data-on-click="status-orch-open" data-fold="${escapeAttr(key)}"`) + html.slice(end); } // no fold button (#22045): a click (or Enter) on the row once it is selected opens or closes its workers; the first click selects it
     if (task && !(fold && folded)) return html + split(rest);
     if (folded) return html + `<li class="status-workers-sum">${sum}</li>` + draw(asleep);
