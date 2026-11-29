@@ -74,8 +74,8 @@ export function artifactsTable(cfg) {
     if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);}));}
     controls.append(button('Group: '+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal')));
     const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select));if(phone)controls.append(selectButton);
-    v.el.prepend(controls);v.el.querySelector('.dt-foot')?.remove();
-    if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));}v.el.append(foot);}
+    v.el.prepend(controls);v.moreObserver?.disconnect();v.el.querySelector('.dt-foot')?.remove();
+    if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));if(more.busy)foot.setAttribute('aria-busy','true');else if(cfg.footer.auto&&typeof IntersectionObserver==='function'){v.moreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){v.moreObserver.disconnect();if(foot.isConnected)more.run();}},{rootMargin:'300px'});v.moreObserver.observe(foot);}}v.el.append(foot);}
     list.classList.toggle('ir-has-fold',cfg.group==='goal');list.classList.toggle('ir-selecting',!!st.select);Object.assign(v.result||={}, {el:v.el,bar:v.bar,selectButton,state:st});return v.result;
 }
 
