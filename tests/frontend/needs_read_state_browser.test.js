@@ -1,7 +1,7 @@
 // #21161: both read and unread card titles lead; the rail, background and accessible marker retain read state.
 // File glyphs keep their non-status blue palette and at least 4.5:1 contrast in both states.
 // Dark, light and automatic (OS) themes; 1280 and 390 px; two read and two unread review cards.
-// On the ledger (#22094): an unread row is marked (ir-unread: the rail and tint) and a read row is not (task #22510); the status words keep 4.5:1 against the row. Titles (.nl-file-open) lead in both states with the same ink, ahead of the quoted question (.nl-meta); the file glyph keeps one palette and 4.5:1 in both states.
+// On the ledger (#22094): an unread row is marked (ir-unread) and a read row is not (task #22510); the status words keep 4.5:1 against the row. Titles (.nl-file-open) lead in both states with the same ink, ahead of the quoted question (.nl-meta); the file glyph keeps one palette and 4.5:1 in both states.
 // Retired on the ledger (#22094): the unread tinted background and 4 px rail (#21161 Operator correction): the approved Needs you mock marks an unread row only with "New" (covered here and in needs_ledger "reading first question clears its New tag"). "A screen reader hears unread and read" (.sr-only): the unread row has the words "New", not aria-hidden, and the read row has none, checked here.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -50,18 +50,20 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await shot(`needs-read-state-${w}-${theme}${theme === 'auto' ? '-os-' + os : ''}`);
                 check(!m.read.pill && !m.unread.pill, at + 'there is no "read" pill');
                 check(m.unread.weight >= 600 && m.read.weight >= 600, at + `both unread and read titles stay prominent (#21161): ${m.unread.weight} / ${m.read.weight}`);
-                check(m.unread.isNew && !m.read.isNew, at + `an unread row is marked (ir-unread: the rail and tint) and a read row is not (task #22510): ${m.unread.isNew} / ${m.read.isNew}`);
+                check(m.unread.isNew && !m.read.isNew, at + `an unread row is marked (ir-unread) and a read row is not (task #22510): ${m.unread.isNew} / ${m.read.isNew}`);
                 check(m.unread.newContrast >= 4.5, at + `the status words keep 4.5:1 against the row: ${m.unread.newContrast}`);
                 check(m.read.color === m.unread.color && m.read.color !== m.read.metaColor && m.read.weight > m.read.metaWeight, at + `a read title leads its metadata and keeps the unread title ink (#21161): ${m.read.color} / ${m.unread.color}`);
                 check(m.read.iconColor === m.unread.iconColor, at + 'file icons keep one palette in both read states: ' + JSON.stringify([m.read.iconColor, m.unread.iconColor]));
                 check(m.read.iconContrast >= 4.5 && m.unread.iconContrast >= 4.5, at + 'file glyph contrast is at least 4.5:1: ' + JSON.stringify(m));
                 check(m.read.contrast >= 4.5 && m.unread.contrast >= 4.5, at + `contrast is at least 4.5:1: ${m.unread.contrast.toFixed(2)} / ${m.read.contrast.toFixed(2)}`);
                 check(m.unread.srNew && !m.read.srNew, at + 'a screen reader still hears which row is new: the name of an unread row says Unread and that of a read row does not: ' + JSON.stringify([m.unread.srNew, m.read.srNew]));
-                // task #22510: an unread row is marked in the list itself (the rail, a tint, 'Unread' in its name) and the count the list says ('· N new', phone: 'N · M new') equals the marked rows
+                // task #22510 (the Operator's decision): an unread row says New on its right, beside its status, and Unread first in its name; it has no rail, tint or bold; the count the list says ('· N new', phone: 'N · M new') equals the marked rows
                 const mk = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')], marked = rows.filter(r => r.classList.contains('ir-unread')), cs = r => getComputedStyle(r), said = (document.querySelector('.nl-summary-new, .nl-phone-count')?.textContent.match(/(\\d+) new/) || [])[1];
-                    const read = rows.find(r => !r.classList.contains('ir-unread')); return { marked: marked.length, said: Number(said), rail: marked.every(r => /4px/.test(cs(r).boxShadow)), tint: marked.every(r => cs(r).backgroundColor !== cs(read).backgroundColor), plain: !/4px/.test(cs(read).boxShadow), named: marked.every(r => /(^|\\. )Unread(\\.|$)/.test(r.getAttribute('aria-label') || '')) && !/Unread/.test(read.getAttribute('aria-label') || '') }; })()`);
+                    const read = rows.find(r => !r.classList.contains('ir-unread')), chips = r => [...r.querySelectorAll('.ir-status > .chip')].map(c => c.textContent.trim());
+                    return { marked: marked.length, said: Number(said), newBeside: marked.every(r => chips(r)[0] === 'New' && chips(r).length === 2 && r.querySelector('.ir-status').getBoundingClientRect().right <= r.getBoundingClientRect().right), readNone: !chips(read).includes('New'), flat: rows.every(r => !/4px/.test(cs(r).boxShadow) && cs(r).backgroundColor === cs(rows[0]).backgroundColor), named: marked.every(r => /(^|\\. )Unread(\\.|$)/.test(r.getAttribute('aria-label') || '')) && !/Unread/.test(read.getAttribute('aria-label') || '') }; })()`);
                 check(mk.marked === 2 && mk.said === mk.marked, at + `the count the list says equals the marked rows: ${JSON.stringify(mk)}`);
-                check(mk.rail && mk.tint && mk.plain && mk.named, at + `an unread row has the accent rail, a tint and 'Unread' in its name, a read row none: ${JSON.stringify(mk)}`);
+                check(mk.newBeside && mk.readNone && mk.named, at + `every unread row says New beside its status, and Unread in its name; a read row neither: ${JSON.stringify(mk)}`);
+                check(mk.flat, at + `no rail or tint marks an unread row: ${JSON.stringify(mk)}`);
             }
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await ev(`localStorage.removeItem('coral-inbox-needs-filters'); localStorage.removeItem('coral-theme'); true`).catch(() => {}); await client.close(); }
