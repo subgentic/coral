@@ -14,6 +14,8 @@ const STATE = { 'In progress': 'in_progress', 'In review': 'review_pending', Blo
 const stateOf = (t) => { const w = statusWord(t, t.review_requested); return { word: w, key: STATE[w] || 'pending' }; };
 const NO_GOAL_UNDER = 760; // list width (px) under which the Goal column is dropped
 const keyOf = (t) => `t${t.id}`;
+// the mock's paperclip (Material's attach_file), drawn here so the icon font's subset does not grow
+const clip = () => { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '14'); s.setAttribute('height', '14'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ir-clip'); p.setAttribute('d', 'M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z'); p.setAttribute('fill', 'currentColor'); s.append(p); return s; };
 const filesOf = (t) => (Number(t.artifact_count) > 0 && !isCloud() ? Number(t.artifact_count) : 0);
 const sorters = (ctx) => ({ ...TV.taskSortValues(ctx), files: filesOf });
 export const sortTasks = (rows, sort, ctx) => {
@@ -32,11 +34,10 @@ export function taskRows(rows, o) {
     for (const t of rows) st.rowCache.set(keyOf(t), t);
     for (const k of [...st.selected]) if (!byKey.has(k)) st.selected.delete(k); // a task that is gone is not selected
     const list = rowList({ label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
-    const hasFiles = rows.some(t => filesOf(t) > 0);
     if (table) {
         // The Goal column goes when the list is too narrow for a 24-character Task and a 16-character Goal beside the short columns (about 1024 px of window); the Task keeps the room.
         const setCols = (noGoal) => {
-            const tracks = ['minmax(15rem, 2.4fr)', ...(grouped || noGoal ? [] : ['minmax(10rem, 1.3fr)']), hasFiles ? '4.5rem' : '0', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
+            const tracks = ['minmax(15rem, 2.4fr)', ...(grouped || noGoal ? [] : ['minmax(10rem, 1.3fr)']), '4.5rem', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
             list.style.setProperty('--ir-cols', `var(--ir-sel-cw) ${tracks.join(' ')}`);
             list.classList.toggle('tasks-no-goal', !grouped && noGoal);
         };
@@ -59,11 +60,11 @@ export function taskRows(rows, o) {
         if (e?.shiftKey && st.anchor != null) { const seq = order(), a = seq.findIndex(x => keyOf(x) === st.anchor), b = seq.findIndex(x => x === t); if (a >= 0 && b >= 0) for (let j = Math.min(a, b); j <= Math.max(a, b); j++) setSel(seq[j], on); else setSel(t, on); } else setSel(t, on);
         st.anchor = keyOf(t); sync();
     };
-    if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(grouped ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: hasFiles ? 'Files' : '', sort: hasFiles, align: 'end', hideLabel: !hasFiles }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
+    if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(grouped ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
         sort: o.sort ? { ...o.sort, key: o.sort.key === 'task' ? 'name' : o.sort.key } : null, onSort: (key, dir) => o.onSort(key === 'name' ? 'task' : key, dir),
         select: { ...all(), label: 'Select all tasks', onChange: on => { for (const t of rows) setSel(t, on); st.anchor = null; sync(); } } }));
     const goalLink = (t) => { if (!t.goal_id) return null; const l = document.createElement('button'); l.type = 'button'; l.className = 'ir-link'; l.dataset.goalLink = String(t.goal_id); l.textContent = `#${t.goal_id} ${o.ctx.goalTitleOf(t.goal_id)}`; l.title = l.textContent; l.addEventListener('click', e => { e.stopPropagation(); o.ctx.openGoal?.(t.goal_id); }); return l; };
-    const filesNode = (t) => { const n = filesOf(t); if (!n) return hasFiles ? el('span', null, '—') : el('span'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(el('span', 'material-icons', 'description'), el('span', null, String(n))); b.firstChild.setAttribute('aria-hidden', 'true'); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
+    const filesNode = (t) => { const n = filesOf(t); if (!n) return el('span', null, '—'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(clip(), el('span', null, String(n))); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
     const taskModel = (t, child) => {
         const s = stateOf(t), who = TV.doerOf(t), n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
         const agent = who ? { name: who } : null;
@@ -71,7 +72,7 @@ export function taskRows(rows, o) {
             open: { run: () => o.open(t) }, actions: [{ label: 'Open', title: `Open task #${t.id}`, primary: s.word === 'In review', run: () => o.open(t) }],
             select: { checked: st.selected.has(keyOf(t)), onChange: (on, e) => pick(t, on, e) } };
         if (table) m.cols = [...(grouped ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
-        else { m.agent = agent; m.context = [t.goal_id && { goal: { id: t.goal_id, title: o.ctx.goalTitleOf(t.goal_id), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
+        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [t.goal_id && { goal: { id: t.goal_id, title: o.ctx.goalTitleOf(t.goal_id), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
         if (child) m.depth = 1;
         return m;
     };

@@ -5,3 +5,22 @@
 .tasks-rows .ir-files:hover { color: var(--text-primary); }
 .tasks-rows.tasks-no-goal [data-col=goal] { display: none; } /* the Goal column is dropped when the list is narrow (its track goes with it) */
 .tasks-rows.ir-table [data-col=agent], .tasks-rows.ir-table [data-ir-ctl=agent] { min-width: 0; max-width: 100%; overflow: hidden; } /* the agent stays inside its 8.5 rem track: a long name is cut with the ellipsis the name already has */
+/* mock v4 (UI/UX's 8 MUSTs, task #22591) */
+/* the toolbar: no Filters icon (mock v4 has none) (the magnifier is task #22605's) */
+#team-panel-tasks .list-bar-search-row > .list-bar-toggle { display: none; }
+/* the agent: avatar, 7 px, name */
+.tasks-rows .ir-agent { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.tasks-rows .ir-agent .ir-agent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-rows .ir-clip { flex: none; }
+@media (max-width: 767px) {
+    /* the phone toolbar is one row: the state select, "Sort: Updated", + Task; no search, no Group by */
+    #team-panel-tasks .list-bar-search-row { flex-wrap: nowrap; gap: var(--toolbar-gap); }
+    #team-panel-tasks .list-bar-search-row > :is(.list-bar-search-wrap, .team-tb-group, .list-bar-count) { display: none; }
+    #team-panel-tasks .list-bar-search-row > :is(.team-tb-select, .tasks-sort-select) { display: block; flex: 0 1 auto; width: auto; min-width: 0; }
+    #team-panel-tasks .list-bar-search-row > .team-tb-action { margin-left: auto; flex: none; }
+    /* a three-line row: the title (two lines), the goal and the files, then status, agent and time */
+    .tasks-rows .ir-main > .ir-title > .ir-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; padding-block: 0; margin-block: 0; } /* the tap padding would show a third line; the title line keeps its own */
+    .tasks-rows .ir-context { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+    .tasks-rows .ir-context > .ir-link { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tasks-rows .ir-side > .ir-actions .ir-more { border: 0; background: none; box-shadow: none; min-width: 44px; min-height: 44px; }
+}
