@@ -2081,6 +2081,7 @@ function mountInbox() {
 }
 /** Called by switchNavTab('hub-inbox') (where the dashboard builds its own Inbox): the lists are read again and the group last on screen opens as a table (a phone shows the list). */
 export async function showInbox({ folder = '', quiet = false } = {}) {
+    if (currentRoute()?.view === 'team') quiet = true; // a team page is on screen (/inbox/teams/<team>, opened while this show waited): the Inbox is drawn under it as the team's own route draws it, no table, no address (task #22446)
     if (folder !== keyOrNeeds(folder)) { if (currentRoute()?.item) quiet = true; folder = 'needs'; } // a task's own page (/inbox/tasks/<team>/<id>, from a goal or a pill) still opens over the Inbox; only the folder is gone (#22109)
     teamNeedsMount?.dispose();
     let auto = false; // Needs you was chosen for the person: it is not stored as the remembered folder
@@ -2123,7 +2124,6 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     } // the tab returns to its open item
     $('inbox-view')?.removeAttribute('data-phone-item');
     if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox') return; // the module arrived after the person had moved on (a notification's click, a chosen agent): its table must not cover that
-    if (currentRoute()?.view === 'team') return; // a team page opened in the Inbox (/inbox/teams/<team>) while this show waited: the folder must not be drawn over it, nor its address pushed (task #22446)
     noteFolder(group);
     openGroupTable('hub-inbox', group); // a phone too: the table has the folders' select on top
     const came = folder && group === 'needs' && itemOpeners.get('needs'), tbl = $('group-table-view'); if (came && tbl) { itemOpeners.delete('needs'); putBack(tbl, came); } // Back from a goal opened off Needs you: the list's place and the row's focus (#11950, #11964); the note is spent once used, so a later fresh open of Needs you does not jump back to it (#12319)
