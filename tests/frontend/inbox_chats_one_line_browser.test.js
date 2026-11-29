@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
     const failures = [];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, mobile] of [[1280, false], [390, true]]) for (const [folder, n] of [['chats', 5], ['chats-group', 1]]) {
+        for (const [width, mobile] of [[1280, false], [390, true]]) for (const [folder, n] of [['chats', 5]]) { // Teams is the 2-line shared rows since task #22530 (team mock v4): teams_list_rows_browser checks it
             const at = `${width} ${folder}: `;
             try {
                 await open(width, mobile, folder);

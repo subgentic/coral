@@ -24,20 +24,19 @@ const { coralReady } = require('./helpers/wait');
         await ev(`import((window.__coralStatic || '/static/') + 'server_base.js').then(m => { m.noteBoardLabels([{ board_project: 'b-4tt7u67wul', board_label: 'Registry name' }]); return true; })`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('chats-group')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length === 3`, 'the three boards', 15000);
+        await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 3`, 'the three boards', 15000); // the Teams folder's rows (task #22530: the shared rows)
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, mobile] of [[390, true], [1280, false]]) {
             await open(width, mobile);
-            const names = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => (r.querySelector('button.dt-primary') || r).textContent.replace(/\\s+/g, ' ').trim())`);
+            const names = await ev(`[...document.querySelectorAll('#group-table-view .ir-row .ir-name')].map(n => n.textContent.replace(/\\s+/g, ' ').trim())`);
             const at = `${width} px: `;
             assert.ok(names.some(n => n.includes('smoke')), at + 'a board with no registry entry is named by the row\'s board_label: ' + JSON.stringify(names));
             assert.ok(names.some(n => n.includes('Registry name')), at + 'the page\'s registry name wins over the row\'s: ' + JSON.stringify(names));
             assert.ok(names.some(n => n.includes('coral-go-team')), at + 'a board with no label is shown by its title: ' + JSON.stringify(names));
             assert.ok(!names.some(n => /b-guj2uyancw|b-4tt7u67wul/.test(n)), at + 'no board is read as its id: ' + JSON.stringify(names));
-            const heads = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr.dt-group')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.ok(heads.includes('No messages yet') && !heads.some(h => /unknown/i.test(h)), at + 'a board with no messages is under "No messages yet", not "Date unknown": ' + JSON.stringify(heads));
+            assert.ok(!/Date unknown/i.test(await ev(`document.getElementById('group-table-view').textContent`)), at + 'a board with no messages is never "Date unknown"'); // a team row has no day dividers (task #22530): a board with no messages shows no time
             if (mobile) assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'flex', 'the phone\'s nav pill is on the Inbox\'s Teams page too');
             console.log(`PASS ${width} px: Teams names ${JSON.stringify(names)}`);
         }

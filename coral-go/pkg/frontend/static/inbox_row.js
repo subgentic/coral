@@ -22,7 +22,7 @@ const ICON = {
     goal: [P('M5 21V4h11l-2 4 2 4H5')], question: [P('M7 11V6.5a1.5 1.5 0 0 1 3 0V11m0-1V5a1.5 1.5 0 0 1 3 0v5m0 0V6a1.5 1.5 0 0 1 3 0v6m0-2.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L7 14')],
     permission: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], P('M8 11V7a4 4 0 0 1 8 0v4')], doc: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5')],
     html: [BOX, P('M3 9h18')], image: [BOX, ['circle', { cx: 9, cy: 10, r: 1.5 }], P('M21 16l-5-5-9 9')], table: [BOX, P('M3 10h18M3 15h18M9 4v16')], code: [P('M9 8l-4 4 4 4m6-8l4 4-4 4')], message: [P('M4 5h16v11H9l-5 4z')], book: [P('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20')],
-    bookmark: [P('M7 4h10v17l-5-4-5 4z')], fold: [P('M6 9l6 6 6-6')], // the ⋯ and ★ are text, as the mock draws them (fewer elements a row)
+    bookmark: [P('M7 4h10v17l-5-4-5 4z')], team: [P('M4 5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-4 3z'), P('M19 9h1a1 1 0 0 1 1 1v10l-3-2h-7a1 1 0 0 1-1-1')], fold: [P('M6 9l6 6 6-6')], // the ⋯ and ★ are text, as the mock draws them (fewer elements a row)
     active: [['circle', { ...C, 'stroke-opacity': 0.35 }], P('M12 3.5A8.5 8.5 0 0 1 20.5 12'), DOT(3)], inreview: [['circle', C], DOT(3.2)], blocked: [['circle', C], P('M9.5 9v6m5-6v6')],
     done: [['circle', C], P('M8.5 12.2l2.3 2.3 4.8-4.8')], waiting: [['circle', { ...C, 'stroke-dasharray': '3.2 2.5' }]] };
 function svg(name) {
@@ -264,7 +264,7 @@ export function menuItems(m, x) {
 }
 async function openMenu(toggle, items, x) {
     if (!toggle.getAttribute('aria-controls')) {
-        const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
+        const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, separatorBefore: a.separatorBefore, description: a.description, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
         menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
     }
     (await importOnce('./menu_button.js')).toggleMenu(toggle);

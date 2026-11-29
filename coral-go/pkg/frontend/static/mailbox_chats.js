@@ -15,6 +15,7 @@ import { state } from './state.js';
 import { isSignedOut } from './overload.js';
 import { manyTeams, teamOfChat } from './team_names.js';
 const DT = await importOnce('./data_table.js');
+const TL = await importOnce('./teams_list.js'); // the Teams folder's rows (task #22530, team mock v4)
 const AT = await importOnce('./archived_teams.js'); // which teams are archived (#21850): the Teams folder lists them last, under Archived teams, with Restore team
 const IR = await importOnce('./inbox_read.js'); // which chats and boards the person has opened since they changed (#9687)
 const readKey = s => `${s.server}:${s.session_id}`, readKind = s => (isGroup(s) ? 'board' : 'chat');
@@ -304,6 +305,7 @@ function chatFolderSpec(key, ctx) {
     const rows0 = chatless.length ? [...L.rows, ...chatless] : L.rows, folderKey = key;
     const rows = key === 'chats-group' ? [...rows0.filter(s => !teamArchived(s)), ...rows0.filter(teamArchived)] : rows0; // the archived teams come last, under their own divider
     return { title: folder.title, noun: ['chat', 'chats'], rows, count: filtered ? (L.done && !L.error ? rows.length : null) : (L.done && !L.error ? Math.max(rows.length, folderCount(key) ?? 0) : folderCount(key) ?? null), /* unfiltered: the folder's total, but never fewer than the chats listed once the list is whole (after a clear the counts route can still say 0 for a moment, #10512) */ /* a search or filter counts the chats it shows once the read is whole, not the folder's total (#10357: "All chats 0" over one result) */ empty: { line: L.error ? (L.tooOld ? L.error : q ? 'Search failed' : 'Chats could not be read') : L.busy || !L.page ? 'Loading chats\u2026' : L.indexing && !rows.length ? 'Reading your past sessions\u2026' : (filtered ? (q && key !== 'chats-archived' && key !== 'chats-group' ? 'No chat matches the search and filters. Archived chats are not listed here: open Archived to search them.' : 'No chat matches the search and filters.') : key === 'chats-archived' ? 'No archived chats yet. Archive a chat or an agent and it is kept here.' : key === 'chats-starred' ? 'Nothing starred yet.' : key === 'chats-notes' ? 'No chats with notes yet. A chat you add a note to is listed here.' : key === 'chats-active' ? 'No chat is active now. Chats of agents that are running are listed here.' : key === 'chats' ? 'No chats yet. Start an agent and its conversation is listed here.' : 'No chats here.'), ...(key === 'chats' && !filtered && !L.error && !L.busy && L.page ? CI.importEmpty(() => { for (const ms of [0, 4000, 10000]) setTimeout(() => { resetChatLists(); loadChatCounts(ctx.redraw); }, ms); }) : {}), ...(key === 'chats-starred' && !filtered && !L.error && !L.busy && L.page ? { hint: 'Star a chat or an artifact (the star on its row) and it is kept here.' } : {}) },
+        more: L.done || L.error ? null : { busy: L.busy, run: () => readMore(key, folder, q, extra, ctx.redraw) }, // the Teams rows' Load more (the table has its own footer)
         signature: JSON.stringify([key, q, extra, folderCount(key), CI.importSignature(), L.busy, L.done, L.error, archivedIsOpen(), rows.filter(isGroup).map(teamLine), rows.map(s => [teamArchived(s), s.server, s.session_id, s.title, s.summary, stampOf(s), s.starred, s.archived, s.active, s.duration_sec, chatUnread(s), agentLabel(s), (teamOfChat(s) || {}).name || '', (teamOfChat(s) || {}).color || '']), manyTeams()]),
         node: () => { const table = DT.dataTable({ label: `${folder.title}, ${filtered ? rows.length + ' filtered' : folderCount(key) ?? rows.length}`, rows,
             decorate: (s, tr) => { for (const hit of tr.querySelectorAll('.dt-title-snippet, .dt-mail-snippet')) markSnippet(hit, hit.textContent, q); }, rowKey: s => `${s.server}:${s.session_id}`, state: chatState,
@@ -349,9 +351,27 @@ function chatFolderSpec(key, ctx) {
             return table.el; } };
 }
 
+let tally = { all: 0, active: 0, archived: 0 };
+/** How many teams the Teams folder holds, all, live and archived: its pills' numbers (task #22530). */
+export const teamTally = () => tally;
+/** Which teams the Teams folder lists: 'all', 'active' or 'archived'. */
+export const teamsShowNow = () => TL.teamsShow();
+/** The Teams folder (task #22530, team mock v4 "0. Teams list"): the same read as the chat folders, drawn as the shared rows of teams_list.js, the pills picking all, the live or the archived teams. */
+function teamsFolder(spec, ctx) {
+    const all = spec.rows.filter(isGroup).map(s => ({ key: teamKey(s), board: groupKey(s), name: name(s) || 'Board', host: multipleServers() && s.server && s.server !== 'local' ? serverLabel(s.server) : '', archived: teamArchived(s), archivedAt: AT.archivedAt(teamKey(s)),
+        stamp: stampOf(s), starred: !!s.starred, open: () => ctx.open(s), star: on => setChatFlag(s.session_id, 'starred', on, s.server).then(ok => { if (ok) ctx.after?.(); }), actions: teamActions(s, ctx) }));
+    tally = { all: all.length, active: all.filter(t => !t.archived).length, archived: all.filter(t => t.archived).length };
+    const pick = TL.teamsShow(), shown = all.filter(t => pick === 'all' || (pick === 'archived') === t.archived), phone = !!window.matchMedia?.('(max-width: 767px)').matches;
+    return { ...spec, rows: shown, count: phone ? tally.active : null, // a phone's head says the live teams (the mock's "Teams 4"); a computer's says none, its pills do
+        empty: all.length && !shown.length ? { line: pick === 'archived' ? 'No archived teams.' : 'No active teams.' } : spec.empty,
+        signature: `${spec.signature}|${TL.teamsSignature(shown)}|${!!spec.more}|${spec.more?.busy}`,
+        node: () => { const w = TL.teamsNode(shown, ctx); if (spec.more) { const b = DT.el('button', 'btn btn-small tl-load', 'Load more'); b.type = 'button'; b.disabled = !!spec.more.busy; b.addEventListener('click', () => spec.more.run()); w.append(b); } return w; } };
+}
+
 /** The table spec of a chat folder. The Starred folder has a second part, its starred artifacts (#10258): unfiltered only (a search or Filters narrow the chats, and the artifacts part is the whole folder's). */
 export function chatsSpec(key, ctx) {
     const spec = chatFolderSpec(key, ctx);
+    if (spec && key === 'chats-group') return teamsFolder(spec, ctx);
     if (spec && key === 'chats' && spec.rows.length && !(ctx.query || '').trim() && !Object.keys(ctx.params || {}).length) { // the offer stays reachable above a list that has chats (#11970); an empty list says it in its own words
         const banner = CI.importBanner(() => { for (const ms of [0, 4000, 10000]) setTimeout(() => { resetChatLists(); loadChatCounts(ctx.redraw); }, ms); }), listNode = spec.node;
         if (banner) return { ...spec, node: () => { const wrap = DT.el('div', 'inbox-chats-import'); wrap.append(banner(), listNode()); return wrap; } };
