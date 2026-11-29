@@ -1041,8 +1041,8 @@ function inboxActivityToolbar() {
     AC.mountPresets(node);
     return { node, signature: JSON.stringify([activityFilters, teams, AC.countsKey(activityFilters), activityGroupMode, serverChoices()]) };
 }
-// Only these visible lists render goals; the other folders keep their last count.
-const goalsVisible = () => $('inbox-local')?.hidden === false && (group === 'goals' || (group === 'needs' && needsTab !== 'agent') || page?.kind === 'goal');
+// The sidebar's Goals count is on every Inbox page, so every page reads the goals (one read per gap, as Needs you did): a page opened on Activity or Saved said 0 (#22338).
+const goalsVisible = () => $('inbox-local')?.hidden === false;
 let goalSettingsAt = Date.now(); // startup already reads settings; recheck only with visible goals after the short TTL
 function refreshGoals(force = true) {
     if (goalInventoryPending()) return null;
