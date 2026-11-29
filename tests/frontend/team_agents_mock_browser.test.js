@@ -25,7 +25,7 @@ const BASE = require('./test_base').BASE;
             for (const theme of ['dark', 'light']) {
                 await setTheme(ev, theme);
                 const m = await ev(`(() => { const rows=[...document.querySelectorAll('.agents-row')], working=rows.find(r=>r.querySelector('.ir-name').textContent==='Orchestrator'), sleeping=rows.find(r=>r!==working), more=document.querySelector('.team-tb-more'), strip=more.previousElementSibling; return {
-                    model:working.querySelector('.agent-model').textContent, modelFits:working.querySelector('.agent-model').scrollWidth <= working.querySelector('.agent-model').clientWidth + 1, dash:sleeping.querySelector('.ir-time').textContent,
+                    modelGeometry: (()=>{const b=working.querySelector('.agent-model'),c=getComputedStyle(b);return {badge:b.clientWidth,scroll:b.scrollWidth,cell:b.parentElement.clientWidth,font:c.font,cols:getComputedStyle(working).gridTemplateColumns};})(), model:working.querySelector('.agent-model').textContent, modelFits:working.querySelector('.agent-model').scrollWidth <= working.querySelector('.agent-model').clientWidth + 1, dash:sleeping.querySelector('.ir-time').textContent,
                     doing:working.querySelector('[data-col=doing]')?.textContent || working.querySelector('.ir-context').textContent,
                     quiet:!!working.querySelector('[data-col=doing] .ir-link'), count:!!document.querySelector('p.team-agents-count'),
                     moreGap:more.getBoundingClientRect().left-strip.getBoundingClientRect().right,
@@ -33,7 +33,7 @@ const BASE = require('./test_base').BASE;
                     overflow:document.documentElement.scrollWidth>innerWidth+1
                 }; })()`);
                 assert.equal(m.model, width === 1280 ? 'Claude · Opus 4.1' : 'Opus 4.1');
-                assert.ok(m.modelFits, 'provider and model fit their badge'); assert.equal(m.dash, '—'); assert.equal(m.doing.trim(), 'Promo code validation');
+                assert.ok(m.modelFits, 'provider and model fit their badge: '+JSON.stringify(m.modelGeometry)); assert.equal(m.dash, '—'); assert.equal(m.doing.trim(), 'Promo code validation');
                 assert.equal(m.count, false); assert.equal(m.primaryChat, false); assert.equal(m.overflow, false);
                 if (width === 1280) { assert.ok(m.quiet); if (m.moreGap) assert.ok(m.moreGap >= 8); }
                 if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/agents-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); }
