@@ -27,20 +27,20 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
                 return R(u, o); }; return true; })()`);
             await openTeam(ev, waitFor, TEAM); await settle(500);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
-            await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 3`, `${at}the three agents`, { timeout: 8000 });
+            await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 3`, `${at}the three agents`, 8000);
             const grid = await ev(`(() => { const heads = [...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/\\s+/g, ' ')); const rows = [...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim());
                 return { heads, rows, wide: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             if (!mobile) {
                 check(grid.heads.some(x => /^Tasks/.test(x)) && grid.heads.some(x => /^On task/.test(x)), `${at}the two columns are there: ${JSON.stringify(grid.heads)}`);
                 const row = n => grid.rows.find(r => r.includes(n)) || '';
                 check(/\b3\b/.test(row('Backend Dev')) && /1h 12m/.test(row('Backend Dev')), `${at}Backend Dev: 3 open tasks, 1h 12m on its task: ${row('Backend Dev')}`);
-                check(/\b1\b/.test(row('Frontend Dev')) && /5 m/.test(row('Frontend Dev')), `${at}Frontend Dev: 1 open task, 5 m: ${row('Frontend Dev')}`);
+                check(/\b1\b/.test(row('Frontend Dev')) && /5m/.test(row('Frontend Dev')), `${at}Frontend Dev: 1 open task, 5m: ${row('Frontend Dev')}`);
                 check(/\b0\b/.test(row('Orchestrator')) && /—/.test(row('Orchestrator')), `${at}Orchestrator: 0 open tasks and a dash for time: ${row('Orchestrator')}`);
                 // sortable
-                await ev(`[...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).find(h => /^Tasks/.test(h.textContent.trim())).querySelector('button.ir-sort')?.click() || [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => /^Tasks/.test(h.textContent.trim())).click(); true`);
+                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
                 await settle(300);
                 const order1 = await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Frontend Dev/) || [''])[0])`);
-                await ev(`[...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).find(h => /^Tasks/.test(h.textContent.trim())).querySelector('button.ir-sort')?.click() || [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => /^Tasks/.test(h.textContent.trim())).click(); true`);
+                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
                 await settle(300);
                 const order2 = await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Frontend Dev/) || [''])[0])`);
                 check(JSON.stringify(order1) !== JSON.stringify(order2) && (order1[0] === 'Orchestrator' || order2[0] === 'Orchestrator') && (order1[2] === 'Backend Dev' || order2[2] === 'Backend Dev'), `${at}Open tasks sorts both ways: ${JSON.stringify([order1, order2])}`);
@@ -51,10 +51,10 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
                 await clickHead('On task'); await settle(300); const t2 = await names();
                 check(t1[2] === 'Orchestrator' && t2[2] === 'Orchestrator' && JSON.stringify(t1) !== JSON.stringify(t2), `${at}Time on task sorts both ways and the row with no task is last in both: ${JSON.stringify([t1, t2])}`);
                 check(await ev(`!!document.querySelector('.ir-row [aria-label="none"]')`), `${at}the dash is named none for a screen reader`);
-                check(await ev(`!![...document.querySelectorAll('button.dt-link')].find(b => b.getAttribute('aria-label') === '3 open tasks: Backend Dev')`), `${at}the number's link is named '3 open tasks: Backend Dev'`);
+                check(await ev(`!![...document.querySelectorAll('button.ir-link')].find(b => b.getAttribute('aria-label') === '3 open tasks: Backend Dev')`), `${at}the number's link is named '3 open tasks: Backend Dev'`);
                 // the number is a link to the Tasks tab filtered to the agent
-                await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).find(r => r.innerText.includes('Backend Dev')).querySelector('button.dt-link:not([data-chat])') && [...[...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev')).querySelectorAll('button.dt-link')].find(b => b.textContent.trim() === '3').click(); true`);
-                await waitFor(`/agent=Backend(\\+|%20)Dev/.test(location.search) && /tasks/.test(location.pathname + location.search)`, `${at}the 3 opens the Tasks tab filtered to Backend Dev`, { timeout: 8000 });
+                await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).find(r => r.innerText.includes('Backend Dev')).querySelector('button.ir-link:not([data-chat])') && [...[...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev')).querySelectorAll('button.ir-link')].find(b => b.textContent.trim() === '3').click(); true`);
+                await waitFor(`/agent=Backend(\\+|%20)Dev/.test(location.search) && /tasks/.test(location.pathname + location.search)`, `${at}the 3 opens the Tasks tab filtered to Backend Dev`, 8000);
             } else {
                 check(!grid.wide, `${at}nothing is wider than the screen with the two new columns: ${JSON.stringify(grid)}`);
             }
