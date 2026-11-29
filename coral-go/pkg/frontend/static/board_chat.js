@@ -69,16 +69,6 @@ function _inDrawOrder(items, flip) { // top-level blocks (a message with the rep
     for (const it of items) { if (it.nested && blocks.length) blocks[blocks.length - 1].push(it); else blocks.push([it]); }
     return blocks.reverse().flat();
 }
-/** The row at the top edge of the view and how far it sits below it: rows that go in above it must not move it. */
-function _anchorOf(el) {
-    const box = el.getBoundingClientRect();
-    for (const r of el.querySelectorAll(':scope > .mb-message, :scope > .mb-queue-run')) { const b = r.getBoundingClientRect(); if (b.bottom > box.top + 1) return { id: r.dataset.messageId || r.dataset.queueRun, top: b.top - box.top }; }
-    return null;
-}
-function _placeAnchor(el, a) {
-    const r = el.querySelector(`:scope > [data-message-id="${CSS.escape(String(a.id))}"], :scope > [data-queue-run="${CSS.escape(String(a.id))}"]`);
-    if (r) el.scrollTop += r.getBoundingClientRect().top - el.getBoundingClientRect().top - a.top;
-}
 const scopeQuery = () => (_boardChatScope ? `&for_subscriber=${encodeURIComponent(_boardChatScope)}` : '');
 
 // The dock's search is the board page's search bar in its own instance (board_search.js), asking for the same list the dock shows: for the agent's list, the matches are the search and that list together.
@@ -384,7 +374,6 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     }
     const flip = _newestFirst();
     const wasAtBottom = scrollToBottom || _atLatest(msgsEl, flip);
-    const anchor = flip && !wasAtBottom ? _anchorOf(msgsEl) : null;
 
     // No "Load earlier" button or count (#7762): earlier messages load on scroll-up. Once the board's first message is loaded, a quiet line says so.
     const loadEarlierHtml = _boardChatOffset <= 0 ? '<div class="mb-earlier-line">Start of the board</div>' : '';
@@ -436,7 +425,6 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     refreshReplies(msgsEl);
     resolveBoardArtifacts(msgsEl, _activeBoardChat ? splitKey(_activeBoardChat).server : undefined, _activeBoardChat || '');
     if (wasAtBottom) _goLatest(msgsEl, flip);
-    else if (anchor) _placeAnchor(msgsEl, anchor); // new posts went in above what is being read
     msgsEl.dataset.rendered = '1';
     _syncScopeNote();
     _dockSearch.highlight(msgsEl);
