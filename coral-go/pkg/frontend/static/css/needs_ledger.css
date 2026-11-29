@@ -321,7 +321,7 @@
 @media (pointer:coarse), (hover:none), (max-width:767px) { .nl-question .nl-actions { visibility: visible; } }
 /* a question with no choices (task #22359): at a mouse its Write an answer is the hover's Answer, and the row keeps no empty line for it */
 @media (min-width:768px) and (pointer:fine) { .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; } }
-:root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: 18px; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
+:root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: var(--icon-size); min-width: 0; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
 /* a touch tablet (a coarse pointer at 768 px or wider) has no phone strip: each control on a row is still a 44 px target (touch_needs_tablet, #17694), with no row taller than at a mouse */
 @media (pointer:coarse) and (min-width:768px) {
     .needs-ledger .ir-main > .ir-title { padding-block: 11px; margin-block: -11px; }
@@ -333,3 +333,4 @@
 /* a row's select box sits in its label (needs_ledger.js alias): at a mouse it is the box's own size; on a touch screen it is a 44 px target that takes no more room than the box's column */
 .needs-ledger .ir-sel > .nl-row-hit { margin: 0; align-self: center; }
 @media (pointer:coarse) { .needs-ledger .ir-sel > .nl-row-hit { justify-content: center; align-items: center; margin: -11px; } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .needs-ledger .ir-list[class] .ir-row:has(> .ir-kind > .material-icons) { --ir-kind-w: max(27px, calc(var(--icon-size) + 4px)); } } /* a phone's row with a font glyph (a question, a proposal) widens its kind column with large text: at 32 px text the glyph is 36 px and the title clears it (inbox_phone_edge, task #22535); a file's 18 px SVG keeps 27 px */
