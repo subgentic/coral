@@ -1,0 +1,108 @@
+// The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
+//   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
+//   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
+//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, none clipped; no row and no slot moves; status and time hidden; team, agent, star and fold still hit-testable
+//   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
+//   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
+//   assertPhoneStrip(rows, at)   phone: the strip is star, status, prog, team, agent, time in that order, on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
+//   assertRowNames(rows)         every row's aria-label has its title, its status and its time; every kind icon has a label
+//   countRequests(Network, re)   counts the requests whose URL matches re (spec section 11's request test)
+const assert = require('node:assert/strict');
+
+function readRowsJs(scope = 'body') {
+    return `(() => { const R = e => e.getBoundingClientRect(), seen = e => !!e && e.getClientRects().length > 0 && R(e).width > 0 && getComputedStyle(e).visibility !== 'hidden', box = e => { const b = R(e); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
+        return [...document.querySelectorAll(${JSON.stringify(scope + ' .ir-row')})].filter(seen).map(r => { const q = s => r.querySelector(':scope > .ir-side > ' + s), kind = r.querySelector(':scope > .ir-kind, :scope .ir-name-cell > .ir-kind'), title = r.querySelector('.ir-title'), status = q('.ir-status'), pill = q('.ir-status > .chip'), team = q('.ir-team'), agent = q('.ir-agent'), time = q('.ir-time'), more = r.querySelector('.ir-more'), fold = q('.ir-fold'), star = q('.ir-star'), link = team?.querySelector('a, button');
+            const side = r.querySelector(':scope > .ir-side'), strip = [...side.children].flatMap(c => c.classList.contains('ir-actions') ? [] : [c]).filter(seen).map(c => ({ slot: [...c.classList].find(x => /^ir-(star|status|prog|team|agent|time)$/.test(x)) || '', l: Math.round(R(c).left), mid: Math.round(R(c).top + R(c).height / 2) })).filter(s => s.slot).sort((a, b) => a.l - b.l);
+            const hov = [...r.querySelectorAll('.ir-hover > .btn:not(.ir-more)')].filter(seen).map(b => ({ box: box(b), clipped: b.scrollWidth > b.clientWidth + 1, label: b.getAttribute('aria-label') }));
+            const body = [...r.querySelectorAll(':scope > .ir-main > :is(.ir-body, .ir-own, .ir-choices)')].filter(seen).map(box);
+            return { key: r.dataset.rowKey || '', cls: r.className, title: title?.textContent.trim().slice(0, 40) || '', depth: Number(r.dataset.depth || 0), top: Math.round(R(r).top), h: Math.round(R(r).height), rowR: Math.round(R(r).right), aria: r.getAttribute('aria-label') || '', kindLabel: kind?.getAttribute('aria-label') || '',
+                kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, statusText: pill?.textContent.trim() || '', timeText: seen(time) ? time.textContent.trim() : '',
+                pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, team: seen(team) ? Math.round(R(team).right) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
+                agent: seen(agent) ? Math.round(R(agent).left + R(agent).width / 2) : null, agentH: seen(agent) ? Math.round(Math.min(R(agent).width, R(agent).height)) : 0, time: seen(time) ? Math.round(R(time).right) : null, timeTop: seen(time) ? Math.round(R(time).top) : null,
+                more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, body, strip }; }); })()`;
+}
+
+function assertLinedUp(rows, at = '', { statusW = 114 } = {}) {
+    const same = (vals, what) => { const v = vals.filter(x => x != null); if (v.length < 2) return; assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${at}${what} line up on every row ` + JSON.stringify(v)); };
+    same(rows.map(r => r.time), 'the times (R4) end'); same(rows.map(r => r.pill), 'the status pills (R3) end'); same(rows.map(r => r.agent), 'the agent circles (R2)');
+    const base = Math.min(...rows.filter(r => !r.depth && r.kind != null).map(r => r.kind));
+    for (const r of rows) {
+        assert.ok(r.status && Math.abs(r.status[1] - r.status[0] - statusW) <= 1, `${at}${r.title}: R3 is ${statusW} px ` + JSON.stringify(r));
+        assert.ok(r.titleR <= (r.team ?? r.agent ?? r.status[0]) + 1, `${at}${r.title}: its title stops before the right side ` + JSON.stringify(r));
+        if (Number.isFinite(base)) assert.ok(Math.abs(r.kind - base - 30 * r.depth) <= 1, `${at}${r.title}: ${r.depth} levels in, 30 px each ` + JSON.stringify(r));
+    }
+}
+
+const rowAt = (scope, i) => `[...document.querySelectorAll(${JSON.stringify(scope + ' .ir-row')})].filter(e => e.getClientRects().length)[${i}]`;
+const hits = (scope, i, cls) => `(() => { const r = ${rowAt(scope, i)}, n = r.querySelector(':scope > .ir-side > .${cls}'), t = n && (n.querySelector('a, button') || n); if (!t || !t.getClientRects().length || getComputedStyle(t).visibility === 'hidden') return true; const b = t.getBoundingClientRect(); return t.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })()`;
+async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone }) {
+    const place = r => [r.top, r.h, r.kind, r.titleL, r.titleR, r.team, r.agent, r.fold?.[0], r.star?.[0]];
+    assert.deepEqual(now.map(place), rest.map(place), `${at}${what}: no row and no slot moves`);
+    assert.ok(row.hover.length >= 1 && row.pill == null && row.time == null, `${at}${what}: its actions, not its status and time ` + JSON.stringify(row));
+    const right = Math.max(...row.hover.map(b => b.box[2]), ...(row.more ? [row.more[2]] : [])), left = Math.min(...row.hover.map(b => b.box[0]));
+    assert.ok(left >= was.time - zone - 1 && right <= was.time + 1, `${at}${what}: the actions stay inside R3 + R4 (${zone} px) ` + JSON.stringify([was.status, was.time, row.hover, row.more]));
+    assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
+    for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);
+}
+
+async function assertHover({ ev, Input, framesJs, scope, sel, rest, at = '', zone = 186 }) {
+    const p = await ev(`(() => { const b = document.querySelector(${JSON.stringify(scope + ' ' + sel)}).getBoundingClientRect(); return { x: Math.round(b.left + b.width / 3), y: Math.round(b.top + 10) }; })()`);
+    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await ev(framesJs(4));
+    const now = await ev(readRowsJs(scope)), i = now.findIndex(r => r.top <= p.y && r.top + r.h > p.y);
+    await swapChecks({ ev, scope, at, what: `${sel} hovered`, row: now[i], was: rest[i], rest, now, i, zone });
+    await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 }); await ev(framesJs(2));
+    return now[i];
+}
+
+async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '', zone = 186 }) {
+    const i = await ev(`(() => { const rows = [...document.querySelectorAll(${JSON.stringify(scope + ' .ir-row')})].filter(e => e.getClientRects().length), r = document.querySelector(${JSON.stringify(scope + ' ' + sel)}).closest('.ir-row'); r.focus({ preventScroll: true }); return rows.indexOf(r); })()`);
+    await ev(framesJs(2));
+    const now = await ev(readRowsJs(scope));
+    await swapChecks({ ev, scope, at, what: `${sel} focused`, row: now[i], was: rest[i], rest, now, i, zone });
+    const want = now[i].hover.map(b => b.label), got = [];
+    for (let n = 0; n < 16; n++) {
+        await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+        const f = await ev(`(() => { const a = document.activeElement, r = ${rowAt(scope, i)}; return r.contains(a) ? a.getAttribute('aria-label') || a.textContent.trim() : null; })()`);
+        if (f == null) break; got.push(f);
+    }
+    assert.ok(want.every(w => got.includes(w)), `${at}${sel}: Tab from the row reaches every action ` + JSON.stringify({ want, got }));
+    await ev(`document.activeElement?.blur(); true`);
+}
+
+function assertBodyCap(rows, at = '') {
+    for (const r of rows) for (const b of r.body) {
+        assert.ok(b[2] - b[0] <= 900, `${at}${r.title}: L4/L5 is at most 900 px ` + JSON.stringify(b));
+        assert.ok(Math.abs(b[0] - r.titleL) <= 1, `${at}${r.title}: L4/L5 starts at the title's left edge ` + JSON.stringify([b, r.titleL]));
+    }
+}
+
+const ORDER = ['ir-star', 'ir-status', 'ir-prog', 'ir-team', 'ir-agent', 'ir-time'];
+function assertPhoneStrip(rows, at = '') {
+    for (const r of rows) {
+        const order = r.strip.map(s => s.slot);
+        assert.deepEqual(order, ORDER.filter(s => order.includes(s)), `${at}${r.title}: the strip is star, status, prog, team, agent, time ` + JSON.stringify(order));
+        assert.ok(r.strip.every(s => Math.abs(s.mid - r.strip[0].mid) <= 3), `${at}${r.title}: the strip is one line ` + JSON.stringify(r.strip));
+        assert.ok(r.time != null && r.rowR - r.time <= 14 && r.timeTop > r.top + 16, `${at}${r.title}: the time ends the strip under the lines ` + JSON.stringify(r));
+        const right = Math.min(...[r.more?.[0], r.fold?.[0]].filter(x => x != null)); if (Number.isFinite(right)) assert.ok(r.titleR <= right + 8, `${at}${r.title}: the title stops before its ⋯ / ▾ ` + JSON.stringify(r));
+        for (const [w, b] of [['⋯', r.more], ['▾', r.fold]]) if (b) assert.ok(b[2] - b[0] >= 44 && b[3] - b[1] >= 44, `${at}${r.title}: its ${w} is a 44 px target ` + JSON.stringify(b));
+        if (r.agent != null) assert.ok(r.agentH >= 44, `${at}${r.title}: the agent is a 44 px tap target ` + JSON.stringify(r));
+        if (r.team != null) assert.ok(r.teamH >= 44, `${at}${r.title}: the team is a 44 px tap target ` + JSON.stringify(r));
+        assert.equal(r.hover.length, 0, `${at}${r.title}: no hover action on a phone`);
+    }
+}
+
+function assertRowNames(rows, at = '') {
+    for (const r of rows) {
+        assert.ok(r.aria.includes(r.title.replace(/^#\d+/, '').trim().slice(0, 20)), `${at}${r.title}: its aria-label has its title ` + r.aria);
+        if (r.statusText) assert.ok(r.aria.includes(r.statusText), `${at}${r.title}: its aria-label has its status ` + r.aria);
+        if (r.timeText) assert.ok(/ago|now|\d/.test(r.aria), `${at}${r.title}: its aria-label has its time ` + r.aria);
+        assert.ok(r.kindLabel, `${at}${r.title}: its kind icon has a label`);
+    }
+}
+
+function countRequests(Network, re) {
+    const urls = [], off = Network.requestWillBeSent(p => { if (re.test(p.request.url)) urls.push(p.request.url); });
+    return { urls, get count() { return urls.length; }, reset() { urls.length = 0; }, stop() { if (typeof off === 'function') off(); } };
+}
+
+module.exports = { readRowsJs, assertLinedUp, assertHover, assertFocusSwap, assertBodyCap, assertPhoneStrip, assertRowNames, countRequests };

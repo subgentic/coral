@@ -1,0 +1,307 @@
+/* One row for every Inbox list (goal #347, task #22404; the spec v5 and the approved mock v4): goal, task, item, question and permission rows share one set of slots, so Team and Time sit in
+ * the same place on every row of every view. L0 select · rail · L1 kind · L2 title / L3 context · Prog · R0 star · R1 team · R2 agent · R3 status · R4 time · R5 fold; L4 body and L5 choices under them.
+ * A view gives a RowModel to rowOf (or nodes to inboxRow) and puts rows in a rowList, which owns the only listeners (one click, one change, one keydown) and finds a row's model in a WeakMap.
+ * At a mouse the hover actions take R3 + R4 (186 px) by visibility alone; on a phone the right side is one strip under the lines. The look is css/inbox_row.css. Text is set as text, never HTML. */
+import { loadStyles } from './lazy_styles.js';
+import { markAgent } from './agent_live.js';
+import { isPhoneLayout } from './phone_layout.js';
+import { markHidden } from './visible_marks.js';
+import { importOnce } from './import_once.js';
+const [{ teamLabelLink }, { agentLink }, { moreMenu }] = await Promise.all([importOnce('./team_label_link.js'), importOnce('./agent_link.js'), importOnce('./more_menu.js'), loadStyles('inbox_row.css')]); // the app loads these through importOnce: one instance each
+
+const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const txt = s => markHidden(s == null ? '' : String(s), { strict: true });
+const btn = (cls, text, ctl) => { const b = make('button', cls, text); b.type = 'button'; if (ctl) b.dataset.irCtl = ctl; return b; };
+const models = new WeakMap(), heads = new WeakMap();
+let menuSeq = 0;
+
+// ── icons: static SVG (24 px box, drawn at 16 px), built with createElementNS ──
+const NS = 'http://www.w3.org/2000/svg', P = d => ['path', { d }], BOX = ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }], C = { cx: 12, cy: 12, r: 8.5 }, DOT = r => ['circle', { cx: 12, cy: 12, r, fill: 'currentColor', stroke: 'none' }];
+const ICON = {
+    goal: [P('M5 21V4h11l-2 4 2 4H5')], question: [P('M7 11V6.5a1.5 1.5 0 0 1 3 0V11m0-1V5a1.5 1.5 0 0 1 3 0v5m0 0V6a1.5 1.5 0 0 1 3 0v6m0-2.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L7 14')],
+    permission: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], P('M8 11V7a4 4 0 0 1 8 0v4')], doc: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5')],
+    html: [BOX, P('M3 9h18')], image: [BOX, ['circle', { cx: 9, cy: 10, r: 1.5 }], P('M21 16l-5-5-9 9')], table: [BOX, P('M3 10h18M3 15h18M9 4v16')], code: [P('M9 8l-4 4 4 4m6-8l4 4-4 4')], message: [P('M4 5h16v11H9l-5 4z')], book: [P('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20')],
+    bookmark: [P('M7 4h10v17l-5-4-5 4z')], fold: [P('M6 9l6 6 6-6')], // the ⋯ and ★ are text, as the mock draws them (fewer elements a row)
+    active: [['circle', { ...C, 'stroke-opacity': 0.35 }], P('M12 3.5A8.5 8.5 0 0 1 20.5 12'), DOT(3)], inreview: [['circle', C], DOT(3.2)], blocked: [['circle', C], P('M9.5 9v6m5-6v6')],
+    done: [['circle', C], P('M8.5 12.2l2.3 2.3 4.8-4.8')], waiting: [['circle', { ...C, 'stroke-dasharray': '3.2 2.5' }]] };
+function svg(name) {
+    const s = document.createElementNS(NS, 'svg'), set = (n, a) => { for (const [k, v] of Object.entries(a)) n.setAttribute(k, String(v)); return n; };
+    set(s, { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    for (const [tag, a] of ICON[name] || []) s.append(set(document.createElementNS(NS, tag), a));
+    return s;
+}
+
+// ── words ──
+const STATES = { in_progress: ['In progress', 'blue', 'active'], review_pending: ['In review', 'purple', 'inreview'], blocked: ['Blocked', 'amber', 'blocked'], parked: ['Parked', 'amber', 'blocked'],
+    completed: ['Done', 'green', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Skipped', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
+/** A task's status as every view says it: { text, tone, ring }, or null when it is not known (no pill, an empty ring box). */
+export function taskState(status) { const s = STATES[status]; return s ? { text: s[0], tone: s[1], ring: s[2] } : null; }
+const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'File', html: 'Web page', image: 'Image', table: 'Table', code: 'Code', message: 'Message', book: 'Knowledge' };
+const kindWord = m => m.kindLabel || (m.kind === 'item' ? FILE[m.file] || 'File' : KIND[m.kind] || 'Item'); // any other kind (a branch, a linked team) names itself with kindLabel
+const DAY = 86400e3, ago = (at, now) => Math.max(0, now - Date.parse(at));
+const dateWords = (t, now) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
+/** "now", "14m ago", "3h ago", "2d ago", then "Nov 23" (with the year when not this year); style 'clock': the locale's hour and minute. */
+export function rowTime(at, style = 'ago', now = Date.now()) {
+    const t = Date.parse(at); if (!Number.isFinite(t)) return '';
+    if (style === 'clock') return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const s = ago(at, now) / 1000;
+    return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < DAY / 1e3 ? `${Math.floor(s / 3600)}h ago` : s < 7 * DAY / 1e3 ? `${Math.floor(s * 1e3 / DAY)}d ago` : dateWords(t, now);
+}
+const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Number.isFinite(t)) return ''; const s = ago(at, now) / 1000, n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
+    return s < 60 ? 'just now' : s < 3600 ? n(Math.floor(s / 60), 'minute') : s < 86400 ? n(Math.floor(s / 3600), 'hour') : s < 604800 ? n(Math.floor(s / 86400), 'day') : dateWords(t, now); };
+
+// ── parts: the builders rowOf uses, for cells outside a row grid too ──
+const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
+const linkOr = (o, cls, text, ctl) => { const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
+const own = (node, cls) => { const w = make('div', cls); w.dataset.irOwn = ''; w.append(node); return w; };
+export const parts = {
+    taskRing(state) { const s = taskState(state), i = make('span', `ir-ring ir-ring-${s ? `${s.ring} ir-tone-${s.tone}` : 'none'}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? `Task ${s.text.toLowerCase()}` : 'Task'); if (s) i.append(svg(s.ring)); return i; },
+    kindIcon(m) {
+        if (m.kind === 'task' && !m.icon) { const r = parts.taskRing(m.state); r.classList.add('ir-kind', 'ir-kind-task'); return r; }
+        const i = make('span', `ir-kind ir-kind-${m.kind}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', kindWord(m)); // m.icon: an ICON name or the view's own Node
+        i.append(m.icon instanceof Node ? m.icon : svg(m.icon || (m.kind === 'item' ? m.file || 'doc' : m.kind))); return i;
+    },
+    statusChip(text, tone = 'neutral') { return make('span', `chip ir-tone-${tone}`, text); },
+    teamNode(team) {
+        const w = make('span', 'ir-team');
+        w.append(team.key ? teamLabelLink(team.key) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
+        const a = w.querySelector('a, button'); if (a) a.dataset.irCtl = 'team'; w.title = w.textContent; return w;
+    },
+    agentNode(agent, showName = false) {
+        const name = txt(agent.name).trim(), b = btn('ir-agent', null, 'agent'), dot = make('span', 'ir-agent-dot', [...name][0]?.toUpperCase() || '?');
+        dot.setAttribute('aria-hidden', 'true'); dot.style.background = `var(--avatar-${(hash(name.toLowerCase()) % 8) + 1})`; b.append(dot);
+        if (showName) b.append(make('span', 'ir-agent-name', name));
+        b.setAttribute('aria-label', `Open ${name}`); b.title = name;
+        if (!agent.run) markAgent(b, agent.name, { board: agent.board, session: agent.session }); // a running agent's chat opens through the app's one agent-link listener
+        return b;
+    },
+    timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(); return t; },
+    progress(done, total) { const w = make('span', 'ir-prog'), bar = make('span', 'ir-prog-bar'); bar.setAttribute('aria-hidden', 'true'); bar.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(bar, `${done}/${total} tasks done`); return w; },
+    starButton(star, name) { const b = btn('btn btn-small btn-quiet btn-icon ir-star', '★', 'star'); b.setAttribute('aria-pressed', String(!!star?.on)); b.setAttribute('aria-label', `Star ${name}`); b.title = star?.on ? 'Starred' : 'Star'; return b; },
+    hoverBar(actions, more, name, { zone = 186, phone = false } = {}) {
+        const h = make('span', 'ir-actions ir-hover'), { drawn, moved } = phone ? { drawn: [], moved: actions } : fitActions(actions, more, zone);
+        drawn.forEach((a, n) => {
+            const b = btn(`btn btn-small btn-quiet${a.icon ? ' btn-icon' : ''}${a.primary ? ' ir-primary' : ''}${a.danger ? ' btn-danger' : ''}`, a.icon ? null : a.label, a.menu ? `amenu:${n}` : `act:${n}`);
+            if (a.icon) b.append(svg(a.icon)); b.title = a.title || a.label; b.setAttribute('aria-label', `${a.label}: ${name}`); if (a.menu) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); } h.append(b);
+        });
+        if (moved.length || more.length || phone) { const b = btn('btn btn-small btn-quiet btn-icon ir-more', '⋯', 'menu'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `More actions: ${name}`); b.title = 'More'; h.append(b); }
+        return h;
+    },
+    contextLine(segs = []) {
+        const line = make('div', 'ir-context'); let first = true;
+        segs.forEach((s, i) => { const n = segNode(s, i); if (!n) return; if (!first) line.append(' · '); line.append(n); first = false; });
+        return line;
+    },
+    bodyBox(body) {
+        if (body instanceof Node) return own(body, 'ir-own ir-body-own');
+        const b = make('div', 'ir-body'); if (body.label) b.append(make('div', 'ir-body-label', body.label)); for (const t of body.text || []) b.append(make('p', '', txt(t))); return b;
+    } };
+function segNode(s, i) {
+    if (typeof s === 'string') return s.trim() ? document.createTextNode(txt(s)) : null;
+    if (!s) return null;
+    if (s.quote != null) return make('span', 'ir-quote', `“${txt(s.quote)}”`);
+    if (s.strong != null) return make('strong', '', txt(s.strong));
+    if (s.agent) { const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
+    if (s.goal) return linkOr(s.goal, 'ir-link', `⚑ #${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`);
+    if (s.task) return linkOr(s.task, 'ir-link', `#${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`);
+    if (s.reply) { const w = make('span', 'ir-reply'); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); return w; }
+    if (s.node) return own(s.node, 'ir-own');
+    return null;
+}
+
+/** The hover zone's fit, by a width budget (no measuring): the ⋯ 28 px, an icon action 28, a worded one 20 + 7 a character, 5 px between two. The first action is always drawn; the first that does not fit and all after it go into the ⋯. */
+export function fitActions(actions = [], more = [], zone = 186) {
+    const w = a => a.icon ? 28 : 20 + 7 * a.label.length;
+    const fit = dots => { let sum = dots ? 28 : 0, n = 0; for (const a of actions) { const add = w(a) + (sum ? 5 : 0); if (n && sum + add > zone) break; sum += add; n++; } return n; };
+    let n = fit(more.length > 0); if (n < actions.length && !more.length) n = fit(true);
+    return { drawn: actions.slice(0, n), moved: actions.slice(n) };
+}
+
+/**
+ * The low level: every slot is a Node or nothing. { tag, cls, kind, depth, sel, icon, title, context: [], body: [], prog, star, team, agent, status, time, hover: [], more, actions, fold, table }.
+ * R3 and R4, and L0, R0 and R5, always have their element (a list without that column hides it), so the columns line up row to row. Returns { row, main, side }.
+ */
+export function inboxRow(o) {
+    const row = make(o.tag || 'article', `ir-row ir-${o.kind || 'item'}${o.cls ? ` ${o.cls}` : ''}`), depth = Math.max(0, Math.min(4, Number(o.depth) || 0));
+    row.style.setProperty('--ir-depth', String(depth)); row.dataset.depth = String(depth);
+    const sel = make('span', 'ir-sel'); if (o.sel) sel.append(o.sel);
+    const rail = make('span', 'ir-rail'); rail.setAttribute('aria-hidden', 'true');
+    const icon = o.icon || make('span', 'ir-kind'); icon.classList.add('ir-kind');
+    const main = make('div', `ir-main${o.mainCls ? ` ${o.mainCls}` : ''}`), side = make('div', `ir-side${o.sideCls ? ` ${o.sideCls}` : ''}`);
+    if (o.title) o.title.classList.add('ir-title');
+    if (o.table) { const cell = make('span', 'ir-name-cell'); cell.dataset.col = 'name'; cell.setAttribute('role', 'rowheader'); cell.append(icon, ...(o.title ? [o.title] : [])); main.append(cell); row.append(sel, main); }
+    else { row.append(sel, rail, icon, main); if (o.title) main.append(o.title); }
+    for (const n of o.context || []) if (n) { n.classList.add('ir-context'); main.append(n); }
+    for (const n of o.body || []) if (n) main.append(n);
+    const put = (n, cls) => { if (!n) return; n.classList.add(cls); side.append(n); };
+    put(o.prog, 'ir-prog');
+    put(o.star || make('span'), 'ir-star');
+    if (o.team) { const tw = o.team.classList.contains('ir-team') ? o.team : make('span', 'ir-team'); if (tw !== o.team) { tw.title = o.team.textContent; tw.append(o.team); } side.append(tw); }
+    put(o.agent, 'ir-agent');
+    const status = make('span', 'ir-status ir-passive'); if (o.status) status.append(o.status); side.append(status);
+    put(o.time || make('span'), 'ir-time'); side.lastChild.classList.add('ir-passive');
+    if (o.actions) side.append(o.actions); // rowOf's hover bar (parts.hoverBar)
+    else if (o.hover?.length || o.more) { const a = make('span', 'ir-actions ir-hover'); a.append(...(o.hover || [])); if (o.more) { o.more.classList.add('ir-more'); a.append(o.more); } side.append(a); }
+    put(o.fold || make('span'), 'ir-fold');
+    row.append(side);
+    return { row, main, side };
+}
+
+const rowTitle = m => txt(m.title);
+const rowName = m => `${kindWord(m)}${m.id != null ? ` ${m.id}` : ''}: ${rowTitle(m)}`;
+function rowLabel(m, team = '') {
+    return [rowName(m), m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? timeSaid(m.time.at) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
+}
+const cellOf = (n, col, role = 'cell') => { n.dataset.col = col; n.setAttribute('role', role); return n; };
+
+/** The normal way in: a row from its model (spec section 3). x: { phone, table, moreMenu }. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
+export function rowOf(m, x = {}) {
+    const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone, name = rowTitle(m); // a table row is a normal two-band row on a phone (spec 12.1 point 8)
+    let sel = null;
+    if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${name}`); }
+    const title = make('div', 'ir-title');
+    const nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', name, 'open') : make('span', 'ir-name', name); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); title.append(nm);
+    if (m.id != null) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
+    if (m.version) title.append(make('span', 'ir-ver', txt(m.version)));
+    const context = !table && m.context?.length ? [parts.contextLine(m.context)] : [];
+    const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
+    const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
+    if (table) for (const cell of cols) body.push(cellOf(cell, cell.dataset.col)); // a table: cells of the grid; otherwise the cells sit in the Prog track, after the progress bar
+    let prog = m.progress ? parts.progress(m.progress.done, m.progress.total) : null;
+    if (!table && cols.length) { const w = make('span', 'ir-cols'); w.style.gap = '10px'; w.append(...(prog ? [prog] : []), ...cols); prog = w; }
+    let star = null;
+    if (m.star) star = phone ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, name);
+    if (star && phone) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
+    const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
+    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table) : table ? make('span', 'ir-agent') : null;
+    const status = m.status ? parts.statusChip(m.status.text, m.status.tone) : null, time = m.time ? parts.timeNode(m.time.at, m.time.style) : null;
+    const actions = (m.actions?.length || m.more?.length || (phone && (m.open || m.star))) ? parts.hoverBar(m.actions || [], m.more || [], name, { zone: table ? 185 : 186, phone }) : null;
+    let fold = null;
+    if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
+    const r = inboxRow({ kind: m.kind, cls: m.cls, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
+    const { row, main, side } = r;
+    row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
+    for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
+    if (table) {
+        row.classList.add('ir-trow'); row.setAttribute('role', 'row'); main.setAttribute('role', 'none'); side.setAttribute('role', 'none');
+        if (row.firstChild.classList.contains('ir-sel')) cellOf(row.firstChild, 'sel');
+        for (const [cls, col] of [['ir-star', 'star'], ['ir-team', 'team'], ['ir-agent', 'agent'], ['ir-status', 'status'], ['ir-time', 'time'], ['ir-fold', 'fold']]) { const n = side.querySelector(`:scope > .${cls}`); if (n) cellOf(n, col); }
+        const a = side.querySelector(':scope > .ir-actions'); if (a) { a.setAttribute('role', 'cell'); a.setAttribute('aria-label', 'Actions'); }
+    } else row.setAttribute('role', 'listitem');
+    models.set(row, { m, x });
+    return r;
+}
+function choicesOf(c) {
+    if (c instanceof Node) return own(c, 'ir-own ir-choices');
+    const w = make('div', `ir-choices ir-choices-${c.show || 'always'}`);
+    c.actions.forEach((a, i) => { const b = btn(`btn btn-small${a.primary ? ' btn-primary' : ''}${a.danger ? ' btn-danger' : ''}`, a.label, `choice:${i}`); if (a.title) b.title = a.title; w.append(b); });
+    return w;
+}
+
+/** The model a row was built from. */
+export function modelOf(row) { return models.get(row)?.m; }
+
+/** The "Done when:" strip under an open goal. */
+export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief', `Done when: ${txt(text)}`); b.style.setProperty('--ir-depth', String(depth)); return b; }
+/** The container a goal head folds (role=group); label: the goal's words. */
+export function groupBody(id, open, label = '') { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
+/** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
+export function setFold(head, open) {
+    const m = modelOf(head), b = head.querySelector(':scope > .ir-side > .ir-fold');
+    if (m?.fold) m.fold.open = open;
+    if (b) { b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^(Collapse|Expand)/, open ? 'Collapse' : 'Expand')); }
+    if (m) head.setAttribute('aria-label', rowLabel(m, head.dataset.irTeam));
+    const id = b?.getAttribute('aria-controls'), g = id && (document.getElementById(id) || [...(head.parentElement?.children || [])].find(n => n.id === id)); if (g) g.hidden = !open;
+}
+
+/** The container (spec 4): opts { tag, label, select, star, fold, table, cls }. Its three listeners are the only ones; a click finds [data-ir-ctl], then the row, then its model. */
+export function rowList(o = {}) {
+    const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && 'ir-table', o.cls].filter(Boolean).join(' '));
+    list.setAttribute('role', 'list'); if (o.table) list.setAttribute('role', 'table'); if (o.label) list.setAttribute('aria-label', o.label); list.tabIndex = -1;
+    list.addEventListener('click', listClick); list.addEventListener('change', listChange); list.addEventListener('keydown', listKey);
+    return list;
+}
+const visibleRows = list => [...list.querySelectorAll('.ir-row')].filter(r => !r.closest('[hidden]'));
+function toggleFold(row, m, open = !m.fold.open) { setFold(row, open); m.fold.onToggle(open); }
+function listClick(e) {
+    const list = e.currentTarget, t = e.target instanceof Element ? e.target : null; if (!t || t.closest('[data-ir-own]') || t.closest('.menu')) return;
+    const ctl = t.closest('[data-ir-ctl]'), c = ctl?.dataset.irCtl || '';
+    if (c.startsWith('sort:')) { const h = heads.get(ctl.closest('.ir-head')), key = c.slice(5), col = h.columns.find(k => k.key === key); h.onSort(key, h.sort?.key === key ? (h.sort.dir === 'asc' ? 'desc' : 'asc') : col.firstDir || 'asc'); return; }
+    const row = t.closest('.ir-row'), rec = row && list.contains(row) ? models.get(row) : null; if (!rec) return;
+    const { m, x } = rec, mod = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button;
+    const run = (f, href) => { if (href && mod) return; if (href) e.preventDefault(); f?.(ctl); };
+    if (!ctl) {
+        if (t.closest('a, button, input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
+        if (list.classList.contains('ir-selecting') && m.select) { const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return; }
+        m.open?.run(row); return;
+    }
+    const [kind, n] = c.split(':'), i = Number(n);
+    if (kind === 'open') run(m.open?.run, m.open?.href);
+    else if (kind === 'star') m.star?.run(ctl);
+    else if (kind === 'team' && m.team?.run) run(m.team.run, m.team.href);
+    else if (kind === 'agent' && m.agent?.run) m.agent.run(ctl);
+    else if (kind === 'fold') toggleFold(row, m);
+    else if (kind === 'act') fitted(m, x).drawn[i]?.run(ctl);
+    else if (kind === 'choice') m.choices?.actions?.[i]?.run(ctl);
+    else if (kind === 'ctx') { const s = m.context?.[i], o = s?.goal || s?.task || s?.agent; run(o?.run, o?.href); }
+    else if (kind === 'menu' || kind === 'amenu') openMenu(ctl, kind === 'menu' ? menuItems(m, x) : fitted(m, x).drawn[i].menu, x);
+}
+const fitted = (m, x) => (x.phone ?? isPhoneLayout()) ? { drawn: [], moved: m.actions || [] } : fitActions(m.actions || [], m.more || [], x.table ? 185 : 186);
+function menuItems(m, x) {
+    const phone = x.phone ?? isPhoneLayout(), flat = a => a.menu ? a.menu : [a];
+    return [...(phone && m.open ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])];
+}
+async function openMenu(toggle, items, x) {
+    if (!toggle.getAttribute('aria-controls')) {
+        const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
+        menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
+    }
+    (await importOnce('./menu_button.js')).toggleMenu(toggle);
+}
+function listChange(e) {
+    const t = e.target; if (!(t instanceof HTMLInputElement) || t.closest('[data-ir-own]')) return;
+    if (t.dataset.irCtl === 'selectall') { heads.get(t.closest('.ir-head'))?.select?.onChange(t.checked); return; }
+    const m = t.dataset.irCtl === 'select' ? modelOf(t.closest('.ir-row')) : null; if (m?.select) { m.select.checked = t.checked; m.select.onChange(t.checked, e); }
+}
+function listKey(e) {
+    const list = e.currentTarget, t = e.target, row = t.closest?.('.ir-row'); if (!row || t.closest('[data-ir-own]') || t.closest('.menu')) return;
+    const m = modelOf(row), k = e.key, onRow = t === row;
+    if (k === 'Escape') { if (!list.querySelector('[data-ir-ctl][aria-expanded=true][aria-haspopup]')) list.dispatchEvent(new CustomEvent('ir-escape', { bubbles: true })); return; }
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) {
+        const rows = visibleRows(list), at = rows.indexOf(row), to = rows[k === 'Home' ? 0 : k === 'End' ? rows.length - 1 : at + (k === 'ArrowUp' ? -1 : 1)]; if (!to) return;
+        e.preventDefault(); const ctl = onRow ? null : t.dataset.irCtl, same = ctl && to.querySelector(`[data-ir-ctl="${ctl}"]`); (same && same.getClientRects().length ? same : to).focus({ preventScroll: false }); return;
+    }
+    if (!onRow || !m) return;
+    if (k === 'Enter') { e.preventDefault(); m.open?.run(row); }
+    else if (k === ' ' && m.fold) { e.preventDefault(); toggleFold(row, m); }
+    else if ((k === 'ArrowRight' || k === 'ArrowLeft') && m.fold) { e.preventDefault(); if (m.fold.open !== (k === 'ArrowRight')) toggleFold(row, m); }
+}
+
+/** The ONE way to replace a list's rows (spec 4.1): keeps focus on the same row key and control, and the scroll place of the first row in view; an open ⋯ whose row survives opens again. */
+export function swapRows(listEl, nodes) {
+    const active = document.activeElement, row = listEl.contains(active) ? active.closest?.('.ir-row') : null, rows = visibleRows(listEl);
+    const focus = listEl.contains(active) ? { key: row?.dataset.rowKey, ctl: row && active !== row ? active.dataset.irCtl || active.closest('[data-ir-ctl]')?.dataset.irCtl : null, at: rows.indexOf(row) } : null;
+    const open = listEl.querySelector('[data-ir-ctl][aria-haspopup][aria-expanded=true]'), menu = open ? { key: open.closest('.ir-row')?.dataset.rowKey, ctl: open.dataset.irCtl } : null;
+    let sc = listEl; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    let place = null;
+    if (sc && sc !== document.body && rows.length) { const b = sc.getBoundingClientRect(), hit = document.elementFromPoint?.(b.left + 24, b.top + 2)?.closest('.ir-row'); place = { top: sc.scrollTop, key: hit?.dataset.rowKey, off: hit ? hit.getBoundingClientRect().top - b.top : 0 }; }
+    listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes);
+    const byKey = k => k == null ? null : [...listEl.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === k);
+    if (place) { const r = byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
+    if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); (c || r || (focus.at >= 0 ? visibleRows(listEl)[focus.at] : null) || listEl).focus({ preventScroll: true }); }
+    if (menu) { const c = byKey(menu.key)?.querySelector(`[data-ir-ctl="${menu.ctl}"]`); if (c) c.click(); }
+}
+
+/** Table lists only (spec 12.1): the header row. opts { columns: [{ key, label, sort, firstDir, align, hideLabel }], sort: { key, dir } | null, onSort(key, dir), select }. */
+export function rowHeader(o) {
+    const head = make('div', 'ir-head'); head.setAttribute('role', 'row'); heads.set(head, o);
+    const cell = (key, cls = '') => { const c = cellOf(make('span', `ir-hcell${cls}`), key, 'columnheader'); head.append(c); return c; };
+    if (o.select) { const box = make('input', 'check'); box.type = 'checkbox'; box.checked = !!o.select.checked; box.indeterminate = !!o.select.indeterminate; box.dataset.irCtl = 'selectall'; box.setAttribute('aria-label', o.select.label || 'Select'); cell('sel').append(box); }
+    for (const col of o.columns) {
+        const c = cell(col.key, col.align === 'end' ? ' ir-end' : ''), words = make('span', `ir-head-text${col.hideLabel ? ' sr-only' : ''}`, col.label);
+        if (!col.sort) { c.append(words); continue; }
+        const b = btn('ir-sort', null, `sort:${col.key}`), on = o.sort?.key === col.key, arrow = make('span', 'ir-sort-arrow', on ? (o.sort.dir === 'asc' ? '↑' : '↓') : '');
+        arrow.setAttribute('aria-hidden', 'true'); b.title = col.label; b.append(words, arrow); c.append(b); c.setAttribute('aria-sort', on ? (o.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    }
+    return head;
+}
