@@ -39,12 +39,12 @@ document.addEventListener('click', e => {
 }, true);
 export function needsGroupButton(value, change) {
     const box = sharedMenu('needs-group-by', ['goal', 'none'].map(mode => ({ label: mode === 'goal' ? 'Goal' : 'None', pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: 'task-more nl-visible-group' });
-    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', value === 'none' ? 'None' : 'Goal'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
+    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', value === 'none' ? 'None' : 'Goal'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); b.classList.toggle('is-active', value !== 'none'); return box; // tinted while grouped, as mock v4's Group by: Goal (Gemini NEEDS-MUST-6)
 }
 /** Show tasks: On or Off, beside Group by when grouped (goal #347, task #22404; the mock v4's "Show tasks: On"). */
 export function needsTasksButton(on, change) {
     const box = sharedMenu('needs-show-tasks', [true, false].map(v => ({ label: v ? 'On' : 'Off', pressed: on === v, run: () => change(v) })), { label: 'Show tasks', wrapClass: 'task-more nl-visible-group nl-show-tasks' });
-    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); return box;
+    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); b.classList.toggle('is-active', !!on); return box; // tinted while On (mock v4)
 }
 const OPEN = '[data-ir-ctl=open]'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
 /** Needs you was left for another folder: its next drawing is a fresh open, and no row it had the keyboard on takes it back (#12319, needs_opener_spent; task #22535). */
@@ -186,7 +186,7 @@ export function needsLedger(cfg) {
         const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: statusOf(row, isQuestion, isPermission, fresh) || undefined, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
-        if (file) { m.file = /image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'html' : 'doc'; const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) m.version = line || `version ${v}`; }
+        if (file) { m.file = /image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'html' : 'doc'; const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) m.version = v ? `version ${v}` : line.replace(/^(version \d+) of .*$/, '$1'); } // mock v4: "version N" beside the name, never the name again (Gemini NEEDS-MUST-3)
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = team; else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
