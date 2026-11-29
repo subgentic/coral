@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // ClientLimits are what the sending side refuses to send: a refusal with the size is better than a silent copy of 2 GB. They sit under the wrapper's own caps.
@@ -31,6 +32,10 @@ type ClientLimits struct {
 
 // DefaultClientLimits are the caps of a send.
 var DefaultClientLimits = ClientLimits{Files: 20000, Bytes: 256 << 20}
+
+// UntrackedMaxBytes is the largest untracked file a send takes: a video or a build a person left in the folder (a 100 MB .mp4 in the shared checkout ended runs in a broken pipe, #22503) is not the work being tested. A tracked file is sent whatever its size,
+// and `git add` makes an untracked one tracked.
+const UntrackedMaxBytes = 5 << 20
 
 // FileEntry is one thing to send.
 type FileEntry struct {
@@ -112,6 +117,10 @@ func FileList(root string, lim ClientLimits) (FileSet, error) {
 				fs.Skipped = append(fs.Skipped, Skip{name, "a name that looks like a secret"})
 				continue
 			}
+			if !tracked[name] && fi.Size() > UntrackedMaxBytes {
+				fs.Skipped = append(fs.Skipped, Skip{name, fmt.Sprintf("an untracked file over %d MB (git add it to send it)", UntrackedMaxBytes>>20)})
+				continue
+			}
 			fs.Send = append(fs.Send, FileEntry{Name: name, Size: fi.Size(), Exec: fi.Mode()&0o100 != 0})
 			files++
 			total += fi.Size()
@@ -163,8 +172,11 @@ func WriteStream(w io.Writer, h Header, root string, fs FileSet) error {
 		}
 		_, cerr := io.CopyN(tw, f, e.Size)
 		f.Close()
-		if cerr != nil {
+		if errors.Is(cerr, io.EOF) { // the file ended before the size it had when it was listed
 			return fmt.Errorf("heavy: %s changed while it was read: %w", e.Name, cerr)
+		}
+		if cerr != nil { // the write failed: the other end went away, not the file
+			return fmt.Errorf("heavy: sending %s: %w", e.Name, cerr)
 		}
 	}
 	return tw.Close()
@@ -400,6 +412,9 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	}
 	if sendErr != nil && !errors.Is(sendErr, io.ErrClosedPipe) {
 		why += " (sending: " + sendErr.Error() + ")"
+		if errors.Is(sendErr, syscall.EPIPE) || strings.Contains(sendErr.Error(), "broken pipe") {
+			why += "; the other machine hung up while the files were sent: its login may not be running Coral's wrapper (check the Host block's command), not a file that changed"
+		}
 	}
 	fmt.Fprintf(o.Err, "[heavy] connection problem, not the command's exit code: %s\n", why)
 	return ExitConnection, nil

@@ -156,3 +156,55 @@ func TestSplitTrailerTellsTheCommandsExitCodeFromTheWrappersAndSSHs(t *testing.T
 	_, _ = tr.Write([]byte("ssh: connect to host failed\n"))
 	assert.Equal(t, "", tr.Trailer())
 }
+
+// #22503: an untracked file over the cap is left out (a 100+ MB video in the folder ended runs in a broken pipe); a tracked one of any size is sent.
+func TestFileListLeavesOutALargeUntrackedFileButSendsATrackedOne(t *testing.T) {
+	dir := gitRepo(t)
+	big := strings.Repeat("x", UntrackedMaxBytes+1)
+	put(t, dir, "tracked_big.bin", big)
+	put(t, dir, "small.txt", "small")
+	c := exec.Command("git", "-C", dir, "add", "tracked_big.bin")
+	out, err := c.CombinedOutput()
+	require.NoError(t, err, string(out))
+	put(t, dir, "video.mp4", big)
+	fs, err := FileList(dir, ClientLimits{Files: 100, Bytes: 100 << 20})
+	require.NoError(t, err)
+	var sent []string
+	for _, e := range fs.Send {
+		sent = append(sent, e.Name)
+	}
+	assert.ElementsMatch(t, []string{"tracked_big.bin", "small.txt"}, sent)
+	require.Len(t, fs.Skipped, 1)
+	assert.Equal(t, "video.mp4", fs.Skipped[0].Name)
+	assert.Contains(t, fs.Skipped[0].Why, "untracked file over")
+}
+
+// #22503: a write that fails is the other end going away; it is not said to be a file that "changed while it was read" (that is a file that got shorter).
+func TestWriteStreamNamesAFailedWriteAndAShortFileApart(t *testing.T) {
+	dir := gitRepo(t)
+	put(t, dir, "a.txt", strings.Repeat("hello world ", 400))
+	fs, err := FileList(dir, ClientLimits{Files: 10, Bytes: 1 << 20})
+	require.NoError(t, err)
+	// the header write fails first; write to a buffer, then fail only the body
+	err = WriteStream(&limitWriter{left: 1024}, Header{}, dir, fs)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "changed while it was read")
+	assert.Contains(t, err.Error(), "sending a.txt")
+	put(t, dir, "a.txt", "hi") // shorter than the size listed
+	err = WriteStream(io.Discard, Header{}, dir, fs)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "a.txt changed while it was read")
+}
+
+// limitWriter takes left bytes, then fails like a closed connection.
+type limitWriter struct{ left int }
+
+func (w *limitWriter) Write(p []byte) (int, error) {
+	if len(p) > w.left {
+		n := w.left
+		w.left = 0
+		return n, io.ErrClosedPipe
+	}
+	w.left -= len(p)
+	return len(p), nil
+}
