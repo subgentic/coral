@@ -2,9 +2,14 @@ package jsonl
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
@@ -35,7 +40,16 @@ type wasteFile struct {
 	size, mtime int64
 	calls       []wasteCall // in the file's order, one per message id
 	compactions []time.Time // the manual ones
+
+	// Where the next read of a file that only grew begins (#22512): the end of the last whole line read, and the counts and open message id as they stood there (a final line with no newline yet is in calls and
+	// compactions but not in these, so it is read again once it is whole).
+	offset                int64
+	baseCalls, baseCompac int
+	baseLastID            string
 }
+
+// wasteBytesRead counts the bytes readWasteFile has parsed (tests: a transcript that only grew is read from where it ended, not from its start).
+var wasteBytesRead atomic.Int64
 
 var wasteCache = struct {
 	sync.Mutex
@@ -62,14 +76,21 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 	wf := wasteCache.m[path]
 	wasteCache.Unlock()
 	if wf == nil || wf.size != fi.Size() || wf.mtime != fi.ModTime().UnixNano() {
-		wf = readWasteFile(path, agentType)
+		prev := wf
+		if prev != nil && fi.Size() < prev.size {
+			prev = nil // it got shorter: another file under the same name
+		}
+		wf = readWasteFile(path, agentType, prev)
 		if wf == nil {
 			return Waste{}, false
 		}
 		wf.size, wf.mtime = fi.Size(), fi.ModTime().UnixNano()
 		wasteCache.Lock()
-		if len(wasteCache.m) >= wasteCacheMax {
-			wasteCache.m = map[string]*wasteFile{}
+		if _, ok := wasteCache.m[path]; !ok && len(wasteCache.m) >= wasteCacheMax {
+			for k := range wasteCache.m { // one goes, not all: a full cache emptied at once read every transcript again on the next request (#22512)
+				delete(wasteCache.m, k)
+				break
+			}
 		}
 		wasteCache.m[path] = wf
 		wasteCache.Unlock()
@@ -92,54 +113,88 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 	return w, true
 }
 
-func readWasteFile(path, agentType string) *wasteFile {
+// readWasteFile parses the transcript. A transcript is only appended to, so when prev is the same file as it was (it has not got shorter) the read starts where prev's last whole line ended and adds to prev's
+// figures: the Cost page asks every 15 seconds, and a live agent's transcript, megabytes of it, was parsed from its first byte each time (#22512: the server at 300-900% CPU).
+func readWasteFile(path, agentType string, prev *wasteFile) *wasteFile {
 	f, err := openTranscript(path, agentType)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
 	wf := &wasteFile{}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 256*1024), 64*1024*1024)
 	lastID := ""
-	for sc.Scan() {
-		var e struct {
-			Type      string `json:"type"`
-			Subtype   string `json:"subtype"`
-			Timestamp string `json:"timestamp"`
-			Sidechain bool   `json:"isSidechain"`
-			Compact   struct {
-				Trigger string `json:"trigger"`
-			} `json:"compactMetadata"`
-			Message struct {
-				ID    string `json:"id"`
-				Usage *struct {
-					Read   int64 `json:"cache_read_input_tokens"`
-					Create int64 `json:"cache_creation_input_tokens"`
-				} `json:"usage"`
-			} `json:"message"`
+	if prev != nil && prev.offset > 0 {
+		if _, err := f.Seek(prev.offset, io.SeekStart); err != nil {
+			return nil
 		}
-		line := sc.Bytes()
-		if len(line) == 0 || line[0] != '{' || json.Unmarshal(line, &e) != nil {
-			continue
+		wf.calls = slices.Clone(prev.calls[:prev.baseCalls])
+		wf.compactions = slices.Clone(prev.compactions[:prev.baseCompac])
+		lastID = prev.baseLastID
+		wf.offset = prev.offset
+	}
+	wf.baseCalls, wf.baseCompac, wf.baseLastID = len(wf.calls), len(wf.compactions), lastID
+	base := true // no unterminated line has been read yet: the bases follow the last whole line
+	rd := bufio.NewReaderSize(f, 256*1024)
+	for {
+		raw, rerr := rd.ReadBytes('\n')
+		if rerr != nil && !errors.Is(rerr, io.EOF) {
+			return nil
 		}
-		t, err := time.Parse(time.RFC3339Nano, e.Timestamp)
-		if err != nil || e.Sidechain {
-			continue
+		wasteBytesRead.Add(int64(len(raw)))
+		whole := rerr == nil // ends in a newline
+		line := raw
+		if len(line) > 64*1024*1024 {
+			line = nil // a line the old scanner refused: skipped
 		}
-		switch {
-		case e.Type == "system" && e.Subtype == "compact_boundary" && e.Compact.Trigger == "manual":
-			wf.compactions = append(wf.compactions, t)
-		case e.Type == "assistant" && e.Message.Usage != nil:
-			if e.Message.ID != "" && e.Message.ID == lastID {
-				continue // the same call's next block
-			}
-			lastID = e.Message.ID
-			wf.calls = append(wf.calls, wasteCall{at: t, read: e.Message.Usage.Read, create: e.Message.Usage.Create})
+		if line = bytes.TrimSpace(line); len(line) > 0 && line[0] == '{' {
+			lastID = wf.addLine(line, lastID)
+		}
+		if whole && base {
+			wf.offset += int64(len(raw))
+			wf.baseCalls, wf.baseCompac, wf.baseLastID = len(wf.calls), len(wf.compactions), lastID
+		} else {
+			base = false
+		}
+		if errors.Is(rerr, io.EOF) {
+			return wf
 		}
 	}
-	if sc.Err() != nil {
-		return nil
+}
+
+// addLine reads one transcript line into the calls and compactions and returns the message id that is open after it.
+func (wf *wasteFile) addLine(line []byte, lastID string) string {
+	var e struct {
+		Type      string `json:"type"`
+		Subtype   string `json:"subtype"`
+		Timestamp string `json:"timestamp"`
+		Sidechain bool   `json:"isSidechain"`
+		Compact   struct {
+			Trigger string `json:"trigger"`
+		} `json:"compactMetadata"`
+		Message struct {
+			ID    string `json:"id"`
+			Usage *struct {
+				Read   int64 `json:"cache_read_input_tokens"`
+				Create int64 `json:"cache_creation_input_tokens"`
+			} `json:"usage"`
+		} `json:"message"`
 	}
-	return wf
+	if json.Unmarshal(line, &e) != nil {
+		return lastID
+	}
+	t, err := time.Parse(time.RFC3339Nano, e.Timestamp)
+	if err != nil || e.Sidechain {
+		return lastID
+	}
+	switch {
+	case e.Type == "system" && e.Subtype == "compact_boundary" && e.Compact.Trigger == "manual":
+		wf.compactions = append(wf.compactions, t)
+	case e.Type == "assistant" && e.Message.Usage != nil:
+		if e.Message.ID != "" && e.Message.ID == lastID {
+			return lastID // the same call's next block
+		}
+		wf.calls = append(wf.calls, wasteCall{at: t, read: e.Message.Usage.Read, create: e.Message.Usage.Create})
+		return e.Message.ID
+	}
+	return lastID
 }
