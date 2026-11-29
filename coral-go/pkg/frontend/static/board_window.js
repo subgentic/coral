@@ -20,7 +20,7 @@ import { messageTimeHtml } from './message_time.js';
 import { messageAttachmentAttrs, messageAttachmentsHtml } from './board_attachments.js';
 import { resolveBoardArtifacts } from './board_artifacts.js';
 import { scrollBehavior } from './motion.js';
-import { highlightBoard } from './board_search.js';
+import { highlightBoard, boardSearchState } from './board_search.js';
 
 import { bs } from './board_state.js';
 const { announceArrivals, clearNewPill, noteUnseenMessages } = await importOnce('./board_new_pill.js'); // a part of the board page's group: loaded with it
@@ -259,13 +259,15 @@ function prependEarlier(container, count) {
 // The jump's landing: the message in the middle of the board with the focus on it (Save for Later's jump and the search's, #4510, #4771); the one before it loses its mark.
 /** instant: the jump came after pages were loaded above it (the rows moved under it, a smooth scroll would be cut short by the page's own scroll adjustments, and a row near the top loads one more page): it lands at once. */
 async function revealMessage(target, instant = false) {
-    const id = target.dataset.messageId;
+    const original = target, id = target.dataset.messageId;
     while (target.matches('.mb-table > .mb-thread-reply')) { const parent = target.parentElement.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(target.dataset.replyTo)}"]`); if (!parent) break; target = parent; } // the Table view reads a reply inside its message (mock v4): a jump to it opens that message
+    if (original !== target) toggleRow(original, false);
     document.getElementById('mb-messages')?._mbUnpin?.();
     for (const old of document.querySelectorAll('#mb-messages .chat-search-target')) if (old !== target) old.classList.remove('chat-search-target');
     const run = target.closest('details');
     if (run) run.open = true; // a task-queue line inside a collapsed row
     if (target.classList.contains('mb-message')) await toggleRow(target, true);
+    if (!target.isConnected) return;
     target = target.querySelector(`.mb-row-reply[data-message-id="${CSS.escape(id || '')}"]`) || target;
     if (target.querySelector(':scope > .mb-row-reply-words.is-clamped')) target.querySelector(':scope > .mb-row-reply-more')?.click();
     highlightBoard(document.getElementById('mb-messages')); // a jump (a search hit, a saved message, a link) lands on the whole message
@@ -395,6 +397,10 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
             loadEarlierMessages();
         }
     }
+    // An older page can introduce the parent after a search already opened its reply.
+    // Transfer that open state to the visible thread once, retaining the hit's ID.
+    const search = boardSearchState(), hit = container.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(String(search.ids[search.index] || ''))}"]`);
+    if (hit?.matches('.mb-thread-reply.mb-open')) { revealMessage(hit, true); return; }
     highlightBoard(container);
     if (keepAnchor) {
         // Older messages went in above: what you were reading stays where it was.
