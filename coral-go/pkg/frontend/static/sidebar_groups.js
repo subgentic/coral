@@ -165,7 +165,7 @@ function drawTable() {
     const src = open && sources.get(open.kind);
     // Capture before source builders mutate the live toolbar and force layout (#22355).
     const scrolls = [];
-    if (host?.dataset.group === open.kind + ':' + open.key) {
+    if (src && host?.dataset.group === open.kind + ':' + open.key) {
         for (let e = host; e; e = e.parentElement) if (e.scrollTop > 0) scrolls.push([e, e.scrollTop]);
         const page = document.scrollingElement;
         if (page?.scrollTop > 0 && !scrolls.some(([e]) => e === page)) scrolls.push([page, page.scrollTop]);
