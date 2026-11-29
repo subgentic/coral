@@ -34,7 +34,10 @@ const AUDIT = `(box) => {
 // name exactly that many "fr" tracks; a row action is a button outside the Actions cell and outside the row's own links (title, team, agent, ★, fold).
 const AUDIT_ROWS = `(box) => {
   const vis = e => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0;
-  const heads = [...box.querySelectorAll(':scope > .ir-head > .ir-hcell')].filter(vis);
+  const headRow = box.querySelector(':scope > .ir-head'), tracks = headRow ? getComputedStyle(headRow).gridTemplateColumns.split(' ').map(parseFloat) : [];
+  const shown = headRow ? [...headRow.children].filter(e => e.getClientRects().length > 0) : [];
+  const heads = [...box.querySelectorAll(':scope > .ir-head > .ir-hcell')].filter(e => e.getClientRects().length > 0);
+  const trackOf = h => { const i = shown.indexOf(h); return i >= 0 && tracks.length === shown.length && isFinite(tracks[i]) ? tracks[i] : 0; }; // the room the column's grid track takes, even when its cell is squeezed to nothing (a closed cell leaves a blank gap)
   const frs = (getComputedStyle(box).getPropertyValue('--ir-cols').match(/\\dfr\\b/g) || []).length, elastic = heads.filter(h => h.dataset.col !== 'sel').slice(0, Math.max(frs, 0));
   const rows = [...box.querySelectorAll(':scope > .ir-row')].filter(r => r.getClientRects().length > 0);
   const cols = heads.map(h => {
@@ -43,7 +46,7 @@ const AUDIT_ROWS = `(box) => {
     if (t) { const g = document.createRange(); g.selectNodeContents(t); need = Math.ceil(g.getBoundingClientRect().width); clipped = t.scrollWidth > t.clientWidth + 1; }
     const cells = rows.flatMap(r => [...r.querySelectorAll('[data-col="' + key + '"]')]);
     const empty = cells.length > 0 && cells.every(c => !c.textContent.trim() && !c.querySelector('button, svg, img, progress, input, .chip, .ir-agent-dot, .ir-agent'));
-    return { key, label: (t ? t.textContent : h.textContent).trim() || key, w: Math.round(r.width), need, clipped, empty, grow: elastic.includes(h), unused: false, handle: !!h.querySelector('.dt-resize, .ir-resize'), handleVisible: vis(h.querySelector('.dt-resize, .ir-resize')), check: key === 'sel' || !!h.querySelector('input[type=checkbox]') };
+    return { key, label: (t ? t.textContent : h.textContent).trim() || key, w: Math.round(Math.max(r.width, trackOf(h))), need, clipped, empty, grow: elastic.includes(h), unused: false, handle: !!h.querySelector('.dt-resize, .ir-resize'), handleVisible: vis(h.querySelector('.dt-resize, .ir-resize')), check: key === 'sel' || !!h.querySelector('input[type=checkbox]') };
   }).filter(c => c.w > 0);
   const b = box.getBoundingClientRect(), sc = document.scrollingElement;
   const right = Math.max(b.right, ...rows.map(r => r.getBoundingClientRect().right), ...heads.map(h => h.getBoundingClientRect().right));
