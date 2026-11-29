@@ -1,0 +1,5 @@
+/* Loaded with the Agents tab; no start-sheet cost. */
+.team-agents-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.agent-model { display: inline-block; width: max-content; box-sizing: border-box; vertical-align: middle; font-family: var(--font-mono); --fs-agent-model: 0.65625rem; font-size: var(--fs-agent-model); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.team-tb-with-more { display:flex; align-items:center; gap:8px; }
+.team-tb-with-more > .team-tb-more { width:auto; max-width:10rem; flex:0 1 auto; }
