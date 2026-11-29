@@ -184,7 +184,7 @@ export function needsLedger(cfg) {
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: statusOf(row, isQuestion, isPermission, fresh) || undefined, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
         if (file) { m.file = /image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'html' : 'doc'; const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) m.version = line || `version ${v}`; }
-        else if (!isPermission && !isQuestion) m.icon = cfg.kindIcon(row);
+        else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = team; else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
         const node = rowOf(m).row; checks.push({ input: alias(node, m, fresh), items: [row] });
@@ -257,7 +257,7 @@ export function needsLedger(cfg) {
             const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
-            const ctx = { team: g.a.team, flat: false };
+            const ctx = { team: goal ? g.a.team : undefined, flat: false }; // a row says its team unless its goal head says it: "Not tied to a goal" has no team of its own
             if (tasksOn && goal) { // task rows over their items, a task by its newest item; items with no task beside them
                 const units = new Map(); for (const row of g.rows) { const a = about(row), k = a.taskId ? `t${a.taskId}` : `r${keyOf(row)}`; if (!units.has(k)) units.set(k, { a, rows: [] }); units.get(k).rows.push(row); }
                 for (const u of [...units.values()].sort((x, y) => newest(y.rows) - newest(x.rows))) {
