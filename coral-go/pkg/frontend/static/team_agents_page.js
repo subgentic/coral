@@ -5,7 +5,7 @@
 import { importOnce } from './import_once.js';
 import { foldWayBack } from './way_back.js';
 import { state } from './state.js';
-import { modelName } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
+import { modelName, modelLabel } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
 import { boardFetch, inTeam, keyLabel, isCloud, splitKey, sessionServer, serverUrl } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
@@ -60,7 +60,9 @@ export function onTaskWords(a, now = Date.now()) {
     return hh ? `${d} d ${hh} h` : `${d} d`;
 }
 let modelMemo = new WeakMap(); // each agent's model, worked out once per drawing: a sort asks for it on every compare (#18160)
-const modelOf = (a) => { let m = modelMemo.get(a); if (m === undefined) { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); m = s ? modelName(s.agent_type, s.model, sessionServer(s)) : ''; modelMemo.set(a, m); } return m; }; // from the agent's live session; an ended agent has none (#16671)
+const modelOf = (a) => { let m = modelMemo.get(a); if (m === undefined) { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); m = s ? modelName(s.agent_type, s.model, sessionServer(s)) : ''; modelMemo.set(a, m); } return m; };
+const modelFull = (a) => { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); return s ? modelLabel(s.agent_type, s.model, sessionServer(s)) : ''; }; // "Claude · Opus 4.1" for the table; a phone keeps the short name (R2-MUST-4)
+const quietLink = (text, run) => { const b = el('button', 'ir-link', text); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; }; // the shared muted underlined link (R2-MUST-6)
 const providerOf = (a) => PROVIDER[a.agent_type] || (a.agent_type ? a.agent_type.charAt(0).toUpperCase() + a.agent_type.slice(1) : 'Claude');
 const canRemind = (a) => a.availability !== 'offline' && (a.agent_type !== 'terminal' || a.reminder); // a reminder to an ended agent does nothing (#8271) // a terminal is not an agent: a reminder to it does nothing (UI audit #5589)
 // A task nobody has picked up says what it waits on (#10200): the agent it is for, not just "pending".
@@ -70,6 +72,7 @@ const taskLine = (t, a) => `#${Number(t.id)} ${t.status === 'pending' && t.parke
 /** What the agent is doing: its first task as one line, else the reason its status gives. */
 const joinedWords = (a) => (a.join_notice === 'told' ? 'Team told' : a.join_notice === 'not_told' ? 'Team not told yet' : ''); // an agent added to the team with no task yet: whether its Orchestrator was told (#17343)
 const startupOf = a => { const row = (state.liveSessions || []).find(s => inTeam(s, model.team) && (a.session_id ? s.session_id === a.session_id : s.name === a.name)); return row && row.waiting_for_input && row.waiting_kind === 'startup' ? row.waiting_summary : ''; };
+const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return t.title; return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
 const doingOf = (a) => startupOf(a) || (a.tasks && a.tasks.length ? taskLine(a.tasks[0], a) + (a.tasks.length > 1 ? ` (+${a.tasks.length - 1} more)` : '') : [a.reason || '', joinedWords(a)].filter(Boolean).join(' · '));
 
 /** The statuses with at least one agent, in the order of the chips, with their counts. */
@@ -221,15 +224,16 @@ function sorted(rows) {
     const sign = sortBy.dir === 'asc' ? 1 : -1, blank = BLANK[sortBy.key];
     return [...rows].sort((x, y) => { if (blank && blank(x) !== blank(y)) return blank(x) ? 1 : -1; const a = f(x), b = f(y); return sign * (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })); });
 }
+const wakeAct = (ag) => { if (ag.availability !== 'sleeping' || isArchived(ag)) return null; const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((ag.session_id && x.session_id === ag.session_id) || x.name === ag.name)); return s ? { label: 'Wake', primary: true, title: `Wake ${ag.name}`, run: () => importOnce('./agent_actions.js').then(m => m.toggleAgentSleep(s.name || ag.name, s.agent_type, s.session_id, 'wake')) } : null; };
 function agentModel(ag, table, searchShown) {
-    const chat = !isArchived(ag) && chatSessionOf(ag), n = openTasksOf(ag), t = onTaskWords(ag), doing = doingOf(ag), prov = modelOf(ag);
-    const open = n ? DT.link(String(n), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', null, new URLSearchParams({ agent: ag.name }).toString()))))) : null;
+    const chat = !isArchived(ag) && chatSessionOf(ag), n = openTasksOf(ag), t = onTaskWords(ag), doing = doingOf(ag), prov = modelOf(ag), provFull = modelFull(ag) || prov;
+    const open = n ? quietLink(String(n), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', null, new URLSearchParams({ agent: ag.name }).toString()))))) : null;
     if (open) open.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`);
     const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
-    const actions = [chat && { label: 'Open chat', primary: true, run: () => openChat(chat) }, resume && { label: 'Start', run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
-    const modelChip = prov ? Object.assign(el('span', 'agent-model', prov), { title: prov }) : null;
-    const t0 = (ag.tasks || [])[0], doingNode = !doing ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(DT.link(doing, () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, doing), { title: doing }); // the task it is on opens that task (mock v4)
+    const actions = [chat && { label: 'Open chat', run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
+    const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
+    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(t0.title || doing, () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
         { key: 'doing', node: doingNode },
         { key: 'open', align: 'end', node: open || el('span', null, '0') },
@@ -237,22 +241,22 @@ function agentModel(ag, table, searchShown) {
         ...(searchShown ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) || el('span') }] : []),
     ] : [...(modelChip ? [{ key: 'model', node: modelChip }] : []), ...(n ? [{ key: 'open', text: `${n} open` }] : []), ...(searchShown && searchChip((model.levels.get(ag.name) || {}).level) ? [{ key: 'search', node: searchChip((model.levels.get(ag.name) || {}).level) }] : [])]; // a phone: the model and the open count sit in the strip beside the status
     return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
-        context: table ? [] : [doing].filter(Boolean),
-        status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : null, cols, actions,
+        context: table ? [] : [shortDoing(ag, doing) || '\u2014'],
+        status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : { label: '\u2014' }, cols, actions,
         open: { run: () => { if (chat) openChat(chat); else hooks.openAgent?.(ag, null); } } }; // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
 }
 function agentRows(rows, searchShown) {
     const phone = isPhoneLayout(), table = !phone;
     const list = rowList({ label: `Agents, ${rows.length}`, table, cls: 'agents-rows' });
-    const heads = [{ key: 'name', label: 'Agent', sort: true }, { key: 'doing', label: 'Doing', sort: true }, { key: 'open', label: 'Tasks', sort: true, align: 'end' }, { key: 'model', label: 'Model', sort: true }, ...(searchShown ? [{ key: 'search', label: 'Search' }] : []), { key: 'status', label: 'Status', sort: true }, { key: 'onTask', label: 'On task', sort: true, align: 'end' }];
+    const heads = [{ key: 'name', label: 'Agent', sort: true }, { key: 'doing', label: 'Doing', sort: true }, { key: 'open', label: 'Tasks', sort: true, align: 'end' }, { key: 'model', label: 'Model', sort: true }, ...(searchShown ? [{ key: 'search', label: 'Search' }] : []), { key: 'status', label: 'Status', sort: true, align: 'end' }, { key: 'onTask', label: 'On task', sort: true, align: 'end' }];
     if (table) {
-        list.style.setProperty('--ir-cols', `minmax(14rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 62px`);
+        list.style.setProperty('--ir-cols', `minmax(14rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(8.5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 72px`);
         list.append(rowHeader({ columns: heads, sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy.key = key; sortBy.dir = dir; draw(); } }));
     }
     for (const ag of sorted(rows)) {
         const { row } = rowOf(agentModel(ag, table, searchShown), { table });
-        const tm = row.querySelector('.ir-time'); if (tm && tm.textContent) tm.textContent = onTaskWords(ag); // R4 says how long the task has run ("1 h 12 m"), not when it started
-        else if (tm && table) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
+        const tm = row.querySelector('.ir-time'), t = onTaskWords(ag); if (tm && t) tm.textContent = t; // R4 says how long the task has run ("1 h 12 m"), not when it started
+        else if (tm) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
         if (isOrchestrator(ag)) row.querySelector('.ir-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
         list.append(row);
     }
@@ -271,8 +275,6 @@ function draw() {
     if (!data) return;
     if (!data.agents.length) { body.append(el('div', 'empty-state empty-state-tight', 'No agents on this board yet.')); return; }
     drawChips(body);
-    const live = data.agents.filter(a => !isArchived(a)).length;
-    body.append(el('p', 'goals-note team-agents-count', `${live} agent${live === 1 ? '' : 's'}`));
     const rows = visibleAgents(), searchShown = [...model.levels.values()].some(l => l && l.level && l.level !== 'own');
     body.append(agentRows(rows, searchShown));
     if (held) { const sel = held.startsWith('row:') ? agentRowTarget(body, held.slice(4)) : body.querySelector(`.goals-chip[data-filter="${CSS.escape(held.slice(5))}"]`); sel?.focus({ preventScroll: true }); }

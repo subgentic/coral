@@ -39,7 +39,9 @@ function pillElements(p) {
         }
         m.dataset.on = String(p.more.some(it => it.key === p.current));
         m.addEventListener('change', () => { if (m.value) p.onPick(m.value); });
-        group.append(m);
+        const strip = el('div', 'goals-chips'); strip.append(...group.children);
+        group.classList.remove('goals-chips'); group.classList.add('team-tb-with-more');
+        group.append(strip, m);
     }
     if (!multi) select.addEventListener('change', () => p.onPick(select.value));
     return [group, select];

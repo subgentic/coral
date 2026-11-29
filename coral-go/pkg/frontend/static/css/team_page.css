@@ -246,7 +246,6 @@
     .goals-page.goals-open.goals-table-page { padding: 12px 16px 0; gap: 12px; min-height: 100%; overflow: visible; } /* a phone's goal is a page with its own margins, as before */
     .goals-page.goals-open .goals-body { gap: 12px; }
 }
-.goals-note.team-agents-count { margin: 8px 0 4px; } /* the count line: 8 px under the search row, a little above the table (#8271) */
 
 /* The Inbox's Tasks folder shares the folder toolbar below (its pills and select are adoptPills', its container is .inbox-folder-toolbar). */
 .inbox-tasks-toolbar .list-bar-search-row.gt-toolbar > .list-bar-search-wrap { min-width: 10rem; }
@@ -530,3 +529,7 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 /* the model as a quiet mono chip and the lead's badge (mock v4) */
 .agent-model { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .agent-lead { margin-left: 8px; font-size: var(--fs-sm); line-height: 16px; padding: 0 6px; border-radius: var(--radius-sm); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: var(--fw-medium); }
+
+/* The extra status select sits beside the segmented filter strip. */
+.team-tb-with-more { display:flex; align-items:center; gap:8px; }
+.team-tb-with-more > .team-tb-more { width:auto; max-width:10rem; flex:0 1 auto; }
