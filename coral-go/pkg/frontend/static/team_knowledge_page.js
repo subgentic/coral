@@ -16,6 +16,7 @@ const { renderSafe } = await importOnce('./safe_markdown.js'); // the Inbox's re
 const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
+const { tipIf } = await importOnce('./data_table.js'); // a cut From name's title
 const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
 const { moreMenu } = await importOnce('./more_menu.js');
 
@@ -251,7 +252,7 @@ function sorted(entries) {
 function fromNode(e) {
     const w = el('span', 'knowledge-from'), NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     for (const [k, v] of Object.entries({ width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
-    p.setAttribute('d', FROM_ICON[e.fromType]); s.append(p); w.append(s, el('span', 'knowledge-from-name', e.from)); w.title = e.from; return w;
+    p.setAttribute('d', FROM_ICON[e.fromType]); s.append(p); const name = el('span', 'knowledge-from-name', e.from); w.append(s, name); tipIf(w, e.from, () => name.scrollWidth > name.clientWidth); return w; // the name in a title only while it is cut
 }
 const tagsNode = tags => { const w = el('span', 'kn-row-tags'); for (const t of tags) w.append(el('span', 'chip chip-tag kn-row-tag', t)); return w; };
 function entryModel(e, table) {
@@ -259,7 +260,7 @@ function entryModel(e, table) {
     const open = (btn, o = {}) => openEntry(e, btn?.closest?.('.ir-row')?.querySelector('.ir-name') || btn, o);
     const actions = [{ label: 'Open', run: b => open(b) }, editable ? { label: 'Edit', run: b => open(b, { edit: true }) } : e.key === 'index' && !running ? { label: 'Distill', title: 'Distill knowledge', run: () => distill() } : null].filter(Boolean);
     const tags = e.tags.length ? tagsNode(e.tags) : null;
-    return { kind: 'item', file: e.fromType === 'hand' ? 'doc' : 'book', kindLabel: e.fromType === 'hand' ? 'Note' : 'Knowledge', key: e.key, title: e.name, cls: 'knowledge-row',
+    return { kind: 'item', ...(e.fromType === 'hand' ? { file: 'doc' } : { file: 'book' }), kindLabel: e.fromType === 'hand' ? 'Note' : 'Knowledge', key: e.key, title: e.name, cls: 'knowledge-row',
         context: !table && tags ? [{ node: tags }] : [],
         cols: table ? [{ key: 'tags', node: tags || el('span') }] : [],
         agent: e.fromType === 'agent' ? { name: e.from, showName: true } : { name: e.from, node: fromNode(e) },

@@ -8,7 +8,7 @@ import { isCloud, keyLabel, splitKey } from './server_base.js';
 import { nameSaveButton, aboutRow, BOARD_SAVE_BUTTON } from './saved_marks.js';
 import { renderTaskQueueRun, groupTaskQueueRuns } from './board_system_lines.js';
 const { threadItems, hasThreads, answersLoaded } = await importOnce('./board_threads.js'); // a part of the board page's group: loaded with it
-import { authorLabel } from './board_author.js';
+const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
 import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColorStyle, escapeHtml, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, askBadge, renderBoardMessageBody } from './utils.js';
 let boardLeadName = () => ''; importOnce('./board_members.js').then(m => { boardLeadName = m.boardLeadName; }).catch(() => {}); // not awaited: board_members.js loads the board's own modules, and this one is among them
 const { isSelectMode, isSelected } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
@@ -185,7 +185,7 @@ function renderBoardItem(item, prev) {
                 <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${escapeHtml(authorLabel(m, agent, bs.currentProject || ''))}</span>
                 ${externalMessageBadge(m)}${hubUserBadge(m)}${askBadge(m)}
                 ${messageTimeHtml(m.created_at)}${loadedModule('./team_pause.js')?.queuedBadge(m) || ''}
-                <span class="mb-row-hover"><button type="button" class="btn btn-small" data-on-click="mb-msg-reply" data-msg-id="${Number(m.id)}" data-sender="${escapeAttr(agent)}" aria-label="${escapeAttr(`Reply to ${agent}`)}">Reply</button><button type="button" class="btn btn-small" data-on-click="mb-msg-copy-link" data-msg-id="${Number(m.id)}">Copy link</button></span>
+                <span class="mb-row-hover"><button type="button" class="btn btn-small" data-on-click="mb-msg-reply" data-msg-id="${Number(m.id)}" data-sender="${escapeAttr(agent)}" aria-label="${escapeAttr('Reply to ' + agent)}">Reply</button><button type="button" class="btn btn-small" data-on-click="mb-msg-copy-link" data-msg-id="${Number(m.id)}">Copy link</button></span>
                 ${BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), String(m.job_title || m.subscriber_id || ''))}
                 <button class="btn btn-quiet btn-icon btn-xs mb-delete-msg-btn" data-on-click="mb-msg-delete" data-msg-id="${Number(m.id)}" title="Delete message" aria-label="${escapeAttr(deleteLabel)}"><span class="material-icons" aria-hidden="true">delete</span></button>
                 <button type="button" class="mb-msg-more ic-more" data-on-click="mb-msg-more" aria-haspopup="dialog" title="Message actions" aria-label="${escapeAttr(moreLabel)}"></button>

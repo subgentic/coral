@@ -152,12 +152,6 @@
    "covered_by": "tasks"
   },
   {
-   "file": "team_knowledge_page.js",
-   "calls": 1,
-   "surface": "Team page: knowledge",
-   "covered_by": "files"
-  },
-  {
    "file": "team_tasks_page.js",
    "calls": 2,
    "surface": "Team page: tasks, follow-ups (tasksTable)",

@@ -63,7 +63,7 @@
 .mb-row-replies { margin-block: 0.75rem 0; padding-inline-start: 0.75rem; border-inline-start: 2px solid var(--border); }
 .mb-row-reply { display: block; width: 100%; min-width: 0; padding: 0.375rem 0; color: var(--text-primary); font: inherit; font-size: var(--fs-md); }
 .mb-row-reply-header { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.mb-row-reply .mb-row-avatar { width: 18px; height: 18px; font-size: 10px; }
+.mb-row-reply .mb-row-avatar { width: 18px; height: 18px; font-size: var(--fs-sm); }
 .mb-row-reply b { font-weight: var(--fw-strong); white-space: nowrap; }
 .mb-row-reply-time { color: var(--text-secondary); font-size: var(--fs-base); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mb-row-reply-words { min-width: 0; max-width: 100%; color: var(--text-secondary); overflow-wrap: anywhere; }

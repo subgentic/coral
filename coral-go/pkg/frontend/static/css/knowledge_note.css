@@ -7,9 +7,8 @@
 .team-panel .team-knowledge-body .list-bar-search-row { flex-wrap: wrap; } /* at 200% text, search and both actions need two lines; keep the table page inside its gutter */
 
 /* The Knowledge rows (task #22445, mock v4): Entry · Tags · From · Kind · Updated; the team's own cell is not drawn (every entry is this team's) */
-.knowledge-rows.ir-table { --ir-cols: minmax(0, 1.6fr) minmax(0, 0.75fr) 8.25rem 7.125rem 4rem; } /* From, Kind and Updated grow with the text size (at 200% their words would run past the card); Entry and Tags take the rest */
+.knowledge-rows.ir-table { --ir-cols: minmax(0, 1.5fr) minmax(0, 0.85fr) 8.25rem 7.125rem 4rem; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; } /* mock v4: the table is a card; From, Kind and Updated grow with the text size (at 200% their words would run past the card); Entry and Tags take the rest */
 .knowledge-rows .ir-side > .ir-team { display: none; }
-.knowledge-rows.ir-table { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; } /* mock v4: the table is a card */
 .kn-source { flex: none; }
 .team-knowledge-body .list-bar-search-wrap { flex: 0 1 13rem; } /* mock v4: a short search box, All sources beside it, Add note and Distill at the right */
 .team-knowledge-body .team-add-note { margin-left: auto; }

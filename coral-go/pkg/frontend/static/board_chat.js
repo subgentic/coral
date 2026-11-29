@@ -1,7 +1,7 @@
 import { openTask } from './task_navigation.js';
-import { authorLabel } from './board_author.js';
 import { importOnce, loadedModule } from './import_once.js';
 const { createFieldPictures, savedWords } = await importOnce('./field_pictures.js');
+const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
 let chatPictures, chatSending = false;
 const { agentLinkHtml } = await importOnce('./agent_link.js'); // an agent's name is one shared helper everywhere (#12168)
 /* Moved out of render.js as it was (#3795): no behaviour change. */

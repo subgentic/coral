@@ -285,12 +285,6 @@ export function watchFold(container, { always = false } = {}) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(set).observe(container);
 }
 
-/** The row of a message in the box that holds `from` (a row's own button, or any element inside the box). */
-function rowIn(from, id) {
-    const box = from.closest('.mb-messages-scroll, .board-chat-messages');
-    return box ? box.querySelector(`:scope > .mb-message[data-message-id="${CSS.escape(String(id))}"]`) : null;
-}
-
 /** An opened row that starts under the sticky day line is scrolled down to 8 px below it (the line is on top of what scrolls under it, so the row's tags would be cut). */
 function keepBelowDay(row) {
     const box = row.parentElement;
@@ -327,14 +321,6 @@ registerActions({
     'mb-row-toggle': el => { const row = el.closest('.mb-message'); if (!row) return; toggleRow(row); if (row.classList.contains('mb-open')) keepBelowDay(row); },
     'mb-msg-reply': el => withId(el.dataset.msgId, id => { const n = textOf(el.dataset.sender), s = surfaceOf(el); if (n && s) s.reply(id, n); }),
     'mb-msg-copy-link': el => withId(el.dataset.msgId, id => surfaceOf(el)?.link(id)),
-    'mb-jump-msg': el => withId(el.dataset.msgId, id => {
-        const row = rowIn(el, id);
-        if (!row) return;
-        toggleRow(row, true);
-        row.scrollIntoView({ block: 'center' });
-        row.setAttribute('tabindex', '-1');
-        row.focus({ preventScroll: true });
-    }),
 });
 
 /** The day lines of a list drawn from a string (the dock's): the line to put before an item when its day is not the one before it. whenOf(item) is the item's first time, lastOf(prev) the previous item's last. */

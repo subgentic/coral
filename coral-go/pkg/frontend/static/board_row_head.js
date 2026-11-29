@@ -2,13 +2,14 @@
  * the same .mb-message rows. L1 the kind (a question's hand, a post's bubble) · L2 the message's first words / L3 the context line (the task, whom it mentions or answers) · R2 the sender · R3 the status (an open or
  * answered Question, else the reply count) · R4 the time · R5 the chevron. The head is one button that opens the row in place. Strings only (escaped); loaded by the board's surfaces when they draw, not at start. */
 import { escapeHtml, escapeAttr } from './html_escape.js';
-import { authorLabel } from './board_author.js';
 import { askBadge } from './board_message_text.js';
 import { tagsOf, chipsOf, layoutChips, contextHtml, snippetOf, isRowOpen, openParts } from './board_table.js';
 import { importOnce } from './import_once.js';
+import { pollEvery } from './overload.js';
 const { rowTime } = await importOnce('./inbox_row.js'); // the shared rows' time: 14m ago, 2d ago (mock v4)
+const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
 const AGO = /(<time\b[^>]*)>[^<]*<\/time>/;
-setInterval(() => { for (const t of document.querySelectorAll('time.mb-row-ago[datetime]')) t.textContent = rowTime(t.getAttribute('datetime')); }, 60000)?.unref?.(); // (unref: a node test does not wait on it) the words stay true while the board is open (its rows are drawn once)
+pollEvery(() => { for (const t of document.querySelectorAll('time.mb-row-ago[datetime]')) t.textContent = rowTime(t.getAttribute('datetime')); }, 60000)?.unref?.(); // (unref: a node test does not wait on it) the words stay true while the board is open (its rows are drawn once)
 
 const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const HAND = svg('M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12M9 12V9.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-4a1.5 1.5 0 0 0-3 0');
@@ -33,7 +34,7 @@ export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self =
     return {
         bodyId: `${idp}-${Number(m.id)}`, // each surface its own ids: the team page and the dock can show the same message at once
         classes: `${open ? ' mb-open' : ''}${tags.ask ? ' mb-q' : ''}${tags.mine ? ' mb-mine' : ''}${replyName ? ' mb-is-reply' : ''}`,
-        toggle: `<button type="button" class="mb-row-toggle" data-on-click="mb-row-toggle" aria-expanded="${escapeAttr(String(open))}" aria-controls="${escapeAttr(idp)}-${Number(m.id)}"><span class="mb-row-kind${tags.ask ? ' is-q' : ''}">${tags.ask ? HAND : BUBBLE}</span><span class="mb-row-main"><span class="mb-row-snippet">${escapeHtml(snippetOf(m.content))}</span><span class="mb-row-tags" data-chips="${escapeAttr(JSON.stringify(chips))}">${contextHtml(chips)}</span></span><span class="mb-row-sender"><span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span></span><span class="mb-row-status">${status}</span>${ago}<span class="mb-row-chev" aria-hidden="true">${CHEV}</span></button>`,
+        toggle: `<button type="button" class="mb-row-toggle" data-on-click="mb-row-toggle" aria-expanded="${escapeAttr(String(open))}" aria-controls="${escapeAttr(idp)}-${Number(m.id)}"><span class="mb-row-kind${escapeAttr(tags.ask ? ' is-q' : '')}">${tags.ask ? HAND : BUBBLE}</span><span class="mb-row-main"><span class="mb-row-snippet">${escapeHtml(snippetOf(m.content))}</span><span class="mb-row-tags" data-chips="${escapeAttr(JSON.stringify(chips))}">${contextHtml(chips)}</span></span><span class="mb-row-sender"><span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span></span><span class="mb-row-status">${status}</span>${ago}<span class="mb-row-chev" aria-hidden="true">${CHEV}</span></button>`,
         tagsOpen: op ? op.tagsOpen : '',
         actions: op ? op.actions : '',
         attrs: more ? ` data-more="${escapeAttr(moreLabel)}"` : '', // what an opened row needs to build its actions (a collapsed row has none: a long board is a lot of rows)
