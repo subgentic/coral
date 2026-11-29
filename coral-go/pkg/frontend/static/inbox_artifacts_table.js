@@ -19,7 +19,7 @@ export function artifactsTable(cfg) {
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
-    if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());views.set(st,v); }
+    if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
     const signature=JSON.stringify([cfg.rows,phone,st.sort,cfg.group,cfg.current,[...st.selected],st.select,cfg.footer?.text,cfg.footer?.more?.busy]);
     if(v.signature===signature)return v.result;
     v.signature=signature;
@@ -32,6 +32,7 @@ export function artifactsTable(cfg) {
     const eligible = item => cfg.selectable.canSelect(item);
     const sync = () => {
         for (const row of list.querySelectorAll('.ir-row[data-key]')) { const on=st.selected.has(row.dataset.key); row.setAttribute('aria-selected',String(on)); const box=row.querySelector('[data-ir-ctl=select]'); if(box)box.checked=on; }
+        if(v.pressSelection&&!st.selected.size){st.select=false;v.pressSelection=false;}
         const available=cfg.rows.filter(eligible), box=list.querySelector('.ir-head [data-ir-ctl=selectall]');
         if(box){const n=available.filter(i=>st.selected.has(keyOf(i))).length;box.checked=n>0&&n===available.length;box.indeterminate=n>0&&n<available.length;box.disabled=!available.length;}
         for(const [head,items] of v.groups||[]){const cb=head.querySelector('[data-ir-ctl=select]'), n=items.filter(i=>st.selected.has(keyOf(i))).length;if(cb){cb.checked=n>0&&n===items.length;cb.indeterminate=n>0&&n<items.length;}}
@@ -42,17 +43,18 @@ export function artifactsTable(cfg) {
         for(const k of event?.shiftKey && a>=0 ? keys.slice(Math.min(a,i),Math.max(a,i)+1) : [key]) { if(on)st.selected.add(k);else st.selected.delete(k); }
         st.anchor=key;sync();
     };
+    v.press = key => {const item=st.rowCache.get(key);if(item&&eligible(item)){st.select=true;v.pressSelection=true;select(item,true);}};
     const all = items => ({checked:items.length>0&&items.every(i=>st.selected.has(keyOf(i))),indeterminate:items.some(i=>st.selected.has(keyOf(i)))&&!items.every(i=>st.selected.has(keyOf(i))),label:'Select artifacts',onChange:on=>{items.filter(eligible).forEach(i=>{if(on)st.selected.add(keyOf(i));else st.selected.delete(keyOf(i));});sync();}});
     const nodes=[];v.groups=[];
     const makeRow=(item,grouped=false)=>{
         const name=Item.readableName(item),hex=Item.managedHex(item),goal=cfg.goalCell(item),typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
-        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip',typ),el('span','chip',size));if(goal){facts.append(' · ',goal);}
+        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag',typ),el('span','',size));if(goal){facts.append(' · ',goal);}
         const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:Number(item.version)>1?`v${item.version}`:'',data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
             open:{run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)},context:phone?[{node:facts}]:[],
-            cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',text:typ},{key:'size',text:size,align:'end'}],
+            cols:[{key:'goal',...(grouped?{text:''}:goal?{node:goal}:{text:'—'})},{key:'type',node:el('span','chip dt-tag',typ)},{key:'size',text:size,align:'end'}],
             star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
-            team:grouped?undefined:{text:cfg.placeOf(item)},agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
+            team:!grouped&&item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item)),time:{at:item.updated_at||item.created_at},
             actions:[{label:'Open',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
         if(phone)m.cols=[];
         const r=rowOf(m,{phone,table:!phone}).row;r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
@@ -61,8 +63,8 @@ export function artifactsTable(cfg) {
     if(!phone) list.prepend(rowHeader({columns:columns.map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
     if(cfg.group==='goal'){
         const groups=new Map();for(const item of cfg.rows){const k=`${item.board_id}:${item.goal_id||0}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
-        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${key.replace(/[^a-z0-9]/gi,'-')}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
-            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',select:all(items.filter(eligible)),team:{text:cfg.placeOf(first)},fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
+            const head=rowOf({kind:'goal',key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),team:first.board_id?{key:first.board_id,name:cfg.placeOf(first),full:cfg.placeOf(first)}:undefined,fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
     swapRows(list,nodes);
@@ -75,4 +77,19 @@ export function artifactsTable(cfg) {
     v.el.prepend(controls);v.el.querySelector('.dt-foot')?.remove();
     if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));}v.el.append(foot);}
     list.classList.toggle('ir-has-fold',cfg.group==='goal');list.classList.toggle('ir-selecting',!!st.select);Object.assign(v.result||={}, {el:v.el,bar:v.bar,selectButton,state:st});return v.result;
+}
+
+// One touch gesture per list, independent of redraws. A held row selects; the finger lift cannot open it.
+function wirePress(v) {
+    let timer, from;
+    const cancel=()=>{clearTimeout(timer);timer=null;from=null;};
+    v.list.addEventListener('pointerdown',e=>{
+        cancel();if(e.pointerType!=='touch'||!isPhoneLayout()||e.target.closest('[data-ir-own], [data-ir-ctl]:not([data-ir-ctl=open])'))return;
+        const row=e.target.closest('.ir-row[data-key]');if(!row)return;from={x:e.clientX,y:e.clientY};
+        timer=setTimeout(()=>{timer=null;if(!row.isConnected||!v.list.contains(row))return;v.press?.(row.dataset.key);
+            const mute=e=>{e.preventDefault();e.stopImmediatePropagation();};document.addEventListener('click',mute,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',mute,true),800);
+        },450);
+    });
+    v.list.addEventListener('pointermove',e=>{if(from&&Math.hypot(e.clientX-from.x,e.clientY-from.y)>8)cancel();});
+    v.list.addEventListener('pointerup',cancel);v.list.addEventListener('pointercancel',cancel);
 }

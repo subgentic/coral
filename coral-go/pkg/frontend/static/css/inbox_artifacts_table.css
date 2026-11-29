@@ -1,37 +1,37 @@
 /* Only Inbox's Artifacts table: shared rows own all type, spacing and hover rules. */
 .inbox-artifacts-table { container: ia-table / inline-size; min-width: 0; }
-.ia-table { --ir-team-w: 84px; --ir-agent-w: 108px; --ir-status-w: 104px; --ir-time-w: 72px; --ir-cols: 16px minmax(234px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px; }
-.ia-table.ir-has-fold { --ir-cols: 16px minmax(234px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px 26px; }
+.ia-table.ir-list.ir-table { --ir-team-w: 84px; --ir-agent-w: 108px; --ir-status-w: 104px; --ir-time-w: 72px; --ir-cols: 16px minmax(145px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px; }
+.ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px minmax(110px,1.8fr) minmax(114px,.85fr) 68px 52px 22px 84px 108px 104px 72px 26px; }
 .artifact-table-controls { display: flex; gap: 8px; padding-block: 6px; }
 .artifact-fact-strip { display: flex; gap: 5px; white-space: nowrap; overflow: hidden; align-items: center; }
 .artifact-fact-strip > :last-child { overflow: hidden; text-overflow: ellipsis; }
-@container ia-table (width < 1020px) {
- .ia-table { --ir-cols: 16px minmax(234px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 108px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols: 16px minmax(234px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 108px 104px 72px 26px; }
+@container ia-table (width < 910px) {
+ .ia-table.ir-list.ir-table { --ir-cols: 16px minmax(145px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 108px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px minmax(110px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 108px 104px 72px 26px; }
  .ia-table [data-col=size] { display:none; }
 }
-@container ia-table (width < 960px) {
- .ia-table { --ir-cols:16px minmax(234px,1.8fr) minmax(114px,.85fr) 22px 84px 108px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols:16px minmax(234px,1.8fr) minmax(114px,.85fr) 22px 84px 108px 104px 72px 26px; }
- .ia-table [data-col=type] { display:none; }
-}
 @container ia-table (width < 880px) {
- .ia-table { --ir-cols:16px minmax(234px,1.8fr) minmax(114px,.85fr) 22px 84px 24px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols:16px minmax(234px,1.8fr) minmax(114px,.85fr) 22px 84px 24px 104px 72px 26px; }
+ .ia-table.ir-list.ir-table { --ir-cols:16px minmax(145px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 24px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols:16px minmax(110px,1.8fr) minmax(114px,.85fr) 68px 22px 84px 24px 104px 72px 26px; }
  .ia-table .ir-agent-name { display:none; }
  .ia-table [data-col=agent] .ir-head-text { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
 }
+@container ia-table (width < 850px) {
+ .ia-table.ir-list.ir-table { --ir-cols:16px minmax(145px,1.8fr) minmax(114px,.85fr) 22px 84px 24px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols:16px minmax(110px,1.8fr) minmax(114px,.85fr) 22px 84px 24px 104px 72px 26px; }
+ .ia-table [data-col=type] { display:none; }
+}
 @container ia-table (width < 800px) {
- .ia-table { --ir-cols:16px minmax(234px,1fr) 22px 84px 24px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols:16px minmax(234px,1fr) 22px 84px 24px 104px 72px 26px; }
+ .ia-table.ir-list.ir-table { --ir-cols:16px minmax(145px,1fr) 22px 84px 24px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols:16px minmax(110px,1fr) 22px 84px 24px 104px 72px 26px; }
  .ia-table [data-col=goal] { display:none; }
 }
 @container ia-table (width < 680px) {
- .ia-table { --ir-cols:16px minmax(234px,1fr) 22px 24px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols:16px minmax(234px,1fr) 22px 24px 104px 72px 26px; }
+ .ia-table.ir-list.ir-table { --ir-cols:16px minmax(145px,1fr) 22px 24px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols:16px minmax(110px,1fr) 22px 24px 104px 72px 26px; }
  .ia-table [data-col=team] { display:none; }
 }
 @container ia-table (width < 580px) {
- .ia-table { --ir-cols:16px minmax(0,1fr) 22px 24px 104px 72px; }
- .ia-table.ir-has-fold { --ir-cols:16px minmax(0,1fr) 22px 24px 104px 72px 26px; }
+ .ia-table.ir-list.ir-table { --ir-cols:16px minmax(0,1fr) 22px 24px 104px 72px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols:16px minmax(0,1fr) 22px 24px 104px 72px 26px; }
 }
