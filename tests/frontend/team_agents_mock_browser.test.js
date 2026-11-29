@@ -12,26 +12,29 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) {
-            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
+            await Emulation.setDeviceMetricsOverride({ width, height: width === 390 ? 844 : 800, deviceScaleFactor: 1, mobile: width === 390 });
             await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev); await seed(ev, team);
             await ev(`(() => { for (const s of window.__LIVE) s.model = 'claude-opus-4-1-20250805'; const real = window.fetch; window.fetch = (u,o) => {
                 if (new URL(String(u),location.href).pathname === '/api/board/${team}/status') return Promise.resolve(new Response(JSON.stringify({agents: [
                     {name:'Orchestrator',subscriber_id:'Orchestrator',session_id:'sid-1',agent_type:'claude',availability:'busy',open_tasks:2,task_since:new Date(Date.now()-600000).toISOString(),tasks:[{id:412,title:'Promo code validation',status:'in_progress'}]},
-                    {name:'Backend Dev',subscriber_id:'Backend Dev',session_id:'sid-2',agent_type:'claude',availability:'sleeping',reason:'Sleeping',open_tasks:0,tasks:[]}
+                    {name:'Backend Dev',subscriber_id:'Backend Dev',session_id:'sid-2',agent_type:'claude',availability:'sleeping',reason:'Sleeping',open_tasks:0,tasks:[]},
+                    ...['UI Designer','Docs Writer','QA Engineer','Release Engineer'].map((name,i)=>({name,subscriber_id:name,session_id:'sid-extra-'+i,agent_type:'claude',availability:'available',open_tasks:0,tasks:[]}))
                 ]}), {status:200,headers:{'content-type':'application/json'}})); return real(u,o); }; return true; })()`);
             await openTeam(ev, waitFor, team); await goTab(ev, settle, 'Agents');
-            await waitFor(`document.querySelectorAll('.agents-row').length === 2`, 'two mock agents');
+            await waitFor(`document.querySelectorAll('.agents-row').length === 6`, 'six mock agents');
             for (const theme of ['dark', 'light']) {
                 await setTheme(ev, theme);
-                const m = await ev(`(() => { const rows=[...document.querySelectorAll('.agents-row')], working=rows.find(r=>r.querySelector('.ir-name').textContent==='Orchestrator'), sleeping=rows.find(r=>r!==working), more=document.querySelector('.team-tb-more'), strip=more.previousElementSibling; return {
+                const m = await ev(`(() => { const rows=[...document.querySelectorAll('.agents-row')], working=rows.find(r=>r.querySelector('.ir-name').textContent==='Orchestrator'), sleeping=rows.find(r=>r.querySelector('.ir-name').textContent==='Backend Dev'), more=document.querySelector('.team-tb-more'), strip=more.previousElementSibling; return {
                     modelGeometry: (()=>{const b=working.querySelector('.agent-model'),c=getComputedStyle(b);return {badge:b.clientWidth,scroll:b.scrollWidth,cell:b.parentElement.clientWidth,font:c.font,cols:getComputedStyle(working).gridTemplateColumns};})(), model:working.querySelector('.agent-model').textContent, modelFits:working.querySelector('.agent-model').scrollWidth <= working.querySelector('.agent-model').clientWidth + 1, dash:sleeping.querySelector('.ir-time').textContent,
                     doing:working.querySelector('[data-col=doing]')?.textContent || working.querySelector('.ir-context').textContent,
                     quiet:!!working.querySelector('[data-col=doing] .ir-link'), count:!!document.querySelector('p.team-agents-count'),
                     moreWidth:more.getBoundingClientRect().width, moreHeight:more.getBoundingClientRect().height, moreGap:more.getBoundingClientRect().left-strip.getBoundingClientRect().right,
                     idleContext:sleeping.querySelector('.ir-context')?.textContent, listGap:document.querySelector('.agents-rows').getBoundingClientRect().top-document.querySelector('.list-bar-search-row').getBoundingClientRect().bottom, moreLabel:more.options[0].textContent, duration:working.querySelector('.ir-time').textContent, activeSort:document.querySelector('[aria-sort=ascending]')?.textContent, primaryChat:!!document.querySelector('.ir-primary[aria-label^="Open chat"]'),
+                    workersClear:document.querySelector('.team-workers').getBoundingClientRect().top >= Math.max(...rows.map(r=>r.getBoundingClientRect().bottom))-1,
                     overflow:document.documentElement.scrollWidth>innerWidth+1
                 }; })()`);
+                assert.ok(m.workersClear, 'Workers stays below all six agent rows');
                 assert.equal(m.model, width === 1280 ? 'Claude · Opus 4.1' : 'Opus 4.1');
                 assert.ok(m.modelFits, 'provider and model fit their badge: '+JSON.stringify(m.modelGeometry)); assert.equal(m.dash, '—'); assert.equal(m.doing.trim(), '#412 Promo code validation');
                 assert.ok(m.listGap >= 12); assert.equal(m.moreLabel, 'More states'); assert.equal(m.duration, '10m'); if(width===1280) assert.match(m.activeSort || '', /On task/); if(width===390) assert.equal(m.idleContext, 'Idle · ready to wake'); assert.equal(m.count, false); assert.equal(m.primaryChat, false); assert.equal(m.overflow, false);
