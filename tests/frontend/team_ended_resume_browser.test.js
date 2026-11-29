@@ -25,18 +25,18 @@ const TEAM = `qa-resume-${Date.now() % 100000}`;
             return R(u, o); }; return true; })()`);
         await openTeam(ev, waitFor, TEAM); await settle(500);
         await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
-        await waitFor(`!![...document.querySelectorAll('tr.dt-row')].find(r => r.innerText.includes('Boss'))`, 'the agents are rows', 8000);
-        assert.ok(!(await ev(`[...document.querySelectorAll('tr.dt-row')].some(r => r.innerText.includes('Lead'))`)), 'an ended agent is Archived: not in the default list (#19674)');
+        await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Boss'))`, 'the agents are rows', 8000);
+        assert.ok(!(await ev(`[...document.querySelectorAll('.ir-row')].some(r => r.querySelector('.ir-title').firstChild.textContent === 'Lead')`)), 'an ended agent is Archived: not in the default list (#19674)');
         await ev(`(() => { const s = document.querySelector('.team-tb-more'); const o = [...s.options].find(o => /^Archived/.test(o.textContent.trim())); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-        await waitFor(`!![...document.querySelectorAll('tr.dt-row')].find(r => r.innerText.includes('Lead'))`, 'More > Archived lists the ended agent', 8000);
-        const row = await ev(`(() => { const rows = [...document.querySelectorAll('tr.dt-row')].filter(r => r.getClientRects().length), of = n => rows.find(r => r.innerText.includes(n)); return { lead: [...of('Lead').querySelectorAll('button')].map(b => b.textContent.trim()), ghost: [], text: of('Lead').innerText }; })()`);
+        await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.querySelector('.ir-title').firstChild.textContent === 'Lead')`, 'More > Archived lists the ended agent', 8000);
+        const row = await ev(`(() => { const rows = [...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length), of = n => rows.find(r => r.querySelector('.ir-title').firstChild.textContent === n); return { lead: [...of('Lead').querySelectorAll('button')].map(b => b.textContent.trim()), ghost: [], text: of('Lead').innerText }; })()`);
         assert.ok(!row.lead.includes('Resume') && !row.lead.includes('Open chat'), 'the row itself has no Resume or Open chat button (the agent page has Start, #15857): ' + JSON.stringify(row));
         
         assert.doesNotMatch(row.text, /registered local session/i, 'no jargon in the row: ' + row.text);
         const before = await ev('window.__calls.status');
         await ev(`window.dispatchEvent(new Event('kill')); true`);
         await waitFor(`window.__calls.status > ${before}`, 'a kill makes the open tab read its rows again', 5000);
-        await ev(`[...document.querySelectorAll('tr.dt-row')].find(r => r.innerText.includes('Lead')).querySelector('.dt-primary').click(); true`); // an ended agent has no chat: its row opens its page
+        await ev(`[...document.querySelectorAll('.ir-row')].find(r => r.querySelector('.ir-title').firstChild.textContent === 'Lead').querySelector('.ir-title').click(); true`); // an ended agent has no chat: its row opens its page
         await waitFor(`!!document.querySelector('button[aria-label="Start Lead"]')`, 'the ended agent\'s page has a Start button', 8000);
         await ev(`document.querySelector('button[aria-label="Start Lead"]').click(); true`);
         await waitFor(`window.__calls.launch.length === 1`, 'Resume starts the agent from its earlier chat', 8000);
