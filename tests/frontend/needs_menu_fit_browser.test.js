@@ -2,6 +2,7 @@
 // A row's ⋯ menu on Needs you opens where its dots are (#12383, QA Reviewer 2's find on #12231): the rule that makes the dots' wrapper the menu's anchor (position: relative) lived in the team page's stylesheet, which is not loaded
 // when the Inbox is the first page, so on a phone the menu was anchored to the whole main stage, 242 px off to the right, and opening it scrolled the page sideways to reach it (the stage was 632 px wide in a 390 px window).
 // In the approved list (#22094) a row's ⋯ is details.nl-more > summary.nl-more-toggle with its .nl-menu on a phone; on a computer the row shows the same actions as .nl-hover-actions while the pointer is on it (no ⋯).
+// At 1280 with 32 px text the row is narrower than its words and those controls need (36em), so it shows the ⋯ menu as on a phone (task #22379: the reserved controls left a title 75 px); the menu checks run there.
 // 1280 (16 and 32 px text) and 390 px: the stage fits its window before and after, its scroll position stays 0, the dots' wrapper is the anchor, the whole menu (or the hover actions) is on the screen and every item takes a real
 // pointer click, Escape closes the phone menu; a permission prompt's choices are never clipped. A file row has no ⋯ or row buttons by design (its review decisions are in the viewer it opens, needs_ledger_browser), so the old
 // option B review buttons (#12231) are retired here. Review files, a permission prompt and a question stubbed in the page.
@@ -45,7 +46,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
             assert.ok(await ev(`${ms}.scrollWidth <= ${ms}.clientWidth`), `${w}: the main stage fits its window before the menu opens`);
             let targets;
-            if (mobile) {
+            const menuRow = mobile || font === 32; // a narrow row at a mouse: the ⋯ menu, not hover controls (task #22379)
+            const mode = await ev(`(() => { const r = ${one}, d = e => !!e && getComputedStyle(e).display !== 'none'; return { more: d(r.querySelector('.nl-side > .nl-more')), hover: d(r.querySelector('.nl-side > .nl-hover-actions')) }; })()`);
+            assert.deepEqual(mode, { more: menuRow, hover: !menuRow }, at + (menuRow ? "the row shows its ⋯ menu, not hover controls: " : "the row shows hover controls, no ⋯: ") + JSON.stringify(mode));
+            if (menuRow) {
                 await ev(`${one}.querySelector('.nl-more-toggle').focus(); true`); await ev(framesJs(3));
                 // the menu is opened until it is open: a late re-render of the rows (a fetch that settles after the first paint) replaces the row or closes the menu once, and the old fixed six frames then measured a menu that was not there (#17187, a TypeError on null in 1 of 3 runs)
                 await waitFor(`(() => { if (${one}?.querySelector('details.nl-more[open] .nl-menu')) return true; const t = ${one}?.querySelector('.nl-more-toggle'); if (t) t.click(); return false; })()`, at + 'the row menu opens', 10000); await ev(framesJs(6));
@@ -72,7 +76,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             }
             const clicked=await ev('window.__menuClicks');
             if(!targets.length || JSON.stringify(clicked)!==JSON.stringify(targets.map(t=>t.text)))failures.push(at+'not every menu item received a real pointer click: '+JSON.stringify(clicked)+' of '+JSON.stringify(targets.map(t=>t.text)));
-            if (mobile) {
+            if (menuRow) {
                 await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
                 await waitFor(`!document.querySelector('${T} details.nl-more[open]')`,at+'Escape closes the menu');
             }

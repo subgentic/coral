@@ -854,7 +854,7 @@
 /* #22132: the agent's link is 44 px tall at rest, so the side keeps that height while the 30 px button stands in for it: the row does not change height on hover. */
 .nl-file .nl-side:has(> .nl-save-hover) { min-height: 44px; }
 @media (min-width:768px) and (pointer:fine) { /* the filled bookmark stays while the save is on its way, even when the pointer has left (a phone shows no icon) */
-    .nl-file.nl-saving .nl-save-hover { display: inline-flex; }
+    .nl-file.nl-saving .nl-save-hover { display: inline-flex; visibility: visible; } /* shown, not only laid out: it keeps the keyboard until the row goes (task #22379: hidden the moment focus left, once the hover controls stopped easing visibility, #22336) */
     .nl-file.nl-saving .nl-side:has(> .nl-save-hover)>:is(.goal-decision-agent-icon,.nl-when) { display: none; }
 }
 /* #22132 on a phone: two lines at the right, as the question rows: New, the agent and the ⋯ (Save for later) on the first, the time under them. */
@@ -903,7 +903,14 @@
 }
 /* A question with no choices (task #22359): at a mouse, in a row wide enough for its words and the controls (36em: it follows the text size), its Write an answer is a hover control at
    the right and the row keeps no empty line for it (30 such rows ran ~3900 px). A phone, a narrow row or large text show it in the row as before. An error in its box keeps the box shown. */
-.nl-question:has(> .nl-body > .nl-answer-only) { container-type: inline-size; }
+.nl-row:not(.nl-file) { container-type: inline-size; } /* a row's width decides where its controls go (below and task #22359) */
+/* A row too narrow for its words and its hover controls (task #22379: at 200% text the row's reserved Open terminal and Dismiss left its title 75 px, one word a line): at a mouse it shows the ⋯ menu,
+   as on a phone, and its time at rest and on hover. 36em follows the text size. A file row's Save for later stands out of the flow and keeps its place. */
+@media (min-width:768px) and (pointer:fine) { @container (max-width: 36em) {
+    .nl-row:not(.nl-file) .nl-side > .nl-hover-actions { display: none; }
+    .nl-row:not(.nl-file):is(:hover,:focus-within) .nl-side > .nl-hover-actions ~ .nl-when { visibility: visible; }
+    .nl-row:not(.nl-file) .nl-side > .nl-more { display: block; position: relative; }
+} }
 .nl-hover-actions .nl-answer-hover { display: none; }
 @media (min-width:768px) and (pointer:fine) { @container (min-width: 36em) {
     .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; }
