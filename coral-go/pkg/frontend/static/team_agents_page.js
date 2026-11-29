@@ -3,9 +3,11 @@
  * in a polite status. An agent that already has a repeating reminder has Edit reminder and Remove reminder on its page. Everything drawn is built with the DOM and textContent: names, reasons and task titles are written by agents.
  * Lazy: team_page.js imports it. */
 import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('team_agents.css');
 import { foldWayBack } from './way_back.js';
 import { state } from './state.js';
-import { modelName, modelLabel } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
+import { modelName, typeName } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
 import { boardFetch, inTeam, keyLabel, isCloud, splitKey, sessionServer, serverUrl } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
@@ -61,7 +63,7 @@ export function onTaskWords(a, now = Date.now()) {
 }
 let modelMemo = new WeakMap(); // each agent's model, worked out once per drawing: a sort asks for it on every compare (#18160)
 const modelOf = (a) => { let m = modelMemo.get(a); if (m === undefined) { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); m = s ? modelName(s.agent_type, s.model, sessionServer(s)) : ''; modelMemo.set(a, m); } return m; };
-const modelFull = (a) => { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); return s ? modelLabel(s.agent_type, s.model, sessionServer(s)) : ''; }; // "Claude · Opus 4.1" for the table; a phone keeps the short name (R2-MUST-4)
+const modelFull = (a) => { const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((a.session_id && x.session_id === a.session_id) || x.name === a.name)); const name = modelOf(a); return s && name ? `${typeName(s.agent_type)} · ${name}` : ''; }; // "Claude · Opus 4.1" for the table; a phone keeps the short name (R2-MUST-4)
 const quietLink = (text, run) => { const b = el('button', 'ir-link', text); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; }; // the shared muted underlined link (R2-MUST-6)
 const providerOf = (a) => PROVIDER[a.agent_type] || (a.agent_type ? a.agent_type.charAt(0).toUpperCase() + a.agent_type.slice(1) : 'Claude');
 const canRemind = (a) => a.availability !== 'offline' && (a.agent_type !== 'terminal' || a.reminder); // a reminder to an ended agent does nothing (#8271) // a terminal is not an agent: a reminder to it does nothing (UI audit #5589)
