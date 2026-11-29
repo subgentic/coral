@@ -26,8 +26,8 @@ const BASE = require('./test_base').BASE;
                 await setTheme(ev, theme);
                 const m = await ev(`(() => { const rows=[...document.querySelectorAll('.agents-row')], working=rows.find(r=>r.querySelector('.ir-name').textContent==='Orchestrator'), sleeping=rows.find(r=>r!==working), more=document.querySelector('.team-tb-more'), strip=more.previousElementSibling; return {
                     model:working.querySelector('.agent-model').textContent, dash:sleeping.querySelector('.ir-time').textContent,
-                    doing:working.querySelector('[data-ir-col=doing]')?.textContent || working.querySelector('.ir-context').textContent,
-                    quiet:!!working.querySelector('[data-ir-col=doing] .ir-link'), count:!!document.querySelector('p.team-agents-count'),
+                    doing:working.querySelector('[data-col=doing]')?.textContent || working.querySelector('.ir-context').textContent,
+                    quiet:!!working.querySelector('[data-col=doing] .ir-link'), count:!!document.querySelector('p.team-agents-count'),
                     moreGap:more.getBoundingClientRect().left-strip.getBoundingClientRect().right,
                     primaryChat:!!document.querySelector('.ir-primary[aria-label^="Open chat"]'),
                     overflow:document.documentElement.scrollWidth>innerWidth+1
