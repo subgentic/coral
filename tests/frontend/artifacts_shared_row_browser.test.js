@@ -49,6 +49,15 @@ const WORLD = `(() => {
    assert.equal(await ev(`document.querySelector('.ia-table').getAttribute('role')`),mobile?'list':'table');
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
    const rest=await ev(readRowsJs(scope));assertRowNames(rest);
+   if(!mobile){
+    const cells=await ev(`(()=>{const h=document.querySelector('.ir-head'),r=document.querySelector('.ia-table .ir-row[data-key]');return [...h.children].filter(n=>n.getClientRects().length).map(n=>{const b=r.querySelector('[data-col="'+n.dataset.col+'"]');return {key:n.dataset.col,head:n.getBoundingClientRect().left,body:b?.getBoundingClientRect().left};});})()`);
+    for(const c of cells)assert.ok(Math.abs(c.head-c.body)<=1,'header/body '+c.key+' align '+JSON.stringify(c));
+    await ev(`document.querySelector('.ir-head [data-ir-ctl=selectall]').click();true`);
+    assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),5,'select-all selects the loaded files');
+    await waitFor(`!!document.querySelector('.dt-bar-clear')`,'bulk controls',4000);
+    await ev(`document.querySelector('.dt-bar-clear').click();true`);
+    assert.equal(await ev(`document.querySelectorAll('.ia-table .ir-row[data-key] input:checked').length`),0,'clear resets selection');
+   }
    if(mobile){assertPhoneStrip(rest);assert.ok(await ev(`[...document.querySelectorAll('.artifact-fact-strip')].every(n=>n.getBoundingClientRect().height<25&&n.textContent.includes('·'))`),'phone fact strips stay one line');
     await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`window.__ta.some(s=>new URLSearchParams(s).get('sort')==='name')`,'phone sort asks server',6000);
    }else{
@@ -65,9 +74,12 @@ const WORLD = `(() => {
     assert.ok(await ev(`[...document.querySelectorAll('.ir-group .ir-row')].every(r=>r.dataset.depth==='1'&&r.querySelector('[data-col=goal]').textContent===''&&r.querySelector('[data-col=team]').textContent==='')`),'group children inherit goal and team');
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
-    for(const size of [1050,990,930,850,770,650,550,430]){
-     await ev(`document.querySelector('.inbox-artifacts-table').style.width='${size}px';true`);await ev(framesJs(3));
-     const bounds=await ev(`(()=>{const l=document.querySelector('.ia-table');return {w:l.clientWidth,s:l.scrollWidth}})()`);assert.ok(bounds.s<=bounds.w+1,'container '+size+' no horizontal overflow '+JSON.stringify(bounds));
+    for(const grouped of [false,true]){
+     if(grouped){await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`!!document.querySelector('.ia-table > .ir-group')`,'narrow grouped table',6000);}
+     for(const size of [1050,990,930,850,770,650,550,430]){
+      await ev(`document.querySelector('.inbox-artifacts-table').style.width='${size}px';true`);await ev(framesJs(3));
+      const bounds=await ev(`(()=>{const l=document.querySelector('.ia-table');return {w:l.clientWidth,s:l.scrollWidth}})()`);assert.ok(bounds.s<=bounds.w+1,'container '+size+' grouped '+grouped+' no horizontal overflow '+JSON.stringify(bounds));
+     }
     }
     await ev(`document.querySelector('.inbox-artifacts-table').style.width='';document.querySelector('.detail-close')?.click();true`);
    }
