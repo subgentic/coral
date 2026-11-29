@@ -7,6 +7,7 @@ import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_agents.css');
 import { foldWayBack } from './way_back.js';
 import { state } from './state.js';
+import { toggleAgentSleep } from './agent_actions.js';
 import { modelName, typeName } from './model_labels.js'; // the Model column's words (#16671); the start bundle holds it, so no await in this lazy module (#18160)
 import { boardFetch, inTeam, keyLabel, isCloud, splitKey, sessionServer, serverUrl } from './server_base.js';
 import { pollEvery } from './overload.js';
@@ -234,7 +235,7 @@ function sorted(rows) {
     const sign = sortBy.dir === 'asc' ? 1 : -1, blank = BLANK[sortBy.key];
     return [...rows].sort((x, y) => { if (blank && blank(x) !== blank(y)) return blank(x) ? 1 : -1; const a = f(x), b = f(y); return sign * (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })); });
 }
-const wakeAct = (ag) => { if (ag.availability !== 'sleeping' || isArchived(ag)) return null; const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((ag.session_id && x.session_id === ag.session_id) || x.name === ag.name)); return s ? { label: 'Wake', primary: true, title: `Wake ${ag.name}`, run: () => importOnce('./agent_actions.js').then(m => m.toggleAgentSleep(s.name || ag.name, s.agent_type, s.session_id, 'wake')) } : null; };
+const wakeAct = (ag) => { if (ag.availability !== 'sleeping' || isArchived(ag)) return null; const s = (state.liveSessions || []).find(x => inTeam(x, model.team) && ((ag.session_id && x.session_id === ag.session_id) || x.name === ag.name)); return s ? { label: 'Wake', primary: true, title: `Wake ${ag.name}`, run: () => toggleAgentSleep(s.name || ag.name, s.agent_type, s.session_id, 'wake') } : null; };
 function agentModel(ag, table, searchShown) {
     const chat = !isArchived(ag) && chatSessionOf(ag), n = openTasksOf(ag), t = onTaskWords(ag), doing = doingOf(ag), prov = modelOf(ag), provFull = modelFull(ag) || prov;
     const open = n ? quietLink(String(n), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', null, new URLSearchParams({ agent: ag.name }).toString()))))) : null;
