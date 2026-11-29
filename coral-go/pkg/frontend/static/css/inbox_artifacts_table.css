@@ -75,4 +75,4 @@
 
 /* Artifacts replaces its controls with selection; it needs no empty second action row. */
 #group-table-view .inbox-folder-toolbar:has(.artifact-table-controls) { padding-bottom: 8px; }
-#group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls).team-toolbar-selecting { min-height: var(--artifact-toolbar-height, 84px); }
+#group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls).team-toolbar-selecting { min-height: var(--artifact-toolbar-height, 44px); }
