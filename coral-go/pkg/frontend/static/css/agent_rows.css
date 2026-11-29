@@ -79,4 +79,5 @@
     :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 44px; height: 44px; margin: -11px 0; background: transparent; color: var(--text-primary); }
     :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header .group-kebab-btn { opacity: 1; }
     :is(#live-sessions-list, #mobile-session-list) .archived-summary-row .row-btn { min-height: 44px; } /* a finger's target (phone_layout: it was 18 high) */
+    :is(#live-sessions-list, #mobile-session-list) .board-card-agents .status-workers-sum > .row-btn { min-height: 44px; } /* the folded workers' line opens them (task #22409): a finger's target */
 }
