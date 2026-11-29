@@ -2,6 +2,7 @@
 import { splitKey, boardFetch, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { copyText, showToast } from './utils.js';
 await loadStyles('team_linked_teams.css');
 
@@ -79,8 +80,8 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
             if (l.local) actions.push({ label: 'Open team', run: () => importOnce('./nav.js').then(m => m.go({ view: 'team', id: l.teamId, sub: 'goals' })) });
             if (hub.url) actions.push({ label: 'Hub ↗', title: 'Manage link in Coral Hub (opens in a new tab)', run: openHub });
             const more = [{ label: 'Copy team name', run: async () => { const ok = await copyText(l.team); showToast(ok ? 'Team name copied' : 'Could not copy team name', !ok); } }];
-            // The generic host badge and literal R4 scope are supplied by task #22472; keep the host in context until that API lands.
-            return rowOf({ kind: 'peer', kindLabel: 'Linked team', key: `peer:${l.key}`, icon: linkIcon(), title: l.team, context: [l.machine, CAPABILITY[l.dir]], status: { text: SAID[l.dir], tone: TONE[l.dir] }, actions, more }).row;
+            // The shared badge and literal R4 APIs keep the host and scope in the accessible row name.
+            return rowOf({ kind: 'peer', kindLabel: 'Linked team', key: `peer:${l.key}`, icon: linkIcon(), title: l.team, badges: [{ text: l.machine, tone: 'neutral' }], context: isPhoneLayout() ? [l.machine, CAPABILITY[l.dir]] : [CAPABILITY[l.dir]], time: { label: l.local ? 'Local' : 'Hub linked' }, status: { text: SAID[l.dir], tone: TONE[l.dir] }, actions, more }).row;
         }));
         host.append(list);
     }

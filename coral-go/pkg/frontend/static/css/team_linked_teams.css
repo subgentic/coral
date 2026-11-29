@@ -8,3 +8,7 @@
  .team-link-hub-short { display: inline; }
  .team-links-head .team-link-hub { min-height: var(--control-touch-height, 44px); }
 }
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .team-links-list .ir-badge { display: none; }
+}

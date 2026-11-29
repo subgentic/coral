@@ -14,11 +14,11 @@ let state = {}, hub = { state:'connected', hub_url:'https://app.coralhub.dev', s
 globalThis.fetch = async url => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/cloud/status') ? hub : state) });
 const { drawLinkedTeams } = await import(pathToFileURL(path.join(dir, 'team_linked_teams.js')).href);
 const host = document.getElementById('host');
-const rows = () => [...host.querySelectorAll('.ir-row')].map(r => ({ key: r.dataset.rowKey, title: r.querySelector('.ir-name')?.textContent, line: r.querySelector('.ir-context')?.textContent, status: r.querySelector('.chip')?.textContent, hasAgent: !!r.querySelector('.ir-agent button, .ir-agent .ir-agent-dot'), time: !!r.querySelector('time') }));
+const rows = () => [...host.querySelectorAll('.ir-row')].map(r => ({ key: r.dataset.rowKey, title: r.querySelector('.ir-name')?.textContent, line: r.querySelector('.ir-context')?.textContent, status: r.querySelector('.ir-status .chip')?.textContent, hasAgent: !!r.querySelector('.ir-agent button, .ir-agent .ir-agent-dot'), time: !!r.querySelector('time') }));
 
 state = { linkable: true, links: [{ team_label: 'harbor-web', server_label: 'Mac mini' }, { team_label: 'docs', server_id: 'abc123' }], links_out: [{ team_label: 'harbor-web', server_label: 'Mac mini' }, { team_label: '<img src=x onerror=1>', server_label: 'Box' }] };
 await drawLinkedTeams(host, 'alpha');
-assert.deepEqual(rows().map(r => [r.title, r.line, r.status]), [['harbor-web', 'Mac mini · Can message and share review files both ways', 'Two-way'], ['<img src=x onerror=1>', 'Box · Send messages and review files to this team', 'Outgoing'], ['docs', 'computer abc123 · This team can send messages and review files', 'Incoming']], 'one row a peer: both directions are Two-way');
+assert.deepEqual(rows().map(r => [r.title, r.line, r.status]), [['harbor-web', 'Can message and share review files both ways', 'Two-way'], ['<img src=x onerror=1>', 'Send messages and review files to this team', 'Outgoing'], ['docs', 'This team can send messages and review files', 'Incoming']], 'one row a peer: both directions are Two-way');
 assert.ok(rows().every(r => !r.hasAgent && !r.time), 'no agent and no time on a link row');
 assert.equal(host.querySelectorAll('img').length, 0, 'a peer\'s name is text');
 assert.equal(host.querySelector('.ir-list').getAttribute('aria-label'), 'Linked teams');
@@ -30,6 +30,8 @@ const {modelOf}=await import(pathToFileURL(path.join(dir,'inbox_row.js')).href);
 const models=[...host.querySelectorAll('.ir-row')].map(modelOf);
 assert.equal(models.length,3,'different identities with the same labels stay distinct; opposite directions merge by ids');
 assert.equal(models.filter(m=>m.actions.some(a=>a.label==='Open team')).length,1,'only the known local generated id has Open team');
+assert.equal(models[0].badges[0].text,'This computer');
+assert.equal(models[0].time.label,'Local');
 assert.ok(models[0].status.text==='Two-way'&&models[0].status.tone==='green');
 assert.ok(models.every(m=>m.more.some(a=>a.label==='Copy team name')),'the menu offers a useful local action');
 
