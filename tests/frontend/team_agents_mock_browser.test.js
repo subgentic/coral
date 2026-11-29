@@ -1,0 +1,46 @@
+// #22511: model/provider words, quiet Doing, sleeping dash, and toolbar spacing in real themes.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { install: installTP, seed, openTeam, goTab } = require('./helpers/team_page');
+const { removeBoards } = require('./helpers/board_cleanup');
+const { setTheme } = require('./helpers/contrast');
+const BASE = require('./test_base').BASE;
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { settle, coralReady } = require('./helpers/wait').bind(ev), team = 'agents-mock-' + Date.now().toString(36);
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const width of [1280, 390]) {
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
+            await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev); await seed(ev, team);
+            await ev(`(() => { for (const s of window.__LIVE) s.model = 'claude-opus-4-1-20250805'; const real = window.fetch; window.fetch = (u,o) => {
+                if (new URL(String(u),location.href).pathname === '/api/board/${team}/status') return Promise.resolve(new Response(JSON.stringify({agents: [
+                    {name:'Orchestrator',subscriber_id:'Orchestrator',session_id:'sid-1',agent_type:'claude',availability:'busy',open_tasks:2,task_since:new Date(Date.now()-600000).toISOString(),tasks:[{id:412,title:'Promo code validation',status:'in_progress'}]},
+                    {name:'Backend Dev',subscriber_id:'Backend Dev',session_id:'sid-2',agent_type:'claude',availability:'sleeping',reason:'Sleeping',open_tasks:0,tasks:[]}
+                ]}), {status:200,headers:{'content-type':'application/json'}})); return real(u,o); }; return true; })()`);
+            await openTeam(ev, waitFor, team); await goTab(ev, settle, 'Agents');
+            await waitFor(`document.querySelectorAll('.agents-row').length === 2`, 'two mock agents');
+            for (const theme of ['dark', 'light']) {
+                await setTheme(ev, theme);
+                const m = await ev(`(() => { const rows=[...document.querySelectorAll('.agents-row')], working=rows.find(r=>r.querySelector('.ir-name').textContent==='Orchestrator'), sleeping=rows.find(r=>r!==working), more=document.querySelector('.team-tb-more'), strip=more.previousElementSibling; return {
+                    model:working.querySelector('.agent-model').textContent, dash:sleeping.querySelector('.ir-time').textContent,
+                    doing:working.querySelector('[data-ir-col=doing]')?.textContent || working.querySelector('.ir-context').textContent,
+                    quiet:!!working.querySelector('[data-ir-col=doing] .ir-link'), count:!!document.querySelector('p.team-agents-count'),
+                    moreGap:more.getBoundingClientRect().left-strip.getBoundingClientRect().right,
+                    primaryChat:!!document.querySelector('.ir-primary[aria-label^="Open chat"]'),
+                    overflow:document.documentElement.scrollWidth>innerWidth+1
+                }; })()`);
+                assert.equal(m.model, width === 1280 ? 'Claude · Opus 4.1' : 'Opus 4.1');
+                assert.equal(m.dash, '—'); assert.equal(m.doing.trim(), 'Promo code validation');
+                assert.equal(m.count, false); assert.equal(m.primaryChat, false); assert.equal(m.overflow, false);
+                if (width === 1280) { assert.ok(m.quiet); if (m.moreGap) assert.ok(m.moreGap >= 8); }
+                if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/agents-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); }
+            }
+            await ev(`document.querySelectorAll('.agents-row')[1].querySelector('.ir-more').click(); true`);
+            await waitFor(`!![...document.querySelectorAll('[role=menuitem],.ir-actions button')].find(b=>/^Wake/.test(b.textContent))`, 'sleeping agent offers Wake');
+            console.log('PASS Agents mock content and geometry at '+width);
+        }
+    } finally { await removeBoards(ev,[team]).catch(()=>{}); await client.close(); }
+})().catch(e=>{console.error(e);process.exit(1);});
