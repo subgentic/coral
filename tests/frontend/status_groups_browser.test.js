@@ -58,15 +58,17 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#${hostId} fieldset[data-group-by] input[data-box="team"]')`, 'the Group by boxes', 6000);
             await ev(`(() => { const e = document.querySelector('#${hostId} fieldset[data-group-by] input[data-box="team"]'); if (e.checked !== ${value === 'team'}) e.click(); return true; })()`);
         };
-        const click = async sel => { // a real press on the element, once its rectangle is the same on two animation frames in a row (a list that is still moving would be pressed where the row was, #21921), and after checking that it is what is under that point
+        const click = async sel => { // a real press on the element, once its rectangle is the same on two animation frames in a row (a list that is still moving would be pressed where the row was, #21921) and it is what is under that point;
+            // the point is checked on every frame until it is clear (up to 60 frames), not once: a run in the full suite was pressed while something else was briefly at the point (task #22361), and a failure names what was there
             const box = JSON.parse(await ev(`(async () => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return 'null'; e.scrollIntoView({ block: 'center' });
                 const rect = () => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); };
-                let last = rect(), steady = false;
-                for (let i = 0; i < 40 && !steady; i++) { await ${framesJs(1)}; const now = rect(); steady = now === last; last = now; }
-                const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, hit = document.elementFromPoint(x, y);
-                return JSON.stringify({ x, y, steady, ok: hit === e || e.contains(hit) }); })()`));
-            assert.ok(box && box.steady, `${sel} stops moving before the press (a late element is still pushing the page)`);
-            assert.ok(box && box.ok, `${sel} is under its own point`);
+                const d = n => n ? n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\\s+/).join('.') : '') : 'nothing';
+                let last = rect(), steady = false, ok = false, hit = null, x = 0, y = 0;
+                for (let i = 0; i < 60 && !(steady && ok); i++) { await ${framesJs(1)}; const now = rect(); steady = now === last; last = now;
+                    const r = e.getBoundingClientRect(); x = r.x + r.width / 2; y = r.y + r.height / 2; hit = document.elementFromPoint(x, y); ok = hit === e || e.contains(hit); }
+                return JSON.stringify({ x, y, steady, ok, hit: d(hit), at: last }); })()`));
+            assert.ok(box && box.steady, `${sel} stops moving before the press (a late element is still pushing the page): ` + JSON.stringify(box));
+            assert.ok(box && box.ok, `${sel} is under its own point: ` + JSON.stringify(box));
             for (const type of ['mousePressed', 'mouseReleased']) await Input.dispatchMouseEvent({ type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
         };
 
