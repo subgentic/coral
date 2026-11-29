@@ -35,7 +35,7 @@ const syncFoldButtons = () => { for (const b of foldButtons) { if (b.isConnected
 /** The toolbar's expand-all / collapse-all for the goals on the page. */
 export function goalFoldButton() {
     const b = foldAllButton('goals', { isOpen: allOpen, setAll: open => { for (const c of cardsOf()) { folds.set(c.key, open); c.paint(); if (open) c.load(); } syncFoldButtons(); } });
-    const label = el('span', 'fold-all-label'), sync = b.sync; b.classList.remove('btn-quiet', 'btn-icon'); b.append(label);
+    const label = el('span', 'fold-all-label'), sync = b.sync; b.classList.remove('btn-quiet', 'btn-icon'); b.classList.add('btn-small'); b.append(label);
     b.sync = () => { sync(); label.textContent = b.getAttribute('aria-label').startsWith('Collapse') ? 'Collapse all' : 'Expand all'; b.hidden = b.hidden || flat; }; // mock v4: a bordered control with its words; nothing folds in Flat tasks, so it is hidden there
     b.classList.add('goals-fold-all'); foldButtons.add(b); b.sync();
     return b;
@@ -43,8 +43,8 @@ export function goalFoldButton() {
 /** The toolbar's View switch: Nested (goal > task > files and questions) or Flat tasks (every task of the goals in one list, each with its team and goal). */
 const viewButtons = new Set();
 export function goalViewButton() {
-    const b = button('btn goals-view-switch', '', () => { flat = !flat; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); });
-    b.sync = () => { b.replaceChildren('View: ', el('b', null, flat ? 'Flat tasks' : 'Nested')); b.setAttribute('aria-pressed', String(flat)); b.title = flat ? 'Show goals with their tasks nested' : 'Show every task in one flat list'; b.setAttribute('aria-label', b.title); };
+    const b = button('btn btn-small goals-view-switch', '', () => { flat = !flat; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); });
+    b.sync = () => { b.replaceChildren(el('span', 'gv-lead', 'View: '), el('b', null, flat ? 'Flat tasks' : 'Nested')); b.setAttribute('aria-pressed', String(flat)); b.title = flat ? 'Show goals with their tasks nested' : 'Show every task in one flat list'; b.setAttribute('aria-label', b.title); };
     b.sync(); viewButtons.add(b); return b;
 }
 let mounted = null, reading = 0, changeRevision = 0; const readQueue = [];

@@ -72,4 +72,16 @@ const stamp = new Date().toISOString();
     assert.equal(both.querySelectorAll('.ir-status .chip').length, 1);
     assert.doesNotMatch(both.getAttribute('aria-label'), /New/);
 }
+// a reply context's 'to <agent>' is the bold agent link, as a context line's own agent is
+{
+    const { row } = rowOf({ kind: 'item', file: 'doc', key: 'r:1', title: 'plan.md', context: [{ reply: { quote: 'ok?', to: { name: 'Orchestrator' } } }], open: { run() {} } });
+    assert.equal(row.querySelector('.ir-reply strong')?.textContent, 'Orchestrator');
+}
+// the progress bar is drawn only on a real progress strip (not the phone's column strip), and a primary hover action has a rule
+{
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(path.join(dir, 'css/inbox_row.css'), 'utf8');
+    assert.ok(!/\.ir-prog::before/.test(css) && /\.ir-prog:not\(\.ir-cols\)::before/.test(css), 'the bar skips .ir-cols');
+    assert.ok(/\.ir-actions \.btn\.ir-primary\s*\{/.test(css), '.ir-primary is styled');
+}
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');

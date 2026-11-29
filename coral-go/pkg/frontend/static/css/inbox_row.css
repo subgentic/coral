@@ -71,15 +71,16 @@
 .ir-side > * { grid-row: 1; align-self: start; min-height: 22px; display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-ledger-meta); }
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
 .ir-side > :is(.ir-star, .ir-team, .ir-agent, .ir-time, .ir-fold, .ir-actions) { justify-self: end; }
-.ir-side > .ir-prog { grid-column: prog; gap: 6px; white-space: nowrap; }
-.ir-prog::before { content: ""; flex: none; width: 44px; height: 5px; border-radius: var(--radius-lg); background: linear-gradient(to right, var(--ir-bar, var(--success)) var(--ir-p, 0%), var(--ir-track) 0); } /* the bar is the strip's own pseudo-element (one element fewer a row); its fill takes the goal's tone */
+.ir-side > .ir-prog { grid-column: prog; gap: 0; white-space: nowrap; flex: none; }
+.ir-prog:not(.ir-cols)::before { content: ""; flex: none; margin-right: 6px; width: 44px; height: 5px; border-radius: var(--radius-lg); background: linear-gradient(to right, var(--ir-bar, var(--success)) var(--ir-p, 0%), var(--ir-track) 0); } /* the bar is the strip's own pseudo-element (one element fewer a row); its fill takes the goal's tone */
 .ir-prog-blue { --ir-bar: var(--accent); }
 .ir-prog-amber { --ir-bar: var(--warning); }
 .ir-prog-green { --ir-bar: var(--success); }
-.ir-prog b { color: var(--text-primary); font-weight: var(--fw-strong); }
+.ir-prog b { color: var(--text-primary); font-weight: var(--fw-strong); margin-right: 3px; } /* one space's width between N/M and the words */
 .ir-side > .ir-star { grid-column: star; }
 .ir-side > .ir-team { grid-column: team; max-width: var(--ir-team-w); display: inline-block; line-height: 22px; }
 .ir-team .team-label { display: inline; }
+.ir-team .team-label-link { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } /* a long team name ends in an ellipsis at every width */
 .ir-team .team-label-link:is(:hover, :focus-visible) { color: var(--text-primary); text-decoration-color: currentColor; }
 .ir-side > .ir-agent { grid-column: agent; }
 .ir-agent { gap: 6px; }
@@ -102,6 +103,7 @@
 .ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: none; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
 .ir-actions > .btn:first-child { flex: 0 1 auto; }
 .ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
+.ir-actions .btn.ir-primary { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* a primary hover action (Wake, Start) reads as the primary one */
 .ir-actions .btn-icon, .ir-row :is(.ir-star, .ir-fold) { width: 28px; min-width: 28px; padding: 0; }
 .ir-actions .btn-icon { border-color: var(--control-border); }
 .ir-row .ir-star[aria-pressed=false] { visibility: hidden; }
@@ -173,7 +175,8 @@
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
     .ir-agent-dot { width: 20px; height: 20px; }
     .ir-side > .ir-time { margin-left: auto; }
-    .ir-prog::before { width: 18px; } /* compact: the strip keeps the team's name */
+    .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
+    .ir-prog:not(.ir-cols)::before { width: 18px; } /* compact: the strip keeps the team's name */
     .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
     .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
     .ir-side > .ir-actions { display: contents; }
