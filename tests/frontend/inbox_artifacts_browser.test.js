@@ -100,6 +100,8 @@ const WORLD = `(() => {
                 check(`${label}: on a phone an unstarred row has no star control, and the glyph is not a button`, stars.plain === null || !stars.plain.shown, JSON.stringify(stars)); check(`${label}: the shared starred mark has an accessible name and no control`, await ev(`!!document.querySelector('.ir-star-mark[role=img][aria-label=Starred]') && document.querySelector('.ir-star-mark').tabIndex===-1`));
             }
             check(`${label}: a Team column names each row's team`, (await ev(`!!document.querySelector('.ia-table .ir-team') && /beta/.test(document.querySelector('#group-table-view .ia-table .ir-row[data-key]').textContent)`)));
+            const tags = await ev(`[...document.querySelectorAll('.ia-table .artifact-type')].filter(n=>n.getClientRects().length).map(n=>({height:n.getBoundingClientRect().height,radius:getComputedStyle(n).borderRadius}))`);
+            check(`${label}: artifact type tags use the shared outlined rectangle family`, tags.length>0&&tags.every(t=>Math.abs(t.height-21)<1&&t.radius==='5px'), JSON.stringify(tags));
             await shot(`inbox-artifacts-${label}`);
 
             // the Team filter

@@ -2,7 +2,7 @@
 .ir-list {
     --ir-sel-w: 30px; --ir-step: 30px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: 24px; --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
     --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
-    --chip-tag-height: 21px; --chip-tag-radius: 5px;
+    --chip-tag-height: 1.3125rem; --chip-tag-radius: 5px;
     --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent);
     min-width: 0; --ir-surface: var(--card-fill); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--ir-surface); box-shadow: var(--card-shadow); /* the card (mock v4's .u-list: one surface; spec v5 section 5 corrected on task #22450): a line between rows, an open head tinted, hover and selected fills, a table's header in the same card */
@@ -211,4 +211,4 @@
 }
 
 /* Mock v4 row tags share one outlined-rectangle geometry; status chips keep the compact capsule family. */
-.ir-list .chip-tag { height: var(--chip-tag-height); line-height: 17px; padding: 1px 6px; border-radius: var(--chip-tag-radius); }
+.ir-list .chip-tag { height: var(--chip-tag-height); line-height: var(--lh-label); padding: 1px 6px; border-radius: var(--chip-tag-radius); }
