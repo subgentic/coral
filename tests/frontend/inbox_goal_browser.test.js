@@ -1,5 +1,6 @@
-// A waiting agent or task says which goal it serves (#7302, the Operator: "the task/agent that are waiting can let me know which goal it is a part of"): in the Inbox's Needs you a row shows a quiet link
-// "Goal: <title>" under it when the live row carries a goal (live rows: goal {id, title, board}, #7301), and nothing when it has none; the link opens the goal on its team page's Goals tab. In the Tasks panel
+// A waiting agent or task says which goal it serves (#7302, the Operator: "the task/agent that are waiting can let me know which goal it is a part of"): in the Inbox's Needs you, flat (Group by: None),
+// a row's context line has a "#N <title>" goal link when the live row carries a goal (live rows: goal {id, title, board}, #7301), and none when it has none (grouped, the goal is the row's group head,
+// task #22474); the row's agent is its avatar (.ir-agent, the row library). The link opens the goal in the Inbox at its own address. In the Tasks panel
 // an opened task shows the same link when the row carries goal_id and goal_title (goal_id and goal_title come from the route's own answer, #7345). Real board over the API for the goal.
 // Drives Chrome over CDP against the isolated dev server (its rows are removed again).
 const assert = require('node:assert/strict');
@@ -31,8 +32,8 @@ const { coralReady } = require('./helpers/wait');
         await ev(`localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); true`);
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
 
-        console.log('1. Needs you: the agent with a goal has a quiet "Goal: <title>" link under its row, the other has none');
-        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.nl-meta .agent-name').textContent, goal: (tr.querySelector('.nl-meta a[href*="/goals/"]')?.textContent || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.nl-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
+        console.log('1. Needs you, flat: the agent with a goal has a "#N <title>" goal link on its context line, the other has none');
+        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.ir-agent')?.title || '', goal: (tr.querySelector('.nl-meta a[href*="/goals/"]')?.textContent || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.nl-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
         assert.deepEqual(rows.map(r => [r.name, r.goal]).sort(), [['fe', 'Ship the new installer'], ['qa', '']]);
         assert.match(rows.find(r => r.name === 'fe').goal, /Ship the new installer/, 'the goal link names its destination');
         assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-meta a[href*="/goals/"]').length`), 1);
