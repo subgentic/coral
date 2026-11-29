@@ -1,5 +1,6 @@
 // #22192: v19 file rows keep each media/report record independently openable, with file glyphs, version, question and New.
 // Check the Kind count plus the real hover and selected states; review decisions live in the viewer.
+// Task #22535 (mock v4): the rows are the shared row: the glyph is .ir-kind's SVG, the question is the context line (.ir-context), New the status chip.
 const { expandGoals, kindItems } = require('./helpers/needs_ledger');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -38,13 +39,15 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await waitFor(`document.querySelectorAll('${T} .nl-file').length >= 7`, 'the seven rows', 20000);
         await new Promise(r => setTimeout(r, 600)); // sleep-ok: the list's first paint and the kind icons settle
         await expandGoals(ev, waitFor);
-        const rows = await ev(`(()=>[...document.querySelectorAll('${T} .nl-file')].map(r=>({name:r.querySelector('.nl-file-open')?.firstChild?.textContent,icon:r.querySelector(':scope>.nl-icon')?.textContent,label:r.querySelector(':scope>.nl-icon')?.getAttribute('aria-label'),version:r.querySelector('.nl-version')?.textContent||'',fresh:!!r.querySelector('.nl-new'),question:r.querySelector('.nl-file-open .nl-meta')?.textContent||'',inline:!!r.querySelector('.inbox-main-action:not([hidden])')})))()`);
+        const rows = await ev(`(()=>[...document.querySelectorAll('${T} .nl-file')].map(r=>({name:r.querySelector('.nl-file-open')?.firstChild?.textContent,icon:r.querySelector(':scope>.ir-kind svg')?.innerHTML||'',role:r.querySelector(':scope>.ir-kind')?.getAttribute('role')||'',label:r.querySelector(':scope>.ir-kind')?.getAttribute('aria-label')||'',version:r.querySelector('.nl-version')?.textContent||'',fresh:!!r.querySelector('.nl-new.ir-tone-blue')&&r.querySelector('.nl-new').textContent.trim()==='New',question:r.querySelector(':scope>.ir-main>.ir-context')?.textContent||'',inline:!!r.querySelector('.inbox-main-action:not([hidden])')})))()`);
         const by = n=>rows.find(r=>r.name===n)||{};
         check(rows.length===7, 'all seven media/report records remain present');
-        check(by('landing-hero.html').icon==='code'&&by('promo-script.md').icon==='description'&&by('promo-cut-1.mp4').label==='File for review', 'media use the v19 file glyphs and accessible identity: '+JSON.stringify(rows));
+        // task #22535 (shared row, mock v4): the kind is the row's 18 px glyph (.ir-kind, an SVG named by its aria-label): a web page has the page glyph and says 'Web page', a document or a video the document glyph; every kind cell is an image with a name
+        check(rows.every(r=>r.icon&&r.role==='img'&&r.label)&&by('landing-hero.html').label==='Web page'&&by('landing-hero.html').icon!==by('promo-script.md').icon&&by('promo-script.md').icon===by('promo-cut-1.mp4').icon&&/^(File|Document)$/.test(by('promo-script.md').label)&&/^(File|Document)$/.test(by('promo-cut-1.mp4').label), 'media use the v19 file glyphs and accessible identity: '+JSON.stringify(rows));
         for(const name of ['done-request.md','release-summary.md','daily-digest.md','decisions.md']) check(!!by(name).name, 'the '+name+' report remains independently openable');
         check(by('promo-script.md').version==='version 3', 'the current file version remains beside its name');
-        check(rows.every(r=>r.fresh&&r.question&&!r.inline), 'each file retains New and its question; decisions are reached through the viewer');
+        // mock v4: an Item's context line carries its review ask (the file's question); an unread file's status chip says New, in blue (the Operator's report: an unread review file that says only 'To review' reads as not new; task #22510)
+        check(rows.every(r=>r.fresh&&r.question.includes('Anything to change?')&&!r.inline), 'each file retains New and its question; decisions are reached through the viewer: '+JSON.stringify(rows));
         check((await kindItems(ev,waitFor)).includes('For review 7'), 'the Kind menu counts all seven files');
         const target = await ev(`(()=>{const r=document.querySelectorAll('${T} .nl-file')[2];r.scrollIntoView({block:'center'});const b=r.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+6}})()`);
         await client.Input.dispatchMouseEvent({type:'mouseMoved',...target});

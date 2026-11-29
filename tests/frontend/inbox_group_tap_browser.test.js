@@ -1,5 +1,6 @@
 // #22192 / #14483: preserve the Story gesture matrix on supported team-scoped Needs task groups.
 // Global Needs uses goal headings: real pointer/remount, drag/cancel, keyboard and bulk fold checks remain there.
+// Task #22535 (mock v4): a global goal heading is the shared row; its number is the title's .ir-id ('#1'), the old .nl-goal-id is gone.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -149,7 +150,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             // Global Needs uses goal headings. Exercise the same real pointer and keyboard paths there.
             await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
             await waitFor(`document.querySelectorAll('.needs-ledger .nl-goal').length===2`,at+'two global goal headings');
-            const goal = n=>`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.querySelector('.nl-goal-id')?.textContent==='#${n}')`;
+            const goal = n=>`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.querySelector('.ir-title .ir-id')?.textContent==='#${n}')`;
             const expanded = n=>`${goal(n)}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')`;
             const point = n=>ev(`(()=>{const b=${goal(n)}.querySelector('.nl-group-toggle');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return{x:r.left+20,y:r.top+r.height/2}})()`);
             const redraw = async()=>{await ev(`window.__goalBeforeRedraw=document.querySelector('.needs-ledger');delete document.querySelector('#group-table-view').dataset.drawn;import((window.__coralStatic||'/static/')+'sidebar_groups.js').then(m=>{m.openGroupTable('hub-inbox','needs');return true})`);await waitFor(`!window.__goalBeforeRedraw.isConnected&&document.querySelectorAll('.needs-ledger .nl-goal').length===2`,'the actual goal list was replaced');};

@@ -1,5 +1,5 @@
 // #21185: saved document comments remain private until a single explicit batch.
-// Exercises the real viewer/composer and draft controller, with transport fixtures.
+// Exercises the real viewer/composer and draft controller, with transport fixtures. Task #22535 (mock v4): the Inbox file row is the shared row; the phone draft line is read below the name's words (its tap-target padding aside).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -199,7 +199,8 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const reviews = await import(${S} + 'inbox_reviews.js'); reviews.reviewsChangedOnServer(); await reviews.refreshReviews(true); const tabs = await import(${S} + 'inbox_tab.js'); await tabs.selectInboxTab('needs'); return true; })()`);
             try { await waitFor(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()) || [...document.querySelectorAll('#group-table-view .nl-row.nl-file .nl-draft')].some(e => e.textContent.trim() === '2 comments not sent · Draft review')`, 'Inbox retains the draft count on the file row'); }
             catch (error) { console.error('Inbox state', await ev(`({ text: document.querySelector('#group-table-view')?.textContent, rows: window.__reviewRow, draftCount: window.__drafts.length })`)); await shot('inbox-debug'); throw error; }
-            if (width === 390) assert.ok(await ev(`(() => { const d = document.querySelector('#group-table-view .nl-row.nl-file .nl-draft'), t = d?.closest('.nl-row')?.querySelector('.nl-file-open'); if (!d || !t) return false; const a = d.getBoundingClientRect(), b = t.getBoundingClientRect(); return a.height > 0 && a.top >= b.bottom - 1 && a.right <= innerWidth + 1 && a.left >= 0; })()`), 'phone draft count has its own line below the file name');
+            // task #22535 (shared row, mock v4): on a phone the file name (.ir-name) holds a 44 px tap target as 12 px padding above and below its words (inbox_row.css), so the draft line is measured against the name's words, not its padded box
+            if (width === 390) assert.ok(await ev(`(() => { const d = document.querySelector('#group-table-view .nl-row.nl-file .nl-draft'), t = d?.closest('.nl-row')?.querySelector('.nl-file-open'); if (!d || !t) return false; const a = d.getBoundingClientRect(), b = t.getBoundingClientRect(), words = b.bottom - parseFloat(getComputedStyle(t).paddingBottom); return a.height > 0 && a.top >= words - 1 && a.right <= innerWidth + 1 && a.left >= 0; })()`), 'phone draft count has its own line below the file name');
             await shot(`draft-review-inbox-${width}-${theme}`);
             await open(OTHER);
             assert.equal(await ev('document.querySelectorAll(".ac-draft-card").length'), 0, 'another exact version cannot show these drafts');
