@@ -12,7 +12,7 @@ const { coralReady } = require('./helpers/wait');
     const S = `(window.__coralStatic || '/static/')`;
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `localStorage.setItem('coral-inbox-group-mode','none');` });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -29,6 +29,7 @@ const { coralReady } = require('./helpers/wait');
             await open();
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"]').length === 5`, `${tag}: five welcome items`, 8000);
             const dismissAgent = async () => {
+                await ev(`import((window.__coralStatic||'/static/')+'menu_button.js').then(()=>true)`);
                 await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>/Start your first agent/.test(r.textContent)).querySelector('.ir-more').click();true`);
                 await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row [role=menu]:not([hidden]) [role=menuitem]')].some(b=>b.textContent.trim()==='Dismiss')`,tag+': Dismiss in More');
                 return ev(`[...document.querySelectorAll('#group-table-view .nl-row [role=menu]:not([hidden]) [role=menuitem]')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
