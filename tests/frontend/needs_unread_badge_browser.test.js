@@ -5,6 +5,7 @@
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness'),{coralReady}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
+const {safePaused}=require('./helpers/paused');
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{
 const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
 const S=`(window.__coralStatic||'/static/')`;
@@ -13,9 +14,7 @@ const numbers=width=>ev(`(()=>{const t=n=>n&&!n.hidden?n.textContent.trim():'';c
  return {tab:t(document.getElementById('nav-tab-hub-inbox-badge')),phone:t(document.getElementById('phone-nav-inbox-badge')),sidebar:t(document.querySelector('.view-list-item[data-key="needs"] .view-list-count')),
  listNew:(/(\\d+) new/.exec(sum)||[])[1]||'',tagged:String(document.querySelectorAll('.needs-ledger .nl-row .nl-new').length)};})()`);
 const agree=(n,want,width,when)=>{const keys=width===390?['phone','listNew','tagged']:['tab','sidebar','listNew','tagged'];for(const k of keys)assert.equal(n[k],String(want),`${width} px ${when}: ${k} says ${JSON.stringify(n[k])}, the list has ${want} New rows: ${JSON.stringify(n)}`);};
-for(const width of [1280,390]){
- await Emulation.setDeviceMetricsOverride({width,height:1400,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
- await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
+const seed=async()=>{
  await ev(`(()=>{['coral-inbox-group-mode','coral-needs-question-read','coral-inbox-needs-filters','coral-inbox-needs-tab'].forEach(k=>localStorage.removeItem(k));
  const real=fetch,now=Date.now(),ago=n=>new Date(now-n*60000).toISOString();
  window.__asks=[{id:901,kind:'ask',board:'Shop site',asker:'Frontend Dev',text:'@Operator Keep the phone number field?',at:ago(30),buttons:[]},{id:902,kind:'ask',board:'Shop site',asker:'Orchestrator',text:'@Operator Ship the sale email today?',at:ago(60),buttons:[]},{id:903,kind:'ask',board:'Shop site',asker:'QA',text:'@Operator Is the old checkout still needed?',at:ago(90),buttons:[]}];
@@ -32,6 +31,31 @@ for(const width of [1280,390]){
  window.__m.entry=a=>a.name==='Builder'?({...entry(a),waiting_for_input:true,waiting_kind:'permission',waiting_summary:'Wants to run: npm test',waiting_since:ago(5)}):a.name==='Asker'?({...entry(a),waiting_for_input:true,waiting_kind:'question',waiting_summary:'Wants to know: which colour?',waiting_since:ago(8)}):entry(a);
  window.__m.add('Builder','B',4,{sleeping:false,board_project:'Shop site',session_id:'builder-permission'});window.__m.add('Asker','A',5,{sleeping:false,board_project:'Shop site',session_id:'asker-question'});
  })()`);
+};
+// #22725 (the Orchestrator, after Security's note): the badge is drawn only once the unread rule (needs_unread.js, loaded lazily) is in. Before that it shows no number at all, never one above the unread
+// rows (counting every row would put the read question back in the badge: the Operator's report). The rule's file is held at the network until the seeded rows are in, then let through.
+{ const held=[];let hold=true;await client.Fetch.enable({patterns:[{urlPattern:'*needs_unread.js*',requestStage:'Request'}]});
+ safePaused(client,e=>hold?held.push(e.requestId):client.Fetch.continueRequest({requestId:e.requestId}));
+ await Emulation.setDeviceMetricsOverride({width:1280,height:1400,deviceScaleFactor:1,mobile:false});
+ await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
+ await seed();
+ await waitFor(`(window.__qaState?.liveSessions||[]).length===2`,'held: the two waiting agents are listed');
+ await ev(`window.__qaState.liveSessions=window.__qaState.liveSessions.map(s=>({...s,...window.__m.entry(window.__m.agents[s.session_id])}));true`);
+ await ev(`(async()=>{const R=await import(${S}+'needs_question_read.js'),A=await import(${S}+'operator_asks.js');await A.refreshOperatorAsks(true);const a=A.operatorAsks().find(a=>a.id===903);R.markQuestionRead({operatorAsk:a,server:a.server});R.markQuestionRead(window.__qaState.liveSessions.find(s=>s.name==='Asker'));(await import(${S}+'inbox_tab.js')).updateInboxTab();return true})()`);
+ assert.ok(held.length>=1,`the unread rule's file was requested and is held (${held.length})`);
+ const early=await numbers(1280);
+ assert.equal(early.tab,'',`before the unread rule loads the badge shows no number (never one above the 4 unread rows, which counting every row gives: 6): ${JSON.stringify(early)}`);
+ hold=false;for(const id of held.splice(0))await client.Fetch.continueRequest({requestId:id});
+ await ev(`import(${S}+'review_counts.js').then(m=>m.refreshCounts(true))`);
+ await waitFor(`(async()=>{const m=await import(${S}+'ask_filter.js'),c=m.reviewAttentionCount();return c.complete&&c.value===1})()`,'released: the computer counted its one waiting file',15000);
+ await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim()==='4'`,'once the rule is in, the badge is the 4 unread rows',10000).catch(()=>{});
+ assert.equal((await numbers(1280)).tab,'4','once the rule is in, the badge is the 4 unread rows');
+ await client.Fetch.disable();
+}
+for(const width of [1280,390]){
+ await Emulation.setDeviceMetricsOverride({width,height:1400,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
+ await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
+ await seed();
  await waitFor(`(window.__qaState?.liveSessions||[]).length===2`,'the two waiting agents are listed');
  await ev(`window.__qaState.liveSessions=window.__qaState.liveSessions.map(s=>({...s,...window.__m.entry(window.__m.agents[s.session_id])}));true`);
  // Opened before (another visit): the agent's question and question 903. Read with the same marks the list writes when a question is opened.

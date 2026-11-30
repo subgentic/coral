@@ -33,7 +33,7 @@ document.addEventListener('coral:welcome-changed', updateInboxTab); // a welcome
 
 let unread = null; // the list's unread rule, lazy (#22675)
 importOnce('./needs_unread.js').then(m => { unread = m; updateInboxTab(); });
-const countUnread = rows => (unread ? unread.countUnread(rows) : rows.length);
+const countUnread = rows => (unread ? unread.countUnread(rows) : 0); // before the rule loads nothing is counted: never a number above the unread rows (#22725)
 /** How many agents are waiting for input right now, from the feed's list. */
 export function waitingCount() {
     return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow)) + !!unrecordedItem(state.liveSessions); // agents held until recorded are one item (#11415)
@@ -82,7 +82,7 @@ export function updateInboxTab() {
     refreshProposals(); // after the Inbox was first opened, and at most once in 20 seconds (proposals_state.js)
     if (!isCloud()) refreshRuns(); // the runs are read from this Coral only, and only once the Inbox or Automations has been shown
     const reviewCount = reviewAttentionCount();
-    const n = needsCount(reviewCount.value);
+    const n = unread ? needsCount(reviewCount.value) : 0; // no count until the unread rule has loaded: a number with no unread row was the Operator's report (#22675, #22725)
     const text = n > 99 ? '99+' : n ? `${n}${reviewCount.complete ? '' : '+'}` : ''; // "5", or "5+" when more are not read yet: the same number as the title, the strip and the sidebar (#17450)
     // Only what changed is written (nav_tabs.js redraws on any change).
     for (const counter of [badge, document.getElementById('phone-nav-inbox-badge')]) {
