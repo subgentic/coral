@@ -31,13 +31,13 @@ const hex = i => i.toString(16).padStart(20, '0');
         heading: inbox ? 'All saved' : (document.getElementById('saved-ui')?.getAttribute('aria-label') || ''),
         rows: inbox ? [...t.querySelectorAll('.saved-ledger .ir-name')].map(r => r.textContent.trim()).sort() : [...document.querySelectorAll('#saved-table tbody .dt-primary')].map(r => (r.dataset.rowName || r.textContent).replace(/^[^,]*, /, '')).sort(),
         empty: (document.querySelector(inbox ? '#group-table-view .empty-state-line' : '#saved-table .empty-state-line') || {}).textContent || null,
-        tabs: inbox ? [...t.querySelectorAll('.team-tb-pills .goals-chip')].map(b => { const m = b.textContent.match(/\\d+/); return m && m[0] !== '0' ? '(' + m[0] + ')' : ''; }) : [...document.querySelectorAll('#saved-table .group-chip .group-chip-count')].map(c => n(c)),
+        tabs: inbox ? [...(document.getElementById('inbox-saved-show')?.options || [])].map(b => { const m = b.textContent.match(/\\d+/); return m && m[0] !== '0' ? '(' + m[0] + ')' : ''; }) : [...document.querySelectorAll('#saved-table .group-chip .group-chip-count')].map(c => n(c)),
         badge: (document.getElementById('saved-tab-count') || {}).textContent || '',
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         headingFits: (() => { const h = document.getElementById('saved-ui'); return h ? h.scrollWidth <= h.clientWidth + 1 : false; })(),
     }; })()`;
     const snap = () => ev(SNAP);
-    const rowsAre = async (heading, rows, tabs, label, badgeN = tabs[0].replace(/[()]/g, '')) => { // the Inbox's Open | Done has no numbers (the Saved mock, #22108): its badge is given apart
+    const rowsAre = async (heading, rows, tabs, label, badgeN = tabs[0].replace(/[()]/g, '')) => { // the Inbox's Open / Done (the Filters panel's Show field, task #22754) has no numbers (the Saved mock, #22108): its badge is given apart
         await settle(`(() => { const s = ${SNAP}; return s.heading === ${JSON.stringify(heading)} && ${JSON.stringify(rows)}.join('|') === s.rows.join('|') && s.tabs[0] === ${JSON.stringify(tabs[0])}; })()`, label)
             .catch(async e => { throw new Error(e.message + ' | ' + JSON.stringify(await snap()) + ' | ' + JSON.stringify(await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'saved_marks.js'); const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); const d = await import((window.__coralStatic || '/static/') + 'dock_page.js'); return { showing: m.savedShowing(), scope: m.currentScope(), cur: state.currentSession && { n: state.currentSession.name, t: state.currentSession.type, bp: state.currentSession.board_project }, dock: d.dockKind(), ev: window.__rc }; })()`))); });
         const s = await snap();

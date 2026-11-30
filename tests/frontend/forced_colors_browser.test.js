@@ -90,12 +90,12 @@ const MD = '# Migration plan\n\n## Steps\n\n1. Add the new columns behind a flag
             assert.ok(parseFloat(chips.on) >= 2 && chips.on !== chips.off, 'a pressed toggle is marked by its border colour: ' + JSON.stringify(chips));
             assert.equal(chips.on.split(' ')[0], chips.off.split(' ')[0], 'a toggle keeps its size when pressed: the border is as wide unpressed as pressed: ' + JSON.stringify(chips));
 
-            console.log(`9. ${mode}: the pressed Open or Done chip of the Inbox's Saved table is marked and none moves (#5770, #7472)`);
+            console.log(`9. ${mode}: the pressed chip of the Inbox's Saved toolbar (All, Files, Messages: Open / Done moved into Filters, task #22754) is marked and none moves (#5770, #7472)`);
             await ev(`localStorage.setItem('coral.inbox.tab', 'saved'); document.getElementById('nav-tab-hub-inbox').click(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip').length === 2 && document.getElementById('group-table-view').getClientRects().length > 0`, 'the Saved chips', 8000);
-            const itabs = await ev(`(() => [...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].map(b => { const c = getComputedStyle(b); return { sel: b.getAttribute('aria-pressed') === 'true', w: c.borderTopWidth, col: c.borderTopColor }; }))()`);
+            await waitFor(`document.querySelectorAll('#group-table-view .saved-kind-switch > button').length === 3 && document.getElementById('group-table-view').getClientRects().length > 0 && [...document.querySelectorAll('#group-table-view .saved-kind-switch > button')].every(b => getComputedStyle(b).flexShrink === '0')`, 'the Saved chips, styled by their own sheet (saved_ledger.css, loaded lazily after the chips are drawn: flex none)', 8000);
+            const itabs = await ev(`(() => [...document.querySelectorAll('#group-table-view .saved-kind-switch > button')].map(b => { const c = getComputedStyle(b); return { sel: b.getAttribute('aria-pressed') === 'true', w: c.borderTopWidth, col: c.borderTopColor }; }))()`);
             const isel = itabs.find(x => x.sel), iothers = itabs.filter(x => !x.sel);
-            assert.ok(isel && iothers.length === 1, 'two chips, one pressed: ' + JSON.stringify(itabs));
+            assert.ok(isel && iothers.length === 2, 'three chips, one pressed: ' + JSON.stringify(itabs));
             assert.ok(iothers.every(o => o.col !== isel.col), "the pressed chip's border is a colour of its own: " + JSON.stringify(itabs));
             assert.ok(iothers.every(o => o.w === isel.w) && parseFloat(isel.w) >= 2, 'both borders are as wide, so none moves: ' + JSON.stringify(itabs));
         }

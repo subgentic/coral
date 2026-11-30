@@ -1,9 +1,10 @@
-// The Inbox's Saved folder has the shared list toolbar (#8602, goal #62; UI/UX #8589 section 9): the search box, the Open | Done pills and the Filters icon in one row (the icon to the right of the search), and in the
-// Filters panel Type, Team, From, Saved since and Sort; the chips, "N on" on the icon, the filters kept in the browser. The sidebar (the folder list) is not touched. At 1280 and at 390, where the pills are one select
+// The Inbox's Saved folder has the shared list toolbar (#8602, goal #62; UI/UX #8589 section 9): the search box and the Filters icon in one row (the icon to the right of the search), and in the
+// Filters panel Show (Open or Done, mock v4, task #22754), Type, Team, From, Saved since and Sort; the chips, "N on" on the icon, the filters kept in the browser. The sidebar (the folder list) is not touched. At 1280 and at 390, where the pills are one select
 // and the search keeps at least 10rem. GET /api/saved is stood in (it answers q, kind and conv as the server does, and its totals are the whole list's; the Team and Saved since filters are the page's). Drives Chrome over CDP against the isolated dev server.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { FOLDER_ROWS } = require('./helpers/folder_rows');
+const { pickSavedShow, savedShowJs } = require('./helpers/saved_show');
 
 const ITEMS = [
     { id: 1, kind: 'agent', ref: 'sid-a', key: '0123456789abcdef0123', title: 'Frontend Dev', snippet: 'About the importer', saved_at: '2026-10-20T10:00:00Z', team: 'team-a' },
@@ -22,8 +23,7 @@ const ITEMS = [
     const geometry = () => ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-search-row'); if (!r) return null; const q = r.querySelector('input[type=search]'), t = r.querySelector('.list-bar-toggle'); if (!q || !t) return { q: !!q, t: !!t };
         const a = q.getBoundingClientRect(), b = t.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0;
         return { qName: q.getAttribute('aria-label'), sameRow: Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) < 6, right: b.left >= a.right - 1, searchW: Math.round(a.width), pills: vis(r.querySelector('.team-tb-pills')), select: vis(r.querySelector('.team-tb-select')), toggleName: t.getAttribute('aria-label'), over: document.documentElement.scrollWidth - innerWidth }; })()`);
-    const pick = key => ev(`(() => { const s = document.querySelector('.inbox-folder-toolbar .team-tb-select'); if (s && s.getClientRects().length) { s.value = ${JSON.stringify(key)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; }
-        const b = [...document.querySelectorAll('.team-tb-pills .goals-chip')].find(x => x.dataset.filter === ${JSON.stringify(key)}); b.click(); return true; })()`);
+    const pick = key => ev(pickSavedShow(key)); // Open / Done is the Filters panel's Show field (mock v4, task #22754)
     const setField = (id, value) => ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const chipText = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-text')].map(e => e.textContent).join('|')`);
     const waitRows = (n, what) => waitFor(`[...document.querySelectorAll('#group-table-view .sl-row .ir-name')].filter(b => b.getClientRects().length).length === ${n}`, what, 8000);
@@ -52,8 +52,8 @@ const ITEMS = [
             check(`${label}: ${label === '390' ? 'opening the folder does not put the keyboard on the search box: a phone starts at the first row or the heading (#9985)' : "opening the folder puts the focus on the page's search box, not on the heading"}`, await ev(`(() => { const a = document.activeElement; const inSearch = !!a && a.matches('input[type=search]') && !!a.closest('.inbox-folder-toolbar'); return ${label === '390' ? '!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)' : 'inSearch'}; })()`), await ev(`document.activeElement && (document.activeElement.id || document.activeElement.className || document.activeElement.tagName)`));
             const g = await geometry();
             check(`${label}: the Saved page has a search box named "Search saved" and the Filters icon in the same row, to its right`, g && g.qName === 'Search saved' && (mobile ? g.searchW === 0 : g.sameRow && g.right) && /Filters/.test(g.toggleName), JSON.stringify(g));
-            if (mobile) check(`${label}: the Open | Done switch is in the row (the Saved mock at 390, #22108), the page's box is not drawn (the top pill is the search, #13591), nothing is wider than the screen`, g && !g.select && g.pills && g.searchW === 0 && g.over <= 0, JSON.stringify(g));
-            else check(`${label}: Open and Done are in the row, a switch with no numbers (#22108)`, g && g.pills && (await ev(`[...document.querySelectorAll('.team-tb-pills .goals-chip')].map(b => b.textContent.trim()).join('|')`)) === 'Open|Done');
+            if (mobile) check(`${label}: no Open | Done switch in the row (mock v4, task #22754: Show is in Filters), the page's box is not drawn (the top pill is the search, #13591), nothing is wider than the screen`, g && !g.select && !g.pills && g.searchW === 0 && g.over <= 0, JSON.stringify(g));
+            else check(`${label}: no Open | Done in the row; Show in Filters is Open, with Open and Done and no numbers (mock v4, task #22754)`, g && !g.pills && JSON.stringify(await ev(savedShowJs)) === JSON.stringify(['Open*', 'Done']), JSON.stringify(await ev(savedShowJs)));
             check(`${label}: the page's old Show chips are gone (the pills are the toolbar's)`, !(await ev(`!!document.querySelector('[data-action="inbox-saved-chip"], .group-chips')`)));
 
             await pick('done'); await waitRows(1, 'the done tab');

@@ -1,4 +1,4 @@
-// The robot "Copy for an agent" on the screens #15063 left (#15152): the agent page, the Needs you list, Saved, the Merge queue working mode, and each section of the main Settings (Notifications and
+// The robot "Copy for an agent" on the screens #15063 left (#15152): the agent page, the Needs you list, the Merge queue working mode, and each section of the main Settings (Notifications and
 // Coral Hub and remote access point at their own docs topic). Each is a 'Copy for an agent' icon that copies the screen's line and where in the agent docs to read. The Hub's Computers page has the same
 // robot (cloud_server_view.js); it needs a Hub session, so it is pinned by agent_doc_map.test.mjs (the topic) and not driven here. Real board on the isolated dev server (removed again); the clipboard is a stand-in. 1280 and 390 px.
 const assert = require('node:assert/strict');
@@ -42,8 +42,8 @@ const { coralReady } = require('./helpers/wait');
 
             console.log(`${at}3. Saved`);
             await load('/inbox/saved');
-            await has('.inbox-folder-toolbar .agent-copy', at, 'the robot on Saved');
-            assert.match(await press('.inbox-folder-toolbar .agent-copy', at, 'the Saved line'), /Saved[\s\S]*\nDocs: coral-agent docs saved-messages, section “In the dashboard”$/);
+            await waitFor(`!!document.querySelector('.inbox-folder-toolbar .saved-kind-switch')`, `${at}the Saved toolbar`, 10000);
+            assert.equal(await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .agent-copy')].some(e => e.getClientRects().length)`), false, at + 'Saved has no robot (inbox mock v4, task #22754, as Needs you in task #22678)');
 
             console.log(`${at}4. The Merge queue working mode`);
             await ev(`import(${S} + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(B)}, { page: (document.getElementById('pin-host') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pin-host' }))) })).then(() => true)`);
