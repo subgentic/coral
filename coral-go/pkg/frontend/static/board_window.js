@@ -344,14 +344,39 @@ export function focusMessageById(id) {
     loadEarlierMessages();
 }
 
-/** "First": every older page is loaded, and the board is at its first message. */
+/** "First": every older page is loaded, and the board is at its first message. The pages are fetched first and the board is drawn once: drawn page by page, a board with
+ *  replies (no prepend: a whole draw) drew every loaded row again for each page, and after a trim to the latest 300 (#4492) a 2,000-message board took 15 s (task #23113). */
 export async function jumpToFirst() {
     const container = document.getElementById('mb-messages');
     if (!container) return;
-    for (let guard = 0; bs._loadedOffset > 0 && guard < 400; guard++) {
-        const before = bs._loadedOffset;
-        await loadEarlierMessages();
-        if (bs._loadedOffset >= before) break;
+    const project = bs.currentProject;
+    for (let guard = 0; _earlierInFlight && guard < 200; guard++) await new Promise(r => setTimeout(r, 50)); // a page already on its way lands first
+    if (project && bs.currentProject === project && bs._loadedProject === project && bs._loadedOffset > 0 && bs._allMessages.length && !_earlierInFlight) {
+        _earlierInFlight = true;
+        setEarlierLoading(true);
+        let older = bs._allMessages, offset = bs._loadedOffset;
+        try {
+            for (let guard = 0; offset > 0 && guard < 400; guard++) {
+                const result = await fetchMessages(project, PAGE_SIZE, { before_id: older[0].id });
+                if (bs.currentProject !== project) return;
+                const merged = mergeMessages(result.messages, older);
+                if (merged.length <= older.length) break; // no progress: stop rather than ask again
+                older = merged; offset = result.beforeCount;
+            }
+        } catch (e) {
+            console.error('Failed to load earlier messages:', e);
+        } finally {
+            _earlierInFlight = false;
+            setEarlierLoading(false);
+        }
+        if (bs.currentProject !== project || bs._loadedProject !== project) return;
+        // A poll or a trim while the pages were out changed the newest end only: what was fetched runs from the first message to where the loaded ones began, so the merge has no gap.
+        const had = bs._allMessages.length;
+        bs._allMessages = mergeMessages(older, bs._allMessages);
+        bs._loadedOffset = offset;
+        const added = bs._allMessages.length - had;
+        if (added > 0) renderMessages(bs._allMessages, { keepAnchor: true, prepended: added });
+        sayEarlier(added > 0 ? `${added} earlier message${added === 1 ? '' : 's'} loaded${offset <= 0 ? '. This is the start of the board' : ''}.` : '');
     }
     const rows = [...container.querySelectorAll(ROW)];
     container.scrollTop = flipped(container) ? container.scrollHeight : 0; // the Table's oldest post is its last row
