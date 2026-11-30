@@ -19,12 +19,11 @@ const { coralReady } = require('./helpers/wait');
                 const back = { hex: 'a'.repeat(64), team: '~x', tags: ['for review', 'changes requested'], version: 2, opened_version: 2 };
                 const plain = { ...back, new_comments: 0, agent_reply: { agent: 'Orchestrator', at, body: 'On it' } };
                 const asked = { ...back, new_comments: 1, agent_reply: { agent: 'Orchestrator', at, body: 'Keep the guest path?', needs_you: true } };
-                const lineOf = async row => { const l = R.sentBackExcerpt(row, '', '~x'); document.body.append(l); await new Promise(r => setTimeout(r, 400)); return { hidden: l.hidden, text: l.textContent }; };
-                return {
-                    plainWaits: W.stillWaitingOnAgent(plain), plainAttention: R.needsReviewAttention(plain), plainLine: await lineOf(plain),
-                    askedWaits: W.stillWaitingOnAgent(asked), askedAttention: R.needsReviewAttention(asked), askedLine: await lineOf(asked),
-                };
+                for (const [id, row] of [['plain-line', plain], ['asked-line', asked]]) { const l = R.sentBackExcerpt(row, '', '~x'); l.id = id; document.body.append(l); }
+                return { plainWaits: W.stillWaitingOnAgent(plain), plainAttention: R.needsReviewAttention(plain), askedWaits: W.stillWaitingOnAgent(asked), askedAttention: R.needsReviewAttention(asked) };
             })()`);
+            const lineOf = async id => { await waitFor(`!document.getElementById('${id}').hidden`, id + ' shows its words', 8000); return { hidden: false, text: await ev(`document.getElementById('${id}').textContent`) }; };
+            out.plainLine = await lineOf('plain-line'); out.askedLine = await lineOf('asked-line');
             assert.equal(out.plainWaits, true, width + ': a plain reply keeps the file in Waiting on an agent');
             assert.equal(out.plainAttention, false, width + ': and it does not ask for the Operator');
             assert.equal(out.plainLine.hidden, false, width + ': the row shows the reply');
