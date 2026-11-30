@@ -210,7 +210,7 @@ function drawChips(host) {
         id: 'team-agents-search', label: 'Search agents', placeholder: 'Search agents', value: model.search,
         onSearch: text => { model.search = text; draw(); },
         pills: { label: 'Show agents that are', current: model.filter, items: chips.strip, more: chips.more,
-            onPick: key => { model.filter = isPhoneLayout() && key === 'working' && model.filter === key ? 'all' : key; draw(); root.querySelector(`.goals-chip[data-filter="${key}"]`)?.focus({ preventScroll: true }); say(`Showing ${visibleAgents().length} agent${visibleAgents().length === 1 ? '' : 's'}`); } },
+            onPick: key => { model.filter = isPhoneLayout() && key === 'working' && model.filter === key ? 'all' : key; draw(); const chip = root.querySelector(`.goals-chip[data-filter="${key}"]`); (chip?.offsetParent ? chip : root.querySelector('select.team-tb-select'))?.focus({ preventScroll: true }); say(`Showing ${visibleAgents().length} agent${visibleAgents().length === 1 ? '' : 's'}`); } },
     }));
     const moreSelect = host.querySelector('.team-tb-more');
     if (moreSelect) {
@@ -220,6 +220,11 @@ function drawChips(host) {
         group.classList.remove('goals-chips'); group.classList.add('team-tb-with-more');
         group.prepend(strip);
     }
+    // a phone shows two chips, All and Working, with the compact select laid over All (team_agents.css): the state picked there is what that chip says, "Sleeping 1 ▾" as the mock's "Active 4 ▾" (task #22710);
+    // the label is an attribute only the phone's CSS shows, so the wide strip's All pill keeps its words, and the select is kept as wide as the chip it covers
+    const face = host.querySelector('.goals-chip[data-filter="all"]'), sel = host.querySelector('select.team-tb-select'), picked = model.filter !== 'working' && [...chips.strip, ...chips.more].find(c => c.key === model.filter);
+    if (face && picked) face.setAttribute('data-face', `${picked.label} ${picked.count}`);
+    if (face && sel && window.ResizeObserver) new ResizeObserver(() => { sel.style.width = getComputedStyle(sel).position === 'absolute' ? face.offsetWidth + 'px' : ''; }).observe(face);
 }
 
 
