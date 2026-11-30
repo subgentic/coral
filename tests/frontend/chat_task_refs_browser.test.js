@@ -18,7 +18,8 @@ const sceneShots = require('./helpers/scene_shots');
             const scene = async () => {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-                await ev(`(async () => { const st = (await import(${S} + 'state.js')).state; const { makeBubble } = await import(${S} + 'chat_bubbles.js');
+                await ev(`(async () => { const real = window.fetch; window.fetch = (url, opts) => { const p = new URL(String(url), location.href).pathname; if (['/api/board/demo-team/tasks/19739','/api/board/demo-team/tasks/21221','/api/board/demo-team/goals/257'].includes(p)) return Promise.resolve(new Response(JSON.stringify({ id: Number(p.split('/').pop()), title: 'Known reference', board_id: 'demo-team', status: 'pending', state: 'active' }), { headers: { 'Content-Type': 'application/json' } })); return real(url, opts); };
+                    const st = (await import(${S} + 'state.js')).state; const { makeBubble } = await import(${S} + 'chat_bubbles.js');
                     st.currentSession = { type: 'live', name: 'app-agent', session_id: 's1', display_name: 'Lead Dev', board_project: 'demo-team', server: 'local' };
                     const c = document.createElement('div'); c.className = 'chat-prose chat-messages'; c.style.display = 'block'; c.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;padding:24px;background:var(--bg-primary,#fff)'; document.body.append(c);
                     const b = makeBubble('chat-bubble assistant', ${JSON.stringify(HTML)}); b.id = 'ref-bubble'; c.append(b); return true; })()`);
@@ -31,13 +32,15 @@ const sceneShots = require('./helpers/scene_shots');
             assert.ok(!r.codeLinked, `${at}a number in code stays text`);
             assert.ok(r.text.includes('A bare #20555') && r.text.includes('abc#123') && r.text.includes('page#456') && r.text.includes('#12,') && r.text.includes('#1234567890123'), `${at}words, URLs, short and huge numbers stay text`);
             await shot('chat-refs-' + w);
-            // A press opens the task page.
+            // Desktop press opens the task page; phone press opens its preview sheet first (#22807).
             await ev(`document.querySelector('#ref-bubble a.chat-task-ref[data-kind=task]').click(); true`);
+            if (mobile) { await waitFor(`!!document.querySelector('.ref-preview-open')`, `${at}phone preview sheet`); await ev(`document.querySelector('.ref-preview-open').click(); true`); }
             await waitFor(`/19739/.test(location.href)`, `${at}a press to go to task 19739`, 8000);
             // Enter on the focused goal link opens the goal page.
             await scene();
             await ev(`document.querySelector('#ref-bubble a.chat-task-ref[data-kind=goal]').focus(); true`);
             for (const type of ['keyDown', 'keyUp']) await Input.dispatchKeyEvent({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+            if (mobile) { await waitFor(`!!document.querySelector('.ref-preview-open')`, `${at}phone goal preview sheet`); await ev(`document.querySelector('.ref-preview-open').click(); true`); }
             await waitFor(`/257/.test(location.href)`, `${at}Enter on the goal link to go to goal 257`, 8000);
             // The same rule in a board message (one helper), and an unknown number is still a link: no fetch at render, the task page says not found.
             await ev(`(async () => { const { resolveBoardArtifacts } = await import(${S} + 'board_artifacts.js');
@@ -47,7 +50,8 @@ const sceneShots = require('./helpers/scene_shots');
             const bl = await ev(`[...document.querySelectorAll('#board-msg a.chat-task-ref')].map(a => [a.textContent, a.dataset.kind, a.dataset.id, a.dataset.team])`);
             assert.deepEqual(bl, [['task #20001', 'task', '20001', 'demo-team'], ['goal #258', 'goal', '258', 'demo-team'], ['task #999999', 'task', '999999', 'demo-team']], `${at}board message links, unknown number included: ${JSON.stringify(bl)}`);
             await ev(`document.querySelector('#board-msg a.chat-task-ref[data-id="999999"]').click(); true`);
-            await waitFor(`/999999/.test(location.href)`, `${at}an unknown number still opens the task page`, 8000);
+            if (mobile) await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('This task is unavailable.')`, `${at}unknown task is unavailable in the sheet`, 8000);
+            else await waitFor(`/999999/.test(location.href)`, `${at}an unknown number still opens the task page`, 8000);
         }
     } finally { await client.close(); }
     console.log('PASS task and goal numbers in chat are links on the agent\'s team; code, words, URLs and short numbers stay text; Enter and a press open them');
