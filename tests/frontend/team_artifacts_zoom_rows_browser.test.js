@@ -16,8 +16,9 @@ const {connect}=require('./agent_view_harness');const {coralReady}=require('./he
   const m=await ev(`(()=>{const p=document.getElementById('team-panel-artifacts');const rows=[...p.querySelectorAll('.ir-row')].filter(r=>r.getClientRects().length);const row=rows[0];const fs=parseFloat(getComputedStyle(document.documentElement).fontSize);const cells=[...p.querySelectorAll('.ir-head > *')].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0).map(c=>{const b=c.getBoundingClientRect();return{t:(c.textContent||'').trim(),l:b.left,r:b.right,sw:c.scrollWidth,cw:c.clientWidth}});const dot=row.querySelector('.ir-agent-dot');const d=dot&&dot.getBoundingClientRect();const lab=dot&&getComputedStyle(dot).fontSize;return{fs,rowH:row.getBoundingClientRect().height,rows:rows.length,cells,dot:d&&{w:d.width,h:d.height,sw:dot.scrollWidth,sh:dot.scrollHeight,font:parseFloat(lab)}}})()`);
   const tag=`${width}px at ${m.fs*100/16}% text, ${theme}: ${JSON.stringify(m)}`;
   const zoomN=m.fs/16;
-  if(width===1280&&zoomN===1)assert.ok(m.rowH<=44,`1280 at 100% text the row keeps its 43 px: ${tag}`);
-  if(zoomN>=2&&width===1280)assert.ok(m.rowH>=60,`at 200% text a row grows with its text (it was 43 px, clipping the title and avatar): ${tag}`);
+  if(width===1280&&zoomN===1)(globalThis.__h100=globalThis.__h100||{})[theme]=m.rowH; // task #23001: #22901 added a fixed third line for the hover buttons, so the row is no longer 43 px at 100%: compare growth, not an absolute
+  
+  if(zoomN>=2&&width===1280)assert.ok(m.rowH>=60&&m.rowH>=(globalThis.__h100||{})[theme]*1.2,`at 200% text a row grows with its text (it was 43 px, clipping the title and avatar): ${tag}`);
   const by=[...m.cells].sort((a,b)=>a.l-b.l);for(let k=1;k<by.length;k++)assert.ok(by[k].l>=by[k-1].r-0.5,`the header labels do not overlap (${by[k-1].t} and ${by[k].t}): ${tag}`);
   if(m.dot&&m.dot.w>0)assert.ok(m.dot.h>=m.dot.font*1.4&&m.dot.sh<=m.dot.h+1,`the agent avatar is tall enough for its letter: ${tag}`);
  }
