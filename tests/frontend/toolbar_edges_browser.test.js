@@ -1,4 +1,4 @@
-// The list toolbars agree (#9454, #9452 items 1, 7 and 12): a filter pill is the height of the search field beside it on a mouse (32 px, the toolbar's control height) and 44 on touch, the Inbox's
+// The list toolbars agree (#9454, #9452 items 1, 7 and 12): a toolbar control (a filter pill until inbox mock v4, task #22678) is the height of the search field beside it on a mouse (32 px, the toolbar's control height) and 44 on touch, the Inbox's
 // toolbar on a phone starts at the same left edge as the folder select above it, and the Agents search keeps its magnifier (its box is 160 px, which the container rule used to take for narrow).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -24,9 +24,12 @@ const BASE = require('./test_base').BASE;
             await ev(`window.switchNavTab('hub-inbox'); true`);
             if(!mobile) await ev(`(async()=>{const {state}=await import((window.__coralStatic||'/static/')+'state.js');state.liveSessions=state.liveSessions.map((s,i)=>({...s,waiting_for_input:true,waiting_kind:i?'question':'permission',waiting_since:new Date().toISOString(),waiting_summary:i?'Pick a colour':'Claude needs permission'}));(await import((window.__coralStatic||'/static/')+'inbox_tab.js')).updateInboxTab();return true;})()`); // #20264: three populated pills; zero-count kinds are intentionally hidden.
             if (!mobile) {
-                await waitFor(`document.querySelectorAll('.list-bar-search-row .goals-chip').length >= 3 && !!document.querySelector('.list-bar-search-row .list-bar-search')`, 'the Needs you pills', 10000);
-                const m = await ev(`(() => ({ pills: [...document.querySelectorAll('.list-bar-search-row .goals-chip')].map(b => Math.round(b.getBoundingClientRect().height)), field: Math.round(document.querySelector('.list-bar-search-row .list-bar-search').getBoundingClientRect().height) }))()`);
-                assert.ok(m.pills.every(p => p === m.field), at + 'every filter pill is the height of the search field beside it: ' + JSON.stringify(m));
+                // inbox mock v4 (task #22678): no All / Unread / Questions pills on the bar; Group by, Show tasks and Filters (and Kind when drawn) are its controls, each the height of the search field beside it
+                await waitFor(`!!document.querySelector('.list-bar-search-row .list-bar-search') && [...document.querySelectorAll('.list-bar-search-row button:not([role=tab])')].filter(b => b.getClientRects().length).length >= 3`, 'the Needs you toolbar', 10000);
+                const m = await ev(`(() => { const row = document.querySelector('.list-bar-search-row'), shown = [...row.querySelectorAll('button:not([role=tab])')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'); /* the Waiting on you / on an agent tabs are the view's tabs (#19904), not its filter controls */
+                    return { pills: [...row.querySelectorAll('.goals-chip')].filter(b => b.getClientRects().length).length, controls: shown.map(b => (b.textContent.trim() || b.getAttribute('aria-label') || b.className) + ':' + Math.round(b.getBoundingClientRect().height)), heights: shown.map(b => Math.round(b.getBoundingClientRect().height)), field: Math.round(row.querySelector('.list-bar-search').getBoundingClientRect().height) }; })()`);
+                assert.equal(m.pills, 0, at + 'no filter pills on the bar (mock v4: Kind holds All, Unread and the kinds): ' + JSON.stringify(m));
+                assert.ok(m.heights.every(h => h === m.field), at + 'every control on the bar is the height of the search field beside it: ' + JSON.stringify(m));
                 assert.equal(m.field, 32, at + 'and that is the toolbar control height');
                 await shot(`${w}-inbox`);
             } else {
@@ -37,6 +40,6 @@ const BASE = require('./test_base').BASE;
                 await shot(`${w}-chats`);
             }
         }
-        console.log('PASS toolbar edges: pills are the field height (32, 44 on touch), the phone toolbar shares the select\'s left edge, the Agents search keeps its magnifier');
+        console.log('PASS toolbar edges: the bar\'s controls are the field height (32, 44 on touch), the phone toolbar shares the select\'s left edge, the Agents search keeps its magnifier');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
