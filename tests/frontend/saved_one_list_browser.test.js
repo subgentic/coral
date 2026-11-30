@@ -2,6 +2,7 @@
 // "Move to Needs you"; with a mouse the buttons are always shown (Needs you's rule: #11669 had them at the row's hover, #15120 put them on the bottom line), a phone has Deny and Dismiss in the dots. Dismiss takes the file out of Saved with a toast and Undo, and Undo brings it back
 // (decisions 'ignore' and 'unignore', nothing else is posted). The server's tags are modelled in the page. 1440 and 390. Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const { connect } = require('./agent_view_harness');
+const { pickSavedShow } = require('./helpers/saved_show');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -82,7 +83,7 @@ const { setTheme } = require('./helpers/contrast');
             check(star.star && star.ver === 'version 3' && star.goal === '#47' && star.name === '#47 Faster order imports', at + 'a starred file shows its star, its version and its goal (mock v4: the goal on a phone too): ' + JSON.stringify(star));
             const mgoal = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(x => /retry budget/.test(x.textContent)); const g = r.querySelector('.ir-context .ir-link'); return { text: g ? g.textContent : '', name: g ? g.getAttribute('aria-label') : '', tag: g ? g.tagName : '' }; })()`);
             check(mgoal.text === '#47' && mgoal.name === '#47 Faster order imports' && mgoal.tag === 'BUTTON', at + "a board message shows its task's goal as its number, named with its title (task #22609), as a link (#22133; mock v4 on a phone too): " + JSON.stringify(mgoal));
-            await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(c => /^Done/.test(c.textContent.trim())).click(); true`);
+            await ev(pickSavedShow('done'));
             await waitFor(`!!document.querySelector('.saved-ledger') && /v2\\.1\\.22 is out/.test(document.querySelector('.saved-ledger').textContent)`, at + 'the Done tab lists the message marked done', 8000);
             const done = await ev(`(() => { const rows = [...document.querySelectorAll('.saved-ledger .sl-row')]; return { rows: rows.map(r => (r.querySelector('.ir-name') || {}).textContent + '|' + ((r.querySelector('.ir-status') || {}).textContent || '').trim()), count: (document.querySelector('.saved-ledger-count') || {}).textContent || '' }; })()`);
             check(done.rows.length === 3 && done.rows.includes('release-notes.md|✓ Approved') && done.rows.includes('schema-change.md|× Denied') && done.rows.some(x => /^v2\.1\.22 is out/.test(x)) && (mobile || /^3 done · 2 files, 1 message · /.test(done.count.replace(/\s+/g, ' ').trim())), at + 'the Done tab: the message marked done and the approved and denied files with their verdicts as the tag (#22133): ' + JSON.stringify(done));
@@ -90,9 +91,9 @@ const { setTheme } = require('./helpers/contrast');
             const tones = await ev(`[...document.querySelectorAll('.saved-ledger .ir-status')].map(t => t.textContent.trim() + ':' + [...t.classList, ...[...t.querySelectorAll('*')].flatMap(c => [...c.classList])].filter(c => /^ir-tone-/.test(c)).join(''))`);
             check(tones.includes('✓ Approved:ir-tone-green') && tones.includes('× Denied:ir-tone-red'), at + "Approved is green and Denied is Activity's red (the Orchestrator, round 4): " + JSON.stringify(tones));
             for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await ev(framesJs(3)); await shot(`saved-states-${w}-done-${theme}`); }
-            if (mobile) await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(c => /^Open/.test(c.textContent.trim())).click(); true`);
+            if (mobile) await ev(pickSavedShow('open'));
             if (!mobile) { // a touch screen wider than a phone has no hover: the buttons and the right side show together, on one line (the designer's point 7)
-                await Emulation.setDeviceMetricsOverride({ width: 1024, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 }); await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(c => /^Open/.test(c.textContent.trim())).click(); true`); // the list is drawn again with no hover
+                await Emulation.setDeviceMetricsOverride({ width: 1024, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 }); await ev(pickSavedShow('open')); // the list is drawn again with no hover
                 await waitFor(`!!document.querySelector('.saved-ledger') && /plan-1/.test(document.querySelector('.saved-ledger').textContent)`, at + 'Open again', 8000); await ev(framesJs(3));
                 const touch = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(x => /plan-2/.test(x.textContent)); const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; const more = r.querySelector('[data-ir-ctl="menu"]'); return { more: vis(more), label: more?.getAttribute('aria-label') || '', status: vis(r.querySelector('.ir-status')) }; })()`);
                 check(touch.more && touch.status && touch.label === 'More actions: plan-2.md', at + 'wide touch (no hover): the row\'s ⋯ is on screen at rest beside its status, so its actions are reachable without a pointer: ' + JSON.stringify(touch));

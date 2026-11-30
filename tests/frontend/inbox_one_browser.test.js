@@ -9,6 +9,7 @@ const { showTasksTab } = require('./helpers/tasks_tab.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
+const { pickSavedShow, savedShowJs } = require('./helpers/saved_show');
 const { setTheme, auditRegion } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 
@@ -160,11 +161,11 @@ const AGENTS = (waiting) => waiting ? [
             await waitFor(`document.querySelector('#group-table-title').textContent === 'Saved' && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 2`, at + 'Saved opens its list', 10000);
             assert.equal(await ev(`document.querySelector('${pane} .sidebar-search-input').getAttribute('aria-label')`), 'Search saved messages', at + 'the search says it is for saved messages');
             assert.equal(await ev(`document.querySelector('${pane} [data-display-button]').hidden`), false, at + 'Display options is there for Saved');
-            const savedBar = await ev(`(() => { const b = document.querySelector('#group-table-view .gt-toolbar'), s = b.querySelector('.gt-search, input[type=search]'); return { w: Math.round(s.getBoundingClientRect().width), left: Math.round(s.getBoundingClientRect().left), chipsOnLine: b.querySelectorAll('.group-chip, .team-tb-pills .goals-chip').length, chipsInHead: document.querySelectorAll('#group-table-view .group-table-head ~ .group-table-chips, #group-table-view .group-table-head .group-chip').length, label: s.getAttribute('aria-label') }; })()`);
+            const savedBar = await ev(`(() => { const b = document.querySelector('#group-table-view .gt-toolbar'), s = b.querySelector('.gt-search, input[type=search]'); return { w: Math.round(s.getBoundingClientRect().width), left: Math.round(s.getBoundingClientRect().left), chipsOnLine: [...b.querySelectorAll('.group-chip, .team-tb-pills .goals-chip')].filter(c => c.getClientRects().length).length, chipsInHead: document.querySelectorAll('#group-table-view .group-table-head ~ .group-table-chips, #group-table-view .group-table-head .group-chip').length, label: s.getAttribute('aria-label') }; })()`);
             // the search follows the title in the one header row (#8700), so its left edge is the title's right edge and moves with the title's width, not with the group
             const gap = await ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'), h = row.querySelector('.inbox-folder-head').getBoundingClientRect(), q = row.querySelector('input[type=search]').getBoundingClientRect(); return Math.round(q.left - h.right); })()`);
             assert.ok(gap >= 0 && gap <= 24, at + `the search box follows the title in the one row: ${gap}px after it`);
-            assert.deepEqual([savedBar.chipsOnLine, savedBar.chipsInHead, savedBar.label], [2, 0, 'Search saved'], at + 'Saved\'s Open and Done chips are on the toolbar line, not a row under the title (QA finding 3), and the page\'s field says what it searches');
+            assert.deepEqual([savedBar.chipsOnLine, savedBar.chipsInHead, savedBar.label], [0, 0, 'Search saved'], at + 'Saved has no Open | Done chips on the toolbar line or under the title (mock v4, task #22754: Show is in Filters), and the page\'s field says what it searches');
             // a row as the Saved mock draws it (#22108): a kind icon, the name (14/600) on line 1, the agent as an icon at the right; no buttons at rest, Remove from Saved and More on the row's hover or keyboard focus
             await mouseTo(2, 2);
             const ROW = '#group-table-view .saved-ledger .sl-row';
@@ -184,7 +185,7 @@ const AGENTS = (waiting) => waiting ? [
                 await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
                 await waitFor(`matchMedia('(hover: none)').matches && getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible'`, at + 'the actions show on touch without hover or focus', 3000);
             }
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].map(c => c.textContent.replace(/\\s+/g, ' ').trim() + (c.getAttribute('aria-pressed') === 'true' ? '*' : ''))`), ['Open*', 'Done'], at + 'Open and Done, a switch with no numbers');
+            assert.deepEqual(await ev(savedShowJs), ['Open*', 'Done'], at + 'Show in Filters is Open, with Open and Done (task #22754)');
             assert.deepEqual(await ev(`(${ON_SCALE})(document.getElementById('group-table-view'), ${SCALE})`), [], at + 'every text of the saved list is on the scale');
             await shot(`inbox-one-saved-${w}`);
             // Display options hold Filters and Sort, and no second search box
@@ -197,11 +198,11 @@ const AGENTS = (waiting) => waiting ? [
             assert.equal(await menuPick('Mark done'), true, at + 'More holds Mark done');
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, at + 'Mark done moves the row out of Open', 8000);
             assert.equal(await ev(`document.getElementById('inbox-live').textContent`), 'Marked done', at + 'a polite line says so');
-            await ev(`document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')[1].click(); true`);
+            await ev(pickSavedShow('done'));
             await waitFor(`document.querySelectorAll('${ROW}').length === 2`, at + 'Done lists them', 8000);
             assert.equal(await menuPick('Reopen'), true, at + 'More holds Reopen');
             await waitFor(`document.querySelectorAll('${ROW}').length === 1`, at + 'Reopen takes it out of Done', 8000);
-            await ev(`document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')[0].click(); true`);
+            await ev(pickSavedShow('open'));
             await waitFor(`document.querySelectorAll('${ROW}').length === 2`, at + 'back on Open with both', 8000);
             // the search is the server's, and the table says so
             await ev(`(() => { const i = document.querySelector('${pane} .sidebar-search-input'); i.value = 'rollback'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
