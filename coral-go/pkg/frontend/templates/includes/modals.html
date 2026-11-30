@@ -270,23 +270,8 @@
                         <div id="team-members-host"></div>
                         <div id="team-members-parts" hidden>
                         <div class="team-template-row">
-                            <div class="team-template-tiles" id="team-template-tiles" role="group" aria-label="Start from a template" hidden></div>
-                            <div class="team-template-pick">
-                                <label class="sr-only" for="team-template-select">Start from a template</label>
-                                <input type="search" id="team-template-search" class="team-template-search" aria-label="Search templates" placeholder="Search templates" autocomplete="off" data-on-input="team-template-filter" hidden>
-                                <select id="team-template-select" data-on-change="team-template-select"></select>
-                            </div>
-                            <button type="button" class="btn" id="team-describe" aria-expanded="false" aria-controls="team-wizard-panel" data-on-click="m-show-team-wizard-modal">Describe your team</button><!-- the AI draft is a choice beside the templates, not behind More (#10314) -->
-                            <div class="team-more-wrap">
-                                <button type="button" class="btn" id="team-template-more" aria-haspopup="menu" aria-expanded="false" aria-controls="team-template-menu" data-on-click="team-menu">More</button>
-                                <div class="menu team-menu" id="team-template-menu" role="menu" aria-label="Template options" hidden>
-                                    <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-import-team-templates" title="A Coral team template: a .json file made by Export this template">Import a template (.json)</button>
-                                    <button type="button" role="menuitem" class="menu-item team-menu-item" id="team-template-export" data-on-click="m-export-team-template">Export this template (.json)</button>
-                                    <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-import-team-from-folder" title="A folder with SKILL.md (the Orchestrator's prompt) and agents/role-name.md (one agent each)">Import from a folder</button>
-                                    <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-save-team-template">Save this team as a template</button>
-                                </div>
-                                <input type="file" id="team-folder-input" webkitdirectory directory multiple style="display:none" data-on-change="m-handle-team-folder-import">
-                            </div>
+                            <div class="team-pick-title"><h3 class="team-pick-heading" id="team-pick-heading">Choose a starting team</h3><p class="team-pick-sub">Pick a template, then edit its members below.</p></div>
+                            <button type="button" class="btn" id="team-describe" aria-expanded="false" aria-controls="team-wizard-panel" data-on-click="m-show-team-wizard-modal">&#10022; Describe your team</button><!-- the AI draft is a choice beside the heading, not behind More (#10314, #23237) -->
                         </div>
                         <div class="team-wizard-body team-wizard-panel" id="team-wizard-panel" role="group" aria-labelledby="team-wizard-title" hidden>
                             <p id="team-wizard-title" class="sv-help">Say what the team should do and, if you like, who should be on it. Coral drafts the members; you change any of them before anything starts.</p>
@@ -299,6 +284,30 @@
                                 <button type="button" id="team-wizard-generate-btn" class="btn btn-primary" data-on-click="m-generate-team-from-wizard">Generate team</button>
                             </div>
                         </div>
+                        <div class="team-template-picks" id="team-template-picks">
+                            <div class="team-template-tiles" id="team-template-tiles" role="group" aria-label="Starting team" hidden></div>
+                            <div class="team-more-panel" id="team-more-panel" hidden>
+                                <div class="team-more-head"><strong>More starting points</strong>
+                                    <div class="team-more-wrap">
+                                        <button type="button" class="btn" id="team-template-more" aria-haspopup="menu" aria-expanded="false" aria-controls="team-template-menu" data-on-click="team-menu">Template options</button>
+                                        <div class="menu team-menu" id="team-template-menu" role="menu" aria-label="Template options" hidden>
+                                            <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-import-team-templates" title="A Coral team template: a .json file made by Export this template">Import a template (.json)</button>
+                                            <button type="button" role="menuitem" class="menu-item team-menu-item" id="team-template-export" data-on-click="m-export-team-template">Export this template (.json)</button>
+                                            <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-import-team-from-folder" title="A folder with SKILL.md (the Orchestrator's prompt) and agents/role-name.md (one agent each)">Import from a folder</button>
+                                            <button type="button" role="menuitem" class="menu-item team-menu-item" data-on-click="m-save-team-template">Save this team as a template</button>
+                                        </div>
+                                        <input type="file" id="team-folder-input" webkitdirectory directory multiple style="display:none" data-on-change="m-handle-team-folder-import">
+                                    </div>
+                                </div>
+                                <div class="team-more-grid" id="team-more-grid" role="group" aria-label="Other team templates"></div>
+                                <div class="team-template-pick">
+                                    <label for="team-template-select">Other starting points</label>
+                                    <input type="search" id="team-template-search" class="team-template-search" aria-label="Search templates" placeholder="Search templates" autocomplete="off" data-on-input="team-template-filter" hidden>
+                                    <select id="team-template-select" aria-label="Start from a template" data-on-change="team-template-select"></select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">The model and permission mode for the Orchestrator and for the workers. A member set by hand keeps its own.</p></div>
                         <div class="team-allworkers team-runs-as" id="team-allworkers">
                             <div class="team-ra-row" id="team-runs-workers" role="group" aria-label="Workers run as">
                                 <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-workers-model" aria-label="Workers' model" data-kind="worker" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>

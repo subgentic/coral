@@ -22,7 +22,7 @@ const { _syncFlagButtons } = await importOnce('./flag_shortcuts.js');
 const { showSettingsModal } = await importOnce('./settings_dialog.js');
 const { modelName, levelName } = await importOnce('./model_labels.js');
 const { launchedMode } = await importOnce('./preset_enforcement.js');
-const { BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
+const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
 const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode } = await importOnce('./team_launch_settings.js');
 const { offerSuggestion, offerCreateFolder, syncSuggestionLine, usesSuggestion } = await importOnce('./folder_suggestion.js');
@@ -189,6 +189,9 @@ function _syncTeamGate() {
     if (step === 'team') { put(false); return; }
     const name = (document.getElementById('team-board-name')?.value || '').trim(), dir = (document.getElementById('launch-team-dir')?.value || '').trim(), n = teamRows().length;
     const b = document.createElement('b'); b.textContent = name || 'unnamed';
+    if (step === 'members') { // step 2 (mock v5, task #23237): the team and its count, then the starting team that filled it; the folder is in the step line, not repeated here
+        b.append(` \u00b7 ${n} ${n === 1 ? 'member' : 'members'}`); const sm = document.createElement('small'); sm.className = 'team-recap-start'; sm.textContent = chosenTemplateLabel(); line.append(b, sm); put(false); return;
+    }
     line.append(b, `: ${n} ${n === 1 ? 'member' : 'members'}`);
     if (dir) { line.append(', '); const d = document.createElement('b'); d.textContent = dir; line.append(d); }
     put(false);
