@@ -6,6 +6,7 @@
 // it. Drives Chrome over CDP through agent_view_harness.js with the tasks, the saved list and the waiting agents stubbed.
 const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
@@ -119,11 +120,14 @@ const AGENTS = (waiting) => waiting ? [
             assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-permission')].every(r => r.querySelector('time') && r.querySelector('.nl-actions') && r.querySelector('a,button'))`), true, at + 'time, actions and context remain in each row');
             await shot(`inbox-one-needs-${w}`);
             // Goal context formerly occupied a column. In the ledger's flat view it
-            // stays an actual link beside the agent and team.
+            // stays an actual link inline before the team (#22746), with the title in its hover/accessible name.
             await ev(`document.querySelector('#group-table-view .nl-visible-group > button').click(); true`);
             await waitFor(`!!document.querySelector('#needs-group-by-menu button')`, at + 'Group by choices');
             await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b => b.textContent.trim() === 'None').click(); true`);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-meta a')].some(a => a.title.includes('Ship 169'))`, at + 'the flat row retains its goal link');
+            const goalRef = `document.querySelector('#group-table-view .nl-permission .ir-title-meta .ir-refs a.ir-numbered[title="#5 Ship 169"]')`;
+            await waitFor(`${goalRef}`, at + 'the flat row retains its inline goal link');
+            assert.deepEqual(await ev(`(() => { const a = ${goalRef}; return [a.textContent, a.getAttribute('aria-label'), a.closest('.ir-refs').nextElementSibling?.querySelector('.team-label-link')?.textContent.trim()]; })()`), ['#5', '#5 Ship 169', 'team-a'], at + 'number only, full accessible name, before its team');
+            await assertContextNumbers(ev, at + 'flat goal reference');
 
 
             // The shared search still narrows and clears the ledger.
