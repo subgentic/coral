@@ -95,9 +95,9 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             if (mobile) {
                 await shot('goals-phone-text-bounds');
                 assert.deepEqual(await ev(`${TEXT_BOUNDS}('${T}')`), [], `${at}title and context text ranges fit inside their wrappers`);
-                const mutant = await ev(`(() => { const n = document.querySelector('${T} .ir-goal .ir-title'), style = n.getAttribute('style'); try { n.style.maxHeight = '1px'; n.style.overflow = 'hidden'; return ${TEXT_BOUNDS}('${T}'); } finally { if (style === null) n.removeAttribute('style'); else n.setAttribute('style', style); } })()`);
+                const mutant = await ev(`(() => { const n = document.querySelector('${T} .ir-goal .ir-title'), style = n.getAttribute('style'); try { n.style.minHeight = '0px'; n.style.maxHeight = '1px'; n.style.overflow = 'hidden'; return ${TEXT_BOUNDS}('${T}'); } finally { if (style === null) n.removeAttribute('style'); else n.setAttribute('style', style); } })()`);
                 assert.ok(mutant.length > 0, `${at}a real max-height clip must fail the text-range guard`);
-                console.log('MUTANT expected FAIL: phone title max-height:1px clips text: ' + JSON.stringify(mutant));
+                console.log('MUTANT expected FAIL: phone title max-height:1px (min-height 0, so a one-line title clips too, task #22765) clips text: ' + JSON.stringify(mutant));
             }
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-task a.ir-name, ${T} .ir-task button.ir-name')].every(n => n.getBoundingClientRect().height >= 44)`), `${at}a title is a 44 px tap target on a phone`);
             if (!mobile) assert.ok(await ev(`(() => { const a = document.querySelector('${T} .ir-task .ir-actions .btn') || document.querySelector('${T} .ir-actions .btn'); const cs = getComputedStyle(a.parentElement); return !a || (cs.overflowX === 'visible' && parseFloat(getComputedStyle(a).height) === 28 && parseFloat(getComputedStyle(a).borderTopWidth) === 1); })()`), `${at}hover buttons are whole 28 px bordered buttons, not clipped`);
