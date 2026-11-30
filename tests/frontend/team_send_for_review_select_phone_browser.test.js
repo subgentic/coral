@@ -19,8 +19,8 @@ const { coralReady } = require('./helpers/wait');
     let sid = null, sname = null; const files = [];
     const tagsOf = async hex => (await api('GET', `/api/board/${B}/artifacts?limit=50`)).body.artifacts.find(a => a.id === hex || (a.uri || '').includes(hex))?.tags || [];
     const until = async (hex, want, what) => { for (let i = 0; i < 40; i++) { if ((await tagsOf(hex)).includes('for review') === want) return; await sleep(250); /* sleep-ok: a bounded poll of the server's own state, 40 tries */ } assert.fail(`${what}: tags ${JSON.stringify(await tagsOf(hex))}`); };
-    // a phone's row on the team page is a mail row with two buttons: the select/avatar button and the open button (.dt-mail-open, data-artifact-id), whose text holds the title, the uploader and the time; there is no Details control.
-    // The open button is the way in: the row is found by its title, and the pane it opens carries the row's actions.
+    // a phone's row on the team page is a shared row (616ad25940): its name (data-artifact-id) holds the title; there is no select button and no Details control.
+    // The name is the way in: the row is found by its title, and the pane it opens carries the row's actions.
     const openSheet = async name => {
         const found = await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(x => (x.querySelector('.dt-mail-title') || x).textContent.trim().startsWith(${JSON.stringify(name)})); if (!b) return 'no row'; b.click(); return 'ok'; })()`);
         assert.equal(found, 'ok', `${name}: ${found}`);
@@ -90,8 +90,8 @@ const { coralReady } = require('./helpers/wait');
         console.log('3. Select the two again: Remove from review is offered (not Send), and they leave');
         await waitFor(`!document.querySelector('dialog.send-review-dialog')`, 'the dialog closed', 4000);
         await ev(`document.querySelector('#team-panel-artifacts .dt-bar-clear, #team-panel-artifacts .dt-bar-close')?.click(); true`);
-        const sel = await ev(`document.querySelectorAll('#team-panel-artifacts tr.dt-selected').length`);
-        if (sel < 2) for (const n of ['plan.txt', 'draft.txt']) await pick(n);
+        const sel = await ev(`document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]').length`);
+        if (sel < 2) for (const [k, n] of ['plan.txt', 'draft.txt'].entries()) assert.equal(await pick(n, k === 0), 'ok', n); // a long press starts the selection again, a tap adds the second
         await openMore();
         await waitFor(`${bar('Remove from review')}.length === 1`, 'Remove from review in the selection bar', 8000);
         assert.equal(await ev(`${bar('Send for review')}.length`), 0, 'files that are for review do not offer Send (it is disabled)');

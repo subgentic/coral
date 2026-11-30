@@ -62,12 +62,12 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('dialog.send-review-dialog[open] input')`, 'the question dialog again', 8000);
         await ev(`(() => { const i = document.querySelector('dialog.send-review-dialog[open] input'); i.value = '  Approve   this  plan?  '; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
         await until(files[0], true, 'plan.txt is for review');
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts tbody tr')].some(r => /plan\\.txt/.test(r.textContent) && /for review/.test(r.textContent))`, 'the row says for review', 10000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].some(r => /plan\\.txt/.test(r.textContent) && /^for review$/i.test(r.querySelector('.ir-status .chip')?.textContent.trim() || ''))`, 'the row says for review', 10000);
         await shot('send_for_review_row');
         console.log('   ✓');
 
         console.log('3. The selection bar sends two files with one question; an empty question is allowed');
-        await ev(`[...document.querySelectorAll('#team-panel-artifacts tbody tr')].filter(r => /draft\\.txt|log\\.txt/.test(r.textContent)).forEach(r => r.querySelector('input[type=checkbox]').click()); true`);
+        await ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].filter(r => /draft\\.txt|log\\.txt/.test(r.textContent)).forEach(r => r.querySelector('[data-ir-ctl=select]').click()); true`);
         await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].some(b => b.textContent === 'Send for review')`, 'the Send for review bar action', 8000);
         await ev(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].find(b => b.textContent === 'Send for review').click(); true`);
         await waitFor(`!!document.querySelector('dialog.send-review-dialog[open] .send-review-go')`, 'the question dialog for two files', 8000);
