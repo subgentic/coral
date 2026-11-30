@@ -83,13 +83,15 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await shot(`footer-v4-${w}-${theme}`);
                 await ev(`document.querySelector('${T} .nl-permission')?.scrollIntoView({block:'center'});true`); await ev(framesJs(2)); await shot(`footer-v4-lower-${w}-${theme}`);
                 await ev(`document.querySelector('${T} .nl-row')?.scrollIntoView({block:'start'});true`);
-                // Waiting on an agent is still the table (not the v19 ledger): its sent-back footer is checked as before
+                // Waiting on an agent is the shared ledger too (mock v3, task #23162): a sent-back file is a waiting row; what you asked is its full-width body line, the agent's state is on its context line, and its steps come after the quote: Wake on a phone's row under it, the hover line (⋯ last) at a mouse
                 await ev(`document.querySelector('[data-needs-tab="agent"]').click();true`);
-                await waitFor(`[...document.querySelectorAll('${T} tbody tr')].some(r=>r.textContent.includes('report.md'))`, 'sent-back footer', 10000);
-                await waitFor(`!!document.querySelector('${T} .inbox-sent-back-ask:not([hidden])') && !!document.querySelector('${T} .inbox-wait-line')`, 'sent-back quote and asleep notice', 10000);
-                const sent = await ev(`(() => { const r=[...document.querySelectorAll('${T} tbody tr')].find(r=>r.textContent.includes('report.md')), f=r.querySelector('.inbox-v4-footer'), quote=r.querySelector('.inbox-sent-back-ask');const rr=r.getBoundingClientRect(), spans=[...r.querySelectorAll('.inbox-sent-back-ask:not([hidden]), .inbox-wait-line')].map(n=>n.getBoundingClientRect().width);return {fullWidth:spans.length>=2 && spans.every(w=>w>rr.width*.7),footer:!!f,below:!!f && (!quote || f.getBoundingClientRect().top>=quote.getBoundingClientRect().bottom-1)};})()`);
-                check(sent.footer && sent.below && sent.fullWidth, at+theme+' sent-back actions are below the quote: '+JSON.stringify(sent));
-                await checkFooterOrder(at+theme+' waiting on an agent');
+                const sentRow = `[...document.querySelectorAll('${T} .nl-waiting-agent')].find(r=>r.textContent.includes('report.md'))`;
+                await ev(framesJs(3)); await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); await ev(framesJs(3)); // its goal group may start folded
+                await waitFor(`!!${sentRow}`, 'sent-back footer', 10000);
+                await waitFor(`!!${sentRow}.querySelector('.inbox-sent-back-ask:not([hidden])') && !!${sentRow}.querySelector('.nl-wait-line .inbox-wait-state')`, 'sent-back quote and asleep notice', 10000);
+                const sent = await ev(`(() => { const r=${sentRow}, quote=r.querySelector('.inbox-sent-back-ask'), q=quote.getBoundingClientRect(), rr=r.getBoundingClientRect(), choices=r.querySelector('.ir-choices'), hover=r.querySelector('.ir-hover'), bs=hover?[...hover.querySelectorAll('button')]:[];
+                    return {fullWidth:q.width>rr.width*.7, phoneWake:!!choices && /^Wake(?![a-z])/.test(choices.textContent.trim()) && choices.getBoundingClientRect().top>=q.bottom-1, hoverMoreLast:!!bs.length && bs.at(-1).matches('.ir-more') && /^Wake(?![a-z])/.test((bs[0].getAttribute('aria-label')||bs[0].textContent).trim())}; })()`);
+                check(sent.fullWidth && (w <= 760 ? sent.phoneWake : sent.hoverMoreLast), at+theme+' sent-back: the quote is full width and the steps follow it (a phone: Wake under it; a mouse: Wake first, ⋯ last): '+JSON.stringify(sent));
                 await shot(`footer-v4-agent-${w}-${theme}`);
                 await ev(`document.querySelector('[data-needs-tab="you"]').click();true`);
                 await waitFor(`[...document.querySelectorAll('${ROW}')].some(r=>r.textContent.includes('plan-1.md'))`, 'return to Waiting on you', 10000);

@@ -1,5 +1,5 @@
 // #22094/v19 retires main-list star/pin geometry and inline actions; see needs_ledger_retired_checks.md.
-// Retain source-qualified goal groups, producer overflow, versions/opened writes, unchanged agent-tab star owner, sent-back state and viewport coverage.
+// Retain source-qualified goal groups, producer overflow, versions/opened writes, sent-back state on Waiting on an agent (its card star retired with the cards, mock v3, task #23162) and viewport coverage.
 // #13888/#13889: real Needs you table, grouping, source identity and accessible pin control.
 const assert=require('node:assert/strict');const fs=require('node:fs');
 const {connect}=require('./agent_view_harness');const {coralReady,framesJs}=require('./helpers/wait');
@@ -29,12 +29,10 @@ for(const [width,theme] of [[1280,'light'],[390,'light'],[320,'light'],[1280,'da
  await ev(`document.querySelector('.artifact-viewer-close').click();true`);
  try { await waitFor(`![...document.querySelectorAll('.nl-file')].find(r=>r.textContent.includes('Document 3.md')).querySelector('.nl-new')`,'new-version attention clears after opening'); } catch(e) { throw new Error(e.message+' '+await ev(`JSON.stringify({fixture:window.__groupRows.find(r=>r.name==='Document 3.md'),row:[...document.querySelectorAll('.nl-file')].find(r=>r.textContent.includes('Document 3.md'))?.textContent,live:document.querySelector('.inbox-live')?.textContent,toasts:[...document.querySelectorAll('.toast')].map(n=>n.textContent)})`)); }
  await ev(`document.querySelector('[data-needs-tab="agent"]').click();true`);
- const waitingId='e'.padStart(64,'0');
- await waitFor(`!!document.querySelector('[data-review-artifact="${waitingId}"]')`,'the sent-back file is on Waiting on an agent');
- assert.equal(await ev(`document.querySelector('[data-review-artifact="${waitingId}"]').closest('tr').classList.contains('dt-read')`),true,'sent-back without news stays visible and uncounted');
- await ev(`document.querySelector('[data-review-artifact="${waitingId}"]').closest('tr').querySelector('.inbox-review-star').click();true`);
- await waitFor(`window.__groupCalls.length===1`,'the unchanged agent tab still stars through its owner');
- assert.equal(await ev(`window.__groupCalls[0].method`),'PUT');
+ const waitingRow=`[...document.querySelectorAll('.nl-waiting-agent')].find(r=>r.textContent.includes('Waiting 14.md'))`; // Waiting on an agent is the shared ledger (mock v3, task #23162): the sent-back file is a waiting row
+ await waitFor(`!!${waitingRow}`,'the sent-back file is on Waiting on an agent');
+ assert.equal(await ev(`!${waitingRow}.classList.contains('ir-unread')&&!${waitingRow}.querySelector('.nl-new')`),true,'sent-back without news stays visible and uncounted');
+ // the #19904 card's star is retired on this tab with the cards: mock v3's waiting row offers the agent's steps (Wake or Start, Open agent, Reassign, Stop waiting), as v19 retired the star on Waiting on you (task #23162)
  await ev(`document.querySelector('[data-needs-tab="you"]').click();true`);
  await waitFor(`!!document.querySelector('.needs-ledger')`,'back to the ledger');
  assert.ok(await ev(`![...document.querySelectorAll('.nl-file')].some(r=>r.textContent.includes('Waiting 14.md'))`),'sent-back without news stays out of Waiting on you');

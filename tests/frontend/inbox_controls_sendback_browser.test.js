@@ -67,9 +67,9 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`(async()=>{window.__waiting=[{kind:'comment_sent',id:${713+width},board:'${team}',agent:{name:'Writer A',session_id:'sess-awake'},since:new Date().toISOString(),operator_words:'Please add a summary table.',artifact:{hex:(2).toString(16).padStart(64,'0'),name:'Awake file.txt'},thread_id:713}];const W=await import((window.__coralStatic||'/static/')+'inbox_waiting_agent.js');await W.load({force:true});document.querySelector('[data-needs-tab="agent"]').click();})()`);
                 await waitFor(`!!(${row('Awake file.txt')})`, 'sent-back file before stopping');
                 check(await ev(`[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tbody tr')].filter(r=>r.textContent.includes('Awake file.txt')).length === 1`), 'item 8: request-changes comment initially shares its file row');
-                await ev(`(${row('Awake file.txt')}).querySelector('[aria-label^="More actions for"]').click()`);
-                await waitFor(`[...document.querySelectorAll('.inbox-row-more [role=menuitem]')].some(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting')`, 'Stop waiting menu');
-                await ev(`[...document.querySelectorAll('.inbox-row-more [role=menuitem]')].find(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting').click()`);
+                await ev(`(${row('Awake file.txt')}).querySelector('.ir-more').click()`); // the waiting row's ⋯ (mock v3, task #23162: the shared ledger, not the #19904 card)
+                await waitFor(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].some(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting')`, 'Stop waiting menu');
+                await ev(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(b=>b.getClientRects().length && b.textContent.trim()==='Stop waiting').click()`);
                 await waitFor(`window.__reviewItems.find(a=>a.name==='Awake file.txt').tags.includes('ignored')`, 'file ignored by the server');
                 await ev(`(async()=>{await (await import((window.__coralStatic||'/static/')+'inbox_reviews.js')).refreshReviews(true);})()`);
                 check(await ev(`!(${row('Awake file.txt')})`), 'item 8: one Stop waiting removes file and matching request-changes comment');
