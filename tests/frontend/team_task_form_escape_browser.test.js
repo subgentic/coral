@@ -19,8 +19,8 @@ const TEAM = `tfe-${Date.now() % 100000}`;
         await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM);
         await goTab(ev, settle, 'Tasks');
         // wait for what the next step needs, not a fixed pause: on a slow machine the tasks are drawn late. Any task will do: task numbers are the server's, so on a server other suites used the first seeded task is not #1 (#11002)
-        await waitFor(`[...document.querySelectorAll('button')].some(b => /^Open task #[0-9]+/.test(b.getAttribute('aria-label') || ''))`, 'the seeded tasks', 20000);
-        await ev(`[...document.querySelectorAll('button')].find(b => /^Open task #[0-9]+/.test(b.getAttribute('aria-label') || '')).focus(); true`); await key('Enter', 13, '\r');
+        await waitFor(`!!document.querySelector('#team-panel-tasks .ir-row[data-task-id] .ir-name')`, 'the seeded tasks', 20000);
+        await ev(`document.querySelector('#team-panel-tasks .ir-row[data-task-id] .ir-name').focus(); true`); await key('Enter', 13, '\r');
         await waitFor(`[...document.querySelectorAll('.team-task-page button')].some(b => /^Complete/.test(b.textContent.trim()))`, 'the task page', 20000);
         await ev(`[...document.querySelectorAll('.team-task-page button')].find(b => /^Complete/.test(b.textContent.trim())).focus(); true`); await key('Enter', 13, '\r');
         await waitFor(`document.activeElement && document.activeElement.id === 'task-complete-message'`, 'the completion form takes focus', { timeout: 6000 });

@@ -16,7 +16,7 @@
     /* the phone toolbar is one row: the state select, "Sort: Updated", + Task; no search, no Group by */
     #team-panel-tasks .list-bar-search-row { flex-wrap: nowrap; gap: var(--toolbar-gap); }
     #team-panel-tasks .list-bar-search-row > :is(.list-bar-search-wrap, .team-tb-group, .list-bar-count) { display: none; }
-    #team-panel-tasks .list-bar-search-row > :is(.team-tb-select, .tasks-sort-select) { display: block; flex: 0 1 auto; width: auto; min-width: 0; }
+    #team-panel-tasks .list-bar-search-row > :is(.team-tb-select, .tasks-sort-select) { display: block; flex: 0 1 auto; width: auto; min-width: 0; height: var(--control-touch-height, 44px); }
     #team-panel-tasks .list-bar-search-row > .team-tb-action { margin-left: auto; flex: none; }
     /* a three-line row: the title (two lines), the goal and the files, then status, agent and time */
     .tasks-rows .ir-main > .ir-title > .ir-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; padding-block: 0; margin-block: 0; } /* the tap padding would show a third line; the title line keeps its own */
@@ -24,3 +24,5 @@
     .tasks-rows .ir-context > .ir-link { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tasks-rows .ir-side > .ir-actions .ir-more { border: 0; background: none; box-shadow: none; min-width: 44px; min-height: 44px; }
 }
+
+.tasks-new-btn { white-space: pre; } /* keep the space in "+ Task" (a flex button trims it) */

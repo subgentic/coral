@@ -37,7 +37,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + `/team/${B}/tasks` }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await waitFor(`!!document.querySelector('.btn-create-task')`, at + 'the Tasks tab', 10000);
             assert.equal(await ev(`document.querySelector('.btn-create-task').getAttribute('aria-label')`), 'New task', at + 'the Tasks bar says New task (to a screen reader and a tooltip)');
-            if (w > 390) assert.equal(await ev(`document.querySelector('.btn-create-task').textContent.trim()`), 'New task', at + 'the Tasks bar says New task'); // a phone's toolbar has the compact + (#12230)
+            assert.equal(await ev(`document.querySelector('.btn-create-task').textContent.trim()`), '+ Task', at + 'the Tasks bar reads + Task (mock v4), named New task'); // the plus is an aria-hidden glyph, the name is the aria-label
             // a dialog: no Close X, Cancel closes it
             await ev(`window.showJobModal().then(() => true)`); // the form loads on first use (#10218)
             await waitFor(`getComputedStyle(document.getElementById('job-modal')).display !== 'none'`, at + 'New job', 8000);

@@ -6,7 +6,7 @@ import { browserLocal } from './safe_storage.js';
 import { pollEvery } from './overload.js';
 import { whenText } from './when_text.js';
 import { importOnce } from './import_once.js';
-const { rowFocusTarget, stateChip, el } = await importOnce('./team_table.js'); // lazy: its failure is retried
+const { stateChip, el } = await importOnce('./team_table.js'); // lazy: its failure is retried
 const { statusWord, isBacklog } = await importOnce('./backlog_word.js'); // Backlog (#22048): lazy, the start bundle stays net zero
 const DT = await importOnce('./data_table.js'); // the one table (#7743)
 const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is one shared helper (#12182)
@@ -127,8 +127,8 @@ async function loadMore() {
     model.loadingMore = false;
     draw();
     say(`${model.rows.length - before} more tasks`);
-    const first = root && root.querySelectorAll('tbody tr')[before];
-    first?.querySelector('.dt-primary')?.focus();
+    const first = root && root.querySelectorAll('.ir-row[data-task-id]')[before];
+    (first?.querySelector('.ir-name') || first)?.focus();
 }
 
 // ── search, filters and sort (#4744): with one on, the tasks come from the task query (the server matches every task of the board, not the loaded page); "Open first" is the open tasks, then the done ones ──
@@ -247,7 +247,7 @@ function draw() {
     const query = TF.isQuery(model.filters), L = model.q, all = rowsNow(), failed = query ? L.error : model.failed;
     const c = counts();
     newTask = newTask || TV.newTaskButton();
-    { const want = PHONE.matches ? '+ Task' : 'New task'; if (newTask.textContent !== want) newTask.textContent = want; } // a phone says "+ Task" (mock v4); its name stays New task (the button's aria-label)
+    if (!newTask.querySelector('[aria-hidden]')) { const plus = document.createElement('span'); plus.setAttribute('aria-hidden', 'true'); plus.textContent = '+'; newTask.classList.add('tasks-new-btn'); newTask.replaceChildren(plus, ' Task'); } // "+ Task" at every width (mock v4); the plus is a glyph and the button's name stays New task (its aria-label, create_button_census)
     // The one toolbar line (#7717): the list bar's own row holds the search, the state pills (one compact select when they do not fit), the Filters icon and + Task at the right.
     // (the phone form of the toolbar is team_tasks.css: the state select keeps its words, mock v4; not phone_lists.css's icon-only select)
     Toolbar.adopt(bar.node.querySelector('.list-bar-search-row'), {
@@ -347,7 +347,7 @@ export function showTasks(host, project, h = {}) {
     return loadTasks();
 }
 
-export function focusTaskRow(id) { const b = root && rowFocusTarget(root, `t${id}`); if (b) { b.focus(); return true; } return false; }
+export function focusTaskRow(id) { const r = root && [...root.querySelectorAll('.ir-row[data-task-id]')].find(x => x.dataset.taskId === String(id)), b = r && (r.querySelector('.ir-name') || r); if (b) { b.focus(); return true; } return false; }
 
 /** A task by id: the list's item when it is read, else the route's. */
 export async function readTask(project, id, onMissing, onUnread) {

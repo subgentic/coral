@@ -36,13 +36,13 @@ const TEAM = `qa-design-${Date.now() % 100000}`;
 
             await S.run(`${label}: item 4, the Board tab has the other tabs' top and left edge, "Search the board" and the page's buttons`, async () => {
                 await goTab(ev, settle, 'Tasks'); await settle(500);
-                const tasks = await searchBox(); assert.ok(tasks, 'the Tasks tab has its search box');
+                const tasks = await searchBox(); assert.equal(!!tasks, !mobile, 'the Tasks tab has its search box (a phone has none: team mock v4, task #22591)');
                 await goTab(ev, settle, 'Board'); await settle(700);
                 assert.equal(await ev(`!!document.querySelector('.mb-search-toggle')`), false, 'no Search disclosure row on any width: the field and its icons are shown directly (#7713)');
                 const m = await searchBox(); assert.ok(m, 'the Board tab has its search box');
                 assert.equal(m.ph, 'Search the board', 'the placeholder');
-                assert.ok(Math.abs(m.left - tasks.left) <= 1, `the search box's left edge ${m.left} is the Tasks tab's ${tasks.left}`);
-                assert.ok(Math.abs(m.top - tasks.top) <= 6, `its top ${m.top} is the Tasks tab's ${tasks.top} (not 4 px under the tab strip)`);
+                if (tasks) assert.ok(Math.abs(m.left - tasks.left) <= 1, `the search box's left edge ${m.left} is the Tasks tab's ${tasks.left}`);
+                if (tasks) assert.ok(Math.abs(m.top - tasks.top) <= 6, `its top ${m.top} is the Tasks tab's ${tasks.top} (not 4 px under the tab strip)`);
                 // the toolbar is the Artifacts and Tasks tabs' (#7686): the Filters icon and the More icon (the jumps are its menu items), no text buttons
                 const btns = await ev(`[['.list-bar-toggle', 'Filters'], ['.list-bar-more-btn', 'More board actions']].map(([sel, n]) => { const b = ${panel()}.querySelector(sel); if (!b || !window.__na.vis(b)) return [n, null]; return [n, [b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().height)]]; })`);
                 for (const [n, v] of btns) { assert.ok(v, `${n} is there`); assert.deepEqual([v[0], v[1] >= 32], [n, true], `${n} is an icon button of 32 px or more: ${JSON.stringify(v)}`); }
@@ -54,14 +54,14 @@ const TEAM = `qa-design-${Date.now() % 100000}`;
                 const t = await ev(`(() => { const p = ${panel()}; const vis = e => e && window.__na.vis(e) && e.getBoundingClientRect().height > 0; const row = p.querySelector('.list-bar-search-row');
                     const nt = [...p.querySelectorAll('button')].find(b => (b.textContent.trim() === 'New task' || b.getAttribute('aria-label') === 'New task' || b.title === 'New task') && vis(b)); const search = p.querySelector('input.list-bar-search'), chips = p.querySelector('.team-tb-pills'), sel = p.querySelector('.team-tb-select'), tog = p.querySelector('.list-bar-toggle');
                     const mid = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
-                    return { inRow: row.contains(nt), pillsShown: vis(chips), selectShown: vis(sel), sameLine: [search, nt, tog].every(e => Math.abs(mid(e) - mid(search)) < 8) && (vis(chips) ? Math.abs(mid(chips) - mid(search)) < 8 : true), newLast: nt.getBoundingClientRect().right >= Math.max(...[...row.children].filter(vis).map(e => e.getBoundingClientRect().right)) - 1,
-                        newH: Math.round(nt.getBoundingClientRect().height), searchH: Math.round(search.getBoundingClientRect().height), countLine: !!p.querySelector('.team-count-line'),
+                    return { inRow: row.contains(nt), pillsShown: vis(chips), selectShown: vis(sel), sameLine: search ? [search, nt].every(e => Math.abs(mid(e) - mid(search)) < 8) && (vis(chips) ? Math.abs(mid(chips) - mid(search)) < 8 : true) : null, filtersIcon: vis(tog), newLast: nt.getBoundingClientRect().right >= Math.max(...[...row.children].filter(vis).map(e => e.getBoundingClientRect().right)) - 1,
+                        newH: Math.round(nt.getBoundingClientRect().height), searchH: search ? Math.round(search.getBoundingClientRect().height) : 0, countLine: !!p.querySelector('.team-count-line'),
                         clipped: [...p.querySelectorAll('.team-tb-pills .goals-chip')].filter(c => vis(c) && c.scrollWidth > c.clientWidth + 1).map(c => c.textContent), side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
                 assert.equal(t.inRow, true, 'New task is on the list bar\'s own row'); assert.equal(t.newLast, true, 'and is the last control at the right');
                 assert.equal(t.countLine, false, 'no count line under the toolbar');
                 assert.deepEqual(t.clipped, [], 'no chip clips its text'); assert.ok(t.side <= 0, 'no sideways page scroll');
                 if (mobile) { assert.equal(t.selectShown, true, 'a phone has the compact select, not the strip'); assert.equal(t.pillsShown, false); assert.ok(t.newH >= 43.5, `New task is a 44 px target (${t.newH})`); }
-                else { assert.equal(t.sameLine, true, 'the field, the pills, the Filters icon and New task share one line'); assert.ok(t.newH <= t.searchH + 4, `New task is not taller than the field (${t.newH} against ${t.searchH})`); }
+                else { assert.equal(t.sameLine, true, 'the field, the pills and New task share one line; the Filters icon is gone (mock v4)'); assert.equal(t.filtersIcon, false); assert.ok(t.newH <= t.searchH + 4, `New task is not taller than the field (${t.newH} against ${t.searchH})`); }
             });
 
             if (!mobile) await S.run(`${label}: item 6 (#15857: the Chat column is gone), Details is reachable from the row's own action bar (its button or the ⋯ menu)`, async () => {

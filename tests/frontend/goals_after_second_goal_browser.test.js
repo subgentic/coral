@@ -51,11 +51,12 @@ const { coralReady } = require('./helpers/wait');
         // tasks: one group per goal
         await open(`/team/${B}/tasks`, `!!document.querySelector('#team-panel-tasks [data-filter="all"]') && !/Loading tasks/.test(document.getElementById('team-panel-tasks').textContent)`);
         await ev(`document.querySelector('#team-panel-tasks [data-filter="all"]').click(); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-tasks tbody tr.dt-group').length === 2`, 'All tasks grouped by both goals');
-        const heads = await ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr.dt-group')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
+        await ev(`document.querySelector('#team-panel-tasks .team-tb-group').click(); true`); // the rows are ungrouped until Group by: Goal (mock v4)
+        await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal').length === 2`, 'All tasks grouped by both goals');
+        const heads = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
         assert.ok(heads.length === 2 && /Habit tracker/.test(heads[0]) && /reminders/.test(heads[1]), 'the tasks are grouped by goal: ' + JSON.stringify(heads));
-        const goalCells = await ev(`[...document.querySelectorAll('#team-panel-tasks tbody tr:not(.dt-group) [data-goal-link]')].map(a => a.textContent.trim())`);
-        assert.ok(goalCells.length >= 2 && goalCells.every(c => /^#\d+ /.test(c)) && new Set(goalCells.map(c => c.slice(0, 4))).size === 2, 'the Goal column leads with the number, so near-identical names differ at the start: ' + JSON.stringify(goalCells));
+        // grouped under goal heads the Goal column is gone (the head says it): each head leads with the goal's number, so near-identical names differ at the start
+        assert.ok(heads.every(h => /#\d+/.test(h.slice(0, 12))) && new Set(heads.map(h => (h.match(/#\d+/) || [])[0])).size === 2, 'the goal heads lead with the number: ' + JSON.stringify(heads));
         console.log('PASS after a second goal: All retains finished goals and tasks grouped by goal');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
