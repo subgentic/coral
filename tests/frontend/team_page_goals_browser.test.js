@@ -17,8 +17,8 @@ const GOAL = 'Explore goals with two teams';
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     const click = async (sel, rx, what) => { assert.ok(await ev(`(() => { const e = window.__tp.find(${JSON.stringify(sel)}, ${rx}); if (!e) return false; e.click(); return true; })()`), `no visible ${what || sel} named ${rx}`); await settle(350); };
-    const headers = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return t ? [...t.querySelectorAll('th:not(.dt-check), [role=columnheader]:not(.dt-check)')].map(h => window.__na.text(h)) : null; })()`);
-    const rowsOf = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return t ? [...t.querySelectorAll('tbody tr, [role=row]')].filter(r => !r.querySelector('th, [role=columnheader]')).map(r => window.__na.text(r)) : null; })()`);
+    const headers = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return t ? [...t.querySelectorAll('th:not(.dt-check), [role=columnheader]:not([data-col=sel]):not([data-col=fold])')].map(h => window.__na.text(h)) : null; })()`);
+    const rowsOf = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return m ? [...m.querySelectorAll('.goal-decision-head, .team-goals-tracker > .ir-list > .ir-row')].map(r => window.__na.text(r)) : null; })()`);
     const h2 = () => ev(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return e ? window.__na.text(e) : ''; })()`);
     const activeName = () => ev(`(() => { const e = document.activeElement; return e ? window.__na.text(e) : ''; })()`);
     try {
@@ -34,21 +34,21 @@ const GOAL = 'Explore goals with two teams';
             await S.run(`${label}: Goals is a table with the columns Goal, State, Progress, Updated, a row per goal, and a New goal button`, async () => {
                 assert.ok(await onGoals, 'the team page is open');
                 if (!mobile) { const hd = await headers(); assert.ok(hd, 'Goals has a table');
-                    assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 4), ['Goal', 'State', 'Progress', 'Updated'], 'the columns'); } // a phone has the shared phone form (#12230): two-line rows, no column heads
+                    assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 4), ['Goal', 'Progress', 'Status', 'Updated'], 'the columns'); } // a phone has the shared phone form (#12230): two-line rows, no column heads
                 const rows = (await rowsOf()).filter(r => !/ no goal\b/.test(r)); assert.equal(rows.length, 2, `a row per goal (got ${rows.length}); the tasks with no goal are the last row (#7717)`);
                 assert.ok(rows.some(r => r.includes(GOAL)) && rows.some(r => r.includes('Plan the release notes')), 'the two goals are the rows');
-                assert.equal(await ev(`!!window.__tp.page().querySelector('.dt-table')`), true, 'Goals uses the shared table');
-                if (mobile) { const sides = await ev(`[...window.__tp.page().querySelectorAll('tbody .dt-mail-time')].map(e => e.textContent)`); assert.ok(sides.some(t => /\d+\/\d+/.test(t)), 'a phone row says the state and the task count (1/2): ' + JSON.stringify(sides)); }
-                if (mobile) assert.ok(await ev(`(() => { const t = [...window.__tp.page().querySelectorAll('tbody .dt-mail-time')].filter(e => /\\d+\\/\\d+/.test(e.textContent)); return t.length > 0 && t.every(e => { const m = e.querySelector('.status-mark .status-shape'); return !!m && m.getClientRects().length > 0; }); })()`), 'a phone row says its state with the mark before the words, not only the words (#16422)');
-                else { const progress = await ev(`(() => { const p = window.__tp.page().querySelector('progress'); return p && { max: p.max, value: p.value, label: p.getAttribute('aria-label') }; })()`);
-                assert.ok(progress && progress.max > 0 && progress.label === `${progress.value} of ${progress.max} done`, 'progress exposes the task counts'); }
-                if (mobile) assert.equal(await ev(`!!window.__tp.page().querySelector('.dt-box.dt-mail-on')`), true, 'a phone has the shared phone form: mail rows, no column heads (#12230)');
+                assert.equal(await ev(`!!window.__tp.page().querySelector('.goal-decision-list-rows.ir-list')`), true, 'Goals uses the shared row library');
+                if (mobile) { const sides = await ev(`[...window.__tp.page().querySelectorAll('.goal-decision-head .ir-side')].map(e => e.textContent)`); assert.ok(sides.some(t => /\d+\/\d+/.test(t)), 'a phone row says the state and the task count (1/2): ' + JSON.stringify(sides)); }
+                assert.ok(await ev(`(() => { const rows = [...window.__tp.page().querySelectorAll('.goal-decision-head')]; return rows.length > 0 && rows.every(r => !!r.querySelector('.ir-kind svg, svg.ir-kind') && !!r.querySelector('.ir-status .chip')); })()`), 'every goal has its flag and state pill');
+                const progress = await ev(`(() => { const p = window.__tp.page().querySelector('.goal-decision-head .ir-prog'); return p && { text: p.textContent, label: p.getAttribute('aria-label') }; })()`);
+                assert.ok(progress && /\d+\/\d+ tasks done/.test(progress.text) && /\d+ of \d+ done/.test(progress.label), 'inline progress exposes task counts');
+                if (mobile) assert.equal(await ev(`!!window.__tp.page().querySelector('.ir-head')`), false, 'phone has two-band shared rows without column headers');
                 else {
-                    await ev(`window.__tp.page().querySelector('.dt-sort[data-key="goal"]').click()`);
-                    assert.equal(await ev(`window.__tp.page().querySelector('th[data-key="goal"]').getAttribute('aria-sort')`), 'ascending');
-                    await ev(`window.__tp.page().querySelector('.dt-sort[data-key="goal"]').click()`);
-                    assert.equal(await ev(`window.__tp.page().querySelector('th[data-key="goal"]').getAttribute('aria-sort')`), 'descending');
-                    const names = await ev(`Array.from(window.__tp.page().querySelectorAll('tbody .dt-primary'), e => e.textContent)`);
+                    await ev(`window.__tp.page().querySelector('.ir-sort[data-ir-ctl="sort:name"]').click()`);
+                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"]').getAttribute('aria-sort')`), 'ascending');
+                    await ev(`window.__tp.page().querySelector('.ir-sort[data-ir-ctl="sort:name"]').click()`);
+                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"]').getAttribute('aria-sort')`), 'descending');
+                    const names = await ev(`Array.from(window.__tp.page().querySelectorAll('.goal-decision-title, .team-goals-tracker > .ir-list > .ir-row .ir-name'), e => e.textContent)`);
                     assert.deepEqual(names.slice(0, 2), ['Plan the release notes', GOAL], 'descending title sort');
                     assert.match(names.at(-1), /no goal/, 'no-goal navigation stays last');
                 }

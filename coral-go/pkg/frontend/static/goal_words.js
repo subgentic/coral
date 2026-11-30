@@ -21,6 +21,12 @@ export function stateWord(goal) {
     return s;
 }
 
+/** Unknown Hub states keep a neutral pill, including names inherited from Object.prototype. */
+export function stateTone(goal) {
+    const tones = { active: 'blue', blocked: 'amber', done: 'green' }, key = String(goal?.state || '').toLowerCase();
+    return Object.hasOwn(tones, key) ? tones[key] : 'neutral';
+}
+
 /** A task's state, one word each (a task is blocked, never "blocked on" in a row). */
 export const taskStateWord = (state) => {
     const s = String(state || '').toLowerCase();

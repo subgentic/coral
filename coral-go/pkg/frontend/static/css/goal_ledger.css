@@ -40,3 +40,11 @@
 .gl-state-menu .menu-item{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .gl-state-count{color:var(--text-secondary);font-weight:var(--fw-regular)}
 @media (max-width:639px),(pointer:coarse) and (max-height:500px) and (max-width:950px){#group-table-view .gl-summary{display:none}} /* the phone bar's query (PHONE_BAR_QUERY): its pill says the count instead (phone_bar_search.js, task #22851) */
+/* The team Goals tab uses the same ledger with Goal / Progress / Status / Updated. */
+.team-goals-tracker .ir-trow > .ir-side > .ir-prog{grid-column:3;justify-self:start}
+.team-goals-tracker .ir-trow > .ir-side > .ir-status{grid-column:4}
+.team-goals-tracker .ir-trow > .ir-side > .ir-time{grid-column:5}
+.team-goals-tracker .ir-trow > .ir-side > [data-col=fold]{grid-column:6}
+.team-goals-tracker .ir-trow > .ir-side > .ir-actions{grid-column:4 / 6}
+.team-goals-tracker .ir-prog{font-size:var(--fs-sm)}
+.team-goals-tracker .ir-table .ir-group{border-top:1px solid var(--border)}

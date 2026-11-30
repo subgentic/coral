@@ -10,10 +10,10 @@ const BASE = require('./test_base').BASE;
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady();
         const r = await ev(`(async () => {
-            const m = await import((window.__coralStatic || '/static/') + 'goal_columns.js');
-            const col = m.goalColumns({}, ['state'])[0], out = Object.create(null);
+            const m = await import((window.__coralStatic || '/static/') + 'goal_words.js');
+            const rows = await import((window.__coralStatic || '/static/') + 'inbox_row.js'); const out = Object.create(null);
             for (const state of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'bogus', 'active', 'Done']) {
-                try { const n = col.cell({ id: 1, title: 'g', state, rollup: {} }); out[state] = n instanceof Node ? (n.getAttribute('data-state') || n.className || n.outerHTML.slice(0, 80)) : String(n); } catch (e) { out[state] = 'THROWS ' + e.message; }
+                try { const n = rows.rowOf({ kind: 'goal', key: state, title: 'g', status: { text: m.stateWord({state}), tone: m.stateTone({state}) } }).row.querySelector('.chip'); out[state] = n instanceof Node ? (n.getAttribute('data-state') || n.className || n.outerHTML.slice(0, 80)) : String(n); } catch (e) { out[state] = 'THROWS ' + e.message; }
             }
             return out; })()`);
         for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'bogus']) assert.ok(!/^THROWS/.test(r[k]), `${k} does not throw: ${JSON.stringify(r)}`);
