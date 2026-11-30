@@ -31,13 +31,21 @@ const _asked = new Map(); // hex -> the words of the Operator's last change requ
 /** One line of what the Operator asked for, read from the file's thread (the Operator's own newest top-level comment, "Changes requested:" cut off). Empty until it arrives, and when there is none. */
 export function sentBackExcerpt(row, server, board) {
     const line = document.createElement('span'); line.className = 'inbox-sent-back-ask'; line.hidden = true;
-    if (row.new_comments > 0) return line; // reading the thread marks it seen: a row with news keeps its New comments marker until the Operator opens it
+    const rep = row.agent_reply && row.agent_reply.body ? row.agent_reply : null; // the agent's newest reply in the thread (task #22827): "Orchestrator replied 1 min ago: “On it”", or "asked: ..." when it needs the Operator
+    const show = (asked, ago) => { // the line's words: what the Operator asked, then the agent's reply
+        const cut = t => (t.length > 140 ? `${t.slice(0, 139)}\u2026` : t), who = String(rep?.agent || 'The agent').replace(/\s+/g, ' ').trim();
+        const said = rep ? `${who} ${rep.needs_you ? 'asked' : `replied${ago ? ` ${ago} ago` : ''}`}: \u201c${cut(String(rep.body).replace(/\s+/g, ' ').trim())}\u201d` : '';
+        const text = [asked ? `You asked: \u201c${cut(asked)}\u201d` : '', said].filter(Boolean).join(' \u00b7 ');
+        if (text) { line.textContent = text; line.title = [asked, rep?.body].filter(Boolean).join('\n'); line.hidden = false; }
+    };
+    const agoOf = () => (rep ? importOnce('./waiting_text.js').then(m => m.shortWait(rep.at)).catch(() => '') : Promise.resolve(''));
+    if (row.new_comments > 0) { agoOf().then(ago => show('', ago)); return line; } // reading the thread marks it seen: a row with news keeps its New comments marker until the Operator opens it
     const key = `${row.team}|${row.hex}`;
     if (!_asked.has(key)) _asked.set(key, importOnce('./artifact_comments_api.js').then(m => m.listComments(row.hex, server, board)).then(d => {
         const mine = d.comments.filter(c => c.mine && c.parentId == null && !c.deleted && c.body.trim());
         const last = mine[mine.length - 1];
         return last ? last.body.replace(/^\s*Changes requested:\s*/i, '').replace(/\s+/g, ' ').trim() : '';
     }).catch(() => ''));
-    _asked.get(key).then(t => { if (t) { line.textContent = `You asked: “${t.length > 140 ? `${t.slice(0, 139)}…` : t}”`; /* the mock's quote, as a comment row says You commented (#20101) */ line.title = t; line.hidden = false; } });
+    Promise.all([_asked.get(key), agoOf()]).then(([t, ago]) => show(t, ago));
     return line;
 }

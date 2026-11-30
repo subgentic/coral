@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/store"
 )
 
 // tagNewComments is the word the list answers as a tag for the rows that have unseen agent replies (#12026); no file is stored with it.
@@ -119,6 +121,35 @@ func (h *BoardHandler) attachReviewNotes(r *http.Request, items []teamArtifact) 
 		}
 	}
 	return true
+}
+
+// agentReplyView is a send-back's newest agent reply as a row carries it (task #22827): the words cut, and whether the agent asked for the Operator.
+type agentReplyView struct {
+	Agent    string `json:"agent"`
+	At       string `json:"at"`
+	Body     string `json:"body"`
+	NeedsYou bool   `json:"needs_you,omitempty"`
+}
+
+// SetAgentReplies tells the board where to read the newest agent reply per send-back thread (task #22827). nil: none.
+func (h *BoardHandler) SetAgentReplies(fn func(ctx context.Context) (map[string]store.AgentReplyNote, error)) {
+	h.agentReplies = fn
+}
+
+// attachAgentReplies puts AgentReply on the rows that have changes requested. It only reads; the Operator's alone, as the comments are.
+func (h *BoardHandler) attachAgentReplies(r *http.Request, items []teamArtifact) {
+	if h.agentReplies == nil || len(items) == 0 || !operatorOrKeyCaller(r) {
+		return
+	}
+	notes, err := h.agentReplies(r.Context())
+	if err != nil || len(notes) == 0 {
+		return
+	}
+	for i := range items {
+		if n, ok := notes[items[i].ID]; ok && hasTag(items[i].Tags, "changes requested") {
+			items[i].AgentReply = &agentReplyView{Agent: clitext.CleanName(n.Agent), At: n.At, Body: cutWords(n.Body, reviewNoteCap), NeedsYou: n.NeedsYou}
+		}
+	}
 }
 
 // SetDraftCounts tells the board where to read the reviewer's draft comments, per artifact id (#21194): the file's row says how many are waiting to be sent. nil: none.

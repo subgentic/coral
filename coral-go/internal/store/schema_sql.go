@@ -208,6 +208,10 @@ CREATE TABLE IF NOT EXISTS artifact_comment_seen (
 	comment_id INTEGER PRIMARY KEY,
 	seen_at    TEXT NOT NULL
 );
+-- An agent's reply that asks for the Operator (coral-agent artifact reply --needs-you, task #22827): on a file sent back, only such a reply moves it from Waiting on an agent to Needs you. One row per reply.
+CREATE TABLE IF NOT EXISTS artifact_reply_needs_you (
+	comment_id INTEGER PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS artifact_comment_locks (
 	scope TEXT NOT NULL,
 	key   TEXT NOT NULL,

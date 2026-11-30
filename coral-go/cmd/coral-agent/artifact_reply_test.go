@@ -168,3 +168,25 @@ func TestReplyAndCommentsTakeAGoalLinkAndNothingLooseInItsPlace(t *testing.T) {
 		t.Fatal("download takes artifacts alone")
 	}
 }
+
+// Task #22827: --needs-you (before or after the other arguments) adds needs_you to the body, and nothing else changes; without it the body is the text alone.
+func TestReplyNeedsYouFlagIsSentAsNeedsYou(t *testing.T) {
+	var got struct{ method, path, ctype, body string }
+	srv := replyServer(t, http.StatusCreated, `{"id":9}`, &got)
+	defer srv.Close()
+	for _, args := range [][]string{
+		{"artifact", "reply", "coral://artifacts/" + replyDigest, "7", "Keep the guest path?", "--needs-you"},
+		{"artifact", "reply", "--needs-you", "coral://artifacts/" + replyDigest, "7", "Keep the guest path?"},
+	} {
+		if code, out, _ := runAgent(t, srv.URL, args...); code != 0 || !strings.Contains(out, "Reply posted (comment 9)") {
+			t.Fatalf("%v: exit %d, %q", args, code, out)
+		}
+		var body map[string]any
+		if err := json.Unmarshal([]byte(got.body), &body); err != nil || body["body"] != "Keep the guest path?" || body["needs_you"] != true || len(body) != 2 {
+			t.Fatalf("%v: the body is the text and needs_you: %q", args, got.body)
+		}
+	}
+	if code, _, _ := runAgent(t, srv.URL, "artifact", "reply", "coral://artifacts/"+replyDigest, "7", "On it"); code != 0 || strings.Contains(got.body, "needs_you") {
+		t.Fatalf("a plain reply does not carry the flag: exit %d, %q", code, got.body)
+	}
+}

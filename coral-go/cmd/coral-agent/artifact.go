@@ -74,7 +74,7 @@ Windows use coral-board post --file <path> (coral-board help windows); in Bash,
 coral-board post - <<'EOF' (body and closing EOF on separate lines).
 Never put backticks or $( ) inside a double-quoted post argument.`
 
-const artifactReplyUsageText = `Usage: coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | ->
+const artifactReplyUsageText = `Usage: coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | -> [--needs-you]
 
 reply answers a comment the Operator sent you (the message names this exact command with the
 link and the comment id filled in): it posts your text into that comment's thread, as you, and
@@ -82,7 +82,11 @@ only into a thread you were asked into. Give the text as one argument, or - to r
 standard input (for several lines or quotes). At most 5 replies of 8 KiB each per thread; a
 reply is checked for secrets before it is kept. A refusal (not asked, the thread ended, too many
 replies, the board paused or asleep) prints Coral's reason and exits non-zero. The options may
-stand before or after the link.`
+stand before or after the link.
+
+A file the Operator sent back (Request changes) stays in their "Waiting on an agent" after a plain reply:
+Coral does not guess from your words. Add --needs-you when you need an answer from them (a question, a
+choice); only then does the file move to their Needs you. A new version of the file moves it too.`
 
 const artifactReviewUsageText = `Usage: coral-agent artifact review <coral://artifacts/digest | file id> [--question TEXT]
 
@@ -309,6 +313,16 @@ func uploadArtifactFull(serverURL, file, name, mediaType, sid, newVersionOf, tas
 // cmdArtifactReply is "coral-agent artifact reply <link> <comment-id> <text | ->" (#6523): the reply to a comment the Operator sent this agent (the Send-to-agent message names this
 // command with the ids filled in). The text is one argument, or - for standard input.
 func cmdArtifactReply(args []string) {
+	needsYou := false
+	var rest []string
+	for _, a := range args { // --needs-you may stand anywhere among the arguments
+		if a == "--needs-you" {
+			needsYou = true
+			continue
+		}
+		rest = append(rest, a)
+	}
+	args = rest
 	if len(args) != 3 {
 		fmt.Fprintf(os.Stderr, "Error: reply needs the artifact link, the comment id and the text (or - for standard input)\n%s\n", artifactUsageText)
 		os.Exit(2)
@@ -322,7 +336,7 @@ func cmdArtifactReply(args []string) {
 		}
 		text = string(b)
 	}
-	if err := replyToComment(serverURL, args[0], args[1], text, os.Stdout); err != nil {
+	if err := replyToCommentFlagged(serverURL, args[0], args[1], text, needsYou, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		clierr.Exit1()
 	}
@@ -331,6 +345,11 @@ func cmdArtifactReply(args []string) {
 // replyToComment posts text into the thread of comment commentID of the artifact ref, through the reply route (the agent's own token says who it is; the server decides whether it was
 // asked). It prints one line on success; a refusal is an error carrying Coral's own reason.
 func replyToComment(serverURL, ref, commentID, text string, stdout io.Writer) error {
+	return replyToCommentFlagged(serverURL, ref, commentID, text, false, stdout)
+}
+
+// replyToCommentFlagged is replyToComment with needsYou: the reply asks for the Operator, which on a file they sent back moves it from Waiting on an agent to Needs you (task #22827).
+func replyToCommentFlagged(serverURL, ref, commentID, text string, needsYou bool, stdout io.Writer) error {
 	id, err := commentSubject(serverURL, ref)
 	if err != nil {
 		return err
@@ -346,7 +365,11 @@ func replyToComment(serverURL, ref, commentID, text string, stdout io.Writer) er
 	if err := refuseSignInLinkIn("a reply", text); err != nil {
 		return err
 	}
-	payload, _ := json.Marshal(map[string]string{"body": text})
+	fields := map[string]any{"body": text}
+	if needsYou {
+		fields["needs_you"] = true
+	}
+	payload, _ := json.Marshal(fields)
 	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/artifacts/"+id+"/comments/"+commentID+"/reply", bytes.NewReader(payload))
 	if err != nil {
 		return err
