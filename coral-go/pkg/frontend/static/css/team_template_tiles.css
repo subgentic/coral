@@ -21,6 +21,9 @@
 .team-more-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
 .team-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .team-template-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.team-runs-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.team-runs-apply[hidden] { display: none; }
+#team-runs-pending { margin-right: auto; color: var(--text-secondary); }
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
 .team-runs-sub { margin: 0; color: var(--text-secondary); }
 @media (max-width: 600px) {
@@ -30,6 +33,7 @@
     .team-template-tiles .team-card { min-height: 176px; }
     .team-template-tiles .team-card-top { font-size: var(--fs-md); }
     .team-more-toggle { padding-inline: 4px; }
+    .team-runs-apply .btn { min-height: var(--control-touch-height, 44px); }
     .team-more-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .team-more-grid .team-card { min-height: 102px; }
     .team-template-pick select { min-height: var(--control-touch-height, 44px); }

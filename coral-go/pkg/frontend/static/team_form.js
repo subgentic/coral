@@ -124,6 +124,7 @@ function mountMembers(modal) {
         { key: 'runshead', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-head')) },
         { key: 'orchs', type: 'custom', label: 'Orchestrators run as', render: slot => slot.append(take('#team-runs-orch')) }, // the Orchestrator above the Workers (mock v5)
         { key: 'workers', type: 'custom', label: 'Workers run as', render: slot => slot.append(take('#team-runs-workers')) },
+        { key: 'runsfoot', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-foot')) }, // Apply changes and Discard changes, the status and the note (task #23238)
         { key: 'runs', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-summary')) },
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
