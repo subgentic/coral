@@ -93,4 +93,10 @@ const stamp = new Date().toISOString();
     assert.ok(!/\.ir-prog::before/.test(css) && /\.ir-prog:not\(\.ir-cols\)::before/.test(css), 'the bar skips .ir-cols');
     assert.ok(/\.ir-actions \.btn\.btn-primary\s*\{/.test(css), '.btn-primary row actions are styled');
 }
+
+// Dismiss follows the row's Open even when its old menu had no Open entry (e.g. Saved files).
+{
+    const m = { kind: 'item', title: 'Draft', open: { run() {} }, more: [{ label: 'Delete', danger: true, run() {} }, { label: 'Dismiss', run() {} }] };
+    for (const phone of [false, true]) assert.deepEqual(R.menuItems(m, { phone }).map(a => a.label), ['Open', 'Dismiss', 'Delete']);
+}
 console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');

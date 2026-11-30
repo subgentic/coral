@@ -126,7 +126,7 @@ function segNode(s, i) {
     return null;
 }
 
-/** The hover zone's fit, by a width budget (no measuring): the ⋯ 28 px, an icon action 28, a worded one 20 + 7 a character, 5 px between two. The first action is always drawn; the first that does not fit and all after it go into the ⋯. */
+/** The hover zone's fit, by a width budget (no measuring): the ⋯ 28 px, an icon action 28, a worded one 20 + 7 a character, 5 px between two. Dismiss always goes in More. The first other action is drawn; the first that does not fit and all after it go into the ⋯. */
 export function fitActions(actions = [], more = [], zone = 186) {
     const dismiss = actions.filter(a => a.label === 'Dismiss'); actions = actions.filter(a => a.label !== 'Dismiss');
     const w = a => a.icon ? 28 : 20 + 7 * a.label.length;
@@ -294,6 +294,7 @@ export function menuItems(m, x) {
     const phone = (x.phone ?? isPhoneLayout()) || noHover(), flat = a => a.menu ? a.menu : [a];
     const seen = new Set(), items = [...(phone && m.open && m.open.menu !== false ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])].filter(i => !seen.has(i.label) && seen.add(i.label)); // a label is listed once at any width
     if (!items.some(a => a.label === 'Dismiss')) return items;
+    if (m.open?.run && !items.some(a => /^Open\b/.test(a.label))) items.unshift({ label: 'Open', run: m.open.run });
     return [...items.filter(a => /^Open\b/.test(a.label)), ...items.filter(a => a.label === 'Dismiss'), ...items.filter(a => a.label !== 'Dismiss' && !/^Open\b/.test(a.label))]; // every offered Dismiss follows Open, before destructive items
 }
 async function openMenu(toggle, items, x) {
