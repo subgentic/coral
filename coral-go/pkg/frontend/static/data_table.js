@@ -225,7 +225,7 @@ export function dataTable(cfg) {
     if (cfg.oneLine) box.classList.add('dt-one-line');
     if (cfg.wrapMail) box.classList.add('dt-wrap-mail'); // a phone's mail row says its title and its second line whole (they wrap) instead of ending in an ellipsis (Activity, #14423)
     if (cfg.oneLine && cfg.wrapNames) box.classList.add('dt-wrap-names'); // a narrow list wraps a long name at its words (hyphens too) instead of cutting it mid-word with an ellipsis (#10275)
-    const mailQuery = cfg.mail && typeof window.matchMedia === 'function' ? window.matchMedia(MAIL_QUERY) : null, mailOn = () => !!mailQuery && mailQuery.matches; // a phone's rows are mail rows
+    const mailQuery = cfg.mail && typeof window.matchMedia === 'function' ? window.matchMedia(MAIL_QUERY) : null, mailOn = () => !!mailQuery?.matches; // a phone's rows are mail rows
     box.classList.toggle('dt-mail-on', mailOn());
     const bar = el('div', 'dt-bar'); bar.hidden = true;
     const live = el('span', 'sr-only'); live.setAttribute('role', 'status'); // the selection bar comes and goes: a screen reader hears "3 selected" from a region that stays in the page
@@ -670,14 +670,12 @@ export function dataTable(cfg) {
 
     // before the box has a width (it is built apart from the page) a window narrower than THIS table's fold starts it folded: a first paint of the wide table would scroll the page sideways (#7868). Only that window: one that is wider
     // than the fold (a 481-760 px one among them) is left unfolded, or the observer below would unfold it a frame later, a flash (#7994). A box that already has a width is judged by it. The observer then settles every case.
-    if (cfg.fold !== 'none') { const root0 = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const known = box.clientWidth; if (cfg.fold === 'always' || (known ? known : window.innerWidth) < foldThreshold() * root0) box.classList.add('dt-folded'); }
+    if (cfg.fold !== 'none' && (cfg.fold === 'always' || (box.clientWidth || window.innerWidth) < foldThreshold() * remPx())) box.classList.add('dt-folded');
     // folded: the table's own box narrower than foldAt rem (the root font size is read, so a larger text size folds sooner); set before the first paint
-    let foldNow = null;
-    if (cfg.fold !== 'none' && typeof ResizeObserver === 'function') {
-        const root = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const syncFold = () => {
-            const w = box.clientWidth; if (!w) return;
-            let on = cfg.fold === 'always' || w < foldThreshold() * root();
+    const syncFold = () => { // the fold, then every column (the elastic one takes what the others leave), whenever the box changes
+        const w = box.clientWidth;
+        if (w && cfg.fold !== 'none') {
+            let on = cfg.fold === 'always' || w < foldThreshold() * remPx();
             if (foldAt === 'fit' && cfg.fold !== 'always') {
                 // Measure the actual table in its available width, before paint. Names may
                 // ellipsize; headers and metadata must fit without clipping or sideways scroll.
@@ -685,13 +683,13 @@ export function dataTable(cfg) {
                 on = table.getBoundingClientRect().width > w + 1;
             }
             box.classList.toggle('dt-folded', on);
-            box.classList.toggle('dt-tiny', w < 20 * root()); // a phone at large text: the columns that say tiny: true go, so the name keeps its room (20 rem is a 390 px screen at 200% text)
-        };
-        new ResizeObserver(() => { syncFold(); }).observe(box); foldNow = syncFold;
-        if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(syncFold); // fonts already in: the observer's first call settles it before the paint; calling it now read the width of a box not yet laid out, a forced layout (#9450)
-    }
-    queueMicrotask(() => { if (box.isConnected) { foldNow?.(); applyWidths(); } }); // a table built apart and put on the page in the same task (a poll's redraw) is sized before it is painted: its observer's first call can land a frame late, and the unsized columns showed for that frame (the Who avatars jumped back and forth, task #22676)
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => applyWidths()).observe(box); // every column is laid out again whenever the box changes (the elastic column takes what the others leave)
+            box.classList.toggle('dt-tiny', w < 20 * remPx()); // a phone at large text: the columns that say tiny: true go, so the name keeps its room (20 rem is a 390 px screen at 200% text)
+        }
+        applyWidths();
+    };
+    if (cfg.fold !== 'none' && document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(syncFold); // fonts already in: the observer's first call settles it before the paint; calling it now read the width of a box not yet laid out, a forced layout (#9450)
+    queueMicrotask(syncFold); // a redraw put on the page in this task is sized before it paints: the observer's first call can land a frame late (#22676)
+    if (typeof ResizeObserver === 'function') new ResizeObserver(syncFold).observe(box);
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
     return { el: box, bar, selectButton, eligible, selection: () => new Set(st.selected), clear, state: st };
