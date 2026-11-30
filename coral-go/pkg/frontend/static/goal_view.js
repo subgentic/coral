@@ -221,6 +221,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (g.movedOpen) main.append(el('p', 'goals-note', `${g.movedOpen} moved task${g.movedOpen === 1 ? ' is' : 's are'} unfinished or cannot be checked here. Check “Done when” before closing this goal.`));
         const waitNote = el('p', 'goals-note goal-reviews-waiting'); waitNote.hidden = true; main.append(waitNote); // files for review on this goal that were never answered (Beta #11837 G): said while any wait, whatever the goal's state
         paintWaiting(g, waitNote);
+        if (W.isOpenGoal(g) && offersOperatorChanges(sp.server)) { const asleep = el('p', 'goals-note goal-asleep-note'); asleep.hidden = true; main.append(asleep); importOnce('./goal_wake.js').then(m => { if (!disposed) m.paintAsleep(model.project, asleep); }).catch(() => {}); } // the team's Orchestrator is asleep: say so, with Wake (task #22812)
         if (g.outcome || g.doneWhen || g.images.length) {
             const dl = el('dl', 'facts goals-facts');
             if (g.outcome) { // the outcome field, which the New goal screen's writing fills (#11653): plain words at once, then the same words as Markdown-lite (#12724); both look artifact names up on the goal's own computer (#12583)
