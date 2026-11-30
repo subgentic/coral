@@ -5,7 +5,7 @@ const { assertContextNumbers } = require('./helpers/context_numbers');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
-const { readRowsJs, assertHover, assertFocusSwap, assertPhoneStrip, assertRowNames } = require('./helpers/inbox_row_measure');
+const { readRowsJs, assertSameHeight, assertHover, assertFocusSwap, assertPhoneStrip, assertRowNames } = require('./helpers/inbox_row_measure');
 const WORLD = `(() => {
     const real = window.fetch; window.__ta = []; window.__star = [];
     const at = m => new Date(Date.now() - m * 60000).toISOString();
@@ -85,6 +85,7 @@ const WORLD = `(() => {
      await ev(`window.__ta=[];document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`window.__ta.some(s=>new URLSearchParams(s).get('sort')===${JSON.stringify(word)})`,'phone sort asks '+word,6000);
     }
    }else{
+    assertSameHeight(rest, 'desktop Files table: '); // task #22901: every item row keeps its hover line
     await assertHover({ev,Input:client.Input,framesJs,scope,sel:'.ir-row[data-key]',rest,zone:185});
     await assertFocusSwap({ev,Input:client.Input,framesJs,scope,sel:'.ir-row[data-key]',rest,zone:185});
     for(const [key,words] of Object.entries({name:['name','name_desc'],goal:['goal','goal_desc'],type:['type','type_desc'],size:['size','size_asc'],team:['team','team_desc'],agent:['uploader','uploader_desc'],status:['status','status_desc'],time:['newest','oldest']})){
