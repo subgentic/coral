@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const sceneShots = require('./helpers/scene_shots');
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect(), shot=sceneShots(Page);
@@ -11,7 +11,7 @@ const sceneShots = require('./helpers/scene_shots');
   for(const width of [1280,390]) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
-   await ev(`(async()=>{const real=fetch;window.__previewReads=[];window.fetch=(url,opts)=>{const u=new URL(String(url),location.href);const json=(d,status=200)=>Promise.resolve(new Response(JSON.stringify(d),{status,headers:{'Content-Type':'application/json'}}));if(u.pathname.startsWith('/api/board/preview-team/')){window.__previewReads.push(u.pathname);if(u.pathname.endsWith('/tasks/99999'))return json({},404);if(u.pathname.endsWith('/messages/all'))return json([{id:1,content:'Round one approved; waiting on design.',created_at:new Date().toISOString()}]);if(u.pathname.endsWith('/goals/301'))return json({id:301,title:'Coral Live: a public, read-only live link',state:'active',done_when:'Shows the team roster within thirty seconds.',rollup:{done:4,active:5}});return json({id:22678,board_id:'preview-team',title:'Mock: Saved page rows',status:'review_pending',priority:'high',assigned_to:'UI/UX',goal_id:301,goal_title:'Coral Live',body:'First body lines without notes.',updated_at:new Date().toISOString(),workflow:{review_rounds:[{reviewers:[{state:'approved'},{state:'pending'},{state:'pending'}]}]}});}return real(url,opts);};const root=document.createElement('div');root.id='preview-scene';root.style.cssText='position:fixed;inset:0;padding:30px;z-index:100;background:var(--bg-primary);overflow:auto';root.textContent='One reviewer approved task #22678 for goal #301; task #99999 is unavailable.';document.body.append(root);(await import((window.__coralStatic||'/static/')+'chat_task_refs.js')).linkTaskRefs(root,'preview-team','local');return true;})()`);
+   await ev(`(async()=>{const real=fetch;window.__previewReads=[];window.fetch=(url,opts)=>{const u=new URL(String(url),location.href);const json=(d,status=200)=>Promise.resolve(new Response(JSON.stringify(d),{status,headers:{'Content-Type':'application/json'}}));if(u.pathname.includes('/api/board/preview-team/')){window.__previewReads.push(u.pathname);if(u.pathname.endsWith('/tasks/99999'))return json({},404);if(u.pathname.endsWith('/tasks/22679'))return new Promise(resolve=>{window.__releasePreview=()=>resolve(new Response(JSON.stringify({id:22679,title:'Late response must stay closed',board_id:'preview-team'}),{headers:{'Content-Type':'application/json'}}));});if(u.pathname.endsWith('/tasks/22730'))return json({id:22730,board_id:'preview-team',title:'Completed task without notes',status:'completed',body:'First body lines without notes.'});if(u.pathname.endsWith('/messages/all')&&u.searchParams.get('task_id')==='22730')return json([]);if(u.pathname.endsWith('/messages/all'))return json([{id:1,content:'Round one approved; waiting on design.',created_at:new Date().toISOString()}]);if(u.pathname.endsWith('/goals/301'))return json({id:301,title:'Coral Live: a public, read-only live link',state:'active',done_when:'Shows the team roster within thirty seconds.',rollup:{done:4,active:5}});return json({id:22678,board_id:'preview-team',title:'Mock: Saved page rows',status:'review_pending',priority:'high',assigned_to:'UI/UX',goal_id:301,goal_title:'Coral Live',body:'First body lines without notes.',updated_at:new Date().toISOString(),workflow:{review_rounds:[{reviewers:[{state:'approved'},{state:'pending'},{state:'pending'}]}]}});}return real(url,opts);};const root=document.createElement('div');root.id='preview-scene';root.style.cssText='position:fixed;inset:0;padding:30px;z-index:100;background:var(--bg-primary);overflow:auto';root.textContent='One reviewer approved task #22678 for goal #301; task #99999 is unavailable. task #22730 is complete; task #22679 is loading.';document.body.append(root);(await import((window.__coralStatic||'/static/')+'chat_task_refs.js')).linkTaskRefs(root,'preview-team','local');return true;})()`);
    const link=`document.querySelector('#preview-scene [data-id="22678"]')`;
    if(width===1280)await ev(`${link}.focus();window.__previewStart=performance.now();true`);else await ev(`${link}.click();true`);
    await waitFor(`!!document.querySelector('.ref-preview')`,'preview opens from actual link');
@@ -32,6 +32,32 @@ const sceneShots = require('./helpers/scene_shots');
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await ev(`document.querySelector('#preview-scene [data-id="99999"]').${width===390?'click':'focus'}();true`);
    await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('This task is unavailable.')`,'unavailable state');
+   await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await ev(`document.querySelector('#preview-scene [data-id="22730"]').${width===390?'click':'focus'}();true`);
+   await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Completed task without notes')`,'completed no-note task');
+   assert.ok(await ev(`(()=>{const t=document.querySelector('.ref-preview').textContent;return t.includes('Completed')&&t.includes('Body')&&t.includes('First body lines without notes.');})()`),'completed state and body fallback');
+   await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await ev(`document.querySelector('#preview-scene [data-id="22679"]').${width===390?'click':'focus'}();true`);
+   await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Loading…')`,'number and loading state before response');
+   assert.ok(await ev(`document.querySelector('.ref-preview').textContent.includes('task #22679')`),'loading keeps number');
+   await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await ev(`window.__releasePreview();true`);await ev(framesJs(4));
+   assert.ok(await ev(`!document.querySelector('.ref-preview')`),'late response cannot resurrect a closed preview');
+   if(width===390){
+    await ev(`${link}.click();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'sheet reopens');
+    await ev(`${link}.click();true`);assert.ok(await ev(`!!document.querySelector('.ref-preview-sheet')&&!location.href.includes('22678')`),'second tap keeps sheet and never navigates');
+    await ev(`history.back();true`);await waitFor(`!document.querySelector('.ref-preview')`,'Back closes sheet without navigating');
+    assert.ok(await ev(`!!document.getElementById('preview-scene')`),'Back retains underlying chat');
+    await ev(`${link}.click();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'sheet for scrim');
+    await ev(`document.querySelector('.ref-preview-scrim').click();true`);await waitFor(`!document.querySelector('.ref-preview')`,'scrim closes sheet');
+   }else{
+    await ev(`${link}.blur();${link}.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));window.__hoverStarted=performance.now();true`);
+    await waitFor(`!!document.querySelector('.ref-preview-open')`,'actual pointer hover opens');assert.ok(await ev(`performance.now()-window.__hoverStarted>=350`),'hover uses400ms dwell');
+    await ev(`${link}.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.querySelector('.ref-preview')}));document.querySelector('.ref-preview').dispatchEvent(new PointerEvent('pointerenter'));window.__hoverLeft=performance.now();true`);
+    await waitFor(`performance.now()-window.__hoverLeft>300`,'pointer bridge grace elapsed');assert.ok(await ev(`!!document.querySelector('.ref-preview')`),'moving onto card keeps it open');
+    await ev(`document.querySelector('.ref-preview').dispatchEvent(new PointerEvent('pointerleave'));window.__closeStarted=performance.now();true`);await waitFor(`!document.querySelector('.ref-preview')`,'pointer leaves both link and card');assert.ok(await ev(`performance.now()-window.__closeStarted>=200`),'250ms close grace');
+   }
+
   }
  } finally {await client.close();}
  console.log('PASS task and goal previews: delayed keyboard focus, phone tap, fields, actions, geometry, Escape and unavailable state');
