@@ -10,18 +10,18 @@ import { onAccountForgotten } from './local_store.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
 const SELECTOR = 'a.chat-task-ref';
-let anchor = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null;
+let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
 function clearPreview() {
     clearTimeout(openTimer); cancelClose(); controller?.abort(); controller = null; generation++;
-    card?.remove(); scrim?.remove(); anchor?.classList.remove('ref-preview-active');
-    if (anchor) { anchor.removeAttribute('aria-expanded'); anchor.removeAttribute('aria-controls'); }
-    card = scrim = anchor = null;
+    card?.remove(); scrim?.remove(); triggerLink?.classList.remove('ref-preview-active');
+    if (triggerLink) { triggerLink.removeAttribute('aria-expanded'); triggerLink.removeAttribute('aria-controls'); }
+    card = scrim = triggerLink = null;
 }
 function close({ back = true, focus = false } = {}) {
-    const restore = anchor, wasSheet = sheet; clearPreview(); sheet = false;
+    const restore = triggerLink, wasSheet = sheet; clearPreview(); sheet = false;
     if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
     if (focus && wasSheet && restore?.isConnected) restore.focus({ preventScroll: true });
 }
@@ -32,14 +32,14 @@ async function navigate(a) {
     go({ view: goal ? 'inbox-goals' : 'inbox-tasks', sub: goal ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) });
 }
 function place() {
-    if (!card || sheet || !anchor?.isConnected) return;
-    const r = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), gap = 10;
+    if (!card || sheet || !triggerLink?.isConnected) return;
+    const r = triggerLink.getBoundingClientRect(), c = card.getBoundingClientRect(), gap = 10;
     const left = Math.max(8, Math.min(r.left - 40, innerWidth - c.width - 8)), above = r.bottom + gap + c.height > innerHeight - 8 && r.top > c.height + gap;
     card.style.left = `${left}px`; card.style.top = `${Math.max(8, above ? r.top - gap - c.height : Math.min(r.bottom + gap, innerHeight - c.height - 8))}px`;
     card.classList.toggle('ref-preview-above', above); const bounds = card.getBoundingClientRect(); card.style.setProperty('--ref-arrow-x', `${Math.max(left + 16, Math.min(r.left + r.width / 2, bounds.right - 24))}px`); card.style.setProperty('--ref-arrow-y', `${above ? bounds.bottom - 5 : bounds.top - 5}px`);
 }
 function unavailable(goal) {
-    const h = el('div', 'ref-preview-heading'); h.append(el('div', 'ref-preview-title', `This ${goal ? 'goal' : 'task'} is unavailable.`), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${anchor.dataset.id}`)); card.replaceChildren(h, el('div', 'ref-preview-muted', 'Deleted, or on another team.'));
+    const h = el('div', 'ref-preview-heading'); h.append(el('div', 'ref-preview-title', `This ${goal ? 'goal' : 'task'} is unavailable.`), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${triggerLink.dataset.id}`)); card.replaceChildren(h, el('div', 'ref-preview-muted', 'Deleted, or on another team.'));
 }
 function render(data, notes, a) {
     const goal = a.dataset.kind === 'goal', number = `${goal ? 'goal' : 'task'} #${a.dataset.id}`;
@@ -47,10 +47,10 @@ function render(data, notes, a) {
     if (sheet) card.append(el('div', 'ref-preview-grab'));
     const heading = el('div', 'ref-preview-heading'), title = el('div', 'ref-preview-title', data.title), num = el('span', 'ref-preview-number', number); heading.append(title, num); card.append(heading);
     const meta = el('div', 'ref-preview-meta'), word = goal ? ({ active: 'Open', proposed: 'Proposed', done: 'Completed', blocked: 'Blocked', dropped: 'Dropped' }[data.state] || data.state) : data.status === 'completed' ? 'Completed' : statusWord(data, data.status === 'review_pending');
-    const state = el('span', 'ref-preview-pill', word || 'Queued'); state.classList.toggle('ref-preview-ok', goal ? data.state === 'active' || data.state === 'done' : data.status === 'completed'); state.classList.toggle('ref-preview-warn', data.status === 'review_pending' || data.state === 'blocked'); meta.append(state);
+    const state = el('span', 'chip ref-preview-pill', word || 'Queued'); state.classList.toggle('ref-preview-ok', goal ? data.state === 'active' || data.state === 'done' : data.status === 'completed'); state.classList.toggle('ref-preview-warn', data.status === 'review_pending' || data.state === 'blocked'); meta.append(state);
     if (goal) { const r = data.rollup || {}, total = ['done','active','blocked','queued'].reduce((n,k) => n + (Number(r[k]) || 0), 0); meta.append(el('span', '', `${r.done || 0} of ${total} tasks done`)); }
     else {
-        if (data.priority) meta.append(el('span', 'ref-preview-pill', data.priority[0].toUpperCase() + data.priority.slice(1)));
+        if (data.priority) meta.append(el('span', 'chip ref-preview-pill', data.priority[0].toUpperCase() + data.priority.slice(1)));
         if (data.assigned_to) { const who = el('span', 'ref-preview-assignee'), av = el('span', 'ref-preview-avatar', data.assigned_to[0]); av.setAttribute('aria-hidden', 'true'); who.append(av, document.createTextNode(data.assigned_to)); meta.append(who); }
     }
     card.append(meta);
@@ -59,7 +59,7 @@ function render(data, notes, a) {
     const body = goal ? data.done_when || data.doneWhen || data.outcome : latest?.content || data.body;
     if (body) { const note = el('div', 'ref-preview-note'); note.append(el('b', '', goal ? 'Done when' : latest ? `Latest note${whenText(latest.created_at) ? ' · ' + whenText(latest.created_at) : ''}` : 'Body'), el('div', 'ref-preview-note-text', body)); card.append(note); }
     const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
-    footer.append(el('span', 'ref-preview-muted', [stamp && `${data.status === 'completed' ? 'Done ' : sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
+    footer.append(el('span', 'ref-preview-muted', [stamp && `${data.status === 'completed' ? 'Done ' : sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state?.toUpperCase() === 'VERIFIED' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
     if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(a.href); }));
     const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
@@ -67,15 +67,15 @@ function render(data, notes, a) {
 async function show(a) {
     if (popClosing) { afterBack = a; return; }
     if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);
-    if (anchor === a && card) return;
-    const wasSheet = sheet; clearPreview(); anchor = a; sheet = isPhoneLayout();
+    if (triggerLink === a && card) return;
+    const wasSheet = sheet; clearPreview(); triggerLink = a; sheet = isPhoneLayout();
     const seq = generation, goal = a.dataset.kind === 'goal', project = boardTeamKey(a.dataset.server, a.dataset.team);
     controller = new AbortController(); const signal = controller.signal;
     card = el('section', `ref-preview${sheet ? ' ref-preview-sheet' : ''}`); card.id = 'chat-ref-preview'; card.tabIndex = -1; card.setAttribute('role', sheet ? 'dialog' : 'region'); card.setAttribute('aria-label', `${goal ? 'Goal' : 'Task'} #${a.dataset.id} preview`); if (sheet) card.setAttribute('aria-modal', 'true');
     const loading = el('div', 'ref-preview-heading'); loading.append(el('div', 'ref-preview-muted', 'Loading…'), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${a.dataset.id}`)); card.append(loading); card.setAttribute('aria-busy', 'true');
     a.classList.add('ref-preview-active'); a.setAttribute('aria-expanded', 'true'); a.setAttribute('aria-controls', card.id);
     if (sheet) { scrim = el('div', 'ref-preview-scrim'); scrim.addEventListener('click', () => close({focus:true})); document.body.append(scrim); if (!wasSheet) { history.pushState({ ...history.state, coralRefPreview: true }, ''); historyOwned = true; } }
-    document.body.append(card); if (sheet) card.focus({preventScroll:true}); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== anchor) leave(); }); place();
+    document.body.append(card); if (sheet) card.focus({preventScroll:true}); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== triggerLink) leave(); }); place();
     try {
         const response = await boardFetch(project, `/${goal ? 'goals' : 'tasks'}/${pathId(a.dataset.id)}`, {signal});
         if (seq !== generation) return;
