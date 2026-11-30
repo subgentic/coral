@@ -75,3 +75,23 @@ func TestAClaimWithRunIsRefusedOnAWindowsResourceAndHoldsNoSlot(t *testing.T) {
 		t.Fatalf("a Linux resource still takes --run: exited=%v %q", exited, out)
 	}
 }
+
+// #23233: only a REMOTE Windows resource refuses --run; one that is local on a Windows Coral (where: here) runs the command as before.
+func TestAClaimWithRunStillRunsOnALocalWindowsResource(t *testing.T) {
+	inTempRepo(t)
+	s := &resStub{grantAt: 1, how: `{"name":"win-local","slots":2,"where":"here","facts":{"os":"windows"}}`, entry: `{"id":1,"machine":"Win","where":"here"}`}
+	out, exited := runResource(t, s, "claim", "win-local", "--run", "--", "echo ran-local-windows")
+	if exited || !strings.Contains(out, "ran-local-windows") || strings.Contains(out, "takes no --run") {
+		t.Fatalf("a local Windows resource still runs: exited=%v %q", exited, out)
+	}
+}
+
+// The same resource, remote, refuses (its own test: the refusal is read from the output of one call).
+func TestAClaimWithRunRefusesARemoteWindowsResourceWhereALocalOneRuns(t *testing.T) {
+	inTempRepo(t)
+	r := &resStub{grantAt: 1, how: `{"name":"win-remote","slots":2,"where":"remote","facts":{"os":"windows"}}`}
+	out, exited := runResource(t, r, "claim", "win-remote", "--run", "--", "echo should-not-run")
+	if !exited || !strings.Contains(out, "takes no --run") || strings.Contains(out, "should-not-run") {
+		t.Fatalf("a remote Windows resource refuses: exited=%v %q", exited, out)
+	}
+}
