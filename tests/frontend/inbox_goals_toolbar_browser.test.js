@@ -6,6 +6,7 @@ const { POPULATED_CHAT_COUNTS } = require('./helpers/populated_chat_counts');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { FOLDER_ROWS } = require('./helpers/folder_rows');
+const { assertCountPill } = require('./helpers/count_pill');
 
 const GOALS = [
     { id: 1, board_id: 'team-a', title: 'Ship the importer', outcome: 'Importer is live', state: 'active', driver: 'Orchestrator', updated_at: '2026-10-20T10:00:00Z', rollup: { done: 2, active: 1, blocked: 0, queued: 1 } },
@@ -48,6 +49,15 @@ const GOALS = [
             { // task #22573 (Gemini MUST-6): every Goals toolbar control is one height, 32 px on a desktop and 44 px on a phone
                 const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
                 check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 3 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
+            }
+            { // task #22851 (Codex Designer MUST on review #22847): at 390 the Goals count is the header's capsule beside the title, as Activity and Saved (task #22711, the shared pill), not a line under the toolbar; 1280 keeps its line
+                const sum = await ev(`(() => { const s = document.querySelector('#group-table-view .gl-summary'); return { line: !!s && s.getClientRects().length > 0, text: s ? s.textContent.replace(/\\s+/g, ' ').trim() : '', pill: [...document.querySelectorAll('.phone-count-pill')].some(p => p.getClientRects().length) }; })()`);
+                if (mobile) {
+                    await waitFor(`/^2 goals$/.test(document.querySelector('#top-phone-bar .phone-count-pill')?.textContent.trim() || '')`, `${label}: the header's count pill says 2 goals`, 8000).catch(() => {});
+                    let err = ''; try { await assertCountPill(ev, `${label} Goals`, /^2 goals$/); } catch (e) { err = e.message; }
+                    check(`${label}: the count is the header's capsule beside "Goals" ("2 goals", the shared pill of task #22711)`, !err, err);
+                    check(`${label}: no count line under the toolbar (the header says it)`, !sum.line, JSON.stringify(sum));
+                } else check(`${label}: 1280 is unchanged: the line under the toolbar says "2 goals · 2 active" and there is no header pill`, sum.line && sum.text === '2 goals · 2 active' && !sum.pill, JSON.stringify(sum));
             }
             await pick('all'); // the rest of this suite includes open and finished goals
             await waitFor(`document.querySelectorAll('.goal-decision-title').length === 5`, 'all five goals including the finished one', 10000); await settle(300);
