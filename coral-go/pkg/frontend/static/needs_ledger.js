@@ -277,7 +277,7 @@ export function needsLedger(cfg) {
                 fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
             if (g.head) { // an agent's head: its name, its state, Wake or Start agent once; its rows do not say "Waiting on X" again (mock v3, #20147)
                 const h = g.head, phone = isPhoneLayout(); Object.assign(m, { kind: 'agent', kindLabel: 'Agent', icon: 'person', title: h.title, cls: 'nl-group-head nl-agent-head', select: selectOf(g.rows, `Select ${h.title}`), context: [...(h.line ? [{ node: h.line }] : []), { strong: counts }], status: undefined });
-                m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; // Wake or Start shows at rest at both widths (Fable, task #23162 round 1) if (h.team) m.team = h.team;
+                m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
             else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; a phone's head has only its ▾ and a tap on its title opens the goal (mock v4: "▾ on Goal, ⋯ on leaf") */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
             else if (!g.head) m.icon = el('span', 'nl-direct-icon');
