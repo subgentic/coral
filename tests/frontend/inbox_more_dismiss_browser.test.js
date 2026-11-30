@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const S = `(window.__coralStatic || '/static/')`, T = '#group-table-view';
     const rowNames = () => ev(`[...document.querySelectorAll('${T} .nl-row')].map(r => (r.textContent.match(/bulk-0\\d/) || [''])[0])`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `localStorage.setItem('coral-inbox-group-mode','none');` });
         for (const [width, mobile] of [[1280, false], [390, true]]) {
             const at = `${width} px: `;
             await Emulation.setDeviceMetricsOverride({ width, height: 800, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -38,6 +38,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 3`, `${at}three review rows`, 15000);
             await ev(`document.querySelectorAll('.nl-group-toggle[aria-expanded=false]').forEach(b=>b.click());true`);
+            await ev(`import((window.__coralStatic||'/static/')+'menu_button.js').then(()=>true)`);
             await silent.installGuard(ev);
             const first = `document.querySelector('${T} .nl-file')`;
             await ev(`(${first}).querySelector('[data-ir-ctl="menu"]').click();true`);
