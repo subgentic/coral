@@ -713,7 +713,7 @@ func lostReason(data []byte) string {
 	return out
 }
 
-// refuseRunOnByHand: a resource on a Windows machine takes no --run. The run ships a worktree as a tarball and starts it in a POSIX shell; on a Windows cmd shell that wrote stray files into the user's home (#23223).
+// refuseRunOnByHand: a remote resource on a Windows machine takes no --run. The run ships a worktree as a tarball and starts it in a POSIX shell; on a Windows cmd shell that wrote stray files into the user's home (#23223).
 // It is refused before the claim, so no slot is held; a plain claim still works, and a resource that cannot be read is let through (the claim says what is wrong).
 func refuseRunOnByHand(shown, name string) bool {
 	data, status, err := resourceCall("GET", "/"+name, nil)
@@ -721,7 +721,7 @@ func refuseRunOnByHand(shown, name string) bool {
 		return false
 	}
 	var v resView
-	if json.Unmarshal(data, &v) != nil || !strings.EqualFold(v.Facts["os"], "windows") {
+	if json.Unmarshal(data, &v) != nil || !strings.EqualFold(v.Facts["os"], "windows") || v.Where != "remote" { // a Windows resource that is local to a Windows Coral runs the command here, as always
 		return false
 	}
 	fmt.Fprintln(os.Stderr, plainText(shown)+" is a Windows machine and takes no --run: nothing was claimed and nothing was run. Claim it without --run and work by hand (tools/devops/frontier.md): coral-board resource claim "+plainText(shown)+" --wait")
