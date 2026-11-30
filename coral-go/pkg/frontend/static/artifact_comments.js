@@ -409,7 +409,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         // The reply box at the foot of the card, where Docs has it; it opens the composer in place.
         if (!c.deleted && c.can.reply && !(st.composing && st.composing.parentId === c.id)) {
             const rb = btn('ac-replybox', 'Reply…', `Reply to the comment by ${nameSaid(c)}`);
-            rb.addEventListener('click', () => { st.composing = { parentId: c.id, hex: ownHex(c), fromVersion: c.fromVersion }; st.error = ''; render(); focusComposer(); });
+            rb.addEventListener('click', () => { st.composing = { parentId: c.id, hex: ownHex(c) }; st.error = ''; render(); focusComposer(); });
             li.append(rb);
         }
         if (st.composing && st.composing.parentId === c.id) li.append(composer());
