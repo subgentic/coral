@@ -1389,7 +1389,6 @@
  "list_bar_font_browser.test.js": 1.2,
  "native_download_browser.test.js": 1.2,
  "nav_servers_order_browser.test.js": 1.2,
- "new_team_template_row_phone_browser.test.js": 1.2,
  "password_set_phone_browser.test.js": 1.2,
  "preview_pane_artifact_refs_browser.test.js": 1.2,
  "review_approve_comment_browser.test.js": 1.2,

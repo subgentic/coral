@@ -93,7 +93,7 @@ const BASE = require('./test_base').BASE;
             await ev(`(() => { const d = window.__nt.dlg(${N.member}); const g = [...d.querySelectorAll('[role=radiogroup]')].find(e => /mode$/i.test(window.__na.name(e))); const r = window.__na.radios(g).find(x => /^Plan/i.test(window.__na.radioName(x))); r.click(); return true; })()`); await settle(200); await save();
             const orchBefore = await rowText('Orchestrator'), w1Before = await rowText(r0[1]);
             assert.match(w1Before, /small|High/i, 'the worker shows its model and thinking before'); assert.match(w1Before, /Plan/i, 'and its mode');
-            assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Workers run as[\s\S]*Orchestrators run as/, 'two rows, Workers run as and Orchestrators run as (task #22822)');
+            assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Orchestrators run as[\s\S]*Workers run as/, 'two rows, Workers run as and Orchestrators run as (task #22822)');
             const pickId = (id, v) => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === ${JSON.stringify(v)})) return false; m.value = ${JSON.stringify(v)}; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
             await waitFor(`(() => { const m = document.getElementById('team-set-workers-model'); return !!m && [...m.options].some(o => o.value === 'claude-big'); })()`, 'a model list for the workers', 6000);
             assert.ok(await pickId('team-set-workers-model', 'claude-big'), 'Workers run as > Model takes claude-big'); await settle(400);

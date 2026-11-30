@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
         await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none'`, 'the team step');
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'share-crew'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
-        await waitFor(vis('#team-template-select'), 'the template picker');
+        await waitFor(vis('#team-template-tiles'), 'the template picker');
         // a saved template of the person's own, and the download captured
         await ev(`(async () => {
             const ps = await import(${S} + 'persona_store.js');
@@ -41,6 +41,7 @@ const { coralReady } = require('./helpers/wait');
             HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__dl = this.download; return; } return click.call(this); };
             return true;
         })()`);
+        await ev(`document.getElementById('team-more-toggle').click(); true`); // More shows the template options (task #23237)
         const items = () => ev(`(() => { const q = id => document.querySelector(id); const i = q('[data-on-click="m-import-team-templates"]'), x = q('#team-template-export'); return { imp: i && i.textContent.trim(), impTitle: i && i.title, exp: x && x.textContent.trim(), expDisabled: x && x.disabled, expTitle: x && x.title }; })()`);
         await ev(`document.getElementById('team-template-more').click(); true`);
         await waitFor(vis('#team-template-menu'), 'the template menu');

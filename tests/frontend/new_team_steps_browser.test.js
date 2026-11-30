@@ -103,7 +103,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await footer(N.next, 'step 2');
         });
         await S.run('step 2: the More menu holds Import a template, Import from a folder, Save this team as a template', async () => {
-            await t.click('button', /^More/i); await settle(200);
+            await t.click('button', /^More/i); await settle(200); await t.click('button', /^Template options/i); await settle(200);
             const items = await names('[role=menuitem]');
             for (const want of [/Import a template/i, /Import from a folder/i, /Save this team as a template/i]) assert.ok(items.some(x => want.test(x)), `${want} in ${JSON.stringify(items)}`);
             await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(150);

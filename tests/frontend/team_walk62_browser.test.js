@@ -47,7 +47,7 @@ const BASE = require('./test_base').BASE;
             if(filter) {await ev(`const i=document.getElementById(window.__folderBrowser).querySelector('input[type=search]');i.value='notes';i.dispatchEvent(new Event('input',{bubbles:true}));true`);check(await ev(`(()=>{const li=[...document.getElementById(window.__folderList).querySelectorAll('li[data-name]')].filter(e=>e.getClientRects().length>0);return li.length===1&&li[0].dataset.name==='notes';})()`),width+': folder filter matches the name');}
             await ev(`document.getElementById(window.__folderBrowser).querySelector('[data-on-click="m-browser-use"]').click();true`);
             await t.to(2);
-            check(await ev(`/Choose a team template/.test(document.getElementById('team-members-host').textContent) && /coding roles/.test(document.getElementById('team-members-host').textContent)`),width+': template choice explains coding default');
+            check(await ev(`/Choose a starting team/.test(document.getElementById('team-members-host').textContent) && !!document.querySelector('#team-template-tiles .team-card[aria-pressed="true"]')`),width+': the starting team is a visible choice (Default team)');
             await t.click('button',NT.N.cancel);
         }
     } finally {await client.close();}

@@ -122,8 +122,8 @@ function mountMembers(modal) {
         { key: 'describe', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-wizard-panel')) }, // "Describe your team" opens here, under the heading, not in a second dialog
         { key: 'picks', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-template-picks')) },
         { key: 'runshead', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-head')) },
-        { key: 'orchs', type: 'custom', label: 'Orchestrator', render: slot => slot.append(take('#team-runs-orch')) }, // the Orchestrator above the Workers (mock v5)
-        { key: 'workers', type: 'custom', label: 'Workers', render: slot => slot.append(take('#team-runs-workers')) },
+        { key: 'orchs', type: 'custom', label: 'Orchestrators run as', render: slot => slot.append(take('#team-runs-orch')) }, // the Orchestrator above the Workers (mock v5)
+        { key: 'workers', type: 'custom', label: 'Workers run as', render: slot => slot.append(take('#team-runs-workers')) },
         { key: 'runs', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-summary')) },
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
