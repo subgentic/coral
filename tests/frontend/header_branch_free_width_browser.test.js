@@ -2,6 +2,7 @@
 // "subgentic/coral : fe…" with some 150 px empty beside it. Now the agent's name keeps its natural width first, then the branch takes what is left; the ellipsis comes only when the
 // header is really full (a very long branch), the whole name still shows on hover, and nothing wraps or leaves the window. At 390 the phone header is as it was: the branch is in
 // Details (More), whole. Both themes.
+// The past-chat header gets the same desktop rule (task #23224).
 // Real isolated server, a mock agent; drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -76,6 +77,36 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
                 check(`${tag}: More shows the whole repo : branch in Details, inside the window`, g.details && g.details.vis && g.details.text === `${REPO} : ${MID}` && g.details.w <= g.details.cw + 1 && g.details.right <= 390 && g.over <= 0, JSON.stringify(g.details));
                 await shot(`branch-free-width-${tag}`);
             }
+        }
+        // the past-chat header (task #23224, Fable on task #23202): the same desktop rule. Its row wraps (title, flags, tags, branch): the branch is the row's last item and takes the
+        // rest of the row, whole where it fits, cut with an ellipsis only when the row is full; the tags stay right after the title, where a chat without a branch has them
+        const PAST = `${REPO} : feat/past-chat-header-uses-the-free-width`; // 58 characters: past the old 22ch cap of this font, inside a 1280 row
+        const hgeo = () => ev(`(() => { const row = document.querySelector('#history-session-view .history-title-row'), rr = row.getBoundingClientRect(), c = document.getElementById('history-session-branch'), t = c.querySelector('.branch-text'), cr = c.getBoundingClientRect(), tags = document.getElementById('history-session-tags').getBoundingClientRect(), title = document.getElementById('history-session-title').getBoundingClientRect();
+            return { text: t.textContent, cut: t.scrollWidth > t.clientWidth + 1, w: Math.round(t.getBoundingClientRect().width), natural: t.scrollWidth, rowH: Math.round(rr.height), rowRight: Math.round(rr.right), chipRight: Math.round(cr.right), chipTop: Math.round(cr.top), titleTop: Math.round(title.top), tagsRight: Math.round(tags.right), chipLeft: Math.round(cr.left), over: document.documentElement.scrollWidth - innerWidth }; })()`);
+        const past = async branch => { await ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.historySessionsList = [{ session_id: 'hist-23224', branch: ${JSON.stringify(branch)}, source_type: 'claude' }]; const m = await import(${S} + 'sessions.js'); m.selectHistorySession('hist-23224'); return true; })()`);
+            await waitFor(`getComputedStyle(document.getElementById('history-session-branch')).display !== 'none' && document.querySelector('#history-session-branch .branch-text').textContent === ${JSON.stringify(branch)}`, 'the past-chat branch', 8000);
+            await ev(`(async () => { const m = await import(${S} + 'tags.js'); m.renderSessionTags([{ id: 1, name: 'review', color: '#3b82f6' }]); document.getElementById('history-session-title').textContent = 'Fix it'; return true; })()`); await settle(); };
+        for (const theme of ['dark', 'light']) {
+            const tag = `past-chat-1280-${theme}`;
+            await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await ev(`(async () => { const m = await import(${S} + 'settings_core.js'); m.clearCustomThemeVars && m.clearCustomThemeVars(); m.applyTheme(${JSON.stringify(theme)}); return true; })()`);
+            await past('fix/header');
+            const one = await hgeo();
+            await past(PAST);
+            let h = await hgeo();
+            console.log(tag, JSON.stringify(h));
+            check(`${tag}: a 58-character repo : branch is whole where the row has room (it was cut at 22ch)`, !h.cut && h.text === PAST, JSON.stringify([h.cut, h.w, h.natural]));
+            check(`${tag}: on the title's row, the row as high as with a short branch, the tags before it`, h.rowH === one.rowH && Math.abs(h.chipTop - one.chipTop) <= 1 && h.tagsRight <= h.chipLeft && h.over <= 0, JSON.stringify([one.rowH, h.rowH, one.chipTop, h.chipTop, h.tagsRight, h.chipLeft]));
+            await shot(`branch-free-width-${tag}`);
+            await past(LONG);
+            h = await hgeo();
+            console.log(tag, 'long', JSON.stringify(h));
+            check(`${tag}: a branch longer than the row is cut with an ellipsis, filling the row to its end, the row as high as before`, h.cut && h.text === LONG && h.rowRight - h.chipRight <= 2 && h.rowH === one.rowH && h.over <= 0, JSON.stringify([h.cut, h.w, h.rowRight, h.chipRight, h.rowH]));
+            await ev(`document.querySelector('#history-session-branch .branch-text').click(); true`);
+            check(`${tag}: a tap shows the whole name`, (await ev(`getComputedStyle(document.getElementById('history-session-branch'), '::after').content`)) === JSON.stringify(LONG));
+            await shot(`branch-free-width-${tag}-long-open`);
+            await ev(`document.body.click(); true`);
         }
     } catch (e) {
         console.error(e && e.stack || e); fails++;
