@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const { install: installNT, N, T, stepLine, openNewTeam, scenarios, stubModels } = require('./helpers/new_team');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 const { existing: recentsExist } = require('./helpers/recent_dirs');
 
@@ -136,7 +137,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.deepEqual(await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`), before, 'Undo restores the member in its place');
         });
         await S.run('step 3 is "Step 3 of 3: Start and team settings": a vertical tablist Start, Workflow, Health check, Messaging (Start open), recap above Back, Cancel and Launch team, no Next', async () => {
-            await t.click('button', N.next); await t.step(3);
+            await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             assert.match(await stepLine(ev), /^Step 3 of 3: Start and team settings/);
             const tabs = await ev(`(() => { const tl = window.__nt.tablist(window.__nt.dlg(${N.team})); return tl ? { o: tl.getAttribute('aria-orientation'), t: [...tl.querySelectorAll('[role=tab]')].filter(window.__na.vis).map(x => ({ n: window.__na.name(x), s: x.getAttribute('aria-selected') })) } : null; })()`);
             assert.ok(tabs, 'a role=tablist'); assert.deepEqual(tabs.t.map(x => x.n), N.tabs); assert.equal(tabs.t[0].s, 'true', 'Start is the open tab');

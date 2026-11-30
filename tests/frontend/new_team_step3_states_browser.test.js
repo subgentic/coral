@@ -14,15 +14,15 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installNT(ev);
         await stubModels(ev); await openNewTeam(ev, waitFor);
-        await t.to(3);
+        await t.to(3, { task: '' });
         const read = () => ev(`(() => ({ lead: document.querySelector('#team-start-host .team-start-lead')?.textContent,
             states: Object.fromEntries([...document.querySelectorAll('#team-start-host .settings-tab')].map(b => [b.querySelector('.settings-tab-name').firstChild.textContent, b.querySelector('.menu-item-state')?.textContent])),
             names: [...document.querySelectorAll('#team-start-host .settings-tab')].map(b => b.getAttribute('aria-label')) }))()`);
         let r = await read();
-        assert.equal(r.lead, 'Everything on this step is optional. The team starts with the settings shown here.');
+        assert.equal(r.lead, 'Write what the team should work on to launch it. The rest of this step is optional: the team starts with the settings shown here.');
         // the template the helper picks names a working mode: Workflow says it (None when the team has none)
         const mode = await ev(`(() => { const s = [...document.querySelectorAll('#team-start-host select')].find(x => [...x.options].some(o => o.textContent.trim() === 'Worktrees')); return s.options[s.selectedIndex].textContent.trim(); })()`);
-        assert.deepEqual(r.states, { Start: 'optional', Workflow: mode === 'None' ? 'you approve goals' : mode, 'Health check': 'on', Messaging: 'on: other computers' }, JSON.stringify(r)); // both switches start on, as a team launched with no change acts (#11788)
+        assert.deepEqual(r.states, { Start: 'needed', Workflow: mode === 'None' ? 'you approve goals' : mode, 'Health check': 'on', Messaging: 'on: other computers' }, JSON.stringify(r)); // both switches start on, as a team launched with no change acts (#11788)
         assert.deepEqual(r.names, ['Start', 'Workflow', 'Health check', 'Messaging'], 'each tab keeps its name');
         // a change shows in the menu
         await ev(`(() => { const g = document.getElementById('team-goal'); g.value = 'Ship it'; g.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);

@@ -2,6 +2,7 @@
 // a "Trust this folder" switch, off, that names the path, and only a ticked one sends trust_folder. Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -45,6 +46,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await named();
             await ev(`document.querySelector('#launch-team-next').click(); true`);
             await ev(`document.querySelector('#launch-team-next').click(); true`);
+            await fillFirstTask(ev);
             const before = await ev(`window.__teamLaunches.length`);
             await ev(`document.querySelector('#launch-team-go').click(); true`);
             await waitFor(`window.__teamLaunches.length === ${before + 1}`, 'the launch request');

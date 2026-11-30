@@ -20,6 +20,12 @@ const shots=process.env.CORAL_GUIDE_SHOTS; if(shots)fs.mkdirSync(shots,{recursiv
  await ev(`Array.from(document.querySelectorAll('#group-table-view .inbox-welcome-actions button')).find(b=>b.textContent==='New ${kind}').click();true`);
  const selector=kind==='agent'?'#launch-agent-acf .acf-prompt':'#team-goal';
  await waitFor(`!!document.getElementById('launch-step-${kind}') && document.getElementById('launch-step-${kind}').style.display !== 'none' && !!document.querySelector('${selector}')`,'guide form opens before reading its field');
+ if(kind==='team'&&!before){ // the team's box opens empty (task #22821); "Teach me Coral instead" writes the guide into it
+ assert.equal(await ev(`document.querySelector('${selector}').value`),'',`${width}: the Inbox team box opens empty`);
+ await waitFor(`!!document.querySelector('.team-teach-link')`,'the Teach me Coral instead link');
+ await ev(`document.querySelector('.team-teach-link').click();true`);
+ await waitFor(`document.querySelector('${selector}').value.trim().length>20`,'the link fills the guide');
+ }
  if(before)assert.equal(await ev(`document.querySelector('${selector}').value`),'');
  else assert.ok((await ev(`document.querySelector('${selector}').value`)).trim().length>20,`${width}: Inbox ${kind} guide supplies instructions`);
  if(!before){

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { connect } = require('./agent_view_harness');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
@@ -68,6 +69,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('The launch carries the default Mode as the team flags: Default adds none');
         await click('#launch-team-next'); assert.equal(await step(), 'start');
+        await fillFirstTask(ev);
         await click('#launch-team-go');
         await waitFor(`window.__teamLaunches.length === 1`, 'the launch request');
         const sent = await ev(`window.__teamLaunches[0]`);

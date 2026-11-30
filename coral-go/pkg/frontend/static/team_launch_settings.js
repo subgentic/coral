@@ -40,7 +40,7 @@ const MODE_WORDS = { shared_checkout: 'Shared checkout', worktrees: 'Worktrees',
 /** What each menu item holds, said under its name (Start: none, Health check: on), so nobody opens one to find out (#9971). */
 function menuStates(v) {
     return {
-        start: v.first_task || v.custom_instructions ? 'set' : 'optional',
+        start: v.first_task || v.custom_instructions ? 'set' : 'needed', // Launch team waits for the first task (task #22821)
         workflow: MODE_WORDS[v.mode] || (v.planning_approval === 'tasks' ? 'you approve tasks' : v.planning_approval === 'goals' ? 'you approve goals' : v.dependency_guidance ? 'guidance' : 'no extra rules'), // a new team starts on 'you approve goals' (#11657)
         health: valuesToHealth(v, HEALTH_DEFAULTS).on ? 'on' : 'off: no stuck-agent checks', // an "off" alone told a newcomer nothing (#11368, QA's walk): the word says what is off
         messaging: v.cross_team_messaging || v.cross_team_artifacts ? 'on: other computers' : 'off: this team only',
@@ -67,7 +67,7 @@ function syncMenuStates() {
 }
 
 /** Draw the step with a new team's own values (every time the team dialog opens: nothing from the last team stays). */
-export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
+export function mountTeamLaunchSettings(saveGoal = true) {
     const host = document.getElementById('team-start-host');
     if (!host) return;
     if (_view) _view.destroy();
@@ -78,10 +78,10 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
     host.replaceChildren();
     _view = mountSettingsView(host, {
         mode: 'settings', saveBar: false, group: 'start', label: 'Team settings sections', groupLabel: 'Team settings section', groupPickText: 'Jump to a section',
-        load: async () => ({ ...startValues(), first_task: firstTask, save_goal: saveGoal }),
+        load: async () => ({ ...startValues(), first_task: '', save_goal: saveGoal }), // the box opens empty (task #22821): "Teach me Coral instead" fills the tutorial
         groups: [
             { id: 'start', label: 'Start', icon: 'play_arrow', fields: [
-                { key: 'first_task', type: 'textarea', id: 'team-goal', label: 'What should the team work on?', help: 'Optional. It goes to the Orchestrator as the first task. Templates do not save goals or the first task.', wide: true, rows: 4, placeholder: 'For example: build a small invoice calculator', attrs: { maxlength: '2000' } },
+                { key: 'first_task', type: 'textarea', id: 'team-goal', label: 'What should the team work on?', help: 'It goes to the Orchestrator as the first task. Templates do not save goals or the first task.', wide: true, rows: 4, placeholder: 'e.g. Build a small invoice calculator with tests and a README', attrs: { maxlength: '2000' } },
                 { key: 'save_goal', type: 'toggle', id: 'team-save-goal', label: "Also save this as the team's goal", help: 'The first task is then listed under that goal on the Goals tab.' },
                 { key: 'custom_instructions', type: 'textarea', id: 'team-custom-instructions', label: 'Additional instructions', help: 'Optional.', wide: true, rows: 4, placeholder: 'Team-specific conventions' },
             ] },
@@ -100,7 +100,7 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
         ],
     });
     // the line above the open pane, inside the scrolling panes (the host lays its view out as a row: a sibling would take a column of it)
-    host.querySelector('.settings-panes')?.prepend(Object.assign(document.createElement('p'), { className: 'team-start-lead', textContent: 'Everything on this step is optional. The team starts with the settings shown here.' }));
+    host.querySelector('.settings-panes')?.prepend(Object.assign(document.createElement('p'), { className: 'team-start-lead', textContent: 'Write what the team should work on to launch it. The rest of this step is optional: the team starts with the settings shown here.' }));
     wireApproval(_view, host, { flagKeys: ['require_goal'], follow: false, autoClearsRequireGoal: true }); // a choice sets Require a goal as it needs; the two approval switches are Team settings'
     host.addEventListener('input', syncMenuStates, on); host.addEventListener('change', syncMenuStates, on);
     // the goal switch's state in words, so ticking it twice is seen (#11336: a newcomer clicks it to "tick" it and turns it off)
@@ -113,6 +113,16 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
         state.textContent = !sw.checked ? "Off: the first task will not be saved as a goal." : task && task.value.trim() ? "On: the first task will also be the team's goal." : "On: a first task, once you write one, will also be the team's goal.";
     };
     host.addEventListener('input', syncGoalState, on); host.addEventListener('change', syncGoalState, on);
+    // the first task gates Launch team (launch_dialog.js, team_dialogs.js listen); the link under the box writes the Getting started tutorial into it for a person who wants it
+    const announce = () => document.dispatchEvent(new CustomEvent('team-first-task-changed'));
+    host.addEventListener('input', e => { if (e.target?.id === 'team-goal') announce(); }, on);
+    const teach = () => {
+        const task = document.getElementById('team-goal'); if (!task || on.signal.aborted || task.parentNode.querySelector('.team-teach-link')) return;
+        const link = document.createElement('button'); link.type = 'button'; link.className = 'btn-link team-teach-link'; link.textContent = 'Teach me Coral instead';
+        link.addEventListener('click', async () => { const { GETTING_STARTED_PROMPTS } = await importOnce('./getting_started_prompts.js'); const box = document.getElementById('team-goal'); if (!box) return; box.value = GETTING_STARTED_PROMPTS.team; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); });
+        (task.closest('.sv-row') || task.parentNode).append(link);
+    };
+    _view.ready.then(() => { teach(); announce(); });
     _view.ready.then(syncGoalState);
     _view.ready.then(syncMenuStates);
 }
