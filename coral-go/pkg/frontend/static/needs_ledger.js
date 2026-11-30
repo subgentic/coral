@@ -252,7 +252,8 @@ export function needsLedger(cfg) {
                 await new Promise(r => requestAnimationFrame(r)); }
         }, () => { node?.classList.remove('nl-saving'); if (mark?.isConnected) { mark.removeAttribute('aria-disabled'); mark.querySelector('svg')?.setAttribute('fill', 'none'); } });
     }
-    const newest = list => Math.max(0, ...list.map(timeOf)), ordered = list => [...list].sort((a, b) => timeOf(b) - timeOf(a) || (a.welcome && b.welcome ? rows.indexOf(a) - rows.indexOf(b) : timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // keep integ's stable untimed order and explicit welcome ordering
+    const late = cfg.oldestFirst ? -1 : 1; // Waiting on an agent: longest waiting first, as its line says (#20017, task #23162); every other list newest first
+    const newest = list => late * Math.max(0, ...list.map(r => late * timeOf(r))), ordered = list => [...list].sort((a, b) => late * (timeOf(b) - timeOf(a)) || (a.welcome && b.welcome ? rows.indexOf(a) - rows.indexOf(b) : timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // keep integ's stable untimed order and explicit welcome ordering
     // ── the list: one rowList; grouped, a goal head folds its rows (prompts sit under their goal, no subheads, newest first; spec 8). The list's own keys move between rows. ──
     const list = listEl = rowList({ label: 'Needs you', select: true, fold: !!cfg.grouped, cls: 'nl-list' }); lists.append(list);
     const nodes = [];
@@ -261,7 +262,7 @@ export function needsLedger(cfg) {
         const own = cfg.groupHeads?.(rows); // a view's own heads (Waiting on an agent grouped by Agent, task #23162): [{ key, rows, head: { title, line, wake, actions, more, team } }], in their order
         if (own) groups.push(...own.map(g => ({ ...g, a: {} })));
         else { const byGoal = new Map(); for (const row of rows) { const a = about(row), key = a.goalId ? JSON.stringify([a.team, a.goalId]) : 'direct'; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [] }); byGoal.get(key).rows.push(row); }
-            groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'direct') - (b.key === 'direct') || newest(b.rows) - newest(a.rows) || a.key.localeCompare(b.key))); }
+            groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'direct') - (b.key === 'direct') || late * (newest(b.rows) - newest(a.rows)) || a.key.localeCompare(b.key))); }
         const tasksOn = !!cfg.showTasks, facts = new Map(); // Show tasks: one read a computer for the tasks shown (inbox_row_tasks.js, spec 11)
         if (tasksOn) { const ids = new Map(); for (const row of rows) { const a = about(row); if (a.goalId && a.taskId) { const sv = cfg.server(row); if (!ids.has(sv)) ids.set(sv, new Set()); ids.get(sv).add(a.taskId); } } for (const [sv, set] of ids) facts.set(sv, taskFacts(sv, [...set], cfg.onTasks || (() => {}))); }
         for (const g of groups) {
@@ -285,7 +286,7 @@ export function needsLedger(cfg) {
             const ctx = { team: goal ? g.a.team : g.head?.teamKey, flat: false }; // a row says its team unless its goal head says it: "Not tied to a goal" has no team of its own
             if (tasksOn && goal) { // task rows over their items, a task by its newest item; items with no task beside them
                 const units = new Map(); for (const row of g.rows) { const a = about(row), k = a.taskId ? `t${a.taskId}` : `r${keyOf(row)}`; if (!units.has(k)) units.set(k, { a, rows: [] }); units.get(k).rows.push(row); }
-                for (const u of [...units.values()].sort((x, y) => newest(y.rows) - newest(x.rows))) {
+                for (const u of [...units.values()].sort((x, y) => late * (newest(y.rows) - newest(x.rows)))) {
                     if (!u.a.taskId) { body.append(rowNode(u.rows[0], 1, ctx)); continue; }
                     const sv = cfg.server(u.rows[0]); { const t = taskNode(sv, u.a, u.rows, facts.get(sv) || new Map(), g.a.team); body.append(t.node, t.story); }
                     for (const row of ordered(u.rows)) body.append(rowNode(row, 2, { ...ctx, underTask: true }));

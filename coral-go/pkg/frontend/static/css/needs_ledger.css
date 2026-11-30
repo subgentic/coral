@@ -283,6 +283,7 @@
     /* tools closed, the tab strip stays: switching between Waiting on you and Waiting on an agent never needs the filters (#19904, Codex Designer on task #23162) */
     #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar > :not(.list-bar-search-row, .skip-link),
     #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar > .list-bar-search-row > :not(.inbox-needs-tabs, .inbox-folder-head) { display: none !important; }
+    #group-table-view .needs-ledger-toolbar > .list-bar-search-row > .inbox-needs-tabs { padding-top: 4px; } /* its tabs' top in the slot every Inbox view's phone row has (inbox_bar_same_slots: 133, not 129) */
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search-row { display: block; }
     .needs-ledger:not(.nl-has-selection) .nl-summary { display: none; }
 }
