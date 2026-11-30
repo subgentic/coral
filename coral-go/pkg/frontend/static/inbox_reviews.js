@@ -1,5 +1,4 @@
 import { artifactRevision, artifactsUnchanged, onArtifactsRev, invalidateArtifactReads } from './artifacts_feed.js';
-import { isNeedsUnread } from './needs_unread.js';
 import { setReviewCacheReader } from './ask_filter.js';
 /* Review artifacts use the same owner-protected team list and tags routes as Artifacts.
  * After the Inbox first opens, keep its badge updated on other tabs without eager startup reads. */
@@ -11,6 +10,7 @@ import { SORT_PARAM } from './filter_model.js';
 import { fetchSkewed } from './query_skew.js';
 import { hideAsksWhen } from './ask_filter.js';
 import { importOnce } from './import_once.js';
+const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unread rule (#22675)
 const { createReviewPages } = await importOnce('./review_pages.js');
 const { needsReviewAttention, hasNewVersion, waitingOnAgent } = await importOnce('./inbox_review_state.js');
 const unreadFile = a => isNeedsUnread({ review: a }); // a file is unread by the one Needs you rule (#22675)
