@@ -1,4 +1,4 @@
-// The team page's Agents tab at 200% text on a phone (UI/UX's 170 consistency pass 2, item 5, task 7690): Status folds under the name (as Doing and Provider do) and Details stays on the screen, the table does not scroll
+// The team page's Agents tab at 200% text on a phone (UI/UX's 170 consistency pass 2, item 5, task 7690): Status folds under the name (as Doing and Provider do) and the action menu stays on the screen, the table does not scroll
 // sideways; at 100% on the same phone the Status column is still there. Real isolated dev server (helpers/team_page.js).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -23,17 +23,17 @@ const TEAM = `qa-agents200-${Date.now() % 100000}`;
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev, TEAM); await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
-        await agentsUp(ev); // the seeded members have no terminal, so they are Ended (#8271): this suite is about the Details link's place on a folded row
+        await agentsUp(ev); // the seeded members have no terminal, so they are Ended (#8271): this suite is about the action menu's place on a folded row
         await openTeam(ev, waitFor, TEAM).catch(() => {});
         await goTab(ev, settle, 'Agents'); await waitFor(`document.querySelectorAll('[role=tabpanel]:not([hidden]) .agents-rows .ir-row').length >= 2`, 'the agents', 10000);
-        await S.run('390 px, 100% text: Status folds to the dot before the name (it drops under 28 rem, a phone), so the name keeps its room, and Details is visible (#9713)', async () => { // the team Agents rows are one line a row (#8960): no fold under the name
+        await S.run('390 px, 100% text: Status folds to the dot before the name (it drops under 28 rem, a phone), so the name keeps its room, and the action menu is visible (#9713)', async () => { // the team Agents rows are one line a row (#8960): no fold under the name
             const t = await table(); await shot('agents-100');
             assert.deepEqual([t.sideways, t.header], [false, false], 'no sideways scroll and no table header on a phone: ' + JSON.stringify(t));
             assert.ok(t.status.length && t.status.every(Boolean), 'every row shows its status chip on the screen: ' + JSON.stringify(t.status));
-            assert.ok(t.actions.length && t.actions.every(Boolean), 'every row has its action bar (Details): ' + JSON.stringify(t.actions));
+            assert.ok(t.actions.length && t.actions.every(Boolean), 'every row has its action bar: ' + JSON.stringify(t.actions));
             assert.deepEqual((await asks()).filter(Boolean), ['Needs input'], 'a state that asks something of a person keeps its word on the row (the waiting agent only)');
         });
-        await S.run('390 px, 200% text: the row stays one line (Status has given way), Details is on the screen, no sideways scroll', async () => {
+        await S.run('390 px, 200% text: the row stays one line (Status has given way), the action menu is on the screen, no sideways scroll', async () => {
             await ev(`document.documentElement.style.fontSize = '32px'; true`); await settle(500);
             const t = await table(); await shot('agents-200');
             assert.equal(t.sideways, false, 'the list does not scroll sideways: ' + JSON.stringify(t));

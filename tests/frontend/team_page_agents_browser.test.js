@@ -143,13 +143,13 @@ const ROW = n => `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => 
                 assert.equal((await ev(`window.__writes`)).length, 0, 'nothing was sent'); assert.equal(await ev(`!!${dlg('Backend Dev')}`), false, 'the dialog closed');
                 await backToTable();
             });
-            await S.run(`${label}: an agent's Details button opens its page: back link Agents, h2 with the name, buttons Remind and Open chat; Back puts the focus on the row`, async () => {
+            await S.run(`${label}: an agent's name opens its page: back link Agents, h2 with the name, buttons Remind and Open chat; Back puts the focus on the row`, async () => {
                 await openPage('Backend Dev');
                 assert.ok(await ev(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return !!e && /Backend Dev/.test(window.__na.text(e)); })()`), 'the agent page h2 names the agent');
                 for (const rx of ['/^(\\u2190\\s*)?Agents$/', '/^Remind/', '/^Open chat$/']) assert.ok(await ev(`!!window.__tp.find('button, a', ${rx})`), `a control named ${rx}`);
                 assert.equal(await ev(`window.__tp.pane() === null`), true, 'no Details pane for an agent');
                 await ev(`(() => { const b = window.__tp.find('button, a', /^(\\u2190\\s*)?Agents$/); if (b) b.click(); return true; })()`); await settle(300);
-                assert.ok(await ev(`document.activeElement && /Backend Dev/.test(window.__na.name(document.activeElement))`), 'the focus is back on the agent row (its Details button, which opened the page)');
+                assert.ok(await ev(`document.activeElement && /Backend Dev/.test(window.__na.name(document.activeElement))`), 'the focus is back on the agent row that opened the page');
             });
             await S.run(`${label}: the health settings button opens the team's Health check section`, async () => {
                 await goTab(ev, settle, 'Goals');
