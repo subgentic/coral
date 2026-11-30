@@ -222,7 +222,7 @@ export function closeGoal() {
     model.openId = 0;
     if (layout === 'page') hooks.onItem?.(0);
     draw();
-    (root.querySelector(`.goal-card[data-goal-id="${id}"]`) || root.querySelector(`.dt-primary[data-goal-id="${id}"]`))?.focus();
+    (root.querySelector(`.goal-card[data-goal-id="${CSS.escape(String(id))}"]`) || root.querySelector(`.dt-primary[data-goal-id="${CSS.escape(String(id))}"]`))?.focus();
 }
 
 /** The goal page's own id (0 on the list): the team page asks it to put the address and the Back button right. */
