@@ -5,6 +5,7 @@
 import { onViewShown } from './view_switch.js';
 import { menuMove } from './menu_keys.js';
 import { keepMenuOnScreen } from './menu_fit.js';
+import { aboveTabBar } from './menu_above_bar.js';
 
 let current = null; // { toggle, menu }
 
@@ -38,6 +39,7 @@ function liftTableMenu(toggle, menu) {
         const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect();
         menu.style.left = `${Math.max(8, Math.min(t.right - r.width, innerWidth - r.width - 8))}px`;
         menu.style.top = `${Math.max(8, Math.min(t.bottom + r.height + 4 <= innerHeight - 8 ? t.bottom + 4 : t.top - r.height - 4, innerHeight - r.height - 8))}px`;
+        aboveTabBar(menu, toggle);
     };
     place();
     // Text zoom and late font loading can resize an already open menu.
