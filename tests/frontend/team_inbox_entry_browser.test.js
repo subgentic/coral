@@ -70,7 +70,7 @@ const sceneShots = require('./helpers/scene_shots');
             await waitFor(`!!document.getElementById('goals-search')`, `${at}the archived team's Goals toolbar`, 8000);
             const fit = await ev(`(() => { const n = document.getElementById('team-page-archived'), b = n.querySelector('button'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = yy => { const e = document.elementFromPoint(x, yy); return !!e && (e === b || b.contains(e)); };
                 return { h: Math.round(n.getBoundingClientRect().height), btn: Math.round(r.height), hit: on(y - 21) && on(y + 21), newGoal: [...document.querySelectorAll('#team-page-view .goals-new')].filter(e => e.getClientRects().length).length }; })()`);
-            assert.ok(fit.h <= (mobile ? 72 : 54) && fit.btn <= 32, `${at}the notice is the mock's height (52 px on a computer, about 70 on a phone): ${JSON.stringify(fit)}`);
+            assert.ok(fit.h <= (mobile ? 72 : 54) && fit.btn === (mobile ? 28 : 32), `${at}the notice is the mock's height (52 px on a computer, about 70 on a phone) and its button the mock's (32 px on a computer, 28 on a phone): ${JSON.stringify(fit)}`);
             assert.ok(fit.hit, `${at}Restore team keeps a 44 px hit area: ${JSON.stringify(fit)}`);
             assert.equal(fit.newGoal, 0, `${at}an archived team's Goals tab has no New goal (read-only, the mock): ${JSON.stringify(fit)}`);
             if (mobile) assert.ok(arch.underTabs && arch.notice === 'Archived — board, goals and tasks are kept.', `${at}a phone's notice is under the tabs, in the mock's words: ${JSON.stringify(arch)}`);
