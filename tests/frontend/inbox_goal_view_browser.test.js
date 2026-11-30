@@ -95,14 +95,14 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`location.pathname===${JSON.stringify(url)} && document.querySelector('#inbox-page #goals-detail-title')?.textContent==='Keep this goal in the Inbox'`, 'Back returns to the goal (#8861)', 10000);
             await shot(`inbox-goal-task-back-${width}`);
             await load(`/team/${board}/goals`);
-            await waitFor(`[...document.querySelectorAll('#team-panel-goals .dt-primary')].some(e=>(e.querySelector('.dt-mail-title')||e).textContent.replace(/^#\\d+\\s+/, '')==='Keep this goal in the Inbox')`, 'team goal row');
+            await waitFor(`[...document.querySelectorAll('#team-panel-goals .goal-decision-title')].some(e=>e.textContent==='Keep this goal in the Inbox')`, 'team goal row');
             await clickGoal('#team-panel-goals'); await detail('#team-panel-goals');
             await ev(`document.documentElement.setAttribute('data-theme','dark'); true`);
             assert.equal(await ev(`document.querySelectorAll('#team-panel-goals .goal-team-link').length`),0);
             assert.equal(await ev(`document.querySelector('#team-panel-goals .goals-facts').textContent`),'DescriptionOne shared goal viewDone whenBack returns to the filtered list');
             await shot(`team-goal-${width}-dark`);
             await ev(`document.querySelector('#team-panel-goals .goal-main .goals-back').click(); true`);
-            await waitFor(`location.pathname===${JSON.stringify(`/team/${board}/goals`)} && !!document.querySelector('#team-panel-goals .dt-primary')`, 'team Back to Goals');
+            await waitFor(`location.pathname===${JSON.stringify(`/team/${board}/goals`)} && !!document.querySelector('#team-panel-goals .goal-decision-card')`, 'team Back to Goals');
         }
         await load(url); await detail('#inbox-page');
         await ev(`document.querySelector('#inbox-page .goals-add-task').click(); true`);
