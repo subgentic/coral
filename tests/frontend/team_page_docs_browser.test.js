@@ -34,6 +34,12 @@ const TEAM = `qa-docs-${Date.now() % 100000}`;
             await openTeam(ev, waitFor, TEAM).catch(() => {});
             await S.run(`${label}: Artifacts has a box named "Search team artifacts", the count in words, and a table Name, Goal, Type, Tags, Size, Updated (the shared artifact table, #8931; the Task column became Goal, #9274)`, async () => {
                 await goTab(ev, settle, 'Artifacts'); await waitFor(`!!window.__tp.rows() && window.__tp.rows().length >= 5`, 'the first page of artifacts in the table', 10000).catch(() => {}); // a cold start loads the page's modules first
+                if (mobile) { // mock v4 (#22447): a phone's Artifacts bar is Sort, Group, More, Upload; the search opens from More > Search and filters
+                    assert.ok(!(await ev(`!!window.__tp.find('input', /^Search (team )?artifacts$/i)`)), 'the phone shows no search box until it is asked for');
+                    await ev(`document.querySelector('#team-panel-artifacts .list-bar-more-btn').click(); true`);
+                    await waitFor(`!!document.querySelector('#team-panel-artifacts .list-bar-more-menu:not([hidden]) [role=menuitem]')`, 'the More menu', 8000);
+                    await ev(`[...document.querySelectorAll('#team-panel-artifacts .list-bar-more-menu:not([hidden]) [role=menuitem]')].find(b => b.textContent.trim() === 'Search and filters').click(); true`);
+                }
                 assert.ok(await ev(`!!window.__tp.find('input', /^Search (team )?artifacts$/i)`), 'an input named Search team artifacts (the old tab\'s name stays)');
                 assert.ok(await ev(`/\\b\\d[\\d,]*\\s+artifacts\\b/i.test(window.__na.text(window.__tp.page()))`), 'the count as words ("<n> artifacts")');
                 const hd = await ev(`window.__tp.headers()`); assert.ok(hd, 'the Artifacts tab has a table');
