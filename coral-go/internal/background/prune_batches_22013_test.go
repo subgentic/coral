@@ -3,6 +3,7 @@ package background
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -49,13 +50,35 @@ func TestPruningALargeHourlyBacklogNeverHoldsAWriteOverASecond(t *testing.T) {
 		})
 		res <- worst
 	}()
+	// A reader (WAL readers are never held by the writer) watches the backlog shrink. One long delete shows as one step from all to none; batches show as dozens of steps.
+	seen := make(chan int, 1)
+	go func() {
+		steps := map[int]bool{}
+		for {
+			var n int
+			if err := db.Get(&n, `SELECT COUNT(*) FROM call_metrics_hourly`); err == nil {
+				steps[n] = true
+			}
+			select {
+			case <-stop:
+				seen <- len(steps)
+				return
+			case <-time.After(time.Millisecond):
+			}
+		}
+	}()
 	j.RunOnce(ctx)
 	close(stop)
 	worst := <-res
+	steps := <-seen
 	var left int
 	require.NoError(t, db.Get(&left, `SELECT COUNT(*) FROM call_metrics_hourly`))
 	assert.Zero(t, left, "every expired hourly row went")
-	assert.Less(t, worst, time.Second, "a write was never held over a second while the backlog was pruned")
+	assert.GreaterOrEqual(t, steps, 5, "the backlog went in many short batches, not in one long delete (one delete shows 2 states)")
+	if runtime.GOOS != "windows" {
+		// Wall time is not a fair guard on GitHub's Windows runner: its disk stalled one write for 5.98 s in 20 runs with nothing to do with the batches (run 46309765766, #22551). The steps above carry the guard there.
+		assert.Less(t, worst, time.Second, "a write was never held over a second while the backlog was pruned")
+	}
 }
 
 func TestPruningGoalEventsIsBatchedAndKeepsTheNewestOfEachBoard(t *testing.T) {
