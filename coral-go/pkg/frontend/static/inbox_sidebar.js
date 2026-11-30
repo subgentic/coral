@@ -52,7 +52,7 @@ const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unre
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
 const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
 const { closedGoalRows, madeByPerson } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)

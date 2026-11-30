@@ -6,7 +6,7 @@ import { browserLocal } from './safe_storage.js';
 import { pollEvery } from './overload.js';
 import { whenText } from './when_text.js';
 import { importOnce } from './import_once.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 const { stateChip, el } = await importOnce('./team_table.js'); // lazy: its failure is retried
 const { statusWord, isBacklog } = await importOnce('./backlog_word.js'); // Backlog (#22048): lazy, the start bundle stays net zero
 const DT = await importOnce('./data_table.js'); // the one table (#7743)

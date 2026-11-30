@@ -11,7 +11,7 @@ import { boardFetch, serverFetch, serverUrl, isCloud, splitKey, keyLabel, isBoar
 import { whenText } from './when_text.js';
 import { pollEvery } from './overload.js';
 import { importOnce } from './import_once.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { nameSpan } from './agent_live.js';
 import { markHidden } from './visible_marks.js';

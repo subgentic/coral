@@ -3,7 +3,7 @@
  * A view gives a RowModel to rowOf (or nodes to inboxRow) and puts rows in a rowList, which owns the only listeners (one click, one change, one keydown) and finds a row's model in a WeakMap.
  * At a mouse the hover actions take R3 + R4 (186 px) by visibility alone; on a phone the right side is one strip under the lines. The look is css/inbox_row.css. Text is set as text, never HTML. */
 import { loadStyles } from './lazy_styles.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 import { markAgent } from './agent_live.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
