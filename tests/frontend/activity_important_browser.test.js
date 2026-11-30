@@ -1,5 +1,5 @@
 // Activity's Important view (#19149, the Operator): a browser that kept nothing opens on Important, which leaves out delivery bookkeeping ('Sent held words to an agent') and keeps what a person did or must act on;
-// Everything shows every row; the pills' counts are what the list shows; a kept choice (Everything) survives a reload. The record is stubbed in the page.
+// with the toggle off every row shows; a kept choice (everything) survives a reload. The bar has ONE Important toggle (inbox mock v4, task #22621); a phone has it as the Filters panel's "Important only" box. The record is stubbed in the page.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -27,9 +27,10 @@ const BASE = require('./test_base').BASE;
     };
     const rowsNow = () => ev(`document.querySelectorAll('#group-table-view .al-row').length`);
     const text = () => ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => r.textContent).join(' | ')`);
-    const pressed = () => ev(`[...document.querySelectorAll('.al-switch .al-switch-btn[aria-pressed="true"]')].map(b => b.textContent.trim() === 'Important' ? 'important' : 'all')`); // the Important | Everything switch (#22100 mock)
-    const pills = () => ev(`[...document.querySelectorAll('.al-switch .al-switch-btn')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
-    const pick = async key => { const word = key === 'all' ? 'Everything' : 'Important'; assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('.al-switch .al-switch-btn')].find(x => x.textContent.trim() === '${word}'); if (!b || !b.getClientRects().length) return false; b.click(); return true; })()`), `the ${word} button is there to press`); await ev(framesJs(4)); };
+    const pressed = () => ev(`(() => { const b = document.querySelector('.al-bar .al-important'); return b ? [b.getAttribute('aria-pressed') === 'true' ? 'important' : 'all'] : []; })()`); // the one Important toggle (mock v4, task #22621): pressed is Important, off is everything
+    const pills = () => ev(`[...document.querySelectorAll('.al-bar .list-bar-search-row > :is(.al-important, .al-switch)')].filter(b => b.getClientRects().length).map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
+    const pick = async key => { const want = key === 'important'; assert.ok(await ev(`(() => { const b = document.querySelector('.al-bar .al-important'); if (!b || !b.getClientRects().length) return false; if ((b.getAttribute('aria-pressed') === 'true') !== ${want}) b.click(); return true; })()`), `the Important toggle is there to press`); await ev(framesJs(4)); };
+    const phoneBox = () => ev(`(() => { const i = document.querySelector('.al-kind-field [data-al-show=important]'); return i ? { on: i.checked, shown: !!i.closest('label').getClientRects().length } : null; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, theme] of [[1440, 'dark'], [1440, 'light'], [390, 'dark']]) {
@@ -37,18 +38,22 @@ const BASE = require('./test_base').BASE;
             await open(w, theme, false);
             assert.equal(await rowsNow(), 3, `${tag}: a browser that kept nothing opens on Important: the answer, the dismissal and the approval, not the two sends of held words`);
             assert.ok(!/Sent held words/.test(await text()), `${tag}: no 'Sent held words to' row under Important`);
-            if (w < 500) { await shot(`important-default-${tag}`); continue; }
+            if (w < 500) {
+                assert.deepEqual(await pills(), [], `${tag}: a phone's bar has no Important toggle (the mock's 390 is Group and the Filters icon)`);
+                assert.deepEqual(await phoneBox(), { on: true, shown: false }, `${tag}: the Filters panel's 'Important only' box is on (shown when the panel opens)`);
+                await shot(`important-default-${tag}`); continue;
+            }
             assert.deepEqual(await pressed(), ['important'], `${tag}: Important is the pressed pill`);
             const list = await pills();
-            assert.deepEqual(list, ['Important', 'Everything'], `${tag}: Important first, then Everything (the mock's switch has no counts)`);
+            assert.deepEqual(list, ['Important'], `${tag}: one Important toggle, no Everything segment (mock v4)`);
             await shot(`important-default-${tag}`);
             await pick('all');
-            assert.deepEqual(await pressed(), ['all'], `${tag}: Everything is pressed`);
-            assert.equal(await rowsNow(), 5, `${tag}: Everything shows all five`);
-            assert.ok(/Sent held words/.test(await text()), `${tag}: the 'Sent held words to' row is there under Everything`);
+            assert.deepEqual(await pressed(), ['all'], `${tag}: the toggle is off (everything)`);
+            assert.equal(await rowsNow(), 5, `${tag}: with the toggle off all five show`);
+            assert.ok(/Sent held words/.test(await text()), `${tag}: the 'Sent held words to' row is there with the toggle off`);
             await shot(`important-everything-${tag}`);
             await open(w, theme, true);
-            assert.deepEqual(await pressed(), ['all'], `${tag}: a kept Everything is still Everything after a reload`);
+            assert.deepEqual(await pressed(), ['all'], `${tag}: a kept 'everything' is still off after a reload`);
             assert.equal(await rowsNow(), 5);
             await pick('important'); assert.equal(await rowsNow(), 3, `${tag}: Important again`);
         }
