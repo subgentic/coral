@@ -1,6 +1,6 @@
 // A Needs you row's hover controls stand apart (task #22342: 8 px then; the row library's hover bar, task #22474, sets 5 px as mock v4 does) and go the moment the pointer or the keyboard leaves the row (task #22336, the designer's side-by-side on 37521e3aa0: the row's time showed through Dismiss for
 // ~0.15 s). The shared .btn eases `all` over 0.15 s, so its visibility stayed visible for the whole ease while the time under it was already back; the ledger's hover buttons ease only their
-// colours. At 1280 px (the phone shows its controls at rest). Drives Chrome over CDP through agent_view_harness.js.
+// colours. At 1280 px (the phone shows its controls at rest). Since task #22901 the controls sit on the row's third line, so the time stays shown on hover and focus. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
 const { connect } = require('./agent_view_harness');
@@ -31,10 +31,10 @@ const AGENTS = [
         const read = `(() => { const r = document.querySelectorAll('${T} .nl-row')[0], v = e => getComputedStyle(e).visibility; return { btns: [...r.querySelectorAll('.nl-hover-actions .btn, .nl-hover-actions.btn')].map(v), when: v(r.querySelector('.nl-when')) }; })()`;
         const box = await ev(`(() => { const b = document.querySelectorAll('${T} .nl-row')[0].getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
 
-        console.log('the pointer: on the row the controls show over the time; off it, the next frame shows the time alone');
+        console.log('the pointer: on the row the controls show on their line, the time stays; off it, the next frame shows the time alone');
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y }); await ev(framesJs(12));
         let s = await ev(read);
-        assert.ok(s.btns.length && s.btns.every(x => x === 'visible') && s.when === 'hidden', 'hovered: the controls, not the time ' + JSON.stringify(s));
+        assert.ok(s.btns.length && s.btns.every(x => x === 'visible') && s.when === 'visible', 'hovered: the controls on their own line, and the time stays (task #22901) ' + JSON.stringify(s));
         // the controls stand apart (task #22342: Dismiss and Answered in chat touched, border on border)
         const gaps = await ev(`(() => { const b = [...document.querySelectorAll('${T} .nl-row')[0].querySelectorAll('.nl-hover-actions .btn')].map(e => e.getBoundingClientRect()); return b.slice(1).map((r, i) => Math.round(r.left - b[i].right)); })()`);
         assert.ok(gaps.length && gaps.every(g => g === 5), 'the hover controls are 5 px apart (the library\'s gap: never border on border) ' + JSON.stringify(gaps));
@@ -45,7 +45,7 @@ const AGENTS = [
         console.log('the keyboard: focus on the row shows them; focus moved out, the next frame shows the time alone');
         await ev(`document.querySelectorAll('${T} .nl-row')[0].focus(); true`); await ev(framesJs(12));
         s = await ev(read);
-        assert.ok(s.btns.every(x => x === 'visible') && s.when === 'hidden', 'focused: the controls ' + JSON.stringify(s));
+        assert.ok(s.btns.every(x => x === 'visible') && s.when === 'visible', 'focused: the controls, and the time stays (task #22901) ' + JSON.stringify(s));
         await ev(`document.activeElement.blur(); true`); await ev(framesJs(2));
         s = await ev(read);
         assert.deepEqual(s, { btns: s.btns.map(() => 'hidden'), when: 'visible' }, 'blurred: no control lingers over the time ' + JSON.stringify(s));
