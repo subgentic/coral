@@ -64,9 +64,11 @@ var codeExt = map[string]bool{".go": true, ".js": true, ".mjs": true, ".cjs": tr
 func looksSecret(base string, tracked bool) bool {
 	l := strings.ToLower(base)
 	switch {
+	case strings.HasPrefix(l, ".env"):
+		return true // never sent, tracked or not, whatever the extension (.env.md, .env.sh)
 	case tracked && codeExt[strings.ToLower(filepath.Ext(l))]:
 		return false // a file git tracks and whose extension says source or text is the product's own, whatever its name (internal/subagent/id_test.go starts with id_)
-	case strings.HasPrefix(l, ".env"), strings.HasSuffix(l, ".pem"), strings.HasSuffix(l, ".key"), strings.HasPrefix(l, "id_"):
+	case strings.HasSuffix(l, ".pem"), strings.HasSuffix(l, ".key"), strings.HasPrefix(l, "id_"):
 		return true
 	case strings.Contains(l, "credentials"), strings.Contains(l, "token"):
 		return !(tracked && codeExt[strings.ToLower(filepath.Ext(l))]) // source or text that git TRACKS may say token or credentials; the same name untracked is the forgotten file the rule is for

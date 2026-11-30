@@ -221,6 +221,9 @@ func TestLooksSecretLeavesATrackedSourceFileAloneWhateverItsName(t *testing.T) {
 		{"id_rsa", true, true},         // not source by extension: tracked or not, never sent
 		{"id_ed25519.key", true, true}, // a key file stays a key
 		{".env", true, true},
+		{".env.md", true, true}, // .env is never sent, tracked source or text or not
+		{".env.sh", true, true},
+		{".env.local.go", true, true},
 		{"server.pem", true, true},
 		{"token_poller.go", true, false},
 		{"credentials.json", true, true},
