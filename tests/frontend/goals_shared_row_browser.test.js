@@ -10,6 +10,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { swapTheme } = require('./helpers/theme');
 const M = require('./helpers/inbox_row_measure');
+const { pickGoalView } = require('./helpers/goal_state_menu');
 const team = 'grow-' + Date.now().toString(36);
 // Measure glyph ranges, not transparent link padding extending beyond the wrapper.
 const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .ir-title, ' + scope + ' .ir-row .ir-context')].flatMap(n => {
@@ -81,7 +82,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             assert.ok(await ev(`(() => { const g = document.querySelector('${T} .ir-goal'), p = g.querySelector('.ir-prog'), bar = getComputedStyle(p, '::before'), b = p.querySelector('b'); return getComputedStyle(b).fontWeight >= 600 && parseFloat(bar.height) === 5 && /ir-prog-(blue|amber|green)/.test(p.className) && getComputedStyle(p).getPropertyValue('--ir-bar').trim() !== ''; })()`), `${at}progress: N/M bold, a 5 px bar in the goal's tone`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-item .ir-title')].every(t => t.querySelector('[data-ir-ctl=open]')) && [...document.querySelectorAll('${T} .ir-item .ir-ver')].some(v => /^version 1$/.test(v.textContent.trim()))`), `${at}a file's title stays clickable (no coral:// href) and a first version says 'version 1'`);
             assert.ok(await ev(`(() => { const p = document.querySelector('${T} .ir-goal .ir-prog'), b = p.querySelector('b'), r = document.createRange(); r.setStartAfter(b); r.setEndAfter(p.lastChild); return r.getBoundingClientRect().left - b.getBoundingClientRect().right < 6; })()`), `${at}'tasks done' sits one space from N/M, not a 6 px gap`);
-            if (mobile) assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-search-row, .list-bar') || document.body; return [...bar.querySelectorAll('.goals-view-switch, .goals-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().left >= 0 && n.getBoundingClientRect().right <= innerWidth) && document.querySelector('${T}').getBoundingClientRect().left <= 14; })()`), `${at}the phone toolbar is inside the viewport and the list has the 12 px edge`);
+            if (mobile) assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-search-row, .list-bar') || document.body; return [...bar.querySelectorAll('.goals-view-switch, .list-bar-toggle, .goals-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().left >= 0 && n.getBoundingClientRect().right <= innerWidth) && document.querySelector('${T}').getBoundingClientRect().left <= 14; })()`), `${at}the phone toolbar is inside the viewport and the list has the 12 px edge`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-team .team-label-link')].every(l => getComputedStyle(l).textOverflow === 'ellipsis' && getComputedStyle(l).overflow === 'hidden')`), `${at}a team name ends in an ellipsis at every width`);
             assert.ok(await ev(`(() => { const h = n => Math.round(document.querySelector(n).getBoundingClientRect().height); return h('.goals-view-switch') === h('.goals-fold-all'); })()`), `${at}View and Collapse all are one height`);
             if (mobile) assert.ok(await ev(`(() => { const g = document.querySelector('${T} .ir-goal'), p = g.querySelector('.ir-prog'), t = g.querySelector('.ir-team'), r = document.createRange(); r.selectNodeContents(p); return r.getBoundingClientRect().right <= p.getBoundingClientRect().right + 0.5 && t.getBoundingClientRect().left - p.getBoundingClientRect().right >= 4; })()`), `${at}on a phone 'tasks done' ends inside its box, with a gap before the team link`);
@@ -114,7 +115,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             await ev(`document.querySelector('${T} .ir-goal .ir-fold').click(); true`);
             for (const theme of ['dark', 'light']) { await swapTheme(ev, theme); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'drawn', 5000); await shot(`goals-shared-row-${w}-${theme}`); } await swapTheme(ev, 'light');
             // Flat tasks: every task at depth 0, its team on each row and its goal in the context line
-            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'flat'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); // View's panel picks the view (task #22678; was: View toggled it)
+            await pickGoalView(ev, waitFor, 'flat'); // View's own menu picks the view (task #22888; was: View's panel, task #22678)
             await waitFor(`document.querySelectorAll('${T} .goal-decision-flat .ir-task').length >= 4`, `${at}Flat tasks lists every task`, 15000); await ev(framesJs(4));
             const flat = await ev(M.readRowsJs(`${T} .goal-decision-flat`));
             assert.ok(flat.every(r => r.depth === 0 && /ir-task/.test(r.cls)), `${at}every flat row is a task at depth 0`);
@@ -126,7 +127,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-link .ir-flag')].every(f => { const p = document.createElement('i'); p.style.color = 'var(--text-muted)'; document.body.append(p); const want = getComputedStyle(p).color; p.remove(); return getComputedStyle(f).color === want; })`) && await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].some(r => r.querySelector('.ir-flag'))`), `${at}each flat task's goal flag shares the muted reference colour`);
             await assertContextNumbers(ev, `goals flat ${w}`, { need: 1 });
             await shot(`goals-flat-tasks-${w}-light`);
-            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'nested'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await pickGoalView(ev, waitFor, 'nested');
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2 && !document.querySelector('${T} .goal-decision-flat:not([hidden])')`, `${at}back to Nested`, 8000);
             console.log(`ok ${w}`);
         }
