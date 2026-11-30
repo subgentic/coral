@@ -395,3 +395,6 @@
 .needs-ledger .nl-wait-line .inbox-wait-state.inbox-wait-asleep { color: var(--warning-text); background: rgba(var(--warning-rgb), 0.14); border-color: rgba(var(--warning-rgb), 0.32); }
 .needs-ledger .nl-wait-line .inbox-wait-state.inbox-wait-archived { color: var(--error-text); background: rgba(var(--error-rgb), 0.12); border-color: rgba(var(--error-rgb), 0.30); }
 .needs-ledger .nl-wait-line .inbox-st-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+/* a sent-back file's "You asked: …" line fills in when its thread is read; until then, or with nothing asked, the row has no body box (task #23162) */
+.needs-ledger .nl-body-extra:not(:has(> :not([hidden]))) { display: none; }
+.needs-ledger .nl-body-extra > .inbox-sent-back-ask { white-space: normal; }
