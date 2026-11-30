@@ -379,14 +379,14 @@
 1	session_rows.js	markClass
 1	session_rows.js	nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typ
 1	session_rows.js	piHooksChip(s)
-1	session_rows.js	pillKind
 1	session_rows.js	reminderTag
 1	session_rows.js	rowLinesHtml(s)
 1	session_rows.js	sleepingClass
+1	session_rows.js	stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn
 1	session_rows.js	stale ? '' : kebabMenu
-1	session_rows.js	stale ? '' : waitingBadge + heldChip + restartBtn + wakeBtn + sleepBtn
+1	session_rows.js	stale ? '' : waitingBadge
 1	session_rows.js	staleClass
-1	session_rows.js	stateInfo.pillClass ? ' ' + stateInfo.pillClass : ''
+1	session_rows.js	stateInfo.key === 'usage_limit' ? `<div class="usage-limit-line">${stale ? '' : waitingBadge}<span class="usag
 1	session_rows.js	stuckClass
 1	session_rows.js	terminalGoneChip(s)
 1	session_rows.js	typeTag

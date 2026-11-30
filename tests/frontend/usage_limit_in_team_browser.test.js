@@ -1,5 +1,5 @@
 // Task #22879 (the Operator's report, 2026-11-30: "the gemini agent ... is being pushed out of the team grouping"): an agent waiting for a usage limit to reset stays in its own team's group,
-// in its normal place, with its "Usage limit · <time>" pill and its reset line. There is no separate "Waiting for a usage limit to reset" section. A team whose only agent is limited keeps
+// in its normal place, with its "Usage limit" pill and its reset line (on line 2 since task #22910). There is no separate "Waiting for a usage limit to reset" section. A team whose only agent is limited keeps
 // its heading. The dismissable summary of task #21676 stays above the list. Walked in the Team view at 1280 and 390, light and dark (TZ=UTC, invented data); CORAL_SCREENSHOT_DIR saves a shot of each.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -44,7 +44,7 @@ const { connect } = require('./agent_view_harness');
             const w = await ev(`(() => { const r = document.querySelector('${root} [data-session-id="writer"]'); return { state: r.dataset.state, text: r.textContent.replace(/\\s+/g, ' ').trim(), detail: r.querySelector('.usage-limit-detail')?.textContent.trim() || '', status: r.querySelector('.session-status-line')?.textContent.trim() || '', shown: [...r.querySelectorAll('.session-status-line, .usage-limit-detail, .session-state-pill')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height > 0).map(e => e.className) }; })()`);
             assert.equal(w.state, 'usage_limit', `${width}: the row keeps its usage-limit state`);
             if (mobile) { assert.match(w.status, /^Limit · resets 15:00$/, `${width}: the phone row keeps its compact limit line: ${JSON.stringify(w)}`); assert.ok(w.shown.some(c => /session-status-line/.test(c)), `${width}: and the line is drawn, not hidden by the grouped-row rule: ${JSON.stringify(w)}`); }
-            else { assert.match(w.text, /Usage limit · 15:00/, `${width}: the row keeps its "Usage limit · <time>" pill: ${JSON.stringify(w)}`); assert.equal(w.detail, 'Resets at 15:00 · in 3 h', `${width}: and its reset line: ${JSON.stringify(w)}`); assert.ok(w.shown.some(c => /usage-limit-detail/.test(c)) && w.shown.some(c => /session-state-pill/.test(c)), `${width}: both are drawn: ${JSON.stringify(w)}`); }
+            else { assert.match(w.text, /Usage limit ?Resets at 15:00/, `${width}: the row keeps its "Usage limit" pill, on line 2 before the reset words (task #22910): ${JSON.stringify(w)}`); assert.equal(w.detail, 'Resets at 15:00 · in 3 h', `${width}: and its reset line: ${JSON.stringify(w)}`); assert.ok(w.shown.some(c => /usage-limit-detail/.test(c)) && w.shown.some(c => /session-state-pill/.test(c)), `${width}: both are drawn: ${JSON.stringify(w)}`); }
             assert.match(await ev(`document.querySelector('${root} .usage-limit-summary').textContent`), /2 Gemini agents/, `${width}: the dismissable summary (task #21676) stays, naming the vendor`);
         }
         console.log('usage_limit_in_team_browser: ok');
