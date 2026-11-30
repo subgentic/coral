@@ -6,6 +6,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { Input } = client;
     const { coralReady, settle } = require('./helpers/wait').bind(ev);
     const board = 'replyclear-' + Date.now().toString(36), problems = [];
     const api = (path, body) => ev(`fetch(${JSON.stringify(path)}, {method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(r=>r.json())`);
@@ -14,24 +15,38 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady();
         await api(`/api/board/${board}/subscribe`, { subscriber_id:'QA Engineer', job_title:'QA Engineer', session_name:board });
         const m = await api(`/api/board/${board}/messages`, { subscriber_id:'QA Engineer', content:'@Operator Use the short page title "Plan for December" on phones? This first line must stay readable.' });
-        for (const width of [390, 1280]) for (const surface of ['team','inbox']) {
+        for (const width of [390, 1280]) for (const surface of ['team','inbox','dock']) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:false});
             await ev(`localStorage.setItem('coral.board.view','table'); true`);
-            await Page.navigate({url:BASE+(surface==='team'?`/team/${board}/messages`:`/inbox/boards/${board}`)});
+            await Page.navigate({url:BASE+(surface!=='inbox'?`/team/${board}/messages`:`/inbox/boards/${board}`)});
             await Page.loadEventFired(); await install(); await coralReady();
-            const row = `#mb-messages > .mb-message[data-message-id="${m.id}"]`;
+            if (surface === 'dock') await ev(`(async () => {
+                const st=window.__coralStatic||'/static/';
+                let p=document.getElementById('agentic-panel-board'); if(!p){p=document.createElement('div');p.id='agentic-panel-board';document.body.append(p);}
+                document.body.append(p); p.hidden=false; p.classList.add('active');
+                p.style.cssText='display:flex;flex-direction:column;position:fixed;inset:0 0 0 auto;width:${width===390?390:420}px;z-index:50;background:var(--bg-primary)';
+                (await import(st+'render.js')).showBoardChatTab(${JSON.stringify(board)}); return true;
+            })()`);
+            const box = surface==='dock'?'#board-panel-msgs':'#mb-messages';
+            const row = `${box} > .mb-message[data-message-id="${m.id}"]`;
             await waitFor(`!!document.querySelector('${row} > .mb-qr')`, 'shared Reply mounted');
-            await ev(`document.querySelector('.mb-view-btn[data-view="chat"]').click(); true`);
-            await waitFor(`!document.querySelector('#mb-messages').classList.contains('mb-table')`, 'Chat');
+            await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'board_table.js');m.saveBoardView('chat');m.applyView(document.querySelector('${box}'),'chat');return true;})()`);
+            await waitFor(`!document.querySelector('${box}').classList.contains('mb-table')`, 'Chat');
+            await Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});
+            await ev(`document.activeElement?.blur(); true`); await settle(150);
+            const rest = await ev(`(() => {const r=document.querySelector('${row}'),b=r.querySelector('.mb-qr');return {height:r.getBoundingClientRect().height,opacity:getComputedStyle(b).opacity,position:getComputedStyle(b).position};})()`);
+            if(width===1280 && (rest.opacity!=='0'||rest.position!=='absolute')) problems.push({width,surface,rest});
+            if(process.env.CORAL_REPLY_SHOTS && width===1280) {const shot=await Page.captureScreenshot({format:'png'});fs.mkdirSync(process.env.CORAL_REPLY_SHOTS,{recursive:true});fs.writeFileSync(`${process.env.CORAL_REPLY_SHOTS}/${surface}-${width}-rest.png`,Buffer.from(shot.data,'base64'));}
             await ev(`document.querySelector('${row} .mb-qr').focus(); true`); await settle(150);
-            const result = await ev(`(() => {const r=document.querySelector('${row}'),b=r.querySelector('.mb-qr'),body=r.querySelector('.mb-message-body'),q=b.getBoundingClientRect(),d=body.getBoundingClientRect(); return {overlap:q.left<d.right&&q.right>d.left&&q.top<d.bottom&&q.bottom>d.top,height:q.height,name:b.getAttribute('aria-label'),sideways:document.documentElement.scrollWidth>innerWidth+1};})()`);
-            if(result.overlap||result.sideways||result.height<44||result.name!=='Reply to QA Engineer') problems.push({width,surface,...result});
+            const result = await ev(`(() => {const r=document.querySelector('${row}'),b=r.querySelector('.mb-qr'),body=r.querySelector('.mb-message-body'),q=b.getBoundingClientRect(),d=body.getBoundingClientRect(); return {overlap:q.left<d.right&&q.right>d.left&&q.top<d.bottom&&q.bottom>d.top,height:q.height,rowHeight:r.getBoundingClientRect().height,opacity:getComputedStyle(b).opacity,name:b.getAttribute('aria-label'),sideways:document.documentElement.scrollWidth>innerWidth+1};})()`);
+            if((width===390&&(result.overlap||result.height<44))||(width===1280&&(result.height>=44||Math.abs(result.rowHeight-rest.height)>1||result.opacity!=='1'))||result.sideways||result.name!=='Reply to QA Engineer') problems.push({width,surface,...result});
             if(process.env.CORAL_REPLY_SHOTS) {const shot=await Page.captureScreenshot({format:'png'}); fs.mkdirSync(process.env.CORAL_REPLY_SHOTS,{recursive:true});fs.writeFileSync(`${process.env.CORAL_REPLY_SHOTS}/${surface}-${width}.png`,Buffer.from(shot.data,'base64'));}
             await ev(`document.querySelector('${row} .mb-qr').click(); true`);
-            assert.equal(await ev(`document.activeElement.id`),'mb-post-input');
-            assert.match(await ev(`document.getElementById('mb-post-input').value`), /^@QA Engineer /);
+            const input=surface==='dock'?'board-panel-input':'mb-post-input';
+            assert.equal(await ev(`document.activeElement.id`),input);
+            assert.match(await ev(`document.getElementById('${input}').value`), /^@QA Engineer /);
         }
     } finally {await removeBoards(ev,[board]).catch(()=>{});await client.close();}
     assert.deepEqual(problems,[], 'Reply stays outside the post text');
-    console.log('PASS Board Chat Reply has its own space on team and Inbox at 390 and 1280');
+    console.log('PASS Board Chat Reply has its own space on team, Inbox and dock; phone text clear and desktop compact');
 })().catch(e=>{console.error(e);process.exit(1);});
