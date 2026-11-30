@@ -3,7 +3,6 @@
 import { MAX_DOWNLOAD_BYTES, sanitizeDownloadName } from './artifact_download.js';
 import { teamFetch, keyLabel } from './server_base.js';
 import { copyText, showToast } from './utils.js';
-import { isPhoneLayout } from './phone_layout.js';
 
 const folders = new Map(); // team -> its folder ('' when it has none), read once per page life
 /** The team's own folder from its record ('' when it has none or the computer cannot say). */
@@ -76,35 +75,15 @@ export async function downloadAllAsZip(files, zipName) {
     return got.length;
 }
 
-/** Fill `host` (a team list's strip): the folder with Copy path, and Download all for `files()` (the list's own files: filtered by a goal, they are that goal's). */
-export async function fillStrip(host, { project, files, hasMore }) {
-    const dir = await teamFolder(project);
-    if (!host.isConnected && !host.parentNode) return;
-    const row = document.createElement('div'); row.className = 'team-files-strip';
-    let updateHint = null;
-    if (dir) {
-        const note = document.createElement('p'); note.className = 'goals-note'; note.append('The team works in the folder ');
-        // a phone cannot open a folder of the computer Coral runs on: it is told so, and how the page reaches it (#17458, walk 69 H1); on a desktop the strip names the team's actual HTML file, index.html first (#17713, #17814)
-        const code = document.createElement('code'); code.textContent = dir;
-        const hint = document.createTextNode('.');
-        const preferHtml = () => { const list = files() || []; return (list.find(f => /^index\.html?$/i.test(f.name)) || list.find(f => /\.html?$/i.test(f.name))); };
-        updateHint = () => { if (!host.isConnected) return; if (isPhoneLayout()) { hint.textContent = ', on the computer that runs Coral. A phone cannot open that folder: ask an agent to share the finished page as a file, and it is listed here.'; return; } const h = preferHtml(); hint.textContent = h ? `. The app runs from there: open ${h.name} in that folder.` : '.'; };
-        updateHint();
-        note.append(code, hint);
-        const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-small'; copy.textContent = 'Copy path'; copy.setAttribute('aria-label', 'Copy the team folder path');
-        copy.addEventListener('click', async () => { showToast((await copyText(dir)) === false ? 'Could not copy. Select the path and copy it.' : 'Folder path copied', false); });
-        row.append(note, copy);
-    }
-    const all = document.createElement('button'); all.type = 'button'; all.className = 'btn btn-small'; const listed = files().length; all.textContent = `Download the ${listed} file${listed === 1 ? '' : 's'} listed (zip)`; all.setAttribute('aria-label', `Download the ${listed} file${listed === 1 ? '' : 's'} listed as one zip. Files that are not listed here, such as a page in the team folder, are not in it.`);
-    all.addEventListener('click', async () => {
-        if (all.disabled) return; const list = files(); if (!list.length) { showToast('No file here can be downloaded.', true); return; } all.disabled = true; // never a silent button
-        try { const n = await downloadAllAsZip(list, `${keyLabel(project)}-files`); showToast(`Saved ${n} file${n === 1 ? '' : 's'} as a zip${hasMore() ? '. Only the files shown are in it: load more first for the rest.' : ''}`, false); }
-        catch (e) { showToast(e && e.message ? e.message : 'The zip could not be made.', true); }
-        finally { all.disabled = false; }
-    });
-    row.append(all);
-    if (host.offsetHeight) host.style.minHeight = host.offsetHeight + 'px'; // a team with no folder has a shorter strip: it still holds the reserved height
-    host.classList.remove('team-files-strip-reserve'); host.removeAttribute('aria-hidden');
-    host.replaceChildren(row);
-    return updateHint; // the caller re-calls this when the file list changes, so a late-arriving .html name appears without a full redraw (#17814)
+/** The team list's folder actions, behind its More menu (mock v4 has no strip above the table): Copy folder path, and Download all for `files()` (the list's own files: filtered by a goal, they are that goal's). */
+export function folderActions(project, { files, hasMore }) {
+    const listed = files().length;
+    return [
+        { label: 'Copy folder path', run: async () => { const dir = await teamFolder(project); if (!dir) { showToast('This team has no folder on this computer.', true); return; } showToast((await copyText(dir)) === false ? 'Could not copy. Select the path and copy it.' : 'Folder path copied', false); } },
+        { label: `Download the ${listed} file${listed === 1 ? '' : 's'} listed (zip)`, run: async () => {
+            const list = files(); if (!list.length) { showToast('No file here can be downloaded.', true); return; }
+            try { const n = await downloadAllAsZip(list, `${keyLabel(project)}-files`); showToast(`Saved ${n} file${n === 1 ? '' : 's'} as a zip${hasMore() ? '. Only the files shown are in it: load more first for the rest.' : ''}`, false); }
+            catch (e) { showToast(e && e.message ? e.message : 'The zip could not be made.', true); }
+        } },
+    ];
 }
