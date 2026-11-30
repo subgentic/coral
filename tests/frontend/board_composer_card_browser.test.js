@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
     const measure = () => ev(`(() => {
         const r = e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
         const pane = document.getElementById('board-chat-input-pane'), ta = document.getElementById('board-panel-input');
-        const chip = pane.querySelector('.board-mention-chip'), send = pane.querySelector('.btn-send');
+        const chip = pane.querySelector('.attach-image-btn') || pane.querySelector('.board-mention-chip'), send = pane.querySelector('.btn-send');
         const cs = e => getComputedStyle(e);
         return {
             pane: r(pane), ta: r(ta), chip: r(chip), send: r(send),
@@ -51,6 +51,7 @@ const { coralReady } = require('./helpers/wait');
     })()`);
     const check = async where => {
         const m = await measure();
+        assert.equal(await ev(`!!document.querySelector('#board-chat-input-pane .attach-image-btn .material-icons') && !document.querySelector('#board-chat-input-pane .board-mention-chip')`), true, `${where}: shared image icon and no @all button`);
         assert.equal(m.placeholder, 'Message the team (the Orchestrator reads every post; @ to mention)', `${where}: placeholder`);
         assert.ok(m.radius >= 12, `${where}: one rounded box (radius ${m.radius})`);
         assert.equal(m.taBorder, '0px', `${where}: the text has no box of its own inside the card`);
@@ -90,6 +91,7 @@ const { coralReady } = require('./helpers/wait');
                 console.log(`${where}`);
                 await open(w, h, mobile, theme);
                 await shot(where.replace(/\W+/g, '_') + '_empty');
+                if (process.env.CORAL_CAPTURE_BASELINE) continue;
                 await check(where);
                 await grows(where);
                 // The focus ring is the chat's: the card's border turns to the accent while the box has focus.
