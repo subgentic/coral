@@ -88,7 +88,7 @@
 .ir-side > .ir-agent { grid-column: agent; }
 .ir-agent:not(.ir-row) { gap: 6px; } /* avatar/name groups share this class with agent-kind grid rows; their gap must not create 29 empty row gutters */
 .ir-cell > .ir-agent { display: inline-flex; align-items: center; } /* in a table cell the avatar keeps its gap to the name (ART-MUST-1) */
-.ir-agent-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); flex: none; }
+.ir-agent-dot { width: max(22px, calc(var(--fs-sm) * 1.8)); height: max(22px, calc(var(--fs-sm) * 1.8)); border-radius: 50%; display: inline-grid; place-items: center; color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); flex: none; }
 .ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; gap: 4px; min-width: 0; }
 .ir-status > .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long action ("UI/UX saved a new version of") ends in an ellipsis inside its track, never over the team or avatar (task #22766) */ /* gap: the New label beside a status (task #22510) */
 .ir-list:not(.ir-table):not(:has(.ir-time:not(:empty))) .ir-side > .ir-status { grid-column: status / fold; } /* no row has a time: the status takes the empty track and ends at the card's edge (R2-MUST-3) */
@@ -130,7 +130,7 @@
 .ir-trow { padding-block: 0; }
 .ir-trow > .ir-sel, .ir-trow .ir-side > *, .ir-trow .ir-main > * { grid-column: auto; grid-row: 1; margin: 0; max-width: none; align-self: center; } /* a cell sits on its row's middle (the Agents table, task #22444) */
 .ir-trow > .ir-rail { display: none; }
-.ir-name-cell { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 42px; padding-left: calc(var(--ir-depth, 0) * var(--ir-step)); }
+.ir-name-cell { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: max(42px, calc(var(--ir-lh) + 20px)); padding-left: calc(var(--ir-depth, 0) * var(--ir-step)); }
 .ir-end { justify-self: end; text-align: right; }
 .ir-table.ir-has-fold { --ir-s: -3; --ir-t: -2; }
 .ir-table:is(.ir-has-star, .ir-has-fold) { --ir-r: -6; }
@@ -199,7 +199,7 @@
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
     .ir-row:not(.ir-goal) > .ir-side > .ir-agent { order: -4; margin-right: -5px; } /* an item row's strip starts with the avatar, then the chip (task #22866: after a focused row's hidden chip it floated); a goal head keeps mock v4's [Active] team (O) time; margin-right -5px: the next item starts where the 44 px hit box ends (12 px after the dot), not inside it */
-    .ir-agent-dot { width: 20px; height: 20px; }
+    .ir-agent-dot { width: max(20px, calc(var(--fs-sm) * 1.65)); height: max(20px, calc(var(--fs-sm) * 1.65)); }
     .ir-side > .ir-time { margin-left: auto; flex: none; } /* the team link is at its natural width and gives way first (flex-shrink 100), so it ellipsizes only when the strip has no room (task #22631, inbox mock v4 "harbor-web") */
     .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
     .ir-prog:not(.ir-cols)::before { width: 18px; } /* compact: the strip keeps the team's name */
