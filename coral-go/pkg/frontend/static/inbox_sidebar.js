@@ -1038,8 +1038,8 @@ function inboxActivityToolbar() {
     const pills = AC.showPills(activityFilters, (important, kind) => { activityFilters = { ...activityFilters, important, kind }; AF.saveFilters(activityFilters); renderInboxNav(true); });
     const node = activityBar.draw({ filters: activityFilters, pills, options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, teamLabel(t)])) }, agent: { values: AC.agents(), labels: {} }, goal: { values: AC.goals(), labels: {} } } });
     activityBar.bar.showField('server', multipleServers());
-    node.querySelector('.al-visible-group')?.remove(); // Group by is on the toolbar, as the mock draws it (Gemini's MUST-4 on task #22405): Day, Goal, or Goal & task
-    (node.querySelector('.list-bar-search-row') || node).append(needsGroupButton(activityGroupMode, setActivityGroupMode, { modes: [['none', 'Day'], ['goal', 'Goal'], ['task', 'Goal & task']], id: 'activity-group-by', cls: 'al-visible-group' }));
+    node.querySelector('.al-visible-group')?.remove(); // Group by is on the toolbar, as the mock draws it (Gemini's MUST-4 on task #22405): Day, Goal, or Goal & task; right after the search (mock v4, task #22621)
+    { const gb = needsGroupButton(activityGroupMode, setActivityGroupMode, { modes: [['none', 'Day'], ['goal', 'Goal'], ['task', 'Goal & task']], id: 'activity-group-by', cls: 'al-visible-group' }), sw = node.querySelector('.list-bar-search-row > .list-bar-search-wrap'); if (sw) sw.after(gb); else (node.querySelector('.list-bar-search-row') || node).append(gb); }
     AC.mountPresets(node);
     return { node, signature: JSON.stringify([activityFilters, teams, AC.countsKey(activityFilters), activityGroupMode, serverChoices()]) };
 }
