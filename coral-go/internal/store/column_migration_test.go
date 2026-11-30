@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -32,8 +33,21 @@ func TestColumnMigrationsAddEveryColumnOnceFromAnyOlderDatabase(t *testing.T) {
 		}
 		return out
 	}
+	// Making a database from nothing creates the whole schema, which is most of what a subtest costs (under -race the 133 of them ran past 30 minutes): make one, and give each subtest a copy of its file.
+	// The copy is a database with every column, as a fresh open leaves it, so what each subtest does to it (drop columns, open it again) is as before.
+	template := filepath.Join(t.TempDir(), "template.db")
+	tdb, err := OpenWithKey(ctx, template, "")
+	require.NoError(t, err)
+	require.NoError(t, tdb.Close())
+	templateBytes, err := os.ReadFile(template)
+	require.NoError(t, err)
+	for _, side := range []string{"-wal", "-shm"} {
+		_, err := os.Stat(template + side)
+		require.True(t, os.IsNotExist(err), "the template database left a %s file behind: its main file alone would not be the whole database", side)
+	}
 	check := func(t *testing.T, drop func(*DB, [2]string) bool) {
 		p := filepath.Join(t.TempDir(), "m.db")
+		require.NoError(t, os.WriteFile(p, templateBytes, 0o600))
 		db, err := OpenWithKey(ctx, p, "")
 		require.NoError(t, err)
 		for _, m := range columnMigrations {
