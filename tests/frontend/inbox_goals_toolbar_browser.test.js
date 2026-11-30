@@ -47,7 +47,7 @@ const GOALS = [
             if (!mobile) check(`${label}: the folder opens on Active, as the team page does (#16371)`, await ev(`document.querySelector('.gl-state-menu>button')?.textContent.includes('Active')`));
             { // task #22573 (Gemini MUST-6): every Goals toolbar control is one height, 32 px on a desktop and 44 px on a phone
                 const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
-                check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 4 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
+                check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 3 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
             }
             await pick('all'); // the rest of this suite includes open and finished goals
             await waitFor(`document.querySelectorAll('.goal-decision-title').length === 5`, 'all five goals including the finished one', 10000); await settle(300);
@@ -55,7 +55,7 @@ const GOALS = [
                 const fold = () => ev(`(() => { const b = document.querySelector('.inbox-folder-toolbar .goals-fold-all'), r = b && b.getBoundingClientRect(), tg = [...document.querySelectorAll('.goal-decision-toggle')].map(t => t.getAttribute('aria-expanded')); return { label: b && b.getAttribute('aria-label'), icon: b && b.querySelector('.material-icons').textContent, title: b && b.title, w: r && Math.round(r.width), h: r && Math.round(r.height), tg, robot: !!document.querySelector('.inbox-folder-toolbar .agent-copy'), beforeNew: !!(b && b.nextElementSibling && !!b.parentElement.querySelector('.goals-new')) }; })()`);
                 const press = async () => { await ev(`document.querySelector('.inbox-folder-toolbar .goals-fold-all').click(); true`); await settle(250); };
                 let f = await fold();
-                check(`${label}: some goals are open, so the icon says Expand all goals (unfold_more); the robot is present`, f.label === 'Expand all goals' && f.icon === 'unfold_more' && f.title === f.label && f.tg.includes('true') && f.tg.includes('false') && f.robot, JSON.stringify(f));
+                check(`${label}: some goals are open, so the icon says Expand all goals (unfold_more); no robot (mock v4, task #22678; was: the robot is present)`, f.label === 'Expand all goals' && f.icon === 'unfold_more' && f.title === f.label && f.tg.includes('true') && f.tg.includes('false') && !f.robot, JSON.stringify(f));
                 check(`${label}: the icon sits right before New goal`, f.beforeNew, JSON.stringify(f));
                 if (mobile) check(`${label}: a 44 px target`, f.w >= 44 && f.h >= 44, `${f.w}x${f.h}`);
                 await press(); f = await fold();

@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
 // the mark: an SVG of the library (its path, inbox_row.js ICON) or an icon-font glyph's name
-const WANT = { 'Which hub': [{ svg: 'M7 11V6.5' }, 'Question'], 'Ship batch': [{ svg: 'M7 11V6.5' }, 'Question'], 'Plan 1': [{ svg: 'M3 9h18' }, 'Web page'], 'Fix the login': [{ glyph: 'checklist' }, 'To approve'] };
+const WANT = { 'Which hub': [{ svg: 'M7 11V6.5' }, 'Question'], 'Ship batch': [{ svg: 'M7 11V6.5' }, 'Question'], 'Plan 1': [{ svg: 'M10.5 13l-2 2' }, 'Web page'] /* the mock's document with </> (task #22678; was the window glyph M3 9h18) */, 'Fix the login': [{ glyph: 'checklist' }, 'To approve'] };
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();

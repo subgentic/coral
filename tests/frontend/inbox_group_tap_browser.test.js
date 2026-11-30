@@ -168,10 +168,8 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key('Enter','Enter');await waitFor(`${expanded(1)}==='true'`,at+'Enter opens goal');
             await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key(' ','Space');await waitFor(`${expanded(1)}==='false'`,at+'Space closes goal');
             if(mobile)await ev(`document.querySelector('.nl-phone-count').click();true`);
-            const tools=await ev(`(()=>{const b=document.querySelector('.inbox-fold-all'),r=b.getBoundingClientRect();return{w:r.width,h:r.height,next:b.previousElementSibling?.classList.contains('inbox-copy-for-agent')}})()`);
-            check(tools.next&&(!mobile||tools.w>=44&&tools.h>=44),at+'global fold control follows the robot and has a touch target');
-            await ev(`document.querySelector('.inbox-fold-all').click();true`);await waitFor(`[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].every(b=>b.getAttribute('aria-expanded')==='true')`,at+'global Expand all');
-            await ev(`document.querySelector('.inbox-fold-all').click();true`);await waitFor(`[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].every(b=>b.getAttribute('aria-expanded')==='false')`,at+'global Collapse all');
+            // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no Collapse all (was: a global fold control after the robot); each goal group keeps its own chevron
+            check(await ev(`![...document.querySelectorAll('.needs-ledger-toolbar .inbox-fold-all, .needs-ledger-toolbar .inbox-copy-for-agent')].some(b=>b.getClientRects().length)&&[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].length>=2`),at+'no global fold control and no robot; every goal group has its chevron');
             check(await ev(`document.documentElement.scrollWidth<=innerWidth`),at+'global ledger fits the viewport');
 
         }

@@ -1,5 +1,5 @@
 // #22094 replaces the two-row phone toolbar with a count-triggered tools row and one compact title.
-// Retain robot identity/44px, numeric counts, no-primary rule, and clipping checks on the new strip.
+// Retain numeric counts, no-primary rule, and clipping checks on the new strip.
 // Needs you, guidelines v3 section 4.14 (#17450): counts are numbers (N1), the header is two rows (N2), one Default button per row (N4), a cut list says "Showing 8 of N" (N8). 1440, 1280, 390.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -28,10 +28,10 @@ const BASE = require('./test_base').BASE;
             await shot(`needs-${w}`);
             if (mobile) await ev(`document.querySelector('.nl-phone-count').click(); true`);
             const g = await ev(`(() => { const visible = e => !!e && e.getClientRects().length > 0, toolbar = document.querySelector('.needs-ledger-toolbar'), rect = toolbar.getBoundingClientRect(), pills = toolbar.querySelector('.team-tb-pills'); return { pills: [...pills.querySelectorAll('button')].map(b => b.textContent.trim()), clipped: pills.scrollWidth > pills.clientWidth + 1, over: rect.right > innerWidth + 1, primary: document.querySelectorAll('.needs-ledger .btn-primary').length, atLeast: /at least/i.test(document.querySelector('.needs-ledger').textContent), phoneTitle: visible(document.querySelector('.nl-phone-title')), phoneSelect: visible(document.querySelector('.nl-phone-select')) }; })()`);
-            const robot = await ev(`(() => { const b = document.querySelector('.inbox-copy-for-agent'), r = b && b.getBoundingClientRect(); return b && { icon: b.querySelector('.material-icons')?.textContent, label: b.getAttribute('aria-label'), title: b.title, text: b.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), popup: b.hasAttribute('aria-haspopup') }; })()`);
-            assert.deepEqual({ icon: robot.icon, label: robot.label, title: robot.title, popup: robot.popup }, { icon: 'smart_toy', label: 'Copy Needs you for an agent', title: 'Copy for an agent', popup: false }, `${w}: #22056 Copy for an agent is the robot icon only, a plain header action: ${JSON.stringify(robot)}`); assert.equal(robot.text, 'smart_toy', `${w}: the robot has no words of its own`); if (mobile) assert.ok(robot.w >= 44 && robot.h >= 44, `${w}: a 44 px target: ${robot.w}x${robot.h}`);
-            assert.deepEqual(g.pills, ['All','Unread','Questions'], w + ': the approved strip replaces the old kinds strip');
-            assert.ok(!g.clipped && !g.over, w + ': toolbar and pills fit without clipping');
+            // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot, and the All/Unread/Questions chips became "Kind: All" (was: the robot as a 44 px header action, #22056, and the chip strip, #22094)
+            const kind = await ev(`(() => { const vis = e => !!e && e.getClientRects().length > 0, robot = document.querySelector('.needs-ledger-toolbar .inbox-copy-for-agent'), b = document.querySelector('.needs-ledger-toolbar .inbox-kind-control > button'), r = b && b.getBoundingClientRect(); return { robot: vis(robot), chips: vis(document.querySelector('.needs-ledger-toolbar .team-tb-pills')), text: b && b.textContent.trim(), w: r && Math.round(r.width), h: r && Math.round(r.height) }; })()`);
+            assert.ok(!kind.robot && !kind.chips && kind.text === 'Kind: All', `${w}: no robot and no chips; Kind says its value: ${JSON.stringify(kind)}`); if (mobile) assert.ok(kind.h >= 44, `${w}: Kind is a 44 px target: ${JSON.stringify(kind)}`);
+            assert.ok(!g.over, w + ': the toolbar fits without clipping');
             if (mobile) assert.ok(g.phoneTitle && g.phoneSelect, w + ': title and Select remain in the single phone header');
             assert.equal(g.primary, 0, w + ': no blue decision button in the list');
             assert.equal(g.atLeast, false, w + ': counts stay numeric');
