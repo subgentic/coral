@@ -42,7 +42,7 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`${row('Notes builder')}.querySelector('.ir-more').click(); true`);
                     await waitFor(`[...${row('Notes builder')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].some(b => b.getClientRects().length)`, `${at}the row's ⋯ menu opens`, 8000);
                     const items = await ev(`[...${row('Notes builder')}.querySelectorAll('.ir-actions [role=menu] [role=menuitem]')].map(b => b.textContent.trim())`);
-                    assert.equal(items[0], 'Dismiss', `${at}beside Dismiss: In chat is the last hover button and Dismiss the first item of the ⋯ after it ` + JSON.stringify([hoverWords, items]));
+                    assert.deepEqual(items.slice(0, 2), ['Open question', 'Dismiss'], `${at}beside Dismiss: In chat is the last hover button and Open question then Dismiss in the ⋯ after it (#22946) ` + JSON.stringify([hoverWords, items]));
                     await ev(`${row('Notes builder')}.querySelector('.ir-more').click(); true`);
                     await waitFor(`${row('Notes builder')}.querySelector('.ir-more').getAttribute('aria-expanded') === 'false'`, `${at}the ⋯ menu closes`, 8000);
                 } else assert.equal(next, 'Dismiss', `${at}beside Dismiss (just after it in the hover) ` + JSON.stringify(hoverWords));
