@@ -87,7 +87,7 @@ export function openRowMenu(btn, menu) {
     const row = btn.closest('.session-group-item');
     const html = row && rowMenus.get(rowMenuKey(row.dataset.sessionId, row.dataset.server, row.dataset.name));
     if (html === undefined) return false;
-    if (!menu.dataset.drawn) { menu.innerHTML = html; menu.dataset.drawn = '1'; for (const it of menu.querySelectorAll('.overflow-menu-item')) if (!it.hasAttribute('role')) it.setAttribute('role', 'menuitem'); } // the auto-accept item is a menuitemcheckbox already
+    { menu.innerHTML = html; menu.dataset.drawn = '1'; for (const it of menu.querySelectorAll('.overflow-menu-item')) if (!it.hasAttribute('role')) it.setAttribute('role', 'menuitem'); } // the auto-accept item is a menuitemcheckbox already
     return true;
 }
 
