@@ -35,6 +35,11 @@
 /* the right side: queued, the time; on a hover or focus "⋯" takes the time's place */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-time { display: inline; flex: none; min-width: 30px; text-align: right; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--text-secondary); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .status-queued { flex: none; margin: 0; padding: 0 7px; border: 0; border-radius: var(--radius-lg); font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 18px; color: var(--text-secondary); background: color-mix(in srgb, var(--text-secondary) 16%, transparent); }
+/* a status chip on the name's line (queued): the name takes the room up to the chip and is cut at its end, one run of text, not the split's "Fron…Developer"; the chip keeps its width (task #23102) */
+#live-sessions-list .session-name-row:has(> .status-queued) .session-label.session-label-split { display: block; text-overflow: ellipsis; }
+#live-sessions-list .session-name-row:has(> .status-queued) .session-label-split :is(.session-label-name, .sln-head, .sln-tail, .session-label-tags) { display: inline; overflow: visible; white-space: nowrap; }
+:is(#live-sessions-list, #mobile-session-list) .session-name-row:has(> .status-queued) > .session-name-spacer { display: none; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .status-queued { margin-inline-start: auto; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: none; flex: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 26px; height: 22px; min-width: 0; border-radius: var(--radius-sm); opacity: 1; color: var(--text-primary); background: var(--bg-tertiary); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(:hover, :focus-within, :has(.sidebar-kebab-btn[aria-expanded="true"])) .sidebar-kebab-wrapper { display: block; } /* and while its menu is open */
