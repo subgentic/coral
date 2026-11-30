@@ -289,7 +289,7 @@ func (h *SessionsHandler) draftWriteFailed(w http.ResponseWriter, err error, rev
 	case errors.Is(err, store.ErrDraftLimit):
 		commentRefuse(w, http.StatusConflict, "draft_limit", "this document already has the most drafts you can hold: send or delete some")
 	case errors.Is(err, store.ErrBadParent):
-		errBadRequest(w, "that comment cannot be replied to")
+		errBadRequest(w, "that thread no longer takes replies here: it was deleted, or it is on another version of this file")
 	case errors.Is(err, store.ErrNoDraft):
 		errNotFound(w, "no such draft")
 	case errors.Is(err, store.ErrStaleRevision):

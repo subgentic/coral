@@ -665,7 +665,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 				return
 			}
 			if !found || parent.Board != g.Board {
-				errBadRequest(w, "that comment cannot be replied to")
+				errBadRequest(w, "that thread no longer takes replies here: it was deleted, or it is on another version of this file")
 				return
 			}
 		}
@@ -769,7 +769,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 	case errors.Is(err, store.ErrTooManyComments):
 		commentRefuse(w, http.StatusConflict, "too_many_comments", "this artifact already has the most comments it can hold")
 	case errors.Is(err, store.ErrBadParent):
-		errBadRequest(w, "that comment cannot be replied to")
+		errBadRequest(w, "that thread no longer takes replies here: it was deleted, or it is on another version of this file")
 	case err != nil:
 		slog.Warn("[artifact comments] create failed", "error", err)
 		errInternalServer(w, "could not save the comment")

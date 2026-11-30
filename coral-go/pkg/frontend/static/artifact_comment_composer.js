@@ -20,8 +20,10 @@ export function createComposer({ st, render, run, ownHex }) {
         return composer(c);
     }
     function composer(editOf, automatic) {
-        const review = st.reviewDrafts?.snapshot().data?.drafts_supported ? st.reviewDrafts : null;
         const cm = automatic || st.composing;
+        // a reply in a thread of an EARLIER version (task #23165): the review's drafts belong to the version open, so the reply goes straight to its thread on that version, as outside a review, and says so
+        const elsewhere = !editOf && cm.parentId != null && !!cm.hex && cm.hex !== st.hex;
+        const review = !elsewhere && st.reviewDrafts?.snapshot().data?.drafts_supported ? st.reviewDrafts : null;
         const box = el('form', 'ac-composer'); box.noValidate = true; if (automatic) box.dataset.idleWhole = '';
         if (review && cm.anchor?.whole) box.append(el('h4', 'ac-whole-label', 'Whole-document comment'));
         else if (cm.anchor) { const a = cm.anchor; const q = el('blockquote', 'ac-quote', cm.atS != null ? `Video: ${cm.timeLabel || cm.atS + ' seconds'}` : a.whole ? 'The whole document' : a.quote); box.append(q); }
@@ -46,9 +48,11 @@ export function createComposer({ st, render, run, ownHex }) {
         row.append(count, ...(tray && !editOf ? [tray.picker()] : []), ...(actions ? [actions] : [cancel, send]));
         const hint = editOf || review ? '' : st.hint?.() || '', hintEl = hint ? el('p', 'ac-note ac-hint', hint) : null; // always drawn with its line; shown while the file waits for review (the review bar toggles it with the file's state, #15128)
         if (hintEl) { hintEl.id = `ac-hint-${++hintSeq}`; const on = !!st.hintOn?.(); hintEl.hidden = !on; if (on) ta.setAttribute('aria-describedby', `${hintEl.id} ${how.id}`); } // a screen reader hears it where the person types
+        const elsewhereNote = elsewhere && st.reviewDrafts ? el('p', 'ac-note ac-old-reply-note', `This thread is on ${cm.fromVersion != null ? 'v' + cm.fromVersion : 'an earlier version'}. Reply posts to it there now; it is not kept with your drafts.`) : null;
+        if (elsewhereNote) { elsewhereNote.id = `ac-old-reply-${++hintSeq}`; ta.setAttribute('aria-describedby', `${elsewhereNote.id} ${how.id}`); }
         const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this private. Send comments or Send delivers it to the agent.') : null;
         if (draftHint) { draftHint.id = `ac-draft-hint-${++hintSeq}`; ta.setAttribute('aria-describedby', `${draftHint.id} ${how.id}`); }
-        box.append(ta, ...(draftHint ? [draftHint] : []), ...(hintEl ? [hintEl] : []), how, ...(tray ? editOf ? [tray.node] : [tray.node, tray.hint()] : []), err, row);
+        box.append(ta, ...(elsewhereNote ? [elsewhereNote] : []), ...(draftHint ? [draftHint] : []), ...(hintEl ? [hintEl] : []), how, ...(tray ? editOf ? [tray.node] : [tray.node, tray.hint()] : []), err, row);
         const sendWhy = el('p', 'ac-note ac-composer-send-reason'); sendWhy.id = `ac-send-reason-${++hintSeq}`; sendWhy.hidden = true;
         if (saveSend) { box.append(sendWhy); saveSend.setAttribute('aria-describedby', sendWhy.id); }
         const syncButtons = () => {
