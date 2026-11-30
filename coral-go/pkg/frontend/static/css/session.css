@@ -869,22 +869,6 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
     color: var(--accent);
 }
 
-.branch-git-state {
-    display: inline-flex;
-    gap: 6px;
-    font-size: var(--fs-sm);
-}
-.branch-git-state:empty { display: none; }
-.gs-worktree {
-    padding: 0 6px;
-    border-radius: var(--radius-lg);
-    background: rgba(var(--accent-rgb), 0.18);
-}
-.gs-ahead { color: var(--success); }
-.gs-behind { color: var(--warning); }
-.gs-dirty { color: var(--text-muted); }
-.gs-paused { color: var(--text-muted); cursor: help; } /* live git updates paused for the folder (#13092): one muted word, its help in the tooltip (task #23179) */
-
 /* Per-agent branch line, shown only for agents on their own worktree */
 
 .copy-branch-btn {

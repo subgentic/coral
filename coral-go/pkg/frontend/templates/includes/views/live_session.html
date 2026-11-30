@@ -14,7 +14,6 @@
                         <span id="session-branch" class="chip chip-tag branch-chip" style="display:none">
                             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v5a3 3 0 0 0 3 3h1"/><circle cx="6" cy="3" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>
                             <span class="branch-text"></span>
-                            <span class="branch-git-state"></span>
                             <button class="btn btn-quiet btn-icon btn-xs copy-branch-btn" data-on-click="copy-branch" title="Copy branch name" aria-label="Copy branch name"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M5 11H3.5A1.5 1.5 0 0 1 2 9.5V3.5A1.5 1.5 0 0 1 3.5 2h6A1.5 1.5 0 0 1 11 3.5V5"/></svg></button>
                         </span>
                         <span id="session-type-badge" class="chip chip-caps" style="display:none">claude</span>
@@ -56,7 +55,6 @@
                                     <span class="terminal-branch" id="terminal-header-branch" hidden>
                                         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v5a3 3 0 0 0 3 3h1"/><circle cx="6" cy="3" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>
                                         <span class="terminal-branch-text" tabindex="0" role="button" aria-expanded="false"></span>
-                                        <span class="branch-git-state"></span>
                                     </span>
                                     <!-- Find in conversation (chat view only) -->
                                     <button class="btn btn-quiet btn-icon btn-xs terminal-header-btn" id="chat-find-btn" data-word="Find" type="button" data-on-click="chat-find-toggle" title="Find in conversation (Ctrl/Cmd+F)" aria-label="Find in conversation">

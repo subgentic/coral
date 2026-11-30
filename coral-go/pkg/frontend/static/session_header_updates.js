@@ -3,7 +3,7 @@ import { syncNoticePause } from './notice_pause.js'; // the pause toggle and its
 import { syncWaitingNotice } from './waiting.js'; // what waits for the open agent, with Send now (#7727)
 import { syncQueuedFromRow, syncAnswerFromRow, paint as paintQueued } from './held_sends.js';
 import { syncSendsFromRow } from './pending_messages.js';
-import { _gitStateSummary, _repoBranch, _shortPath, presentationSessionState, goalAgeWords } from './session_state.js';
+import { _repoBranch, _shortPath, presentationSessionState, goalAgeWords } from './session_state.js';
 import { startupSignedOut } from './signin_line.js';
 import { importOnce } from './import_once.js';
 import { setText, setHidden, setTitle, setHtml, setDisplay, setClassName, setPill, setAttr } from './dom_write.js';
@@ -113,6 +113,7 @@ export function updateSessionFolder(dir, own) {
 }
 
 export function updateSessionBranch(branch, repoName, gitState, commit) {
+    // the headers say only repo : branch; the git state (worktree, ahead/behind, uncommitted, paused) is in the agent's status panel and Files (task #23179, the Operator)
     const display = _repoBranch(repoName, branch, commit);
     _details.branch = display || '';
     _syncPhoneDetails(); _syncWhere();
@@ -120,11 +121,6 @@ export function updateSessionBranch(branch, repoName, gitState, commit) {
     if (el) {
         if (display) {
             setText(el.querySelector(".branch-text"), display);
-            const gsEl = el.querySelector(".branch-git-state");
-            if (gsEl) {
-                const wt = gitState?.is_worktree ? '<span class="gs-worktree" title="This agent is working in a linked git worktree">worktree</span> ' : '';
-                setHtml(gsEl, wt + _gitStateSummary(gitState));
-            }
             setDisplay(el, "");
         } else {
             setDisplay(el, "none");
@@ -141,11 +137,6 @@ export function updateSessionBranch(branch, repoName, gitState, commit) {
             setText(bt, display);
             th.dataset.full = display; // the whole name, drawn by the chip's ::after while the text is hovered, focused or tapped (branch_expand.js)
             bt.setAttribute("aria-label", `Branch ${display}`);
-            const gs = th.querySelector(".branch-git-state");
-            if (gs) {
-                const wt = gitState?.is_worktree ? '<span class="gs-worktree" title="This agent is working in a linked git worktree">worktree</span> ' : '';
-                setHtml(gs, wt + _gitStateSummary(gitState));
-            }
         }
     }
 }

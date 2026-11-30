@@ -5,7 +5,7 @@ import { dialogOf } from './at_dialog.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { modelDisplayName } from './model_names.js';
 import { sessionLevel, typeName } from './model_labels.js';
-import { escapeHtml, escapeAttr } from './utils.js';
+import { escapeHtml } from './utils.js';
 import { factsHtml } from './facts.js';
 import { formatTokens, formatCost } from './format.js';
 import { getCachedAgentAvailability } from './team_availability.js';
@@ -302,26 +302,6 @@ export function buildSessionTooltip(s, opts = {}) {
 
 export function getDotClass(s) {
     return sessionStateInfo(s).dot;
-}
-
-/** What a paused folder's marker says on hover and to a screen reader (#13092). */
-const PAUSED_HELP = 'Live updates are paused for this folder because git is slow here: the counts are the last ones read. Open Files and press Refresh, or Turn on live updates.';
-
-/** Compact "↑2 ↓1 ●3" divergence summary for a session's git_state, or ''.
- *  Ahead/behind are measured against the repo's default branch. */
-export function _gitStateSummary(gs) {
-    if (!gs) return '';
-    const base = gs.base_branch || 'main';
-    const parts = [];
-    if (gs.ahead) parts.push(`<span class="gs-ahead" title="${escapeAttr(gs.ahead)} commit${gs.ahead !== 1 ? 's' : ''} ahead of ${escapeAttr(base)}">↑${gs.ahead}</span>`);
-    if (gs.behind) parts.push(`<span class="gs-behind" title="${escapeAttr(gs.behind)} commit${gs.behind !== 1 ? 's' : ''} behind ${escapeAttr(base)}">↓${gs.behind}</span>`);
-    const paused = gs.paused && typeof gs.paused === 'object' ? gs.paused : null; // live git updates are paused for this folder (#13092)
-    if (gs.dirty) parts.push(`<span class="gs-dirty" title="${escapeAttr(gs.dirty)} uncommitted file${gs.dirty !== 1 ? 's' : ''}${paused ? ' (last count read)' : ''}">●${gs.dirty}</span>`);
-    // The paused total is what the Files list compared when it was last read (the chosen comparison, committed changes included): said as that, never as uncommitted files, which stay the count above.
-    // One short word at the top (task #23179, the Operator: too much information there); the count and the help are in its tooltip and name, and the agent's status panel says it too
-    const help = PAUSED_HELP + (paused?.changes > 0 ? ` (${paused.changes} file${paused.changes !== 1 ? 's' : ''} in the comparison)` : '');
-    if (paused) parts.push(`<span class="gs-paused" tabindex="0" title="${escapeAttr(help)}" aria-label="${escapeAttr('Live updates paused. ' + help)}">paused</span>`);
-    return parts.join(' ');
 }
 
 export function _repoBranch(repoName, branch, commit) {
