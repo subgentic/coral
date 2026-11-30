@@ -137,8 +137,8 @@
 #team-panel-branches { padding: 16px 24px; } /* the Branches tab's text and repositories were flush to the sidebar (#17483) */
 
 @media (max-width: 760px) {
-    #team-panel-messages { padding: 12px 16px 0; }
-    #team-panel-branches { padding: 12px 16px; }
+    #team-panel-messages { padding: 12px 12px 0; }
+    #team-panel-branches { padding: 12px 12px; }
     .team-page-head, .team-tabs { padding-left: 16px; padding-right: 16px; }
     .team-page-head { flex-wrap: nowrap; padding-top: 8px; min-height: 0; gap: 2px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
     .team-page-title { font-size: var(--fs-2xl); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-title); } /* 17/700, one line: at 200% text the header and the tabs stay near a quarter of the screen */
@@ -155,7 +155,7 @@
     .team-tabs-more-menu { right: 8px; }
     .team-page-actions .btn, .goals-pinbar .btn { min-height: 44px; }
     .team-more-menu > button.team-more-add, .team-more-menu > hr.team-more-add { display: block !important; }
-    .goals-table-page, .team-needs-list, #team-panel-branches { padding: var(--team-page-padding, 12px 16px 0); }
+    .goals-table-page, .team-needs-list, #team-panel-branches { padding: var(--team-page-padding, 12px 12px 0); }
     .goals-pinbar .btn { flex: 1 1 auto; }
     .goals-table-page .goals-back, .inbox-board-head .goals-back { min-height: 44px; min-width: 44px; } /* a short label ("Goals") is still a 44 px target both ways */
     .team-task-extra summary { min-height: 44px; display: flex; align-items: center; } /* the dialog's folded sections are 44 px targets on a phone */
