@@ -228,3 +228,9 @@
     .ir-has-refs > .ir-main > .ir-title > :is(a, button).ir-name { display: block; padding-block: 12px; margin-block: -12px; }
     .ir-title-meta .ir-numbered, .ir-title-meta .team-label-link { display: inline-block; line-height: var(--ir-lh-ctx); padding-block: 13px; margin-block: -13px; }
 }
+.ir-title-meta .team-label-link { font: inherit; }
+@container (max-width: 22.5rem) {
+    .ir-has-refs .ir-title-meta { gap: 4px; margin-left: 4px; max-width: calc(100% - 4px); font-size: var(--fs-base); }
+    .ir-title-meta > .ir-team { min-width: 2ch; }
+    .ir-refs .ir-flag { display: none; } /* decorative: the goal number remains, leaving room for the team at 200% text */
+}
