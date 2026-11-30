@@ -49,9 +49,9 @@ const ICON_ALIGN = `(() => {
         const glyphEl = isInfo ? e : (e.querySelector('.material-icons, svg, img') || e);
         const g = glyphEl.getBoundingClientRect();
         if ((g.width > lim || g.height > lim) && !e.classList.contains('dt-mail-lead')) bad.push(d(e) + ' "' + nm(e).slice(0, 30) + '": the visible ' + (isInfo ? 'circle' : 'glyph') + ' is ' + Math.round(g.width) + 'x' + Math.round(g.height) + ' px (at most ' + Math.round(lim - 0.5) + ')');
-        // a label on the same row: its first line's centre against the glyph's
+        // a label on the same row: its first line's centre against the glyph's (a label clipped for a screen reader only, clip-path inset(50%), is not one you see)
         const parent = e.parentElement; if (!parent) continue;
-        const label = [...parent.children].find(c => c !== e && /^(LABEL|SPAN|STRONG|LEGEND|H3|H4|P|DT)$/.test(c.tagName) && !c.matches('button, a, .material-icons, .sr-only') && !c.hidden && c.getClientRects().length && c.textContent.trim() && !c.querySelector('button, a, input, select'));
+        const label = [...parent.children].find(c => c !== e && /^(LABEL|SPAN|STRONG|LEGEND|H3|H4|P|DT)$/.test(c.tagName) && !c.matches('button, a, .material-icons, .sr-only') && getComputedStyle(c).clipPath !== 'inset(50%)' && !c.hidden && c.getClientRects().length && c.textContent.trim() && !c.querySelector('button, a, input, select'));
         // the label's lines: a sibling label, else (the label is not a sibling: a text in another wrapper of the same row) the nearest text in front of the control within four ancestors
         let rects = null, lab = null;
         if (label) { const range = document.createRange(); range.selectNodeContents(label); rects = [...range.getClientRects()].filter(x => x.width > 1 && x.height > 1); lab = label; }
