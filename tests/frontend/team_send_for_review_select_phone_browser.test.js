@@ -19,8 +19,8 @@ const { coralReady } = require('./helpers/wait');
     let sid = null, sname = null; const files = [];
     const tagsOf = async hex => (await api('GET', `/api/board/${B}/artifacts?limit=50`)).body.artifacts.find(a => a.id === hex || (a.uri || '').includes(hex))?.tags || [];
     const until = async (hex, want, what) => { for (let i = 0; i < 40; i++) { if ((await tagsOf(hex)).includes('for review') === want) return; await sleep(250); /* sleep-ok: a bounded poll of the server's own state, 40 tries */ } assert.fail(`${what}: tags ${JSON.stringify(await tagsOf(hex))}`); };
-    // a phone's row on the team page is a mail row with two buttons: the select/avatar button and the open button (.dt-mail-open, data-artifact-id), whose text holds the title, the uploader and the time; there is no Details control.
-    // The open button is the way in: the row is found by its title, and the pane it opens carries the row's actions.
+    // a phone's row on the team page is a shared row (616ad25940): its name (data-artifact-id) holds the title; there is no select button and no Details control.
+    // The name is the way in: the row is found by its title, and the pane it opens carries the row's actions.
     const openSheet = async name => {
         const found = await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(x => (x.querySelector('.dt-mail-title') || x).textContent.trim().startsWith(${JSON.stringify(name)})); if (!b) return 'no row'; b.click(); return 'ok'; })()`);
         assert.equal(found, 'ok', `${name}: ${found}`);
@@ -47,9 +47,17 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 2`, 'the two files on the phone', 15000);
 
-        console.log('1. Tap the lead button of two rows: the selection bar offers Send for review as a 44 px target');
-        const pick = name => ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(x => (x.querySelector('.dt-mail-title') || x).textContent.trim().startsWith(${JSON.stringify(name)})); const lead = b && b.closest('tr').querySelector('button.dt-mail-lead'); if (!lead) return 'no lead button for ' + ${JSON.stringify(name)}; lead.click(); return 'ok'; })()`);
-        for (const n of ['plan.txt', 'draft.txt']) assert.equal(await pick(n), 'ok', n);
+        console.log('1. Press and hold one row, tap a second: the selection bar offers Send for review as a 44 px target');
+        // the team's Artifacts are the shared row table (616ad25940): a phone row has no select button; holding a row selects it and a tap then adds another (wirePress; as artifacts_shared_row presses one)
+        const nameOf = n => `[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].find(x => (x.querySelector('[data-artifact-id]')?.textContent || '').trim().startsWith(${JSON.stringify(n)}))?.querySelector('.ir-name')`;
+        const checked = n => `document.querySelectorAll('#team-panel-artifacts .ir-row[data-key] [data-ir-ctl=select]:checked').length === ${n}`;
+        const pickTwo = async () => {
+            assert.equal(await ev(`(() => { const b = ${nameOf('plan.txt')}; if (!b) return 'no plan.txt row'; const r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: r.left + 4, clientY: r.top + r.height / 2 })); return 'ok'; })()`), 'ok');
+            await waitFor(checked(1), 'holding plan.txt selects it', 8000);
+            await ev(`(() => { const b = ${nameOf('plan.txt')}; b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })); b.click(); ${nameOf('draft.txt')}.click(); return true; })()`); // the click that ends the hold is the hold's; the next tap adds draft.txt
+            await waitFor(checked(2), 'a tap adds draft.txt', 8000);
+        };
+        await pickTwo();
         // both actions are always in the bar; the one that has nothing to do is disabled (data_table's `disabled`), so 'offered' means enabled
         // a phone's bar is one line (Cancel, the count, the three dots): the actions are the menu's items (#13396); the menu is opened first
         const openMore = async () => { await ev(`document.querySelector('#team-panel-artifacts .dt-bar-more-toggle').click(); true`); await waitFor(`!document.querySelector('#team-panel-artifacts .dt-bar-more .dt-mail-menu').hidden`, 'the More menu opens', 4000); };
@@ -83,8 +91,8 @@ const { coralReady } = require('./helpers/wait');
         console.log('3. Select the two again: Remove from review is offered (not Send), and they leave');
         await waitFor(`!document.querySelector('dialog.send-review-dialog')`, 'the dialog closed', 4000);
         await ev(`document.querySelector('#team-panel-artifacts .dt-bar-clear, #team-panel-artifacts .dt-bar-close')?.click(); true`);
-        const sel = await ev(`document.querySelectorAll('#team-panel-artifacts tr.dt-selected').length`);
-        if (sel < 2) for (const n of ['plan.txt', 'draft.txt']) await pick(n);
+        const sel = await ev(`document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]').length`);
+        if (sel < 2) await pickTwo();
         await openMore();
         await waitFor(`${bar('Remove from review')}.length === 1`, 'Remove from review in the selection bar', 8000);
         assert.equal(await ev(`${bar('Send for review')}.length`), 0, 'files that are for review do not offer Send (it is disabled)');
