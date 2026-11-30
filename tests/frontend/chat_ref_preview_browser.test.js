@@ -19,6 +19,9 @@ const sceneShots = require('./helpers/scene_shots');
    await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Mock: Saved page rows')`,'task data rendered');
    assert.ok(await ev(`(()=>{const c=document.querySelector('.ref-preview');return /In review/.test(c.textContent)&&/High/.test(c.textContent)&&/UI\\/UX/.test(c.textContent)&&/1 of 3 approved/.test(c.textContent)&&c.querySelector('.ref-preview-open')&&c.querySelector('.ref-preview-copy');})()`),'same task fields, review counts and actions');
    assert.ok(await ev(`!location.href.includes('22678')`),'opening preview does not navigate');
+   await ev(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__previewCopied=text;}}});document.querySelector('.ref-preview-copy').click();true`);
+   await waitFor(`!!window.__previewCopied`,'Copy link writes canonical destination');assert.equal(await ev(`window.__previewCopied`),BASE+'/inbox/tasks/preview-team/22678','Copy link matches the existing navigation target');
+   if(width===390)assert.ok(await ev(`[...document.querySelectorAll('.ref-preview-buttons button')].every(b=>b.getBoundingClientRect().height>=44)`),'phone actions have44px targets');
    assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-pill')).borderRadius`),'999px','approved mock pill radius');
    if(width===390){assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-sheet')).borderTopLeftRadius`),'16px','approved mock sheet radius');assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-grab')).borderRadius`),'2px','approved mock grab radius');}
 
@@ -50,6 +53,8 @@ const sceneShots = require('./helpers/scene_shots');
     assert.ok(await ev(`!!document.getElementById('preview-scene')`),'Back retains underlying chat');
     await ev(`${link}.click();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'sheet for scrim');
     await ev(`document.querySelector('.ref-preview-scrim').click();true`);await waitFor(`!document.querySelector('.ref-preview')`,'scrim closes sheet');
+    await ev(`${link}.click();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'sheet for swipe');
+    await ev(`(()=>{const c=document.querySelector('.ref-preview');const t=y=>new Touch({identifier:1,target:c,clientX:100,clientY:y});c.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[t(100)]}));c.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[t(200)]}));return true;})()`);await waitFor(`!document.querySelector('.ref-preview')`,'swipe down closes sheet');
    }else{
     await ev(`${link}.blur();${link}.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));window.__hoverStarted=performance.now();true`);
     await waitFor(`!!document.querySelector('.ref-preview-open')`,'actual pointer hover opens');assert.ok(await ev(`performance.now()-window.__hoverStarted>=350`),'hover uses400ms dwell');
@@ -57,7 +62,11 @@ const sceneShots = require('./helpers/scene_shots');
     await waitFor(`performance.now()-window.__hoverLeft>300`,'pointer bridge grace elapsed');assert.ok(await ev(`!!document.querySelector('.ref-preview')`),'moving onto card keeps it open');
     await ev(`document.querySelector('.ref-preview').dispatchEvent(new PointerEvent('pointerleave'));window.__closeStarted=performance.now();true`);await waitFor(`!document.querySelector('.ref-preview')`,'pointer leaves both link and card');assert.ok(await ev(`performance.now()-window.__closeStarted>=200`),'250ms close grace');
    }
-
+   await ev(`(async()=>{const r=document.createElement('p');r.id='remote-preview-ref';r.textContent='task #22678';document.getElementById('preview-scene').append(r);(await import((window.__coralStatic||'/static/')+'chat_task_refs.js')).linkTaskRefs(r,'preview-team','box-2');r.querySelector('a').${width===390?'click':'focus'}();return true;})()`);
+   await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Mock: Saved page rows')`,'remote source preview');
+   assert.ok(await ev(`window.__previewReads.includes('/api/remote/box-2/api/board/preview-team/tasks/22678')`),'read preserves the link computer and team');
+   await ev(`document.querySelector('.ref-preview-copy').click();true`);await waitFor(`decodeURIComponent(window.__previewCopied||'').includes('@box-2/preview-team')`,'copy preserves remote identity');
+   await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   }
  } finally {await client.close();}
  console.log('PASS task and goal previews: delayed keyboard focus, phone tap, fields, actions, geometry, Escape and unavailable state');

@@ -59,7 +59,7 @@ function render(data, notes, a) {
     const body = goal ? data.done_when || data.doneWhen || data.outcome : latest?.content || data.body;
     if (body) { const note = el('div', 'ref-preview-note'); note.append(el('b', '', goal ? 'Done when' : latest ? `Latest note${whenText(latest.created_at) ? ' · ' + whenText(latest.created_at) : ''}` : 'Body'), el('div', 'ref-preview-note-text', body)); card.append(note); }
     const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
-    footer.append(el('span', 'ref-preview-muted', [stamp && `${sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
+    footer.append(el('span', 'ref-preview-muted', [stamp && `${data.status === 'completed' ? 'Done ' : sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
     if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(a.href); }));
     const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
@@ -82,6 +82,11 @@ async function show(a) {
         if (!response.ok) { unavailable(goal); place(); return; }
         const data = await response.json(); if (seq !== generation) return;
         if (!data || Number(data.id) !== Number(a.dataset.id) || (data.board_id && data.board_id !== splitKey(project).name)) { unavailable(goal); return; }
+        if (!goal && data.goal_id && !data.goal_title) try {
+            const r = await boardFetch(project, `/goals/${pathId(data.goal_id)}`, {signal});
+            if (r.ok) { const g = await r.json(); if (Number(g.id) === Number(data.goal_id) && (!g.board_id || g.board_id === splitKey(project).name)) data.goal_title = g.title; }
+        } catch { /* the goal number remains useful when its title is unavailable */ }
+        if (seq !== generation) return;
         let notes = [];
         if (!goal) try { const r = await boardFetch(project, `/messages/all?task_id=${pathId(a.dataset.id)}&limit=200`, {signal}); if (r.ok) { const got = await r.json(); if (Array.isArray(got)) notes = got; } } catch { /* a task still previews its body when notes are unavailable */ }
         if (seq !== generation) return; render(data, notes, a);
