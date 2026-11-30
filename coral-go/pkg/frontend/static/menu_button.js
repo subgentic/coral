@@ -5,7 +5,8 @@
 import { onViewShown } from './view_switch.js';
 import { menuMove } from './menu_keys.js';
 import { keepMenuOnScreen } from './menu_fit.js';
-import { aboveTabBar } from './menu_above_bar.js';
+import { importOnce } from './import_once.js';
+const { aboveTabBar } = await importOnce('./menu_above_bar.js');
 
 let current = null; // { toggle, menu }
 
