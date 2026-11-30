@@ -70,7 +70,7 @@ const model = defineFilters({
     agent: { type: 'text', max: 80, chip: v => `Agent: ${v}` },
     goal: { type: 'text', max: 200, chip: v => `Goal: ${v}` }, // the goal a row served, or "No goal", as Needs you says it (#14445)
     important: { type: 'custom', empty: false, clean: v => v === true, filtered: () => false, clear: f => ({ ...f, important: false }) }, // the Important view (#19149) is how the page opens, not a filter the person set: no chip, no Clear filters, no 'no match' wording (#19219); the pill is its control, and Clear all lands on Everything
-    kind: { type: 'custom', empty: [], clean: v => kindsOf(v), filtered: v => kindsOf(v).length > 0, clear: f => ({ ...f, kind: [] }) }, // the chips of the toolbar are these (several at once); no filter chip repeats them over the strip (#16087)
+    kind: { type: 'custom', empty: [], clean: v => kindsOf(v), filtered: v => kindsOf(v).length > 0, chip: v => { const ks = kindsOf(v); return ks.length === 1 ? `Kind: ${KIND_LABEL[ks[0]]}` : `Kind: ${ks.length} kinds`; }, clear: f => ({ ...f, kind: [] }) }, // the kinds are a section of the Filters panel (task #22621, the Orchestrator's ruling on mock v4), so a kind that is on is a chip and counts on the Filters icon like any other filter
     decision: { type: 'choice', values: DECISIONS, chip: v => `Decision: ${DECISION_LABEL[v]}` },
     action: { type: 'choice', values: ACTIONS, chip: v => `Action: ${ACTION_LABEL[v]}` },
     from: { type: 'day', chip: v => `Since ${v}` },
