@@ -167,13 +167,10 @@ export function inboxRow(o) {
 // Keep reference controls themselves: their routes, direct listeners and delegated indices survive the move.
 function takeReferences(context) {
     const refs = make('span', 'ir-refs');
-    for (const line of context) for (const n of line.querySelectorAll('.ir-numbered')) {
-        const owned = n.closest('[data-ir-own]');
-        const before = n.previousSibling, after = n.nextSibling;
-        if (before?.nodeType === Node.TEXT_NODE && /^[\s·]*$/.test(before.textContent)) before.remove();
-        else if (after?.nodeType === Node.TEXT_NODE && /^[\s·]*$/.test(after.textContent)) after.remove();
-        if (owned) n.dataset.irOwn = ''; // a view-owned link keeps its own click handler
-        if (refs.childElementCount) refs.append(' · '); refs.append(n);
+    for (const line of context) { const ns = line.querySelectorAll('.ir-numbered'); if (!ns.length) continue;
+        for (const n of ns) { if (n.closest('[data-ir-own]')) n.dataset.irOwn = ''; if (refs.childElementCount) refs.append(' · '); refs.append(n); } // a view-owned link keeps its own click handler
+        const kept = [...line.childNodes].filter(c => c.nodeType === Node.TEXT_NODE ? /[^\s·]/.test(c.textContent) : c.textContent.trim() || c.querySelector('img,svg,input,button,a'));
+        line.replaceChildren(...kept.flatMap((c, i) => i ? [' · ', c] : [c])); // a separator only between two parts still drawn: a view's emptied wrapper took none with it (task #22861)
     }
     for (let i = context.length - 1; i >= 0; i--) if (!context[i].textContent.trim() && !context[i].querySelector('img,input,button,a')) context.splice(i, 1);
     return refs;
