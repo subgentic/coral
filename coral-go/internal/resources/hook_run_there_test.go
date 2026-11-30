@@ -22,7 +22,7 @@ func TestAClaudeCommandGrantedTheMiniRunsThereAsItIsWithNoRefusal(t *testing.T) 
 
 	refuse, run = g.h.BeforeRun(t.Context(), "s-b", "s-b", "call-2", heavy) // B is granted the mini
 	assert.Equal(t, "", refuse, "no refusal: the agent is not asked to retype anything")
-	assert.Equal(t, RemoteCommand(heavy), run, "the same command, run there")
+	assert.Equal(t, RemoteCommand("heavy", heavy), run, "the same command, run there")
 	assert.Contains(t, holdersOf(g, "heavy"), "Agent B@mini", "the slot is the call's")
 	assert.Equal(t, "ran_there", g.events[len(g.events)-1].Kind)
 
@@ -38,7 +38,7 @@ func TestAHoldingAgentAskedAgainStillRunsThere(t *testing.T) {
 	g.h.After("s-b", "call-2")
 	// B asks again with a new call: a new slot on the mini (or the line), never a refusal that tells it to retype
 	_, run = g.h.BeforeRun(t.Context(), "s-b", "s-b", "call-3", heavy)
-	assert.Equal(t, RemoteCommand(heavy), run)
+	assert.Equal(t, RemoteCommand("heavy", heavy), run)
 }
 
 func TestABusyPoolStillHoldsTheCommandAndANonClaudeCliIsStillTold(t *testing.T) {
@@ -60,7 +60,7 @@ func TestTheRemoteCommandIsTheAgentsLineQuotedWholeAndNothingElse(t *testing.T) 
 		t.Skip("a POSIX shell is needed")
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\n[ \"$1\" = heavy ] && [ \"$2\" = run ] && [ \"$3\" = -- ] && [ $# -eq 4 ] || exit 9\nprintf %s \"$4\"\n"
+	script := "#!/bin/sh\n[ \"$1\" = heavy ] && [ \"$2\" = run ] && [ \"$3\" = --pool ] && [ \"$4\" = go-pool ] && [ \"$5\" = -- ] && [ $# -eq 6 ] || exit 9\nprintf %s \"$6\"\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "coral-board"), []byte(script), 0o755))
 	for _, line := range []string{
 		"cd coral-go && go test ./... | tail -3",
@@ -68,7 +68,7 @@ func TestTheRemoteCommandIsTheAgentsLineQuotedWholeAndNothingElse(t *testing.T) 
 		"go test ./... #'; touch /tmp/should-not-exist-17587",
 		"a\nb",
 	} {
-		cmd := exec.Command("sh", "-c", RemoteCommand(line))
+		cmd := exec.Command("sh", "-c", RemoteCommand("go-pool", line))
 		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		out, err := cmd.Output()
 		require.NoError(t, err, "%q", line)

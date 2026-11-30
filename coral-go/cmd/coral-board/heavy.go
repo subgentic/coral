@@ -32,6 +32,12 @@ small allowlisted environment; the folder is deleted afterwards. One argument is
 Commands for this machine only (those that name ~/.coral or port 8420) are refused on a remote machine: claim a resource of this machine and run them yourself.
 A resource that does not say where it runs (here or remote) is refused: the Operator or an Orchestrator defines it with coral-board resource define <name> ... --here or --remote.`
 
+// heavyDefaultPool is the pool a run claims when none is named; when no resource has that name the run claims heavyFallbackPool, the Mac's own, instead.
+const (
+	heavyDefaultPool  = "heavy"
+	heavyFallbackPool = "mac-heavy"
+)
+
 var heavyWord = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,-]+$`)
 
 // heavyCommand is the shell line to run: one argument is a shell line as it is; several are joined, each quoted when it needs it.
@@ -66,9 +72,15 @@ func cmdHeavy() {
 		return
 	}
 	fs := flag.NewFlagSet("heavy-run", flag.ContinueOnError)
-	pool := fs.String("pool", "heavy", "the pool to claim")
+	pool := fs.String("pool", heavyDefaultPool, "the pool to claim")
 	timeout := fs.Duration("timeout", 90*time.Minute, "stop the command after this long (at most 2h)")
 	clihelp.ParseFlags(fs, args[1:], func() string { return heavyUsageText })
+	poolNamed := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "pool" {
+			poolNamed = true
+		}
+	})
 	rest := fs.Args()
 	if len(rest) == 0 {
 		fmt.Fprintln(os.Stderr, heavyUsageText)
@@ -96,6 +108,15 @@ func cmdHeavy() {
 	last := -1
 	for {
 		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "parent_pid": os.Getppid()})
+		if status == http.StatusNotFound && err == nil { // no resource of that name: never a lookup failure that ends the run with a code of its own (task #22986)
+			if *pool == heavyDefaultPool && !poolNamed {
+				*pool = heavyFallbackPool // the default name is old; the Mac's own resource is the one that is always there
+				continue
+			}
+			fmt.Printf("[heavy] there is no resource named %s, so nothing was run. See the names with: coral-board resource list\n", plainText(*pool))
+			exitFn(1)
+			return
+		}
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Could not claim "+*pool, err, status, data)
 			return

@@ -22,6 +22,7 @@ type heavyStub struct {
 	renewStatus int    // 0: 200; else the renew answer (409: the slot is no longer ours)
 	statusBody  string // the answer to a GET of the resource itself (its own machine), when set
 	renews      int
+	missing     map[string]bool // resource names that do not exist: a claim of one is a 404
 }
 
 func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +32,11 @@ func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	w.Header().Set("Content-Type", "application/json")
+	if strings.HasSuffix(r.URL.Path, "/claim") && s.missing[strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/resources/"), "/claim")] {
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":"not_found"}`))
+		return
+	}
 	if strings.HasSuffix(r.URL.Path, "/claim") {
 		i := s.n
 		if i >= len(s.grants) {
@@ -298,5 +304,33 @@ func TestAHeavyRunOnAMachineItDoesNotDriveRunsNothing(t *testing.T) {
 		if !s.saw("/heavy/release") {
 			t.Fatalf("%s: the slot is given back: %v", grant, s.reqs)
 		}
+	}
+}
+
+// Task #22986: a name that is no resource is never a lookup failure with a code of its own ("Could not claim heavy", exit 6).
+func TestHeavyRunWithTheOldDefaultNameClaimsTheMacsOwnResourceInstead(t *testing.T) {
+	s := &heavyStub{grants: []string{macGrant}, missing: map[string]bool{"heavy": true}}
+	out, code := runHeavy(t, s, "run", "--", "echo ran-on-the-fallback")
+	if code != 0 || !strings.Contains(out, "ran-on-the-fallback") {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+	if !s.saw("/mac-heavy/claim") || !s.saw("/mac-heavy/release") {
+		t.Fatalf("the Mac's own resource is claimed and given back: %v", s.reqs)
+	}
+}
+
+func TestHeavyRunOfANamedPoolThatDoesNotExistSaysSoAndRunsNothing(t *testing.T) {
+	s := &heavyStub{grants: []string{macGrant}, missing: map[string]bool{"nope-pool": true}}
+	out, code := runHeavy(t, s, "run", "--pool", "nope-pool", "--", "echo should-not-run")
+	if code != 1 || strings.Contains(out, "should-not-run") || !strings.Contains(out, "no resource named nope-pool") {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+}
+
+func TestHeavyRunWhenEvenTheFallbackIsMissingSaysSoAndRunsNothing(t *testing.T) {
+	s := &heavyStub{grants: []string{macGrant}, missing: map[string]bool{"heavy": true, "mac-heavy": true}}
+	out, code := runHeavy(t, s, "run", "--", "echo should-not-run")
+	if code != 1 || strings.Contains(out, "should-not-run") || !strings.Contains(out, "no resource named mac-heavy") {
+		t.Fatalf("code=%d out=%q", code, out)
 	}
 }

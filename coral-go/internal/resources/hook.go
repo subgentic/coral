@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -462,10 +463,17 @@ func (h *Hook) BeforeRun(ctx context.Context, session, name, toolUseID, command 
 	return h.before(ctx, session, name, toolUseID, command, true)
 }
 
-// RemoteCommand is command as `coral-board heavy run` runs it: one argument, which that command takes as a shell line. The agent's own line is quoted whole and never read or changed.
-func RemoteCommand(command string) string {
-	return "coral-board heavy run -- '" + strings.ReplaceAll(command, "'", `'\''`) + "'"
+// RemoteCommand is command as `coral-board heavy run` runs it, in the pool the hook granted: one argument, which that command takes as a shell line. The agent's own line is quoted whole and never read or changed.
+// The pool is named, so the run claims (and gives back) the slot the hook holds and never a default name that may not be a resource (task #22986: "Could not claim heavy", exit 6). A name that is not a plain word is left out.
+func RemoteCommand(pool, command string) string {
+	in := ""
+	if remotePoolWord.MatchString(pool) {
+		in = "--pool " + pool + " "
+	}
+	return "coral-board heavy run " + in + "-- '" + strings.ReplaceAll(command, "'", `'\''`) + "'"
 }
+
+var remotePoolWord = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 func (h *Hook) before(ctx context.Context, session, name, toolUseID, command string, canRewrite bool) (refuse, run string) {
 	if h == nil || h.m == nil || h.o.Agent == nil {
@@ -518,7 +526,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 			}
 			if ah := h.hold[key]; ah != nil && canRewrite {
 				h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
-				return "", RemoteCommand(command)
+				return "", RemoteCommand(res.Key, command)
 			}
 			h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
 			return redirection(res.Key, machine, h.o.ClaimWindow), ""
@@ -552,7 +560,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 				}
 				if canRewrite && where == whereRemote {
 					h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
-					return "", RemoteCommand(command)
+					return "", RemoteCommand(res.Key, command)
 				}
 				h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
 				return redirection(res.Key, machine, h.o.ClaimWindow), ""

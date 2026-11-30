@@ -86,3 +86,14 @@ func TestAPackagePathMatchesInEverySpelling(t *testing.T) {
 		assert.False(t, ok, c+" matched "+p)
 	}
 }
+
+// Task #22986: a Frontend Dev's `go test ./pkg/frontend/` (a trailing slash) is the package of the pattern "go test ./pkg/frontend", in a worktree path or not.
+func TestAPackagePathWithATrailingSlashIsTheSamePackageAsThePatternWithoutIt(t *testing.T) {
+	pats := []string{"go test ./pkg/frontend"}
+	for _, c := range []string{"go test ./pkg/frontend/", "go test pkg/frontend/", "go test ./pkg/frontend/...", "cd coral-go && go test -count=1 ./pkg/frontend/ 2>&1 | tail -5"} {
+		_, ok := MatchCommand(c, pats)
+		assert.True(t, ok, c)
+	}
+	_, ok := MatchCommand("go test ./pkg/frontendx/", pats)
+	assert.False(t, ok, "another package")
+}
