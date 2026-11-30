@@ -80,6 +80,8 @@ const STUB = `(() => {
             const menu = await ev(`[...document.querySelectorAll('${root} .list-bar-more-menu .menu-item')].map(x => x.textContent)`);
             check(at + 'the More menu offers "Upload a file"', menu.includes('Upload a file'), JSON.stringify(menu));
             await ev(`(() => { window.__picked = 0; const i = document.querySelector('${root}')._share && [...document.querySelectorAll('${root} input[type=file]')][0]; i.addEventListener('click', e => { window.__picked++; e.preventDefault(); }); [...document.querySelectorAll('${root} .list-bar-more-menu .menu-item')].find(x => x.textContent === 'Upload a file').click(); return true; })()`);
+            // the menu item runs after the menu helper loads (list_bar.js awaits importOnce('./menu_button.js') before it.run()), so on a first or slow load the picker opens a moment after the click: wait for it, not read once (task #23117)
+            await waitFor('window.__picked >= 1', at + 'the picker opens', 5000).catch(() => {});
             check(at + 'choosing it opens the file picker', await ev('window.__picked') === 1);
             // the + button is keyboard-reachable and opens the picker too
             await ev(`document.querySelector('${root} .share-drop-pick').focus(); document.querySelector('${root} .share-drop-pick').click(); true`);
