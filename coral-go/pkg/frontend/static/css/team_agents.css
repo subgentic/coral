@@ -8,8 +8,8 @@
 
 @media (max-width: 767px) {
     .team-agents-body .list-bar-search-wrap { display: none; }
-    .team-agents-body .team-tb-select { order: -1; flex: none; width: auto; }
+    .team-agents-body .team-tb-select { order: -1; flex: none; width: 6rem; min-width: 0; }
     .team-agents-body .team-tb-with-more, .team-agents-body .team-tb-with-more > .goals-chips { display: contents; }
     .team-agents-body .team-tb-with-more > .team-tb-more, .team-agents-body .goals-chip:not([data-filter=working]) { display: none; }
-    .team-agents-body .goals-chip[data-filter=working] { display: inline-flex; align-items: center; min-height: var(--control-touch-height, 44px); }
+    .team-agents-body .goals-chip[data-filter=working] { display: inline-flex; align-items: center; min-height: var(--control-touch-height, 44px); border: 1px solid var(--control-border); border-radius: var(--radius-md); padding-inline: 12px; }
 }
