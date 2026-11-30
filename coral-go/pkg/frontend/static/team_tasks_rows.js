@@ -3,6 +3,7 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { numbered } from './goal_task_words.js';
 const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
@@ -63,7 +64,8 @@ export function taskRows(rows, o) {
     if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(grouped ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
         sort: o.sort ? { ...o.sort, key: o.sort.key === 'task' ? 'name' : o.sort.key } : null, onSort: (key, dir) => o.onSort(key === 'name' ? 'task' : key, dir),
         select: { ...all(), label: 'Select all tasks', onChange: on => { for (const t of rows) setSel(t, on); st.anchor = null; sync(); } } }));
-    const goalLink = (t) => { if (!t.goal_id) return null; const l = document.createElement('button'); l.type = 'button'; l.className = 'ir-link'; l.dataset.goalLink = String(t.goal_id); l.textContent = `#${t.goal_id} ${o.ctx.goalTitleOf(t.goal_id)}`; l.title = l.textContent; l.prepend(parts.goalFlag()); l.addEventListener('click', e => { e.stopPropagation(); o.ctx.openGoal?.(t.goal_id); }); return l; };
+    const goalTitleOf = t => t.goal_title || o.ctx.goalTitleOf(t.goal_id);
+    const goalLink = (t) => { if (!t.goal_id) return null; const l = document.createElement('button'); l.type = 'button'; l.className = 'ir-link'; l.dataset.goalLink = String(t.goal_id); numbered(l, 'goal', t.goal_id, goalTitleOf(t)); l.prepend(parts.goalFlag()); l.addEventListener('click', e => { e.stopPropagation(); o.ctx.openGoal?.(t.goal_id); }); return l; };
     const filesNode = (t) => { const n = filesOf(t); if (!n) return el('span', null, '—'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(clip(), el('span', null, String(n))); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
     const taskModel = (t, child) => {
         const s = stateOf(t), who = TV.doerOf(t), n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
@@ -72,7 +74,7 @@ export function taskRows(rows, o) {
             open: { run: () => o.open(t) }, actions: [{ label: 'Open', title: `Open task #${t.id}`, primary: s.word === 'In review', run: () => o.open(t) }],
             select: { checked: st.selected.has(keyOf(t)), onChange: (on, e) => pick(t, on, e) } };
         if (table) m.cols = [...(grouped ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
-        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [t.goal_id && { goal: { id: t.goal_id, title: o.ctx.goalTitleOf(t.goal_id), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
+        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
         if (child) m.depth = 1;
         return m;
     };
