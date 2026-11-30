@@ -25,17 +25,17 @@ const { coralReady } = require('./helpers/wait');
         const G = g.body.id;
         assert.equal((await api('PATCH', `/api/board/${B}/goals/${G}`, { subscriber_id: 'Operator', state: 'active' })).status, 200);
 
-        console.log('1. The team Artifacts tab has one visible Add files button');
+        console.log('1. The team Artifacts tab has one visible Upload file button (team mock v4, task #22447)');
         await load(`/team/${B}/artifacts`);
-        await waitFor(`!!document.querySelector('.share-drop-add')`, 'the Add files button', 15000);
+        await waitFor(`!!document.querySelector('.share-drop-add')`, 'the Upload file button', 15000);
         const ui = await ev(`(() => { const b = document.querySelector('.share-drop-add'), r = b.getBoundingClientRect(); return { text: b.textContent.trim(), shown: r.width > 0 && r.height > 0, icon: !!b.querySelector('.material-icons') }; })()`);
-        assert.equal(ui.text.replace(/^add\s*/, ''), 'Add files'); assert.equal(ui.shown, true, 'visible, not hidden behind a menu');
+        assert.equal(ui.text.replace(/^add\s*/, ''), 'Upload file'); assert.equal(ui.shown, true, 'visible, not hidden behind a menu');
         console.log('   ✓');
 
         console.log('2. A .md file is stored for the team and the team is told once');
         await choose('.share-drop-team', [['brief.md', '# the brief']]);
         await waitFor(`/^Shared a file with the team\\./.test(document.querySelector('.share-drop-team .share-drop-status')?.textContent || '')`, 'shared with the team', 15000);
-        await waitFor(`[...document.querySelectorAll('tbody tr')].some(r => /brief\\.md/.test(r.textContent))`, 'brief.md in the list', 15000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].some(r => /brief\\.md/.test(r.textContent))`, 'brief.md in the list', 15000);
         const all = await messages(); const told = all.filter(m => /shared a file with the team/.test(m)); if (!told.length) console.log('MESSAGES', JSON.stringify(all).slice(0, 300), await ev(`document.querySelector('.share-drop-team .share-drop-status').textContent`));
         assert.equal(told.length, 1, JSON.stringify(told)); assert.match(told[0], /coral:\/\/artifacts\/[0-9a-f]{64}/); assert.doesNotMatch(told[0], /goal #/);
         console.log('   ✓');
