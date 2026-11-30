@@ -49,7 +49,7 @@ const row = `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => r.que
             if (mobile) {
                 await ev(`${row}.querySelector('.ir-more').click(); true`);
                 const menu = `document.getElementById(${row}.querySelector('.ir-more').getAttribute('aria-controls'))`;
-                await waitFor(`!!${menu}?.querySelector('[role=menuitem]')`, 'touch actions');
+                await waitFor(`${row}.querySelector('.ir-more').getAttribute('aria-expanded') === 'true' && !!${menu}?.querySelector('[role=menuitem]')?.getClientRects().length`, 'touch actions'); // the menu is drawn at once but opens when menu_button.js has loaded (openMenu): its items have no size until then
                 await shot('menu');
                 const action = await ev(`(() => { const m = ${menu}; const b = [...m.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Open chat'); return { first: b === m.querySelector('[role=menuitem]'), h: b?.getBoundingClientRect().height }; })()`);
                 assert.equal(action.first, true, 'Open chat first in touch menu'); assert.ok(action.h >= 44, 'touch target 44 px');
