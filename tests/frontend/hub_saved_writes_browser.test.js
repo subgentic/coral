@@ -24,6 +24,9 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`import(${S} + 'saved.js').then(m => m.savedView().shown.length === 1)`, 'the saved message loads');
             await waitFor(`document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 1`, 'the Saved list draws its row (#22108)');
             const tag = JSON.stringify(routes);
+            // Saved draws its list again when its review-file read for the computer comes back (the row is replaced, task #23116): a ⋯ clicked before that opens on a row that is gone. Wait for both review reads to settle and the same row on two looks
+            await ev(`(window.__slRow = null, true)`);
+            await waitFor(`import(${S} + 'inbox_reviews.js').then(m => { const settled = [...m.reviewPages(), ...m.savedReviewPages()].every(p => p.ownerOnly || p.error || (p.loaded && !p.loading)), row = document.querySelector('#group-table-view .saved-ledger .sl-row'), same = settled && !!row && row === window.__slRow; window.__slRow = settled ? row : null; return same; })`, 'the Saved list is drawn after its review-file read (task #23116)');
             const open = await ev(`import(${S} + 'saved_routes.js').then(m => ({ save: m.savedRouteOpen('save'), done: m.savedRouteOpen('done'), remove: m.savedRouteOpen('remove') }))`);
             assert.deepEqual(open, { save: routes.save === true, done: routes.done === true, remove: routes.remove === true }, 'each route is open only when the Hub says so ' + tag);
             // the shared row (task #22405) builds the row's ⋯ menu when it opens: open it and read its items (a row with nothing in it has no ⋯)
