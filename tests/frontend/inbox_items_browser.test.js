@@ -59,7 +59,9 @@ const { coralReady } = require('./helpers/wait');
                         await waitFor(`!!(${row(text)})`, 'literal board name');
                         assert.equal(await ev(`getComputedStyle(${row(text)}).fontFeatureSettings`), '"calt" 0', 'board names preserve digit+x on the list');
                     }
-                    await open(text); await checkInbox(url); // failing-first: currently jumps to /team
+                    await open(text);
+                    if (!isTask) { await waitFor(`location.pathname==='/inbox/teams/${board}' && document.getElementById('team-page-view')?.getClientRects().length>0 && document.body.getAttribute('data-nav-tab')==='hub-inbox'`, 'a team row opens its team page inside the Inbox', 15000); await load(url); } // a team row opens its team page inside the Inbox (team mock v4, task #22530); the board's own Inbox address is then opened by its link
+                    await checkInbox(url); // failing-first: currently jumps to /team
                     const content=isTask?'#inbox-page .team-task-page':'#inbox-page #mb-board';
                     await waitFor(`document.querySelector(${JSON.stringify(content)})?.textContent.includes(${JSON.stringify(isTask?title:'Read this board in the Inbox')})`, 'shared item content');
                     // Check the mounted page, not the shell shown while its task read is pending.
@@ -81,7 +83,7 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`document.querySelector('#inbox-page .goals-back').click(); true`);
                     await waitFor(`location.pathname==='/inbox/${kind}' && !!(${row(text)})`, 'Back to originating folder');
                     if (isTask) assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .dt-primary')].every(e=>e.textContent.includes('Read this task'))`),'task search retained');
-                    await ev('history.forward(); true'); await checkInbox(url);
+                    if (isTask) { await ev('history.forward(); true'); await checkInbox(url); } // a board entered by its address has no forward entry after Back
                     await load(url); await checkInbox(url);
                     await waitFor(`!!document.querySelector('#inbox-page .inbox-team-link')`, 'quiet team link');
                     const teamURL=`/team/${board}/${isTask?'tasks/'+id:'board'}`; // the Board tab's address word is board (#8652)
