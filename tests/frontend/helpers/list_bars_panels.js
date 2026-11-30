@@ -54,7 +54,8 @@ PANELS.push({
         await ctx.settle(`!!document.querySelector('#inbox-saved-bar .list-bar-chip')`, 'a chip');
         await ctx.ev(`(() => { const b = document.querySelector('.sidebar-pane[data-pane="hub-inbox"] [data-display-button]'); if (b && b.getClientRects().length) b.click(); return true; })()`); // a phone's table hides the list and its Display options
         await openMenu(ctx, '#inbox-saved-bar');
-        return { roots: ['#group-table-view', '.sidebar-pane[data-pane="hub-inbox"]'], focus: phone ? ['.inbox-folder-toolbar .list-bar-toggle'] : ['#inbox-saved-search', '.inbox-folder-toolbar .team-tb-pills .goals-chip', '#inbox-saved-bar .list-bar-filter-btn'] }; // a phone's table hides the list, its search and Display options; the Open | Done choice is the page toolbar's pills since #8602 (the group chips are gone)
+        if (!phone) { await openMenu(ctx, '#group-table-view .inbox-folder-toolbar'); await ctx.settle(`!!document.getElementById('inbox-saved-show')?.getClientRects().length`, 'the Filters panel with its Show field'); }
+        return { roots: ['#group-table-view', '.sidebar-pane[data-pane="hub-inbox"]'], focus: phone ? ['.inbox-folder-toolbar .list-bar-toggle'] : ['#inbox-saved-search', '#inbox-saved-show', '#inbox-saved-bar .list-bar-filter-btn'] }; // a phone's table hides the list, its search and Display options; Open / Done is the Show field of the toolbar's Filters panel (mock v4, task #22754), no longer the toolbar's pills
     },
 });
 
