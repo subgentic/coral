@@ -40,6 +40,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
       return json({sessions:[{session_id:group?'board:same-team':'same-chat',type:group?'group':'agent',title:label+(group?' board':' chat'),display_name:label+' agent',agent_type:'claude',summary:label+' conversation',last_timestamp:now,duration_sec:60}],total:1});
      }
      if(p==='/api/sessions/history/same-chat')return json({messages:[],start:0,total:0,agent_type:'claude'});
+     if(p==='/api/sessions/history/same-chat/tags')return json([]);
      if(p.startsWith('/api/sessions/history/same-chat/'))return json({});
      if(p==='/api/team-artifacts'){
       const id=(remote?'b':'a').repeat(64);return json({artifacts:[{id,name:label+' report.txt',media_type:'text/plain',size:25,created_at:now,board_id:'same-team',team:label+' team',task_id:0,source:'upload',available:true,uri:'coral://artifacts/'+id,produced_by:label+' agent'}],all:1,total:1,has_more:false,teams:[{board_id:'same-team',team:label+' team',all:1}]});
@@ -87,7 +88,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-card').length===2`,'clearing restores both goal origins');continue;
     }
     // A phone's rows are mail rows (#9545): one cell each, no Server column or sort. What holds there: rows of both origins are listed and the Server filter in the panel narrows them (the columns are checked at 1280).
-    if(width===390)await waitFor(`!!document.querySelector('#group-table-view tr.dt-mailed')||!!document.querySelector('#group-table-view th[data-key="server"]')||!!document.querySelector('#group-table-view .nl-row')||!!document.querySelector('#group-table-view .saved-ledger .sl-row')`,'the '+folder+' rows, as mail rows, ledger rows or a table',8000); // Artifacts rows come after the folder opens
+    if(width===390)await waitFor(`!!document.querySelector('#group-table-view .ir-row')||!!document.querySelector('#group-table-view tr.dt-mailed')||!!document.querySelector('#group-table-view th[data-key="server"]')||!!document.querySelector('#group-table-view .nl-row')||!!document.querySelector('#group-table-view .saved-ledger .sl-row')`,'the '+folder+' rows, as mail rows, ledger rows or a table',8000); // Artifacts rows come after the folder opens
     if(folder==='needs'||width===390&&await ev(`!!document.querySelector('#group-table-view tr.dt-mailed')`)){ // Needs you is the ledger at every width (v19): no Server column; rows of both computers and the Computer filter are what hold
      // The needs list draws mail rows only while it holds agents alone; a review file that arrives (a computer's files are read after its agents) turns the same rows into folded ones (#14300, found under load): count the rows of either layout, and take the first count once the list has stopped changing.
      const ROW=folder==='needs'?'.nl-row':folder==='chats-group'?'.ir-row':'tbody tr.dt-row',rows=`document.querySelectorAll('#group-table-view ${ROW}').length`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
