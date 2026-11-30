@@ -22,10 +22,14 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('#goals-detail-title')`, 'the goal page', 15000);
         assert.equal(await ev(`document.querySelector('#goals-detail-title').textContent.trim()`), TITLE, 'the heading is the whole goal name');
         console.log('PASS the goal heading shows the full name');
+        const task = await api('POST', `/api/board/${board}/tasks`, { title: 'A task with no goal', created_by: 'Operator' }); assert.ok(task.status < 300, JSON.stringify(task));
         await load(`/team/${board}/goals`);
         await waitFor(`!!document.querySelector('.dt-primary[data-goal-id="${id}"]')`, 'the goals list', 15000);
         await ev(`document.querySelector('.dt-primary[data-goal-id="${id}"]').click(); true`);
         await waitFor(`!!document.querySelector('#goals-detail-title')`, 'a click on the title opens the goal', 8000);
         console.log('PASS the title opens the goal');
+        await load(`/team/${board}/goals`);
+        await waitFor(`!!document.querySelector('.dt-primary.goals-no-goal')`, 'the row for tasks with no goal keeps its class', 15000);
+        console.log('PASS the no-goal row keeps its class');
     } finally { await removeBoards(ev, [board]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
