@@ -9,7 +9,7 @@ import { historyLabel } from './history_label.js';
 import { menuMove } from './menu_keys.js';
 import { importOnce } from './import_once.js';
 import { searchAllChats, showShortcuts } from './shortcuts.js';
-import { sessionServer, serverFetch, sessionTeamKey, keyLabel } from './server_base.js';
+import { sessionServer, serverFetch, sessionTeamKey, keyLabel, isCloud } from './server_base.js';
 
 let matches = [], current = -1, timer = 0, seq = 0, mode = 'jump', goals = [];
 const $ = id => document.getElementById(id);
@@ -45,7 +45,7 @@ const has = (words, text) => words.every(w => text.toLowerCase().includes(w));
 
 async function search() {
     const text = $('jump-input').value.trim().toLowerCase(), mine = ++seq, words = text.split(/\s+/).filter(Boolean);
-    const reef = words.includes('reef') ? [{ label: 'Reef', open: () => importOnce('./nav.js').then(m => m.go({ view: 'reef' })) }] : [];
+    const reef = !isCloud() && words.includes('reef') ? [{ label: 'Reef', open: () => importOnce('./nav.js').then(m => m.go({ view: 'reef' })) }] : [];
     if (mode === 'commands') { matches = [...reef, ...COMMANDS()].filter(c => has(words, c.label)); current = matches.length ? 0 : -1; draw(true); return; }
     const agents = (state.liveSessions || []).filter(s => !s.archived && !s.team_archived && has(words, `${label(s)} ${s.name || ''} ${s.board_project || ''}`)).slice(0, 8)
         .map(s => ({ label: s.board_project ? `${label(s)} (${keyLabel(s.board_project)})` : label(s), open: () => window.selectLiveSession(s.name, s.agent_type, s.session_id || '', sessionServer(s), { focusChat: true }) }));
