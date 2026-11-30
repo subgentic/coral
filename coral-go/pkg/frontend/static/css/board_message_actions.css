@@ -10,12 +10,11 @@
 .mb-table:not(.mb-fold) .mb-message:is(:hover, :focus-within) > .mb-message-header > .mb-msg-more { margin-left: 0; width: 28px; min-height: 28px; justify-content: center; align-items: center; }
 .mb-table:not(.mb-fold) .mb-message:is(:hover, :focus-within) > .mb-row-toggle :is(.mb-row-status, .message-time) { visibility: hidden; }
 .mb-row-hover .btn { margin: 0; }
-/* The head's Reply · Copy link · More are 28 px (Board mock v4; a step the control-height guideline does not list, so it is a named token here), and an opened row at a mouse has no action footer (task #22860): its Reply, Copy link and More are these. A message that names a task keeps its footer for Open task, which is only there. The phone's opened row keeps its footer (not in the mock). */
+/* The head's Reply · Copy link · More are 28 px (Board mock v4; a step the control-height guideline does not list, so it is a named token here), and an opened row at a mouse has no action footer (task #22860): its Reply, Copy link and More are these. Open task #N is the first item of the row's More menu. The phone's opened row keeps its footer (not in the mock). */
 .mb-table:not(.mb-fold) { --mb-bar-h: 28px; }
 .mb-table:not(.mb-fold) .mb-row-hover .btn { height: var(--mb-bar-h); min-height: var(--mb-bar-h); padding-block: 0; }
 @media (hover: hover) {
-    .mb-table:not(.mb-fold) .mb-message.mb-open > .mb-row-actions > :not(.mb-task-link) { display: none; }
-    .mb-table:not(.mb-fold) .mb-message.mb-open > .mb-row-actions:not(:has(> .mb-task-link)) { display: none; }
+    .mb-table:not(.mb-fold) .mb-message.mb-open > .mb-row-actions { display: none; }
 }
 .mb-messages-scroll, .board-chat-messages { --mb-actions-space: 3.5rem; scroll-padding-bottom: var(--mb-actions-space); padding-bottom: var(--mb-actions-space); }
 /* The Board's one toolbar line (task #22445, mock v4): the search, All · Questions · Mentions with their counts, then Table | Chat and Export at the right; a phone has the two menus instead of the strips */

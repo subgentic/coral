@@ -234,6 +234,9 @@ export function openMessageActions(opener) {
     title.textContent = message ? `Message from ${boardSenderName(message)}, ${formatTime(message.created_at)}` : 'Message actions';
     dlg.append(title);
     const item = (cls, text, target) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.addEventListener('click', () => { dlg.close(); target.click(); }); return b; };
+    let chips = []; try { chips = JSON.parse(row.querySelector('[data-chips]')?.dataset.chips || '[]'); } catch { /* no marks */ }
+    const taskMark = chips.find(c => c.k === 'task'); // Open task is the first item (task #22860): an opened row at a mouse has no footer to hold it
+    if (taskMark) { const go = document.createElement('button'); go.type = 'button'; go.hidden = true; go.setAttribute('data-on-click', 'mb-task-open'); go.setAttribute('data-task-id', String(taskMark.t).replace('#', '')); row.append(go); dlg.addEventListener('close', () => go.remove()); dlg.append(item('btn mb-actions-item', `Open task ${taskMark.t}`, go)); }
     if (save) dlg.append(item('btn mb-actions-item', save.getAttribute('aria-pressed') === 'true' ? 'Remove from saved' : 'Save for later', save));
     const select = opener.closest('.mb-table') && !isSelectMode() ? document.getElementById('mb-select-btn') : null; // the table's More holds Select too
     if (select) dlg.append(item('btn mb-actions-item', 'Select messages', select));

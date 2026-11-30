@@ -1,5 +1,5 @@
 // The Board table's row actions at 1280 (task #22860, Board mock v4): the head's hover bar (Reply, Copy link, More over the status and time) is 28 px tall,
-// not 32, and an opened row has no 56 px action footer (a message that names a task keeps Open task). The phone's opened row keeps its footer (it is not in the mock). Real board over the API; drives Chrome over CDP.
+// not 32, and an opened row has no 56 px action footer (Open task #N is the first item of its More menu). The phone's opened row keeps its footer (it is not in the mock). Real board over the API; drives Chrome over CDP.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -48,15 +48,22 @@ const BASE = require('./test_base').BASE;
             const foc = await ev(`getComputedStyle(${ROWS}[2].querySelector('.mb-row-hover')).display`);
             assert.notEqual(foc, 'none', `${theme}: focusing a row shows the bar (a keyboard reaches Reply)`);
 
-            console.log(`2. 1280 ${theme}: an opened row has no action footer; a message that names a task keeps Open task`);
+            console.log(`2. 1280 ${theme}: an opened row has no action footer; Open task is in More`);
             await ev(`document.activeElement && document.activeElement.blur(); ${ROWS}[1].querySelector(':scope > .mb-row-toggle').click(); ${ROWS}[0].querySelector(':scope > .mb-row-toggle').click(); true`); await settle(300);
             const o = await ev(`(() => { const f = r => { const a = r.querySelector(':scope > .mb-row-actions'); return { open: r.classList.contains('mb-open'), disp: a && getComputedStyle(a).display, h: a ? Math.round(a.getBoundingClientRect().height) : -1, shown: a ? [...a.children].filter(c => getComputedStyle(c).display !== 'none').map(c => c.textContent.trim()) : [] }; }; return { plain: f(${ROWS}[1]), task: f(${ROWS}[0]) }; })()`);
             assert.ok(o.plain.open && o.plain.disp === 'none' && o.plain.h === 0, `${theme}: no footer under an opened row (it was 56 px): ` + JSON.stringify(o));
-            assert.deepEqual(o.task.shown, ['Open task #7809'], `${theme}: a task message keeps only Open task: ` + JSON.stringify(o));
+            assert.ok(o.task.open && o.task.disp === 'none' && o.task.h === 0, `${theme}: none under a task message either: ` + JSON.stringify(o));
             await hoverRow(1);
             const vis = await ev(`getComputedStyle(${ROWS}[1].querySelector('.mb-row-hover')).display`);
             assert.notEqual(vis, 'none', `${theme}: hover shows Reply on an opened row`);
             await shot(`board-hover-bar-open-1280-${theme}`);
+            await hoverRow(0); await ev(`${ROWS}[0].querySelector('.mb-msg-more').click(); true`); await settle(300);
+            const first = await ev(`document.querySelector('dialog.mb-actions-sheet .mb-actions-item')?.textContent`);
+            assert.equal(first, 'Open task #7809', `${theme}: Open task is the first item of More: ` + first);
+            await shot(`board-hover-bar-more-1280-${theme}`);
+            await ev(`document.querySelector('dialog.mb-actions-sheet .mb-actions-item').click(); true`); await settle(500);
+            const gone = await ev(`({ sheet: !!document.querySelector('dialog.mb-actions-sheet'), leftover: ${ROWS}[0] ? !!${ROWS}[0].querySelector(':scope > button[data-on-click="mb-task-open"]') : false, where: location.pathname + location.hash })`);
+            assert.ok(!gone.sheet && !gone.leftover && /7809/.test(gone.where + ''), `${theme}: the item opens the task and cleans up: ` + JSON.stringify(gone));
         }
 
         console.log('3. 390: the opened row keeps its footer (not in the mock)');
