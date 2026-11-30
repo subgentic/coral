@@ -12,6 +12,7 @@ func TestOrchestratorPromptSaysToCloseTheGoalWhenApprovedAndAllTasksDone(t *test
 		"approved the file the goal was waiting on and every task of the goal is done",
 		"complete your own planning task, then run coral-board goal close <id>",
 		"Done: you approved review.md v2; 4 tasks done",
+		"--result <the approved file's coral://artifacts link>",
 		"If any task is still open, leave the goal active",
 	} {
 		if !strings.Contains(p, want) {
@@ -19,6 +20,9 @@ func TestOrchestratorPromptSaysToCloseTheGoalWhenApprovedAndAllTasksDone(t *test
 		}
 	}
 	// A single-use sign-in link must never be printed in an agent's terminal and sent on (#21549): the prompt names no coral open at all.
+	if strings.Contains(p, "--no-result") {
+		t.Error("the close names the approved file with --result, not --no-result (#21811)")
+	}
 	if strings.Contains(p, "coral open") {
 		t.Error("the Orchestrator's prompt must not tell it to run coral open or send a sign-in link")
 	}
