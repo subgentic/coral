@@ -44,6 +44,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`${ROWS}.length === 3`, at + 'three review rows', 15000);
             await ev(framesJs(3));
+            check(await ev(`${rowOf('plan-1.md')}.textContent.includes('Ship plan 1?')`), at + 'Needs you still shows the review question before saving');
             // the row's Save for later: the hover bookmark at 1440, the ⋯ menu's words on a phone (#22132)
             if (!mobile) {
                 const box = await ev(`(() => { const r = ${rowOf('plan-1.md')}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -65,10 +66,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // Saved lists it as a calm row (#22108): no Approve or Request changes on the row, the verdict is given in the file; "To review" says one is still owed
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`);
             await waitFor(`!!document.querySelector('.saved-ledger') && document.querySelector('.saved-ledger').textContent.includes('plan-1.md')`, at + 'Saved lists the file', 10000);
-            const row = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(e => e.textContent.includes('plan-1.md')); if (!r) return null; return { text: r.textContent.replace(/\\s+/g, ' '), tag: ((r.querySelector('.ir-status') || {}).textContent || '').trim(), agent: (r.querySelector('.ir-agent') || {}).title || r.textContent, names: [...r.querySelectorAll('button')].map(b => (b.getAttribute('aria-label') || b.textContent).trim()) }; })()`);
+            const row = await ev(`(() => { const r = [...document.querySelectorAll('.saved-ledger .sl-row')].find(e => e.textContent.includes('plan-1.md')); if (!r) return null; return { text: r.textContent.replace(/\\s+/g, ' '), quote: !!r.querySelector('.ir-quote-line, .ir-quote'), tag: ((r.querySelector('.ir-status') || {}).textContent || '').trim(), agent: (r.querySelector('.ir-agent') || {}).title || r.textContent, names: [...r.querySelectorAll('button')].map(b => (b.getAttribute('aria-label') || b.textContent).trim()) }; })()`);
             check(!!row, at + 'the saved file has a row');
             if (row) {
-                check(mobile || /["“]Ship plan 1\?["”]/.test(row.text), at + 'the file\'s question is on line 2, read from review_question as Needs you does: ' + row.text);
+                check(!row.quote && !row.text.includes('Ship plan 1?'), at + 'Saved file has no review-question line (#22746): ' + row.text);
                 check(/Plan Writer/.test(row.agent), at + 'the sender is the row\'s agent, read from produced_by: ' + JSON.stringify(row.agent));
                 check(row.tag === 'To review', at + 'the tag says "To review": ' + JSON.stringify(row.tag));
                 check(!row.names.some(n => /^(Approve|Request changes|Deny|Comment):/.test(n)), at + 'no verdict buttons on the row: ' + JSON.stringify(row.names));
