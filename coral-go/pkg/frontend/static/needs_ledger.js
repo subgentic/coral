@@ -149,7 +149,7 @@ export function needsLedger(cfg) {
         if (isPermission && command) context.push({ node: el('code', 'nl-command', command) });
         if (file) { const note = cfg.fileQuestion(row), said = note && safe(note); if (said && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(said)) { const line = el('span', 'nl-file-question', cfg.quoteFileQuestion(row) ? `“${said}”` : said); cfg.linkQuestion(row, line); context.push({ node: line }); } /* a coral://artifacts reference is a link that opens that file (#15338) */ else if (said) context.push(cfg.quoteFileQuestion(row) ? { quote: said } : said); }
         if (wait) { if (wait.line.childNodes.length) context.push({ node: wait.line }); } // "Waiting on X · Awake": the agent named once, with its state
-        else if (!isPermission) { const link = agentLink(row); if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
+        else if (!file && !isPermission) { const link = agentLink(row); /* a file row says its uploader elsewhere: the chain was if (file) ... else if, kept with the wait line between (task #23162) */ if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
         if (ctx.flat && a.goalId) context.push({ node: goalLink(a) });
         if (a.taskId && (ctx.flat || !ctx.underTask)) context.push({ node: taskLink(a) });
         const contextNote = wait ? wait.note : cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
