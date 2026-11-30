@@ -135,9 +135,11 @@ let _teamStepPressed = false; // Next was pressed with step 1 wrong: only then d
 let _membersPressed = false; // the same for step 2: Next was pressed with no Orchestrator
 
 /** Why Launch team is off on the last step, in words and with the fix: a member's CLI that is missing or cannot run holds it (launch_dialog.js _syncTeamBlock), and that member's own warning is on the Members page, which this step does not show (#9945). tmux's line is above the buttons already. */
+/** The first-task box is empty: Launch team stays off (task #22821). */
+const _firstTaskEmpty = () => { const box = document.getElementById('team-goal'); return !!box && !box.value.trim(); };
 function _launchBlockReason() {
     const blocker = document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)');
-    if (!blocker) return '';
+    if (!blocker) return _firstTaskEmpty() ? 'Write what the team should work on to launch it' : '';
     const what = (blocker.querySelector('span')?.textContent || '').trim().replace(/\.$/, '') || 'An agent CLI is missing';
     return /not found$/.test(what) ? `${what}: install it or set its path in Settings` : `${what}: set the right path in Settings`;
 }
@@ -192,7 +194,8 @@ function _syncTeamGate() {
 }
 document.addEventListener('team-step-shown', _syncTeamGate);
 document.addEventListener('acf-synced', e => { const row = e.target.closest?.('#team-agents-list .team-agent-row'); if (row) _updateTeamAgentSummary(row); });
-document.addEventListener('cli-blocks-launch', e => { if (e.target.closest?.('#launch-step-team')) _syncTeamGate(); }); // a CLI check that answers while step 3 shows
+document.addEventListener('cli-blocks-launch', e => { if (e.target.closest?.('#launch-step-team')) _syncTeamGate(); });
+document.addEventListener('team-first-task-changed', _syncTeamGate); // a CLI check that answers while step 3 shows
 document.addEventListener('team-page-open', e => { const page = e.target.closest && e.target.closest('.team-page'); if (page && page.dataset.page) showTeamStep(page.dataset.page); });
 document.addEventListener('change', e => { if (e.target?.id === 'launch-team-dir') scheduleFolderTrust(e); });
 let _teamFolderGeneration = 0;
@@ -508,7 +511,7 @@ async function _initTeamForm() {
     const list = document.getElementById("team-agents-list");
     list.innerHTML = "";
     _clearTeamUndo();
-    mountTeamLaunchSettings(launch.welcomePrompt?.kind === 'team' ? launch.welcomePrompt.text : '', !launch.welcomePrompt?.members); // step 3's tabs, with a new team's own settings
+    mountTeamLaunchSettings(!launch.welcomePrompt?.members); // step 3's tabs, with a new team's own settings
     showTeamStep('team');
     _applyTeamDefaultMode();
 

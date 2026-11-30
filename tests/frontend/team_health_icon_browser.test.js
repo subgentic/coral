@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { connect } = require('./agent_view_harness');
+const { fillFirstTask } = require('./helpers/first_task');
 const { setTheme } = require('./helpers/contrast');
 const { coralReady } = require('./helpers/wait');
 
@@ -134,6 +135,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#launch-step-team [name=on]')`, 'the Health check tab');
             assert.equal(await ev(`document.querySelector('#launch-step-team [name=on]').checked`), true, 'the health check switch is on by default (#14091)');
             if (unticked) await ev(`document.querySelector('#launch-step-team [name=on]').click(); true`);
+            await fillFirstTask(ev);
             const before = await ev(`window.__launches.length`);
             await ev(`document.getElementById('launch-team-go').click(); true`);
             await waitFor(`window.__launches.length === ${before} + 1`, 'the launch request');

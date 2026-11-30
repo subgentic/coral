@@ -440,7 +440,8 @@ function _syncTeamBlock() {
     const go = document.getElementById('launch-team-go');
     if (!go) return;
     const why = document.querySelector('#launch-step-team [data-blocks-launch]');
-    go.disabled = !!why;
+    const taskBox = document.getElementById('team-goal'), noTask = !!taskBox && document.getElementById('launch-step-team')?.dataset.stage === 'start' && !taskBox.value.trim(); // on step 3 an empty first-task box holds Launch team too (task #22821)
+    go.disabled = !!why || noTask;
     // Launch team is described by the lines that say why it is off: the line above the buttons for a member's CLI (that warning is on a page this step does not show, #9945), and the tmux line itself when
     // tmux is what is missing (the line above the buttons does not carry that one: it is in its own slot, #6046). Both, when both hold it.
     const ids = [];
@@ -449,6 +450,8 @@ function _syncTeamBlock() {
     if (why && ids.length) go.setAttribute('aria-describedby', ids.join(' ')); else go.removeAttribute('aria-describedby');
 }
 document.addEventListener('cli-blocks-launch', e => { if (e.target.closest && e.target.closest('#launch-step-team')) _syncTeamBlock(); });
+document.addEventListener('team-first-task-changed', _syncTeamBlock);
+document.addEventListener('team-step-shown', _syncTeamBlock);
 
 // The first step helps with the folder (#6370 item 3): the last three folders as buttons (a repeat launch is one click), and for a person who has used none, one line that says what to pick.
 function _renderDirRecents() {

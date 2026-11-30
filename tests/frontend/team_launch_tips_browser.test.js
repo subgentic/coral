@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
                 if (t.title && t.text.includes(t.title)) problems.push(`${w}: "${t.text}": the tip is not visible words`);
             }
             const words = tabs.map(t => t.text).join(' | ');
-            if (!/^Start (set|optional) \| Workflow [A-Za-z ]+ \| Health check (on|off: no stuck-agent checks) \| Messaging (on: other computers|off: this team only)$/.test(words)) problems.push(`${w}: the visible words say what each state is (${words})`); // #11368: a bare "off" told a newcomer nothing
+            if (!/^Start (set|needed|optional) \| Workflow [A-Za-z ]+ \| Health check (on|off: no stuck-agent checks) \| Messaging (on: other computers|off: this team only)$/.test(words)) problems.push(`${w}: the visible words say what each state is (${words})`); // #11368: a bare "off" told a newcomer nothing
             await ev(`window.hideLaunchModal(); true`);
         }
     } finally { await client.close(); }

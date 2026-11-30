@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installNT, N, T, openNewTeam, scenarios, stubModels } = require('./helpers/new_team');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 
@@ -35,7 +36,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
 
         await S.run('a minimal launch (team name, folder, an Orchestrator, Launch team): the request has today\'s keys, working_mode and health_monitor only added, the dialog closes, and the team opens', async () => {
             await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250);
-            await t.click('button', N.next); await t.step(3); await t.click('button', N.launch);
+            await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await t.click('button', N.launch);
             await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
             const q = (await sent()).launch[0];
             for (const k of Object.keys(q)) assert.ok(REQUEST_KEYS.includes(k), `an unexpected key in the launch request: ${k}`);
@@ -47,7 +48,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             await waitFor(`!window.__nt.dlg(${N.team})`, 'the dialog closes on a launch', 6000);
         });
         await S.run('step 3 working mode and health: the request carries working_mode {mode, dependency_guidance, custom_instructions} and no health_monitor (on is the default, #14091)', async () => {
-            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Start'); await t.type('textarea', /^Additional instructions/i, 'Keep the diff small.', N.team); await t.type('textarea', /^What should the team work on/i, 'Look at the build.', N.team);
             await tab('Workflow'); assert.ok(await t.pick(/^Working mode$/i, /Worktrees/i), 'a Working mode choice Worktrees'); assert.ok(await check(/^Help with tasks that wait on others$/i, true), 'the Help with tasks that wait on others switch');
             await tab('Health check'); assert.ok(await check(/^Send health check/i, true), 'the Send health check switch');
@@ -60,7 +61,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
                 const hit = /^\\/api\\/board\\/[^/]+\\/(goals|tasks|messages)$/.exec(url.pathname);
                 if (hit && m === 'POST') { window.__qa.board.push({ kind: hit[1], body: JSON.parse(o.body) }); return Promise.resolve(new Response(JSON.stringify({ id: hit[1] === 'goals' ? 7 : 1 }), { status: 201, headers: { 'Content-Type': 'application/json' } })); }
                 return R(u, o); }; return true; })()`;
-        const toStep3 = async text => { await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await tab('Start'); await t.type('textarea', /^What should the team work on/i, text, N.team); await ev(boardStub); };
+        const toStep3 = async text => { await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await tab('Start'); await t.type('textarea', /^What should the team work on/i, text, N.team); await ev(boardStub); };
         await S.run('the box is "What should the team work on?" and a goal is saved with it by default; the first task is a real task under that goal, still a board line (#10007, #10279)', async () => {
             await toStep3('Look at the build.\nThen fix what is red.');
             assert.ok(await check(/^Also save this as the team's goal/i, true), 'the goal switch is on by default');
@@ -87,14 +88,14 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             assert.equal(task.body.body, long, 'the full text is the body');
         });
         await S.run('step 3 health check is ON in a new team\'s dialog (#14091); unticking it sends health_monitor false', async () => {
-            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Health check'); assert.equal(await ev(`(() => { const e = window.__nt.find(window.__nt.dlg(${N.team}), 'input', /^Send health check/i); return e && e.type === 'checkbox' ? e.checked : null; })()`), true, 'the Send health check switch is on before anyone touches it (read, not clicked)');
             assert.ok(await check(/^Send health check/i, false), 'the person unticks it');
             await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
             assert.equal((await sent()).launch[0].health_monitor, false, 'an unticked box says so, so the server does not apply its default on');
         });
         await S.run('step 3 health number out of range (#8455): Launch team sends nothing, opens the Health check tab, names the number and focuses it', async () => {
-            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Health check'); assert.ok(await check(/^Send health check/i, true), 'the Send health check switch');
             await t.type('input', /^Look every/i, '1');
             await tab('Start');
@@ -105,7 +106,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             await t.type('input', /^Look every/i, '15'); await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch once the number is right', 6000);
         });
         await S.run('step 3 Workflow: Requests for work are tasks is on for a new team and turning it off leaves it out of the request (#7792)', async () => {
-            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Workflow'); assert.ok(await check(/^Turn requests for work into tasks/i, false), 'the Turn requests for work into tasks switch, turned off');
             await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
             const q = (await sent()).launch[0];
@@ -120,7 +121,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             await ev(`(() => { const d = window.__nt.dlg(${N.member}); const tab = [...d.querySelectorAll('[role=tab]')].find(x => window.__na.name(x) === 'Agent'); if (tab) tab.click(); return true; })()`); await settle(250);
             assert.ok(await ev(`(() => { const d = window.__nt.dlg(${N.member}); const g = [...d.querySelectorAll('[role=radiogroup]')].find(e => /^Provider$/i.test(window.__na.name(e))); const s = window.__nt.find(d, 'select', /^Provider$/i); if (s) { const o = [...s.options].find(o => /Codex/.test(o.textContent)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; } if (!g) return false; window.__na.radios(g).find(x => /Codex/.test(window.__na.radioName(x))).click(); return true; })()`), 'a Provider control with Codex'); await settle(500);
             await t.click('button', N.save, N.member); await waitFor(`!window.__nt.dlg(${N.member})`, 'closes', 4000);
-            await t.click('button', N.next); await t.step(3); await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
+            await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
             const a = (await sent()).launch[0].agents[0]; assert.equal(a.name, 'Orchestrator'); assert.equal(a.prompt, 'Plan the work.'); assert.equal(a.agent_type, 'codex', 'the member\'s own provider');
         });
         for (const [mode, label] of [['default', 'Default'], ['auto', 'Auto']]) {
@@ -128,14 +129,14 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
                 await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250);
                 const set = await ev(`(() => { const row = document.querySelector('#team-agents-list .team-agent-row'), acf = row && document.getElementById(row.dataset.acfId), sel = acf && acf.querySelector('.acf-permission-mode'); if (!sel) return false; sel.value = ${JSON.stringify(mode)}; sel.dispatchEvent(new Event('change', { bubbles: true })); return sel.value; })()`);
                 assert.equal(set, mode, 'the member form has a permission mode select');
-                await t.click('button', N.next); await t.step(3); await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
+                await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
                 const a = (await sent()).launch[0].agents[0];
                 if (mode === 'default') assert.equal(a.permission_mode, 'default', 'a Default member is sent as Default: ' + JSON.stringify(a));
                 else { assert.equal(a.permission_mode, undefined, 'no permission_mode for another mode'); assert.ok(/permission-mode auto|full-auto|-a never|dangerously/.test((a.flags || []).join(' ')), 'its mode is in its flags: ' + JSON.stringify(a.flags)); }
             });
         }
         await S.run('board settings (Require a goal, health Every, Send it to, Post when all is well, Messaging): ONE PUT /api/board/<the id the launch returned>/settings, after the launch answered, with those values', async () => {
-            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Workflow'); assert.ok(await check(/^Require a goal/i, true), 'a Require a goal switch');
             await tab('Health check'); assert.ok(await check(/^Send health check/i, true), 'Send health check (already on for a new team, #14091)'); await t.type('input', /^Look every/i, '20'); assert.ok(await check(/^Post when all is well/i, true), 'Post when all is well');
             await tab('Messaging'); assert.ok(await check(/^Message teams on other computers/i, true), 'Message teams switch is on, as the team will start'); assert.ok(await check(/^Share files with teams on other computers/i, false), 'Share files switch turned off'); assert.match(await ev(`document.querySelector('.team-start-lead').closest('.sv').textContent`), /Teams on this computer: not allowed yet\./, 'the line about teams on this computer (#11788)');
@@ -146,7 +147,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             assert.ok(b.health && b.health.on === true && b.health.interval_min === 20, `the health setting is in the PUT, on, with the 20 minutes typed (${JSON.stringify(b.health)})`);
         });
         await S.run('if the board settings PUT fails the team is already running: the dialog closes, one toast names the setting that was not saved', async () => {
-            await install_stub(500); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3);
+            await install_stub(500); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Workflow'); await check(/^Require a goal/i, true);
             await t.click('button', N.launch); await waitFor(`window.__qa.put.length >= 1`, 'the PUT', 8000);
             await waitFor(`!window.__nt.dlg(${N.team})`, 'the dialog closes though the PUT failed', 6000);

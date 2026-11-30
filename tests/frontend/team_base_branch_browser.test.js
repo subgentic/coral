@@ -3,6 +3,7 @@
 // options opened and the focus on it, not in a toast; the line goes when the field is edited. Drives Chrome over CDP through agent_view_harness.js against the isolated dev server; the answers are the page's fetch.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const MISSING = 'The base branch main does not exist in /work/repo. Its branches: master. Choose one under More options > Base Branch.';
@@ -51,6 +52,7 @@ const MISSING = 'The base branch main does not exist in /work/repo. Its branches
             await waitFor(`document.querySelectorAll('#team-agents-list .team-agent-row').length > 0`, 'the template members');
             await click('#launch-team-next'); // step 3
             await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start'`, 'step 3 shows', 6000);
+            await fillFirstTask(ev);
             await click('#launch-team-go');
             await waitFor(`!!document.getElementById('launch-team-base-branch-error')`, 'the inline error', 6000);
             await sleep(300); // sleep-ok: the absence of a toast
