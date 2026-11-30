@@ -4,6 +4,7 @@
 // actions under them (30 px a level), the goal's team once at its head, and a fold is one hidden (nothing is rebuilt). At 390: one strip under the lines, the time at its end, no sideways
 // scroll. Light and dark. The record is stubbed (/api/activity), the rows are the real folder's; drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -48,6 +49,8 @@ const T = '#group-table-view';
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .al-date-head')].map(h => h.firstChild.textContent).join() === 'Today,Yesterday'`), `${at}the day headings stay the view's`);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .al-row .ir-time')].every(t => /^\\d{1,2}:\\d{2}( ?[AP]M)?$/i.test(t.textContent.trim()) && !!t.getAttribute('datetime'))`), `${at}every time is the clock, with its stamp`);
                 assert.deepEqual(await ev(`[...document.querySelectorAll('${T} .al-row .ir-status')].map(s => s.textContent.trim())`), ['↺ Sent back', 'Replied', '✓ Allowed', '✓ Approved', '✓ Closed', '× Denied'], `${at}the verdict with its mark`);
+
+            await assertContextNumbers(ev, `activity-shared ${w}`, { need: 1 });
                 assert.ok(await ev(`(() => { const r = document.querySelector('${T} .al-row[data-key]'); const c = r.querySelector('.ir-context'); return !!c.querySelector('a, button') && [...c.querySelectorAll('a, button')].some(a => /Cart summary/.test(a.title)) && !!r.querySelector('.ir-team'); })()`), `${at}a flat row: ⚑ goal · task in its context line, its team at the right`);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .al-row .ir-context')].some(c => /via Coral Hub/.test(c.textContent)) && [...document.querySelectorAll('${T} .al-row .ir-context')].some(c => /Yes, show an estimate/.test(c.textContent) && /Orchestrator/.test(c.textContent))`), `${at}the Hub segment and the answer to its asker`);
                 assert.equal(await ev(`[...document.querySelectorAll('${T} .al-row .ir-prog')].map(p => p.textContent.trim()).join()`), '4/4 tasks done', `${at}a closed goal shows its tasks done (task #22436), the mock's only progress in the days view`);
@@ -71,7 +74,6 @@ const T = '#group-table-view';
                 await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: '.al-row.ir-item[data-kind="file"]', rest: rows, at });
             } else M.assertPhoneStrip(rows, at);
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 }); await ev(`document.activeElement?.blur(); new Promise(r => setTimeout(() => r(true), 400))`); // the hover swap's fade is over before the shot
-
             await shot(`activity-shared-row-${mode}-${w}-${theme}`);
         }
         console.log('ok activity_shared_row');
