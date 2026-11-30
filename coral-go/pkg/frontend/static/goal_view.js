@@ -226,7 +226,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
             const dl = el('dl', 'facts goals-facts');
             if (g.outcome) { // the outcome field, which the New goal screen's writing fills (#11653): plain words at once, then the same words as Markdown-lite (#12724); both look artifact names up on the goal's own computer (#12583)
                 const server = splitKey(model.project).server, dd = linkedDd(g.outcome, server, false, splitKey(model.project).name); dl.append(el('dt', null, 'Description'), dd);
-                renderGoalText(g.outcome, { server, team: splitKey(model.project).name }).then(node => { if (dd.isConnected) dd.replaceChildren(node); pageRefs(d, team, server); }).catch(() => { /* the plain words stay */ });
+                renderGoalText(g.outcome, { server, team: splitKey(model.project).name }).then(node => { if (dd.isConnected) dd.replaceChildren(node); }).catch(() => { /* the plain words stay */ });
             }
             if (g.doneWhen) dl.append(el('dt', null, 'Done when'), linkedDd(g.doneWhen, splitKey(model.project).server, true, splitKey(model.project).name));
             main.append(dl);
