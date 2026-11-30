@@ -293,8 +293,12 @@ func hasPlaceholder(screen string) bool {
 func boxPlaceholder(box string) bool {
 	t := strings.TrimSpace(box)
 	return t == "" || strings.HasPrefix(t, `Try "`) || strings.HasPrefix(t, "Ask Codex to do anything") ||
-		strings.HasPrefix(t, "Type your message") || hermesHints[t] || agyModeHint(t)
+		strings.HasPrefix(t, "Type your message") || strings.HasPrefix(t, queuedBoxHint) || hermesHints[t] || agyModeHint(t)
 }
+
+// queuedBoxHint is what Claude draws in its input box while it holds a message of the person's in its queue (a turn or a compaction is running): "Press up to edit queued messages". The box holds no draft then, and
+// reading it as one answered 409 "may not have been sent" for a message the CLI had queued (#22872).
+const queuedBoxHint = "Press up to edit queued messages"
 
 // agyModeHintRe is the hint agy (1.5.x) draws in its empty input box: its current mode and how to change it ("Auto mode: edits & safe commands auto-approved (shift+tab to cycle)", and the same
 // for Accept-edits, Plan and Best-of-N), matched whole by its shape so a mode agy adds later is known too (#16875). The bypass line is a fixed one.

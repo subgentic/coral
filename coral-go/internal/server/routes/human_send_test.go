@@ -790,6 +790,46 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		rec := h.send("did you see my comments")
 		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	})
+	// #22872 (the Operator's screenshot): while Claude compacts, it takes a typed message into its queue and shows it above the box ("Queued · ctrl+enter to send now"); the box itself then holds the hint
+	// "Press up to edit queued messages", which is not a draft. That hint made the box look occupied, so the send was answered 409 "may not have been sent" for a message the CLI had queued.
+	queuedWhileCompacting := func(msg string) string {
+		screen := ready("")
+		const placeholder = "\u00a0Try \"fix typecheck errors\""
+		require.Contains(t, screen, placeholder)
+		screen = strings.Replace(screen, placeholder, "\u00a0Press up to edit queued messages", 1)
+		rule := strings.Index(screen, "\u2500\u2500\u2500")
+		require.Positive(t, rule)
+		return screen[:rule] + "\u276f " + msg + "\n  \u23bf  Queued \u00b7 ctrl+enter to send now\n\n+ Compacting conversation\u2026 (9s \u00b7 \u2193 617 tokens)\n\n" + screen[rule:]
+	}
+	t.Run("claude: compacting, the message queued by the CLI and its box showing the queued hint: sent (#22872)", func(t *testing.T) {
+		h := setup(t, "claude", true)
+		h.event("compact_start")
+		h.term.show(ready(""))
+		h.term.onType = func(string) { h.term.show(queuedWhileCompacting("things are looking good")) }
+		rec := h.send("things are looking good")
+		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		typed, _ := h.term.counts()
+		assert.Len(t, typed, 1, "typed once, not again")
+	})
+	t.Run("claude: compacting on its screen only (no hook event), queued hint in the box: sent (#22872)", func(t *testing.T) {
+		h := setup(t, "claude", true)
+		h.term.show(ready(""))
+		h.term.onType = func(string) { h.term.show(queuedWhileCompacting("things are looking good")) }
+		rec := h.send("things are looking good")
+		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	})
+	t.Run("claude: compacting and the message neither queued nor in the box: refused, and the reason is the compaction (#22872)", func(t *testing.T) {
+		h := setup(t, "claude", true)
+		h.event("compact_start")
+		h.term.show(ready(""))
+		h.term.onType = func(string) {
+			h.term.show(strings.Replace(queuedWhileCompacting("x"), "Press up to edit queued messages", "[Image #1] and a draft", 1))
+		}
+		rec := h.send("things are looking good")
+		assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+		assert.Equal(t, "agent_compacting", code(rec))
+		assert.Contains(t, rec.Body.String(), "compacting")
+	})
 	t.Run("claude: a message to an agent in the middle of a turn, with a menu over its box: not confirmed", func(t *testing.T) {
 		h := setup(t, "claude", true)
 		h.event("tool_use")

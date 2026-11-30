@@ -12,6 +12,8 @@ const REFUSALS = {
     'rf-gone': [404, { error: 'live session not found' }],
     'rf-badid': [400, { error: 'invalid session_id' }],
     'rf-raw': [500, { error: 'exit status 1: tmux send-keys: no server running' }],
+    // #22872: a send while Claude compacts its conversation says so (the server's own sentence), not "may not have been sent"
+    'rf-compacting': [409, { error: "The agent is compacting its conversation, so it has not taken your message yet. Send it again when the compaction is over (the agent's status says Compacting until then).", code: 'agent_compacting', not_sent: true }],
     'rf-busy': [409, { error: 'Other messages to this agent are still being sent: yours was not sent. Try again in a moment.', code: 'agent_busy', not_sent: true }],
 };
 const STUB = `(() => {
@@ -37,6 +39,7 @@ const EXPECT = {
     'rf-gone': [/no longer find this agent/i, /not sent/i, /^(?!.*live session not found)/i],
     'rf-badid': [/which agent/i, /reload/i, /^(?!.*invalid session_id)/i],
     'rf-raw': [/couldn't type your message/i, /not sent/i, /^(?!.*(exit status|tmux))/i],
+    'rf-compacting': [/compacting its conversation/i, /send it again/i, /^(?!.*(agent_compacting|may not have been sent|didn't confirm|did not confirm))/i],
     'rf-busy': [/still being sent/i, /not sent/i, /^(?!.*agent_busy)/i],
 };
 
