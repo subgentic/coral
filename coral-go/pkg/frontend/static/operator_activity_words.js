@@ -1,6 +1,7 @@
 /* Activity rows use recorded fields only; old rows without sender/choice details stay explicit about what is known. A row is a verb (YOU DID), an object (ON) and a detail on its own line (#14423). */
 import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
+const { taskPhrase } = await importOnce('./task_label.js');
 const { ACTION_LABEL } = await importOnce('./operator_activity_filters.js');
 /** New job-run records carry the parent job and run id; older bare ids have no safe parent. */
 export function jobRunParts(value) {
@@ -34,7 +35,7 @@ export function activityParts(row, itemWords) {
     if (row.action === 'prompt_allow') return mk('Allowed', `${who}’s permission request`, note);
     if (row.action === 'prompt_reject') return mk('Refused', `${who}’s permission request`, note);
     if (row.action === 'prompt_answer') return mk('Answered', `${who}’s question`, note);
-    if (TASK_DID[row.action]) return mk(TASK_DID[row.action], `task #${row.item_id}${row.title ? ` ${row.title}` : ''}`, note);
+    if (TASK_DID[row.action]) return mk(TASK_DID[row.action], taskPhrase(row.item_id, row.title, 'task'), note);
     if (row.action === 'file_tags' && row.title) return mk('Changed the tags', obj, note);
     if (row.action === 'file_comment') return mk('Commented on', row.title || 'a file', note); // the person's own comment (#17360): its words are the detail
     if (row.action === 'file_reply') return mk(`${row.asker || 'An agent'} replied on`, row.title || 'a file', note); // an agent's answer in the thread
@@ -57,6 +58,6 @@ export function activityParts(row, itemWords) {
 export function aboutWords(row) {
     const goalId = Number(row.goal_id) || 0, taskId = Number(row.task_id) || 0, out = [];
     if (goalId && !(row.item_kind === 'goal' && String(row.item_id) === String(goalId))) out.push(`Goal #${goalId}${row.goal_title ? ` \u00b7 ${row.goal_title}` : ''}`);
-    if (taskId && !(row.item_kind === 'task' && String(row.item_id) === String(taskId))) out.push(`Task #${taskId}${row.task_title ? ` \u00b7 ${row.task_title}` : ''}`);
+    if (taskId && !(row.item_kind === 'task' && String(row.item_id) === String(taskId))) out.push(taskPhrase(taskId, row.task_title, 'Task', ' \u00b7 '));
     return out.join(' \u00b7 ');
 }

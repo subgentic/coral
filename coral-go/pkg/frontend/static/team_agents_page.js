@@ -13,6 +13,7 @@ import { boardFetch, inTeam, keyLabel, isCloud, splitKey, sessionServer, serverU
 import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
 import { isPhoneLayout } from './phone_layout.js';
+const { taskLabel, taskText } = await importOnce('./task_label.js');
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
@@ -71,11 +72,11 @@ const canRemind = (a) => a.availability !== 'offline' && (a.agent_type !== 'term
 // A task nobody has picked up says what it waits on (#10200): the agent it is for, not just "pending".
 // the tasks it waits on, when it waits on any (#10222); one on another board is named with its board (#10287), as its number alone would read as a task of this team
 const waitsOn = (t) => [...(Array.isArray(t.waiting_on) ? t.waiting_on : []).map(n => `#${Number(n)}`), ...(Array.isArray(t.waiting_on_elsewhere) ? t.waiting_on_elsewhere : []).map(b => `${keyLabel(String(b.board_id || ''))} #${Number(b.id)}`)].join(', ');
-const taskLine = (t, a) => `#${Number(t.id)} ${t.status === 'pending' && t.parked_reason === 'backlog' && !t.parked_until ? 'in the backlog' : (t.status === 'pending' || t.status === 'blocked') && waitsOn(t) ? `waiting on ${waitsOn(t)}` : t.status === 'pending' && a && a.name ? `waiting for ${a.name} to pick it up` : String(t.status || '').replaceAll('_', ' ')}: ${t.title}`;
+const taskLine = (t, a) => { const l = taskLabel(t.id, t.title), phrase = `${t.status === 'pending' && t.parked_reason === 'backlog' && !t.parked_until ? 'in the backlog' : (t.status === 'pending' || t.status === 'blocked') && waitsOn(t) ? `waiting on ${waitsOn(t)}` : t.status === 'pending' && a && a.name ? `waiting for ${a.name} to pick it up` : String(t.status || '').replaceAll('_', ' ')}`; return l.review ? `${l.before}${l.head} (${phrase})${l.tail.replace(' · ', ': ')}` : `${l.head} ${phrase}: ${t.title}`; };
 /** What the agent is doing: its first task as one line, else the reason its status gives. */
 const joinedWords = (a) => (a.join_notice === 'told' ? 'Team told' : a.join_notice === 'not_told' ? 'Team not told yet' : ''); // an agent added to the team with no task yet: whether its Orchestrator was told (#17343)
 const startupOf = a => { const row = (state.liveSessions || []).find(s => inTeam(s, model.team) && (a.session_id ? s.session_id === a.session_id : s.name === a.name)); return row && row.waiting_for_input && row.waiting_kind === 'startup' ? row.waiting_summary : ''; };
-const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return `#${Number(t.id)} ${t.title}`; return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
+const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return taskText(t.id, t.title); return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
 const doingOf = (a) => startupOf(a) || (a.tasks && a.tasks.length ? taskLine(a.tasks[0], a) + (a.tasks.length > 1 ? ` (+${a.tasks.length - 1} more)` : '') : [a.reason || '', joinedWords(a)].filter(Boolean).join(' · '));
 
 /** The statuses with at least one agent, in the order of the chips, with their counts. */
@@ -249,7 +250,7 @@ function agentModel(ag, table, searchShown) {
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
     const actions = [wakeAct(ag), ag.availability !== 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, ag.availability === 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
     const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
-    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', t0.id))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
+    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', taskLabel(t0.id, t0.title).target))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
         { key: 'doing', node: doingNode },
         { key: 'open', align: 'end', node: open || el('span', null, '0') },

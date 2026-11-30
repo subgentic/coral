@@ -1,0 +1,5 @@
+/* A task's name where its title is drawn (task #22677). A review task is titled "Review #N: <title>" (stored so; health_review_reopen.go and task_unlanded.go match it): drawn once, as the task it reviews, "Reviewing task #N · <title>", linking to N, its own number never shown. */
+export const taskLabel = (id, title) => { const t = String(title ?? ''), m = /^Review #(\d+): ?/.exec(t); return m ? { target: +m[1], before: 'Reviewing task ', head: '#' + m[1], tail: ' · ' + t.slice(m[0].length), review: true } : { target: +id, before: '', head: '#' + id, tail: t && ' ' + t, review: false }; };
+export const taskText = (id, title) => { const l = taskLabel(id, title); return l.before + l.head + l.tail; };
+/** "<word> #id<sep>title", or for a review task "Reviewing task #N · title"; word '' leaves "#id<sep>title". */
+export const taskPhrase = (id, title, word = 'Task', sep = ' ') => taskLabel(id, title).review ? taskText(id, title) : `${word ? word + ' ' : ''}#${id}${title ? sep + title : ''}`;
