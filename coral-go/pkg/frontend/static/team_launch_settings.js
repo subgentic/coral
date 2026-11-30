@@ -3,6 +3,7 @@
  * applied with one PUT /api/board/<id>/settings, the route Team settings uses, once the launch has made the board. */
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
+import { loadStyles } from './lazy_styles.js';
 const { mountSettingsView } = await importOnce('./settings_view.js');
 const { healthFields, healthToValues, valuesToHealth } = await importOnce('./team_health_fields.js');
 const { HEALTH_DEFAULTS } = await importOnce('./team_health_settings.js');
@@ -118,7 +119,7 @@ export function mountTeamLaunchSettings(saveGoal = true) {
     host.addEventListener('input', e => { if (e.target?.id === 'team-goal') announce(); }, on);
     const teach = () => {
         const task = document.getElementById('team-goal'); if (!task || on.signal.aborted || task.parentNode.querySelector('.team-teach-link')) return;
-        const link = document.createElement('button'); link.type = 'button'; link.className = 'btn-link team-teach-link'; link.textContent = 'Teach me Coral instead';
+        loadStyles('team_teach_link.css'); const link = document.createElement('button'); link.type = 'button'; link.className = 'team-teach-link'; link.textContent = 'Teach me Coral instead';
         link.addEventListener('click', async () => { const { GETTING_STARTED_PROMPTS } = await importOnce('./getting_started_prompts.js'); const box = document.getElementById('team-goal'); if (!box) return; box.value = GETTING_STARTED_PROMPTS.team; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); });
         (task.closest('.sv-row') || task.parentNode).append(link);
     };
