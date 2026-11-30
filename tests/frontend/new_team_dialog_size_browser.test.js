@@ -56,7 +56,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
             await S.run(`${label}: the More menu opens without resizing the dialog, and the Edit member dialog (every tab) is the same rectangle as New team`, async () => {
                 await openNewTeam(ev, waitFor); await settle(300); const r0 = await t.rect();
                 await t.to(2, { template: /Coding|\(\d+ members\)/ }); await settle(400); same(r0, await t.rect(), 'step 2 with a template');
-                await t.click('button', /^More/i); await settle(250); same(r0, await t.rect(), 'More open'); await t.click('button', /^Template options/i); await settle(250); same(r0, await t.rect(), 'More menu open');
+                await ev(`(() => { const b = document.getElementById('team-more-toggle'); if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; })()`); await settle(250); same(r0, await t.rect(), 'More open'); await t.click('button', /^Template options/i); await settle(250); same(r0, await t.rect(), 'More menu open');
                 await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(200);
                 const role = (await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`))[1];
                 await ev(`(() => { const b = window.__nt.rows(window.__nt.dlg(${N.team})).find(x => window.__na.name(x) === 'Edit ' + ${JSON.stringify(role)}); b.click(); return true; })()`);
