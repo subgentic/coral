@@ -294,7 +294,7 @@ function listClick(e) {
 const fitted = (m, x) => ((x.phone ?? isPhoneLayout()) || noHover()) ? { drawn: [], moved: m.actions || [] } : fitActions(m.actions || [], m.more || [], x.table ? 185 : 186);
 export function menuItems(m, x) {
     const phone = (x.phone ?? isPhoneLayout()) || noHover(), flat = a => a.menu ? a.menu : [a];
-    const seen = new Set(); return [...(phone && m.open ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])].filter(i => !seen.has(i.label) && seen.add(i.label)); // a label is listed once at any width (Dismiss is never in the menu twice)
+    const seen = new Set(); return [...(phone && m.open && m.open.menu !== false ? [{ label: 'Open', run: m.open.run }] : []), ...fitted(m, x).moved.flatMap(flat), ...(m.more || []).flatMap(flat), ...(phone && m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: m.star.run }] : [])].filter(i => !seen.has(i.label) && seen.add(i.label)); // a label is listed once at any width (Dismiss is never in the menu twice)
 }
 async function openMenu(toggle, items, x) {
     if (!toggle.getAttribute('aria-controls')) {

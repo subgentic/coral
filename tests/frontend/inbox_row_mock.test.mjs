@@ -58,6 +58,15 @@ const stamp = new Date().toISOString();
     const m = { kind: 'question', key: 'q:1', title: 'Keep guest checkout?', open: { run() {} }, actions: [{ label: 'Answer', run() {} }, { label: 'Dismiss', run() {} }], more: [{ label: 'Dismiss', run() {} }, { label: 'Close', run() {} }] };
     for (const phone of [true, false]) { const labels = (await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href)).menuItems(m, { phone }).map(i => i.label); assert.equal(new Set(labels).size, labels.length, `no label twice (phone ${phone}): ${labels}`); assert.ok(labels.includes('Dismiss') && labels.includes('Close')); }
 }
+// #22873: a row that already opens details can put chat first in its touch menu.
+{
+    const chat = { label: 'Open chat', ariaLabel: 'Open chat with Mira', run() {} };
+    const m = { kind: 'agent', key: 'mira', title: 'Mira', open: { run() {} }, actions: [chat] };
+    assert.deepEqual(R.menuItems(m, { phone: true }).map(a => a.label), ['Open', 'Open chat'], 'other rows retain their default Open item');
+    m.open.menu = false;
+    assert.deepEqual(R.menuItems(m, { phone: true }).map(a => a.label), ['Open chat'], 'agent chat is first without a duplicate detail action');
+    assert.equal(rowOf(m, { phone: false }).row.querySelector('.ir-actions button').getAttribute('aria-label'), 'Open chat with Mira');
+}
 // an unread row says 'New' in the status slot (Unread to a screen reader) once, and a read row says neither
 {
     const mk = u => rowOf({ kind: 'item', file: 'doc', key: 'u:1', title: 'plan.md', unread: u, open: { run() {} } }).row;
