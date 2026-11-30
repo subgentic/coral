@@ -53,22 +53,22 @@ const { coralReady } = require('./helpers/wait');
                 const toDismiss = async who => {
                     await key('Escape',27);
                     await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.dataset.needsKey.endsWith(':${who}-id')).focus(); true`);
-                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('.nl-more-toggle') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`));i++) await key('Tab',9);
-                    if (!await ev(`document.activeElement.matches('.nl-more-toggle') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`)) return false;
+                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('.ir-more') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`));i++) await key('Tab',9);
+                    if (!await ev(`document.activeElement.matches('.ir-more') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`)) return false;
                     await key('Enter',13,'\r');
                     await waitFor(`document.querySelector('.nl-row[data-needs-key$=":${who}-id"] .ir-more')?.getAttribute('aria-expanded') === 'true'`, `${w}: keyboard opens ${who}'s More`);
                     for (let i=0;i<12 && !(await ev(`document.activeElement.matches('[role=menuitem]') && document.activeElement.textContent.trim()==='Dismiss'`));i++) await key('ArrowDown',40);
-                    return ev(`document.activeElement.matches('[role=menuitem]') && document.activeElement.textContent.trim()==='Dismiss' && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`);
+                    return ev(`document.activeElement.matches('[role=menuitem]') && document.activeElement.textContent.trim()==='Dismiss' && document.getElementById(document.querySelector('.nl-row[data-needs-key$=":${who}-id"] .ir-more').getAttribute('aria-controls')).contains(document.activeElement)`);
                 };
                 const DISMISS = `document.activeElement`;
-                if (!await toDismiss('dev')) problems.push(`${w}: Tab from a row reaches its Dismiss (the keyboard is on ${await where()})`);
+                if (!await toDismiss('dev')) problems.push(`${w}: Tab from a row reaches its Dismiss (the keyboard is on ${await where()}; checks ${JSON.stringify(problems)})`);
                 await sleep(400); // sleep-ok: a button's outline transition ends before its ring is measured
                 const ring = await ev(`(() => { const b = ${DISMISS}; const cs = getComputedStyle(b), w = Math.max(0, parseFloat(cs.outlineWidth) + (parseFloat(cs.outlineOffset) || 0)), r = b.getBoundingClientRect(), cut = []; for (let e = b.parentElement; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e); if (/(hidden|clip|auto|scroll)/.test(o.overflowX + o.overflowY)) { const q = e.getBoundingClientRect(); if (r.left - w < q.left - 0.5 || r.right + w > q.right + 0.5 || r.top - w < q.top - 0.5 || r.bottom + w > q.bottom + 0.5) cut.push(e.className.toString().slice(0, 40) + ' off ' + cs.outlineOffset + ' btn ' + [r.left, r.right, r.top, r.bottom].map(Math.round) + ' box ' + [q.left, q.right, q.top, q.bottom].map(Math.round)); } } return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), cut }; })()`);
                 await shot('dismiss-ring-' + w);
                 if (ring.style === 'none' || ring.width < 2 || ring.cut.length) problems.push(`${w}: the row Dismiss's focus ring is whole (waits on task #22472 while .ir-actions clips it; style ${ring.style}, ${ring.width} px, clipped by ${JSON.stringify(ring.cut)})`);
                 // (3) a Dismiss by keyboard leaves the keyboard on the next row
                 await ev(`window.fetch = (real => (u, o = {}) => { const url = String(u); if (/\\/dismiss-wait$/.test(url) && (o.method || 'GET').toUpperCase() === 'POST') { window.__done.push(JSON.parse(o.body).session_id); return Promise.resolve(new Response(JSON.stringify({ dismissed: true }), { headers: { 'content-type': 'application/json' } })); } return real(u, o); })(window.fetch); true`);
-                if (!await toDismiss('qa')) throw new Error(`${w}: Tab from the qa row reaches its Dismiss (the keyboard is on ${await where()})`);
+                if (!await toDismiss('qa')) throw new Error(`${w}: Tab from the qa row reaches its Dismiss (the keyboard is on ${await where()}; checks ${JSON.stringify(problems)})`);
                 await key('Enter', 13, '\r'); try { await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1`, `${w}: the dismissed row leaves`, 8000); } catch (e) { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ done: window.__done, rows: [...document.querySelectorAll('#group-table-view .nl-row')].map(r => r.dataset.needsKey + ' ' + r.textContent.slice(0, 60)), toasts: [...document.querySelectorAll('.toast, [class*=toast]')].map(t => t.textContent.slice(0, 80)), active: document.activeElement?.outerHTML.slice(0, 200) })`)); } await sleep(800); // sleep-ok: the dismiss, the reading of the list and the redraw come a moment after the key
                 const after = await where();
                 if (after !== 'row dev') problems.push(`${w}: after Dismiss the keyboard is on the next row (it is on ${after})`);

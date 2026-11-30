@@ -78,7 +78,7 @@ const B = 'goal-done-' + Date.now().toString(36);
                 lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); },
                 ratio = (a, b) => { const x = lum(px(a)), y = lum(px(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); },
                 bgOf = e => { for (let n = e; n; n = n.parentElement) { const v = getComputedStyle(n).backgroundColor; if (px(v).length && !/rgba\(.*, 0\)|transparent/.test(v)) return v; } return getComputedStyle(document.body).backgroundColor; },
-                d = [...tr.querySelectorAll('[role=menuitem]')].find(b => /^Dismiss$/.test(b.textContent.trim())), cs = d && getComputedStyle(d), bg = d && bgOf(d);
+                d = [...document.getElementById(tr.querySelector('.ir-more').getAttribute('aria-controls')).querySelectorAll('[role=menuitem]')].find(b => /^Dismiss$/.test(b.textContent.trim())), cs = d && getComputedStyle(d), bg = d && bgOf(d);
                 return { n: btns.length, names: btns.map(b => b.textContent.trim() || b.getAttribute('aria-label')), centres: btns.map(b => Math.round(c(b))), rowCentre: Math.round((tr_.top + tr_.bottom) / 2), tdAlign: getComputedStyle(td).verticalAlign,
                     border: cs && parseFloat(cs.borderTopWidth), text: cs && ratio(cs.color, bg), edge: cs && ratio(cs.borderTopColor, bg), rowH: Math.round(tr_.height), fits: box.scrollWidth <= box.clientWidth + 1 }; })()`);
             assert.ok(g.n >= 2 && g.names.slice(0, 2).join() === 'Close goal,Not yet', `${theme}: the three buttons (an unread row has no three dots on a desktop: its menu is only Mark unread, for a row already read): ` + JSON.stringify(g));
@@ -159,7 +159,7 @@ const B = 'goal-done-' + Date.now().toString(36);
         const dismissAt = Date.now();
         await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').click();true`);
         await waitFor(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,'goal More opens for Dismiss');
-        await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelectorAll('[role=menuitem]').forEach(b=>{if(b.textContent.trim()==='Dismiss')b.click()});true`);
+        await ev(`[...document.getElementById([...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').getAttribute('aria-controls')).querySelectorAll('[role=menuitem]')].forEach(b=>{if(b.textContent.trim()==='Dismiss')b.click()});true`);
         await waitFor(`![...document.querySelectorAll('${T} .nl-row')].some(tr => tr.querySelector('.nl-title') && tr.dataset.needsKey.includes('goal_done:'))`, 'the item gone after Dismiss', 8000);
         assert.ok(Date.now() - dismissAt < 4000, `the dismissed goal left at once under a resting pointer (took ${Date.now() - dismissAt} ms)`);
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 });
