@@ -55,7 +55,7 @@ const team = 'savelater-' + Date.now().toString(36);
                 assert.equal(btnBox.border, btnBox.wantBorder, `${at}the mock v4 icon button's 1 px --control-border box: ${JSON.stringify(btnBox)}`);
                 assert.equal(btnBox.bg, btnBox.wantBg, `${at}on the mock v4 button fill (--bg-tertiary): ${JSON.stringify(btnBox)}`);
                 assert.equal(btnBox.color, btnBox.wantColor, `${at}its glyph in the mock v4 button ink (--text-primary), not purple or blue: ${JSON.stringify(btnBox)}`);
-                assert.ok(s.agent && !s.time, `${at}it takes the time's place (the library's hover zone is the status and the time) and the agent stays: ${JSON.stringify(s)}`);
+                assert.ok(s.agent && s.time, `${at}the fixed third-line hover bar keeps the agent and time visible (#22901): ${JSON.stringify(s)}`);
                 const hoverH = await ev(`${rows}.map(r => r.getBoundingClientRect().height)`); assert.deepEqual(hoverH, restH, `${at}no row changes height on hover (at rest ${restH}, hovered ${hoverH})`);
                 // #22320: on every row, tall or short, the button is centred on the row's height and the same distance inside its right edge, whatever the time says
                 const geo = [];
@@ -63,9 +63,9 @@ const team = 'savelater-' + Date.now().toString(36);
                     const b = await ev(`(() => { const r = ${rows}[${n}].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                     await Input.dispatchMouseEvent({ type: 'mouseMoved', x: b.x, y: b.y });
                     await waitFor(`!!${rows}[${n}].querySelector('.nl-save-later')?.getClientRects().length && getComputedStyle(${rows}[${n}].querySelector('.nl-hover-actions')).visibility === 'visible'`, `${at}hover shows Save for later on row ${n}`, 5000);
-                    geo.push(await ev(`(() => { const r = ${rows}[${n}], rr = r.getBoundingClientRect(), br = r.querySelector('.nl-save-later').getBoundingClientRect(); return { dy: Math.round(((br.top + br.height / 2) - rr.top) * 10) / 10, inset: Math.round(rr.right - br.right), w: Math.round(br.width), h: Math.round(br.height) }; })()`));
+                    geo.push(await ev(`(() => { const r = ${rows}[${n}], rr = r.getBoundingClientRect(), br = r.querySelector('.nl-save-later').getBoundingClientRect(); return { dy: Math.round(((br.top + br.height / 2) - rr.top) * 10) / 10, top: br.top, metaBottom: Math.max(r.querySelector('.nl-title').getBoundingClientRect().bottom, r.querySelector('.ir-status').getBoundingClientRect().bottom, r.querySelector('.nl-when').getBoundingClientRect().bottom), fits: br.top >= rr.top && br.bottom <= rr.bottom + 1, inset: Math.round(rr.right - br.right), w: Math.round(br.width), h: Math.round(br.height) }; })()`));
                 }
-                assert.ok(geo.every(g => g.dy > 0 && g.dy <= 24 && g.inset === geo[0].inset && g.inset >= 8 && g.w >= 28 && g.w <= 32 && g.h >= 28 && g.h <= 32), `${at}on the row's first line (the library puts the hover zone at the top, not the middle of a tall row) and the same distance inside its right edge: ${JSON.stringify(geo)}`);
+                assert.ok(geo.every(g => g.dy > 0 && g.top >= g.metaBottom - 1 && g.fits && g.inset === geo[0].inset && g.inset >= 8 && g.w >= 28 && g.w <= 32 && g.h >= 28 && g.h <= 32), `${at}on the reserved third line below the title and metadata (#22901) and the same distance inside its right edge: ${JSON.stringify(geo)}`);
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y });
                 await swapTheme(ev, 'light'); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'the theme change has finished drawing', 5000); await shot('needs-save-later-1280-light');
                 await swapTheme(ev, 'dark'); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'the theme change has finished drawing', 5000); await shot('needs-save-later-1280-dark'); await swapTheme(ev, 'light');
