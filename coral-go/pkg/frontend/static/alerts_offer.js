@@ -40,17 +40,18 @@ export function offerAlertsAgain(oldestMs, now = Date.now()) {
 /** The set-a-password prompt is the first-run question: one banner or question at a time, and it comes first. */
 const firstRunDialogOpen = () => !!document.getElementById('set-password-modal');
 
-/** The strip pushes the page down by its height, so it never arrives while a person is aiming: it waits until the pointer and keys have been still for 1 s (at most 8 s), so a click on a menu item does not land on what moved (#16841, walk 34 F12, walk 26 M3). */
-export const STILL_MS = 1000, STILL_MAX_MS = 8000;
+/** The strip pushes the page down by its height, so it never arrives while a person is aiming: it waits until the pointer and keys have been still for 1 s, so a click on a menu item does not land on what moved (#16841, walk 34 F12, walk 26 M3).
+ *  No time cap (#22632): an 8 s cap showed it under a person who kept clicking, and the page moved down 45 px between their aim and their click (task #22585). The offer can wait; the person's click cannot. */
+export const STILL_MS = 1000;
 function showWhenStill() {
-    let last = Date.now(); const t0 = last, mark = () => { last = Date.now(); };
+    let last = Date.now(); const mark = () => { last = Date.now(); };
     const ev = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
     ev.forEach(e => document.addEventListener(e, mark, { passive: true, capture: true }));
     const timer = pollEvery(() => {
         const now = Date.now();
-        if (now - last < STILL_MS && now - t0 < STILL_MAX_MS) return;
+        if (now - last < STILL_MS) return;
         clearInterval(timer); ev.forEach(e => document.removeEventListener(e, mark, { capture: true }));
-        if (!document.hidden || now - t0 >= STILL_MAX_MS) showOfferBanner(); else document.addEventListener('visibilitychange', () => showOfferBanner(), { once: true });
+        if (!document.hidden) showOfferBanner(); else document.addEventListener('visibilitychange', () => showOfferBanner(), { once: true });
     }, 100); // pollEvery: it waits while the tab is hidden, so the strip is never drawn unseen
 }
 
