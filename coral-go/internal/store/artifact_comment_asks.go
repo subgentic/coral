@@ -143,6 +143,11 @@ func (s *SessionStore) ResetAskReplies(ctx context.Context, commentID int64, age
 	_, _ = s.db.ExecContext(ctx, `UPDATE artifact_comment_asks SET replies = 0 WHERE comment_id = ? AND agent_session = ? AND closed_at IS NULL`, commentID, agentSession)
 }
 
+// ResetThreadAskReplies gives every agent asked into the thread a fresh reply budget (task #22931): the Operator wrote in it, so each agent may answer, whether or not their comment could be delivered. Only open asks.
+func (s *SessionStore) ResetThreadAskReplies(ctx context.Context, commentID int64) {
+	_, _ = s.db.ExecContext(ctx, `UPDATE artifact_comment_asks SET replies = 0 WHERE comment_id = ? AND closed_at IS NULL`, commentID)
+}
+
 // ReleaseAskReply gives back a reply ReserveAskReply counted that was not stored.
 func (s *SessionStore) ReleaseAskReply(ctx context.Context, commentID int64, agentSession string) {
 	_, _ = s.db.ExecContext(ctx, `UPDATE artifact_comment_asks SET replies = replies - 1 WHERE comment_id = ? AND agent_session = ? AND replies > 0`, commentID, agentSession)
