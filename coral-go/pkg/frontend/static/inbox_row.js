@@ -65,7 +65,7 @@ export const parts = {
         const i = make('span', `ir-kind ir-kind-${m.kind}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', kindWord(m)); // m.icon: an ICON name or the view's own Node
         i.append(m.icon instanceof Node ? m.icon : svg(m.icon || (m.kind === 'item' ? m.file || 'doc' : m.kind))); return i;
     },
-    statusChip(text, tone = 'neutral') { return make('span', `chip ir-tone-${tone}`, text); },
+    statusChip(text, tone = 'neutral') { const c = make('span', `chip ir-tone-${tone}`, text); c.title = text; return c; }, // the title carries the whole words when the track cuts them (task #22766)
     teamNode(team) {
         const w = make('span', 'ir-team');
         w.append(team.key ? teamLabelLink(team.key, { full: team.full, name: team.name }) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
