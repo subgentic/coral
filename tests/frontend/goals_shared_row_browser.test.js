@@ -73,6 +73,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             assert.ok(tasks.every(t => t.depth === 1) && subs.every(s => s.depth === 2 || s.depth === 1), `${at}tasks one level in, files and questions two (or one under the goal) ` + JSON.stringify(rest.map(r => [r.title, r.depth])));
             if (!mobile) {
                 M.assertLinedUp(rest, at); M.assertBodyCap(rest, at); M.assertRowNames(rest, at);
+                M.assertSameHeight(rest, at); // task #22901: the third line is always there
                 for (const sel of ['.ir-goal', '.ir-task', '.gl-subject.ir-question', '.gl-subject.ir-item']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: '.ir-task', rest, at });
             } else { M.assertPhoneStrip(rest, at); assert.ok(await ev(`(() => { const ms = document.getElementById('main-stage'); return ms.scrollWidth <= ms.clientWidth; })()`), `${at}no sideways scroll`); }

@@ -109,9 +109,9 @@
     font-size: var(--fs-needs-meta);
 }
 
-.needs-ledger :not(.ir-actions) > .btn {
+.needs-ledger :not(.ir-actions) > .btn:not(.ir-fold) {
     margin: 0;
-} /* not the shared row's hover actions: their -5px keeps a row's first line 22 px (inbox_row.css) */
+} /* not the shared row's hover actions nor a goal's fold: their negative margin keeps a row's first line 22 px, so a goal head is as tall as every row (inbox_row.css, task #22901) */
 
 .needs-ledger .nl-actions .inbox-custom-answer:before {
     content: none!important;

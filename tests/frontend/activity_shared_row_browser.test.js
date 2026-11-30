@@ -70,6 +70,7 @@ const T = '#group-table-view';
             if (!mobile) {
                 M.assertLinedUp(rows, at);
                 M.assertBodyCap(rows, at);
+                M.assertSameHeight(rows, at); // task #22901: the third line is always there
                 await M.assertHover({ ev, Input, framesJs, scope: T, sel: '.al-row.ir-item[data-kind="file"]', rest: rows, at });
                 await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: '.al-row.ir-item[data-kind="file"]', rest: rows, at });
             } else M.assertPhoneStrip(rows, at);

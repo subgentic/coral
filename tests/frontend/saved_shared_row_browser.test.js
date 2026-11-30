@@ -57,6 +57,7 @@ const M = require('./helpers/inbox_row_measure');
                 assert.ok(facts.every(f => f.starShown === f.starOn), `${at}a star shows at rest only when it is on: ${JSON.stringify(facts)}`);
                 M.assertLinedUp(rows, at);
                 const rel = '.sl-row.sl-file:not(:has(.ir-star[aria-pressed="true"]))', off = `${L} ${rel}`; // an unstarred file: its star appears on hover in its own slot
+                M.assertSameHeight(rows, at); // task #22901: the third line is always there
                 await M.assertHover({ ev, Input, framesJs, scope: L, sel: rel, rest: rows, at }); // its star stays clickable in its own slot (the helper's hit test)
                 assert.ok(await ev(`(() => { const r = document.querySelector('${off}'); const b = [...r.querySelectorAll('.ir-hover button, .ir-more button')].filter(x => x.getClientRects().length).map(x => x.textContent.trim() || x.getAttribute('aria-label')); return b[0] === 'Remove' && b.length >= 2; })()`), `${at}Remove and the row's menu in the zone`);
                 await M.assertFocusSwap({ ev, Input, framesJs, scope: L, sel: rel, rest: rows, at });

@@ -1,8 +1,9 @@
 // The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
 //   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
 //   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
-//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, none clipped; no row and no slot moves; status and time hidden; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
+//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, on the row's third line under the top line, none clipped; no row and no slot moves; status and time stay (a table row: hidden); team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
+//   assertSameHeight(rows, at)  desktop: every list row of words alone (no body, at most 2 lines under the title, none wrapped) with a hover bar is one height, borders aside: its third line is always there (task #22901)
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
 //   assertPhoneStrip(rows, at)   phone: the strip is star, status, prog, team, agent, time in that order, on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
 //   assertRowNames(rows)         every row's aria-label has its title, its status and its time, and starts with Unread exactly when the row is unread; every kind icon has a label
@@ -16,10 +17,10 @@ function readRowsJs(scope = 'body') {
             const hov = [...r.querySelectorAll('.ir-hover > .btn:not(.ir-more)')].filter(seen).map(b => ({ box: box(b), clipped: b.scrollWidth > b.clientWidth + 1, label: b.getAttribute('aria-label') }));
             const body = [...r.querySelectorAll(':scope > .ir-main > :is(.ir-body, .ir-own, .ir-choices)')].filter(seen).map(box);
             return { key: r.dataset.rowKey || '', cls: r.className, title: (r.querySelector('.ir-name') || title)?.textContent.trim().slice(0, 40) || '', depth: Number(r.dataset.depth || 0), top: Math.round(R(r).top), h: Math.round(R(r).height), rowR: Math.round(R(r).right), aria: r.getAttribute('aria-label') || '', kindLabel: kind?.getAttribute('aria-label') || '',
-                kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, statusTexts: [...r.querySelectorAll(':scope > .ir-side > .ir-status > .chip')].map(c => c.textContent.trim()).filter(Boolean), unread: r.classList.contains('ir-unread'), timeText: seen(time) ? time.textContent.trim() : '',
+                kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, titleB: title ? Math.round(R(title).bottom) : null, words: r.querySelectorAll(':scope > .ir-main > :is(.ir-context, .ir-quote-line)').length, wraps: [...r.querySelectorAll(':scope > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line)')].some(n => R(n).height > 1.5 * (parseFloat(getComputedStyle(n).lineHeight) || 99)), trow: r.classList.contains('ir-trow'), statusTexts: [...r.querySelectorAll(':scope > .ir-side > .ir-status > .chip')].map(c => c.textContent.trim()).filter(Boolean), unread: r.classList.contains('ir-unread'), timeText: seen(time) ? time.textContent.trim() : '',
                 pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, inlineTeam: !!r.querySelector('.ir-title-meta > .ir-team'), team: seen(team) ? Math.round(R(team).right) : null, teamL: seen(team) ? Math.round(R(team).left) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
                 agent: seen(agent) ? Math.round(R(agent).left + R(agent).width / 2) : null, agentH: seen(agent) ? Math.round(Math.min(R(agent).width, R(agent).height)) : 0, time: seen(time) ? Math.round(R(time).right) : null, timeTop: seen(time) ? Math.round(R(time).top) : null,
-                more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, body, strip }; }); })()`;
+                more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, hasBar: !!r.querySelector(':scope > .ir-side > .ir-actions'), hx: Math.round(10 * (R(r).height - parseFloat(getComputedStyle(r).borderTopWidth) - parseFloat(getComputedStyle(r).borderBottomWidth))) / 10, LH: [...r.querySelectorAll(':scope > .ir-main > *, :scope > .ir-side > *')].filter(seen).map(n => n.className.split(' ')[0] + ':' + Math.round(R(n).top - R(r).top) + '+' + Math.round(R(n).height)).join(','), body, strip }; }); })()`;
 }
 
 function assertLinedUp(rows, at = '', { statusW = 114 } = {}) {
@@ -39,7 +40,8 @@ async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone })
     const place = (r, k) => [r.top, r.h, r.kind, r.titleL, r.titleR, r.team, r.agent, r.fold?.[0], rest[k].star ? r.star?.[0] : null]; // an off star hidden at rest shows on hover: not a move
     assert.deepEqual(now.map(place), rest.map(place), `${at}${what}: no row and no slot moves`);
     if (!was.star && row.star) { const s = row.star, stop = Math.min(...[row.inlineTeam ? null : row.teamL, row.agent, ...row.hover.map(h => h.box[0])].filter(x => x != null)); assert.ok(s[0] >= row.titleR - 1 && s[2] <= stop + 1 && s[2] - s[0] <= 45, `${at}${what}: a star hidden at rest shows inside its own slot, after the title and before team, agent and actions ` + JSON.stringify([s, row.titleR, stop])); } // QA2's SHOULD on the amendment
-    assert.ok(row.hover.length >= 1 && row.pill == null && row.time == null, `${at}${what}: its actions, not its status and time ` + JSON.stringify(row));
+    if (row.trow) assert.ok(row.hover.length >= 1 && row.pill == null && row.time == null, `${at}${what}: a table row's actions, not its status and time ` + JSON.stringify(row));
+    else assert.ok(row.hover.length >= 1 && row.pill === was.pill && row.time === was.time && row.hover.every(b => b.box[1] >= row.titleB), `${at}${what}: its actions on the row's third line, under the top line, whose status and time stay (task #22901) ` + JSON.stringify(row));
     const right = Math.max(...row.hover.map(b => b.box[2]), ...(row.more ? [row.more[2]] : [])), left = Math.min(...row.hover.map(b => b.box[0]));
     assert.ok(left >= was.time - zone - 1 && right <= was.time + 1, `${at}${what}: the actions stay inside R3 + R4 (${zone} px) ` + JSON.stringify([was.status, was.time, row.hover, row.more]));
     assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
@@ -68,6 +70,12 @@ async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '',
     }
     assert.ok(want.every(w => got.includes(w)), `${at}${sel}: Tab from the row reaches every action ` + JSON.stringify({ want, got }));
     await ev(`document.activeElement?.blur(); true`);
+}
+
+// desktop list rows (task #22901): a row with a hover bar always has its third line, so every row of words alone (no body box, at most two lines under the title) is one height
+function assertSameHeight(rows, at = '') {
+    const plain = rows.filter(r => !r.trow && !r.body.length && r.words <= 2 && !r.wraps && r.hasBar); // a line that wraps is a longer row, not a jump
+    if (plain.length > 1) assert.ok(Math.max(...plain.map(r => r.hx)) - Math.min(...plain.map(r => r.hx)) <= 1, `${at}every row of words has the same height, its third line kept for the hover bar ` + JSON.stringify(plain.map(r => [r.title, r.hx, r.words, r.LH])));
 }
 
 function assertBodyCap(rows, at = '') {
@@ -108,4 +116,4 @@ function countRequests(Network, re) {
     return { urls, get count() { return urls.length; }, reset() { urls.length = 0; }, stop() { if (typeof off === 'function') off(); } };
 }
 
-module.exports = { readRowsJs, assertLinedUp, assertHover, assertFocusSwap, assertBodyCap, assertPhoneStrip, assertRowNames, countRequests };
+module.exports = { readRowsJs, assertLinedUp, assertSameHeight, assertHover, assertFocusSwap, assertBodyCap, assertPhoneStrip, assertRowNames, countRequests };

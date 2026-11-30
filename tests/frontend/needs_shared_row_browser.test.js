@@ -63,7 +63,7 @@ const team = 'row-' + Date.now().toString(36);
             M.assertRowNames(rest, at);
             assert.equal(await ev(`document.querySelectorAll('${T} .ir-brief').length`), 0, `${at}no Done-when brief under a goal in Needs you (mock v4)`);
             assert.ok(/^1 permission · 1 question$/.test(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].find(h => /Usage alerts/.test(h.textContent)).querySelector('.ir-context').textContent.trim()`)), `${at}a goal head counts permission first, then questions, then files (mock v4)`);
-            assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].filter(r => r.dataset.needsKey && !/release-notes/.test(r.textContent)).every(r => /“.+”/.test(r.querySelector('.ir-context')?.textContent || ''))`), `${at}a file row quotes its question on line 2 (mock v4)`);
+            assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].filter(r => r.dataset.needsKey && !/release-notes/.test(r.textContent)).every(r => /“.+”/.test(r.querySelector('.ir-quote-line, .ir-context')?.textContent || ''))`), `${at}a file row quotes its question on line 2 (mock v4)`);
             assert.equal(await ev(`document.querySelectorAll('${T} .nl-section, ${T} .nl-subhead').length`), 0, `${at}no sections and no subheads`);
             assert.ok(heads.filter(g => /nl-goal/.test(g.cls)).every(g => g.team != null), `${at}each goal's head names its team ` + JSON.stringify(heads));
             assert.ok([...tasks, ...items].every(r => r.team == null), `${at}the rows under a goal take its team (none of their own) ` + JSON.stringify(rest.map(r => [r.title, r.team])));
@@ -73,7 +73,8 @@ const team = 'row-' + Date.now().toString(36);
             if (!mobile) {
                 M.assertLinedUp(rest, at); M.assertBodyCap(rest, at);
                 for (const t of tasks) assert.equal(t.kind - heads[0].kind, 30, `${at}a task is one level (30 px) in ` + JSON.stringify(t));
-                for (const t of tasks) assert.ok(t.h <= 46, `${at}a one-line row is at most 46 px tall, as mock v4's 45 ` + JSON.stringify(t));
+                for (const t of tasks) assert.ok(t.h <= 88, `${at}a row with only its title keeps the three lines of every row, at most 88 px (was mock v4's 45; the third line holds the hover bar, task #22901) ` + JSON.stringify(t));
+                M.assertSameHeight(rest, at); // task #22901: the third line is always there
                 for (const sel of ['.nl-group-head.nl-goal', '.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 }); await ev('document.activeElement?.blur(); true'); await ev(framesJs(4));
