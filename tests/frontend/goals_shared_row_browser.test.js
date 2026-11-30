@@ -119,9 +119,9 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             const flat = await ev(M.readRowsJs(`${T} .goal-decision-flat`));
             assert.ok(flat.every(r => r.depth === 0 && /ir-task/.test(r.cls)), `${at}every flat row is a task at depth 0`);
             if (!mobile) assert.ok(flat.every(r => r.team != null), `${at}every flat row names its team`);
-            assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].every(r => /#\\d+/.test(r.querySelector('.ir-context')?.textContent || ''))`), `${at}each flat task links its goal in the context line`);
+            assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].every(r => /#\\d+/.test(r.querySelector('.ir-refs')?.textContent || ''))`), `${at}each flat task links its goal in the context line`);
             if (!mobile) M.assertLinedUp(flat, `${at}flat: `); else M.assertPhoneStrip(flat, `${at}flat: `);
-            if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-context .ir-link')].every(n => n.getBoundingClientRect().height >= 44)`), `${at}a goal link in a context line is a 44 px tap target on a phone`);
+            if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-refs .ir-link')].every(n => n.getBoundingClientRect().height >= 44)`), `${at}a goal link in a context line is a 44 px tap target on a phone`);
             assert.ok(await ev(`document.querySelector('.goals-fold-all').hidden`), `${at}nothing folds in Flat tasks, so Collapse all is hidden`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-link .ir-flag')].every(f => { const p = document.createElement('i'); p.style.color = 'var(--state-review)'; document.body.append(p); const want = getComputedStyle(p).color; p.remove(); return getComputedStyle(f).color === want; })`) && await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].some(r => r.querySelector('.ir-flag'))`), `${at}each flat task's goal link has its flag`);
             await assertContextNumbers(ev, `goals flat ${w}`, { need: 1 });
