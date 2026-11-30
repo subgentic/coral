@@ -49,9 +49,9 @@ assert.equal(pane.hidden, true, 'a second click needs no close step');
 // Team-wide artifacts retain their detail sheet and Copy link actions.
 const { showArtifacts } = await importUi('team_artifacts_page');
 await showArtifacts(view, 'test', {detailHost:pane});
-rows = [...view.querySelectorAll('tbody tr')];
+rows = [...view.querySelectorAll('.ir-row[data-key]')];
 const copyLink = () => [...pane.querySelectorAll('.detail-foot .menu-item')].find(b => b.textContent === 'Copy link') // Copy link is in the file's More menu (#14963);
-const openRow = async (i) => { rows[i].querySelector('.dt-primary').click(); await until(() => !pane.hidden); return copyLink(); };
+const openRow = async (i) => { rows[i].querySelector('.ir-name').click(); await until(() => !pane.hidden); return copyLink(); };
 
 const first = await openRow(0);
 assert.ok(first, 'a stored artifact has a Copy link action');

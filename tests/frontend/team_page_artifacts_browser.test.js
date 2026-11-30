@@ -26,7 +26,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
             if (/^\\/api\\/artifacts\\/[a-f0-9]{64}$/.test(url.pathname) && m === 'DELETE') { window.__deleted = url.pathname; return j({ ok: true }); }
             if (/^\\/api\\/artifacts\\/[a-f0-9]{64}$/.test(url.pathname)) return Promise.resolve(new Response('# Settings audit\\n\\nBody.', { headers: { 'Content-Type': 'text/markdown' } }));
             return R(u, o); }; return true; })()`);
-    const rows = () => ev(`[...document.querySelectorAll('#team-panel-artifacts tbody tr')].map(r => window.__na.text(r))`);
+    const rows = () => ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].map(r => window.__na.text(r))`);
     const click = (sel, rx) => ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].filter(window.__na.vis).find(x => ${rx}.test(window.__na.name(x))); if (!e) return false; e.click(); return true; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -44,7 +44,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
         });
         await S.run('wide rows do not repeat type/size as a description; focused titles have an inset ring', async () => {
             assert.equal(await ev(`document.querySelector('#team-panel-artifacts .dt-subtitle') === null`), true, 'no invented description for artifacts without one');
-            const inset = await ev(`(() => { const b = document.querySelector('#team-panel-artifacts .dt-primary'); b.focus(); return parseFloat(getComputedStyle(b).outlineOffset); })()`);
+            const inset = await ev(`(() => { const b = document.querySelector('#team-panel-artifacts .ir-row .ir-name'); b.focus(); return parseFloat(getComputedStyle(b).outlineOffset); })()`);
             assert.ok(inset <= 0, 'the title focus ring stays inside its button');
         });
         await S.run('origin badges: "From build-server" and "Link not verified" (no type or size)', async () => {
@@ -71,7 +71,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
             await ev(`document.getElementById('confirm-modal-yes').click(); true`); await settle(600);
             assert.equal(await ev(`window.__deleted`), `/api/artifacts/${B}`);
             assert.equal((await rows()).length, 2, `the row is gone: ${JSON.stringify(await rows())}`);
-            assert.ok(await ev(`document.activeElement && document.activeElement.classList.contains('dt-primary')`), 'the focus is on a row, not the page');
+            assert.ok(await ev(`document.activeElement && (document.activeElement.classList.contains('dt-primary') || document.activeElement.classList.contains('ir-name'))`), 'the focus is on a row, not the page');
         });
         await S.run('the list reads itself again (it has no Refresh button: the tab refreshes itself, #7686)', async () => {
             const before = (await ev(`window.__req`)).length;
@@ -83,8 +83,8 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
         await S.run('a reload and automatic paging keep the keyboard focus in the list, not on the page', async () => {
             const inList = `!!document.activeElement && document.activeElement !== document.body && !!document.activeElement.closest('#team-panel-artifacts')`;
             await ev(`window.__paged = true; window.__req = []; true`);
-            await ev(`(async () => { document.querySelector('#team-panel-artifacts tbody .dt-primary').focus(); const m = await import((window.__coralStatic || '/static/') + 'team_artifacts_page.js'); await m.loadArtifacts({ keep: true }); return true; })()`); // await the reload, so the old three rows cannot satisfy the paging check
-            await waitFor(`window.__req.some(q => /cursor=c1/.test(q)) && document.querySelectorAll('#team-panel-artifacts tbody tr').length === 3`, 'automatic paging fetches and appends the next page', 6000);
+            await ev(`(async () => { document.querySelector('#team-panel-artifacts .ir-row .ir-name').focus(); const m = await import((window.__coralStatic || '/static/') + 'team_artifacts_page.js'); await m.loadArtifacts({ keep: true }); return true; })()`); // await the reload, so the old three rows cannot satisfy the paging check
+            await waitFor(`window.__req.some(q => /cursor=c1/.test(q)) && document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length === 3`, 'automatic paging fetches and appends the next page', 6000);
             assert.ok((await ev(`window.__req`)).some(q => /cursor=c1/.test(q)), 'the next page was fetched');
             await waitFor(inList, 'the focus stays in the list after automatic paging', 3000).catch(async e => { throw new Error(e.message + ' (focus is on ' + JSON.stringify(await ev(`(() => { const a = document.activeElement; return a ? a.tagName + '.' + a.className + ' ' + (a.textContent || '').slice(0, 30) : null; })()`)) + ')'); });
         });
@@ -95,15 +95,15 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
                     if (/\\/artifacts$/.test(url.pathname) && !/^\\/api\\/board\\/${TEAM}/.test(url.pathname)) return Promise.resolve(new Response(JSON.stringify({ project: 'ci', artifacts: [{ id: '${A}', name: 'remote-report.md', media_type: 'text/markdown', size: 10, uri: 'coral://artifacts/${A}', available: true, source: 'uploaded' }], has_more: false, total: 1, all: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     return R(u, o); };
                 m.showArtifacts(host, '@m2/ci', {}); return true; })()`);
-            await waitFor(`!!document.querySelector('#qa-remote-host tbody tr')`, 'the remote team row', 6000);
-            await ev(`document.querySelector('#qa-remote-host .dt-primary').click(); true`); await settle(500);
+            await waitFor(`!!document.querySelector('#qa-remote-host .ir-row[data-key]')`, 'the remote team row', 6000);
+            await ev(`document.querySelector('#qa-remote-host .ir-row .ir-name').click(); true`); await settle(500);
             const names = await ev(`[...window.__tp.pane().querySelectorAll('button, a')].map(x => x.textContent.trim())`);
             assert.ok(names.includes('Open') && names.includes('Copy link'), `Open and Copy link: ${JSON.stringify(names)}`);
             assert.ok(!names.includes('Keep') && !names.includes('Kept') && !names.includes('Delete'), `no Keep and no Delete: ${JSON.stringify(names)}`);
             await ev(`new BroadcastChannel('coral-artifact-deletions').postMessage({ hex: '${A}', server: 'local' }); true`); await settle(300);
-            assert.equal(await ev(`document.querySelectorAll('#qa-remote-host tbody tr').length`), 1, 'a deletion on this computer leaves the other computer\'s row');
+            assert.equal(await ev(`document.querySelectorAll('#qa-remote-host .ir-row[data-key]').length`), 1, 'a deletion on this computer leaves the other computer\'s row');
             await ev(`new BroadcastChannel('coral-artifact-deletions').postMessage({ hex: '${A}', server: 'm2' }); true`); await settle(300);
-            assert.equal(await ev(`document.querySelectorAll('#qa-remote-host tbody tr').length`), 0, 'a deletion on that computer drops it');
+            assert.equal(await ev(`document.querySelectorAll('#qa-remote-host .ir-row[data-key]').length`), 0, 'a deletion on that computer drops it');
         });
         await removeBoards(ev, [TEAM]); S.finish();
     } finally { await removeBoards(ev, [TEAM]); await client.close(); }

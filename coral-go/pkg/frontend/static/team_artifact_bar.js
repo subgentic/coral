@@ -25,7 +25,7 @@ const specFor = (personal, page = false, teams = false) => {
             { type: 'text', key: 'by', id: `${idp}-by`, className: 'list-bar-by', label: 'Uploaded by', max: 80, placeholder: 'Agent or person', datalist: `${idp}-by-list` },
             // the team's list can be read by task or goal and narrowed to one (#8593): the Task and Goal choices are the ones the page has seen on an artifact (bar.setOptions)
             ...(personal || teams ? [] : [ // a task and a goal are numbers of one team: the Inbox's list across teams does not offer them or Group by
-                { type: 'select', key: 'group', id: `${idp}-group`, label: 'Group by', values: GROUPS, labels: GROUP_LABEL, any: 'No grouping' },
+                { type: 'select', key: 'group', id: `${idp}-group`, label: 'Group by', values: ['goal'], labels: GROUP_LABEL, any: 'No grouping' },
                 { type: 'select', key: 'task', id: `${idp}-task`, label: 'Task', values: [], labels: {}, any: 'Any task' },
                 { type: 'select', key: TAG_KEY, id: `${idp}-tag`, label: 'Tag', values: [], labels: {}, any: 'Any tag' }, // the team's tags with their counts (bar.setOptions)
                 { type: 'select', key: 'goal', id: `${idp}-goal`, label: 'Goal', values: [], labels: {}, any: 'Any goal' },
