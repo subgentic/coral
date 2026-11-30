@@ -215,15 +215,15 @@ const spec = (i) => {
         // ── the agent dock's Board tab, on the same board ──
         const DB = `document.getElementById('board-panel-msgs')`, drows = `${DB}.querySelectorAll(':scope > .mb-message')`;
         const dorder = async (what) => {
-            const a = await ev(`[...${drows}].map(r => Number(r.dataset.messageId))`);
-            assert.ok(a.every((x, i) => i === 0 || x > a[i - 1]), `${what}: the dock's rows are in order and each once`);
+            const a = await ev(`[...${drows}].map(r => Number(r.dataset.messageId))`), top = await ev(`[...${drows}].filter(r => !r.classList.contains('mb-thread-reply')).map(r => Number(r.dataset.messageId))`);
+            assert.ok(new Set(a).size === a.length && top.every((x, i) => i === 0 || x < top[i - 1]), `${what}: the dock's posts are newest first, each row once (the side panel's table, task #22599: a reply stays under its post) ` + JSON.stringify(top.slice(0, 8)));
             const d = (await ev(`[...${DB}.querySelectorAll(':scope > .mb-day')].map(x => x.dataset.day)`)).map(x => new Date(x).getTime());
-            assert.ok(d.every((x, i) => i === 0 || x > d[i - 1]), `${what}: the dock's day lines are in order and each once`);
+            assert.ok(d.every((x, i) => i === 0 || x < d[i - 1]), `${what}: the dock's day lines are newest first and each once`);
             return a;
         };
         for (const [label, w, h, mobile, t, dockPx] of [['dock 420 dark', 1280, 800, false, 'dark', 420], ['dock 390 light', 390, 844, true, 'light', 390]]) {
             const tag = label.replace(/ /g, '-');
-            log(`${label}: paging up, opening a row, live messages, memory`);
+            log(`${label}: paging down to earlier posts, opening a row, live messages, memory`);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(); await theme(t);
             await ev(`(async () => { const st = window.__coralStatic || '/static/'; const av = document.getElementById('live-session-view'); if (av) av.style.display = '';
@@ -233,10 +233,10 @@ const spec = (i) => {
             await waitFor(`document.querySelectorAll('#board-panel-msgs > .mb-message').length >= 50`, 'the dock rows', { timeout: 20000 }); await settle(400);
             const d0 = await metrics();
             await dorder('the newest page'); await shot(`seeded-${tag}-newest`);
-            for (let guard = 0, n = 0; guard < 30; guard++) { n = await ev(`window.__coral.boardChatCounts ? window.__coral.boardChatCounts().shown : ${drows}.length`); if (n >= 250) break; await ev(`${DB}.scrollTop = 0; true`); await settle(300); }
+            for (let guard = 0, n = 0; guard < 30; guard++) { n = await ev(`window.__coral.boardChatCounts ? window.__coral.boardChatCounts().shown : ${drows}.length`); if (n >= 250) break; await ev(`${DB}.scrollTop = ${DB}.scrollHeight; true`); await settle(300); } // earlier posts load below (task #22599)
             const nd = await ev(`${drows}.length`);
-            assert.ok(nd >= 250, `the dock paged up: ${nd} rows`);
-            await dorder('after paging up'); await shot(`seeded-${tag}-paged`);
+            assert.ok(nd >= 250, `the dock paged to earlier posts: ${nd} rows`);
+            await dorder('after paging'); await shot(`seeded-${tag}-paged`);
             const dm = await ev(`(() => { const b = ${DB}; b.scrollTop = Math.round((b.scrollHeight - b.clientHeight) / 2); const r = [...${drows}].find(x => x.getBoundingClientRect().top > b.getBoundingClientRect().top + 40); return { id: r.dataset.messageId, top: Math.round(r.getBoundingClientRect().top), st: b.scrollTop }; })()`); await settle(300);
             for (const want of ['open', 'closed']) {
                 await ev(`${DB}.querySelector('.mb-message[data-message-id="${dm.id}"] > .mb-row-toggle').click(); true`); await settle(200);

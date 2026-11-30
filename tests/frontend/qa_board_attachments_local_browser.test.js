@@ -37,7 +37,7 @@ const H1 = '1'.repeat(64), H2 = '2'.repeat(64), H3 = '3'.repeat(64);
             await waitFor(`document.querySelectorAll('#agentic-panel-board .mb-message').length === 5`, 'the five messages', 8000);
             const s = await ev(`(() => { const m = [...document.querySelectorAll('#agentic-panel-board .mb-message')];
                 const o = i => ({ links: m[i].querySelectorAll('.mb-message-body a').length, notHere: m[i].querySelectorAll('.mb-not-here').length });
-                return [0, 1, 2, 3, 4].map(o); })()`);
+                return ['relayed with files', 'same Coral', 'relayed before', 'mirror:', 'plain post'].map(t => m.findIndex(x => x.textContent.includes(t))).map(o); })()`); // each message by its words: the side panel lists the newest first (task #22599)
             check(`relayed with files: its listed file stays a link, the unlisted one is "not on this machine" (${JSON.stringify(s[0])})`, s[0].links === 1 && s[0].notHere === 1);
             check(`a message from another board of THIS Coral keeps its link: the file is in this Coral's own store (${JSON.stringify(s[1])})`, s[1].links === 1 && s[1].notHere === 0);
             check(`relayed with no attachments list (before #5506): informational (${JSON.stringify(s[2])})`, true);
