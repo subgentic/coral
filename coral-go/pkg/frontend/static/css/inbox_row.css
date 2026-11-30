@@ -204,7 +204,7 @@
 }
 
 /* An unread row (task #22510) says New in its status slot on the right and 'Unread' first in its name; no rail, tint or bold (the Operator's decision), ir-unread is a hook only. */
-/* large text on a phone (narrow in rem): the strip may take a second line, so the status chip and the team slot never overlap (needs_pill_chip_long at 320 px / 32 px text) */
-@media (max-width: 24rem) {
+/* large text on a phone (a list narrow in rem, so it follows the text size): the strip may take a second line, so the status chip and the team slot never overlap and an unread row's New beside its status stays in the card (needs_pill_chip_long at 320 px / 32 px, phone_card_mock at 390 px / 32 px, task #22623) */
+@container (max-width: 22.5rem) {
     .ir-row > .ir-side { flex-wrap: wrap; row-gap: 4px; }
 }
