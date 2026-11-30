@@ -77,6 +77,8 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/activity":                                 "read the Activity record of what the Operator did in Needs you (#12069)",
 	"GET /api/thread":                                   "read the story of one goal or task: its questions, files, replies and the Operator's decisions (#14440)",
 	"GET /api/threads":                                  "read one summary per task for the list pages (#14440)",
+	"GET /api/board/{project}/reef":                     "read the team Reef feed: every agent's turns, tasks, reviews and posts over a window (who, never the text)",
+	"GET /api/board/{project}/reef/now":                 "read the team Reef snapshot: each agent's state, context percent and task",
 	"GET /api/waiting-on-agent":                         "read what the Operator answered or commented that an agent has not acted on yet (their words)",
 	"GET /api/analytics/inbox-vs-chat":                  "read how much the Operator did in the Inbox and how much in a chat (counts only, #12158)",
 	"GET /api/analytics/limit-waits":                    "read how often each agent was stopped by a usage limit and how it resumed, per day (names and counts only, #21020)",
