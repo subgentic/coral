@@ -106,6 +106,7 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`(async()=>{const c=document.createElement('canvas');c.width=24;c.height=16;c.getContext('2d').fillRect(0,0,24,16);const f=new File([await new Promise(r=>c.toBlob(r,'image/png'))],'Reference.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(f);const input=document.querySelector('#board-chat-input-pane input[type=file]');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
                 await waitFor(`!!document.querySelector('#board-chat-input-pane .ac-images img') && !document.querySelector('#board-chat-input-pane .ac-images-hint').hidden`, 'picture and privacy note');
                 await waitFor(`!document.querySelector('#board-chat-input-pane .ac-images').textContent.includes('Uploading')`, 'picture uploaded');
+                await waitFor(`(()=>{const b=document.querySelector('#board-chat-input-pane .btn-send').getBoundingClientRect();return b.top>=0 && b.bottom<=innerHeight;})()`, 'Send visible after attachment layout settles');
                 await shot(where.replace(/\W+/g, '_')+'_attached');
                 const words='@all Picture reference '+where;
                 await ev(`document.getElementById('board-panel-input').value=${JSON.stringify(words)};document.querySelector('#board-chat-input-pane .btn-send').click();true`);
