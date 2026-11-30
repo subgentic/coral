@@ -89,7 +89,8 @@
 .ir-agent:not(.ir-row) { gap: 6px; } /* avatar/name groups share this class with agent-kind grid rows; their gap must not create 29 empty row gutters */
 .ir-cell > .ir-agent { display: inline-flex; align-items: center; } /* in a table cell the avatar keeps its gap to the name (ART-MUST-1) */
 .ir-agent-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--on-avatar); font-size: var(--fs-sm); font-weight: var(--fw-strong); flex: none; }
-.ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; gap: 4px; } /* gap: the New label beside a status (task #22510) */
+.ir-side > .ir-status { grid-column: status; justify-self: stretch; justify-content: flex-end; gap: 4px; min-width: 0; }
+.ir-status > .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long action ("UI/UX saved a new version of") ends in an ellipsis inside its track, never over the team or avatar (task #22766) */ /* gap: the New label beside a status (task #22510) */
 .ir-list:not(.ir-table):not(:has(.ir-time:not(:empty))) .ir-side > .ir-status { grid-column: status / fold; } /* no row has a time: the status takes the empty track and ends at the card's edge (R2-MUST-3) */
 .ir-side > .ir-time { grid-column: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ir-side > .ir-fold { grid-column: fold; }
