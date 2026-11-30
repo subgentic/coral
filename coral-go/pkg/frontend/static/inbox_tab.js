@@ -160,7 +160,6 @@ export function showInboxTabContent({ folder = '', quiet = false } = {}) {
         const local = document.getElementById('inbox-local');
         if (local) local.hidden = false;
         return importOnce('./inbox_sidebar.js').then(m => m.showInbox({ folder, quiet })).catch(() => {}); // the groups, their tables and a task's or a message's page
-        return;
     }
     if (document.getElementById('inbox-frame')) return;
     // Made here, not in the page: a page that never shows the tab (a hub visit that stays on Agents) carries no empty frame.
