@@ -5,18 +5,18 @@
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
 //   assertPhoneStrip(rows, at)   phone: the strip is star, status, prog, team, agent, time in that order, on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
-//   assertRowNames(rows)         every row's aria-label has its title, its status and its time; every kind icon has a label
+//   assertRowNames(rows)         every row's aria-label has its title, its status and its time, and starts with Unread exactly when the row is unread; every kind icon has a label
 //   countRequests(Network, re)   counts the requests whose URL matches re (spec section 11's request test)
 const assert = require('node:assert/strict');
 
 function readRowsJs(scope = 'body') {
     return `(() => { const R = e => e.getBoundingClientRect(), seen = e => !!e && e.getClientRects().length > 0 && R(e).width > 0 && getComputedStyle(e).visibility !== 'hidden', box = e => { const b = R(e); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
-        return [...document.querySelectorAll(${JSON.stringify(scope + ' .ir-row')})].filter(seen).map(r => { const q = s => r.querySelector(':scope > .ir-side > ' + s), kind = r.querySelector(':scope > .ir-kind, :scope .ir-name-cell > .ir-kind'), title = r.querySelector('.ir-title'), status = q('.ir-status'), pill = q('.ir-status > .chip'), team = q('.ir-team'), agent = q('.ir-agent'), time = q('.ir-time'), more = r.querySelector('.ir-more'), fold = q('.ir-fold'), star = q('.ir-star'), link = team?.querySelector('a, button');
+        return [...document.querySelectorAll(${JSON.stringify(scope + ' .ir-row')})].filter(seen).map(r => { const q = s => r.querySelector(':scope > .ir-side > ' + s), kind = r.querySelector(':scope > .ir-kind, :scope .ir-name-cell > .ir-kind'), title = r.querySelector('.ir-title'), status = q('.ir-status'), pill = q('.ir-status > .chip:last-child'), team = q('.ir-team'), agent = q('.ir-agent'), time = q('.ir-time'), more = r.querySelector('.ir-more'), fold = q('.ir-fold'), star = q('.ir-star'), link = team?.querySelector('a, button');
             const side = r.querySelector(':scope > .ir-side'), strip = [...side.children].flatMap(c => c.classList.contains('ir-actions') ? [] : [c]).filter(seen).map(c => ({ slot: [...c.classList].find(x => /^ir-(star|status|prog|team|agent|time)$/.test(x)) || '', l: Math.round(R(c).left), mid: Math.round(R(c).top + R(c).height / 2) })).filter(s => s.slot).sort((a, b) => a.l - b.l);
             const hov = [...r.querySelectorAll('.ir-hover > .btn:not(.ir-more)')].filter(seen).map(b => ({ box: box(b), clipped: b.scrollWidth > b.clientWidth + 1, label: b.getAttribute('aria-label') }));
             const body = [...r.querySelectorAll(':scope > .ir-main > :is(.ir-body, .ir-own, .ir-choices)')].filter(seen).map(box);
             return { key: r.dataset.rowKey || '', cls: r.className, title: (r.querySelector('.ir-name') || title)?.textContent.trim().slice(0, 40) || '', depth: Number(r.dataset.depth || 0), top: Math.round(R(r).top), h: Math.round(R(r).height), rowR: Math.round(R(r).right), aria: r.getAttribute('aria-label') || '', kindLabel: kind?.getAttribute('aria-label') || '',
-                kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, statusText: pill?.textContent.trim() || '', timeText: seen(time) ? time.textContent.trim() : '',
+                kind: kind ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, statusTexts: [...r.querySelectorAll(':scope > .ir-side > .ir-status > .chip')].map(c => c.textContent.trim()).filter(Boolean), unread: r.classList.contains('ir-unread'), timeText: seen(time) ? time.textContent.trim() : '',
                 pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, team: seen(team) ? Math.round(R(team).right) : null, teamL: seen(team) ? Math.round(R(team).left) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
                 agent: seen(agent) ? Math.round(R(agent).left + R(agent).width / 2) : null, agentH: seen(agent) ? Math.round(Math.min(R(agent).width, R(agent).height)) : 0, time: seen(time) ? Math.round(R(time).right) : null, timeTop: seen(time) ? Math.round(R(time).top) : null,
                 more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, body, strip }; }); })()`;
@@ -95,7 +95,9 @@ function assertPhoneStrip(rows, at = '') {
 function assertRowNames(rows, at = '') {
     for (const r of rows) {
         assert.ok(r.aria.includes(r.title.replace(/^#\d+/, '').trim().slice(0, 20)), `${at}${r.title}: its aria-label has its title ` + r.aria);
-        if (r.statusText) assert.ok(r.aria.includes(r.statusText), `${at}${r.title}: its aria-label has its status ` + r.aria);
+        assert.equal(r.aria.startsWith('Unread. '), r.unread, `${at}${r.title}: its aria-label starts with Unread exactly when the row is unread (task #22510) ` + r.aria);
+        const own = r.unread && r.statusTexts[0] === 'New' ? r.statusTexts.slice(1) : r.statusTexts; // an unread row's New (first in its status slot) is said as its name's first word, Unread
+        for (const t of own) assert.ok(r.aria.includes(t), `${at}${r.title}: its aria-label has its status ${t} ` + r.aria);
         if (r.timeText) assert.ok(/ago|now|\d/.test(r.aria), `${at}${r.title}: its aria-label has its time ` + r.aria);
         assert.ok(r.kindLabel, `${at}${r.title}: its kind icon has a label`);
     }
