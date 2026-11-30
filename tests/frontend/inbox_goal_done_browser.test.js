@@ -61,6 +61,7 @@ const B = 'goal-done-' + Date.now().toString(36);
         let rows = await doneRows();
         assert.equal(rows.length, 1, 'one row: not the goal with an open task, nor the one with no tasks: ' + JSON.stringify(rows));
         assert.match(rows[0].text, /Ship the pilot/);
+        assert.doesNotMatch(rows[0].text, /unknown/i, 'a goal without an agent does not invent an unknown sender');
         assert.match(rows[0].text, /Done when: it is shipped/);
         assert.deepEqual(rows[0].buttons.filter(b => /^(Close goal|Not yet|Dismiss)$/.test(b)), ['Close goal', 'Not yet', 'Dismiss']);
         // #13586 (the Operator: "buttons are somewhat offcenter. Dismiss is hard to see"): the actions are centred on the row, Close goal, Not yet, Dismiss and the three dots are on one line, and Dismiss is an outlined button with readable words, on both themes
