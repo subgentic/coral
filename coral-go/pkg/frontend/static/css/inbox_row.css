@@ -249,3 +249,6 @@
 }
 :root .ir-row .ir-title-meta .ir-refs .ir-numbered { text-decoration: none; }
 :root .ir-row .ir-title-meta .ir-refs .ir-numbered:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-color: currentColor; }
+@media (forced-colors: active) {
+    .ir-prog:not(.ir-cols)::before { border: 1px solid CanvasText; background: Highlight; }
+}

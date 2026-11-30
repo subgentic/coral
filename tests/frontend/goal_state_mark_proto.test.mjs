@@ -5,11 +5,12 @@ import assert from 'node:assert';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom({ mode: 'local' });
-const { goalStateMark, goalColumns } = await importUi('goal_columns');
-const stateCell = goalColumns({}, ['state'])[0].cell;
+const { stateTone, stateWord } = await importUi('goal_words');
+const { rowOf } = await importUi('inbox_row');
 for (const state of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
     const g = { id: 1, title: 'g', state, rollup: {} };
-    assert.doesNotThrow(() => goalStateMark(g), `goalStateMark(${state})`);
-    assert.doesNotThrow(() => stateCell(g), `State column cell (${state})`);
+    assert.equal(stateTone(g), 'neutral', `${state} stays neutral`);
+    assert.doesNotThrow(() => rowOf({ kind: 'goal', key: state, title: 'g', status: { text: stateWord(g), tone: stateTone(g) } }), `shared row (${state})`);
 }
+assert.equal(stateTone({ state: 'Done' }), 'green', 'case-insensitive known state');
 console.log('goal_state_mark_proto: ok');
