@@ -71,7 +71,7 @@ const GOALS = [
             const order = words.map(t => t === 'search' ? 'search' : /^Group by:/.test(t) ? 'group' : /^Show tasks:/.test(t) ? 'tasks' : /Filters/.test(t) ? 'filters' : /^Kind:/.test(t) ? 'kind' : t);
             if (!mobile) {
                 assert.deepEqual(order, ['search', 'group', 'tasks', 'kind', 'filters'], `${label}: search, Group by, Show tasks, Kind, then Filters (task #22925): ${JSON.stringify(words)}`);
-                const filt = needs.list.find(c => /Filters/.test(c.name)); assert.ok(Math.abs(filt.right - needs.rowRight) <= 2, `${label}: Filters is at the far right of the toolbar, as on every Inbox view: ${JSON.stringify({ filt, rowRight: needs.rowRight })}`);
+                const filt = needs.list.find(c => /Filters/.test(c.name)); assert.ok(filt.right <= needs.rowRight + 2 && filt.left > needs.list.find(c => c.name === 'search').right, `${label}: Filters follows the controls, left-aligned, on the search's row (task #23103): ${JSON.stringify({ filt, rowRight: needs.rowRight })}`);
                 assert.ok(new Set(needs.list.map(c => c.top)).size === 1, `${label}: one line of controls: ${JSON.stringify(needs.list)}`);
             } else assert.ok(['group', 'kind'].every(k => order.includes(k)), `${label}: the phone's toolbar has Group by and Kind: ${JSON.stringify(words)}`);
             for (const c of needs.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
@@ -103,9 +103,9 @@ const GOALS = [
             const roomy = await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .gt-toolbar').getBoundingClientRect().width >= 63 * parseFloat(getComputedStyle(document.documentElement).fontSize)`);
             assert.equal(view?.name, roomy ? 'View: Nested (Goal > Task > Items)' : 'View: Nested', `${label}: View says the view as the mock does, in full when the row has room (${roomy}): ${JSON.stringify(gw)}`);
             if (!mobile) {
-                assert.deepEqual(gorder, ['search', 'view', 'fold', 'new', 'filters'], `${label}: search, View, Collapse all, New goal, Filters: ${JSON.stringify(gw)}`);
+                assert.deepEqual(gorder, ['search', 'view', 'filters', 'fold', 'new'], `${label}: search, View, Filters, then Collapse all and New goal at the right edge (task #23103): ${JSON.stringify(gw)}`);
                 const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search'), filt = goals.list.find(c => /list-bar-toggle/.test(c.cls));
-                assert.ok(Math.abs(filt.right - goals.rowRight) <= 2 && fold.left - view.right > 8 && view.left - search.right < 16 && filt.left - nw.right < 16 && nw.left > fold.right, `${label}: View sits beside the search; Collapse all, New goal and Filters are at the right, Filters at the edge: ${JSON.stringify(goals.list)}`);
+                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && filt.left - view.right < 16 && view.left - search.right < 16 && nw.left > fold.right && fold.left > filt.right, `${label}: View sits beside the search with Filters after it; Collapse all and New goal are at the right edge (task #23103): ${JSON.stringify(goals.list)}`);
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goals-fold-all .material-icons')].filter(i => i.getClientRects().length).length`), 0, `${label}: Collapse all is its words, no icon, as the mock shows`);
             }
             for (const c of goals.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);

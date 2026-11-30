@@ -27,8 +27,8 @@ const VIEWS = ['needs', 'activity', 'saved', 'goals', 'artifacts', 'chats'], NAM
         const row = mobile && o.v === 'needs' ? o.extra.filter(e => e.par === 'nl-phone-chips') : o.ctrls.filter(c => c.kind !== 'tab');
         if (!mobile) { const t = o.ctrls.filter(c => c.kind === 'tab')[0] || o.title; s.titleX = t && t.x; if (q) { s.searchX = q.x; s.searchY = q.y; s.searchW = q.w; s.searchH = q.h; } }
         if (row.length) { s.rowTop = Math.min(...row.map(c => c.y + (c.h - (mobile ? 44 : 32)) / 2)); if (mobile) s.rowLeft = o.v === 'needs' ? Math.min(...row.map(c => c.x)) : o.bar.x; }
-        if (f) { s.filtersRight = f.x + f.w - right; s.filtersY = f.y; s.filtersH = f.h; }
-        s.listTop = mobile && o.v === 'needs' ? (o.firstRow ? o.firstRow.y : undefined) : o.next ? o.next.y : undefined; /* Needs you's phone list starts under its chips row */ return s; };
+        if (f) { if (mobile) s.filtersRight = f.x + f.w - right; /* at a computer Filters follows the search and the view's controls, left-aligned (task #23103) */ s.filtersY = f.y; s.filtersH = f.h; }
+        s.listTop = mobile && o.v === 'needs' ? (o.firstRow ? o.firstRow.y : undefined) /* at a computer, how far under the bar's own top the list starts: a view the page scrolled (Files) is not read from the window's top (task #23103) */ : o.next ? (!mobile && o.bar ? o.next.y - o.bar.y : o.next.y) : undefined; /* Needs you's phone list starts under its chips row */ return s; };
 
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1'); } catch (_) { }` }); // no alerts offer over the page: it can come up between two views

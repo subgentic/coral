@@ -77,8 +77,8 @@ const GOALS = [
             assert.ok(bar.viewBadge === null && /^View: Nested/.test(bar.view), `${at}View names the view and carries no filter count: ${JSON.stringify(bar)}`);
             assert.equal(bar.chipInRow, savedChipInRow, `${at}the Team chip is where Saved shows its chip (${savedChipInRow ? 'in the row' : 'not in the row on a phone'}): ${JSON.stringify(bar)}`);
             if (!mobile) { const at3 = await ev(`(() => { const row = document.querySelector('${ROW}'), R = e => e.getBoundingClientRect(), t = R(document.getElementById('inbox-goals-toggle')), f = R(row.querySelector('.goals-fold-all')), n = R(row.querySelector('.team-tb-action')), v = R(document.querySelector('#group-table-view .goals-view-switch'));
-                return { afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right), foldBeforeNew: n.left > f.right, atEdge: Math.round(row.getBoundingClientRect().right - t.right) }; })()`);
-                assert.ok(at3.afterView > 40 && at3.fromNew <= 16 && at3.foldBeforeNew && Math.abs(at3.atEdge) <= 1, `${at}Filters is at the row's right edge, as on every Inbox view; Collapse all and New goal are just left of it (task #22925): ${JSON.stringify(at3)}`); }
+                return { afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right), foldBeforeNew: n.left > f.right, newEdge: Math.round(row.getBoundingClientRect().right - n.right) }; })()`);
+                assert.ok(at3.fromNew < 0 && at3.foldBeforeNew && Math.abs(at3.newEdge) <= 1, `${at}Filters follows View, left-aligned after the search, as on every Inbox view; Collapse all and New goal keep the row's right edge (task #23103): ${JSON.stringify(at3)}`); }
             assert.deepEqual(bar.out, [], `${at}every control is inside the ${mobile ? '12 px gutter' : 'screen'}`);
             assert.ok(bar.over <= 0, `${at}no sideways scroll (${bar.over} px)`);
 
