@@ -25,7 +25,7 @@
 .team-runs-apply[hidden] { display: none; }
 #team-runs-pending { margin-right: auto; color: var(--text-secondary); }
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
-.team-runs-sub { margin: 0; color: var(--text-secondary); }
+.team-runs-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 @media (max-width: 600px) {
     .team-more-head { flex-wrap: wrap; }
     .team-more-wrap { flex: 1 1 100%; min-width: 0; } /* the menu opens in the flow under its button on a phone: at 200% text it wraps inside the box, not past it */
