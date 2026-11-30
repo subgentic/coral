@@ -1,0 +1,124 @@
+// Task #22678 (UI/UX's sweep, task #22672, inbox mock v4): the Needs you and Goals toolbars are the mock's.
+// Needs you (Waiting on you): search, "Group by: Goal", "Show tasks: On", then "Kind: All" at the right, saying its value. The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
+//   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot, no Collapse all.
+// Goals: search, "View: Nested (Goal > Task > Items)" ("View: Nested" on a phone), then Collapse all and New goal at the right. No State button, no Filters icon, no robot: View opens the one panel,
+//   View first, then State, then the old Filters fields.
+// Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
+// Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const { removeBoards } = require('./helpers/board_cleanup');
+const BASE = require('./test_base').BASE;
+
+const TEAM = 'tbmock-' + Date.now().toString(36);
+const GOALS = [
+    { id: 104, board_id: TEAM, title: 'Checkout flow refresh for Q4 launch', outcome: 'Checkout is live', state: 'active', driver: 'Orchestrator', updated_at: '2026-10-25T10:00:00Z', rollup: { done: 3, active: 1, blocked: 0, queued: 1 } },
+    { id: 108, board_id: TEAM, title: 'Offline draft sync for mobile app', outcome: 'Offline edits merge', state: 'active', driver: 'Orchestrator', updated_at: '2026-10-24T10:00:00Z', rollup: { done: 2, active: 1, blocked: 0, queued: 1 } },
+    { id: 97, board_id: TEAM, title: 'Usage alerts and billing webhooks', outcome: 'Alerts are live', state: 'blocked', driver: 'Orchestrator', updated_at: '2026-10-23T10:00:00Z', rollup: { done: 2, active: 0, blocked: 1, queued: 0 } },
+];
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    // The toolbar's visible controls, left to right on its first line, with their words, height, edges and font.
+    const controls = () => ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'); if (!row) return null; const rr = row.getBoundingClientRect();
+        const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], .list-bar-menu, .inbox-needs-tabs, .skip-link');
+        const list = [...row.querySelectorAll('input[type=search], button, select')].filter(vis).map(c => { const b = c.getBoundingClientRect(), cs = getComputedStyle(c);
+            let t = c.innerText; c.querySelectorAll('.material-icons').forEach(i => { t = t.replace(i.innerText, ''); }); // the words on screen: a hidden span and an icon's ligature are not words
+            return { name: c.matches('input') ? 'search' : t.replace(/\\s+/g, ' ').trim(), aria: c.getAttribute('aria-label') || '', cls: String(c.className), h: Math.round(b.height * 10) / 10, top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), font: cs.fontSize, chevron: [...c.querySelectorAll('.material-icons')].some(i => i.getClientRects().length && /expand_more/.test(i.textContent)) }; });
+        return { rowRight: Math.round(rr.right), list: list.sort((a, b) => a.top - b.top || a.left - b.left), chips: [...row.querySelectorAll('.team-tb-pills')].some(vis), robot: [...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .agent-copy, #group-table-view .inbox-folder-toolbar .inbox-copy-for-agent')].some(vis),
+            foldAll: [...row.querySelectorAll('.inbox-fold-all')].some(vis), over: document.documentElement.scrollWidth - innerWidth }; })()`);
+    const tall = mobile => mobile ? 44 : 32;
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const [label, w, h, mobile, theme] of [['1280-dark', 1280, 900, false, 'dark'], ['1280-light', 1280, 900, false, 'light'], ['390-dark', 390, 844, true, 'dark']]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
+            await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'UI/UX', job_title: 'Designer' }) }).then(r => r.status)`);
+            await ev(`(() => { ['coral-inbox-needs-filters', 'coral-inbox-goals-filters', 'coral-goals-flat', 'coral-inbox-group-mode', 'coral-inbox-needs-tab'].forEach(k => localStorage.removeItem(k));
+                const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                const hex = n => n.toString(16).padStart(64, '0'), made = n => new Date(Date.now() - n * 3600000).toISOString();
+                const file = (n, name, type, tags) => ({ id: hex(n), name, media_type: type, size: 30, created_at: made(n), source: 'upload', available: true, tags, uri: 'coral://artifacts/' + hex(n), produced_by: 'UI Designer', version: 1 });
+                const arts = [file(1, 'checkout-mock-v3.html', 'text/html', ['for review']), file(2, 'empty-cart-copy.md', 'text/markdown', ['for review', 'read'])];
+                const goals = ${JSON.stringify(GOALS)};
+                window.fetch = (url, opts = {}) => { const p = new URL(String(url), location.href);
+                    if (p.pathname === '/api/team-artifacts') return json(window.__reviewFixturePage(p, location.href, { '${TEAM}': arts }));
+                    if (p.pathname === '/api/board/${TEAM}/artifacts') return json({ project: '${TEAM}', artifacts: arts, has_more: false });
+                    if (p.pathname === '/api/operator-asks') return json([{ board: '${TEAM}', board_label: 'harbor-web', kind: 'ask', id: 61, asker: 'Orchestrator', text: '@Operator Keep guest checkout enabled on the new mobile drawer?', at: new Date(Date.now() - 14 * 60000).toISOString() }]);
+                    if (/^\\/api\\/goals$/.test(p.pathname)) { const states = p.searchParams.get('state'); return json({ goals: goals.filter(g => states ? states.split(',').includes(g.state) : !['done', 'dropped'].includes(g.state)) }); }
+                    return original(url, opts); };
+                return true; })()`);
+            await ev(`window.switchNavTab('hub-inbox'); true`);
+            const S = `(window.__coralStatic || '/static/')`;
+
+            // ── Needs you, Waiting on you ──
+            await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 3 && !!document.querySelector('#group-table-view .inbox-kind-control')`, `${label}: Needs you is listed with its toolbar`, 15000);
+            if (mobile) { await ev(`document.getElementById('top-phone-bar')?.querySelector('.nl-phone-summary')?._toggleTools?.(); true`); await waitFor(`!!document.querySelector('#group-table-view .needs-ledger.nl-tools-open') || [...document.querySelectorAll('#group-table-view .inbox-kind-control > button')].some(b => b.getClientRects().length)`, `${label}: the phone's toolbar opens`, 5000).catch(() => {}); }
+            const needs = await controls();
+            const words = needs.list.map(c => c.name);
+            assert.ok(!needs.chips, `${label}: the All/Unread/Questions chips are gone: ${JSON.stringify(words)}`);
+            assert.ok(!needs.robot && !needs.foldAll, `${label}: Waiting on you has no robot and no Collapse all (the Orchestrator's ruling): ${JSON.stringify(needs.list.map(c => c.aria || c.name))}`);
+            const kind = needs.list.find(c => /^Kind:/.test(c.name));
+            assert.equal(kind?.name, 'Kind: All', `${label}: Kind says its value, "Kind: All": ${JSON.stringify(words)}`);
+            const order = words.map(t => t === 'search' ? 'search' : /^Group by:/.test(t) ? 'group' : /^Show tasks:/.test(t) ? 'tasks' : /Filters/.test(t) ? 'filters' : /^Kind:/.test(t) ? 'kind' : t);
+            if (!mobile) {
+                assert.deepEqual(order, ['search', 'group', 'tasks', 'filters', 'kind'], `${label}: search, Group by, Show tasks, then Filters and Kind (mock v4, Filters an intended difference): ${JSON.stringify(words)}`);
+                assert.ok(Math.abs(kind.right - needs.rowRight) <= 2, `${label}: Kind is at the far right of the toolbar: ${JSON.stringify({ kind, rowRight: needs.rowRight })}`);
+                assert.ok(new Set(needs.list.map(c => c.top)).size === 1, `${label}: one line of controls: ${JSON.stringify(needs.list)}`);
+            } else assert.ok(['group', 'kind'].every(k => order.includes(k)), `${label}: the phone's toolbar has Group by and Kind: ${JSON.stringify(words)}`);
+            for (const c of needs.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
+            for (const c of needs.list.filter(c => /^(Group by|Show tasks):/.test(c.name))) assert.ok(!c.chevron && (mobile || c.font === needs.list.find(x => x.name === 'search').font), `${label}: ${c.name} is the mock's select style (.tb-btn: no chevron; the type scale has no 12.5 px, so the bar's own 13 px, --fs-md, as the search): ${JSON.stringify(c)}`);
+            assert.ok(needs.over <= 0, `${label}: no sideways scroll (${needs.over} px)`);
+            const glyph = await ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes('checkout-mock-v3.html')); const svg = r && r.querySelector(':scope > .ir-kind svg'); return svg ? [...svg.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ') + (svg.querySelector('rect') ? ' rect' : '') : null; })()`);
+            assert.ok(glyph && glyph.startsWith('M14 3H7') && glyph.includes('M10.5 13l-2 2') && !glyph.includes('rect'), `${label}: a web page's icon is the mock's document with </>, not a window: ${glyph}`);
+            await shot(`toolbars-needs-${label}`);
+            // Kind holds Unread: the list keeps the unread rows only, and the button says so
+            await ev(`document.querySelector('#group-table-view .inbox-kind-control > button').click(); true`);
+            await waitFor(`[...document.querySelectorAll('#group-table-view .inbox-kind-control [role=menuitemcheckbox], #group-table-view .inbox-kind-control [role=menuitem]')].some(b => b.getClientRects().length && /^Unread/.test(b.textContent.trim()))`, `${label}: Kind's menu has Unread`, 5000);
+            const items = await ev(`[...document.querySelectorAll('#group-table-view .inbox-kind-control [role=menuitemcheckbox], #group-table-view .inbox-kind-control [role=menuitem]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
+            assert.ok(items[0] === 'All' && /^Unread 2$/.test(items[1]) && items.some(t => /^Question/.test(t)), `${label}: Kind lists All, Unread with its count, then the kinds (Questions among them): ${JSON.stringify(items)}`);
+            await ev(`[...document.querySelectorAll('#group-table-view .inbox-kind-control [role=menuitemcheckbox], #group-table-view .inbox-kind-control [role=menuitem]')].find(b => /^Unread/.test(b.textContent.trim())).click(); true`);
+            await waitFor(`document.querySelector('#group-table-view .inbox-kind-control > button')?.textContent.trim() === 'Kind: Unread' && ![...document.querySelectorAll('#group-table-view .nl-row')].some(r => r.textContent.includes('empty-cart-copy.md'))`, `${label}: Kind: Unread lists the unread rows only`, 5000);
+            await ev(`document.querySelector('#group-table-view .inbox-kind-control > button').click(); true`);
+            await ev(`[...document.querySelectorAll('#group-table-view .inbox-kind-control [role=menuitemcheckbox], #group-table-view .inbox-kind-control [role=menuitem]')].find(b => b.textContent.trim() === 'All')?.click(); true`);
+
+            // ── Goals ──
+            if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); } else document.querySelector('.view-list-item[data-key="goals"]')?.click(); return true; })()`);
+            else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
+            await waitFor(`document.querySelectorAll('.goal-decision-title').length >= 2 && !!document.querySelector('#group-table-view .goals-view-switch')`, `${label}: the goals and their toolbar`, 15000);
+            const goals = await controls();
+            const gw = goals.list.map(c => c.name);
+            assert.ok(!goals.robot, `${label}: Goals has no robot: ${JSON.stringify(gw)}`);
+            assert.ok(!gw.some(t => /^State:|Filters/.test(t)), `${label}: no State button and no Filters icon on the bar: ${JSON.stringify(gw)}`);
+            const gorder = gw.map(t => t === 'search' ? 'search' : /^View:/.test(t) ? 'view' : /^(Collapse|Expand) all$/.test(t) ? 'fold' : /New goal/.test(t) || /^\+$|^add$/.test(t) ? 'new' : t);
+            const view = goals.list.find(c => /^View:/.test(c.name));
+            assert.equal(view?.name, mobile ? 'View: Nested' : 'View: Nested (Goal > Task > Items)', `${label}: View says the view as the mock does: ${JSON.stringify(gw)}`);
+            if (!mobile) {
+                assert.deepEqual(gorder, ['search', 'view', 'fold', 'new'], `${label}: search, View, Collapse all, New goal: ${JSON.stringify(gw)}`);
+                const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search');
+                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && fold.left - view.right > 40 && view.left - search.right < 16, `${label}: View sits beside the search; Collapse all and New goal are at the right: ${JSON.stringify(goals.list)}`);
+                assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goals-fold-all .material-icons')].filter(i => i.getClientRects().length).length`), 0, `${label}: Collapse all is its words, no icon, as the mock shows`);
+            }
+            for (const c of goals.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
+            assert.ok(goals.over <= 0, `${label}: no sideways scroll (${goals.over} px)`);
+            await shot(`toolbars-goals-${label}`);
+            // View opens the one panel: View, State, then the old Filters fields
+            await ev(`document.querySelector('#group-table-view .goals-view-switch').click(); true`);
+            await waitFor(`document.querySelector('#group-table-view .goals-view-switch').getAttribute('aria-expanded') === 'true'`, `${label}: View opens its panel`, 5000);
+            const fields = await ev(`[...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
+            assert.deepEqual(fields.slice(0, 4), ['View', 'State', 'Team', 'Driver'], `${label}: the panel starts with View and State, then the old Filters fields: ${JSON.stringify(fields)}`);
+            assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gl-state-menu > button')?.textContent || '')`), `${label}: State opens on Active in the panel`);
+            await shot(`toolbars-goals-panel-${label}`);
+            // the panel's View switches to Flat tasks, and the bar's View says it
+            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'flat'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await waitFor(`/^View: Flat/.test(document.querySelector('#group-table-view .goals-view-switch').textContent.trim())`, `${label}: View says Flat tasks`, 5000);
+            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'nested'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await ev(`document.querySelector('#group-table-view .goals-view-switch').getAttribute('aria-expanded') === 'true' && document.querySelector('#group-table-view .goals-view-switch').click(); true`);
+        }
+    } finally { await removeBoards(ev, [TEAM]).catch(() => {}); await client.close(); }
+    console.log('inbox_toolbars_mock_browser: ok');
+})().catch(e => { console.error(e); process.exit(1); });
