@@ -227,6 +227,14 @@ export function applyView(container, view) {
     if (!container) return;
     container.classList.toggle('mb-table', view === 'table');
     container.dataset.view = view;
+    const send = container.closest('.mb-board')?.querySelector('.mb-post-send-btn');
+    if (send) {
+        let label = send.querySelector('.mb-send-label');
+        if (!label) { label = document.createElement('span'); label.className = 'mb-send-label'; label.textContent = 'Send'; send.append(label); }
+        label.hidden = view !== 'table';
+        const glyph = send.querySelector('svg'); if (glyph) glyph.toggleAttribute('hidden', view === 'table');
+        send.classList.toggle('btn-icon', view !== 'table');
+    }
     for (const b of document.querySelectorAll('#mb-tools [data-table-only]')) b.hidden = view !== 'table'; // Expand all and Collapse all are the table's
 }
 

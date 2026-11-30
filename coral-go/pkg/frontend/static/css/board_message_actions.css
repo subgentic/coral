@@ -53,3 +53,16 @@
 
 #mb-messages:not(.mb-table) { padding-left: 8px !important; } /* Chat keeps its prose inset; Table supplies its own cell padding. */
 #mb-messages:has(> .empty-state:only-child) { padding-left: 0 !important; } /* the board's own notice starts at the page's content edge like every team tab's empty state, not 8 px in (#9470) */
+
+/* The image icon is the one intended addition to the mock's Table composer. */
+.mb-post-form .ac-add-image > svg { display: none; }
+.mb-board:has(.mb-table) .mb-post-form .ac-add-image { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin-block: -7px; }
+.mb-board:has(.mb-table) .mb-post-form .ac-add-image > svg { display: block; }
+.mb-board:has(.mb-table) .mb-post-form .ac-add-image > span { display: none; }
+.mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn { width: auto; min-width: 0; padding: 0 10px; border-radius: var(--radius-md); background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); font-size: var(--fs-ledger-meta); font-weight: var(--fw-strong); }
+@media (max-width: 767px) {
+    .mb-board:has(.mb-table) .mb-post-form .ac-add-image { margin-block: -8px; }
+    .mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn { height: 28px; min-height: 28px; margin-block: 0; }
+}
+
+.mb-board:has(.mb-table) .mb-post-form .ac-add-image::before { content: none; }
