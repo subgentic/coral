@@ -3,5 +3,3 @@
 .mb-message:not(.mb-open):hover>.mb-qr,.mb-message:not(.mb-open):focus-within>.mb-qr{opacity:1;pointer-events:auto}}
 /* no room is kept at a closed row's end on a touch screen: since task #22445 (mock v4) a closed table row draws no Reply (board_table.css hides all but its head), its time sits at the right */
 .mb-open>.mb-qr{display:none}
-/* Phone Chat reserves a footer for Reply rather than float it over prose (#23099). Desktop keeps its compact hover/focus control. */
-@media(max-width:767px){:is(.mb-messages-scroll,.board-chat-messages):not(.mb-table)>.mb-message>.mb-qr{position:static;transform:none;justify-self:end;min-height:var(--control-touch-height,44px);opacity:1;pointer-events:auto}}

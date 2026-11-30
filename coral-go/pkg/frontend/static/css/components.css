@@ -4079,3 +4079,15 @@ dialog.team-link-dialog::backdrop { background: rgba(var(--black-rgb), 0.5); }
 .agent-sections .info-command-row { flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; }
 .agent-sections .info-command-row .copy-btn { width: auto; align-self: flex-start; opacity: 1; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--control-border); }
 @media (max-width: 767px), (pointer: coarse) { .agent-sections .info-command-row .copy-btn { min-height: 44px; } } /* a touch size, as the shared buttons have */
+
+/* Phone Chat reserves Reply beside the head, before rows arrive (#23155). The fixed
+   column prevents a late lazy button/style from changing row heights after bottom-pin. */
+@media (max-width: 767px) {
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message { grid-template-columns: minmax(0,1fr) 4rem; column-gap: 8px; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message > .mb-message-body { grid-row: 2; grid-column: 1 / -1; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message > .mb-qr { position: static; transform: none; grid-column: 2; grid-row: 1; align-self: start; justify-self: end; min-height: var(--control-touch-height,44px); opacity: 1; pointer-events: auto; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message-grouped > .mb-message-body { grid-row: 1; grid-column: 1; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message-grouped { grid-template-columns: minmax(0,1fr) minmax(0,25%) 4rem; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message-grouped > .mb-message-header { position: static; grid-row: 1; grid-column: 2; flex-wrap: wrap; min-width: 0; margin: 0; }
+    :is(.mb-messages-scroll,.board-chat-messages):not(.mb-table) > .mb-message-grouped > .mb-qr { grid-column: 3; }
+}
