@@ -37,3 +37,4 @@
 :root #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar.list-bar-bar{padding-bottom:0}
 .gl-state-menu .menu-item{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .gl-state-count{color:var(--text-secondary);font-weight:var(--fw-regular)}
+@media (max-width:639px),(pointer:coarse) and (max-height:500px) and (max-width:950px){#group-table-view .gl-summary{display:none}} /* the phone bar's query (PHONE_BAR_QUERY): its pill says the count instead (phone_bar_search.js, task #22851) */
