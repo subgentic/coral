@@ -354,10 +354,19 @@
 @media (max-width:767px) {
     .needs-ledger-toolbar .list-bar-search-row.gt-toolbar { justify-content: flex-start; }
     .needs-ledger-toolbar .nl-toolbar-actions:has(.nl-visible-group)::after { content: ''; order: 1; flex: 0 0 100%; height: 0; }
-    .needs-ledger-toolbar .nl-toolbar-actions:has(.nl-visible-group) > :is(.list-bar-toggle, .agent-copy, .fold-all) { order: 2; }
+    .needs-ledger-toolbar .nl-toolbar-actions:has(.nl-visible-group) > :is(.list-bar-toggle, .agent-copy, .fold-all, .inbox-kind-control) { order: 2; }
 }
 /* A file row's Save for later is a hover-bar icon button of mock v4 (the Orchestrator's ruling on task #22535, over #22320's quiet grey): its glyph is the button ink, --text-primary. */
 .needs-ledger .ir-actions .nl-save-later { color: var(--text-primary); }
 @media (min-width: 768px) {
     .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .needs-tools:not(:has(*)) { display: none; } /* its icons live in .nl-toolbar-actions: the empty span would still take a gap and push the 1280 row onto a second line (Gemini NEEDS-MUST-6) */
+}
+/* Waiting on you's bar (mock v4, task #22678): search, Group by, Show tasks, then Filters (an intended difference) and "Kind: All" at the right. No chips: Unread and Questions are in Kind. Group by and Show tasks are the mock's .tb-btn: no chevron, the bar's 13 px (--fs-md: the type scale has no 12.5). */
+.needs-ledger-toolbar .team-tb-pills, .needs-ledger-toolbar .nl-visible-group > button > .material-icons { display: none; }
+.needs-ledger-toolbar :is(.nl-visible-group, .inbox-kind-control) > button b { color: var(--text-primary); font-weight: var(--fw-strong); }
+@media (min-width:768px) and (pointer:fine) {
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .nl-toolbar-actions { flex: 1 1 auto; }
+    .needs-ledger-toolbar .list-bar-search-row.gt-toolbar > .list-bar-search-wrap { flex: 0 1 12rem; min-width: 10rem; } /* the mock's 190 px search; the space goes between Show tasks and Filters */
+    .needs-ledger-toolbar .nl-toolbar-actions > .list-bar-toggle { margin-left: auto; }
+    #group-table-view .needs-ledger-toolbar :is(.nl-visible-group, .inbox-kind-control) > button { font-size: var(--fs-md); font-weight: var(--fw-medium); padding: 0 10px; gap: 5px; }
 }

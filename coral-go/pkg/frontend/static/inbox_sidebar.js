@@ -492,7 +492,7 @@ function inboxNeedsToolbar() {
     const shownKinds = needsKinds.filter(k => rows.some(s => NF.kindOf(s) === k));
     const counts = shownKinds.map(k => rows.filter(s => NF.kindOf(s) === k).length);
     const moreReviews = moreReviewsToCome(); // keep the active-window paging guard from integ
-    const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
+    const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, {key:'new',label:'Unread',count:rows.filter(needsUnread).length}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
     const node = needsBar.draw({
         filters: needsFilters,
         options: { team: { values: teams, labels: {} }, agent: { values: names, labels: {} }, goal: { values: goalNames, labels: {} } },
@@ -538,11 +538,13 @@ function inboxNeedsToolbar() {
         const filters = node.querySelector('#inbox-needs-toggle'); if (filters) filters.after(tools);
     }
     node.classList.toggle('needs-ledger-toolbar', needsTab === 'you' && !activeNeedsTeam);
-    if (needsTab === 'you' && !activeNeedsTeam) {
+    const ledger = needsTab === 'you' && !activeNeedsTeam, extra = node.querySelector('.needs-tools');
+    if (ledger) { // mock v4 (task #22678): search, Group by, Show tasks, then Filters (an intended difference, as on Activity) and Kind at the right; Kind holds All, Unread and the kinds, so the All/Unread/Questions chips are gone
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
-        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle', '.inbox-copy-for-agent', '.inbox-fold-all']) { const control = node.querySelector(selector); if (control) tools.append(control); }
+        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.append(control); }
     }
     node.querySelector('.inbox-fold-all')?.sync();
+    if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent, .inbox-fold-all')); extra.hidden = ledger; } // no robot and no Collapse all on Waiting on you (the Orchestrator's ruling): each goal group keeps its own chevron
 
     return { node, signature: JSON.stringify([needsTab, agentState, agentGroup, agentGoal, all.filter(isAgentRow).map(s => AW.agentWaitState(refOf(s)).state), groupMode, needsFilters, teams, names, goalNames, counts, moreReviews, needsNewOnly, rows.length, rows.filter(needsUnread).length, needsFoldState()]) };
 }
@@ -970,7 +972,7 @@ function newGoalAction() {
     });
     return b;
 }
-/** The Goals folder's toolbar (#8596): the search, the Filters icon beside it (Team, Driver, Updated since, Sort), the state pills, and the chips of what is on. */
+/** The Goals folder's toolbar (#8596; mock v4, task #22678): the search, View (its panel: View, State, Team, Driver, Updated since, archived teams, Sort), Collapse all, New goal, and the chips of what is on. */
 function inboxGoalsToolbar() {
     if (!goalBar) {
         goalBar = IT.folderToolbar({
@@ -1004,9 +1006,13 @@ function inboxGoalsToolbar() {
         options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, goalTeam({ board_id: t })])) }, driver: { values: drivers } },
         action: newGoalAction(),
     });
-    { const row = node.querySelector('.list-bar-search-row'); row?.querySelector('.goals-fold-all')?.remove(); if (row) { row.querySelector('.goals-view-switch')?.remove(); row.insertBefore(GoalDecisions.goalViewButton(), row.querySelector('.team-tb-action')); row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } } // expand all / collapse all goals, beside New goal (#22056)
+    { // mock v4 (task #22678): search, View, then Collapse all and New goal at the right. View is the panel's button (View, State, then the old Filters fields); no Filters icon, no State button, no robot.
+        const row = node.querySelector('.list-bar-search-row'), panel = node.querySelector('.list-bar-menu'), tog = row?.querySelector('.list-bar-toggle');
+        row?.querySelector('.goals-fold-all')?.remove();
+        if (row && tog) { row.querySelector('.list-bar-search-wrap')?.after(GoalDecisions.goalViewToggle(tog)); row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } // expand all / collapse all goals, beside New goal (#22056)
+        if (panel && !panel.querySelector(':scope > .goals-view-field')) panel.prepend(GoalDecisions.goalViewField());
+    }
     importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
-    if (!node.querySelector('.agent-copy')) { const row = node.querySelector('.list-bar-search-row'); row?.insertBefore(agentCopyButton('goal', 'Goals list: run coral-board goal list.'), row.querySelector('.team-tb-action')); }
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
