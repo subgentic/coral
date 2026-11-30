@@ -51,6 +51,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await waitFor(`!![...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === 'Tasks')`, 'the Tasks folder in the drawer', 8000);
         await ev(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-folder')].find(b => b.querySelector('.nav-drawer-label').textContent === 'Tasks').click(); true`);
         await ev(framesJs(10));
+        await ev(`document.querySelector('.phone-bar-find').click(); true`); await ev(framesJs(10)); // the phone's search is the bar's Search icon until it is tapped (the one top bar, task #22925)
         const boxes = await ev(`[...document.querySelectorAll('input[type=search]')].filter(e => e.getClientRects().length).map(e => e.id || e.className.slice(0, 24))`);
         check(boxes.length === 1 && !boxes.includes('inbox-search'), 'at 390 the Inbox shows one search box and it is not the sidebar\'s: ' + JSON.stringify(boxes));
         await shot('inbox-sidebar-search-390');
