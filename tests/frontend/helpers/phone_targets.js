@@ -291,6 +291,6 @@ async function openBoardComposer(ev, waitFor, team, select = true) {
     await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'render.js'); m.showBoardChatTab(${JSON.stringify(team)}); window.switchAgenticTab('board', 'top'); return true; })()`);
     await waitFor(`!!document.getElementById('board-panel-input') && !!document.getElementById('board-panel-input').offsetParent`, 'the board message box', 10000);
 }
-const BOARD_COMPOSER_UP = `!!document.getElementById('board-panel-input') && !!document.getElementById('board-panel-input').offsetParent && document.querySelector('#board-chat-input-pane .board-mention-chip').getClientRects().length > 0`;
+const BOARD_COMPOSER_UP = `!!document.getElementById('board-panel-input') && !!document.getElementById('board-panel-input').offsetParent && document.querySelector('#board-chat-input-pane .attach-image-btn').getClientRects().length > 0`;
 
 module.exports = { showUpdateReady, UPDATE_NOTICE_UP, UPDATE_DIALOG_UP, openBoardComposer, BOARD_COMPOSER_UP, useScaleShot, scaleOf, SCALE, MEASURE, ALLOW, ALLOW_DUPS, ALLOW_UNNAMED, ALLOW_CONTRAST, useThemeSetter, scene, tap, problems, required };
