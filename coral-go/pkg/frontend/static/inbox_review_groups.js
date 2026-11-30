@@ -2,6 +2,7 @@
  * selected sort; a divider is never an item, a selection, or an unread count. */
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
+const { taskPhrase } = await importOnce('./task_label.js');
 import { build } from './routes.js';
 import { el } from './dom_el.js';
 import { boardTeamKey } from './server_base.js';
@@ -67,7 +68,7 @@ export function reviewGroupLookup(rows, grouped, isRead, sourceLabel, tasks = nu
         else if (byTask && taskKey(row) === key) {
             const x = aboutOf(row), title = markHidden(String(x.taskTitle || ''), { strict: true }), line = markHidden(cut(latest.review ? latest.review.name : latest.waiting_summary, 70), { strict: true }); // words an agent wrote: hidden characters written out, like the titles
             const open = tasks ? tasks.open(key, unread > 0) : true;
-            entry = { key, label: `Task #${x.taskId}${title ? ` \u00b7 ${title}` : ''}\n${count}${line ? ` \u00b7 newest: ${line}` : ''}`, chip: unread > 0 ? 'Waiting on you' : '', level: 'task', open, ...(tasks ? { onToggle: () => tasks.toggle(key, !open) } : {}), ...(tasks && tasks.toggleStory && x.team && x.taskId ? { onStory: () => tasks.toggleStory(key, !tasks.storyOpen(key)), storyOpen: tasks.storyOpen(key), story: () => storyNode(x.team, x.taskId) } : {}), parent: { key: goalKey(row), label: goalLabel(goalKey(row)) } };
+            entry = { key, label: `${taskPhrase(x.taskId, title, 'Task', ' \u00b7 ')}\n${count}${line ? ` \u00b7 newest: ${line}` : ''}`, chip: unread > 0 ? 'Waiting on you' : '', level: 'task', open, ...(tasks ? { onToggle: () => tasks.toggle(key, !open) } : {}), ...(tasks && tasks.toggleStory && x.team && x.taskId ? { onStory: () => tasks.toggleStory(key, !tasks.storyOpen(key)), storyOpen: tasks.storyOpen(key), story: () => storyNode(x.team, x.taskId) } : {}), parent: { key: goalKey(row), label: goalLabel(goalKey(row)) } };
         } else if (byTask) entry = { key, label: goalLabel(key) };
         else {
             const x = aboutOf(row), open = tasks ? tasks.open(key, true) : true;

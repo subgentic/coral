@@ -27,6 +27,7 @@ const { linkArtifactRefsIn, linkedText } = await importOnce('./artifact_refs.js'
 import { showToast } from './utils.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { foldWayBack } from './way_back.js';
+const { taskPhrase } = await importOnce('./task_label.js');
 const TF = await importOnce('./task_filters.js');
 const { renderSafe } = await importOnce('./safe_markdown.js'); // the Inbox's renderer (DOM-built, no markup from text): a task reads the same on both pages
 const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
@@ -430,7 +431,7 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
     back.append(arrow, el('span', null, ` ${ctx.backLabel}`));
     back.addEventListener('click', () => ctx.onBack());
     const page = el('div', 'goals-page goals-table-page team-task-page');
-    const h = el('h2', 'goals-detail-title', `#${task.id} ${task.title}`); h.tabIndex = -1; h.id = 'team-task-title';
+    const h = el('h2', 'goals-detail-title', taskPhrase(task.id, task.title, '')); h.tabIndex = -1; h.id = 'team-task-title';
     if (task.version > 1) { const edited = el('span', 'text-muted-sm', ` edited, v${task.version}`); h.append(edited); }
  const word = statusWord(task, task.review_requested || (task.workflow && task.workflow.completion_review));
     const line = el('div', 'goals-detail-line'); line.append(stateChip(word, statusClass(word)));

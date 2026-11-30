@@ -13,6 +13,7 @@ import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 import { isRowLineShown, inView } from './session_rows.js';
+const { taskLabel } = await importOnce('./task_label.js');
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
 const KEYS = { server: 'coral-group-computer', team: 'coral-group-team', task: 'coral-group-task' }; // 'true' / 'false' per box; one not set = the old choices (below) if the browser made one, else the default (DEFAULTS)
@@ -130,9 +131,9 @@ const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a ro
 const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
 function withTaskLine(html, s) {
     if (!hasTask(s) || !isRowLineShown('task')) return html; // Show task (task #22337): the line is the box's, in every grouping; the Task box only splits
-    const t = s.board_task, id = Number(t.id), queued = t.status === 'pending';
+    const t = s.board_task, id = Number(t.id), queued = t.status === 'pending', lab = taskLabel(id, t.title);
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
-        .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(id)}" title="Open task #${Number(id)}">#${Number(id)}</button>${escapeHtml(String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
+        .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(lab.target)}" title="Open task #${Number(lab.target)}">${escapeHtml(lab.before + lab.head)}</button>${escapeHtml(lab.review ? lab.tail : String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
 }
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;

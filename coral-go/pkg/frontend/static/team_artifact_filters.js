@@ -5,6 +5,7 @@ import { serverFilter } from './inbox_servers.js';
 
 import { defineFilters, localMidnight } from './filter_model.js';
 import { importOnce } from './import_once.js';
+const { taskPhrase } = await importOnce('./task_label.js');
 const { normalizeTag } = await importOnce('./artifact_tag_rules.js'); // lazy: its failure is retried
 
 export const KINDS = ['image', 'pdf', 'text', 'other'];
@@ -21,7 +22,7 @@ const choiceNames = { task: new Map(), goal: new Map() };
 /** The tasks and goals the artifacts in `items` belong to, remembered for the chips and the Task and Goal selects; returns them, oldest-first by number, as { tasks: [[id, label]], goals: [[id, label]] }. */
 export function noteChoices(items) {
     for (const a of items) {
-        if (Number(a.task_id) > 0) choiceNames.task.set(String(a.task_id), `#${a.task_id}${a.task_title ? ' ' + a.task_title : ''}`);
+        if (Number(a.task_id) > 0) choiceNames.task.set(String(a.task_id), taskPhrase(a.task_id, a.task_title, ''));
         if (Number(a.goal_id) > 0 && a.goal_title) choiceNames.goal.set(String(a.goal_id), String(a.goal_title));
     }
     const list = (m) => [...m].sort((x, y) => Number(x[0]) - Number(y[0]));

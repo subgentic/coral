@@ -10,6 +10,7 @@ import { pollEvery } from './overload.js';
 import { browserLocal } from './safe_storage.js';
 import { onArtifactsRev } from './artifacts_feed.js';
 import { allTasksOf, stateWord } from './goal_words.js';
+const { taskPhrase } = await importOnce('./task_label.js');
 const { operatorAsks, onOperatorAsksChanged } = await importOnce('./operator_asks.js');
 const { needsReviewAttention } = await importOnce('./inbox_review_state.js');
 const { el } = await importOnce('./dom_el.js');
@@ -73,7 +74,7 @@ function agentIcon(who, team, session = '') {
 export function decisionList(items, { team, onOpen, headings = true }) {
     const list = el('ul', 'goal-decision-list'), ordered = decisionOrder(items), tasks = new Set(ordered.map(a => a.task_id)); let previous;
     for (const a of ordered) {
-        if (headings && tasks.size > 1 && previous !== a.task_id) { const sub = el('li', 'goal-decision-subhead', a.task_id ? `Task #${a.task_id} ${safe(a.task_title)}` : 'No task'); list.append(sub); previous = a.task_id; }
+        if (headings && tasks.size > 1 && previous !== a.task_id) { const sub = el('li', 'goal-decision-subhead', a.task_id ? taskPhrase(a.task_id, safe(a.task_title)) : 'No task'); list.append(sub); previous = a.task_id; }
         const status = decisionState(a), li = el('li', `list-row goal-decision-row ${classes[status]}`); if (status === 'review' && needsReviewAttention(a)) li.classList.add('is-unread'); li.dataset.fileKey = itemKey(a); li.dataset.artifactId = itemKey(a);
         const mark = el('span', 'goal-decision-mark', status === 'approved' ? '✓' : status === 'sentback' ? '↺' : '•'); mark.setAttribute('aria-hidden', 'true');
         const tile = el('span', 'goal-decision-type', /markdown/.test(a.media_type || '') || /\.md$/i.test(a.name) ? 'M↓' : '↗'); tile.setAttribute('aria-hidden', 'true');
