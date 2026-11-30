@@ -69,11 +69,11 @@ async function show(a) {
     const wasSheet = sheet; remove(); anchor = a; sheet = isPhoneLayout();
     const seq = generation, goal = a.dataset.kind === 'goal', project = boardTeamKey(a.dataset.server, a.dataset.team);
     controller = new AbortController(); const signal = controller.signal;
-    card = el('section', `ref-preview${sheet ? ' ref-preview-sheet' : ''}`); card.id = 'chat-ref-preview'; card.setAttribute('role', sheet ? 'dialog' : 'region'); card.setAttribute('aria-label', `${goal ? 'Goal' : 'Task'} #${a.dataset.id} preview`); if (sheet) card.setAttribute('aria-modal', 'true');
+    card = el('section', `ref-preview${sheet ? ' ref-preview-sheet' : ''}`); card.id = 'chat-ref-preview'; card.tabIndex = -1; card.setAttribute('role', sheet ? 'dialog' : 'region'); card.setAttribute('aria-label', `${goal ? 'Goal' : 'Task'} #${a.dataset.id} preview`); if (sheet) card.setAttribute('aria-modal', 'true');
     const loading = el('div', 'ref-preview-heading'); loading.append(el('div', 'ref-preview-muted', 'Loading…'), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${a.dataset.id}`)); card.append(loading); card.setAttribute('aria-busy', 'true');
     a.classList.add('ref-preview-active'); a.setAttribute('aria-expanded', 'true'); a.setAttribute('aria-controls', card.id);
     if (sheet) { scrim = el('div', 'ref-preview-scrim'); scrim.addEventListener('click', () => close({focus:true})); document.body.append(scrim); if (!wasSheet) { history.pushState({ ...history.state, coralRefPreview: true }, ''); historyOwned = true; } }
-    document.body.append(card); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== anchor) leave(); }); place();
+    document.body.append(card); if (sheet) card.focus({preventScroll:true}); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== anchor) leave(); }); place();
     try {
         const response = await boardFetch(project, `/${goal ? 'goals' : 'tasks'}/${pathId(a.dataset.id)}`, {signal});
         if (seq !== generation) return;
