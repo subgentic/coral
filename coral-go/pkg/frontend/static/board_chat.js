@@ -390,7 +390,8 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
     const drawn = _inDrawOrder(items, flip), at = new Map(items.map((it, i) => [it, i]));
     const rowsHtml = drawn.map((item, k) => {
         const i = at.get(item); // its place in time: grouping looks at the post before it in time
-        const day = item.nested ? '' : dayLineBefore(item.kind === 'queue' ? item.msgs[0].created_at : item.m.created_at, k > 0 ? (flip ? lastWhen(drawn[k - 1]) : lastWhen(items[i - 1])) : null); // a day line above the first row drawn of each day
+        const above = flip ? drawn.slice(0, k).findLast(x => !x.nested) : items[i - 1]; // newest first: the post above, not a reply under it (a reply after midnight drew its post's day twice)
+        const day = item.nested ? '' : dayLineBefore(item.kind === 'queue' ? item.msgs[0].created_at : item.m.created_at, k > 0 && above ? lastWhen(above) : null); // a day line above the first row drawn of each day
         if (item.kind === 'queue') return day + renderTaskQueueRun(item, _formatTime);
         const m = item.m;
         const agent = boardSenderName(m);
