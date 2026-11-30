@@ -70,6 +70,8 @@ const { guardSettings } = require('./helpers/settings_guard');
             const flashed = await ev(where); // the light is brief: read it at once
             await settle('the click');
             const jumped = await ev(where);
+            const shots = process.env.CORAL_SCREENSHOT_DIR; // CORAL_SCREENSHOT_DIR saves a shot of each width after the click
+            if (shots) { require('node:fs').mkdirSync(shots, { recursive: true }); require('node:fs').writeFileSync(`${shots}/comment-jump-${tag}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             check(jumped.inView && jumped.uncovered, `${tag}: a click on the card brings the commented text on screen, not under the sheet: ${JSON.stringify(jumped)}`);
             check(flashed.flash, `${tag}: the commented text is lit for a moment: ${JSON.stringify(flashed)}`);
             check(jumped.focusInDoc, `${tag}: the focus moves to the document: ${JSON.stringify(jumped)}`);
