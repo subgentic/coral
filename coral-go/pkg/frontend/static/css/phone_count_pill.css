@@ -1,0 +1,4 @@
+/* The count beside the phone header's title on Activity and Saved ("6 actions", "4 saved"), as the mock's .phone-count-pill (a .chip .chip-count that takes the phone header's size): 12 px words, 3 px above and below, 9 px each side, 23 px high, a capsule (task #22711). Lazy. */
+.phone-bar .phone-bar-title:has(> .phone-count-pill) { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.phone-bar .phone-bar-title:has(> .phone-count-pill) > .phone-bar-title-text { min-width: 0; }
+.phone-bar .phone-count-pill { flex: none; height: auto; min-width: 0; padding: 3px 9px; border-radius: var(--radius-xl); background: var(--bg-tertiary); color: var(--text-muted); font-size: var(--fs-base); font-weight: var(--fw-medium); line-height: var(--lh-ui); white-space: nowrap; }

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
+const { assertCountPill } = require('./helpers/count_pill');
 const BASE = require('./test_base').BASE;
 const D = 'a'.repeat(64), D2 = 'b'.repeat(64), V1 = 'c'.repeat(64), V2 = 'd'.repeat(64);
 (async () => {
@@ -41,9 +42,10 @@ const D = 'a'.repeat(64), D2 = 'b'.repeat(64), V1 = 'c'.repeat(64), V2 = 'd'.rep
     const hasLedger = await ev(`!!document.querySelector('.al-row')`);
     if (hasLedger) {
      assert.equal(await ev(`!!document.querySelector('.al-date-head')`), true, `${at}: date headings`);
-     const gap = await ev(`(()=>{const bar=document.querySelector('.inbox-folder-toolbar'), h=document.querySelector('.al-sum'); return {headTop:Math.round(h.getBoundingClientRect().top), barBottom:Math.round(bar.getBoundingClientRect().bottom)}})()`);
-     assert.ok(gap.headTop - gap.barBottom <= 24, `${at}: no empty band between the toolbar and the count line: ${JSON.stringify(gap)}`);
-     assert.ok(await ev(`/^\\d+ actions?$/.test(document.querySelector('.al-sum').textContent)`), `${at}: the line under the top row says how many actions the list has`);
+     const gap = await ev(`(()=>{const bar=document.querySelector('.inbox-folder-toolbar'), h=document.querySelector('.inbox-folder-head'), c=h.querySelector('.session-group-count'), t=h.querySelector('h2'); return {pillTop:Math.round(c.getBoundingClientRect().top), titleTop:Math.round(t.getBoundingClientRect().top), pillLeft:Math.round(c.getBoundingClientRect().left), titleRight:Math.round(t.getBoundingClientRect().right), pillBg:getComputedStyle(c).backgroundColor, shown:c.getClientRects().length>0, bar:bar.contains(c)}})()`);
+     if (width >= 768) assert.ok(gap.shown && gap.bar && Math.abs(gap.pillTop - gap.titleTop) <= 8 && gap.pillLeft >= gap.titleRight - 1 && gap.pillBg !== 'rgba(0, 0, 0, 0)', `${at}: the count is a pill beside the heading, in the toolbar's row, not a line under it (task #22711): ${JSON.stringify(gap)}`);
+     assert.ok(await ev(`/^\\d+ actions?$/.test(document.querySelector('.inbox-folder-head .session-group-count').textContent) && !document.querySelector('.al-sum')`), `${at}: the heading's pill says how many actions the list has`);
+     await assertCountPill(ev, `${at} activity`, /^\d+ actions?$/);
      assert.ok(await ev(`[...document.querySelectorAll('.al-date-head')].every(h => /^\\d+$/.test(h.querySelector('.al-day-count')?.textContent || ''))`), `${at}: every day heading has its count`);
      assert.ok(await ev(`!document.querySelector('.al-switch, .al-kind-menu') && !!document.querySelector('.al-bar .al-important') && !!document.querySelector('.al-bar .list-bar-toggle') && !document.querySelector('.team-tb-pills')?.getClientRects().length`), `${at}: one Important toggle and the Filters icon (inbox mock v4, task #22621), not a switch, a Kind menu or seven tabs`);
      // the rows are the shared Inbox row since task #22405 (spec v5, mock v4): the slots, menus and words are inbox_row.js's; the toolbar, count line, dialog and notice below are the folder's

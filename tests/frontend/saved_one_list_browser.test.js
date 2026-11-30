@@ -5,6 +5,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { assertCountPill } = require('./helpers/count_pill');
 const { setTheme } = require('./helpers/contrast');
 
 (async () => {
@@ -56,7 +57,8 @@ const { setTheme } = require('./helpers/contrast');
             const sideCount = () => ev(`(document.querySelector('.view-list-item[data-key="saved"] .view-list-count') || {}).textContent || ''`);
             if (!mobile) await waitFor(`((document.querySelector('.view-list-item[data-key="saved"] .view-list-count') || {}).textContent || '') === '4'`, at + 'the sidebar Saved number', 6000).catch(() => {});
             if (!mobile) check(await sideCount() === '4', at + "the sidebar's Saved number is the Open list's (task #22181): 2 files to decide and 2 open messages, never the Done items, and the files are the rows, not the page's tag count (here one more than its rows: a file decided since it was read, or held twice): " + JSON.stringify(await sideCount()));
-            if (!mobile) check(/^4 saved · 2 files, 2 messages · newest saved first$/.test(shape.count.replace(/\s+/g, ' ').trim()) && shape.heads === 0, at + 'the count is said once, above the list: ' + JSON.stringify([shape.count, shape.heads]));
+            check(shape.count === '' && shape.heads === 0, at + 'no summary line under the toolbar: the count is the heading pill alone (task #22711): ' + JSON.stringify([shape.count, shape.heads]));
+            await assertCountPill(ev, `${w} px saved`, /^4 saved$/);
             for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await ev(framesJs(3)); await shot(`saved-one-list-${w}-${theme}`); }
             // the states the first picture has not (the designer's point 10): the pointer on a row, a starred file with its version, goal and long question; then the open phone menu; then the Done tab
             for (const theme of ['light', 'dark']) {
@@ -84,8 +86,8 @@ const { setTheme } = require('./helpers/contrast');
             check(/#47 Faster order imports/.test(mgoal.text) && mgoal.tag === 'BUTTON', at + "a board message shows its task's goal as a link (#22133; mock v4 on a phone too): " + JSON.stringify(mgoal));
             await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(c => /^Done/.test(c.textContent.trim())).click(); true`);
             await waitFor(`!!document.querySelector('.saved-ledger') && /v2\\.1\\.22 is out/.test(document.querySelector('.saved-ledger').textContent)`, at + 'the Done tab lists the message marked done', 8000);
-            const done = await ev(`(() => { const rows = [...document.querySelectorAll('.saved-ledger .sl-row')]; return { rows: rows.map(r => (r.querySelector('.ir-name') || {}).textContent + '|' + ((r.querySelector('.ir-status') || {}).textContent || '').trim()), count: (document.querySelector('.saved-ledger-count') || {}).textContent || '' }; })()`);
-            check(done.rows.length === 3 && done.rows.includes('release-notes.md|✓ Approved') && done.rows.includes('schema-change.md|× Denied') && done.rows.some(x => /^v2\.1\.22 is out/.test(x)) && (mobile || /^3 done · 2 files, 1 message · /.test(done.count.replace(/\s+/g, ' ').trim())), at + 'the Done tab: the message marked done and the approved and denied files with their verdicts as the tag (#22133): ' + JSON.stringify(done));
+            const done = await ev(`(() => { const rows = [...document.querySelectorAll('.saved-ledger .sl-row')]; return { rows: rows.map(r => (r.querySelector('.ir-name') || {}).textContent + '|' + ((r.querySelector('.ir-status') || {}).textContent || '').trim()), count: (document.querySelector('.saved-ledger-count') || {}).textContent || '', head: (document.querySelector('.inbox-folder-head') || {}).textContent || '' }; })()`);
+            check(done.rows.length === 3 && done.rows.includes('release-notes.md|✓ Approved') && done.rows.includes('schema-change.md|× Denied') && done.rows.some(x => /^v2\.1\.22 is out/.test(x)) && done.count === '' && /3 done/.test(done.head), at + 'the Done tab: the message marked done and the approved and denied files with their verdicts as the tag (#22133): ' + JSON.stringify(done));
             if (!mobile) check(await sideCount() === '4', at + 'on Done the sidebar number is still the Open count (task #22181): ' + JSON.stringify(await sideCount()));
             const tones = await ev(`[...document.querySelectorAll('.saved-ledger .ir-status')].map(t => t.textContent.trim() + ':' + [...t.classList, ...[...t.querySelectorAll('*')].flatMap(c => [...c.classList])].filter(c => /^ir-tone-/.test(c)).join(''))`);
             check(tones.includes('✓ Approved:ir-tone-green') && tones.includes('× Denied:ir-tone-red'), at + "Approved is green and Denied is Activity's red (the Orchestrator, round 4): " + JSON.stringify(tones));

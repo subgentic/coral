@@ -75,7 +75,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             }
             // the count is said once: the title on a phone, the line above the list on a desktop; the Open pill has no number
             const counts = await ev(`({ line: (document.querySelector('.saved-ledger-count') || {}).textContent || '', title: (document.querySelector('.inbox-folder-head') || {}).textContent || '', pill: [...document.querySelectorAll('button')].filter(b => /^Open\\b/.test(b.textContent.trim()) && b.closest('.inbox-folder-toolbar')).map(b => b.textContent.trim()) })`);
-            check(!mobile ? /^1 saved\b/.test(counts.line.trim()) : /1/.test(counts.title), at + 'the count includes the saved file: ' + JSON.stringify(counts));
+            check(/1 saved\b/.test(counts.title) && counts.line === '', at + 'the count includes the saved file: ' + JSON.stringify(counts));
             check(counts.pill.every(p => p === 'Open'), at + 'the Open pill carries no number: ' + JSON.stringify(counts.pill));
             await shot(`saved-files-${w}`);
             // Remove from Saved: back to Needs you (on a desktop the row's button, on a phone the row's "..." menu)
