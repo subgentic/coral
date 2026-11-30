@@ -188,8 +188,15 @@ const spec = (i) => {
 
             log(`${label}: the memory after the whole board has been loaded`);
             await ev(`document.querySelector('#mb-tools .list-bar-more-btn').click(); true`); await settle(150);
+            // Jump to first loads every page left and draws the board once (task #23113): drawn page by page, a board with replies drew every loaded row again for each of its pages, 35 pages
+            // after the live poll had trimmed it to 300 rows (#4492): 15 s on a Mac and past this suite's own time on Linux. A whole draw replaces the box's rows in one change.
+            const pagesLeft = Math.ceil((await ev(`window.__coral.boardCounts().notLoaded`)) / 50);
+            await ev(`(() => { window.__seededDraws = 0; window.__seededDrawObs = new MutationObserver(rs => { for (const r of rs) if (r.removedNodes.length >= 100) window.__seededDraws++; }); window.__seededDrawObs.observe(${box}, { childList: true }); return true; })()`);
             await ev(`[...document.querySelectorAll('#mb-tools .list-bar-more-menu [role=menuitem]')].find(x => /Jump to first/.test(x.textContent)).click(); true`);
             await waitFor(`window.__coral.boardCounts().notLoaded === 0`, 'every page loaded', { timeout: 120000 });
+            const draws = await ev(`(() => { window.__seededDrawObs.disconnect(); return window.__seededDraws; })()`);
+            log(`   jump to first: ${pagesLeft} pages left, the board drawn ${draws} time${draws === 1 ? '' : 's'}`);
+            assert.ok(draws <= 1, `Jump to first draws the board once, not once per page: ${draws} draws for ${pagesLeft} pages`);
             await orderOk('the whole board');
             const full = await metrics();
             const count = await ev(`window.__coral.boardCounts().shown`);
