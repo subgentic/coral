@@ -25,7 +25,7 @@
 .team-runs-apply[hidden] { display: none; }
 #team-runs-pending { margin-right: auto; color: var(--text-secondary); }
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
-.team-runs-sub { margin: 0; color: var(--text-secondary); }
+.team-runs-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 @media (max-width: 600px) {
     .team-template-row { flex-direction: column; align-items: flex-start; gap: 8px; }
     .team-template-row .btn { min-height: var(--control-touch-height, 44px); }
