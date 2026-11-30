@@ -23,10 +23,11 @@ const BASE = require('./test_base').BASE;
             await waitFor(`!!window.__asked.some(a => /build failed/i.test(a.q || ''))`, `${w}: the chats read carries the words`, { timeout: 10000 });
             await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length >= 1`, `${w}: the list`, { timeout: 8000 });
             await settle(300);
-            const r = await ev(`(() => { const box = [...document.querySelectorAll('.phone-bar-search, #inbox-search, #group-table-view input[type=search], #group-table-view .list-bar-search input')].filter(e => e.getClientRects().length).map(e => e.value);
-                return { box, rows: [...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => r.innerText.replace(/\\s+/g, ' ').slice(0, 60)), group: document.getElementById('group-table-view').dataset.group }; })()`);
+            const r = await ev(`(() => { const box = [...document.querySelectorAll('.phone-bar-search, #inbox-search, #group-table-view input[type=search], #group-table-view .list-bar-search input')].filter(e => e.getClientRects().length || e.matches('header.top-bar .phone-bar-search')).map(e => e.value); // a phone's field sits shut behind the magnifier with the words in it (task #22717)
+                return { box, on: !!document.querySelector('header.top-bar .phone-bar-find[data-searching]'), rows: [...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => r.innerText.replace(/\\s+/g, ' ').slice(0, 60)), group: document.getElementById('group-table-view').dataset.group }; })()`);
             assert.equal(r.group, 'hub-inbox:chats', `${w}: the Inbox's All chats is open: ${JSON.stringify(r)}`);
             assert.ok(r.box.some(v => v === 'build failed'), `${w}: the words are in the search box: ${JSON.stringify(r)}`);
+            if (mobile) assert.ok(r.on, `${w}: the shut field's magnifier is marked on, as a search is on: ${JSON.stringify(r)}`);
             assert.equal(r.rows.length, 1, `${w}: the list is the search's, not everything: ${JSON.stringify(r)}`);
             // the words have moved to the chats search: going back to Agents does not bring them along (#10512)
             await ev(`window.switchNavTab('agents'); true`); await settle(400);

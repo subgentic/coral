@@ -304,6 +304,11 @@
 @media(max-width:767px) {
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar { flex-wrap: wrap; }
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search { display: block; order: 10; flex: 1 0 100%; }
+    /* the magnifier (task #22717) is the ledger's search: at the right end of the header, it opens the field in the summary's place; the tools no longer add a search row */
+    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-find { order: 5; }
+    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-find]:not([data-search-open]) .phone-bar-search { display: none; }
+    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-search-open] .phone-bar-search { display: block; order: 4; flex: 1 1 0; min-width: 0; margin: 0; }
+    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-search-open] .nl-phone-summary { display: none; }
 }
 @media(pointer:coarse) {
     .nl-check-hit { width:44px; min-width:44px; min-height:44px; flex-basis:44px; justify-content:flex-start; align-items:flex-start; }

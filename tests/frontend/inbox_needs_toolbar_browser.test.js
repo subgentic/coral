@@ -49,8 +49,10 @@ const { FOLDER_ROWS } = require('./helpers/folder_rows');
             if (mobile) await ev(`document.querySelector('.nl-phone-count').click(); true`);
 
             check(`${label}: ${label === '390' ? 'opening the folder does not put the keyboard on the search box: a phone starts at the first row or the heading (#9985)' : "opening the folder puts the focus on the page's search box"}`, await ev(`(() => { const a = document.activeElement; return ${label === '390' ? '!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)' : "!!a && a.matches('input[type=search]') && !!a.closest('.inbox-folder-toolbar')"}; })()`));
+            if (mobile) { check(`390: the ledger header shows the Needs you magnifier, not the pill (task #22717)`, await ev(`(() => { const f = document.querySelector('#top-phone-bar .phone-bar-find'), i = document.querySelector('#top-phone-bar .phone-bar-search'); return !!f && f.getClientRects().length > 0 && f.getAttribute('aria-label') === 'Search Needs you' && !(i && i.getClientRects().length); })()`)); await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click(); true`); }
             const g = await geometry();
             check(`${label}: tools retain the named search and fit the screen`, g && g.qName === 'Search Needs you' && g.searchW >= 160 && g.over <= 0, JSON.stringify(g));
+            if (mobile) await ev(`document.activeElement?.blur(); true`); // a blur closes the field
             check(`${label}: All, Unread and Questions are the quick views`, (await ev(`[...document.querySelectorAll('.team-tb-pills .goals-chip')].map(b => b.textContent.trim()).join('|')`)) === 'All|Unread|Questions');
             check(`${label}: the agent waiting least is first (newest first is the default, #11552)`, (await names())[0] === 'Frontend Dev', JSON.stringify(await names()));
 
