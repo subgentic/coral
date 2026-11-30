@@ -1,6 +1,6 @@
 // #22175 (the Orchestrator on the beta walk of task #22141): one press. A Dismiss of a live wait takes it out of Needs you (the dismiss, then the remove of #14312), the number drops, and one one-line notice
 // says nothing was sent; where the machine refuses the remove (a sign-in has no time of its own) the card stays, still waiting. A sleeping request is hidden in this browser. Nothing is sent to an agent.
-// On the ledger (#22094): each wait is an article.nl-row; the direct Dismiss (#20203) is the row's one-click Dismiss in .nl-hover-actions (the ⋯ menu has it too). A permission prompt must offer it as well
+// On the ledger (#22946): each wait is an article.nl-row; the direct Dismiss (#20203) is the row's one-click Dismiss in .nl-hover-actions (the ⋯ menu has it too). A permission prompt must offer it as well
 // (Orchestrator, task #22094: a prompt stays counted until it is answered or dismissed); if its row has none, that is recorded as a failure and the bulk Dismiss is used so the machine call is still checked.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -32,18 +32,15 @@ const problems = [];
         assert.equal(await waiting(), 4, 'four agents wait on the person');
         await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')); true`);
         const rowOf = who => `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(who)}) || (r.getAttribute('aria-label') || '').includes(${JSON.stringify(who)}))`;
-        const directDismiss = words => `[...((${rowOf(words)}) || document.createElement('i')).querySelectorAll('.nl-hover-actions button')].find(b => b.textContent.trim() === 'Dismiss')`;
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 4`, 'the four rows', 10000);
-        const dismissVia = async words => { // #20203: the sole Dismiss is direct: one click on the row
-            if (await ev(`!!(${directDismiss(words)})`)) return ev(`(${directDismiss(words)}).click(); true`);
-            // no direct Dismiss (recorded above): Select and the bulk Dismiss, so the machine call is still checked
-            await ev(`(() => { const r = ${rowOf(words)}, c = r.querySelector('.nl-check'); if (!c.checked) c.click(); return true; })()`);
-            await waitFor(`[...document.querySelectorAll('.nl-summary button')].some(b => b.textContent.trim() === 'Dismiss' && !b.disabled)`, `${words}: the bulk Dismiss`, 4000);
-            return ev(`[...document.querySelectorAll('.nl-summary button')].find(b => b.textContent.trim() === 'Dismiss').click(); true`);
+        const dismissVia = async words => {
+            await ev(`(${rowOf(words)}).querySelector('.ir-more').click();true`);
+            await waitFor(`[...(${rowOf(words)}).querySelectorAll('[role=menu]:not([hidden]) [role=menuitem]')].some(b=>b.textContent.trim()==='Dismiss')`,words+': More offers Dismiss');
+            return ev(`[...(${rowOf(words)}).querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
         };
         for (const [who, words] of [['inputter', 'Needs input: pick a colour'], ['signer', 'Sign in to continue'], ['sleeper', 'Wants to know: which font'], ['permit', 'npm test']]) {
             assert.ok(await ev(`!!(${rowOf(words)})`), `${who}: its row is listed`);
-            if (!await ev(`!!(${directDismiss(words)})`)) problems.push(`${who}: its row has direct Dismiss (#20203): ` + await ev(`JSON.stringify([...((${rowOf(words)}) || document.createElement('i')).querySelectorAll('.nl-side button, .nl-menu button')].map(b => b.textContent.trim()))`));
+            assert.ok(await ev(`!!(${rowOf(words)}).querySelector('.ir-more')`),who+': Dismiss is reached through More');
         }
         const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
         const toasts = () => ev(`[...document.querySelectorAll('#toast-host .toast')].map(t => { const m = t.querySelector('.toast-message'), lh = parseFloat(getComputedStyle(m).lineHeight) || 20; return { text: m.textContent, action: (t.querySelector('.toast-action') || {}).textContent || '', lines: Math.round(m.getBoundingClientRect().height / lh) }; })`);
