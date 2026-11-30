@@ -20,6 +20,7 @@ async function readGoalLimited(run) {
 const views = new WeakMap();
 const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const status = words => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:'To review',tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
+const sizeWords = n => { const b = Number(n); return n == null || !Number.isFinite(b) ? '' : b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`; }; // inbox mock v4: 48 KB, 1.2 MB (task #22620)
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
 export function artifactsTable(cfg) {
     const st = cfg.state, phone = isPhoneLayout(), keyOf = cfg.rowKey || Item.itemKey;
@@ -57,7 +58,7 @@ export function artifactsTable(cfg) {
     const all = items => ({checked:items.length>0&&items.every(i=>st.selected.has(keyOf(i))),indeterminate:items.some(i=>st.selected.has(keyOf(i)))&&!items.every(i=>st.selected.has(keyOf(i))),label:'Select artifacts',onChange:on=>{items.filter(eligible).forEach(i=>{if(on)st.selected.add(keyOf(i));else st.selected.delete(keyOf(i));});sync();}});
     const nodes=[];v.groups=[];
     const makeRow=(item,grouped=false)=>{
-        const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,typ=Item.typeText(item),size=Item.sizeText(item.size)||'—';
+        const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,typ=Item.typeText(item),size=sizeWords(item.size)||'—';
         if(goal){const link=goal.querySelector('.ir-link');if(link){link.title=goalLink.title;link.setAttribute('aria-label',goalLink.getAttribute('aria-label'));link.dataset.goalLink=String(item.goal_id);link.addEventListener('click',()=>goalLink.click());}}
         const facts=el('span','artifact-fact-strip');facts.append(el('span','chip dt-tag artifact-type',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
         const m={kind:'item',key:keyOf(item),depth:grouped?1:0,file:fileKind(item),title:name,version:item.version?`v${Number(item.version)}`:null,data:{key:keyOf(item)},
@@ -91,8 +92,8 @@ export function artifactsTable(cfg) {
     v.controls?.remove();const controls=el('div','artifact-table-controls');controls.setAttribute('role','toolbar');controls.setAttribute('aria-label','Artifact order and grouping');controls.append(v.selection.live);
     const cycle=[['updated','desc','Updated ↓'],['name','asc','Name ↑'],['size','desc','Size ↓'],['type','asc','Type ↑']];
     if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);}));}
-    const groupButton=button('Group: '+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal'));groupButton.setAttribute('aria-pressed',String(cfg.group==='goal'));controls.append(groupButton);
-    const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select));if(phone)controls.append(selectButton);
+    const groupButton=button((phone?'Group: ':'Group by: ')+(cfg.group==='goal'?'Goal':'None'),()=>cfg.setGroup(cfg.group==='goal'?'':'goal'));groupButton.setAttribute('aria-pressed',String(cfg.group==='goal'));controls.append(groupButton);
+    const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select)); // inbox mock v4 (task #22620): a phone's bar is Sort and Group only; a held row selects and the selection bar's Cancel ends it
     v.controls=controls;if(cfg.controlsHost)cfg.controlsHost.append(controls);else v.el.prepend(controls);v.moreObserver?.disconnect();v.el.querySelector('.dt-foot')?.remove();
     if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));if(more.busy)foot.setAttribute('aria-busy','true');else if(cfg.footer.auto&&typeof IntersectionObserver==='function'){v.moreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){v.moreObserver.disconnect();if(foot.isConnected)more.run();}},{rootMargin:'300px'});v.moreObserver.observe(foot);}}v.el.append(foot);}
     list.classList.toggle('ir-has-fold',cfg.group==='goal');list.classList.toggle('ir-selecting',!!st.select);Object.assign(v.result||={}, {el:v.el,bar:v.bar,selectButton,state:st});return v.result;
