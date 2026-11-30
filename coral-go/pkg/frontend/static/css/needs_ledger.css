@@ -377,5 +377,7 @@
     .needs-ledger-toolbar .nl-toolbar-actions > .list-bar-toggle { margin-left: auto; }
     #group-table-view .needs-ledger-toolbar :is(.nl-visible-group, .inbox-kind-control) > button { font-size: var(--fs-md); font-weight: var(--fw-medium); padding: 0 10px; gap: 5px; }
 }
-/* The story under a task row (tasks #23124, #23204) starts where the task's title does: the same select, rail and kind columns the row's grid has */
-.nl-story .thread-story { padding-inline-start: calc(var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+/* The story under a task row (tasks #23124, #23204, #23216): its text and 'Show earlier' start on the task's number, the row's own indent (the brief's 14px, then select, rail and kind columns); the list's rule hangs left of the text */
+.nl-story .thread-story { padding-inline-start: calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+.nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }
+@media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); } }
