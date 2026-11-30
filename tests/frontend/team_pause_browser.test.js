@@ -45,9 +45,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(() => { const i = document.getElementById('mb-post-input'); i.value = 'please read this later'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await ev(`document.querySelector('#team-panel-messages [data-on-click="mb-post"]').click(); true`);
         await waitFor(`/please read this later/.test(document.getElementById('mb-messages')?.textContent || '')`, 'the message is shown at once', 10000);
-        const row = await ev(`(() => { const r = [...document.querySelectorAll('#mb-messages .mb-message')].find(x => /please read this later/.test(x.textContent)); return r ? { queued: r.querySelector('.mb-queued')?.textContent || '', time: r.querySelector('time')?.textContent || '' } : null; })()`);
+        const row = await ev(`(() => { const r = [...document.querySelectorAll('#mb-messages .mb-message')].find(x => /please read this later/.test(x.textContent)); return r ? { queued: r.querySelector('.mb-queued')?.textContent || '', time: r.querySelector('time')?.textContent || '', at: r.querySelector('time')?.title || '' } : null; })()`);
         assert.equal(row.queued, 'Queued: delivered on resume', JSON.stringify(row));
-        assert.match(row.time, /\d{1,2}:\d{2}/, 'with the time it was sent');
+        assert.ok(/^(now|\d+[smhd] ago)$/i.test(row.time) && /\d{1,2}:\d{2}/.test(row.at), 'with when it was sent: relative words, the exact time on hover (team mock v4\'s Board rows, task #22445): ' + JSON.stringify(row));
         console.log('   ✓');
 
         console.log('3b. The dock\'s Board chat marks it Queued too (#15378), and the mark goes on resume');
