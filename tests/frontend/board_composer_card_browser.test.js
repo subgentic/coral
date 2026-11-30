@@ -1,5 +1,5 @@
 // The team board's message box is the chat composer's card (#6239): one rounded box, the UI font, a box that grows with its
-// text, @all as a chip in the bottom row and the round Send at its right, the chat's focus ring. Its keys are the chat's
+// text, the shared picture icon in the editor corner, Send below, and the chat focus ring. Its keys are the chat's
 // (Enter sends, Shift+Enter adds a line; the keyboard suite covers them). Desktop and a 390 px phone, light and dark.
 // SHOT_DIR=<dir> also saves a screenshot of each state.
 // Run against an isolated dev server.
@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
     const measure = () => ev(`(() => {
         const r = e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
         const pane = document.getElementById('board-chat-input-pane'), ta = document.getElementById('board-panel-input');
-        const chip = pane.querySelector('.attach-image-btn') || pane.querySelector('.board-mention-chip'), send = pane.querySelector('.btn-send');
+        const chip = pane.querySelector('.attach-image-btn'), send = pane.querySelector('.btn-send');
         const cs = e => getComputedStyle(e);
         return {
             pane: r(pane), ta: r(ta), chip: r(chip), send: r(send),
@@ -46,7 +46,11 @@ const { coralReady } = require('./helpers/wait');
             sendName: send.getAttribute('aria-label'), handle: !!document.querySelector('.board-chat-resize-handle'),
             focusBorder: cs(pane).borderTopColor, accent: cs(document.documentElement).getPropertyValue('--accent').trim(),
             hscroll: document.documentElement.scrollWidth > innerWidth + 1, winH: innerHeight,
-            order: [...pane.querySelectorAll('textarea, .board-mention-chip, .btn-send')].map(e => e.id || e.className.split(' ').pop()),
+            order: [...pane.querySelectorAll('textarea, .attach-image-btn, .btn-send')].map(e => e.id || e.className.split(' ').pop()),
+            agentLabel: document.querySelector('#command-pane .attach-image-btn').getAttribute('aria-label'),
+            agentIcon: document.querySelector('#command-pane .attach-image-btn .material-icons').outerHTML,
+            icon: chip.querySelector('.material-icons').outerHTML,
+            noteHidden: pane.querySelector('.ac-images-hint').hidden,
         };
     })()`);
     const check = async where => {
@@ -57,16 +61,20 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(m.taBorder, '0px', `${where}: the text has no box of its own inside the card`);
         assert.equal(m.taBg, 'rgba(0, 0, 0, 0)', `${where}: the text sits on the card`);
         assert.ok(!/mono|courier|consolas|menlo/i.test(m.taFont), `${where}: the UI font, not monospace (${m.taFont})`);
-        assert.ok(m.ta.b <= m.chip.t + 1 && m.ta.b <= m.send.t + 1, `${where}: chip and Send are in a row below the text`);
-        assert.ok(m.chip.l < m.send.l && m.chip.l - m.pane.l < 40, `${where}: @all at the left, Send at the right`);
+        assert.ok(m.ta.b <= m.send.t + 1, `${where}: Send stays below the text`);
+        assert.ok(m.pane.r - m.chip.r < 24 && m.chip.t >= m.ta.t - 1 && m.chip.t < m.ta.b, `${where}: image control is in the text editor right corner`);
+        assert.equal(m.chipLabel,m.agentLabel,`${where}: same accessible name as agent chat`);
+        assert.equal(m.icon,m.agentIcon,`${where}: same picture glyph as agent chat`);
+        assert.ok(m.noteHidden,`${where}: privacy note waits for a picture`);
+        if(where.startsWith('phone')) assert.ok(m.chip.w>=44 && m.chip.h>=44,`${where}: picture target44px`);
         assert.ok(m.pane.r - m.send.r < 24 && m.send.b <= m.pane.b, `${where}: Send is at the bottom right of the card`);
         assert.ok(Math.abs(m.send.w - m.send.h) < 1 && parseFloat(m.sendRadius) > 0 && parseFloat(m.sendRadius) < m.send.w / 2 - 1, `${where}: Send is the family's square primary icon button, a rounded square (${m.send.w}x${m.send.h}, radius ${m.sendRadius})`); // the composer family moved to the button family (#9570): not the old circle
-        assert.equal(m.chipText, '@all', `${where}: the @all chip`);
+        assert.equal(m.chipText, 'image', `${where}: icon only`);
         assert.equal(m.sendName, 'Send message', `${where}: Send keeps its name`);
         assert.equal(m.handle, false, `${where}: no fixed-height resize handle`);
         assert.ok(m.pane.h < m.winH * 0.3, `${where}: an empty box is short, not a tall square (${Math.round(m.pane.h)}px)`);
         assert.ok(!m.hscroll, `${where}: no horizontal scroll`);
-        assert.deepEqual(m.order, ['board-panel-input', 'board-mention-chip', 'btn-send'], `${where}: Tab order: text, @all, Send`);
+        assert.deepEqual(m.order, ['board-panel-input', 'attach-image-btn', 'btn-send'], `${where}: Tab order: text, picture, Send`);
         return m;
     };
     const grows = async where => {
@@ -94,6 +102,17 @@ const { coralReady } = require('./helpers/wait');
                 if (process.env.CORAL_CAPTURE_BASELINE) continue;
                 await check(where);
                 await grows(where);
+                // An invented PNG uses the real field-image upload and board message endpoint.
+                await ev(`(async()=>{const c=document.createElement('canvas');c.width=24;c.height=16;c.getContext('2d').fillRect(0,0,24,16);const f=new File([await new Promise(r=>c.toBlob(r,'image/png'))],'Reference.png',{type:'image/png'});const dt=new DataTransfer();dt.items.add(f);const input=document.querySelector('#board-chat-input-pane input[type=file]');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+                await waitFor(`!!document.querySelector('#board-chat-input-pane .ac-images img') && !document.querySelector('#board-chat-input-pane .ac-images-hint').hidden`, 'picture and privacy note');
+                await waitFor(`!document.querySelector('#board-chat-input-pane .ac-images').textContent.includes('Uploading')`, 'picture uploaded');
+                await shot(where.replace(/\W+/g, '_')+'_attached');
+                const words='@all Picture reference '+where;
+                await ev(`document.getElementById('board-panel-input').value=${JSON.stringify(words)};document.querySelector('#board-chat-input-pane .btn-send').click();true`);
+                await waitFor(`document.getElementById('board-panel-input').value===''`, 'picture message sent');
+                const sent=await ev(`fetch('/api/board/${board}/messages?limit=50').then(r=>r.json()).then(j=>(Array.isArray(j)?j:j.messages||[]).find(m=>m.content===${JSON.stringify(words)}))`);
+                assert.ok(sent,`${where}: manually typed @all and words stored`);assert.equal(sent.images.content.length,1,`${where}: picture stored with message`);
+                assert.ok(await ev(`document.querySelector('#board-chat-input-pane .ac-images-hint').hidden`),`${where}: privacy note hides again after sending`);
                 // The focus ring is the chat's: the card's border turns to the accent while the box has focus.
                 await ev(`document.getElementById('board-panel-input').focus(); true`);
                 await new Promise(r => setTimeout(r, 300)); // sleep-ok: the border's colour transition (0.15 s) has to end

@@ -145,9 +145,8 @@ export function showBoardChatTab(boardName, agent = null) {
                         <div class="board-mention-dropdown" id="board-mention-dropdown" role="listbox" aria-label="Mention an agent" style="display:none"></div>
                     </div>
                 </div>
-                <!-- After the text box in the DOM so Tab reaches the box first, then @all, then Send; CSS order draws them under it, as the chat's composer does -->
+                <!-- The text and shared picture control precede Send in keyboard order. -->
                 <div class="toolbar toolbar-pad command-pane-toolbar board-chat-toolbar">
-                    <button type="button" class="btn btn-quiet btn-small btn-nav board-mention-chip" data-on-click="board-chat-all" title="Notify all agents">@all</button>
                     <span class="toolbar-spacer"></span>
                     <button type="button" class="btn btn-primary btn-icon btn-small btn-nav btn-send" data-on-click="board-chat-send" data-board="${escapeAttr(boardName)}" aria-label="Send message" title="Send message (Enter)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
@@ -158,9 +157,16 @@ export function showBoardChatTab(boardName, agent = null) {
         if (carried) document.getElementById('board-panel-msgs').replaceWith(carried);
 
         initGrowingTextarea(document.getElementById('board-panel-input'));
-        chatPictures = createFieldPictures({ project: boardName, scope: 'chat', field: 'content' });
+        chatPictures = createFieldPictures({ project: boardName, scope: 'chat', field: 'content', hintWhenAdded: true });
         const text = document.getElementById('board-panel-input');
-        text.after(chatPictures.node); chatPictures.attach(text.parentElement, text); // keep the editor in its original focus-ring ancestry
+        text.after(chatPictures.node);
+        const picker = chatPictures.node.querySelector('.ac-picker'), add = picker.querySelector('button'), file = picker.querySelector('input');
+        add.className = 'btn btn-quiet btn-icon btn-small attach-image-btn';
+        add.setAttribute('aria-label', 'Attach an image; type @ for a file in this folder');
+        add.title = add.getAttribute('aria-label');
+        const icon = document.createElement('span'); icon.className = 'material-icons'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = 'image'; add.replaceChildren(icon);
+        text.parentElement.append(add, file); picker.remove();
+        chatPictures.attach(text.parentElement, text); // keep the editor in its original focus-ring ancestry
         importOnce('./keep_gap.js').then(m => m.keepGap(document.getElementById('board-panel-msgs'), document.getElementById('board-panel-input')));
 
     panel.dataset.board = boardName;
