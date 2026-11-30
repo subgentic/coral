@@ -20,6 +20,18 @@ const { coralReady } = require('./helpers/wait');
             if (method === 'POST' && path === '/api/sessions/live/' + ${JSON.stringify(SESSION)} + '/wake') { window.__wakes++; window.__row.sleeping = false; window.__row.status = 'working'; if (window.T && window.T.state) window.T.state.liveSessions = [window.__row]; return json({ ok: true }); }
             if (method === 'POST' && path === '/api/board/${B}/goals') { window.__created++; }
             return real(u, o); };
+        const RealWS = window.WebSocket; // the server's own feed: a full coral_update replaces the live list (websocket.js), so its rows are the stub's row too, or the Orchestrator vanishes when the feed's
+        function WS(url, protocols) { // first full update lands after the stubbed fetch (a slow runner): no question, no Team asleep note (task #23115)
+            const socket = protocols === undefined ? new RealWS(url) : new RealWS(url, protocols);
+            if (!String(url).includes('/ws/coral')) return socket;
+            const own = Object.getOwnPropertyDescriptor(socket, 'onmessage'); let handler = null;
+            const deliver = event => { let data; try { data = JSON.parse(event.data); } catch { handler?.call(socket, event); return; }
+                if (data && data.type === 'coral_update' && Array.isArray(data.sessions)) { data.sessions = [{ ...window.__row }]; event = new MessageEvent('message', { data: JSON.stringify(data) }); }
+                handler?.call(socket, event); };
+            Object.defineProperty(socket, 'onmessage', { configurable: true, get() { return handler; }, set(v) { handler = v; if (own?.set) own.set.call(socket, v ? deliver : null); } });
+            if (!own?.set) socket.addEventListener('message', deliver);
+            return socket; }
+        WS.prototype = RealWS.prototype; for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) WS[k] = RealWS[k]; window.WebSocket = WS;
         return true; })()`; // installed at document start: the page's own reads (the live list, the goal page's Orchestrator check) already see the stub
     const load = async (url, w, h, mobile, theme, asleep) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
