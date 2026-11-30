@@ -51,6 +51,7 @@ func oldGetUsageTurns(t *testing.T, s *TokenUsageStore, q UsageTurnsQuery) []Usa
 }
 
 func TestUsageTurnsAgreeWithTheOldViewQueryOnRandomDatabases(t *testing.T) {
+	t.Parallel() // its own databases and no package switch is flipped: it runs with the other parallel tests after the serial ones, not after each of them (#22680, -race)
 	ctx := context.Background()
 	compared, bothTables, nonEmpty := 0, 0, 0
 	for seed := int64(1); seed <= 25; seed++ {
