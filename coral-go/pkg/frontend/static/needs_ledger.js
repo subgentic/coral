@@ -169,7 +169,7 @@ export function needsLedger(cfg) {
             if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer' && !actionNode.classList.contains('inbox-yesno-actions')) { answerOnly = shown[0]; actionNode.classList.add('nl-answer-only'); } // a question with no choices (task #22359): at a mouse its one button is the hover's Answer, and the row keeps no empty line for it
             if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.textContent.trim() === 'Write an answer') cfg.readQuestion(row); }, { capture: true });
         } else actionNode = null;
-        if (file && cfg.decidedFile(row)) { const dismiss = bulkActions.find(x => x.label === 'Dismiss'); if (dismiss && !dismiss.hidden?.([row]) && !dismiss.disabled?.([row])) extras.push({ label: 'Dismiss', run: () => dismiss.run([row]) }); }
+        if (file) { const dismiss = bulkActions.find(x => x.label === 'Dismiss'); if (dismiss && !dismiss.hidden?.([row]) && !dismiss.disabled?.([row])) extras.push({ label: 'Dismiss', run: () => dismiss.run([row]) }); }
         extras.push(...(cfg.secondaryActions?.(row) || []).map(entry => ({ ...entry, run: opener => entry.run(opener) })));
         const all = [...new Map(extras.map(entry => [entry.label, entry])).values()];
         const inBody = new Set(actionNode ? [actionNode.querySelector('.inbox-remove-wait') && 'Remove from Needs you', actionNode.querySelector('.inbox-open-agent') && (isPermission ? 'Open terminal' : 'Open')].filter(Boolean) : []); // a still-waiting card says each step once (#22175)
@@ -177,7 +177,7 @@ export function needsLedger(cfg) {
         if (file) {
             const save = cfg.saveLater?.(row), able = l => { const x = bulkActions.find(b => b.label === l); return x && !x.hidden?.([row]) && !x.disabled?.([row]) ? x : null; }, read = fresh ? able('Mark read') : able('Mark unread');
             hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss')];
-            more = all.filter(x => x.label === 'Open file');
+            more = all.filter(x => x.label === 'Open file' || x.label === 'Dismiss');
         } else {
             const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal' }; // the mock's hover words; the ⋯ keeps the whole name
             const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? ['Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;

@@ -104,8 +104,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
 // the hover zone's width budget (spec 6 rule 5)
 {
     const A = label => ({ label, run() {} });
-    let f = fitActions([A('Answer'), A('Dismiss')], [A('Copy link')]); assert.deepEqual(f.drawn.map(a => a.label), ['Answer', 'Dismiss'], 'Answer + Dismiss + ⋯ fit (15 characters)');
-    f = fitActions([A('Terminal'), A('Dismiss')], [A('x')]); assert.deepEqual([f.drawn.length, f.moved.length], [2, 0], 'Terminal + Dismiss + ⋯: 15 characters, fit');
+    let f = fitActions([A('Answer'), A('Dismiss')], [A('Copy link')]); assert.deepEqual(f.drawn.map(a => a.label), ['Answer'], 'Dismiss always lives in More');
+    f = fitActions([A('Terminal'), A('Dismiss')], [A('x')]); assert.deepEqual([f.drawn.length, f.moved.length], [1, 1], 'Terminal stays on hover; Dismiss moves to More');
     f = fitActions([A('View thread'), A('Dismiss')], [A('x')]); assert.deepEqual([f.drawn.map(a => a.label), f.moved.map(a => a.label)], [['View thread'], ['Dismiss']], '18 characters with a ⋯: one worded action, the other in the menu');
     f = fitActions([A('Open goal')], []); assert.deepEqual([f.drawn.length, f.moved.length], [1, 0], 'one action, no ⋯');
     f = fitActions([A('Save for later'), A('Mark unread'), A('Dismiss')], []); assert.deepEqual(f.drawn.map(a => a.label), ['Save for later'], 'a move needs the ⋯, which takes its 28 px');
