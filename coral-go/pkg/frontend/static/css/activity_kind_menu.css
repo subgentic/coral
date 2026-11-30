@@ -20,6 +20,7 @@
 /* a phone: the mock's 390 is "Group: Day" and the Filters icon; Important moves into the panel */
 @media (max-width: 767px) {
     .al-bar .list-bar-search-row > .al-important { display: none; }
+    #group-table-view .al-bar .list-bar-search-row > .list-bar-search-wrap { display: none; } /* the mock's 390 has no search box: the top bar's pill is the search. Not left to .phone-searched, which the pill adds only when it repaints: a bar drawn after it showed the box (UI/UX's MUST on task #22621) */
     .al-kind-important { display: flex; }
     .al-bar .al-visible-group .al-by { display: none; }
     .al-bar .list-bar-search-row { justify-content: flex-start; }
