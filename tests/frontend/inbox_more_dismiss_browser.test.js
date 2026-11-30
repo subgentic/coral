@@ -2,6 +2,7 @@
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
+const silent = require('./helpers/silent_dismiss');
 const { coralReady } = require('./helpers/wait');
 
 (async () => {
@@ -37,6 +38,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 3`, `${at}three review rows`, 15000);
             await ev(`document.querySelectorAll('.nl-group-toggle[aria-expanded=false]').forEach(b=>b.click());if(innerWidth<768)document.querySelector('.nl-phone-select').click();true`);
+            await silent.installGuard(ev);
             const first = `document.querySelector('${T} .nl-file')`;
             await ev(`(${first}).querySelector('[data-ir-ctl="menu"]').click();true`);
             await waitFor(`(${first}).querySelector('[role=menu]:not([hidden])')`, at+'file More opens');
@@ -61,6 +63,7 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(await ev('window.__closeBodies[1]'),{undo:true},at+'question Undo uses existing route');
             await ev(`(async()=>{const R=await import((window.__coralStatic||'/static/')+'inbox_row.js');window.__rowMenus=[];for(const kind of ['item','question','task','permission'])for(const phone of [false,true]){const m={kind,title:kind,key:kind,open:{run(){}},actions:[{label:'Dismiss',run(){}}],more:[{label:'Delete',danger:true,run(){}},{label:'Open file',run(){}}]};const row=R.rowOf(m,{phone}).row;window.__rowMenus.push({kind,phone,hover:[...row.querySelectorAll('.ir-hover>button')].map(b=>b.textContent),menu:R.menuItems(m,{phone}).map(a=>a.label)});}return true})()`);
             for(const r of await ev('window.__rowMenus')){assert.ok(!r.hover.includes('Dismiss'),at+r.kind+' Dismiss only in More');assert.ok(r.menu.indexOf('Dismiss')>r.menu.indexOf('Open file')&&r.menu.indexOf('Dismiss')<r.menu.indexOf('Delete'),at+r.kind+' shared safe order');}
+            assert.deepEqual(await silent.reached(ev),[],at+'Dismiss sends nothing to an agent');
             await removeBoards(ev,['bulk']).catch(()=>{});
         }
     } finally { await removeBoards(ev,['bulk']).catch(()=>{});await client.close(); }
