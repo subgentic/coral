@@ -153,8 +153,22 @@ export function lineChart(points, { fmt = String, phone = false, dots = false, t
             svg.append(hit);
         });
     }
-    const last = xy.map((q, i) => q && i).filter(i => i !== null && i !== undefined).at(-1);
-    if (last != null) { const e = xy[last]; if (!dots) svg.append(sv('circle', { cx: e[0], cy: e[1], r: 4, class: 'atab-dot' })); svg.append(sv('text', { x: e[0] - 7, y: e[1] - 9, 'text-anchor': 'end', class: 'atab-end' }, fmt(points[last].value))); }
+    const marked = selected >= 0 && xy[selected] ? selected : xy.map((q, i) => q && i).filter(i => i !== null && i !== undefined).at(-1); // the label belongs to the selected day, else the last one
+    if (marked != null) {
+        const e = xy[marked];
+        if (!dots) svg.append(sv('circle', { cx: e[0], cy: e[1], r: 4, class: 'atab-dot' }));
+        const text = fmt(points[marked].value), w = text.length * 8 + 4, h = 14, gap = 8, drawn = xy.filter(Boolean);
+        // beside the point (right, flipping to the left at the right edge), above or below it: the first box that covers neither the line nor another point
+        const boxes = [];
+        for (const side of (e[0] + gap + w <= W - 4 ? [1, -1] : [-1, 1])) for (const up of [1, -1]) boxes.push({ side, x: side > 0 ? e[0] + gap : e[0] - gap - w, y: up > 0 ? e[1] - gap - h + 4 : e[1] + gap });
+        const hits = b => { const r = { l: b.x, r: b.x + w, t: b.y, b: b.y + h };
+            let n = b.y < pt - 6 || b.y + h > pt + ih + 6 ? 4 : 0;
+            xy.forEach((q, i) => { if (q && i !== marked && q[0] > r.l - 4 && q[0] < r.r + 4 && q[1] > r.t - 4 && q[1] < r.b + 4) n++; });
+            xy.forEach((q, i) => { const o = xy[i + 1]; if (!q || !o) return; for (let t = 0; t <= 1; t += 0.05) { const px = q[0] + (o[0] - q[0]) * t, py = q[1] + (o[1] - q[1]) * t; if (px > r.l - 1 && px < r.r + 1 && py > r.t - 1 && py < r.b + 1) { n++; break; } } });
+            return n; };
+        const best = boxes.map(b => ({ b, n: hits(b) })).sort((a, b) => a.n - b.n)[0].b;
+        svg.append(sv('text', { x: best.side > 0 ? best.x : best.x + w, y: best.y + h - 3, 'text-anchor': best.side > 0 ? 'start' : 'end', class: 'atab-end' }, text));
+    }
     return svg;
 }
 
