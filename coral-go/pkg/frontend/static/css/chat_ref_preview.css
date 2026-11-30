@@ -1,5 +1,6 @@
 /* Approved task preview mock #22764 / build #22807. Lazy, never startup CSS. */
 .ref-preview {
+ --ref-preview-primary: #1f6feb;
  --ref-preview-text: #e8e8ec;
  --ref-preview-muted: #9a9aa6;
  --ref-preview-success: #3fb950;
@@ -21,7 +22,7 @@
 .ref-preview-ok { color: var(--ref-preview-success); background: var(--ref-preview-success-fill); border-color: transparent; }
 .ref-preview-warn { color: var(--ref-preview-warning); background: var(--ref-preview-warning-fill); border-color: transparent; }
 .ref-preview-assignee { display: inline-flex; align-items: center; }
-.ref-preview-avatar { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: var(--avatar-3); color: var(--text-on-accent); font-size: var(--fs-sm); font-weight: var(--fw-title); align-items: center; justify-content: center; margin-right: 4px; }
+.ref-preview-avatar { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: var(--avatar-3); color: var(--text-on-accent); font-size: var(--fs-avatar); font-weight: var(--fw-title); align-items: center; justify-content: center; margin-right: 4px; }
 .ref-preview-goal { display: block; font-size: var(--fs-base); color: var(--ref-preview-goal); text-decoration: none; overflow-wrap: anywhere; }
 .ref-preview-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-ledger-meta); border-left: 2px solid var(--border-light); padding-left: 8px; margin: 8px 0; }
 .ref-preview-note b { display: block; font-size: var(--fs-sm); color: var(--ref-preview-muted); font-weight: var(--fw-strong); }
@@ -32,7 +33,7 @@
 .ref-preview-buttons .btn { border-radius: var(--radius-lg); padding: 5px 12px; font-size: var(--fs-base); font-weight: var(--fw-strong); min-height: 0; transition: none; }
 .ref-preview-copy { background: var(--bg-tertiary); border: 1px solid var(--border-light); }
 .ref-preview-active { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--radius-xs); }
-.ref-preview-scrim { position: fixed; inset: 0; z-index: 100009; background: rgba(0,0,0,.4); }
+.ref-preview-scrim { position: fixed; inset: 0; z-index: 100009; background: rgba(var(--black-rgb),.4); }
 .ref-preview-sheet { left: 0; right: 0; bottom: 0; width: 100%; max-width: none; max-height: calc(100dvh - 8px); padding: 8px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
 .ref-preview-grab { width: 36px; height: 4px; background: var(--border-light); border-radius: 2px; margin: 0 auto 10px; }
 .ref-preview-sheet .ref-preview-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-md); }
@@ -54,5 +55,8 @@
 .ref-preview-goal-card:not(.ref-preview-sheet) { width: 380px; }
 .ref-preview-goal:hover, .ref-preview-goal:focus-visible { text-decoration: underline; }
 
-.ref-preview-buttons .ref-preview-open { background: #1f6feb; color: var(--text-on-accent); border: 0; line-height: normal; }
+.ref-preview-buttons .ref-preview-open { background: var(--ref-preview-primary); color: var(--text-on-accent); border: 0; line-height: normal; }
 .ref-preview-buttons .ref-preview-copy { color: var(--ref-preview-text); line-height: normal; }
+
+.ref-preview-loading { color: var(--ref-preview-muted); }
+.ref-preview-unavailable-note { margin-top: 8px; }
