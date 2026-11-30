@@ -31,11 +31,11 @@ const { guardSettings } = require('./helpers/settings_guard');
 
         for (const [tag, w, h, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {
             const name = `plan-${tag}.md`, REPLY = `Yes, Friday still works for the ${tag} plan.`;
-            const v1 = await upload(name, `# Plan\n\n${QUOTE}, with the team behind it.\n\nThe first step is the folder.\n`);
+            const v1 = await upload(name, `# Plan (${tag})\n\n${QUOTE}, with the team behind it.\n\nThe first step is the folder.\n`);
             const c1 = await api('POST', `/api/artifacts/${v1}/comments`, { body: 'Is Friday right?', anchor: { quote: QUOTE }, board: B });
             if (c1.status >= 300) throw new Error('comment: ' + JSON.stringify(c1.body));
             const parent = c1.body.id;
-            const v2 = await upload(name, `# Plan\n\n${QUOTE}, with the team behind it.\n\nThe first step is the folder, then the details.\n`, v1);
+            const v2 = await upload(name, `# Plan (${tag})\n\n${QUOTE}, with the team behind it.\n\nThe first step is the folder, then the details.\n`, v1);
 
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -48,9 +48,9 @@ const { guardSettings } = require('./helpers/settings_guard');
             await ev(`${card}.querySelector('.ac-replybox').click(); true`);
             await waitFor(`!!${card}?.querySelector('.ac-composer textarea')`, `${tag}: the reply box`, 5000);
             await ev(`${card}.querySelector('.ac-composer textarea').focus(); true`); await Input.insertText({ text: REPLY });
-            const before = await ev(`(() => { const f = ${card}.querySelector('.ac-composer'); return { note: (f.querySelector('.ac-old-reply-note')?.textContent || ''), buttons: [...f.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()) }; })()`);
+            const before = await ev(`(() => { const f = ${card}.querySelector('.ac-composer'); return { note: (f.querySelector('.ac-old-reply-note')?.textContent || ''), thread: (${card}.querySelector('.ac-old-thread')?.textContent || ''), buttons: [...f.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()) }; })()`);
             console.log(`${tag} composer ` + JSON.stringify(before));
-            check(/v1/.test(before.note) && /not kept with your drafts/.test(before.note), `${tag}: before sending, the reply box says the thread is on v1 and the reply goes there now, not with the drafts: ${JSON.stringify(before)}`);
+            check(/on v1/.test(before.thread) && /posts to that thread now/.test(before.note) && /not kept with your drafts/.test(before.note), `${tag}: before sending, the reply box says the thread is on v1 and the reply goes there now, not with the drafts: ${JSON.stringify(before)}`);
             const shot = async what => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; require('node:fs').mkdirSync(dir, { recursive: true }); require('node:fs').writeFileSync(`${dir}/old-version-reply-${what}-${tag}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }; // CORAL_SCREENSHOT_DIR: the reply box, then the thread after Save
             await ev(`${card}.scrollIntoView({ block: 'center' }); true`); await shot('typed');
             await ev(`${card}.querySelector('.ac-composer .ac-send').click(); true`);
