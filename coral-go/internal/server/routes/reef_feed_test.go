@@ -96,6 +96,7 @@ func TestTheReefFeedIsCappedAndSaysWhereToContinue(t *testing.T) {
 
 func TestTheReefFeedRefusesWindowsThatAreTooBigOrBackwards(t *testing.T) {
 	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
 	now := time.Now().UTC()
 	for name, q := range map[string]string{
 		"over a week": "?from=" + now.Add(-8*24*time.Hour).Format(time.RFC3339) + "&to=" + now.Format(time.RFC3339),

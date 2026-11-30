@@ -141,6 +141,8 @@ GET /api/board/{project}/paused view
 GET /api/board/{project}/peek view
 GET /api/board/{project}/proposals view
 GET /api/board/{project}/queue view
+GET /api/board/{project}/reef never
+GET /api/board/{project}/reef/now never
 GET /api/board/{project}/relay-targets never
 GET /api/board/{project}/reminder view
 GET /api/board/{project}/review-size never
