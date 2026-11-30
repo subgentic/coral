@@ -55,7 +55,7 @@ const ITEMS = [
                 assert.equal(b.placeholder, 'Search saved items', `${label}: the search says "Search saved items" as the mock does`);
                 const q = b.list.find(c => c.name === 'search');
                 assert.ok(q.w >= 180 && q.w <= 200, `${label}: the search is about 190 px wide (mock), not the whole row: ${q.w}`);
-                assert.ok(Math.abs(filters.right - b.rowRight) <= 2, `${label}: Filters sits at the row's right edge: ${JSON.stringify([filters, b.rowRight])}`);
+                assert.ok(filters.left >= q.right - 1 && Math.abs(filters.top - q.top) <= 6 && filters.right <= b.rowRight + 2, `${label}: Filters follows the search on its row, left-aligned (task #23103): ${JSON.stringify([filters, b.rowRight])}`);
                 assert.ok(new Set(b.list.map(c => c.top)).size === 1, `${label}: one row: ${JSON.stringify(b.list)}`);
             } else {
                 assert.deepEqual(order, ['all', 'files', 'messages', 'filters'], `${label}: the chips and the Filters icon, nothing else: ${JSON.stringify(names)}`);

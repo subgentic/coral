@@ -64,7 +64,7 @@ const WORLD = `(() => {
                 if (w < 640) check(m.h2.r - m.h2.l <= 2 && m.cnt.r - m.cnt.l > 4, `${at}the title is one pixel and the count stays: ${JSON.stringify([m.h2, m.cnt])}`);
                 else check(Math.abs(m.h2.cy - m.cnt.cy) <= 10 && m.h2.r <= m.cnt.l + 1, `${at}the count follows the title on one line: ${JSON.stringify([m.h2, m.cnt])}`);
                 if (mobile) check(m.phoneTitle === 'Artifacts', `${at}the phone bar names the folder`);
-                else check(zoom ? m.search.t >= m.h2.t - 1 : Math.abs((m.search.t + m.search.b) / 2 - m.h2.cy) <= 4 && m.search.l >= m.cnt.r - 1, `${at}the search follows the title on its line (inbox mock v4 and the Operator, task #22620; at 200% it may wrap under it): ${JSON.stringify([m.h2, m.search])}`);
+                else check(zoom ? m.search.t >= m.h2.t - 1 : m.search.t >= m.h2.b - 1 && m.search.l <= m.h2.l + 1, `${at}the search is on the row under the title, at its left edge (the Operator, task #23103): ${JSON.stringify([m.h2, m.search])}`);
                 if (mobile) {check(m.phoneSearch && m.phoneSearch.b-m.phoneSearch.t>=44, `${at}the search magnifier is in the phone bar (task #22717)`);check(m.controls && !m.filtSeen, `${at}a phone's bar is Sort and Group only, no filter icon (inbox mock v4, task #22620): ${JSON.stringify([m.controls,m.filt])}`);}
                 else check(zoom && w < 768 ? m.filt.t >= m.search.t : (m.filt.t < m.search.b && m.filt.l >= m.search.r - 1), `${at}the filter icon is on the search's row, after it (at 200% on a phone it may wrap under it): ${JSON.stringify([m.search, m.filt])}`);
             } else check(false, `${at}the header parts are missing: ${JSON.stringify(m)}`);
