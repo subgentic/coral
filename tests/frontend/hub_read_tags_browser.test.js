@@ -118,7 +118,7 @@ const HEX = n => String(n).repeat(64);
         await ev(`document.querySelector('#team-panel-artifacts [data-artifact-id]').click();true`);
         await waitFor(`!!document.querySelector('.detail-head .artifact-tag-list')`,'read-only tag chips');
         assert.equal(await ev(`[...document.querySelectorAll('.detail-head .artifact-tag-add, .detail-head .artifact-tag-remove')].filter(b=>b.getClientRects().length).length`),0,'Hub file sheet has no tag editor controls');
-        await ev(`document.querySelector('#team-panel-artifacts tbody input[type=checkbox]').click();true`);
+        await ev(`document.querySelector('#team-panel-artifacts .ir-row input[type=checkbox], #team-panel-artifacts tbody input[type=checkbox]').click();true`);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .dt-bar-count')`,'artifact selection bar');
         assert.equal(await ev(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar button')].some(b=>/^(Tag|Untag)$/.test(b.textContent))`),false,'Hub bulk tag editor is unavailable');
         assert.deepEqual(await ev(`window.__rejects`),[],'every write obeyed the server rule');
