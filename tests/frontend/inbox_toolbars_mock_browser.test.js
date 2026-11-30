@@ -1,8 +1,8 @@
 // Task #22678 (UI/UX's sweep, task #22672, inbox mock v4): the Needs you and Goals toolbars are the mock's.
 // Needs you (Waiting on you): search, "Group by: Goal", "Show tasks: On", then "Kind: All" at the right, saying its value. The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
 //   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot, no Collapse all.
-// Goals: search, "View: Nested (Goal > Task > Items)" ("View: Nested" on a phone), then Collapse all and New goal at the right. No State button, no Filters icon, no robot: View opens the one panel,
-//   View first, then State, then the old Filters fields.
+// Goals: search, "View: Nested (Goal > Task > Items)" ("View: Nested" on a phone), the shared Filters button, then Collapse all and New goal at the right. No State button, no robot. View is its own menu
+//   (Nested or Flat tasks); Filters opens the panel, State first, then the other filters (task #22888, the Operator: was View opening the panel, task #22678).
 // Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
 // Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
 const assert = require('node:assert/strict');
@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { pickGoalView } = require('./helpers/goal_state_menu');
 const BASE = require('./test_base').BASE;
 
 const TEAM = 'tbmock-' + Date.now().toString(36);
@@ -93,31 +94,31 @@ const GOALS = [
             const goals = await controls();
             const gw = goals.list.map(c => c.name);
             assert.ok(!goals.robot, `${label}: Goals has no robot: ${JSON.stringify(gw)}`);
-            assert.ok(!gw.some(t => /^State:|Filters/.test(t)), `${label}: no State button and no Filters icon on the bar: ${JSON.stringify(gw)}`);
-            const gorder = gw.map(t => t === 'search' ? 'search' : /^View:/.test(t) ? 'view' : /^(Collapse|Expand) all$/.test(t) ? 'fold' : /New goal/.test(t) || /^\+$|^add$/.test(t) ? 'new' : t);
+            assert.ok(!gw.some(t => /^State:/.test(t)) && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: no State button; the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
+            const gorder = goals.list.map(c => c.name === 'search' ? 'search' : /^View:/.test(c.name) ? 'view' : /list-bar-toggle/.test(c.cls) ? 'filters' : /^(Collapse|Expand) all$/.test(c.name) ? 'fold' : /New goal/.test(c.name) || /^\+$|^add$/.test(c.name) ? 'new' : c.name);
             const view = goals.list.find(c => /^View:/.test(c.name));
             assert.equal(view?.name, mobile ? 'View: Nested' : 'View: Nested (Goal > Task > Items)', `${label}: View says the view as the mock does: ${JSON.stringify(gw)}`);
             if (!mobile) {
-                assert.deepEqual(gorder, ['search', 'view', 'fold', 'new'], `${label}: search, View, Collapse all, New goal: ${JSON.stringify(gw)}`);
-                const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search');
-                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && fold.left - view.right > 40 && view.left - search.right < 16, `${label}: View sits beside the search; Collapse all and New goal are at the right: ${JSON.stringify(goals.list)}`);
+                assert.deepEqual(gorder, ['search', 'view', 'filters', 'fold', 'new'], `${label}: search, View, Filters, Collapse all, New goal: ${JSON.stringify(gw)}`);
+                const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search'), filt = goals.list.find(c => /list-bar-toggle/.test(c.cls));
+                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && filt.left - view.right > 40 && view.left - search.right < 16 && fold.left - filt.right < 16, `${label}: View sits beside the search; Filters, Collapse all and New goal are at the right: ${JSON.stringify(goals.list)}`);
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goals-fold-all .material-icons')].filter(i => i.getClientRects().length).length`), 0, `${label}: Collapse all is its words, no icon, as the mock shows`);
             }
             for (const c of goals.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
             assert.ok(goals.over <= 0, `${label}: no sideways scroll (${goals.over} px)`);
             await shot(`toolbars-goals-${label}`);
-            // View opens the one panel: View, State, then the old Filters fields
-            await ev(`document.querySelector('#group-table-view .goals-view-switch').click(); true`);
-            await waitFor(`document.querySelector('#group-table-view .goals-view-switch').getAttribute('aria-expanded') === 'true'`, `${label}: View opens its panel`, 5000);
+            // Filters opens the panel: State, then the other filters (task #22888)
+            await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
+            await waitFor(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').getAttribute('aria-expanded') === 'true'`, `${label}: Filters opens its panel`, 5000);
             const fields = await ev(`[...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
-            assert.deepEqual(fields.slice(0, 4), ['View', 'State', 'Team', 'Driver'], `${label}: the panel starts with View and State, then the old Filters fields: ${JSON.stringify(fields)}`);
+            assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${label}: the panel starts with State, then the other filters: ${JSON.stringify(fields)}`);
             assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gl-state-menu > button')?.textContent || '')`), `${label}: State opens on Active in the panel`);
             await shot(`toolbars-goals-panel-${label}`);
-            // the panel's View switches to Flat tasks, and the bar's View says it
-            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'flat'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await waitFor(`/^View: Flat/.test(document.querySelector('#group-table-view .goals-view-switch').textContent.trim())`, `${label}: View says Flat tasks`, 5000);
-            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'nested'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await ev(`document.querySelector('#group-table-view .goals-view-switch').getAttribute('aria-expanded') === 'true' && document.querySelector('#group-table-view .goals-view-switch').click(); true`);
+            await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
+            // View's own menu switches to Flat tasks, and View says it
+            await pickGoalView(ev, waitFor, 'flat');
+            assert.ok(/^View: Flat/.test(await ev(`document.querySelector('#group-table-view .goals-view-switch').textContent.trim()`)), `${label}: View says Flat tasks`);
+            await pickGoalView(ev, waitFor, 'nested');
         }
     } finally { await removeBoards(ev, [TEAM]).catch(() => {}); await client.close(); }
     console.log('inbox_toolbars_mock_browser: ok');
