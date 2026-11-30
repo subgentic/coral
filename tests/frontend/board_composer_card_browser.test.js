@@ -110,7 +110,7 @@ const { coralReady } = require('./helpers/wait');
                 const words='@all Picture reference '+where;
                 await ev(`document.getElementById('board-panel-input').value=${JSON.stringify(words)};document.querySelector('#board-chat-input-pane .btn-send').click();true`);
                 await waitFor(`document.getElementById('board-panel-input').value===''`, 'picture message sent');
-                const sent=await ev(`fetch('/api/board/${board}/messages?limit=50').then(r=>r.json()).then(j=>(Array.isArray(j)?j:j.messages||[]).find(m=>m.content===${JSON.stringify(words)}))`);
+                const sent=await ev(`fetch('/api/board/${board}/messages/all?limit=50').then(r=>r.json()).then(j=>(Array.isArray(j)?j:j.messages||[]).find(m=>m.content===${JSON.stringify(words)}))`);
                 assert.ok(sent,`${where}: manually typed @all and words stored`);assert.equal(sent.images.content.length,1,`${where}: picture stored with message`);
                 assert.ok(await ev(`document.querySelector('#board-chat-input-pane .ac-images-hint').hidden`),`${where}: privacy note hides again after sending`);
                 // The focus ring is the chat's: the card's border turns to the accent while the box has focus.
