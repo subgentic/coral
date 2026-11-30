@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 const REPO = 'subgentic/coral';
 const MID = 'feat/free-width'; // "subgentic/coral : feat/free-width", 33 characters: more than the old 22, and it fits a 1280 header beside the name and the buttons
@@ -18,7 +18,7 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
     const { Input } = client;
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const S = `(window.__coralStatic || '/static/')`;
-    const settle = () => ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`);
+    const settle = () => ev(framesJs(2));
     const geo = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), hr = h.getBoundingClientRect(), cs = getComputedStyle(h);
         const left = h.querySelector('.terminal-header-left'), label = document.getElementById('terminal-header-label'), br = document.getElementById('terminal-header-branch'), t = br.querySelector('.terminal-branch-text'), icon = br.querySelector('svg');
         const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; };
