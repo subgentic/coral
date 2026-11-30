@@ -43,7 +43,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`!!document.querySelector('.saved-ledger') && document.querySelectorAll('.saved-ledger .sl-row').length === 2`, at + 'Saved lists the two files', 15000);
             await ev(framesJs(4));
             if (!mobile) { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 5 }); await ev(framesJs(3)); }
-            // the shared row (task #22405, mock v4): no buttons at rest; with the pointer on it, Remove and More take Status and Time's place and the star shows in its own slot; a phone has one 44x44 "..." menu
+            // the shared row (task #22405, mock v4): no buttons at rest; with the pointer on it, Remove and More sit below Status and Time and the star shows in its own slot; a phone has one 44x44 "..." menu
             const row = `[...document.querySelectorAll('.saved-ledger .sl-row')].find(r => /plan-1\\.md/.test(r.textContent))`; // plan-2 is newer, so it is first (newest saved first)
             const rest = await ev(`(() => { const r = ${row}; return { tag: r.querySelector('.ir-status')?.textContent.trim(), actions: getComputedStyle(r.querySelector('.ir-actions')).visibility, approve: !!r.querySelector('[data-slot="approve"], .inbox-approve-action') }; })()`);
             check(rest.tag === 'To review' && !rest.approve, at + 'the row says To review and has no Approve: ' + JSON.stringify(rest));
@@ -52,7 +52,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 const at1 = await ev(`(() => { const r = ${row}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: at1.x, y: at1.y }); await ev(framesJs(3));
                 const hover = await ev(`(() => { const r = ${row}, star = r.querySelector('button.ir-star'); return { shown: getComputedStyle(r.querySelector('.ir-actions')).visibility, names: [...r.querySelectorAll('.ir-actions > button')].map(b => b.getAttribute('aria-label')), star: star && getComputedStyle(star).visibility === 'visible' ? star.getAttribute('aria-label') : null, right: [...r.querySelectorAll('.ir-status, .ir-time')].every(n => getComputedStyle(n).visibility === 'hidden') ? 'none' : 'shown' }; })()`);
-                check(hover.shown === 'visible' && hover.right === 'none' && hover.star === 'Star plan-1.md' && JSON.stringify(hover.names) === JSON.stringify(['Remove: plan-1.md', 'More actions: plan-1.md']), at + 'on hover Remove and More take Status and Time\'s place, the star shows: ' + JSON.stringify(hover));
+                check(hover.shown === 'visible' && hover.right === 'shown' && hover.star === 'Star plan-1.md' && JSON.stringify(hover.names) === JSON.stringify(['Remove: plan-1.md', 'More actions: plan-1.md']), at + 'on hover Remove and More sit below Status and Time, the star shows: ' + JSON.stringify(hover));
             } else {
                 const dots = await ev(`(() => { const b = ${row}.querySelector('[data-ir-ctl="menu"]'), r = b.getBoundingClientRect(); return { w: r.width, h: r.height, label: b.getAttribute('aria-label') }; })()`);
                 check(dots.w >= 44 && dots.h >= 44 && dots.label === 'More actions: plan-1.md', at + 'a phone row has a 44x44 menu: ' + JSON.stringify(dots));
