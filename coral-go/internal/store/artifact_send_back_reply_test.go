@@ -72,3 +72,42 @@ func TestAPlainReplyOnASendBackIsNotNewsButAFlaggedOneIs(t *testing.T) {
 	assert.False(t, note[artA].NeedsYou)
 	assert.Zero(t, unseen()[artA])
 }
+
+// Task #22924: the read is one row per file whatever the replies add up to, it names the same reply as before (newest send-back thread, newest reply in it), and a cap bounds the files it answers for.
+func TestLatestSendBackRepliesIsOnePerFileAndCapped(t *testing.T) {
+	ctx := context.Background()
+	s := newCommentStore(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	mk := func(artifact string, parent *int64, kind, body string, n int) ArtifactComment {
+		c, err := s.CreateArtifactComment(ctx, ArtifactComment{ArtifactID: artifact, Board: "team-a", ParentID: parent, Body: body, AuthorIssuer: "i", AuthorSubject: "u", AuthorName: "Dev", AuthorKind: kind})
+		require.NoError(t, err)
+		stamp(t, s, c.ID, now.Add(time.Duration(n)*time.Second))
+		return c
+	}
+	old := mk(artA, nil, "owner", SendBackPrefix+"first", 0)
+	newer := mk(artA, nil, "owner", SendBackPrefix+"second", 1)
+	for i := 0; i < 60; i++ { // many replies in the older thread, some after the newer thread began: the newest THREAD still names the file
+		mk(artA, &old.ID, "agent", "old reply", 2+i)
+	}
+	for i := 0; i < 40; i++ {
+		mk(artA, &newer.ID, "agent", "new reply", 100+i)
+	}
+	last := mk(artA, &newer.ID, "agent", "the last one", 200)
+	require.NoError(t, s.FlagReplyNeedsYou(ctx, last.ID))
+	other := mk(artB, nil, "owner", SendBackPrefix+"other", 3)
+	mk(artB, &other.ID, "agent", "b reply", 4)
+
+	got, err := s.LatestSendBackReplies(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, 2, "one answer per file")
+	assert.Equal(t, "the last one", got[artA].Body)
+	assert.True(t, got[artA].NeedsYou)
+	assert.Equal(t, "b reply", got[artB].Body)
+
+	defer func(c int) { sendBackRepliesCap = c }(sendBackRepliesCap)
+	sendBackRepliesCap = 1
+	got, err = s.LatestSendBackReplies(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, 1, "the cap bounds how many files it answers for")
+	assert.Contains(t, got, artB, "the file whose reply was written last stays")
+}

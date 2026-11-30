@@ -188,7 +188,11 @@ type AgentReplyNote struct {
 	NeedsYou bool
 }
 
-// LatestSendBackReplies answers, per artifact, the newest agent reply in the thread of its newest send-back (the top comment that opens with SendBackPrefix). One read for every file; nothing is marked seen.
+// sendBackRepliesCap is the most files LatestSendBackReplies answers for, newest reply first (task #22924): the read is one row per file, never one per reply.
+var sendBackRepliesCap = 2000
+
+// LatestSendBackReplies answers, per artifact, the newest agent reply in the thread of its newest send-back (the top comment that opens with SendBackPrefix). Nothing is marked seen. The database picks that one reply
+// per file (a window over the file's threads, newest thread then newest reply), so the read is as long as the number of files sent back, at most sendBackRepliesCap of them, whatever the replies add up to (task #22924).
 func (s *SessionStore) LatestSendBackReplies(ctx context.Context) (map[string]AgentReplyNote, error) {
 	var rows []struct {
 		ArtifactID string `db:"artifact_id"`
@@ -199,22 +203,19 @@ func (s *SessionStore) LatestSendBackReplies(ctx context.Context) (map[string]Ag
 		Flagged    int    `db:"flagged"`
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `
-		SELECT c.artifact_id AS artifact_id, c.id AS root_id, r.author_name AS agent, r.created_at AS at, r.body AS body, (f.comment_id IS NOT NULL) AS flagged
-		FROM artifact_comments r
-		JOIN artifact_comments c ON c.id = r.parent_id
-		LEFT JOIN artifact_reply_needs_you f ON f.comment_id = r.id
-		WHERE r.author_kind = 'agent' AND r.deleted_at IS NULL
-		  AND c.author_kind = 'owner' AND c.parent_id IS NULL AND c.deleted_at IS NULL AND substr(c.body, 1, ?) = ?
-		ORDER BY c.id, r.id`, len(SendBackPrefix), SendBackPrefix); err != nil {
+		SELECT artifact_id, root_id, agent, at, body, flagged FROM (
+			SELECT c.artifact_id AS artifact_id, c.id AS root_id, r.id AS reply_id, r.author_name AS agent, r.created_at AS at, r.body AS body, (f.comment_id IS NOT NULL) AS flagged,
+			       ROW_NUMBER() OVER (PARTITION BY c.artifact_id ORDER BY c.id DESC, r.id DESC) AS rn
+			FROM artifact_comments r
+			JOIN artifact_comments c ON c.id = r.parent_id
+			LEFT JOIN artifact_reply_needs_you f ON f.comment_id = r.id
+			WHERE r.author_kind = 'agent' AND r.deleted_at IS NULL
+			  AND c.author_kind = 'owner' AND c.parent_id IS NULL AND c.deleted_at IS NULL AND substr(c.body, 1, ?) = ?
+		) WHERE rn = 1 ORDER BY reply_id DESC LIMIT ?`, len(SendBackPrefix), SendBackPrefix, sendBackRepliesCap); err != nil {
 		return nil, err
 	}
-	root := map[string]int64{}
-	out := map[string]AgentReplyNote{}
-	for _, r := range rows { // ordered by thread, then reply: the last reply of the newest thread wins
-		if r.RootID < root[r.ArtifactID] {
-			continue
-		}
-		root[r.ArtifactID] = r.RootID
+	out := make(map[string]AgentReplyNote, len(rows))
+	for _, r := range rows {
 		out[r.ArtifactID] = AgentReplyNote{Agent: r.Agent, At: r.At, Body: r.Body, NeedsYou: r.Flagged != 0}
 	}
 	return out, nil
