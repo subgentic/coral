@@ -1,6 +1,4 @@
 // #22946: every offered Dismiss is in shared More; real file transport and Undo at both widths.
-// Select several Needs you items and dismiss them at once, on a desktop as on a phone (#15015, the Operator): Select starts a select mode (a checkbox per row, Select all, the count), a shift-click selects a range, Dismiss acts on all of them
-// (one request per item through the row's own route; the notice says how many and holds Undo), and Done or Escape leaves select mode. 1280 px (the mouse) and 390 px (the touch bar). The fixture and its routes are the bulk Undo suite's.
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
@@ -42,12 +40,24 @@ const { coralReady } = require('./helpers/wait');
             const first = `document.querySelector('${T} .nl-file')`;
             await ev(`(${first}).querySelector('[data-ir-ctl="menu"]').click();true`);
             await waitFor(`(${first}).querySelector('[role=menu]:not([hidden])')`, at+'file More opens');
-            assert.deepEqual(await ev(`[...(${first}).querySelectorAll('[role=menuitem]')].map(b=>b.textContent.trim())`), mobile ? ['Open', 'Open file', 'Dismiss'] : ['Open file', 'Dismiss'], at+'pending file offers Dismiss after Open');
+            assert.deepEqual(await ev(`[...(${first}).querySelectorAll('[role=menuitem]')].map(b=>b.textContent.trim())`), mobile ? ['Open', 'Open file', 'Dismiss', 'Save for later', 'Mark unread'] : ['Open file', 'Dismiss'], at+'pending file offers Dismiss after Open');
             await ev(`[...(${first}).querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
             await waitFor(`document.querySelectorAll('${T} .nl-file').length===2`, at+'Dismiss removes the pending file');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t=>/Dismissed/.test(t.textContent)&&t.querySelector('button'))`,at+'file Undo toast');
             await ev(`[...document.querySelectorAll('.toast')].find(t=>/Dismissed/.test(t.textContent)).querySelector('button').click();true`);
             await waitFor(`document.querySelectorAll('${T} .nl-file').length===3`,at+'Undo restores file');
+            await ev(`(async()=>{window.__asks=[{board:'bulk',board_label:'Bulk',kind:'ask',id:42,asker:'Writer',text:'May I publish the draft?',at:new Date().toISOString()}];window.__closeBodies=[];const orig=window.fetch;window.fetch=(u,o={})=>{const path=new URL(String(u),location.href).pathname;const json=b=>Promise.resolve(new Response(JSON.stringify(b),{headers:{'Content-Type':'application/json'}}));if(path==='/api/operator-asks')return json(window.__asks);if(path==='/api/board/bulk/asks/42/close'){const b=JSON.parse(o.body);window.__closeBodies.push(b);window.__asks=b.undo?[{board:'bulk',board_label:'Bulk',kind:'ask',id:42,asker:'Writer',text:'May I publish the draft?',at:new Date().toISOString()}]:[];return json({ok:true});}return orig(u,o);};await import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true));return true})()`);
+            const question = `document.querySelector('${T} .nl-question')`;
+            await waitFor(`${question}`,at+'question appears');
+            await ev(`document.querySelectorAll('.toast').forEach(t=>t.remove());(${question}).querySelector('[data-ir-ctl="menu"]').click();true`);
+            await waitFor(`(${question}).querySelector('[role=menu]:not([hidden])')`,at+'question More opens');
+            await ev(`[...(${question}).querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
+            await waitFor(`!${question}`,at+'Dismiss removes question');
+            await waitFor(`[...document.querySelectorAll('.toast')].some(t=>/Dismissed/.test(t.textContent)&&t.querySelector('button'))`,at+'question Undo toast');
+            assert.deepEqual(await ev('window.__closeBodies'),[{note:'Dismissed by the operator'}],at+'question closes quietly');
+            await ev(`[...document.querySelectorAll('.toast')].find(t=>/Dismissed/.test(t.textContent)).querySelector('button').click();true`);
+            await waitFor(`${question}`,at+'Undo restores question');
+            assert.deepEqual(await ev('window.__closeBodies[1]'),{undo:true},at+'question Undo uses existing route');
             await ev(`(async()=>{const R=await import((window.__coralStatic||'/static/')+'inbox_row.js');window.__rowMenus=[];for(const kind of ['item','question','task','permission'])for(const phone of [false,true]){const m={kind,title:kind,key:kind,open:{run(){}},actions:[{label:'Dismiss',run(){}}],more:[{label:'Delete',danger:true,run(){}},{label:'Open file',run(){}}]};const row=R.rowOf(m,{phone}).row;window.__rowMenus.push({kind,phone,hover:[...row.querySelectorAll('.ir-hover>button')].map(b=>b.textContent),menu:R.menuItems(m,{phone}).map(a=>a.label)});}return true})()`);
             for(const r of await ev('window.__rowMenus')){assert.ok(!r.hover.includes('Dismiss'),at+r.kind+' Dismiss only in More');assert.ok(r.menu.indexOf('Dismiss')>r.menu.indexOf('Open file')&&r.menu.indexOf('Dismiss')<r.menu.indexOf('Delete'),at+r.kind+' shared safe order');}
             await removeBoards(ev,['bulk']).catch(()=>{});
