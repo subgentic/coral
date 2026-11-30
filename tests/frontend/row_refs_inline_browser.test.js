@@ -1,4 +1,4 @@
-// #22746: the shared row's reference numbers share its first line, before the team,
+// #23139: at 390 the team is on the strip's line below, as on every row. #22746: the shared row's reference numbers share its first line, before the team,
 // stay muted and clickable at desktop/phone/200% text, and Saved files omit review quotes.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -27,7 +27,7 @@ const BASE = require('./test_base').BASE;
    const metrics=await ev(`(()=>{const center=n=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return {x:b.x,right:b.right,y:b.y+b.height/2,width:b.width}};const probe=document.createElement('span');probe.style.color='var(--text-muted)';document.body.append(probe);const muted=getComputedStyle(probe).color;probe.remove();return [...document.querySelectorAll('#refs-fixture .ir-row')].map(row=>{const links=[...row.querySelectorAll('.ir-link')].filter(n=>/^#334$|^task #21841$/.test(n.textContent.trim())),team=row.querySelector('.ir-team'),title=row.querySelector('.ir-name'),t=team&&center(team);return {key:row.dataset.rowKey,refs:links.map(n=>({text:n.textContent.trim(),rect:center(n),color:getComputedStyle(n).color,decoration:getComputedStyle(n).textDecorationLine,aria:n.getAttribute('aria-label')})),team:t,teamWidth:team?.getBoundingClientRect().width,titleWidth:title.getBoundingClientRect().width,title:center(title),muted,quote:!!row.querySelector('.ir-quote-line'),overflow:row.scrollWidth-row.clientWidth}})})()`);
    for(const m of metrics) {
     const expected=m.key==='saved-file'?1:2;
-    if(m.refs.length!==expected||m.refs.some(r=>!m.team||Math.abs(r.rect.y-m.team.y)>3||r.rect.right>m.team.x+1||Math.abs(r.rect.y-m.title.y)>3||r.color!==m.muted||r.decoration!=='none')||m.titleWidth<12||m.teamWidth<12||m.overflow>1) failures.push(tag+': '+JSON.stringify(m));
+    if(m.refs.length!==expected||m.refs.some(r=>!m.team||(tag.startsWith('390')?r.rect.y>=m.team.y-3:Math.abs(r.rect.y-m.team.y)>3||r.rect.right>m.team.x+1)||Math.abs(r.rect.y-m.title.y)>3||r.color!==m.muted||r.decoration!=='none')||m.titleWidth<12||m.teamWidth<12||m.overflow>1) failures.push(tag+': '+JSON.stringify(m));
     if(m.key==='saved-file'&&m.quote) failures.push(tag+': Saved file still shows a review quote');
    }
    const contrast=await auditRegion(ev,['#refs-fixture .ir-numbered']);

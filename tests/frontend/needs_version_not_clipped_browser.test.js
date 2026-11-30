@@ -44,7 +44,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(o.sw <= o.iw + 1, at + 'no sideways scroll: ' + JSON.stringify([o.sw, o.iw]));
             check(o.navNeeds.some(t => t.includes(String(o.n))) && o.tabs[0].includes(String(o.n)), at + 'the sidebar count, the tab count and the list agree: ' + JSON.stringify([o.n, o.navNeeds, o.tabs]));
         }
-    } finally { await removeBoards(ev, [t1, t2]).catch(() => {}); await client.close(); }
+    } finally { await removeBoards(ev, [t1, t2, t3]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('needs_version_not_clipped_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });
