@@ -31,7 +31,7 @@
 .ref-preview-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 .ref-preview-muted { font-size: var(--fs-sm); color: var(--ref-preview-muted); }
 .ref-preview-buttons { display: flex; flex: none; gap: 4px; }
-.ref-preview-buttons .btn { border-radius: var(--radius-lg); padding: 5px 12px; font-size: var(--fs-base); font-weight: var(--fw-strong); min-height: 0; transition: none; }
+.ref-preview-buttons .btn { font-family: var(--font-system); border-radius: var(--radius-lg); padding: 5px 12px; font-size: var(--fs-base); font-weight: var(--fw-strong); min-height: 0; transition: none; }
 .ref-preview-copy { background: var(--bg-tertiary); border: 1px solid var(--border-light); }
 .ref-preview-active { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--radius-xs); }
 .ref-preview-scrim { position: fixed; inset: 0; z-index: 100009; background: rgba(var(--black-rgb),.4); }
