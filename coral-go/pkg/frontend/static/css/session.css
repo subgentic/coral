@@ -1355,6 +1355,16 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
    buttons and never wider than the header; the history header's under its chip. */
 .terminal-branch-text, .title-branch .branch-text { display: inline-block; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; cursor: pointer; border-radius: var(--radius-xs); }
 .terminal-branch-text:focus-visible, .title-branch .branch-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A desktop's live header gives the branch its free width (task #23202): the name keeps its natural width first (it takes the free space before anything else, up to max-content),
+   then the branch grows from its 22 characters up to its whole text, beside the buttons; the ellipsis comes only when the header is full. 22ch stays its basis, so the header wraps
+   its buttons at the same widths as before (#9899). */
+@media (min-width: 768px) {
+    .terminal-header-left { flex-grow: 1000; max-width: max-content; }
+    .terminal-header-actions { flex-grow: 1; justify-content: flex-end; }
+    .terminal-header-actions > .terminal-branch { flex: 1 1 auto; }
+    .terminal-branch > svg { margin-left: auto; }
+    .terminal-branch-text { flex: 1 1 auto; width: 22ch; max-width: max-content; }
+}
 .terminal-header { position: relative; }
 .title-branch { position: relative; }
 .terminal-branch::after,
