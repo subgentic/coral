@@ -178,16 +178,18 @@ PANELS.push({
         ctx.BBOARD = 'themes-b-' + STAMP;
         await ctx.ev(`(async () => { for (let i = 0; i < 24; i++) { const r = await fetch('/api/board/${ctx.BBOARD}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'dev-' + (i % 4), content: i % 3 === 0 ? 'Status ' + i + ': finished the review of retry budget' : (i % 5 === 0 ? '@Operator can you look at item ' + i + '?' : 'Update ' + i + ' on the retry helper') }) }); if (!r.ok) throw new Error(await r.text()); } return true; })()`);
     },
-    async show(ctx) {
+    async show(ctx, { phone } = {}) {
         await fresh(ctx);
         await ctx.ev(`window.selectBoardProject(${JSON.stringify(ctx.BBOARD)}); true`);
         await ctx.settle(`document.querySelectorAll('#mb-messages > .mb-message').length >= 20 && !!document.querySelector('#mb-tools .list-bar-search')`, 'the board and its tools');
-        await typeInto(ctx, '#bm-search', 'retry');
+        const search = phone ? '#bm-search-phone' : '#bm-search'; // a phone's Board search is in its Filters (team mock v4's sub-bar has none; task #22445)
+        if (phone) await openMenu(ctx, '#mb-tools');
+        await typeInto(ctx, search, 'retry');
         await ctx.settle(`/matches/.test((document.querySelector('#mb-tools .mb-search-results') || {}).textContent || '') && document.querySelectorAll('#mb-messages mark.mb-hit').length > 0`, 'the matches marked');
-        await openMenu(ctx, '#mb-tools');
+        if (!phone) await openMenu(ctx, '#mb-tools');
         await pick(ctx, '#mb-tools select[id$="from"], #bm-from', 'dev-2').catch(() => {});
         await ctx.ev(`new Promise(r => setTimeout(r, 500))`);
-        return { roots: ['#messageboard-view'], focus: ['#bm-search', '#mb-tools .list-bar-filter-btn'] };
+        return { roots: ['#messageboard-view'], focus: [search, '#mb-tools .list-bar-filter-btn'] };
     },
 });
 

@@ -21,11 +21,12 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`location.pathname === '/team/@m1/same-team/board'`, 'the board link opens the team page Messages tab', 15000);
             await waitFor(`document.querySelectorAll('#mb-messages .mb-message, #mb-messages tr').length >= 3`, 'the board rows', 15000);
             const page = await ev(`(() => { const vis = e => !!e && e.checkVisibility();
-                return { team: vis(document.getElementById('team-page-view')), board: vis(document.querySelector('#team-panel-messages #mb-board')), switchLabels: [...document.querySelectorAll('.mb-table-tools button')].filter(vis).map(b => b.textContent.trim()),
+                return { team: vis(document.getElementById('team-page-view')), board: vis(document.querySelector('#team-panel-messages #mb-board')), switchLabels: [...document.querySelectorAll('.mb-table-tools button')].filter(vis).map(b => b.textContent.trim()), viewPick: [...document.querySelectorAll('.mb-table-tools select.mb-view-pick')].filter(vis).flatMap(s => [...s.options].map(o => o.textContent.trim())),
                     view: document.getElementById('mb-messages').getAttribute('data-view'), oldHeader: vis(document.getElementById('messageboard-title')), members: /\\bMembers\\b/.test(document.getElementById('team-page-view').innerText), pause: /Pause board/.test(document.getElementById('team-page-view').innerText),
                     machine: document.getElementById('team-page-title').textContent.includes('Laptop'), wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
             assert.equal(page.team, true, 'the team page is on screen'); assert.equal(page.board, true, 'the board is the Messages tab\'s');
-            assert.deepEqual(page.switchLabels.filter(l => l === 'Table' || l === 'Chat'), ['Table', 'Chat'], 'the Table | Chat switch is there');
+            if (mobile) assert.deepEqual(page.viewPick, ['View: Table', 'View: Chat'], 'a phone has the View menu in place of the Table | Chat switch (team mock v4, task #22445): ' + JSON.stringify(page.viewPick));
+            else assert.deepEqual(page.switchLabels.filter(l => l === 'Table' || l === 'Chat'), ['Table', 'Chat'], 'the Table | Chat switch is there');
             assert.equal(page.view, 'table', 'Table is the default');
             assert.equal(page.oldHeader, false, 'no old board header'); assert.equal(page.members, false, 'no Members'); assert.equal(page.pause, false, 'no Pause board button');
             assert.equal(page.machine, true, 'the computer is named'); assert.equal(page.wide, true, 'no sideways scroll');
