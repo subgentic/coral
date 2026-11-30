@@ -51,6 +51,8 @@ const { guardSettings } = require('./helpers/settings_guard');
             const before = await ev(`(() => { const f = ${card}.querySelector('.ac-composer'); return { note: (f.querySelector('.ac-old-reply-note')?.textContent || ''), buttons: [...f.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()) }; })()`);
             console.log(`${tag} composer ` + JSON.stringify(before));
             check(/v1/.test(before.note) && /not kept with your drafts/.test(before.note), `${tag}: before sending, the reply box says the thread is on v1 and the reply goes there now, not with the drafts: ${JSON.stringify(before)}`);
+            const shot = async what => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; require('node:fs').mkdirSync(dir, { recursive: true }); require('node:fs').writeFileSync(`${dir}/old-version-reply-${what}-${tag}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }; // CORAL_SCREENSHOT_DIR: the reply box, then the thread after Save
+            await ev(`${card}.scrollIntoView({ block: 'center' }); true`); await shot('typed');
             await ev(`${card}.querySelector('.ac-composer .ac-send').click(); true`);
             await ev(framesJs(10));
             await waitFor(`!${card}?.querySelector('.ac-composer') || !!document.querySelector('#artifact-viewer .ac-error:not([hidden])')`, `${tag}: the reply is saved or refused`, 10000).catch(() => {});
@@ -58,6 +60,7 @@ const { guardSettings } = require('./helpers/settings_guard');
             console.log(`${tag} after ` + JSON.stringify(after));
             check(!after.error, `${tag}: no refusal after the person typed a reply: ${JSON.stringify(after)}`);
             await waitFor(`(${card}?.textContent || '').includes(${JSON.stringify(REPLY)}) && !${card}.querySelector('.ac-composer')`, `${tag}: the reply shows under the thread at once`, 10000).catch(e => failures.push(e.message));
+            await shot('saved');
             const onV1 = await api('GET', `/api/artifacts/${v1}/comments?board=${B}`);
             const kept = (onV1.body?.comments || []).find(c => c.parent_id === parent && c.body === REPLY);
             check(!!kept, `${tag}: the server keeps the reply in v1's thread: ${JSON.stringify((onV1.body?.comments || []).map(c => [c.id, c.parent_id, c.body]))}`);
