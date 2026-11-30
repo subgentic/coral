@@ -32,8 +32,8 @@ const BASE = require('./test_base').BASE;
    }
    const contrast=await auditRegion(ev,['#refs-fixture .ir-numbered']);
    if(contrast.fails.length)failures.push(tag+': reference contrast '+JSON.stringify(contrast));
-   const clicks=await ev(`(()=>{const row=document.querySelector('#refs-fixture .ir-row');for(const text of ['#334','task #21841'])[...row.querySelectorAll('.ir-link')].find(n=>n.textContent.trim()===text).click();return window.__refClicks})()`);
-   if(JSON.stringify(clicks)!==JSON.stringify(['goal','task']))failures.push(tag+': wrong delegated links '+JSON.stringify(clicks));
+   const clicks=await ev(`(()=>{const row=document.querySelector('#refs-fixture .ir-row');for(const text of ['#334','task #21841'])[...row.querySelectorAll('.ir-link')].find(n=>n.textContent.trim()===text).click();row.querySelector('.ir-team .team-label-link').click();return window.__refClicks})()`);
+   if(JSON.stringify(clicks)!==JSON.stringify(['goal','task','team']))failures.push(tag+': wrong delegated links '+JSON.stringify(clicks));
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/refs-'+tag+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
   }
   assert.deepEqual(failures,[],'inline reference placement, muted colour, preserved targets and Saved quote omission');
