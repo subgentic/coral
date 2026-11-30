@@ -353,6 +353,10 @@ func resourceClaim(rest []string) {
 		exitFn(1)
 		return
 	}
+	if *run && refuseRunOnByHand(rest[0], name) {
+		exitFn(1)
+		return
+	}
 	me := resolveSubscriberID()
 	body := map[string]any{"subscriber_id": me, "note": flagText(*note, "note"), "parent_pid": os.Getppid()} // the shell that runs this command: a job in the background keeps the slot while it runs
 	runID := ""
@@ -680,4 +684,19 @@ func newRunID() string {
 		return fmt.Sprintf("run-%d-%d", os.Getpid(), time.Now().UnixNano())
 	}
 	return hex.EncodeToString(b[:])
+}
+
+// refuseRunOnByHand: a resource on a Windows machine takes no --run. The run ships a worktree as a tarball and starts it in a POSIX shell; on a Windows cmd shell that wrote stray files into the user's home (#23223).
+// It is refused before the claim, so no slot is held; a plain claim still works, and a resource that cannot be read is let through (the claim says what is wrong).
+func refuseRunOnByHand(shown, name string) bool {
+	data, status, err := resourceCall("GET", "/"+name, nil)
+	if err != nil || status != http.StatusOK {
+		return false
+	}
+	var v resView
+	if json.Unmarshal(data, &v) != nil || !strings.EqualFold(v.Facts["os"], "windows") {
+		return false
+	}
+	fmt.Fprintln(os.Stderr, plainText(shown)+" is a Windows machine and takes no --run: nothing was claimed and nothing was run. Claim it without --run and work by hand (tools/devops/frontier.md): coral-board resource claim "+plainText(shown)+" --wait")
+	return true
 }
