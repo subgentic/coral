@@ -225,7 +225,7 @@
 
 /* Secondary goal/task references share the title's first line, before its team (#22746). */
 .ir-has-refs > .ir-main > .ir-title { display: flex; align-items: baseline; white-space: nowrap; overflow: visible; }
-:root .ir-has-refs > .ir-main > .ir-title > .ir-name { display: block; -webkit-line-clamp: 1; line-clamp: 1; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .ir-has-refs > .ir-main > .ir-title > .ir-name { display: block; -webkit-line-clamp: 1; line-clamp: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-has-refs .ir-title > .ir-ver { flex: none; white-space: nowrap; } /* the version is whole: a long name gives way (its own ellipsis) before the version is cut to "ver…" or to nothing (task #23131) */
 .ir-title-meta { display: inline-flex; align-items: baseline; flex: 0 0 auto; max-width: calc(100% - 8px); min-width: 0; margin-left: 8px; gap: 8px; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); }
 .ir-refs { flex: none; white-space: nowrap; }
