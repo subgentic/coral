@@ -75,6 +75,7 @@ const BASE = require('./test_base').BASE;
             check(/Docs<U\+200B>draft\.md/.test(story.items.join(' ')) && /first draft<U\+202E>, tell me what is missing<U\+200B>/.test(story.items.join(' ')) && !/[‮​]/.test(story.items.join(' ')), `${at}hidden characters are written out, not drawn`);
             check((await ev(`window.__threadCalls`)).some(s => /task=12/.test(s) && /order=desc/.test(s) && /limit=10/.test(s) && !/after=/.test(s)), `${at}one read for the newest ten: ` + JSON.stringify(await ev(`window.__threadCalls`)));
             check(await ev(`document.querySelectorAll('.thread-story').length`) === 1, `${at}only the pressed task shows a story`);
+            await ev(`document.querySelector('${T} .thread-story').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140); true`);
             await snap('open');
             await ev(`document.querySelector('.thread-earlier').click(); true`);
             await waitFor(`document.querySelectorAll('.thread-list li').length === 12`, `${at}Show earlier reads the page before`, 8000);
@@ -95,7 +96,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('#team-panel-needs .nl-task').length === 2`, `${at}the team page draws the two task rows`, 15000);
             if (!mobile) await waitFor(`!![...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent))?.querySelector('.ir-hover button')`, `${at}the team page's task row has its hover actions`, 4000);
             check(await ev(`(() => { const t = [...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent)); return ${mobile ? "!!t.querySelector('.ir-more')" : "[...t.querySelectorAll('.ir-hover button')].some(b => b.textContent.trim() === 'Story')"}; })()`), `${at}the team page's task row has the Story control too`);
-            await press2(); await snap('team-open');
+            await press2(); await ev(`document.querySelector('#team-panel-needs .thread-story').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140); true`); await snap('team-open');
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
