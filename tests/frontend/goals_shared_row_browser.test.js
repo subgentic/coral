@@ -3,6 +3,7 @@
 // every task at depth 0 with its team on each row and its goal in the context line. At 1280 the columns line up and a hover swaps Status and Time only; at 390 the strip carries Prog.
 // Real goals and tasks on a throwaway board, files and questions stubbed on top. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -123,6 +124,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             if (mobile) assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-context .ir-link')].every(n => n.getBoundingClientRect().height >= 44)`), `${at}a goal link in a context line is a 44 px tap target on a phone`);
             assert.ok(await ev(`document.querySelector('.goals-fold-all').hidden`), `${at}nothing folds in Flat tasks, so Collapse all is hidden`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-link .ir-flag')].every(f => { const p = document.createElement('i'); p.style.color = 'var(--state-review)'; document.body.append(p); const want = getComputedStyle(p).color; p.remove(); return getComputedStyle(f).color === want; })`) && await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].some(r => r.querySelector('.ir-flag'))`), `${at}each flat task's goal link has its flag`);
+            await assertContextNumbers(ev, `goals flat ${w}`, { need: 1 });
             await shot(`goals-flat-tasks-${w}-light`);
             await ev(`document.querySelector('.goals-view-switch').click(); true`);
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2 && !document.querySelector('${T} .goal-decision-flat:not([hidden])')`, `${at}back to Nested`, 8000);

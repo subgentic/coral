@@ -3,6 +3,7 @@
 // a star shows at rest only when on and, off, comes into its own 22 px slot on hover; Remove and More take the place of Status and Time on hover, no row moving by a pixel. The All, Files and
 // Messages views keep the same columns. At 390: one strip under the lines (★ first when on, the time at its end), no sideways scroll. Light and dark. Fixture from saved_one_list.
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -61,6 +62,7 @@ const M = require('./helpers/inbox_row_measure');
             } else M.assertPhoneStrip(rows, at);
             await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 }); await ev(`document.activeElement?.blur(); new Promise(r => setTimeout(() => r(true), 400))`); // the hover swap's fade is over before the shot
 
+            await assertContextNumbers(ev, `saved ${w}`, { need: 1 });
             await shot(`saved-shared-row-${w}-${theme}`);
             // All · Files · Messages (mock v4; beside Open/Done, the Orchestrator's option 2 on task #22405): counts of the tab's rows, a filter in the page; the same slots, fewer rows
             assert.deepEqual(await ev(`[...document.querySelectorAll('.saved-kind-switch button')].map(b => b.textContent.trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''))`), ['All 4*', 'Files 2', 'Messages 2'], `${at}the kind switch and its counts`);

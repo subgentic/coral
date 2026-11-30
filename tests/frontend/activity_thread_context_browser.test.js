@@ -2,6 +2,7 @@
 // card's second line. A task's own row is not told its task again nor a goal's row its goal; a row from before the record kept them, or about neither, has no such line (never guessed); a new row has its item's NAME (S2), never
 // "a file" or "a question". 1280 and 390 px; the record is stood in (the shape S1 and S2 return: goal_id, task_id, goal_title, task_title, asker, title).
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -44,6 +45,7 @@ const ABOUT = '#233', ABOUT2 = 'task #14390'; // the goal with its flag, then th
             if (width === 390) { const chips = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => r.querySelectorAll('.ir-context .ir-link').length)`); assert.ok(chips.some(c => c >= 2) && await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), `${width}: the goal and task are links on a phone row and nothing runs past the width (#19816): ${JSON.stringify(chips)}`); }
             assert.ok(await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`) <= 0, `${width}: no sideways scroll`);
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/activity-about-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            await assertContextNumbers(ev, `activity ${width}`, { need: 2 });
             console.log(`   ✓ ${width} px`);
         }
         console.log('PASS Activity rows say their goal and task, a new row its item name, an older row neither guessed, at 1280 and 390');
