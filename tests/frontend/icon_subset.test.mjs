@@ -36,3 +36,6 @@ assert.equal(candidates('<i class="material-icons">list</i>', modelFile).has('li
 assert.deepEqual([...codePoints('a { content: "\\e5cd"; } &#xe5ce; \\ue5cf plain')].sort(), [0xe5cd, 0xe5ce, 0xe5cf]);
 assert.equal(codePoints('no private use here').size, 0);
 console.log(`PASS icon_subset: ${names.length} icons used, ${subset.size} in the subset, ${points.length} private-use code points`);
+
+assert.equal(candidates('id="water"; el("g", {"opacity": 0}); value="today"', '/repo/static/reef/index.html').has('water'), false);
+assert.ok(candidates('<span class="material-icons">water</span>', '/repo/static/reef/index.html').has('water'));

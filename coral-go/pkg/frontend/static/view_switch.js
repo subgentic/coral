@@ -8,6 +8,7 @@ import { syncPhoneFab } from './phone_fab.js';
 import { mountTopPhoneBar } from './phone_bar.js';
 
 const VIEW_IDS = [
+    "reef-view",
     "mobile-agent-list",
     "welcome-screen",
     "chats-empty-view",
@@ -30,6 +31,7 @@ const VIEW_IDS = [
 ];
 
 const VIEW_DISPLAY = {
+    "reef-view": "block",
     "mobile-agent-list": "flex",
     "welcome-screen": "flex",
     "chats-empty-view": "flex",

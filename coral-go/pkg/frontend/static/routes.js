@@ -158,6 +158,8 @@ export function parse(pathname, search = '') {
             if (rest.length === 3 && rest[1] === 'runs' && INT_RE.test(rest[2])) return { view: 'workflows', id: Number(rest[0]), run: Number(rest[2]) };
             return null;
         }
+        case 'reef':
+            return rest.length ? null : { view: 'reef' };
         case 'jobs':
             return rest.length ? null : { view: top };
         case 'skills':
@@ -267,6 +269,7 @@ export function build(r) {
         case 'inbox-folder':
             if (r.need && r.folder === 'needs') return `/inbox/needs/${r.need.kind}/${srvSeg(r.need.server)}${seg(r.need.team)}/${seg(r.need.id)}`;
             return INBOX_FOLDER_RE.test(String(r.folder)) ? `/inbox/${String(r.folder).startsWith('chats') ? 'chats/' + (r.folder === 'chats' ? 'all' : r.folder.slice(6)) : r.folder}${r.id && String(r.folder).startsWith('chats') ? '/' + srvSeg(r.server) + seg(r.id) : ''}` : '/';
+        case 'reef': return '/reef';
         case 'queue':
             return '/queue';
         case 'workflows':
@@ -295,6 +298,7 @@ export function build(r) {
  *  The result goes through build() and parse() again, so a bad id is dropped like any other. */
 export function fromLegacyHash(hash) {
     const h = String(hash || '').replace(/^#/, '');
+    if (h === '/reef') return { view: 'reef' };
     if (!h || h === 'agents') return { view: 'agents' };
     const team = /^team-(view|settings)=(.+)$/.exec(h);
     if (team) {

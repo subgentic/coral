@@ -16,6 +16,7 @@ export const SCREEN_TYPES = {
 export const BUILT = new Set(['A', 'B', 'C', 'D']);
 
 export const PHONE_SCREENS = {
+    'reef-view': { type: 'drill-down', slice: 'B' },
     'mobile-agent-list': { type: 'top-level', nav: 'nav-agents', fab: 'agents', slice: 'A' }, // Home: the agent list (its + makes an agent or a team)
     'inbox-view': { type: 'top-level', nav: 'nav-inbox', slice: 'A' },               // Inbox (its folders are the tab strip)
     'group-table-view': { type: 'top-level', nav: (tab, page) => (tab === 'hub-inbox' ? (page === 'Chats' ? 'menu' : 'nav-inbox') : tab === 'automations' ? 'nav-automations' : tab === 'tokens' ? 'nav-analytics' : 'menu'), fab: tab => (tab === 'automations' ? 'automations' : null), slice: 'A' }, // a folder page: the Inbox's (lit Inbox) or Automations' (More); the tab that is open says which

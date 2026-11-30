@@ -15,7 +15,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'coral-go', 'pkg', 'frontend', 'static');
-const ALLOWED = { 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
+// Reef: a constant same-origin static artwork page; only the board query is data, encoded with URLSearchParams. Security reviews this sink in #22936.
+const ALLOWED = { 'reef_view.js': 1, 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
 const found = {};
 for (const f of fs.readdirSync(STATIC).filter(n => n.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(STATIC, f), 'utf8');
