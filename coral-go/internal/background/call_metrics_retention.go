@@ -139,6 +139,12 @@ func (j *CallMetricsRetention) pruneHourly(ctx context.Context, cutoff time.Time
 // walCheckpointAt is the WAL size at which a prune batch checkpoints (an eighth of the 1 MiB the log is held under).
 const walCheckpointAt = 128 << 10
 
+// walHoldAt is the log size past which a prune does not start its next batch until a checkpoint has copied the log out, for at most walHoldFor.
+const (
+	walHoldAt  = 1 << 20
+	walHoldFor = 3 * time.Second
+)
+
 // checkpoint copies the batch just deleted out of the WAL, timed with the batch (#22119): the tuner then sizes the batch by what it costs the writer in all, and no later write copies megabytes of WAL.
 func (j *CallMetricsRetention) checkpoint(ctx context.Context) {
 	// Below the threshold the log is small enough already: skip the checkpoint and the truncate, whose fsyncs are the part of a batch a starved disk makes slow (#22490). The WAL still never passes 1 MiB, since a checkpoint runs the moment it passes the threshold.
@@ -161,6 +167,17 @@ func (j *CallMetricsRetention) checkpoint(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	// Still not out and the log is past the cap: the next batch would add to it, and on a loaded Windows disk the log reached 4 MB that way (#23248). The prune waits here, off the writer, until a checkpoint gets through or the wait ends.
+	for end := time.Now().Add(walHoldFor); j.db.WALBytes() >= walHoldAt && time.Now().Before(end); {
+		if complete, err := j.db.CheckpointPassive(ctx); err != nil || complete {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 }

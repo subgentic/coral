@@ -176,25 +176,25 @@ func (d *DB) CheckpointPassive(ctx context.Context) (complete bool, err error) {
 	}
 	complete = busy == 0 && done >= logFrames
 	if complete {
-		d.truncateWAL(ctx)
+		complete = d.truncateWAL(ctx) // a truncate a writer or reader beat leaves the file at its size and the next writes append to it (4 MB on a loaded Windows disk, #23248): not complete, so the prune tries again before its next batch
 	}
 	return complete, nil
 }
 
 // truncateWAL resets the log and cuts the file back once a checkpoint has copied everything out of it (#22490). On Windows the log did not restart by itself after a complete checkpoint, so the file kept growing by
 // every write (1.7 MB in a prune) and each write paid to extend and sync it. It waits only 20 ms for a reader, on the writer's own connection, and gives up when one is still on the log: the next batch tries again.
-func (d *DB) truncateWAL(ctx context.Context) {
+func (d *DB) truncateWAL(ctx context.Context) bool {
 	conn, err := d.Conn(ctx)
 	if err != nil {
-		return
+		return false
 	}
 	defer conn.Close()
 	if _, err := conn.ExecContext(ctx, `PRAGMA busy_timeout = 20`); err != nil {
-		return
+		return false
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA busy_timeout = 30000`)
 	var busy, logFrames, done int
-	_ = conn.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done)
+	return conn.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done) == nil && busy == 0
 }
 
 // WALBytes is the size of the database's write-ahead log file now: 0 for an in-memory database or when it cannot be read (#22490). A prune checkpoints only once the log is past a threshold, so most batches
