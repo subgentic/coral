@@ -8,6 +8,8 @@
 #group-table-view .al-bar .list-bar-search-row > .list-bar-search-wrap { flex: 0 1 12rem; max-width: 12rem; }
 #group-table-view .al-bar .list-bar-search-row > .al-important { margin-left: auto; }
 #group-table-view .al-bar .list-bar-search-row > :is(.list-bar-chips-inrow, .team-tb-chips) { flex: 0 1 auto; min-width: 0; } /* a chip that is on sits between Important and the icon; it does not stretch over the gap */
+/* a desktop's Group by is the mock's 32 px, the height of the search and Important (Designer MUST on task #22621: it was 38); a touch screen keeps its 44 px target */
+@media (min-width: 768px) and (not (pointer: coarse)) { #group-table-view .al-bar .list-bar-search-row > .al-visible-group > button { box-sizing: border-box; height: auto; min-height: var(--toolbar-control-h, 32px); padding-block: 0; } } /* a minimum, not a height: 200% text grows it */
 /* the Kind section of the panel: one box per kind, its count grey at the right */
 .al-kind-field { border: 0; margin: 0; padding: 0; min-width: 0; max-width: 22rem; display: flex; flex-direction: column; gap: 6px; }
 .al-kind-field > legend { padding: 0; margin-bottom: 4px; }
