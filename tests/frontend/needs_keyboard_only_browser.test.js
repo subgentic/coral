@@ -52,9 +52,9 @@ const { coralReady } = require('./helpers/wait');
                 // (2) the focus ring of the row's Dismiss is drawn whole: an outline of 2 px or more, inside every box that clips
                 // Tab reaches More; Enter and ArrowDown reach its Dismiss
                 const toDismiss = async who => {
-                    await key('Escape',27);
+                    if (await ev(`!!document.querySelector('[role=menu]:not([hidden])')`)) await key('Escape',27);
                     await ev(`(()=>{const r=[...document.querySelectorAll('#group-table-view .nl-row')].find(r=>r.dataset.needsKey.endsWith(':${who}-id'));r.scrollIntoView({block:'center'});r.focus();return true})()`);
-                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('.ir-more') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`));i++) { await key('Tab',9); problems.push('TRACE '+who+': '+await where()); }
+                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('.ir-more') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`));i++) await key('Tab',9);
                     if (!await ev(`document.activeElement.matches('.ir-more') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`)) return false;
                     await key('Enter',13,'\r');
                     await waitFor(`document.querySelector('.nl-row[data-needs-key$=":${who}-id"] .ir-more')?.getAttribute('aria-expanded') === 'true'`, `${w}: keyboard opens ${who}'s More`);
