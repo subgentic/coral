@@ -8,6 +8,7 @@
 'use strict';
 const CDP = require('chrome-remote-interface');
 const BASE = require('./test_base').BASE;
+const { pickSavedShow } = require('./helpers/saved_show');
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 
 const results = [];
@@ -28,11 +29,10 @@ async function run() {
     const { waitFor } = require('./helpers/wait').bind(ev);
     const settle = (cond, label) => waitFor(cond, label, { timeout: 8000 });
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
-    // the Open and Done totals are read from the pills of the page toolbar (#8602)
+    // Open and Done are the Filters panel's Show field (mock v4, task #22754): its two choices carry no numbers
     const snap = () => ev(`(() => { const bar = document.getElementById('inbox-saved-bar'), t = document.getElementById('group-table-view'), rows = [...t.querySelectorAll('.saved-ledger .sl-row')], n = c => c && c.textContent !== '0' ? '(' + c.textContent + ')' : '';
         return { shown: !!bar.firstChild, count: (bar.querySelector('.list-bar-count') || {}).textContent || '', chips: [...bar.querySelectorAll('.list-bar-chip-text')].map(e => e.textContent), titles: rows.map(r => ((r.querySelector('.ir-agent')?.title || '') + ' ' + r.textContent).replace(/\\s+/g, ' ').trim().slice(0, 80)),
-            empty: (t.querySelector('.empty-state-line') || {}).textContent || null, note: (t.querySelector('.group-table-note') || {}).textContent || '', tabs: [...document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip')].map(b => { const m = b.textContent.match(/\\d+/); return m && m[0] !== '0' ? '(' + m[0] + ')' : ''; }), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-    const chip = async i => { await settle(`document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip').length > ${i}`, `pill ${i}`); return ev(`document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip')[${i}].click(); true`); }; // Open (0) and Done (1): the pills of the page toolbar (#8602)
+            empty: (t.querySelector('.empty-state-line') || {}).textContent || null, note: (t.querySelector('.group-table-note') || {}).textContent || '', tabs: [...(document.getElementById('inbox-saved-show')?.options || [])].map(b => { const m = b.textContent.match(/\\d+/); return m && m[0] !== '0' ? '(' + m[0] + ')' : ''; }), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     const setQuery = text => ev(`(() => { const e = document.getElementById('inbox-search'); e.value = ${JSON.stringify(text)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     let phone = false; // a phone's table fills the screen and its search box is on the list screen behind it, so the text is set in the box without typing
     const type = async (text) => { if (phone) return setQuery(text); await ev(`document.getElementById('inbox-saved-search').focus(); true`); await Input.insertText({ text }); }; // the page's own search box (the sidebar's is not shown above a tab with one, #11859); the server matches
@@ -80,11 +80,11 @@ async function run() {
             await settle(`document.querySelector('#inbox-saved-bar .list-bar-count').textContent === '2 of 4'`, 'the search');
             s = await snap();
             check(`${dev}: "retry" matches two of the open ones (titles and snippets), with a chip; the switch stays without numbers`, s.titles.length === 2 && s.chips.join() === 'Search: retry' && s.tabs.join() === ',', JSON.stringify([s.titles.length, s.count, s.chips, s.tabs]));
-            await ev(`document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip')[1].click(); true`);
+            await ev(pickSavedShow('done'));
             await settle(`document.querySelector('#inbox-saved-bar .list-bar-count').textContent === '1 of 2'`, 'the Done tab');
             s = await snap();
             check(`${dev}: the Done tab has its own match (1 of 2: the Backend Dev note)`, s.titles.length === 1 && /Backend Dev/.test(s.titles[0]), JSON.stringify(s.titles));
-            await ev(`document.querySelectorAll('.inbox-folder-toolbar .team-tb-pills .goals-chip')[0].click(); true`);
+            await ev(pickSavedShow('open'));
             await type('zzz-nothing');
             await settle(`!!document.querySelector('#group-table-view .empty-state-line')`, 'the empty line');
             s = await snap();
