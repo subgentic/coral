@@ -105,6 +105,40 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
             await ev(`window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify(COUNTS(20))} }; [...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-dot').length >= 20`, 'back to the 20-day sample', 10000);
         });
+        await run('the value label sits beside the selected day and covers neither the line nor a point, at both widths and both themes (task #22878)', async () => {
+            // invented shares, rising then dipping, with the last day at 55%: the label used to be drawn at the last point whatever day was selected, on top of the line
+            const pairs = [[3, 9], [5, 7], [8, 6], [9, 5], [11, 4], [10, 3], [9, 4], [8, 6], [6, 7], [5, 5], [6, 5], [11, 9]];
+            const days = pairs.map(([inbox, chat], i) => ({ day: dayAgo(pairs.length - 1 - i), inbox, chat }));
+            const body = JSON.stringify({ days_asked: 30, generated_at: new Date().toISOString(), counts: { ...COUNTS(pairs.length), days, record_since: days[0].day } });
+            const geometry = () => ev(`(() => {
+                const svg = document.querySelector('#cost-inbox-chat .atab-trend svg'), lab = svg.querySelector('.atab-end'), sel = svg.querySelector('.atab-sel');
+                if (!lab || !sel) return { err: 'no label or no selected-day line' };
+                const b = lab.getBBox(), cx = +sel.getAttribute('x1'), path = svg.querySelector('path.atab-line');
+                let onLine = 0; for (let t = 0; t <= path.getTotalLength(); t += 0.5) { const q = path.getPointAtLength(t); if (q.x > b.x && q.x < b.x + b.width && q.y > b.y && q.y < b.y + b.height) onLine++; }
+                const dots = [...svg.querySelectorAll('.atab-dot')].filter(d => +d.getAttribute('cx') > b.x - 3 && +d.getAttribute('cx') < b.x + b.width + 3 && +d.getAttribute('cy') > b.y - 3 && +d.getAttribute('cy') < b.y + b.height + 3).length;
+                return { text: lab.textContent, near: Math.round(Math.min(Math.abs(b.x - cx), Math.abs(b.x + b.width - cx))), onLine, dots, inside: b.x >= 0 && b.x + b.width <= 340 };
+            })()`);
+            for (const [w, h, mob] of [[1280, 900, false], [390, 844, true]]) for (const theme of ['light', 'dark']) {
+                await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: mob });
+                await ev(`window.__ivc.body = ${body}; document.documentElement.setAttribute('data-theme', '${theme}'); [...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+                if (mob) await ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /Inbox vs chat/.test(b.textContent))?.click(); true`);
+                await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-dot').length === ${pairs.length}`, 'the 12-day line', 10000);
+                for (const pick of [pairs.length - 1, 0, 5]) {
+                    await ev(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-hit')[${pick}].dispatchEvent(new MouseEvent('click', { bubbles: true })); true`);
+                    await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-sel').length === 1`, 'the day selected', 4000);
+                    const g = await geometry(), tag = `${w}px ${theme} day ${pick}: ${JSON.stringify(g)}`;
+                    assert.ok(!g.err, tag);
+                    assert.equal(g.text, `${Math.round(100 * pairs[pick][0] / (pairs[pick][0] + pairs[pick][1]))}%`, 'the label says the selected day: ' + tag);
+                    assert.ok(g.near <= 12, 'the label is beside the selected day: ' + tag);
+                    assert.equal(g.onLine, 0, 'the label does not cover the line: ' + tag);
+                    assert.equal(g.dots, 0, 'the label does not cover another point: ' + tag);
+                    assert.ok(g.inside, 'the label stays inside the chart: ' + tag);
+                }
+            }
+            await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+            await ev(`document.documentElement.removeAttribute('data-theme'); window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify(COUNTS(20))} }; true`);
+        });
+
         await run('a team chosen asks for that team, and a Hub-refused read says one line', async () => {
             await ev(`window.__reqs.length = 0; true`);
             await ev(`(() => { const s = document.querySelector('#cost-inbox-chat select'); const teamSel = [...document.querySelectorAll('#cost-inbox-chat select')].find(x => [...x.options].some(o => o.value === '${TEAM}')); teamSel.value = '${TEAM}'; teamSel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
