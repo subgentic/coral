@@ -1,11 +1,34 @@
-.team-template-tiles { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 6px; }
-.team-template-tiles[hidden] { display: none; }
-.team-tile { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--border-color); background: var(--bg-secondary); border-radius: var(--radius-xl); padding: 14px; display: grid; gap: 6px; align-content: start; }
-.team-tile:hover { background: var(--bg-tertiary); }
-.team-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.team-tile .nm { font-weight: var(--fw-strong); font-size: var(--fs-xl); }
-.team-tile .d { font-size: var(--fs-lg); line-height: var(--lh-ui); }
-.team-tile .d span, .team-tile .d i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.team-tile .d i { font-style: normal; color: var(--text-secondary); }
-.team-tile .m { font-size: var(--fs-base); color: var(--text-secondary); }
-@media (max-width: 760px) { .team-template-tiles { grid-template-columns: 1fr; } }
+/* New team, step 2: the starting-team cards (the approved mock v5, task #23237). One row to start (Default, Research and write-up, More); More opens the other templates in a grid. Lazy: not at start. */
+.team-template-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 16px; }
+.team-pick-heading { font-size: var(--fs-xl); font-weight: var(--fw-strong); margin: 0 0 4px; }
+.team-pick-sub { margin: 0; color: var(--text-secondary); }
+.team-template-picks { margin: 0 0 16px; }
+.team-template-tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.team-template-tiles[hidden], .team-more-panel[hidden] { display: none; }
+.team-card { position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px; min-height: 112px; min-width: 0; border: 1px solid var(--border-color); background: transparent; border-radius: 8px; }
+.team-card:hover { background: var(--bg-secondary); border-color: var(--text-muted); }
+.team-card[aria-pressed="true"] { background: rgba(var(--accent-rgb), .14); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.team-card:focus-visible, .team-more-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.team-card-top { display: flex; align-items: center; gap: 8px; width: 100%; font-weight: var(--fw-strong); }
+.team-card-icon { width: 20px; text-align: center; color: var(--text-secondary); }
+.team-card-check { margin-left: auto; color: var(--accent); }
+.team-card-desc { font-size: var(--fs-md); }
+.team-card-roles { color: var(--text-secondary); font-size: var(--fs-base); margin-top: auto; }
+.team-more-toggle { min-height: var(--control-touch-height, 44px); }
+.team-more-panel { border-top: 1px solid var(--border-color); margin-top: 16px; padding-top: 4px; }
+.team-more-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
+.team-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.team-template-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
+.team-runs-sub { margin: 0; color: var(--text-secondary); }
+@media (max-width: 600px) {
+    .team-template-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .team-template-row .btn { min-height: var(--control-touch-height, 44px); }
+    .team-template-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 6px; }
+    .team-template-tiles .team-card { padding: 10px; min-height: 176px; }
+    .team-template-tiles .team-card-top { font-size: var(--fs-md); }
+    .team-more-toggle { padding-inline: 4px; }
+    .team-more-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .team-more-grid .team-card { min-height: 102px; }
+    .team-template-pick select { min-height: var(--control-touch-height, 44px); }
+}

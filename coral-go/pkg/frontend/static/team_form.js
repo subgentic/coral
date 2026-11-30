@@ -118,10 +118,12 @@ function mountMembers(modal) {
     if (!host || !parts || _members) return;
     const take = sel => parts.querySelector(sel);
     const fields = [
-        { key: 'template', type: 'custom', label: 'Choose a team template', help: 'Default team has coding roles. For other work, choose a template or Describe your team.', wide: true, render: slot => slot.append(take('.team-template-row')) },
-        { key: 'describe', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-wizard-panel')) }, // "Describe your team" opens here, under the template, not in a second dialog
-        { key: 'workers', type: 'custom', label: 'Workers run as', render: slot => slot.append(take('#team-runs-workers')) },
-        { key: 'orchs', type: 'custom', label: 'Orchestrators run as', render: slot => slot.append(take('#team-runs-orch')) },
+        { key: 'template', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('.team-template-row')) }, // the heading with Describe your team beside it (a phone: under it; mock v5, task #23237)
+        { key: 'describe', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-wizard-panel')) }, // "Describe your team" opens here, under the heading, not in a second dialog
+        { key: 'picks', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-template-picks')) },
+        { key: 'runshead', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-head')) },
+        { key: 'orchs', type: 'custom', label: 'Orchestrator', render: slot => slot.append(take('#team-runs-orch')) }, // the Orchestrator above the Workers (mock v5)
+        { key: 'workers', type: 'custom', label: 'Workers', render: slot => slot.append(take('#team-runs-workers')) },
         { key: 'runs', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-summary')) },
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
