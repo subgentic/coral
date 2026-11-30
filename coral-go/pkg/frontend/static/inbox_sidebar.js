@@ -78,7 +78,6 @@ const TV = await importOnce('./tasks_view.js'); // the one Tasks view
 const VL = await importOnce('./view_list.js'); // the mailbox's view list (#7785)
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const Toolbar = await importOnce('./team_toolbar.js'); // the selection bar takes the page's toolbar line (mountSelection)
-const GS = await importOnce('./goal_short.js'); // a goal's short name and #N (#15245)
 const { mountGoal } = await importOnce('./goal_view.js');
 const { arrangeReviewRows, reviewGroupLookup } = await importOnce('./inbox_review_groups.js');
 const { needsLedger, needsGroupButton, needsTasksButton, forgetNeedsFocus } = await importOnce('./needs_ledger.js');
