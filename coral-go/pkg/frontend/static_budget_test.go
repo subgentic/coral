@@ -46,7 +46,10 @@ const (
 	// the v2.1.22 rebase (4,990 bytes over). Keep 64 KiB above the measured tree;
 	// this does not increase the separately enforced startup JS/CSS budgets.
 	// #22404: the shared Inbox row library (inbox_row.js/css, inbox_row_tasks.js): tree 8,426,144, plus 64 KiB under the standing policy. Startup caps are unchanged.
-	staticBudget = 8_492_032
+	// #22746 on the approved stage2 batch: shared reference layout brings the measured
+	// tree to 8,496,280 bytes; plus 64 KiB rounded to KiB under the standing policy.
+	// Startup JS/CSS caps and page-weight baselines are unchanged.
+	staticBudget = 8_562_688
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
