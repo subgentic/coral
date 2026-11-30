@@ -33,21 +33,21 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
 
         console.log('1. Needs you, flat: the agent with a goal has a "#N <title>" goal link on its context line, the other has none');
-        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.ir-agent')?.title || '', goal: (tr.querySelector('.nl-meta a[href*="/goals/"]')?.title || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.nl-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
+        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.ir-agent')?.title || '', goal: (tr.querySelector('.ir-title-meta a[href*="/goals/"]')?.title || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.ir-title-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
         assert.deepEqual(rows.map(r => [r.name, r.goal]).sort(), [['fe', 'Ship the new installer'], ['qa', '']]);
         assert.match(rows.find(r => r.name === 'fe').goal, /Ship the new installer/, 'the goal link names its destination');
-        assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-meta a[href*="/goals/"]').length`), 1);
+        assert.equal(await ev(`document.querySelectorAll('#group-table-view .ir-title-meta a[href*="/goals/"]').length`), 1);
 
         await shot('inbox-needs-goal');
         console.log('2. the link opens the goal in the Inbox, at its own address (#8861; the team page only through the quiet team link)');
-        await ev(`document.querySelector('#group-table-view .nl-meta a[href*="/goals/"]').click(); true`);
+        await ev(`document.querySelector('#group-table-view .ir-title-meta a[href*="/goals/"]').click(); true`);
         await waitFor(`!!document.querySelector('#inbox-page #goals-detail-title') && document.querySelector('#inbox-page #goals-detail-title').textContent === 'Ship the new installer' && location.pathname.startsWith('/inbox/goals/')`, 'the goal to open in the Inbox', 12000);
         assert.equal(await ev(`document.querySelector('#inbox-page .goals-back').textContent.trim()`), '\u2190 Needs you', 'the goal opened from Needs you says Needs you');
         await shot('inbox-needs-goal-landing');
         await ev(`document.querySelector('#inbox-page .goals-back').click(); true`);
-        await waitFor(`location.pathname === '/inbox/needs' && document.querySelectorAll('#group-table-view .nl-meta a[href*="/goals/"]').length === 1`, 'Back returns to Needs you', 10000);
+        await waitFor(`location.pathname === '/inbox/needs' && document.querySelectorAll('#group-table-view .ir-title-meta a[href*="/goals/"]').length === 1`, 'Back returns to Needs you', 10000);
         await shot('inbox-needs-goal-back');
-        await ev(`document.querySelector('#group-table-view .nl-meta a[href*="/goals/"]').click(); true`);
+        await ev(`document.querySelector('#group-table-view .ir-title-meta a[href*="/goals/"]').click(); true`);
         await waitFor(`!!document.querySelector('#inbox-page #goals-detail-title') && location.pathname.startsWith('/inbox/goals/')`, 'the goal again', 12000);
         assert.equal(await ev(`getComputedStyle(document.getElementById('team-page-view')).display === 'none'`), true, 'the team page is not on screen');
 
