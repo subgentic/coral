@@ -89,7 +89,7 @@ export const parts = {
         const h = make('span', 'ir-actions ir-hover'), { drawn, moved } = phone ? { drawn: [], moved: actions } : fitActions(actions, more, zone);
         drawn.forEach((a, n) => {
             const b = btn(`btn btn-small${a.primary ? ' btn-primary' : ' btn-quiet'}${a.icon ? ' btn-icon' : ''}${a.danger ? ' btn-danger' : ''}`, a.icon ? null : a.label, a.menu ? `amenu:${n}` : `act:${n}`);
-            if (a.icon) b.append(svg(a.icon)); b.title = a.title || a.label; b.setAttribute('aria-label', `${a.label}: ${name}`); if (a.menu) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); } h.append(b);
+            if (a.icon) b.append(svg(a.icon)); b.title = a.title || a.label; b.setAttribute('aria-label', a.ariaLabel || `${a.label}: ${name}`); if (a.menu) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); } h.append(b);
         });
         if (moved.length || more.length || phone) { const b = btn('btn btn-small btn-quiet btn-icon ir-more', '⋯', 'menu'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `More actions: ${name}`); b.title = 'More'; h.append(b); }
         return h;

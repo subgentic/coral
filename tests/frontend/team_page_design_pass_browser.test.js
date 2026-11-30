@@ -67,12 +67,12 @@ const TEAM = `qa-design-${Date.now() % 100000}`;
                 else { assert.equal(t.sameLine, true, 'the field, the pills and New task share one line; the Filters icon is gone (mock v4)'); assert.equal(t.filtersIcon, false); assert.ok(t.newH <= t.searchH + 4, `New task is not taller than the field (${t.newH} against ${t.searchH})`); }
             });
 
-            if (!mobile) await S.run(`${label}: item 6 (#15857: the Chat column is gone), Details is reachable from the row's own action bar (its button or the ⋯ menu)`, async () => {
+            if (!mobile) await S.run(`${label}: item 6 (#22873: the Chat column is gone), Open chat is reachable from the shared action bar or menu`, async () => {
                 await goTab(ev, settle, 'Agents'); await settle(600);
-                const r = await ev(`(() => { const p = ${panel()}; const th = [...p.querySelectorAll('[role=columnheader]')]; const row = [...p.querySelectorAll('.ir-row')].find(window.__na.vis); const d = row && [...row.querySelectorAll('.ir-actions button')].find(x => /^(Details|More actions)/.test(x.getAttribute('aria-label') || ''));
+                const r = await ev(`(() => { const p = ${panel()}; const th = [...p.querySelectorAll('[role=columnheader]')]; const row = [...p.querySelectorAll('.ir-row')].find(window.__na.vis); const d = row && [...row.querySelectorAll('.ir-actions button')].find(x => /^(Open chat|More actions)/.test(x.getAttribute('aria-label') || ''));
                     return { chatColumn: th.some(x => x.textContent.trim() === 'Chat'), dy: 0, after: !!d }; })()`);
                 assert.equal(r.chatColumn, false, 'no Chat column');
-                assert.ok(r.dy <= 6 && r.after, `Details is an action of the row: ` + JSON.stringify(r));
+                assert.ok(r.dy <= 6 && r.after, `Open chat is an action of the row: ` + JSON.stringify(r));
             });
         }
         await removeBoards(ev, [TEAM]); S.finish(); // finish() exits the process, so the board goes first
