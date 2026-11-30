@@ -672,6 +672,7 @@ export function dataTable(cfg) {
     // than the fold (a 481-760 px one among them) is left unfolded, or the observer below would unfold it a frame later, a flash (#7994). A box that already has a width is judged by it. The observer then settles every case.
     if (cfg.fold !== 'none') { const root0 = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const known = box.clientWidth; if (cfg.fold === 'always' || (known ? known : window.innerWidth) < foldThreshold() * root0) box.classList.add('dt-folded'); }
     // folded: the table's own box narrower than foldAt rem (the root font size is read, so a larger text size folds sooner); set before the first paint
+    let foldNow = null;
     if (cfg.fold !== 'none' && typeof ResizeObserver === 'function') {
         const root = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         const syncFold = () => {
@@ -686,9 +687,10 @@ export function dataTable(cfg) {
             box.classList.toggle('dt-folded', on);
             box.classList.toggle('dt-tiny', w < 20 * root()); // a phone at large text: the columns that say tiny: true go, so the name keeps its room (20 rem is a 390 px screen at 200% text)
         };
-        new ResizeObserver(() => { syncFold(); }).observe(box);
+        new ResizeObserver(() => { syncFold(); }).observe(box); foldNow = syncFold;
         if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(syncFold); // fonts already in: the observer's first call settles it before the paint; calling it now read the width of a box not yet laid out, a forced layout (#9450)
     }
+    queueMicrotask(() => { if (box.isConnected) { foldNow?.(); applyWidths(); } }); // a table built apart and put on the page in the same task (a poll's redraw) is sized before it is painted: its observer's first call can land a frame late, and the unsized columns showed for that frame (the Who avatars jumped back and forth, task #22676)
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => applyWidths()).observe(box); // every column is laid out again whenever the box changes (the elastic column takes what the others leave)
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
