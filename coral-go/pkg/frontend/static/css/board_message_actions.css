@@ -79,3 +79,6 @@
 .mb-earlier-loading.mb-earlier-failed:not([hidden]) { display: flex; align-items: center; gap: var(--space-sm, 8px); color: var(--text-primary); pointer-events: auto; } /* an earlier page did not come: one line with Retry, which takes clicks */
 .mb-earlier-failed .mb-earlier-retry { margin: 0; }
 @media (pointer: coarse) { .mb-earlier-failed .mb-earlier-retry { min-height: 44px; } } /* a 44 px target on a phone */
+.mb-messages-wrap:has(> .mb-earlier-failed:not([hidden])) > #mb-messages:not(.mb-table) { padding-top: 3.75rem; } /* task #23188: room above the first post while the notice shows, so it can be scrolled clear (its Reply was under the notice at 390) */
+.mb-messages-wrap:has(> .mb-earlier-failed:not([hidden])) > #mb-messages.mb-table { padding-bottom: 3.75rem; } /* the Table's notice is at the bottom: room below its last (earliest) row */
+.mb-messages-wrap:has(> .mb-table):has(.mb-new-pill-btn:not([hidden])) > .mb-earlier-loading { bottom: 3.75rem; } /* the Table's "N new messages" pill is at the bottom centre too: the notice sits above it, both usable (task #23188) */

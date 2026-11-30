@@ -4,6 +4,8 @@
 // the Table at 1280 dark and 390 light, and the Chat at 1280 light (at its bottom pin when Jump to first is pressed). CORAL_SCREENSHOT_DIR=<dir> saves the pill.
 // Where it floats (task #23178): the Table lists the newest first, so earlier posts arrive at the bottom and the pill is at the bottom of the box; the Chat keeps it at the top.
 // An earlier page that fails (task #23178): one plain line with Retry in the pill's spot, taking no room; Retry loads the rest. Jump to first in the Table at 1280, and one scrolled-for page in the Chat at 390.
+// With the notice up (task #23188): the post at the earlier end can be scrolled clear of it (the Chat's first Reply at 390 was under it), the Table's "N new messages" pill and Retry
+// are both on top and do not overlap, and a screen reader hears the words once (the status line; on the notice they are hidden from it and Retry is named).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -88,13 +90,30 @@ const B = 'earlier-progress-' + Date.now().toString(36), TOTAL = 600, HOLD_MS = 
             await shot(`earlier-failed-${label.split(',')[0].replace(/ /g, '-').toLowerCase()}`);
             const n = await ev(`(() => { const el = document.getElementById('mb-earlier-loading'), c = document.getElementById('mb-messages'), r = el.getBoundingClientRect(), b = c.getBoundingClientRect(), btn = el.querySelector('button');
                 const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.6, br = btn && btn.getBoundingClientRect(); const top = br && document.elementFromPoint((br.left + br.right) / 2, (br.top + br.bottom) / 2);
-                return { hidden: el.hidden, text: el.textContent.trim(), btn: btn && btn.textContent.trim(), hit: !!top && top === btn, ariaHidden: el.getAttribute('aria-hidden'), said: document.getElementById('mb-earlier-status').textContent, pos: getComputedStyle(el).position,
+                return { hidden: el.hidden, text: el.textContent.trim(), btn: btn && btn.textContent.trim(), saidOnce: [...el.childNodes].every(x => x === btn || x.nodeType === 1 && x.getAttribute('aria-hidden') === 'true'), btnName: btn && (btn.getAttribute('aria-label') || btn.textContent.trim()), hit: !!top && top === btn, ariaHidden: el.getAttribute('aria-hidden'), said: document.getElementById('mb-earlier-status').textContent, pos: getComputedStyle(el).position,
                     l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, bh: br && br.height, lh, boxT: b.top, boxB: b.bottom, vw: innerWidth, shown: window.__coral.boardCounts().shown }; })()`);
             check(ok && /^Couldn.t load earlier messages\./.test(n.text) && n.btn === 'Retry', `${at}: a failed page says so, with Retry, in the pill's spot: ${JSON.stringify({ text: n.text, btn: n.btn, hidden: n.hidden })}`);
             check(n.hit && n.ariaHidden === null && /Couldn.t load earlier/.test(n.said), `${at}: Retry can be pressed and the notice is read out: ${JSON.stringify({ hit: n.hit, ariaHidden: n.ariaHidden, said: n.said })}`);
             check(n.pos === 'absolute' && n.l >= 0 && n.r <= n.vw && n.t >= n.boxT - 1 && n.b <= n.boxB + 1 && n.h <= Math.max(n.lh * 1.5 + 6, (n.bh || 0) + 8), `${at}: one line, floating in the box (it takes no room): ${JSON.stringify({ pos: n.pos, l: n.l, r: n.r, t: n.t, b: n.b, h: n.h, boxT: n.boxT, boxB: n.boxB })}`);
             check(view === 'table' ? n.b >= n.boxB - 16 : n.t <= n.boxT + 16, `${at}: the notice is where the earlier posts come in (${view === 'table' ? 'bottom' : 'top'}): ${JSON.stringify({ t: n.t, b: n.b, boxT: n.boxT, boxB: n.boxB })}`);
             if (how === 'first') check(n.shown === shownBefore + 100, `${at}: the two pages that came are drawn: ${n.shown} shown, ${shownBefore} before`);
+            check(n.saidOnce && /earlier messages/i.test(n.btnName || ''), `${at}: the words are said once (the status line), and Retry says what it retries: ${JSON.stringify({ saidOnce: n.saidOnce, btnName: n.btnName })}`);
+            // The post at the earlier end (the Chat's first, the Table's last): scrolled to, it is clear of the notice, and the Chat's Reply on it can be pressed.
+            const edge = await ev(`(async () => { const c = document.getElementById('mb-messages'), tb = c.classList.contains('mb-table'); c.scrollTop = tb ? c.scrollHeight : 0;
+                await new Promise(r => setTimeout(r, 150)); /* sleep-ok: one layout after the scroll */ const rows = [...c.querySelectorAll(':scope > .mb-message')], row = tb ? rows[rows.length - 1] : rows[0];
+                const reply = [...row.querySelectorAll('button')].find(b => /^Reply$/.test(b.textContent.trim()) && b.getClientRects().length > 0), t = reply || row.querySelector('.mb-row-toggle') || row, r = t.getBoundingClientRect();
+                const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2), nr = document.getElementById('mb-earlier-loading').getBoundingClientRect();
+                const apart = r.bottom <= nr.top || nr.bottom <= r.top || r.right <= nr.left || nr.right <= r.left; /* no part of it under the notice, not only its middle */
+                return { id: row.dataset.messageId, what: reply ? 'Reply' : 'row', clear: !!hit && t.contains(hit) && apart, apart, under: hit ? (hit.className || hit.tagName).toString().slice(0, 60) : null, it: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], notice: [Math.round(nr.left), Math.round(nr.top), Math.round(nr.right), Math.round(nr.bottom)] }; })()`);
+            check(edge.clear && (view === 'table' || edge.what === 'Reply'), `${at}: the ${view === 'table' ? 'last row' : 'first post\'s Reply'} at the earlier end can be reached, not under the notice: ${JSON.stringify(edge)}`);
+            if (view === 'table') { // a post arrives while the reader is down at the earliest: the "N new messages" pill shows beside the notice
+                assert.equal(await ev(`fetch('/api/board/${B}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'w', content: 'post new' }) }).then(r => r.status)`), 200);
+                const pillUp = await waitFor(`(() => { const b = document.querySelector('.mb-new-pill-btn'); return !!b && !b.hidden && b.getClientRects().length > 0; })()`, `${label}: the new-messages pill`, { timeout: 20000 }).then(() => true, () => false);
+                await shot(`earlier-failed-${label.split(',')[0].replace(/ /g, '-').toLowerCase()}-new-pill`);
+                const both = await ev(`(() => { const a = document.querySelector('#mb-earlier-loading button'), p = document.querySelector('.mb-new-pill-btn'), on = e => { const r = e.getBoundingClientRect(), h = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return !!h && e.contains(h); };
+                    const ra = document.getElementById('mb-earlier-loading').getBoundingClientRect(), rp = p.getBoundingClientRect(); return { retry: !!a && on(a), pill: on(p), overlap: !(ra.bottom <= rp.top || rp.bottom <= ra.top || ra.right <= rp.left || rp.right <= ra.left), notice: [Math.round(ra.top), Math.round(ra.bottom)], newPill: [Math.round(rp.top), Math.round(rp.bottom)] }; })()`);
+                check(pillUp && both.retry && both.pill && !both.overlap, `${at}: Retry and the "N new messages" pill are both on top and apart: ${JSON.stringify({ pillUp, ...both })}`);
+            }
             await ev(`(() => { const b = document.querySelector('#mb-earlier-loading button'); if (b) b.click(); return true; })()`);
             const want = how === 'first' ? `window.__coral.boardCounts().notLoaded === 0` : `window.__coral.boardCounts().shown >= ${shownBefore + 50}`;
             const back = await waitFor(`${want} && document.getElementById('mb-earlier-loading').hidden`, `${label}: Retry loads the rest`, { timeout: 60000 }).then(() => true, () => false);

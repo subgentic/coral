@@ -596,10 +596,17 @@ function showEarlierFailed(project, retry) {
     if (!el || bs.currentProject !== project) return;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn btn-small mb-earlier-retry'; btn.textContent = 'Retry';
+    btn.setAttribute('aria-label', 'Retry loading earlier messages');
     btn.addEventListener('click', () => { if (bs.currentProject === project) retry(); else clearEarlierFailed(); });
+    // The words are said once, by the status line; on the notice they are for the eye, and Retry carries its own name (task #23188: a reader heard them twice).
+    const words = document.createElement('span'); words.textContent = 'Couldn\u2019t load earlier messages.'; words.setAttribute('aria-hidden', 'true');
+    const c = document.getElementById('mb-messages'), atEdge = !!c && nearOlder(c, 4);
     el.classList.add('mb-earlier-failed'); el.removeAttribute('aria-hidden');
-    el.replaceChildren('Couldn\u2019t load earlier messages. ', btn);
+    el.replaceChildren(words, btn);
     el.hidden = false;
+    // The box makes room at that end while it shows (board_message_actions.css), so the post it would cover can be scrolled clear of it; a reader at that end is
+    // taken to it, so the first post and its Reply are in sight (task #23188). The scroll does not ask again: the notice is up (earlierFailed).
+    if (atEdge) c.scrollTop = flipped(c) ? c.scrollHeight : 0;
     sayEarlier('Couldn\u2019t load earlier messages.');
 }
 
