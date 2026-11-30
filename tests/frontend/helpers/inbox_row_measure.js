@@ -4,7 +4,7 @@
 //   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, none clipped; no row and no slot moves; status and time hidden; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
-//   assertPhoneStrip(rows, at)   phone: the strip is star, status, prog, team, agent, time in that order, on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
+//   assertPhoneStrip(rows, at)   phone: an item row's strip is agent, star, status, prog, team, time (the avatar first, task #22866); a goal head's is star, status, prog, team, agent, time (mock v4); on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
 //   assertRowNames(rows)         every row's aria-label has its title, its status and its time, and starts with Unread exactly when the row is unread; every kind icon has a label
 //   countRequests(Network, re)   counts the requests whose URL matches re (spec section 11's request test)
 const assert = require('node:assert/strict');
@@ -77,11 +77,11 @@ function assertBodyCap(rows, at = '') {
     }
 }
 
-const ORDER = ['ir-star', 'ir-status', 'ir-prog', 'ir-team', 'ir-agent', 'ir-time'];
+const ORDER = ['ir-agent', 'ir-star', 'ir-status', 'ir-prog', 'ir-team', 'ir-time'], GOAL_ORDER = ['ir-star', 'ir-status', 'ir-prog', 'ir-team', 'ir-agent', 'ir-time']; // an item row: the avatar first (task #22866); a goal head: mock v4's order
 function assertPhoneStrip(rows, at = '') {
     for (const r of rows) {
-        const order = r.strip.map(s => s.slot);
-        assert.deepEqual(order, ORDER.filter(s => order.includes(s)), `${at}${r.title}: the strip is star, status, prog, team, agent, time ` + JSON.stringify(order));
+        const order = r.strip.map(s => s.slot), goal = /\bir-goal\b/.test(r.cls), want = goal ? GOAL_ORDER : ORDER;
+        assert.deepEqual(order, want.filter(s => order.includes(s)), `${at}${r.title}: the strip is ${goal ? 'star, status, prog, team, agent, time (a goal head, mock v4)' : 'agent, star, status, prog, team, time (the avatar first, task #22866)'} ` + JSON.stringify(order));
         assert.ok(r.strip.every(s => Math.abs(s.mid - r.strip[0].mid) <= 3), `${at}${r.title}: the strip is one line ` + JSON.stringify(r.strip));
         assert.ok(r.time != null && r.rowR - r.time <= 14 && r.timeTop > r.top + 16, `${at}${r.title}: the time ends the strip under the lines ` + JSON.stringify(r));
         const right = Math.min(...[r.more?.[0], r.fold?.[0]].filter(x => x != null)); if (Number.isFinite(right)) assert.ok(r.titleR <= right + 8, `${at}${r.title}: the title stops before its ⋯ / ▾ ` + JSON.stringify(r));
