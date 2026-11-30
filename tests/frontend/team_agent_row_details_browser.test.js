@@ -37,7 +37,8 @@ const row = `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => r.que
             await ev(`${row}.querySelector('.ir-name').click(); true`);
             await waitFor(`!!window.__tp.find('h2', /^Backend Dev$/)`, 'name opens agent details');
             assert.equal(await ev('window.__chat.length'), 0, 'name does not open chat');
-            assert.ok(await ev(`!!window.__tp.find('button', /^Open chat with Backend Dev$/)`), 'details keeps chat action');
+            assert.ok(await ev(`!!window.__tp.find('button', /^Open chat$/)`), 'details keeps chat action');
+            await shot('details');
             const back = async () => { await ev(`window.__tp.find('button, a', /^(\\u2190\\s*)?Agents$/).click(); true`); await waitFor(`!!${row}`, 'back to rows'); };
             await back();
             await ev(`${row}.focus(); true`); await key('Enter', 'Enter', 13, '\r');
@@ -46,6 +47,7 @@ const row = `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => r.que
             if (mobile) {
                 await ev(`${row}.querySelector('.ir-more').click(); true`);
                 await waitFor(`!!document.querySelector('[role=menuitem]')`, 'touch actions');
+                await shot('menu');
                 const action = await ev(`(() => { const b = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Open chat'); return { first: b === document.querySelector('[role=menuitem]'), h: b?.getBoundingClientRect().height }; })()`);
                 assert.equal(action.first, true, 'Open chat first in touch menu'); assert.ok(action.h >= 44, 'touch target 44 px');
                 await ev(`document.querySelector('[role=menuitem]').click(); true`);
