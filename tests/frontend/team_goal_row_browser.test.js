@@ -31,10 +31,11 @@ const B = 'goal-ready-' + Date.now().toString(36);
                 }
             }
             await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(B)}, { tab: 'goals' }); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-goals tbody tr.dt-row').length >= 2`, `${w}: the goals`, 20000);
+            await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 2`, `${w}: the goals`, 20000);
             if (big) { await ev(`document.documentElement.style.fontSize = '32px'; true`); await new Promise(r => setTimeout(r, 400)); } // sleep-ok: layout settles after the text size changes
-            const rows = await ev(`[...document.querySelectorAll('#team-panel-goals tbody tr.dt-row')].map(r => { const p = r.querySelector('.dt-mail-title') || r.querySelector('.dt-primary'), sub = r.querySelector('.goals-row-tasks'), rg = document.createRange(), lines = (rg.selectNodeContents(p), new Set([...rg.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size), subShown = !!sub && getComputedStyle(sub).display !== 'none';
-                return { title: p.textContent.trim().replace(/^#\\d+\\s+/, ''), numbered: /^#\\d+ /.test(p.textContent), chips: r.querySelectorAll('button.goals-ready-close').length, text: r.textContent.replace(/\\s+/g, ' '), lines, clipped: p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1, clamp: getComputedStyle(p).webkitLineClamp, sub: subShown ? sub.textContent.trim() : null, progress: !!r.querySelector('.dt-progress-text') && getComputedStyle(r.querySelector('.dt-progress-text')).display !== 'none' }; })`);
+            // The Goals tab draws the shared Goals ledger rows (dec941ea7f): a goal is a .goal-decision-head with its #ID, title, state chip and done/all tasks.
+            const rows = await ev(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].map(r => { const p = r.querySelector('.goal-decision-title'), name = r.querySelector('.ir-name'), id = r.querySelector('.goal-decision-id'), prog = r.querySelector('.goal-decision-task-progress'), rg = document.createRange(), lines = (rg.selectNodeContents(p), new Set([...rg.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top))).size), shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+                return { title: p.textContent.trim(), numbered: shown(id) && /^#\\d+$/.test(id.textContent.trim()), chips: r.querySelectorAll('button.goals-ready-close').length, text: r.textContent.replace(/\\s+/g, ' '), lines, clipped: name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1, clamp: [p, name].map(e => getComputedStyle(e).webkitLineClamp).find(c => c && c !== 'none') || 'none', state: (r.querySelector('.goal-decision-state') || {}).textContent || '', progress: shown(prog) ? prog.textContent.replace(/\\s+/g, ' ').trim() : null, column: !!prog && prog.getAttribute('data-col') === 'progress' }; })`);
             const by = t => rows.find(r => r.title.startsWith(t));
             const done = by('Ship the pilot'), long = by('A long goal'), open = by('Keep going');
             assert.ok(done && long && open, `${w}: the goals are listed: ${JSON.stringify(rows)}`);
@@ -45,16 +46,15 @@ const B = 'goal-ready-' + Date.now().toString(36);
                 assert.match(done.text, /2\/2/, `${w}: a finished goal says its tasks, done of all: ${JSON.stringify(done)}`);
                 assert.match(open.text, /0\/1/, `${w}: an open goal says done of all: ${JSON.stringify(open)}`);
                 assert.match(long.text, /1\/1/, `${w}: ${JSON.stringify(long)}`);
-                assert.ok(rows.every(r => /(Active|Done|Blocked|Proposed|Dropped)/.test(r.text)), `${w}: every row says its state: ${JSON.stringify(rows.map(r => r.text))}`);
+                assert.ok(rows.every(r => /^(Active|Done|Blocked|Proposed|Dropped)$/.test(r.state.trim())), `${w}: every row says its state: ${JSON.stringify(rows.map(r => r.state))}`);
             } else {
-                assert.equal(done.sub, null, `${w}: a computer has the Tasks column, so no second line: ${JSON.stringify(done)}`);
-                assert.ok(done.progress, `${w}: the Tasks column is shown`);
+                assert.ok(done.column, `${w}: a computer has the Tasks column (the progress is a cell of the row, not a second line): ${JSON.stringify(done)}`);
+                assert.match(done.progress || '', /^2\/2 tasks done$/, `${w}: the Tasks column is shown: ${JSON.stringify(done)}`);
             }
-            if (!mobile) await ev(`[...document.querySelectorAll('#team-panel-goals tbody tr.dt-row')].find(r => r.textContent.includes('Ship the pilot')).querySelector('.dt-primary').click(); true`);
-            else await ev(`[...document.querySelectorAll('#team-panel-goals tbody tr.dt-row')].find(r => r.textContent.includes('Ship the pilot')).querySelector('.dt-primary').click(); true`);
+            await ev(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].find(r => r.textContent.includes('Ship the pilot')).querySelector('.ir-name').click(); true`);
             await waitFor(`!!document.querySelector('#team-panel-goals .goals-page, #team-panel-goals .goals-back')`, `${w}: the goal's own page opens`, 8000);
             await ev(`(document.querySelector('#team-panel-goals .goals-back') || {click() {}}).click(); true`);
-            await waitFor(`document.querySelectorAll('#team-panel-goals tbody tr.dt-row').length >= 2`, `${w}: back on the list`, 8000);
+            await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 2`, `${w}: back on the list`, 8000);
             if (big) await ev(`document.documentElement.style.fontSize = ''; true`);
         }
         console.log('\nPASS goal cards preserve state, task counts and opening at desktop/phone/200% text');
