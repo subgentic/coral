@@ -41,6 +41,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`(${first}).querySelector('[data-ir-ctl="menu"]').click();true`);
             await waitFor(`(${first}).querySelector('[role=menu]:not([hidden])')`, at+'file More opens');
             assert.deepEqual(await ev(`[...(${first}).querySelectorAll('[role=menuitem]')].map(b=>b.textContent.trim())`), mobile ? ['Open', 'Open file', 'Dismiss', 'Save for later', 'Mark unread'] : ['Open file', 'Dismiss'], at+'pending file offers Dismiss after Open');
+            if(process.env.CORAL_SCREENSHOT_DIR){const fs=require('node:fs');fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/file-more-${width}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
             await ev(`[...(${first}).querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Dismiss').click();true`);
             await waitFor(`document.querySelectorAll('${T} .nl-file').length===2`, at+'Dismiss removes the pending file');
             await waitFor(`[...document.querySelectorAll('.toast')].some(t=>/Dismissed/.test(t.textContent)&&t.querySelector('button'))`,at+'file Undo toast');
