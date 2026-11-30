@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
+const { auditRegion } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -29,6 +30,8 @@ const BASE = require('./test_base').BASE;
     if(m.refs.length!==expected||m.refs.some(r=>!m.team||Math.abs(r.rect.y-m.team.y)>3||r.rect.right>m.team.x+1||Math.abs(r.rect.y-m.title.y)>3||r.color!==m.muted)||m.overflow>1) failures.push(tag+': '+JSON.stringify(m));
     if(m.key==='saved-file'&&m.quote) failures.push(tag+': Saved file still shows a review quote');
    }
+   const contrast=await auditRegion(ev,['#refs-fixture .ir-numbered']);
+   if(contrast.fails.length)failures.push(tag+': reference contrast '+JSON.stringify(contrast));
    const clicks=await ev(`(()=>{const row=document.querySelector('#refs-fixture .ir-row');for(const text of ['#334','task #21841'])[...row.querySelectorAll('.ir-link')].find(n=>n.textContent.trim()===text).click();return window.__refClicks})()`);
    if(JSON.stringify(clicks)!==JSON.stringify(['goal','task']))failures.push(tag+': wrong delegated links '+JSON.stringify(clicks));
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/refs-'+tag+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
