@@ -57,7 +57,7 @@ export function needsLedger(cfg) {
     const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, phoneChips(), lists);
     function phoneChips() { // a phone's Group by and Show tasks, said under its header as mock v4 draws them (task #22459): read-only, a tap opens the toolbar at that control
         const box = el('div', 'nl-phone-chips'), chip = (word, value, sel) => { const b = button('', 'btn btn-small nl-phone-chip', () => { if (!root.classList.contains('nl-tools-open')) document.getElementById('top-phone-bar')?.querySelector('.nl-phone-summary')?._toggleTools?.(); requestAnimationFrame(() => document.querySelector(`${sel} button`)?.focus()); }); b.append(el('span', 'nl-phone-chip-key', `${word}: `), value); b.setAttribute('aria-label', `${word}: ${value}. Show the search and filters`); return b; };
-        box.append(chip('Group', cfg.grouped ? 'Goal' : 'None', '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks')); return box;
+        box.append(chip('Group', cfg.groupLabel || (cfg.grouped ? 'Goal' : 'None'), '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped && !cfg.groupHeads) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks')); return box;
     }
     new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
     { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
@@ -99,7 +99,7 @@ export function needsLedger(cfg) {
         const phoneTitle = phoneSummary.querySelector('.nl-phone-title') || el('strong', 'nl-phone-title', 'Needs you');
         const phoneCount = phoneSummary.querySelector('.nl-phone-count') || button('', 'btn btn-quiet nl-phone-count', () => phoneSummary._toggleTools());
         const phoneSelect = phoneSummary.querySelector('.nl-phone-select') || button('', 'btn btn-quiet nl-phone-select', () => phoneSummary._select());
-        phoneCount.textContent = `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`; // '+' while files for review are still to read: a lower bound (#16619)
+        phoneCount.textContent = cfg.phoneCount?.() ?? `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`; // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162) // '+' while files for review are still to read: a lower bound (#16619)
         phoneSelect.textContent = selecting || selected.length ? 'Cancel' : 'Select';
         if (!phoneTitle.isConnected || !phoneCount.isConnected || !phoneSelect.isConnected) phoneSummary.replaceChildren(phoneTitle, phoneCount, phoneSelect);
         phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-label', 'Show Needs you search and filters');
@@ -140,18 +140,19 @@ export function needsLedger(cfg) {
         return box;
     }
     function rowNode(row, depth, ctx) {
-        const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row);
+        const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row), wait = cfg.agentWait?.(row) || null; // wait: a row on Waiting on an agent (task #23162)
         const words = safe(cfg.words(row)).replace(/^\s*@Operator\s*:?\s*/i, ''), lines = words.split('\n').filter(Boolean);
-        const title = file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
+        const title = wait?.title ? safe(wait.title) : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
         // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206); a prompt says who asks and its command is L3 (mock v4)
         const context = [], extra = el('div', 'nl-body-extra');
         const command = words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '').trim();
         if (isPermission && command) context.push({ node: el('code', 'nl-command', command) });
         if (file) { const note = cfg.fileQuestion(row), said = note && safe(note); if (said && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(said)) { const line = el('span', 'nl-file-question', cfg.quoteFileQuestion(row) ? `“${said}”` : said); cfg.linkQuestion(row, line); context.push({ node: line }); } /* a coral://artifacts reference is a link that opens that file (#15338) */ else if (said) context.push(cfg.quoteFileQuestion(row) ? { quote: said } : said); }
+        if (wait) { if (wait.line.childNodes.length) context.push({ node: wait.line }); } // "Waiting on X · Awake": the agent named once, with its state
         else if (!isPermission) { const link = agentLink(row); if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
         if (ctx.flat && a.goalId) context.push({ node: goalLink(a) });
         if (a.taskId && (ctx.flat || !ctx.underTask)) context.push({ node: taskLink(a) });
-        const contextNote = cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
+        const contextNote = wait ? wait.note : cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
         if (file) { const draft = cfg.fileDraft?.(row); if (draft) extra.append(el('div', 'nl-meta nl-draft', draft)); const said = cfg.fileCommented?.(row); if (said) for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); extra.append(line); } } // comments not sent, and a file you commented on that its agent has not answered (#20735, #22262)
         if (!file && !isQuestion && !isPermission && words) { const text = el('div', 'nl-other-text', words); text.addEventListener('click', e => { if (e.target.closest('a, button') || String(globalThis.getSelection?.() || '') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; open(row); }); extra.append(text); } /* the body box is the row's own region, which the row library leaves alone: a click on its words opens the row, as before (proposals) */
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
@@ -186,9 +187,16 @@ export function needsLedger(cfg) {
             if (isPhoneLayout()) hover = hover.filter(h => !all.some(x => x.label === h.title)); // a phone's ⋯ lists the hover actions too: there each step is listed once, by its whole name
             more = all; // at a mouse the ⋯ names each step in full beside the hover's short words
         }
-        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
+        if (wait) { // the agent's own steps: Wake or Start agent first; on a phone that one stays on the row (a 44 px button), the rest are in its More
+            const phone = isPhoneLayout();
+            hover = phone ? [] : [...(wait.wake ? [wait.wake] : []), ...wait.actions];
+            more = [...(phone ? wait.actions.filter(x => x.label !== 'Open file') : []), ...wait.more]; // a phone's More has Open already (the row's own)
+            if (phone && wait.wake) { actionNode = { actions: [wait.wake] }; answerOnly = null; }
+            else actionNode = null;
+        }
+        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
-            body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: statusOf(row, isQuestion, isPermission, fresh) || undefined, unread: fresh, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
+            body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: (wait ? wait.chip : statusOf(row, isQuestion, isPermission, fresh)) || undefined, unread: fresh, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
         if (file) { m.file = /image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'html' : 'doc'; const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) m.version = v ? `version ${v}` : line.replace(/^(version \d+) of .*$/, '$1'); } // mock v4: "version N" beside the name, never the name again (Gemini NEEDS-MUST-3)
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = team; else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
@@ -245,25 +253,31 @@ export function needsLedger(cfg) {
     const nodes = [];
     if (!cfg.grouped) for (const row of ordered(rows)) nodes.push(rowNode(row, 0, { flat: true }));
     else {
-        const byGoal = new Map(); for (const row of rows) { const a = about(row), key = a.goalId ? JSON.stringify([a.team, a.goalId]) : 'direct'; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [] }); byGoal.get(key).rows.push(row); }
-        groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'direct') - (b.key === 'direct') || newest(b.rows) - newest(a.rows) || a.key.localeCompare(b.key)));
+        const own = cfg.groupHeads?.(rows); // a view's own heads (Waiting on an agent grouped by Agent, task #23162): [{ key, rows, head: { title, line, wake, actions, more, team } }], in their order
+        if (own) groups.push(...own.map(g => ({ ...g, a: {} })));
+        else { const byGoal = new Map(); for (const row of rows) { const a = about(row), key = a.goalId ? JSON.stringify([a.team, a.goalId]) : 'direct'; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [] }); byGoal.get(key).rows.push(row); }
+            groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'direct') - (b.key === 'direct') || newest(b.rows) - newest(a.rows) || a.key.localeCompare(b.key))); }
         const tasksOn = !!cfg.showTasks, facts = new Map(); // Show tasks: one read a computer for the tasks shown (inbox_row_tasks.js, spec 11)
         if (tasksOn) { const ids = new Map(); for (const row of rows) { const a = about(row); if (a.goalId && a.taskId) { const sv = cfg.server(row); if (!ids.has(sv)) ids.set(sv, new Set()); ids.get(sv).add(a.taskId); } } for (const [sv, set] of ids) facts.set(sv, taskFacts(sv, [...set], cfg.onTasks || (() => {}))); }
         for (const g of groups) {
-            const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, qs = n(question), ps = n(permission), fs = n(r => !!r.review), os = g.rows.length - qs - ps - fs;
-            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = goal ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'Items not tied to a goal';
-            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
+            const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
+            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : goal ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'Items not tied to a goal';
+            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} ${cs === 1 ? 'comment' : 'comments'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
             const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', key: `goal:${g.key}`, id: goal ? g.a.goalId : undefined, title: goal ? safe(g.a.goalTitle || 'Goal') : 'Not tied to a goal', cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
                 select: selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), context: [{ strong: counts }],
                 status: word === 'blocked' ? { text: 'Blocked', tone: 'amber' } : gf ? { text: 'Active', tone: 'blue' } : undefined, time: at(newestRow) ? { at: at(newestRow) } : undefined,
                 fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
-            if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; a phone's head has only its ▾ and a tap on its title opens the goal (mock v4: "▾ on Goal, ⋯ on leaf") */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
-            else m.icon = el('span', 'nl-direct-icon');
+            if (g.head) { // an agent's head: its name, its state, Wake or Start agent once; its rows do not say "Waiting on X" again (mock v3, #20147)
+                const h = g.head, phone = isPhoneLayout(); Object.assign(m, { kind: 'agent', kindLabel: 'Agent', icon: 'person', title: h.title, cls: 'nl-group-head nl-agent-head', select: selectOf(g.rows, `Select ${h.title}`), context: [...(h.line ? [{ node: h.line }] : []), { strong: counts }], status: undefined });
+                m.actions = phone ? [] : [...(h.wake ? [h.wake] : []), ...h.actions]; m.more = [...(phone ? h.actions : []), ...h.more]; if (phone && h.wake) m.choices = { actions: [h.wake] }; if (h.team) m.team = h.team;
+            }
+            else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; a phone's head has only its ▾ and a tap on its title opens the goal (mock v4: "▾ on Goal, ⋯ on leaf") */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
+            else if (!g.head) m.icon = el('span', 'nl-direct-icon');
             const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
-            const ctx = { team: goal ? g.a.team : undefined, flat: false }; // a row says its team unless its goal head says it: "Not tied to a goal" has no team of its own
+            const ctx = { team: goal ? g.a.team : g.head?.teamKey, flat: false }; // a row says its team unless its goal head says it: "Not tied to a goal" has no team of its own
             if (tasksOn && goal) { // task rows over their items, a task by its newest item; items with no task beside them
                 const units = new Map(); for (const row of g.rows) { const a = about(row), k = a.taskId ? `t${a.taskId}` : `r${keyOf(row)}`; if (!units.has(k)) units.set(k, { a, rows: [] }); units.get(k).rows.push(row); }
                 for (const u of [...units.values()].sort((x, y) => newest(y.rows) - newest(x.rows))) {
