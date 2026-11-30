@@ -14,7 +14,10 @@
 .ref-preview-title { font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-heading); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ref-preview-number { font: var(--fs-base) var(--font-mono); color: var(--ref-preview-muted); white-space: nowrap; }
 .ref-preview-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 8px 0; font-size: var(--fs-base); color: var(--ref-preview-muted); }
-.ref-preview-pill { display: inline-block; font-size: var(--fs-sm); font-weight: var(--fw-strong); border-radius: 999px; padding: 1px 8px; background: var(--bg-tertiary); color: var(--ref-preview-muted); border: 1px solid var(--border); }
+/* The shared chip owns type; the approved mock's three shape exceptions are
+   explicit in the design census and pinned by the browser test. */
+.ref-preview .chip { height: auto; padding-block: 1px; line-height: inherit; border-radius: 999px; }
+.ref-preview-pill { background: var(--bg-tertiary); color: var(--ref-preview-muted); border: 1px solid var(--border); }
 .ref-preview-ok { color: var(--ref-preview-success); background: var(--ref-preview-success-fill); border-color: transparent; }
 .ref-preview-warn { color: var(--ref-preview-warning); background: var(--ref-preview-warning-fill); border-color: transparent; }
 .ref-preview-assignee { display: inline-flex; align-items: center; }
