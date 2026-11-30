@@ -74,3 +74,4 @@
 }
 
 .mb-board:has(.mb-table) .mb-post-form .ac-add-image::before { content: none; }
+.mb-earlier-loading { z-index: 3; white-space: nowrap; font-variant-numeric: tabular-nums; } /* task #23166: over the Table's sticky day line (z-index 2, later in the page: it covered the pill, so nothing showed while pages loaded); one line at 390 with Jump to first's count, which does not jitter as the digits change */
