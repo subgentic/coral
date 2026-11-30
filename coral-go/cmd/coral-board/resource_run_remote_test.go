@@ -51,3 +51,27 @@ func TestAClaimWithRunRefusesAThisMachineCommandOnARemoteResourceAndRunsHereWhen
 		t.Fatalf("here runs here: exited=%v %q", exited, out)
 	}
 }
+
+// #23223: a Windows resource refuses --run before the claim, so no slot is held and nothing is sent; a plain claim works, and --run on a Linux resource is unchanged.
+func TestAClaimWithRunIsRefusedOnAWindowsResourceAndHoldsNoSlot(t *testing.T) {
+	inTempRepo(t)
+	s := &resStub{grantAt: 1, how: `{"name":"frontier","slots":4,"machine":"frontier","where":"remote","facts":{"os":"windows"}}`}
+	out, exited := runResource(t, s, "claim", "frontier", "--run", "--", "echo should-not-run")
+	if !exited || !strings.Contains(out, "takes no --run") || !strings.Contains(out, "frontier.md") || strings.Contains(out, "should-not-run") {
+		t.Fatalf("refused with the way to use it: exited=%v %q", exited, out)
+	}
+	for _, r := range s.reqs {
+		if strings.HasPrefix(r, "POST") {
+			t.Fatalf("no claim was made, so no slot is held: %v", s.reqs)
+		}
+	}
+	out, exited = runResource(t, s, "claim", "frontier")
+	if exited || !strings.Contains(out, "You hold a slot of frontier") {
+		t.Fatalf("a plain claim still works: exited=%v %q", exited, out)
+	}
+	l := &resStub{grantAt: 1, how: `{"name":"epoch-go","slots":6,"where":"here","facts":{"os":"linux"}}`, entry: `{"id":1,"machine":"Mac","where":"here"}`}
+	out, exited = runResource(t, l, "claim", "epoch-go", "--run", "--", "echo ran-on-linux")
+	if exited || !strings.Contains(out, "ran-on-linux") {
+		t.Fatalf("a Linux resource still takes --run: exited=%v %q", exited, out)
+	}
+}
