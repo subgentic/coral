@@ -2,8 +2,6 @@
  * a terminal has the focus, so they never take a key from the composer or the terminal (Option+N is the tilde dead key on a Mac). The list is the one place that names them. */
 import { importOnce } from './import_once.js';
 import './dom_el.js'; // shared by lazy dialogs; keep its startup stub available for retryable imports
-import { state } from './state.js';
-import { sessionTeamKey } from './server_base.js';
 import { isTerminalToggleKey } from './terminal_leave_key.js';
 
 // The list is the one place that names the keys, in the person's own: a Mac shows Cmd and Option, any other computer Ctrl and Alt (#10579). Each row is [keys, what, group]; the group is the heading it sits under in the dialog (#11246).
@@ -21,6 +19,10 @@ const inMessageBox = t => t instanceof Element && t.id === 'command-input';
 const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="dialog"]')].some(d => d.getClientRects().length > 0 && getComputedStyle(d).display !== 'none');
 
 
+const navKeys = () => importOnce('./nav_keys.js'); // the keys that move about (tabs, agents, teams, Search all chats), loaded on first use: the start bundle does not carry them
+// Cmd+1 to 9 open the top tabs (task #23249) in the Coral app and an installed app window only: in a browser tab they are the browser's own tab keys, left to it.
+export const tabKeysOn = () => !!window.__CORAL_APP__ || matchMedia('(display-mode: standalone)').matches;
+
 export function showShortcuts() { return importOnce('./shortcut_dialog.js').then(m => m.showShortcuts()); }
 
 function newAgentShortcut() {
@@ -28,15 +30,8 @@ function newAgentShortcut() {
     window._selectLaunchType?.('agent');
 }
 
-/** Open Inbox > All chats with its search box under the cursor (Cmd/Ctrl+Shift+F, and the command list's Search all chats). */
-export function searchAllChats() {
-    window.switchNavTab('hub-inbox');
-    importOnce('./inbox_tab.js').then(m => m.selectInboxTab('chats')).then(() => {
-        let tries = 0;
-        const find = () => { const box = document.getElementById('gt-search'); if (box && box.getClientRects().length) box.focus(); else if (++tries < 20) setTimeout(find, 50); }; // sleep-ok: the folder draws over frames
-        find();
-    });
-}
+/** Open Inbox > All chats with its search box under the cursor (Cmd/Ctrl+Shift+F, and the command list's Search all chats): in nav_keys.js, loaded when used. */
+export const searchAllChats = () => navKeys().then(m => m.searchAllChats());
 
 /** The agent's terminal view, and back to its chat (Ctrl+`). */
 function toggleTerminal() {
@@ -48,19 +43,8 @@ function toggleTerminal() {
     if (back) document.getElementById('command-input')?.focus(); // from the terminal the focus was in it: the chat's message box takes it, so the next key is typed there and not into a terminal that is no longer shown (#10749)
 }
 
-/** The next or previous agent of the list, as it is drawn (Alt/Option+Down and Up), and the next or previous team. */
-function moveAgent(by) {
-    const rows = [...document.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length && r.dataset.name);
-    const at = rows.findIndex(r => r.getAttribute('aria-current') === 'true'), to = rows[(at + by + rows.length) % rows.length] || null;
-    if (to) window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { pointer: false }); // the keyboard stays where it is: the next press moves on (a message box would keep the arrows)
-}
-function moveTeam(by) {
-    const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))];
-    const at = teams.indexOf(state.selectedTeam || (state.currentSession && sessionTeamKey(state.currentSession)) || '');
-    if (teams.length) window.openTeamPage(teams[(at + by + teams.length) % teams.length], { tab: state.lastTeamTab || 'goals' });
-}
-
 export function wireShortcuts() {
+    if (tabKeysOn()) navKeys().then(m => m.wireTabKeys()); // each top tab names its key (title, aria-keyshortcuts)
     document.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.isComposing) return;
         // The keys people know from VS Code and GoLand (#10579, #10677), from the page and the message box, never in a terminal or with a dialog open: Cmd on a Mac, Ctrl elsewhere (a Mac's Ctrl+B, F, K, P are its text-cursor keys).
@@ -76,7 +60,8 @@ export function wireShortcuts() {
             if (!dialogOpen()) { e.preventDefault(); toggleTerminal(); }
             return;
         }
-        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing(e.target)) return to(() => (e.shiftKey ? moveTeam : moveAgent)(e.key === 'ArrowDown' ? 1 : -1));
+        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing(e.target)) return to(() => navKeys().then(m => { const d = e.key === 'ArrowDown' ? 1 : -1; return e.shiftKey ? m.moveTeam(d) : m.moveAgent(d); }));
+        if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && !typing(e.target) && tabKeysOn()) return to(() => navKeys().then(m => m.openTab(+e.key)));
         if (e.altKey && (e.ctrlKey !== e.metaKey) && !e.shiftKey && e.code === 'KeyN' && onMac()) { // Cmd+Option+N (the key a Mac's list shows) and Ctrl+Option+N // Ctrl+Option+N: on a Mac the one way from the message box, since Option+N there is the tilde dead key (#10253); from a terminal or a dialog it does nothing, as Alt+N
             if (dialogOpen() || (typing(e.target) && !inMessageBox(e.target))) return;
             e.preventDefault(); newAgentShortcut(); return;
