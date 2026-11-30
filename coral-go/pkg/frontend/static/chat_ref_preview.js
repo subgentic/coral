@@ -14,14 +14,14 @@ let anchor = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, gen
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
-function remove() {
+function clearPreview() {
     clearTimeout(openTimer); cancelClose(); controller?.abort(); controller = null; generation++;
     card?.remove(); scrim?.remove(); anchor?.classList.remove('ref-preview-active');
     if (anchor) { anchor.removeAttribute('aria-expanded'); anchor.removeAttribute('aria-controls'); }
     card = scrim = anchor = null;
 }
 function close({ back = true, focus = false } = {}) {
-    const restore = anchor, wasSheet = sheet; remove(); sheet = false;
+    const restore = anchor, wasSheet = sheet; clearPreview(); sheet = false;
     if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
     if (focus && wasSheet && restore?.isConnected) restore.focus({ preventScroll: true });
 }
@@ -68,7 +68,7 @@ async function show(a) {
     if (popClosing) { afterBack = a; return; }
     if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);
     if (anchor === a && card) return;
-    const wasSheet = sheet; remove(); anchor = a; sheet = isPhoneLayout();
+    const wasSheet = sheet; clearPreview(); anchor = a; sheet = isPhoneLayout();
     const seq = generation, goal = a.dataset.kind === 'goal', project = boardTeamKey(a.dataset.server, a.dataset.team);
     controller = new AbortController(); const signal = controller.signal;
     card = el('section', `ref-preview${sheet ? ' ref-preview-sheet' : ''}`); card.id = 'chat-ref-preview'; card.tabIndex = -1; card.setAttribute('role', sheet ? 'dialog' : 'region'); card.setAttribute('aria-label', `${goal ? 'Goal' : 'Task'} #${a.dataset.id} preview`); if (sheet) card.setAttribute('aria-modal', 'true');
@@ -88,7 +88,7 @@ async function show(a) {
         } catch { /* the goal number remains useful when its title is unavailable */ }
         if (seq !== generation) return;
         let notes = [];
-        if (!goal) try { const r = await boardFetch(project, `/messages/all?task_id=${pathId(a.dataset.id)}&limit=200`, {signal}); if (r.ok) { const got = await r.json(); if (Array.isArray(got)) notes = got; } } catch { /* a task still previews its body when notes are unavailable */ }
+        if (!goal) try { const { coralInboxAdapter } = await importOnce('./inbox_coral.js'); notes = await coralInboxAdapter.listTaskMessages(project, Number(a.dataset.id)); } catch { /* the shared task conversation reader failed: the body remains useful */ }
         if (seq !== generation) return; render(data, notes, a);
     } catch (error) { if (seq === generation && error.name !== 'AbortError') { unavailable(goal); place(); } }
     finally { if (seq === generation) card?.removeAttribute('aria-busy'); }
