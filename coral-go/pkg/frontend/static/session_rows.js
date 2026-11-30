@@ -267,12 +267,9 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
     // Directory override now lives in the tooltip (Directory row), not the row.
     const dirChip = "";
 
-    // One pill at most, from the shared state table. The attention states carry a
-    // warning pill; "Task assigned · idle" a neutral one (#3227). "Ready for input"
-    // has none: the tooltip and the aria-label carry that state (no dot) (task #175).
-    const pillKind = stateInfo.attention ? 'waiting-badge session-state-pill session-attention-pill' : 'session-state-pill';
-    const waitingBadge = stateInfo.pill && stateInfo.key === 'usage_limit' // the mark says Needs you (#22105, the approved sidebar mock): a pill only for a usage limit // one row, one line: the one chip is for an agent that needs you (the dot says every other state, #9686)
-        ? ` <span class="chip chip-caps ${pillKind}${stateInfo.pillClass ? ' ' + stateInfo.pillClass : ''}"${stateInfo.label !== stateInfo.pill.split(' · ')[0] ? ` title="${escapeAttr(stateInfo.label)}"` : ''}>${escapeHtml(stateInfo.key === 'usage_limit' ? stateInfo.pill : stateInfo.pill.split(' · ')[0])}</span>` // one chip, one word: the reason (Question, Permission) is the chip's hover and the row's name, not in the pill (UI/UX, #9784)
+    // One pill at most: a usage limit's (the dot says every other state, #9686).
+    const waitingBadge = stateInfo.key === 'usage_limit' // a pill only for a usage limit, on line 2 (#22105, #22910); its time is in its title and the reset words
+        ? `<span class="chip chip-caps session-state-pill usage-limit" title="${escapeAttr(stateInfo.label)}">Usage limit</span>`
         : '';
     // Context is secondary: any state pill owns line 1 and the ctx pill
     // collapses to the dot's ring, which survives on every glyph.
@@ -347,10 +344,10 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
                 <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
                 <span class="session-name-spacer"></span>
                 <span class="session-time" aria-hidden="true">${escapeHtml(_shortAgo(s.staleness_seconds))}</span>
-                ${stale ? '' : waitingBadge + heldChip + restartBtn + wakeBtn + sleepBtn}
+                ${stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn}
                 ${stale ? '' : kebabMenu}
             </div>
-            ${stateInfo.key === 'usage_limit' ? `<span class="usage-limit-detail">${escapeHtml(loadedModule('./usage_limit.js')?.usageLimitDetail(s) || '')}</span>` : ''}
+            ${stateInfo.key === 'usage_limit' ? `<div class="usage-limit-line">${stale ? '' : waitingBadge}<span class="usage-limit-detail">${escapeHtml(loadedModule('./usage_limit.js')?.usageLimitDetail(s) || '')}</span></div>` : ''}
             <span class="session-status-line">${escapeHtml(stateInfo.short || stateInfo.label)}</span>
             ${rowLinesHtml(s)}
         </div>

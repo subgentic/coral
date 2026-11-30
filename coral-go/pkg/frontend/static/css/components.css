@@ -572,12 +572,6 @@ input.check.mb-select-checkbox { margin-right: 8px; } /* the page class that pla
 .chip.codex { background: var(--badge-codex); color: var(--text-on-accent); }
 .chip.board-badge { background: var(--success); color: var(--text-on-accent); }
 
-.chip.waiting-badge {
-    background: var(--warning);
-    color: #000;
-    font-size: var(--fs-sm);
-}
-
 /* ── Modal ─────────────────────────────────────────────────── */
 
 .modal {
