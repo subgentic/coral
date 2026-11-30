@@ -2,7 +2,7 @@
 // row, beside Filters on the same control line, not alone on a row of its own under it; the list starts right under the header. 1440 and 390 px, isolated dev server.
 // On a phone the ledger keeps the toolbar behind the title bar's count (#22094, mock v19): the suite opens it with that count first, then measures the same things.
 // On the ledger (#22094): the welcome steps are ledger rows (.nl-row; no other rows are drawn here), and the robot sat in the toolbar's tools after Filters (.nl-toolbar-actions).
-// Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot. The control that ends the line is now "Kind: All": the same checks hold for it (in the header row, beside Filters, no extra white space).
+// Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot. The control is now "Kind: All". Since #22925 the shared Inbox bar puts Filters last: Kind stays before it on the same line, with no extra white space.
 const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
@@ -22,10 +22,10 @@ const BASE = require('./test_base').BASE;
             await new Promise(r => setTimeout(r, 600)); // sleep-ok: settle
             // with the two tabs on a phone, the tabs have row one and More ends the controls row under them (mock v3, #19904)
             const g = await ev(`(() => { const rb = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }; const row = document.querySelector('#group-table-view .list-bar-search-row'), robot = document.querySelector('#group-table-view .inbox-kind-control > button'), list = document.querySelector('#group-table-view .inbox-needs-results');
-                const filters = row.querySelector('#inbox-needs-toggle'); return { row: rb(row), robot: rb(robot), list: rb(list), inRow: row.contains(robot), inline: Math.abs(rb(robot).t-rb(filters).t)<6 && rb(robot).l>=rb(filters).r-1 }; })()`);
+                const filters = row.querySelector('#inbox-needs-toggle'), companion = innerWidth < 768 ? row.querySelector('.nl-show-tasks > button') : filters; return { row: rb(row), robot: rb(robot), list: rb(list), inRow: row.contains(robot), inline: Math.abs(rb(robot).t-rb(companion).t)<6 && (innerWidth < 768 ? rb(robot).l>=rb(companion).r-1 : rb(robot).r<=rb(filters).l+1), filtersLast: rb(filters).t >= rb(robot).t - 1 && rb(filters).r <= rb(row).r + 1 }; })()`);
             assert.ok(g.inRow, `${label}: Kind (was the robot, #20203) is in the header row: ${JSON.stringify(g)}`);
             assert.ok(g.robot.t >= g.row.t - 1 && g.robot.b <= g.row.b + 1, `${label}: inside the header: ${JSON.stringify(g)}`);
-            assert.ok(g.inline, `${label}: beside Filters on the same control line: ${JSON.stringify(g)}`);
+            assert.ok(g.inline && g.filtersLast, `${label}: Kind shares its control line (Show tasks on phone; before Filters on desktop), Filters stays last: ${JSON.stringify(g)}`);
             assert.ok(g.list.t - g.row.b < 100, `${label}: the list starts under the header, no gap for a row of its own: ${g.list.t - g.row.b} px`);
         }
         console.log('PASS needs_robot_inline_browser');
