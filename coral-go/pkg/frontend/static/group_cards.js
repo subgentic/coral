@@ -26,7 +26,7 @@ function _renderTeamCard(boardName, boardSessions) {
         const boardCollapsed = _isGroupCollapsed(boardName);
         const boardWorkDir = pickTeamFolder('', boardSessions);
         const boardIsSleeping = boardSessions.every(s => s.sleeping);
-        const boardSleepIcon = boardIsSleeping ? ' <span class="agent-icon" title="Team is sleeping">🌙</span>' : '';
+        const boardSleepIcon = boardIsSleeping ? ' <span class="agent-icon" role="img" title="Team is sleeping"></span>' : '';
         const sleepLabel = boardIsSleeping ? 'Wake team' : 'Sleep team';
         const sleepAction = boardIsSleeping ? 'wake' : 'sleep';
         const bKebab = `<div class="sidebar-kebab-wrapper group-kebab">

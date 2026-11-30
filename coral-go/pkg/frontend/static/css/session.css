@@ -560,10 +560,8 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
 
 /* ── Terminal icon in sidebar ─────────────────────────────── */
 
-.agent-icon {
-    font-size: var(--fs-md);
-    vertical-align: middle;
-}
+.agent-icon { display: inline-block; width: .75rem; height: .75rem; vertical-align: middle; color: var(--text-muted); background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M9.8 7.6A4.6 4.6 0 0 1 4.4 2.2a4.6 4.6 0 1 0 5.4 5.4Z'/%3E%3C/svg%3E") center / contain no-repeat; } /* a sleeping team's moon: grey, 12 px */
+.team-sleeping .session-group-count { display: none; } /* they all sleep: no count */
 
 .session-group-count {
     font-size: var(--fs-sm);
