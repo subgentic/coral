@@ -1,7 +1,10 @@
 // Task #22678 (UI/UX's sweep, task #22672, inbox mock v4): the Needs you and Goals toolbars are the mock's.
-// Needs you (Waiting on you): search, "Group by: Goal", "Show tasks: On", then "Kind: All" at the right, saying its value. The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
+// Needs you (Waiting on you): its Waiting tabs in the title slot, search, "Group by: Goal", "Show tasks: On", "Kind: All" saying its value, then Filters at the right edge (task #22925: Filters
+//   is in one spot on every Inbox view, the Orchestrator's ruling; mock v4 had Kind at the far right). The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
 //   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot, no Collapse all.
-// Goals: search, "View: Nested (Goal > Task > Items)" ("View: Nested" on a phone), the shared Filters button, then Collapse all and New goal at the right. No State button, no robot. View is its own menu
+// Goals: search, "View: Nested (Goal > Task > Items)", then Collapse all and New goal, then the shared Filters button at the right edge (task #22925: Filters is in one spot on every Inbox view, the
+//   Orchestrator's ruling; mock v4 had Filters before them). View says it in full when the bar's row has room for it (63 rem) and "View: Nested" when not (1280 with the sidebar open, a phone), so the
+//   search never moves (the Orchestrator, task #22925). No State button, no robot. View is its own menu
 //   (Nested or Flat tasks); Filters opens the panel, State first, then the other filters (task #22888, the Operator: was View opening the panel, task #22678).
 // Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
 // Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
@@ -67,8 +70,8 @@ const GOALS = [
             assert.equal(kind?.name, 'Kind: All', `${label}: Kind says its value, "Kind: All": ${JSON.stringify(words)}`);
             const order = words.map(t => t === 'search' ? 'search' : /^Group by:/.test(t) ? 'group' : /^Show tasks:/.test(t) ? 'tasks' : /Filters/.test(t) ? 'filters' : /^Kind:/.test(t) ? 'kind' : t);
             if (!mobile) {
-                assert.deepEqual(order, ['search', 'group', 'tasks', 'filters', 'kind'], `${label}: search, Group by, Show tasks, then Filters and Kind (mock v4, Filters an intended difference): ${JSON.stringify(words)}`);
-                assert.ok(Math.abs(kind.right - needs.rowRight) <= 2, `${label}: Kind is at the far right of the toolbar: ${JSON.stringify({ kind, rowRight: needs.rowRight })}`);
+                assert.deepEqual(order, ['search', 'group', 'tasks', 'kind', 'filters'], `${label}: search, Group by, Show tasks, Kind, then Filters (task #22925): ${JSON.stringify(words)}`);
+                const filt = needs.list.find(c => /Filters/.test(c.name)); assert.ok(Math.abs(filt.right - needs.rowRight) <= 2, `${label}: Filters is at the far right of the toolbar, as on every Inbox view: ${JSON.stringify({ filt, rowRight: needs.rowRight })}`);
                 assert.ok(new Set(needs.list.map(c => c.top)).size === 1, `${label}: one line of controls: ${JSON.stringify(needs.list)}`);
             } else assert.ok(['group', 'kind'].every(k => order.includes(k)), `${label}: the phone's toolbar has Group by and Kind: ${JSON.stringify(words)}`);
             for (const c of needs.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
@@ -97,11 +100,12 @@ const GOALS = [
             assert.ok(!gw.some(t => /^State:/.test(t)) && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: no State button; the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
             const gorder = goals.list.map(c => c.name === 'search' ? 'search' : /^View:/.test(c.name) ? 'view' : /list-bar-toggle/.test(c.cls) ? 'filters' : /^(Collapse|Expand) all$/.test(c.name) ? 'fold' : /New goal/.test(c.name) || /^\+$|^add$/.test(c.name) ? 'new' : c.name);
             const view = goals.list.find(c => /^View:/.test(c.name));
-            assert.equal(view?.name, mobile ? 'View: Nested' : 'View: Nested (Goal > Task > Items)', `${label}: View says the view as the mock does: ${JSON.stringify(gw)}`);
+            const roomy = await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .gt-toolbar').getBoundingClientRect().width >= 63 * parseFloat(getComputedStyle(document.documentElement).fontSize)`);
+            assert.equal(view?.name, roomy ? 'View: Nested (Goal > Task > Items)' : 'View: Nested', `${label}: View says the view as the mock does, in full when the row has room (${roomy}): ${JSON.stringify(gw)}`);
             if (!mobile) {
-                assert.deepEqual(gorder, ['search', 'view', 'filters', 'fold', 'new'], `${label}: search, View, Filters, Collapse all, New goal: ${JSON.stringify(gw)}`);
+                assert.deepEqual(gorder, ['search', 'view', 'fold', 'new', 'filters'], `${label}: search, View, Collapse all, New goal, Filters: ${JSON.stringify(gw)}`);
                 const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search'), filt = goals.list.find(c => /list-bar-toggle/.test(c.cls));
-                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && filt.left - view.right > 40 && view.left - search.right < 16 && fold.left - filt.right < 16, `${label}: View sits beside the search; Filters, Collapse all and New goal are at the right: ${JSON.stringify(goals.list)}`);
+                assert.ok(Math.abs(filt.right - goals.rowRight) <= 2 && fold.left - view.right > 8 && view.left - search.right < 16 && filt.left - nw.right < 16 && nw.left > fold.right, `${label}: View sits beside the search; Collapse all, New goal and Filters are at the right, Filters at the edge: ${JSON.stringify(goals.list)}`);
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goals-fold-all .material-icons')].filter(i => i.getClientRects().length).length`), 0, `${label}: Collapse all is its words, no icon, as the mock shows`);
             }
             for (const c of goals.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
