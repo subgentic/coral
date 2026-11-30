@@ -50,6 +50,8 @@ const BASE = require('./test_base').BASE;
             assert.ok(by.important.left - by.group.right >= 40, at + 'a gap between Group by and Important: the mock puts Important at the right end');
             assert.ok(by.filters.left - by.important.right <= 16, at + 'the Filters icon right after Important, at the end');
             assert.ok(by.search.right - by.search.left <= 200 && by.search.right - by.search.left >= 158, at + `the search is the mock's size, about 190 px (${by.search.right - by.search.left})`);
+            const hs = await ev(`(()=>{const h=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),h:Math.round(r.height)};};return {group:h('.al-bar .al-visible-group > button'),search:h('.al-bar .list-bar-search-wrap input'),important:h('.al-bar .al-important')};})()`);
+            assert.ok([hs.group, hs.search, hs.important].every(x => x.h === 32) && hs.group.top === hs.important.top && hs.group.bottom === hs.important.bottom, at + "Group by, the search and Important are the mock's 32 px and share one top and bottom (Designer MUST on task #22621: Group by was 38 px): " + JSON.stringify(hs));
             await shot(`activity-toolbar-1280-${theme}`);
             await ev(`document.querySelector('.al-bar .al-important').click(); true`); await ev(framesJs(4));
             assert.equal(await ev(`document.querySelector('.al-bar .al-important').getAttribute('aria-pressed')`), 'false', at + 'a press turns Important off (everything shows)');
