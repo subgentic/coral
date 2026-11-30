@@ -3,7 +3,7 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
