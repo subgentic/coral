@@ -59,8 +59,8 @@ const mount = n => { document.querySelector('main').replaceChildren(n); return n
 // an answered question: the answer to its asker, then ⚑ goal · task as links that open them; under its task in grouping, neither is said again
 const q = { id: 7, at: ago(0), action: 'answer', item_kind: 'question', item_id: '5', title: 'Did it arrive?', note: 'from Orchestrator · Yes, it did', asker: 'Orchestrator', team: 'team', goal_id: 41, goal_title: 'Checkout redesign', task_id: 413, task_title: 'One-page layout' };
 {
-    const box = mount(Ledger.ledger([q], x, { now })), ctx = box.querySelector('.al-row .ir-context');
-    assert.match(text(ctx.querySelector('.ir-reply')), /^“Yes, it did” to Orchestrator$/);
+    const box = mount(Ledger.ledger([q], x, { now })), ctx = [...box.querySelectorAll('.al-row .ir-context')].find(c => c.querySelector('.ir-reply'));
+    assert.match(text(ctx.querySelector('.ir-reply')), /^to Orchestrator$/); assert.equal(text(ctx.previousElementSibling), '“Yes, it did”', 'the quote is its own line above the context (task #22609)'); assert.ok(!ctx.querySelector('.ir-quote'));
     const links = [...ctx.querySelectorAll('.ir-link')];
     assert.deepEqual(links.map(text), ['#41', 'task #413']); assert.deepEqual(links.map(a => a.title), ['#41 Checkout redesign', 'task #413 One-page layout']); // only the numbers, the whole name on hover (task #22609)
     links.forEach(click); assert.deepEqual([goals.at(-1), tasks.at(-1)], [41, 413]);

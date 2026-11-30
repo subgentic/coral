@@ -92,6 +92,14 @@ export const parts = {
         if (moved.length || more.length || phone) { const b = btn('btn btn-small btn-quiet btn-icon ir-more', '⋯', 'menu'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', `More actions: ${name}`); b.title = 'More'; h.append(b); }
         return h;
     },
+    // A row's context is the asker and the refs on ONE line ("Developer · #233 · task #14390"); a quote, a question or a command is its own line above it, never inside it (task #22609, the Operator).
+    contextNodes(segs) {
+        const out = [], rest = [], own = s => s && (s.quote != null || s.node?.matches?.('.nl-file-question, .nl-command'));
+        for (const s of segs) if (s?.reply) { out.push({ quote: s.reply.quote }); rest.push({ to: s.reply.to }); } else (own(s) ? out : rest).push(s);
+        const line = out.length ? [make('div', 'ir-quote-line')] : [];
+        out.forEach((s, i) => { const n = segNode(s, i); if (n && i) line[0].append(' · '); if (n) line[0].append(n); });
+        return rest.some(Boolean) ? [...line, parts.contextLine(rest)] : line;
+    },
     contextLine(segs = []) {
         const line = make('div', 'ir-context'); let first = true;
         segs.forEach((s, i) => { const n = segNode(s, i); if (!n) return; if (!first) line.append(' · '); line.append(n); first = false; });
@@ -110,6 +118,7 @@ function segNode(s, i) {
     if (s.agent) { const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
     if (s.goal) { const n = numbered(linkOr(s.goal, 'ir-link', '', `ctx:${i}`), 'goal', s.goal.id, txt(s.goal.title)), f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); n.prepend(f); return n; } // mock v4: the goal's flag, in its colour, before #ID
     if (s.task) return numbered(linkOr(s.task, 'ir-link', '', `ctx:${i}`), 'task', s.task.id, txt(s.task.title)); // mock v4: 'task #ID Title'
+    if (s.to) { const w = make('span', 'ir-reply'), st = make('strong'); st.append(agentLink(s.to.name, { board: s.to.board, session: s.to.session })); w.append('to ', st); return w; } // a reply's agent; its quote is the line above (contextNodes)
     if (s.reply) { const w = make('span', 'ir-reply'); const st = make('strong'); st.append(agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', st); return w; } // the agent is bold, as a context line's own agent is
     if (s.node) { const w = make('span'); w.dataset.irOwn = ''; w.append(s.node); return w; } // inline in the line; the view's own node
     return null;
@@ -170,7 +179,7 @@ export function rowOf(m, x = {}) {
     if (m.id != null) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
     if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
     for (const b of m.badges || []) if (b?.text) title.append(make('span', `chip ir-badge ir-tone-${b.tone || 'neutral'}`, txt(b.text))); // generic bordered badges beside the title ('PR #418', a host): text + tone
-    const context = !table && m.context?.length ? [parts.contextLine(m.context)] : [];
+    const context = !table && m.context?.length ? parts.contextNodes(m.context) : [];
     const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
     const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
     if (table) for (const cell of cols) body.push(cellOf(cell, cell.dataset.col)); // a table: cells of the grid; otherwise the cells sit in the Prog track, after the progress bar

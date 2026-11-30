@@ -1,6 +1,7 @@
 // Shared Artifacts rows: full-list server sorts, table roles and alignment, narrow container steps,
 // grouping and phone fact strips. Real folder/adapter/detail pane; stood-in file route on isolated server.
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -49,6 +50,7 @@ const WORLD = `(() => {
    await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key]').length===5`,'five shared artifact rows',12000);
    assert.equal(await ev(`document.querySelector('.ia-table').getAttribute('role')`),mobile?'list':'table');
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
+   await assertContextNumbers(ev,'artifacts shared row '+width,{need:2,tasks:1});
    const rest=await ev(readRowsJs(scope));await shot('artifacts-shared-'+width+'-'+theme);assertRowNames(rest);
    const toolbar=await ev(`(()=>{const c=document.querySelector('.artifact-table-controls'),r=c.closest('.list-bar-search-row'),f=r.querySelector('.list-bar-toggle'),h=r.querySelector('.inbox-folder-head'),b=c.getBoundingClientRect(),fb=f.getBoundingClientRect(),search=r.querySelector('input'),sb=search?.getBoundingClientRect();const boxes=[...r.parentElement.children,...document.querySelector('.team-artifacts-body').children].map(n=>{const a=n.getBoundingClientRect(),s=getComputedStyle(n);return {cls:n.className,top:a.top,bottom:a.bottom,margin:s.margin,padding:s.padding,position:s.position,display:s.display}});return {filterSeen:f.getClientRects().length>0,boxes,toolbarEnd:r.getBoundingClientRect().bottom,tableTop:document.querySelector('.ia-table').getBoundingClientRect().top,controls:b.top,filter:fb.top,center:b.top+b.height/2,filterCenter:fb.top+fb.height/2,searchCenter:sb?sb.top+sb.height/2:null,head:h.getBoundingClientRect().bottom,headShown:!!h.getClientRects().length,margins:[...c.querySelectorAll('button')].map(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginRight,s.marginBottom,s.marginLeft];})};})()`);
    if(mobile){assert.ok(!toolbar.filterSeen,'a phone bar is Sort and Group only, no filter icon (inbox mock v4, task #22620): '+JSON.stringify(toolbar));await waitFor(`[...document.querySelectorAll('.phone-bar-title-text')].some(n=>n.textContent==='Artifacts')`,'phone heading retains the Artifacts name',5000);}

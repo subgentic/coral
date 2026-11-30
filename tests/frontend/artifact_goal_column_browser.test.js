@@ -2,6 +2,7 @@
 // its tooltip, a link that opens the goal; empty for a file with no task or a task with no goal. The old Task column wrapped a long title into a tall row (9 rem, nowrap off). Stubbed GET /api/team-artifacts; 1280 and 390;
 // a long goal title and a long task title must not make a row taller than the others. Drives Chrome over CDP against the isolated dev server. CORAL_SCREENSHOT_DIR=<dir> saves shots.
 const assert = require('node:assert/strict');
+const { assertContextNumbers } = require('./helpers/context_numbers');
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
@@ -48,6 +49,7 @@ const ITEMS = [
             // Full artifact lists have the requested uploader second line (#12996); compact scopes keep their old height.
             check(`${label}: rows stay equal height, including the full-list uploader line`, Math.max(...t.rows.map(r => r.h)) - Math.min(...t.rows.map(r => r.h)) <= 2 && Math.max(...t.rows.map(r => r.h)) <= (t.rows.some(r => r.mail) ? 128 : 46), JSON.stringify(t.rows.map(r => [r.name, r.h])));
             check(`${label}: no sideways scroll`, !t.sideways);
+            await assertContextNumbers(ev, `artifacts goal column ${label}`, { need: 2, tasks: 1 });
             if (!t.heads.includes('goal')) { check(`${label}: a phone drops the Goal column and keeps the Task column out`, !t.heads.includes('task'), JSON.stringify(t.heads)); await shot(`artifact-goal-column-${label}`); continue; }
             check(`${label}: the column is Goal, not Task`, t.heads.includes('goal') && !t.heads.includes('task'), JSON.stringify(t.heads));
             const lg = by('long-goal-report.md').goal;
