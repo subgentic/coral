@@ -224,7 +224,7 @@ function drawChips(host) {
     // a phone shows two chips, All and Working, with the compact select laid over All (team_agents.css): the state picked there is what that chip says, "Sleeping 1 ▾" as the mock's "Active 4 ▾" (task #22710);
     // the label is an attribute only the phone's CSS shows, so the wide strip's All pill keeps its words, and the select is kept as wide as the chip it covers
     const face = host.querySelector('.goals-chip[data-filter="all"]'), sel = host.querySelector('select.team-tb-select'), picked = model.filter !== 'working' && [...chips.strip, ...chips.more].find(c => c.key === model.filter);
-    if (face && picked) face.setAttribute('data-face', `${picked.label} ${picked.count}`);
+    if (face && picked) { face.setAttribute('data-face', `${picked.label} ${picked.count}`); face.replaceChildren(el('span', 'team-chip-words', face.textContent)); } // a phone hides the words (display: none, out of the accessible name too): a screen reader hears the picked state alone (task #22729)
     if (face && sel && window.ResizeObserver) new ResizeObserver(() => { sel.style.width = getComputedStyle(sel).position === 'absolute' ? face.offsetWidth + 'px' : ''; }).observe(face);
 }
 
