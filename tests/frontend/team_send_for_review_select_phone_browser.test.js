@@ -47,9 +47,16 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 2`, 'the two files on the phone', 15000);
 
-        console.log('1. Tap the lead button of two rows: the selection bar offers Send for review as a 44 px target');
-        const pick = name => ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(x => (x.querySelector('.dt-mail-title') || x).textContent.trim().startsWith(${JSON.stringify(name)})); const lead = b && b.closest('tr').querySelector('button.dt-mail-lead'); if (!lead) return 'no lead button for ' + ${JSON.stringify(name)}; lead.click(); return 'ok'; })()`);
-        for (const n of ['plan.txt', 'draft.txt']) assert.equal(await pick(n), 'ok', n);
+        console.log('1. Long press one row and tap another: the selection bar offers Send for review as a 44 px target');
+        // the phone's rows are the shared rows (task #22447): a long press on the first starts the selection, then a tap on another row adds it (the lead button of the old mail rows is gone)
+        const rowRect = name => ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts .ir-name[data-artifact-id]')].find(x => x.textContent.trim().startsWith(${JSON.stringify(name)})); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+        const pick = async (name, first) => {
+            const at = await rowRect(name); if (!at) return 'no row for ' + name;
+            if (first) { const tt = type => client.Input.dispatchTouchEvent({ type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x, y: at.y, id: 1 }] }); await tt('touchStart'); await sleep(700); /* sleep-ok: a long press is a held finger */ await tt('touchEnd'); await waitFor(`document.querySelector('#team-panel-artifacts .ir-list.ir-selecting, #team-panel-artifacts .dt-bar')`, 'the selection starts', 5000); }
+            else await ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-name[data-artifact-id]')].find(x => x.textContent.trim().startsWith(${JSON.stringify(name)})).closest('.ir-row').click(); true`);
+            return 'ok';
+        };
+        for (const [k, n] of ['plan.txt', 'draft.txt'].entries()) assert.equal(await pick(n, k === 0), 'ok', n);
         // both actions are always in the bar; the one that has nothing to do is disabled (data_table's `disabled`), so 'offered' means enabled
         // a phone's bar is one line (Cancel, the count, the three dots): the actions are the menu's items (#13396); the menu is opened first
         const openMore = async () => { await ev(`document.querySelector('#team-panel-artifacts .dt-bar-more-toggle').click(); true`); await waitFor(`!document.querySelector('#team-panel-artifacts .dt-bar-more .dt-mail-menu').hidden`, 'the More menu opens', 4000); };
