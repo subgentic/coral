@@ -14,7 +14,7 @@
 /* The Board's one toolbar line (task #22445, mock v4): the search, All · Questions · Mentions with their counts, then Table | Chat and Export at the right; a phone has the two menus instead of the strips */
 .mb-tools:has(> .mb-table-tools) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .mb-tools > .list-bar-bar { flex: 0 1 20rem; min-width: 0; padding-bottom: 0; }
-.mb-tools > .mb-table-tools { flex: 1 1 auto; padding: 0; }
+.mb-tools > .mb-table-tools { flex: 1 1 auto; min-width: 0; padding: 0; flex-wrap: wrap; } /* at 200% text the pills, the switch and Export take a second line rather than run off the screen (contrast_census_desktop, task #22748) */
 .mb-table-tools .mb-pills { flex: none; }
 .mb-pill-n { margin-inline-start: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .mb-pill[aria-pressed="true"] .mb-pill-n { color: inherit; }
@@ -24,7 +24,7 @@
     .mb-table-tools :is(.mb-pills, .mb-view-switch), .mb-export-btn { display: none; }
     .mb-pick { display: block; flex: 0 1 auto; min-width: 0; min-height: var(--control-touch-height, 44px); padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); }
     .mb-pill-pick { border-color: var(--accent); color: var(--accent); }
-    .mb-table-tools { min-width: 0; } /* at 320 px the two menus shrink a little (their words are short) rather than push the icons off the screen */
+    .mb-table-tools, .mb-tools > .mb-table-tools { min-width: 0; flex-wrap: nowrap; } /* at 320 px the two menus shrink a little (their words are short) rather than push the icons off the screen */
     /* the Table view (mock v4): one line, the two menus, then the filter and More icons; the search is in the filters. Chat keeps its search row. */
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) { flex-wrap: nowrap; }
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) > .list-bar-bar { order: 2; flex: none; width: max-content; max-width: none; margin-inline-start: auto; padding: 0; }
