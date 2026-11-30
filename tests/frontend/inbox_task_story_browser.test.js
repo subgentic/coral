@@ -39,8 +39,8 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('${T} .nl-task').length === 2`, `${at}the two task rows (Show tasks On)`, 15000);
             check(await ev(`document.querySelectorAll('.thread-story').length`) === 0, `${at}no story is drawn until Story is pressed`);
             await ev(`(() => { const prev = window.fetch.bind(window), at = n => new Date(Date.now() - n * 60000).toISOString(); window.__threadCalls = []; window.__threadFail = false;
-                const E = [ { kind: 'task_event', id: 'e1', event: 'created', at: at(120) }, { kind: 'ask', id: 'a1', asker: 'Developer', line: 'Which docs format do you want?\\u202eevil', state: 'open', at: at(100) },
-                    { kind: 'file', id: 'f1', name: 'Docs\\u200bdraft.md', by: 'Developer', state: 'in review', at: at(90) }, { kind: 'reply', id: 'r1', from: 'Developer', text: 'I wrote a first draft\\u202e, tell me what is missing\\u200b', at: at(80) },
+                const E = [ { kind: 'decision', id: 'd0', action: 'file_reply', actor: 'operator', item_kind: 'file', title: 'Docs draft.md', asker: 'Agent\\u202eX', note: '', at: at(130) }, { kind: 'task_event', id: 'e1', event: 'created', at: at(120) }, { kind: 'ask', id: 'a1', asker: 'Developer\\u200b', line: 'Which docs format do you want?\\u202eevil', state: 'open', at: at(100) },
+                    { kind: 'file', id: 'f1', name: 'Docs\\u200bdraft.md', by: 'Dev\\u202eFile', state: 'in review', at: at(90) }, { kind: 'reply', id: 'r1', from: 'Dev\\u200bReply', text: 'I wrote a first draft\\u202e, tell me what is missing\\u200b', at: at(80) },
                     { kind: 'decision', id: 'd1', action: 'changes', actor: 'operator', item_kind: 'file', title: 'Docs draft.md', note: 'Add a section for the phone', at: at(70) },
                     { kind: 'reply', id: 'r2', from: 'Developer', text: 'Added the phone section', at: at(60) }, { kind: 'file', id: 'f2', name: 'Docs draft v2.md', by: 'Developer', state: 'in review', at: at(50) },
                     { kind: 'decision', id: 'd2', action: 'approve', actor: 'operator', item_kind: 'file', title: 'Docs draft v2.md', note: '', at: at(40) }, { kind: 'reply', id: 'r3', from: 'Developer', text: 'Merged', at: at(30) },
@@ -60,9 +60,17 @@ const BASE = require('./test_base').BASE;
                 await ev(`[...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim() === 'Story').click(); true`);
             };
             if (!mobile) check(await ev(`(() => { const b = [...${task(12)}.querySelectorAll('.ir-hover button')].find(b => b.textContent.trim() === 'Story'); return !!b && b.hasAttribute('aria-pressed') === false; })()`), `${at}the task row has a Story control, not pressed`);
+            await ev(`${task(12)}.scrollIntoView({ block: 'center' }); true`);
+            if (!mobile) { const p = await ev(`(() => { const r = ${task(12)}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await waitFor(`getComputedStyle(${task(12)}.querySelector('.ir-hover')).visibility !== 'hidden'`, `${at}the task row's actions show at a mouse`, 3000).catch(() => {}); }
+            await snap('rest');
             await press(12);
             await waitFor(`!!document.querySelector('.thread-story .thread-list li')`, `${at}the story is read and drawn`, 10000);
-            await waitFor(`document.querySelectorAll('.thread-list li').length === 10`, `${at}the newest ten entries`, 8000);
+            await waitFor(`document.querySelectorAll('.thread-list li').length === 3`, `${at}a long story opens on its last three entries`, 8000);
+            check(await ev(`!document.querySelector('.thread-earlier').hidden`), `${at}'Show earlier' is there above the last three`);
+            await ev(`${task(12)}.scrollIntoView({ block: 'start' }); true`); await snap('collapsed');
+            await ev(`document.querySelector('.thread-earlier').click(); true`);
+            await waitFor(`document.querySelectorAll('.thread-list li').length === 10`, `${at}Show earlier first opens up the ten read`, 8000);
+            check((await ev(`window.__threadCalls`)).length === 1, `${at}opening up the ten read asks for nothing more: ` + JSON.stringify(await ev(`window.__threadCalls`)));
             const story = await ev(`(() => { const t = ${task(12)}, s = t.nextElementSibling, items = [...document.querySelectorAll('.thread-list li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim()); const after = []; for (let r = s && s.nextElementSibling; r && r.classList.contains('nl-row'); r = r.nextElementSibling) after.push(r.textContent.replace(/\\s+/g, ' ')); return { under: !!s && s.classList.contains('nl-story') && !!s.querySelector('.thread-story'), items, after, scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, chips: [...document.querySelectorAll('.thread-list .chip, .thread-list [class*=chip]')].map(c => c.textContent.trim()), earlier: !!document.querySelector('.thread-earlier') && !document.querySelector('.thread-earlier').hidden }; })()`);
             check(story.under, `${at}the story is a row right under its task: ` + JSON.stringify({ under: story.under }));
             check(story.after.some(r => /Which docs format/.test(r)) && story.after.some(r => /Docs draft/.test(r)), `${at}the items to act on are still there, under the story: ` + JSON.stringify(story.after));
@@ -71,15 +79,18 @@ const BASE = require('./test_base').BASE;
             check(story.chips.includes('Asked for changes') && story.chips.includes('Approved') && story.chips.includes('Answered'), `${at}your decisions are chips in the Activity's words: ` + JSON.stringify(story.chips));
             check(story.items.some(t => /Answered/.test(t) && /Your answer: Markdown/.test(t) && !/@Developer/.test(t)), `${at}an answer is shown clean, without the @mention`);
             check(story.earlier, `${at}'Show earlier' is there`);
+            const align = await ev(`(() => { const t = ${task(12)}, title = t.querySelector('.ir-title'), head = t.nextElementSibling.querySelector('.thread-head'); return { title: Math.round(title.getBoundingClientRect().left), story: Math.round(head.getBoundingClientRect().left) }; })()`);
+            check(Math.abs(align.title - align.story) <= 4, `${at}the story starts where its task's title does (taken from the row's own indent, not a fixed number): ` + JSON.stringify(align));
             check(story.scroll <= 0, `${at}no sideways scroll with the story on`);
-            check(/Docs<U\+200B>draft\.md/.test(story.items.join(' ')) && /first draft<U\+202E>, tell me what is missing<U\+200B>/.test(story.items.join(' ')) && !/[‮​]/.test(story.items.join(' ')), `${at}hidden characters are written out, not drawn`);
+            check(/Docs<U\+200B>draft\.md/.test(story.items.join(' ')) && /first draft<U\+202E>, tell me what is missing<U\+200B>/.test(story.items.join(' ')) && /Dev<U\+202E>File/.test(story.items.join(' ')) && /Dev<U\+200B>Reply/.test(story.items.join(' ')) && !/[\u202e\u200b]/.test(story.items.join(' ')), `${at}hidden characters are written out, not drawn`);
             check((await ev(`window.__threadCalls`)).some(s => /task=12/.test(s) && /order=desc/.test(s) && /limit=10/.test(s) && !/after=/.test(s)), `${at}one read for the newest ten: ` + JSON.stringify(await ev(`window.__threadCalls`)));
             check(await ev(`document.querySelectorAll('.thread-story').length`) === 1, `${at}only the pressed task shows a story`);
-            await ev(`document.querySelector('${T} .thread-story').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140); true`);
+            await ev(`${task(12)}.scrollIntoView({ block: 'start' }); true`);
             await snap('open');
             await ev(`document.querySelector('.thread-earlier').click(); true`);
-            await waitFor(`document.querySelectorAll('.thread-list li').length === 12`, `${at}Show earlier reads the page before`, 8000);
+            await waitFor(`document.querySelectorAll('.thread-list li').length === 13`, `${at}Show earlier then reads the page before`, 8000);
             check((await ev(`window.__threadCalls`)).some(s => /after=c1/.test(s)), `${at}it asked after the cursor the read gave`);
+            check(await ev(`(() => { const t = document.querySelector('.thread-story').textContent; return /Agent<U\\+202E>X replied on/.test(t) && /Developer<U\\+200B>/.test(t) && !/[\u202e\u200b]/.test(t); })()`), `${at}every name in the story is written out: a decision chip's asker, an ask's asker, a file's and a reply's author`);
             // pressed again, the story shuts and the items stay
             await press(12);
             await waitFor(`!document.querySelector('.thread-story') || document.querySelector('.nl-story').hidden || !document.querySelector('.nl-story').offsetParent`, `${at}Story shuts the story`, 6000);
@@ -96,7 +107,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelectorAll('#team-panel-needs .nl-task').length === 2`, `${at}the team page draws the two task rows`, 15000);
             if (!mobile) await waitFor(`!![...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent))?.querySelector('.ir-hover button')`, `${at}the team page's task row has its hover actions`, 4000);
             check(await ev(`(() => { const t = [...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent)); return ${mobile ? "!!t.querySelector('.ir-more')" : "[...t.querySelectorAll('.ir-hover button')].some(b => b.textContent.trim() === 'Story')"}; })()`), `${at}the team page's task row has the Story control too`);
-            await press2(); await ev(`document.querySelector('#team-panel-needs .thread-story').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140); true`); await snap('team-open');
+            await press2(); await ev(`[...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent)).scrollIntoView({ block: 'start' }); true`); await snap('team-open');
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
