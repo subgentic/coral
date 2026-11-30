@@ -121,8 +121,7 @@
  #team-panel-artifacts .list-bar-search-row > .list-bar-more { order: 2; flex: none; }
  #team-panel-artifacts .list-bar-search-row:not(.ta-search-open):has(> .artifact-table-controls) { flex-wrap: nowrap; gap: 8px; } /* Sort, Group, More, Upload stay on one line (mock v4), 8 px apart, each 44 px high */
  #team-panel-artifacts .list-bar-search-row:not(.ta-search-open) > .list-bar-more { min-width: 44px; }
- #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .btn { padding-inline: 4px; }
- #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a wider Upload or text takes its room from the labels (an ellipsis), never from the gap beside More */
+ #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .btn { padding-inline: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a wider Upload or text takes its room from the labels (an ellipsis), never from the gap beside More */
  #team-panel-artifacts .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-left: auto; }
  #team-panel-artifacts .list-bar-search-row > .artifact-table-controls { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
  #team-panel-artifacts .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
