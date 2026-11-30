@@ -78,7 +78,7 @@ const sceneShots = require('./helpers/scene_shots');
             }
             await shot('archived-' + w);
             // Back to Teams, then a team at once: the folder's route, still waiting while the team page was left, is not drawn over the team that opened (it hid the page and pushed /inbox/boards, task #22446).
-            await new Promise(r => setTimeout(r, 300));
+            await new Promise(r => setTimeout(r, 300)); // sleep-ok: the late route this guards against draws nothing to wait for; 300 ms is past it (it bounced within ~100 ms)
             assert.ok(await ev(`location.pathname === '/inbox/teams/docs-site' && document.getElementById('team-page-view').getClientRects().length > 0`), `${at}the archived team's page is still on screen, at its address, after Back then a team`);
 
             // A team from the Agents list: /team/<team>, Agents lit, no crumb.
