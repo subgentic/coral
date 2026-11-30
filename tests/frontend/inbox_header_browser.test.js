@@ -56,6 +56,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                         check(`${label}: compact phone header includes a 44px Select control`,n.phone?.w>0&&n.select?.w>=44&&n.select?.h>=44&&n.select.right<=w,JSON.stringify(n));
                         await ev(`document.querySelector('.nl-phone-count').click();true`);
                         await waitFor(`document.querySelector('.nl-tools-open')`,'phone count opens search and filters');
+                        await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click();true`); // the search opens from the header's magnifier (task #22717)
                         const tools=await read();check(`${label}: phone search and filters can be revealed without overflow`,tools.search?.w>0&&tools.toggle?.w>=44&&tools.toggle?.h>=44&&tools.over<=0,JSON.stringify(tools));
                     }else{
                         check(`${label}: desktop retains search, two attention tabs and filters`,n.search?.w>=158&&n.tabs.length===2&&n.toggle?.w>0,JSON.stringify(n));

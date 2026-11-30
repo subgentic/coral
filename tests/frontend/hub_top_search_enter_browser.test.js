@@ -20,7 +20,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(framesJs(8));
             await waitFor(`(document.querySelector('header.top-bar .phone-bar-search') || {}).placeholder === 'Search chats'`, `${w}: the pill is the chats search`, 10000);
             assert.equal(await ev(`document.querySelector('#group-table-view .list-bar-search-wrap').classList.contains('phone-searched')`), true, `${w}: the page's own box is the one the pill stands in for`);
-            await ev(`window.__urls.length = 0; document.querySelector('header.top-bar .phone-bar-search').focus(); true`);
+            await ev(`window.__urls.length = 0; document.querySelector('header.top-bar .phone-bar-find').click(); true`); // an Inbox page's field opens from the magnifier, focused (task #22717)
+            await waitFor(`document.activeElement === document.querySelector('header.top-bar .phone-bar-search')`, `${w}: the magnifier opens the field, focused`, 5000);
             await client.Input.insertText({ text: 'needle' });
             await new Promise(r => setTimeout(r, 900)); // sleep-ok: proving that nothing is sent while typing needs the time a per-key search would have taken
             assert.deepEqual(await ev(`window.__urls.filter(u => /needle/.test(u))`), [], `${w}: typing in the pill sends no search`);

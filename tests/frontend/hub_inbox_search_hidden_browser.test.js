@@ -22,13 +22,14 @@ const { showTasksTab } = require('./helpers/tasks_tab.js');
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(group)})).then(() => true)`);
         await ev(framesJs(8));
     };
-    const want = (mobile, group, own) => mobile ? ['phone-bar-search'] : ['inbox-search', own]; // on a phone the pill is the page's search and the page's box is not drawn; on a desktop the sidebar's box is back beside the page's (#15912)
+    const tapFind = async (mobile, where) => { if (!mobile) return; assert.ok(await ev(`!!document.querySelector('.phone-bar-find')?.getClientRects().length && [...document.querySelectorAll('input[type=search]')].every(e => !e.getClientRects().length)`), `${where}: a phone shows the magnifier, no box, until it is tapped (task #22717)`); await ev(`document.querySelector('.phone-bar-find').click(); true`); await ev(framesJs(2)); };
+    const want = (mobile, group, own) => mobile ? ['phone-bar-search'] : ['inbox-search', own]; // on a phone the pill (behind the magnifier, task #22717) is the page's search and the page's box is not drawn; on a desktop the sidebar's box is back beside the page's (#15912)
     const OWN = { needs: 'inbox-needs-search', tasks: 'inbox-tk-search', goals: 'inbox-goals-search', artifacts: 'ia-search', saved: 'inbox-saved-search', chats: 'inbox-chats-search', 'chats-active': 'inbox-chats-search' };
     try {
         await Page.enable(); await showTasksTab(Page); // the kept Tasks page is shown for this suite (#22109)
         for (const [w, mobile] of [[1280, false], [390, true]]) for (const [group, own] of Object.entries(OWN)) {
             await open(w, mobile, group);
-            await waitFor(`!!document.getElementById(${JSON.stringify(own)})`, `local ${group}: the page's own box`, 10000); await ev(framesJs(4));
+            await waitFor(`!!document.getElementById(${JSON.stringify(own)})`, `local ${group}: the page's own box`, 10000); await ev(framesJs(4)); await tapFind(mobile, `local ${group}`);
             const b = await boxes();
             assert.deepEqual(b, want(mobile, group, own), `local ${group}, ${w} px: one search box (on a phone the top pill stands in for the page's, #13591): ${JSON.stringify(b)}`);
             if (group === 'needs') await shot(`one-search-local-needs-${w}`);
@@ -41,7 +42,7 @@ const { showTasksTab } = require('./helpers/tasks_tab.js');
                 if (group === 'needs') await shot(`one-search-hub-needs-${w}`);
             }
             for (const [group, own] of [['goals', 'inbox-goals-search'], ['artifacts', 'ia-search']]) {
-                await open(w, mobile, group); await waitFor(`!!document.getElementById(${JSON.stringify(own)})`, `Hub ${group}: the page's own box`, 10000); await ev(framesJs(4));
+                await open(w, mobile, group); await waitFor(`!!document.getElementById(${JSON.stringify(own)})`, `Hub ${group}: the page's own box`, 10000); await ev(framesJs(4)); await tapFind(mobile, `Hub ${group}`);
                 const b = await boxes(); assert.deepEqual(b, want(mobile, group, own), `Hub ${group}, ${w} px: one search box (on a phone the top pill stands in for the page's, #13591): ${JSON.stringify(b)}`);
             }
         }

@@ -1369,6 +1369,14 @@
     .list-bar-search-row:has(> .phone-searched) { justify-content: flex-end; } /* the Filters icon keeps the right end of the row, where it sat beside the box */
     .phone-inbox-bar .phone-bar-search { padding-inline: 3px; }
     .phone-bar .phone-bar-search:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    /* an Inbox page: a magnifier beside the profile icon instead of the search row; it opens the field in the title's place (task #22717, phone_bar_search.js) */
+    .phone-bar[data-find] { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; }
+    .phone-bar[data-find] .phone-account-btn { grid-column: 4; }
+    .phone-bar .phone-bar-find { grid-column: 3; grid-row: 1; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; color: var(--text-secondary); }
+    .phone-bar .phone-bar-find[data-searching], .phone-bar[data-search-open] .phone-bar-find { color: var(--accent); }
+    .phone-bar[data-find]:not([data-search-open]) .phone-bar-search { display: none; }
+    .phone-bar[data-search-open] .phone-bar-search { grid-column: 2; grid-row: 1; margin: 0; }
+    .phone-bar[data-search-open] .phone-bar-title { visibility: hidden; }
     header.top-bar > .phone-bar { display: grid; }
     header.top-bar > :not(.phone-bar) { display: none !important; } /* the old pill, the views menu, Home and the gear: the one bar replaces them on a phone */
     header.top-bar { padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 4px; gap: 4px; background: var(--bg-primary); border: 0 solid var(--bg-primary); box-shadow: none; min-height: 0; } /* the notch's band is the padding in the bar's own colour (the border keeps its style and colour, at no width: pwa_head)*/
