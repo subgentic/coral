@@ -52,7 +52,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     else assert.ok(!t.pills && !t.select, `${tab}: no pills`);
                     assert.ok(t.last, `${tab}: the action is the last control at the right`);
                     if (tab === 'Goals') { // the tasks that serve no goal are the table's last row, not a line under the toolbar
-                        const last = await ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const rows = [...p.querySelectorAll('tbody tr')]; return { note: !!p.querySelector('p.goals-no-goal'), last: rows.length ? rows[rows.length - 1].textContent.replace(/\\s+/g, ' ').trim() : '' }; })()`);
+                        const last = await ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const rows = [...p.querySelectorAll('.goal-decision-head, [aria-label="Tasks with no goal"] .ir-row')]; return { note: !!p.querySelector('p.goals-no-goal'), last: rows.length ? rows[rows.length - 1].textContent.replace(/\\s+/g, ' ').trim() : '' }; })()`);
                         assert.equal(last.note, false, 'no no-goal line under the toolbar'); assert.match(last.last, /1 task has no goal/, /* a phone's mail row begins with its icon's ligature text (#12230) */  `the last row of the table says it: ${last.last}`);
                     }
                     if (tab !== 'Artifacts') assert.equal(t.counts, false, `${tab}: no count line under the toolbar`); // (Artifacts' one status line also carries its error and its empty sentence: asked about)
@@ -64,7 +64,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
             });
             await S.run(`${label}: the Goals table's last row opens Tasks with a removable No goal filter, so the tasks shown are exactly those`, async () => {
                 await goTab(ev, settle, 'Goals'); await settle(500);
-                const clicked = await ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const rows = [...p.querySelectorAll('tbody tr')]; const b = rows[rows.length - 1].querySelector('.goals-no-goal, button'); if (!b || !/no goal/.test(b.textContent)) return false; b.click(); return true; })()`);
+                const clicked = await ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const rows = [...p.querySelectorAll('.goal-decision-head, [aria-label="Tasks with no goal"] .ir-row')]; const b = rows[rows.length - 1].querySelector('.ir-name'); if (!b || !/no goal/.test(b.textContent)) return false; b.click(); return true; })()`);
                 assert.ok(clicked, 'the last row is the no-goal row');
                 await waitFor(`!!document.querySelector('[role=tabpanel]:not([hidden]) .team-tb-chip')`, 'the Tasks tab with its No goal chip', 8000);
                 // the chip is there as soon as the filter is set; the table fills when the tasks have been read (a slow runner takes a while: red since run 64, #8473): wait for the rows, then say what they are
