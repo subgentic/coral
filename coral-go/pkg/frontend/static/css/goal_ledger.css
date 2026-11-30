@@ -51,5 +51,5 @@
 
 @media(max-width:767px){
 .team-goals-tracker .ir-side > .ir-status{order:-1}
-.team-goals-tracker .ir-main > .ir-title > .ir-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;padding-block:0;margin-block:0}
+.team-goals-tracker .ir-main > .ir-title > .ir-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:clip;overflow-clip-margin:content-box;white-space:normal;padding-block:11px;margin-block:-11px} /* two lines at most; a 44 px tap target whose padding shows no third line (phone_targets_census, task #22991) */
 }
