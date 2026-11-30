@@ -260,7 +260,7 @@ function agentModel(ag, table, searchShown) {
     return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
         context: table ? [] : [ag.availability === 'sleeping' ? 'Idle · ready to wake' : shortDoing(ag, doing) || '\u2014'],
         status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : { label: '\u2014' }, cols, actions,
-        open: { run: () => hooks.openAgent?.(ag, null) } }; // #22873: the row opens details; chat is the first shared hover/touch action.
+        open: { menu: false, run: () => hooks.openAgent?.(ag, null) } }; // #22873: the row opens details; chat is the first shared hover/touch action.
 }
 function agentRows(rows, searchShown) {
     const phone = isPhoneLayout(), table = !phone;
