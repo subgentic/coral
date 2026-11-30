@@ -35,7 +35,7 @@ const BASE = require('./test_base').BASE;
                     : s.session_id === 'stray-dev' ? { ...s, ...waiting, waiting_kind: 'permission', waiting_summary: 'Allow a stray command?' } : s); return true; })`);
             await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 10`, `${at}the ten items`, 20000);
-            const T = '#group-table-view', task = n => `[...document.querySelectorAll('${T} .nl-task')].find(t => t.textContent.includes('${n === 12 ? 'Write the docs' : 'Build the story'}'))`; // a task row says its title
+            const T = '#group-table-view', task = n => `[...document.querySelectorAll('${T} .nl-task')].find(t => /#${n}(?!\\d)/.test(t.textContent))`;
             await waitFor(`document.querySelectorAll('${T} .nl-task').length === 2`, `${at}the two task rows (Show tasks On)`, 15000);
             check(await ev(`document.querySelectorAll('.thread-story').length`) === 0, `${at}no story is drawn until Story is pressed`);
             await ev(`(() => { const prev = window.fetch.bind(window), at = n => new Date(Date.now() - n * 60000).toISOString(); window.__threadCalls = []; window.__threadFail = false;
