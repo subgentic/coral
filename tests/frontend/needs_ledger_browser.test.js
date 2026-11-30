@@ -83,7 +83,7 @@ for(const width of [1280,390]){
  await waitFor(`document.querySelector('.inbox-ask-dialog[open]')`,'question opens from another view');
  assert.ok(await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'needs_question_read.js');return m.questionWasRead({operatorAsk:window.__asks[1]})})()`),'opening a question outside the list clears New');
  await ev(`document.querySelector('.inbox-ask-dialog').close();true`);
- assert.ok(await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'inbox_tab.js'),a=await import((window.__coralStatic||'/static/')+'operator_asks.js');return m.needsCount(0)>=m.waitingCount()+a.operatorAsks().length})()`),'read questions counted outside extra cannot reduce the badge below pending requests');
+ await waitFor(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'inbox_tab.js');return m.needsCount(0)===document.querySelectorAll('.needs-ledger .nl-row .nl-new').length})()`,'an opened question leaves the badge with its New tag: the badge counts exactly the New rows (#22675, was: read questions kept in the badge)');
  assert.equal(await ev(`document.querySelectorAll('.nl-permission .nl-new').length`),2,'both permissions still need attention after questions are read');
  assert.ok(await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'needs_question_read.js');const a={operatorAsk:{id:99,board:'same-team',at:'2026-11-28T00:00:00Z',text:'A'},server:'one'};m.markQuestionRead(a);return m.questionWasRead(a)&&!m.questionWasRead({...a,server:'two'})&&!m.questionWasRead({...a,operatorAsk:{...a.operatorAsk,text:'Changed'}})})()`),'read marks bind source and request version');
 
