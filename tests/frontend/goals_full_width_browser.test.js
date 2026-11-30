@@ -19,7 +19,7 @@ const { coralReady } = require('./helpers/wait');
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: false });
             await Page.navigate({ url: BASE + '/team/' + B + '/goals' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await waitFor(`document.querySelectorAll('#team-panel-goals tbody tr').length >= 3`, at + 'the goal rows', 15000);
+            await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 3`, at + 'the goal rows', 15000);
             const m = await ev(`(() => { const p = document.querySelector('.goals-page'), host = p.parentElement; return { page: Math.round(p.getBoundingClientRect().width), host: Math.round(host.getBoundingClientRect().width), over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             check(m.page >= m.host - 2, at + 'the Goals page is as wide as its area (no max width): ' + JSON.stringify(m));
             check(!m.over, at + 'no sideways scroll: ' + JSON.stringify(m));

@@ -125,8 +125,8 @@ async function run(flag) {
                 // the Goals list's bulk close, through the UI: each goal previewed and written one at a time; the Hub's 429 stops it with its plain line
                 const bulk = async (limitAt) => {
                     await ev(`window.__goalCalls.length = 0; window.__limitAt = ${limitAt}; window.__coralBulkGapMs = 30; document.getElementById('gl-host')?.remove(); import(${S} + 'goals_view.js').then(v => { const host = document.createElement('div'); host.id = 'gl-host'; document.body.appendChild(host); v.showGoals(host, '@srv1/team-a', { page: true }); return true; })`);
-                    await waitFor(`document.querySelectorAll('#gl-host tbody tr').length === 3`, `${tag}: the Goals list`, 8000);
-                    await ev(`document.querySelector('#gl-host .dt-check-all').click(); true`);
+                    await waitFor(`document.querySelectorAll('#gl-host .goal-decision-head').length === 3`, `${tag}: the Goals list`, 8000);
+                    await ev(`document.querySelector('#gl-host input[data-ir-ctl="selectall"]').click(); true`);
                     await ev(`[...document.querySelectorAll('#gl-host button')].find(b => b.textContent.trim() === 'Close goals').click(); true`);
                     await waitFor(`!!document.querySelector('#gl-host .dt-bar-apply')`, `${tag}: the bulk close bar`, 5000);
                     await ev(`(() => { const t = document.querySelector('#gl-host .dt-bar-text'); t.value = 'Wrapping up'; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
