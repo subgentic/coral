@@ -2,6 +2,7 @@
 // while they come "Loading earlier messages… N of M" floats over the box, counting up by page, on one line, on screen and on top of the rows and the day line, taking no room (the rows and the scroll do not move),
 // and it is gone once the board is drawn. A real board of 600 posts over the isolated server's API, each earlier page held back 250 ms so the wait can be watched:
 // the Table at 1280 dark and 390 light, and the Chat at 1280 light (at its bottom pin when Jump to first is pressed). CORAL_SCREENSHOT_DIR=<dir> saves the pill.
+// Where it floats (task #23178): the Table lists the newest first, so earlier posts arrive at the bottom and the pill is at the bottom of the box; the Chat keeps it at the top.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -61,13 +62,15 @@ const B = 'earlier-progress-' + Date.now().toString(36), TOTAL = 600, HOLD_MS = 
                 `${at}: it counts the earlier messages loaded, up by page, out of the ${left} not loaded: ${JSON.stringify(steps.slice(0, 15))} of ${JSON.stringify([...new Set(counts.map(c => c[1]))])}`);
             check(s.every(x => x.h <= x.lh * 1.5 + 6), `${at}: the pill is one line: heights ${JSON.stringify([...new Set(s.map(x => Math.round(x.h)))])}`);
             check(s.every(x => x.l >= 0 && x.r <= x.vw && x.t >= x.boxT - 1 && x.b <= x.boxB + 1), `${at}: the pill is on screen, over the box of the messages: ${JSON.stringify(s.find(x => !(x.l >= 0 && x.r <= x.vw && x.t >= x.boxT - 1 && x.b <= x.boxB + 1)) || {})}`);
+            const atEnd = x => view === 'table' ? x.b >= x.boxB - 16 : x.t <= x.boxT + 16; // the Table's earlier posts come in at the bottom, the Chat's at the top
+            check(s.every(atEnd), `${at}: the pill is at the ${view === 'table' ? 'bottom' : 'top'} of the box, where the earlier posts come in: ${JSON.stringify(s.filter(x => !atEnd(x)).slice(0, 1).map(x => ({ t: Math.round(x.t), b: Math.round(x.b), boxT: Math.round(x.boxT), boxB: Math.round(x.boxB) })))}`);
             check(s.every(x => x.over), `${at}: the pill is drawn over the rows and the day line, not under them: ${JSON.stringify([...new Set(s.filter(x => !x.over).map(x => x.under))].slice(0, 3))}`);
             check(s.every(x => x.st === before.st && x.sh === before.sh), `${at}: nothing moves while the pages come (the scroll and the rows stay; the pill takes no room): ${JSON.stringify({ before, during: [...new Set(s.map(x => x.st + '/' + x.sh))].slice(0, 5) })}`);
             const after = await ev(`(() => { const el = document.getElementById('mb-earlier-loading'); return { hidden: el.hidden, shown: el.getClientRects().length > 0, counts: window.__coral.boardCounts() }; })()`);
             check(after.hidden && !after.shown && after.counts.notLoaded === 0 && after.counts.shown === after.counts.total, `${at}: once the board is drawn the pill is gone and every message is there: ${JSON.stringify(after)}`);
         }
         assert.deepEqual(problems, [], 'Loading earlier progress:\n  ' + problems.join('\n  '));
-        console.log('PASS Jump to first counts the earlier messages as they load, on one line, nothing moving, gone once drawn (Table 1280 dark, 390 light; Chat 1280 light)');
+        console.log('PASS Jump to first counts the earlier messages as they load, on one line, nothing moving, gone once drawn, at the bottom in the Table and the top in the Chat (Table 1280 dark, 390 light; Chat 1280 light)');
     } finally {
         try { await Fetch.disable(); } catch (e) {}
         try { await ev(`localStorage.removeItem('coral.board.view'); true`); } catch (e) {}
