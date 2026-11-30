@@ -280,7 +280,7 @@ function showHeldNote(n) { // its drawing is lazy (group_held_note.js): it is on
 function leaveList() { hoverOver = false; const k = deferredKind, had = hoverHeldSince !== null; hoverHeldSince = null; document.querySelectorAll('.group-table-held').forEach(n => n.remove()); if (k && had && !holding()) { deferredKind = null; setTimeout(() => refreshGroupTable(k), 0); } }
 if (typeof document !== 'undefined') {
     // Every mouse move says where the pointer is now: a button that was pressed and then replaced (an answered row's choices) sends no pointerout, so the way out is seen on the first move outside the list.
-    const inList = e => !!e.target.closest?.('#group-table-view :is(tbody,ul,.nl-list)');
+    const inList = e => !!e.target.closest?.('#group-table-view :is(tbody,ul,.nl-list,.ir-list)');
     document.addEventListener('pointermove', e => { if (!canHover()) return; if (inList(e)) hoverOver = true; else if (hoverOver) leaveList(); }, true);
     document.addEventListener('pointerout', e => { if (hoverOver && !e.relatedTarget) leaveList(); }, true); // the pointer left the window
     document.addEventListener('click', e => { if (hoverOver && e.target.closest?.('#group-table-view') && !inList(e)) leaveList(); }, true); // a filter picked in the list's toolbar by the keyboard, the pointer still on the rows: the person's own pick is drawn at once (a toast closed elsewhere is not a pick)

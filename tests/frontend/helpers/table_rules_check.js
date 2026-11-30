@@ -142,7 +142,7 @@ module.exports.run = GROUP => (async () => {
                 if (p === '/api/team-artifacts' && m === 'GET') return json({ artifacts: A, limit: 100, offset: 0, has_more: false, truncated: false, total: A.length, all: A.length, teams: [{ board_id: 'alpha', team: 'alpha', all: 4 }, { board_id: 'beta', team: 'beta', all: 2 }] });
                 if (p === '/api/system/artifact-store/kept') return json({ kept: [] });
                 return real(u, o); };`;
-        surfaces.push({ name: 'artifacts (live Inbox)', root: '#group-table-view', mixes: ['mixed'], live: true, phoneW: 390, mount: async (mix, w) => { await openLive(w, 'artifacts', ART_STUBS); await rowsOn(4); return true; } });
+        surfaces.push({ rowList: true, name: 'artifacts (live Inbox)', root: '#group-table-view', mixes: ['mixed'], live: true, phoneW: 390, mount: async (mix, w) => { await openLive(w, 'artifacts', ART_STUBS); await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length >= 4`, 'Artifacts list rows', 10000); return true; } });
         // Analytics through the real tab with the census data world (the stubs of its usage routes), a few of its seven tables: who spends, by provider and the tool and API calls.
         for (const view of ['agent', 'provider', 'calls']) surfaces.push({ name: `analytics (live: ${view})`, root: '#cost-dashboard-view', mixes: ['mixed'], live: true, phoneW: 390, mount: async (mix, w) => {
             await size(w, w < 600); const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: DATA_WORLD });
@@ -182,6 +182,18 @@ module.exports.run = GROUP => (async () => {
                     assert.ok(sample.overflow<=1&&sample.bounded,`Needs ledger ${w}/${text} stays inside the viewport: `+JSON.stringify(sample));
                     assert.equal(sample.handles,0,'the ledger replaces resizable table columns');
                     report.checked++;(report.samples||={})[kind+' '+w+'/'+text]=sample;
+                    await ev(`document.documentElement.style.fontSize='';true`);
+                }
+                continue;
+            }
+            if (S.rowList) { // Artifacts is the row library's list now (task #22509): there are no table rows to wait for, so the rule is the ledger's: every row inside the viewport with its name, at each width and text size
+                for (const w of [1440, 1280, 1024, 900, 390]) for (const text of [100, 200]) {
+                    await S.mount('mixed', w);
+                    await ev(`document.documentElement.style.fontSize='${text === 200 ? '32px' : ''}';true`);
+                    const sample = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .ir-row')]; return { overflow: document.documentElement.scrollWidth - innerWidth, rows: rows.length, bounded: rows.every(n => { const r = n.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }), names: rows.every(n => !!n.querySelector('.ir-name')?.textContent.trim()) }; })()`);
+                    assert.ok(sample.rows >= 4 && sample.names, 'the seeded Artifacts rows keep their names: ' + JSON.stringify(sample));
+                    assert.ok(sample.overflow <= 1 && sample.bounded, `the Artifacts list ${w}/${text} stays inside the viewport: ` + JSON.stringify(sample));
+                    report.checked++; (report.samples ||= {})[kind + ' ' + w + '/' + text] = sample;
                     await ev(`document.documentElement.style.fontSize='';true`);
                 }
                 continue;
