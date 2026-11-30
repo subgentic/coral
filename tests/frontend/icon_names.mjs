@@ -37,6 +37,11 @@ export function candidates(src, filename = '') {
     src = src.replace(/\b(?:package_)?source\s*(?:===|!==|==|=|:)\s*(['"])[a-z]+\1/g, 'source=');
     // A shared row's `file:` is its file kind, drawn as the row's own SVG glyph (inbox_row.js), never the icon font's text: { file: 'book' } is the Knowledge glyph (task #22445).
     src = src.replace(/\bfile\s*:\s*(['"])[a-z]+\1/g, 'file:');
+    // The Reef is SVG artwork: id="water", SVG attribute "opacity" and the window
+    // value "today" are not font ligatures. Preserve explicit icon text/markup scanning.
+    if (/\/static\/reef\//.test(filename.replaceAll('\\', '/'))) {
+        src = [...src.matchAll(/(?:textContent\s*=\s*['"`][^'"`]*['"`]|<[^>]*class=['"][^'"]*material-icons[^'"]*['"][^>]*>[^<]*<)/g)].map(m => m[0]).join('\n');
+    }
     const found = new Set();
     for (const m of src.matchAll(/(['"`])([a-z0-9_]{1,40})\1/g)) found.add(m[2]);                  // 'close'
     for (const m of src.matchAll(/>\s*([a-z0-9_]{1,40})\s*</g)) found.add(m[1]);                   // <span class="material-icons">close</span>

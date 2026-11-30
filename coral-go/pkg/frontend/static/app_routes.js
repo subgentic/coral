@@ -47,6 +47,7 @@ function registerRouteHandlers() {
         await fn(r, opts);
     });
 
+    route('reef', async () => (await importOnce('./reef_view.js')).showReef());
     route('agents', async (r, opts) => {
         if (!r.id) {
             switchNavTab('agents', { fromHistory: true });

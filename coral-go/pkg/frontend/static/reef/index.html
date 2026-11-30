@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reef: a team at work</title>
+<link rel="stylesheet" href="reef.css">
+</head>
+<body>
+<main>
+<h1>The Reef</h1>
+<p class="sub" id="sub">Your team at work. Choose a creature for its name, role and state.</p><label>Team <select id="reef-team"></select></label><p id="reef-status" role="status">Reading the Reef…</p>
+
+<div class="stage">
+<svg id="tank" viewBox="0 0 1000 560" role="img" aria-label="An aquarium showing a team of agents at work">
+<defs>
+<linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58cdea"/><stop offset=".38" stop-color="#1f8dbd"/><stop offset="1" stop-color="#08305a"/></linearGradient>
+<linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2130"/><stop offset="1" stop-color="#262d3d"/></linearGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a643f"/><stop offset="1" stop-color="#4f3823"/></linearGradient>
+<linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a4a74"/><stop offset="1" stop-color="#43183a"/></linearGradient>
+<linearGradient id="shelfG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7668f"/><stop offset="1" stop-color="#6d2a52"/></linearGradient>
+<linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#e0683f"/></linearGradient>
+<linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a66ab"/><stop offset="1" stop-color="#5a8ad6"/></linearGradient>
+<radialGradient id="glowWall" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3f86b0" stop-opacity=".38"/><stop offset="1" stop-color="#3f86b0" stop-opacity="0"/></radialGradient>
+<radialGradient id="shine" cx=".32" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#200" stop-opacity=".22"/></radialGradient>
+<radialGradient id="pearl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eaf0fb"/><stop offset="1" stop-color="#b9a9d6"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".42" r=".75"><stop offset=".55" stop-color="#03152b" stop-opacity="0"/><stop offset="1" stop-color="#03152b" stop-opacity=".45"/></radialGradient>
+<radialGradient id="caveG" cx=".5" cy=".9" r=".9"><stop offset="0" stop-color="#12060f"/><stop offset="1" stop-color="#3a1430"/></radialGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+<clipPath id="clipMain"><rect x="130" y="92" width="630" height="408"/></clipPath>
+<clipPath id="clipHarbor"><rect x="800" y="226" width="186" height="274"/></clipPath>
+<clipPath id="fishClip"><path d="M21 0 C15 -13 -5 -15 -19 -3 L-19 3 C-5 15 15 13 21 0z"/></clipPath>
+</defs>
+<!-- room -->
+<rect width="1000" height="560" fill="url(#wall)"/>
+<ellipse cx="445" cy="290" rx="470" ry="300" fill="url(#glowWall)"/>
+<ellipse cx="893" cy="360" rx="190" ry="210" fill="url(#glowWall)"/>
+<rect y="540" width="1000" height="20" fill="#11151c"/>
+<rect x="84" y="500" width="916" height="40" fill="url(#wood)"/>
+<rect x="84" y="500" width="916" height="5" fill="#b48a5c"/>
+<g stroke="#3d2a19" stroke-width="2"><path d="M250 510 v30 M440 510 v30 M630 510 v30 M820 510 v30"/></g>
+<g fill="#d9b98a"><circle cx="240" cy="522" r="2.5"/><circle cx="260" cy="522" r="2.5"/><circle cx="620" cy="522" r="2.5"/><circle cx="640" cy="522" r="2.5"/></g>
+<ellipse cx="445" cy="503" rx="330" ry="5" fill="#000" opacity=".3"/><ellipse cx="893" cy="503" rx="100" ry="4" fill="#000" opacity=".3"/>
+
+<!-- bowl for archived, on a stand -->
+<g><rect x="94" y="458" width="30" height="42" rx="3" fill="url(#wood)"/><rect x="90" y="454" width="38" height="6" rx="2" fill="#b48a5c"/>
+<path d="M92 436 a17 18 0 0 0 34 0z" fill="#58c0e6" opacity=".7"/><ellipse cx="109" cy="436" rx="19" ry="20" fill="#bfe9f7" opacity=".22" stroke="#e3f5fb" stroke-width="2"/>
+<path d="M97 426 q3 -9 10 -11" stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>
+<text x="104" y="408" font-size="10" fill="#e9dcc7" text-anchor="middle">Archived</text></g>
+
+<!-- main tank -->
+<text x="134" y="50" font-size="15" font-weight="700" fill="#f3efe6">Your team</text>
+<text id="goalText" x="756" y="50" font-size="12" fill="#cfd8e3" text-anchor="end"></text>
+<rect x="124" y="58" width="642" height="13" rx="4" fill="#0e1218"/><rect x="124" y="58" width="642" height="3" rx="1.5" fill="#39424f"/>
+<rect id="hoodLight" x="150" y="71" width="590" height="3" fill="#fff4c9"/>
+<rect x="130" y="71" width="630" height="429" fill="#cfeaf5" opacity=".14"/>
+<rect x="130" y="92" width="630" height="408" fill="url(#water)"/>
+<g clip-path="url(#clipMain)">
+<g id="farMain"></g>
+<g id="rays"></g>
+<g id="midMain"></g>
+<!-- table coral shelf + goal coral -->
+<path d="M760 296 h-168 q-14 8 6 14 h60 q10 60 36 190 h70z" fill="url(#shelfG)"/><path d="M760 296 h-168 q-14 8 6 14 h162z" fill="#e58bb0"/>
+<path d="M600 300 h150" stroke="#ffc4dc" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+<g fill="#ffd0e2" opacity=".55"><circle cx="690" cy="340" r="3"/><circle cx="712" cy="380" r="4"/><circle cx="700" cy="425" r="3"/><circle cx="736" cy="350" r="3.5"/><circle cx="738" cy="410" r="3"/></g>
+<g id="ship" transform="translate(628 250)">
+<g id="ghost"></g>
+<g id="planks"></g>
+<g id="sail" opacity="0" filter="url(#glow)"></g>
+</g>
+<rect x="130" y="472" width="630" height="28" fill="url(#rock)"/>
+<!-- cup coral: landed -->
+<g transform="translate(288 436)"><path d="M-4 3 Q6 46 20 46 h16 Q50 46 60 3 Q28 16 -4 3z" fill="url(#cupG)"/><path d="M8 16 Q14 38 22 44 M28 18 v27 M48 16 Q42 38 34 44" stroke="#c9552f" stroke-width="1.5" fill="none" opacity=".6"/><ellipse cx="28" cy="4" rx="32" ry="8" fill="#ffd0a8"/><ellipse cx="28" cy="5" rx="26" ry="5.5" fill="#b9512f"/><g id="chestPearls"></g></g>
+<!-- brain coral: new tasks -->
+<path d="M364 476 a38 17 0 0 1 76 0z" fill="#f79ab8"/><path d="M364 476 a38 17 0 0 1 76 0z" fill="url(#shine)"/>
+<path d="M374 470 q6 -6 12 0 t12 0 t12 0 t12 0 M384 464 q6 -5 12 0 t12 0 t10 0" stroke="#c9587f" stroke-width="2" fill="none" stroke-linecap="round"/>
+<!-- plate coral: review line -->
+<path d="M470 476 q-3 -8 0 -13 h12 q3 5 0 13z" fill="#7a68d8"/><ellipse cx="476" cy="463" rx="33" ry="7" fill="#8f7fe8"/><ellipse cx="476" cy="461" rx="31" ry="5.5" fill="#b9adfa"/>
+<!-- coral arch: machine slot -->
+<path d="M656 478 v-36 a50 44 0 0 1 100 0 v36z" fill="#c2577f"/><path d="M656 478 v-36 a50 44 0 0 1 100 0 v36z" fill="url(#shine)"/>
+<g fill="#f3a3c0"><circle cx="668" cy="430" r="5"/><circle cx="744" cy="434" r="4"/><circle cx="706" cy="405" r="5"/><circle cx="684" cy="412" r="3"/><circle cx="730" cy="412" r="3.5"/></g>
+<path d="M680 478 v-28 a26 24 0 0 1 52 0 v28z" fill="url(#caveG)"/>
+<g id="corals"></g>
+<g id="floorMain"></g>
+<g font-size="11" fill="#fff" paint-order="stroke" stroke="#3b1230" stroke-width="3" text-anchor="middle">
+<text x="316" y="493" id="chestText">Landed: 0</text><text x="402" y="493">New tasks</text><text x="476" y="493" id="pileText">Review line</text><text x="706" y="493">Resources</text></g>
+<g id="lAmb"></g>
+<g id="lPearls"></g>
+<g id="lOcto"></g>
+<g id="lFish"></g>
+<g id="lFx"></g>
+<rect id="cloud" x="130" y="92" width="630" height="408" fill="#7c9a1f" opacity="0" pointer-events="none"/>
+<path id="surf" fill="#d8f6ff" opacity=".55" pointer-events="none"/>
+<rect x="130" y="92" width="630" height="408" fill="url(#vig)" pointer-events="none"/>
+<rect id="night" x="130" y="92" width="630" height="408" fill="#04101f" opacity="0" pointer-events="none"/>
+<g fill="#fff" pointer-events="none"><path d="M175 92 h46 l-150 408 h-46z" opacity=".05"/><path d="M240 92 h14 l-150 408 h-14z" opacity=".05"/><path d="M700 92 h30 l-110 408 h-30z" opacity=".035"/></g>
+</g>
+<rect x="130" y="71" width="630" height="429" fill="none" stroke="#1b2a36" stroke-width="7" rx="4"/>
+<rect x="130" y="71" width="630" height="429" fill="none" stroke="#e6f3f8" stroke-width="3" rx="3"/>
+<g transform="translate(600 78)"><rect width="152" height="26" rx="13" fill="#fffdf5" stroke="#b8ae96"/><circle id="healthDot" cx="15" cy="13" r="6" fill="#3fb37f"/><text id="healthText" x="28" y="17" font-size="12" fill="#2a2f3a">Water: clear</text></g>
+
+<!-- neighbour tank -->
+<text x="804" y="188" font-size="14" font-weight="700" fill="#f3efe6">Other teams</text>
+<rect x="795" y="196" width="196" height="12" rx="4" fill="#0e1218"/><rect id="hoodLight2" x="812" y="208" width="162" height="3" fill="#fff4c9"/>
+<rect x="800" y="208" width="186" height="292" fill="#cfeaf5" opacity=".14"/>
+<rect x="800" y="226" width="186" height="274" fill="url(#water)"/>
+<g clip-path="url(#clipHarbor)"><g id="farHarbor"></g><g id="midHarbor"></g><rect x="800" y="478" width="186" height="22" fill="url(#rock)"/><g id="corals2"></g><g id="floorHarbor"></g>
+<g id="lFish2"></g>
+<path id="surf2" fill="#d8f6ff" opacity=".55"/><rect x="800" y="226" width="186" height="274" fill="url(#vig)" pointer-events="none"/><rect id="night2" x="800" y="226" width="186" height="274" fill="#04101f" opacity="0" pointer-events="none"/>
+<path d="M820 226 h22 l-90 274 h-22z" fill="#fff" opacity=".05" pointer-events="none"/></g>
+<rect x="800" y="208" width="186" height="292" fill="none" stroke="#1b2a36" stroke-width="7" rx="4"/>
+<rect x="800" y="208" width="186" height="292" fill="none" stroke="#e6f3f8" stroke-width="3" rx="3"/>
+
+<!-- keeper, standing in front of the counter -->
+<g id="keeper" transform="translate(-4 44)">
+<text x="59" y="128" font-size="12" fill="#e9dcc7" text-anchor="middle">You, the keeper</text>
+<ellipse cx="60" cy="504" rx="34" ry="5" fill="#000" opacity=".35"/>
+<rect x="40" y="350" width="17" height="148" rx="6" fill="#2c3650"/><rect x="62" y="350" width="17" height="148" rx="6" fill="#343f5c"/>
+<path d="M36 498 h24 v6 h-28 q0 -6 4 -6z M60 498 h24 q4 0 4 6 h-28z" fill="#151a24"/>
+<path d="M40 228 Q26 262 34 300" stroke="#3a66ab" stroke-width="13" stroke-linecap="round" fill="none"/>
+<rect x="24" y="298" width="22" height="24" rx="3" fill="#ffcf5a" stroke="#a87a12"/><rect x="24" y="304" width="22" height="8" fill="#e4572e"/><circle cx="35" cy="300" r="7" class="kskin"/>
+<g class="khair"><path id="hairBackLong" d="M34 168 Q28 218 38 236 H80 Q90 218 84 168 Q84 144 59 144 Q34 144 34 168z"/><circle id="hairBackBun" cx="38" cy="150" r="10"/></g>
+<rect x="32" y="200" width="54" height="165" rx="18" fill="url(#shirt)"/>
+<path d="M44 204 v40 M74 204 v40" stroke="#000" stroke-opacity=".35" stroke-width="5"/>
+<rect x="38" y="240" width="42" height="112" rx="8" class="kapron"/><rect x="48" y="290" width="22" height="18" rx="3" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
+<rect x="52" y="188" width="14" height="16" class="kskin2"/>
+<circle cx="59" cy="170" r="24" class="kskin"/><circle cx="37" cy="172" r="4.5" class="kskin2"/>
+<g class="khair">
+<path id="hairShort" d="M35 166 a24 24 0 0 1 48 -2 q-10 -10 -26 -8 q-12 2 -22 10z"/>
+<path id="hairLong" d="M34 172 a25 25 0 0 1 50 -6 q-8 -12 -24 -9 q-10 2 -16 9 q-2 10 -4 20 q-6 -4 -6 -14z"/>
+<path id="hairBun" d="M35 166 a24 24 0 0 1 48 -2 q-12 -8 -26 -7 q-14 1 -22 9z"/>
+<g id="hairCurly"><circle cx="38" cy="166" r="8"/><circle cx="41" cy="155" r="9"/><circle cx="51" cy="148" r="10"/><circle cx="64" cy="146" r="10"/><circle cx="76" cy="151" r="9"/><circle cx="82" cy="161" r="6"/></g>
+</g>
+<ellipse cx="69" cy="171" rx="4" ry="3.6" fill="#fff"/><circle cx="70" cy="171" r="2.5" fill="#222"/><circle cx="70.8" cy="170" r=".9" fill="#fff"/><path d="M66 181 q5 4 10 0" class="kmouth" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="178" rx="4" ry="2.5" fill="#f0786a" opacity=".4"/>
+<path id="arm" d="" stroke="#5a8ad6" stroke-width="13" stroke-linecap="round" fill="none"/>
+<circle id="hand" r="8" class="kskin"/>
+</g>
+<g id="lBowl"></g>
+<g id="lTop"></g>
+</svg>
+</div>
+
+<div class="bar">
+<span class="seg" role="group" aria-label="Mode"><button id="mReplay" aria-pressed="true">Replay</button><button id="mLive" aria-pressed="false">Live</button></span>
+<button id="play" aria-label="Play or pause">Pause</button>
+<button id="restart">Restart</button>
+<span id="clock">09:00 UTC</span>
+<input id="seek" type="range" min="0" max="262" step="1" value="0" aria-label="Time in the replay">
+<span id="livePill" hidden><b>● Live</b> · updates from this computer</span>
+<label>Window <select id="reef-window"><option value="hour">Last hour</option><option value="today">Today</option></select></label><span>Speed</span>
+<button class="sp" data-s="0.5">Slow</button><button class="sp" data-s="1" aria-pressed="true">Normal</button><button class="sp" data-s="4">Fast</button>
+</div>
+
+<details class="kopts" id="kopts"><summary>Make the keeper look like you</summary>
+<div class="row" id="kSkin" role="group" aria-label="Skin"><span>Skin</span></div>
+<div class="row" id="kStyle" role="group" aria-label="Hair"><span>Hair</span></div>
+<div class="row" id="kHair" role="group" aria-label="Hair colour"><span>Hair colour</span></div>
+<div class="row" id="kApron" role="group" aria-label="Apron"><span>Apron</span></div>
+</details>
+
+<div class="grid">
+<div class="card"><h2>Creature</h2><div class="chips" id="chips"></div><dl id="info"></dl></div>
+<div class="card"><h2>Tank health</h2><div id="health"></div></div>
+<div class="card"><h2>What just happened</h2><ul id="log"></ul></div>
+</div>
+
+<details><summary>What each thing stands for</summary><p>Fish are agents. The octopus is the Orchestrator. A creature at the glass is waiting; sleeping creatures rest at the bottom. Size reflects known context use. Pearls represent tasks, and the review line shows requested reviews. This view shows names and roles, never message bodies.</p></details></main><script type="module" src="reef.js"></script></body></html>
