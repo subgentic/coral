@@ -75,7 +75,7 @@ const { coralReady } = require('./helpers/wait');
                 const dismissIn = `!![...(${row('Decided file.txt')}).querySelectorAll('.nl-hover-actions button, .menu button')].find(b => b.textContent.trim() === 'Dismiss')`;
                 if (!(await ev(dismissIn))) { await ev(`(${row('Decided file.txt')}).querySelector('.ir-more').click(); true`); await waitFor(dismissIn, 'Dismiss is in the row\'s hover actions or its More menu (the shared row builds the menu when it opens)'); } // the menu is made on first open
                 assert.ok(await ev(dismissIn), 'decided file retains its row Dismiss action');
-                assert.equal(await ev(`(${row('Replied file.txt')}).querySelector('.ir-status')?.textContent.trim() || ''`), 'To review', 'a file still waiting for review says To review in its status (the list has no subheads now, one list under its goal)');
+                assert.deepEqual(await ev(`[...(${row('Replied file.txt')}).querySelectorAll('.ir-status > .chip')].map(c => c.textContent.trim())`), ['New', 'To review'], 'a file still waiting for review says To review in its status, after New while it is unread (task #22510; the list has no subheads now, one list under its goal)');
                 assert.ok(await ev(`(() => { const m = (${row('Decided file.txt')}).querySelector(':scope > .nl-body > .nl-meta'), t = m; return /1 new comments?$/.test(m.textContent) && t.scrollWidth <= t.clientWidth + 1; })()`), 'the new comments words are whole, not cut to New comme... (#17454)');
                 assert.ok(!(await marker('Quiet file.txt')), 'a file with no news carries no marker');
                 assert.ok(await ev(`!!(${row('Replied file.txt')}).querySelector('.nl-new')`), 'the row is unread again (New)');

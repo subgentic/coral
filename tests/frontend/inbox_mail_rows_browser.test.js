@@ -70,7 +70,7 @@ const AGENTS = [
             await shot(`inbox-mail-needs-${w}`);
             assert.equal(r.length, 2, at + 'two Needs you rows ' + JSON.stringify(r));
             for (const x of r) {
-                assert.ok(x.title && x.label.startsWith(`Permission: ${x.title}. `) && x.bold >= 600 && x.isNew, at + 'a named row (its label is its kind and title, the row library\'s name), the title bold and the New mark while unread ' + JSON.stringify(x));
+                assert.ok(x.title && x.label.startsWith(`Unread. Permission: ${x.title}. `) && x.bold >= 600 && x.isNew, at + 'a named row (its label is Unread while it is new, then its kind and title, the row library\'s name: task #22510), the title bold and the New mark while unread ' + JSON.stringify(x));
                 assert.ok(x.dismiss && x.more >= 44 && x.moreLabel === `More actions: ${x.title}`, at + 'Dismiss stays one tap away in the row\'s 44 px menu (#20203; v19 has no inline row buttons on a phone) ' + JSON.stringify(x));
                 assert.ok(x.when && x.whenRight >= 0 && x.whenRight <= 60 && x.fits, at + 'the time is at the right and the row is inside the width ' + JSON.stringify(x));
             }

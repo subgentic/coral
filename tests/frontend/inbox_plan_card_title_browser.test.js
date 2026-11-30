@@ -31,7 +31,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.ok(texts.includes('Plan'), 'a plan that serves no goal is headed Plan: ' + JSON.stringify(names));
         assert.ok(texts.includes('notes.md'), 'any other file keeps its own name: ' + JSON.stringify(names));
         assert.ok(!texts.some(t => /^plan-goal-\d+\.md$/.test(t)), 'no plan card carries the file name: ' + JSON.stringify(names));
-        assert.ok(names.some(n => n.label.startsWith('File: Ship the installer. ')), 'and the row is named the same for a screen reader: ' + JSON.stringify(names));
+        assert.ok(names.some(n => n.label.startsWith('Unread. Document: Ship the installer. ')), 'and the row is named the same for a screen reader (Unread while new, task #22510; a file is a Document, task #22548): ' + JSON.stringify(names));
         console.log('PASS a goal\'s plan card says the goal, not plan-goal-1.md');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
