@@ -2,7 +2,7 @@ import './board_fetch.js'; // shared retry-safe route helpers used statically by
 import './inbox_servers.js'; // source helpers shared by lazy Inbox filters and lists
 import { needsYou, askedRow } from './asked_before_restart.js';
 import { unrecordedItem } from './waiting.js';
-import { questionWasRead } from './needs_question_read.js';
+import { countUnread } from './needs_unread.js';
 /* Inbox tab (#4718, #4811, #7472): on every Coral. Where the hub serves the dashboard it is the Coral Hub's /inbox page (what needs the Operator, what was saved) inside the dashboard, in a
  * frame whose address is the constant below: never built from a URL, a hash or a message, and nothing is posted to or read from the frame. On every other Coral the dashboard builds its own
  * Inbox on the shared sidebar: three groups, Needs you (the agents waiting for input, from the live list the dashboard already holds, each opening that agent), Tasks and Saved for later, whose names
@@ -34,12 +34,12 @@ document.addEventListener('coral:welcome-changed', updateInboxTab); // a welcome
 
 /** How many agents are waiting for input right now, from the feed's list. */
 export function waitingCount() {
-    return (state.liveSessions || []).filter(s => needsYou(s) && !questionWasRead(s)).length + !!unrecordedItem(state.liveSessions); // the agents held until recorded are one item (#11415); a question already opened is listed, not counted (#22675)
+    return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow)) + !!unrecordedItem(state.liveSessions); // the rows the list draws (askedRow), through the list's own unread rule (#22675); the agents held until recorded are one item (#11415)
 }
-/** The questions to the Operator not opened yet: an opened one stays in the list without its New tag, so it is not in the count either (#22675: "1" on the badge over "0 new"). */
-const unreadAsks = () => operatorAsks().filter(a => !questionWasRead({ operatorAsk: a, server: a.server })).length;
+/** The questions to the Operator, as the rows the list draws (an opened one is listed without New, so it is not counted: #22675). */
+const unreadAsks = () => countUnread(operatorAsks().map(a => ({ operatorAsk: a, server: a.server })));
 
-/** The ONE number of unread things that need the person (every row it counts carries the list's New tag, #22675): the tab's badge, the sidebar's Needs you count and the page header all read it, so they cannot disagree (#15380 D). Only what is live is counted: rows kept from a computer that is offline are shown, not counted (#15380 C). */
+/** The ONE number of unread things that need the person (every row it counts carries the list's New tag, #22675): the tab's badge, the sidebar's Needs you count and the page header all read it, so they cannot disagree (#15380 D). Each source is counted with the list's isNeedsUnread (needs_unread.js): the questions and agents here, the files in unreadReviewItems (the server's count applies the same rule, needsYouFileV), the goal items set by the sidebar; a failed run, a proposal, a skill, a grant or a welcome item has no read state, so its row is always New. Only what is live is counted: rows kept from a computer that is offline are shown, not counted (#15380 C). */
 export function needsCount(reviews = reviewAttentionCount().value) {
     return (_hooks.extra?.() || 0) + (state.grantN || 0) + waitingCount() + reviews + failedUnread().length + pendingProposals().length + unreadAsks() + goalDoneCount() + (state.welcomeN || 0) + closedByAgentCount() + skillCount();
 }

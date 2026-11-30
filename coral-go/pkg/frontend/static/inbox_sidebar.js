@@ -29,6 +29,7 @@ import { failedUnread, refreshRuns, markSeen, runRoute, failureWords } from './a
 import { operatorAsks, refreshOperatorAsks, askLine, askFull, askIsLong, askOpened, askKey, openAskDialog, askSubjects, questionContextNote, yesNoButtons, buttonsOffered, claimButton, forgetAsk, closeAnsweredDuplicates, noteButtonsOwnerOnly } from './operator_asks.js';
 import { go, note, backIs, currentRoute } from './nav.js';
 import { unreadReviewCount, reviewAttentionCount } from './ask_filter.js'; // the files waiting: the full read's once it has run, else what the computers counted (#13172)
+import { isNeedsUnread } from './needs_unread.js'; // the one unread rule (#22675)
 
 import { build, keyRoute, parse as parseRoute, inboxFolderPath, BOARDS_FOLDER, BOARDS_SUB } from './routes.js';
 import { testHooksOn, serverFetch, sessionServer, normServer, boardTeamKey, keyLabel, identityKey, splitKey, goalTeamKey, nativeInbox, nativeNeeds, nativeTasks, nativeSaved, personalInboxNotice, personalInboxAllowed, personalInboxSources, decisionNeedsPerson, LOCAL_SERVER, serverUrl, isCloud } from './server_base.js';
@@ -261,7 +262,7 @@ const subOf = (s, withTeam) => [s.review ? questionOf(s) : '', fromOf(s, withTea
 /** Whether a Needs you row is unread (#11668): everything that counts in the badge is; a read review and the welcome items (listed, not alarms) are not. */
 /** The marker a file's row carries while agents have replied in the Operator's comment thread and they have not opened it (#12026). */
 const newCommentsTag = () => { const t = DT.tag('New comments'); t.classList.add('inbox-new-comments'); return t; };
-const needsUnread = s => !questionWasRead(s) && !s.waitItem && !((s.review && !needsReviewAttention(s.review)) || (s.goalDone && isGoalDoneRead(goalTeamHere(s.goalDone), s.goalDone) && !(s.goalDone.new_comments > 0))); // a read file and an opened goal item are listed, not counted (#11983); either is counted again while agents have replied in the Operator's thread on it (#12026, #12073)
+const needsUnread = isNeedsUnread; // the ONE unread rule, shared with the Inbox tab's badge and the sidebar's count (needs_unread.js, #22675)
 /** A wide screen with a real pointer shows a row's actions on its hover or focus, and the waiting time where they are the rest of the time (#11669, the operator's Gmail shot); a touch screen and a phone keep the buttons drawn. */
 const hoverRows = () => false; // the buttons are always on the row's bottom line, not shown on hover (#15120, the Operator's bottom-row layout)
 const hoverWrap = (s, box) => { if (!box || !hoverRows()) return box; const wrap = DT.el('div', 'inbox-actions-hover'), when = waitingText(s.waiting_since); wrap.append(box); if (when) wrap.append(DT.el('span', 'inbox-row-when', when)); return wrap; };
