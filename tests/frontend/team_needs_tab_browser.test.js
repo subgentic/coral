@@ -49,7 +49,7 @@ const BASE = require('./test_base').BASE;
             await ev(`(()=>{const done=[...document.querySelectorAll('#team-panel-needs button')].find(b=>b.textContent.trim()==='Done');const toggle=[...document.querySelectorAll('#team-panel-needs button')].find(b=>/Filters/.test(b.getAttribute('aria-label')||b.textContent));(done||toggle).click();return true})()`);
 
             await ev(`(()=>{const input=document.querySelector('#team-panel-needs input[type=search]');input.value='no matching agent';input.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
-            await waitFor(`![...document.querySelectorAll('#team-panel-needs tbody tr[data-key]')].some(row=>row.textContent.includes('Team waiting agent'))`,'team search filters its rows');
+            await waitFor(`![...document.querySelectorAll('#team-panel-needs .nl-row[data-needs-key]')].some(row=>row.textContent.includes('Team waiting agent'))`,'team search filters its rows');
             assert.equal(await ev(`document.querySelector('#team-tab-needs .team-tab-count').textContent`),'1','search does not narrow unfiltered tab badge');
             await ev(`window.__tp.allTabs().find(tab=>window.__tp.tabLabel(tab)==='Goals').click();true`);
             await waitFor(`location.pathname.endsWith('/goals')||location.pathname.endsWith('/'+${JSON.stringify(team)})`,'return to Goals');
@@ -57,10 +57,10 @@ const BASE = require('./test_base').BASE;
             await ev(`window.__tp.allTabs().find(tab=>window.__tp.tabLabel(tab)==='Needs you').click();true`);
             await waitFor(`document.querySelector('#team-panel-needs input[type=search]')?.value==='no matching agent'`,'team filter survives leaving and returning');
             await ev(`(()=>{const input=document.querySelector('#team-panel-needs input[type=search]');input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
-            await waitFor(`!!document.querySelector('#team-panel-needs tr[data-key="local:team-wait-id"]')`,'cleared search restores team row');
+            await waitFor(`!!document.querySelector('#team-panel-needs .nl-row[data-needs-key="local:team-wait-id"]')`,'cleared search restores team row');
             await waitFor(`!!document.querySelector('#team-panel-needs .inbox-remove-wait')`,'shared direct Remove action');
             await ev(`document.querySelector('#team-panel-needs .inbox-remove-wait').click();true`);
-            await waitFor(`!document.querySelector('#team-panel-needs tr[data-key="local:team-wait-id"]')`,'shared removal updates team list');
+            await waitFor(`!document.querySelector('#team-panel-needs .nl-row[data-needs-key="local:team-wait-id"]')`,'shared removal updates team list');
             assert.deepEqual(await ev(`window.__teamWrites.map(write=>({path:write.path,remove:write.body.remove,session_id:write.body.session_id}))`),[{path:'/api/sessions/live/team-wait-agent/dismiss-wait',remove:true,session_id:'team-wait-id'}],'shared action posts only to the intended local agent');
             await waitFor(`document.querySelector('#team-tab-needs .team-tab-count')?.textContent===''`,'removal updates unfiltered team count');
 

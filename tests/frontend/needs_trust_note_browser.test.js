@@ -35,7 +35,7 @@ const MENU = { question: 'Quick safety check: Is this a project you created or o
             await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent === '3'`, `${at}three waiting`, 8000);
             let T = '#group-table-view', ROWS = '#group-table-view .nl-row', LIST = '#group-table-view .needs-ledger';
-            if (where === 'team') { T = '#team-panel-needs'; ROWS = `${T} tbody tr`; LIST = `${T} tbody`; for (const id of ['orch', 'lead', 'qa']) await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: id, session_name: id + '-s' }); await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'needs' }); true`); }
+            if (where === 'team') { T = '#team-panel-needs'; ROWS = `${T} .nl-row`; LIST = `${T} .needs-ledger`; for (const id of ['orch', 'lead', 'qa']) await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: id, session_name: id + '-s' }); await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'needs' }); true`); }
             else if (mobile) {
                 await ev(`document.getElementById('nav-select').click(); true`);
                 await waitFor(`!!document.querySelector('#nav-more-menu [data-arg="hub-inbox"]')`, `${at}Inbox in the view menu`, 5000);

@@ -37,30 +37,18 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await expandGoals(ev, waitFor);
             await waitFor(`document.querySelectorAll('${T} .nl-file').length===3`, at+'three global review files');
-            const openTeam = async()=>{await ev(`window.openTeamPage('${team}',{tab:'needs'});true`);await waitFor(`document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row').length===3`,at+'team-scoped Needs files');};
-            const press = async n=>{
-                await ev(`(()=>{const r=[...document.querySelectorAll('#team-panel-needs tbody tr.inbox-kind-row')].find(r=>r.textContent.includes('plan-${n}.md'));r.querySelector('input[type=checkbox]').click();return true})()`);
-                await waitFor(`!!document.querySelector('#team-panel-needs .dt-bar-action')`,at+'the selection bar (its code loads on the first selection)');
-                await ev(`(()=>{const b=[...document.querySelectorAll('#team-panel-needs .dt-bar-action')].find(b=>(b.getAttribute('aria-label')||b.textContent)==='Approve');b.click();return true})()`);
-            };
-            await openTeam(); await press(1);
-            await waitFor(`!!document.querySelector('#team-panel-needs .dt-bar-confirm')`,at+'unopened-file guard');
-            check(await ev(`document.querySelector('#team-panel-needs .dt-bar-confirm').textContent`)==='Approve this file? It is not opened yet.',at+'bulk Approve warns before approving an unopened file');
-            check(await ev(`window.__guardDecisions.length`)===0,at+'the guard sends no decision');
-            check(await ev(`document.activeElement===document.querySelector('#team-panel-needs .dt-bar-keep')`),at+'the safe Keep action has focus');
+            const openTeam = async()=>{await ev(`window.openTeamPage('${team}',{tab:'needs'});true`);await waitFor(`document.querySelectorAll('#team-panel-needs .nl-row').length===3`,at+'team-scoped Needs files');};
+            // The shared Needs list has no bulk Approve: a file is approved from its viewer (task #23121), so the team page has no unopened-file guard to test.
+            await openTeam();
+            check(await ev(`!document.querySelector('#team-panel-needs .dt-bar-action') && ![...document.querySelectorAll('#team-panel-needs .nl-file button')].some(b => /^approve/i.test((b.getAttribute('aria-label')||b.textContent).trim()))`),at+'a team file row offers no Approve before the file is opened');
             await shot('approve-unread-asks-'+w);
-            await ev(`document.querySelector('#team-panel-needs .dt-bar-keep').click();true`);
-            check(await ev(`!document.querySelector('#team-panel-needs .dt-bar-confirm')&&window.__guardDecisions.length===0`),at+'Keep cancels without approving');
+            check(await ev(`window.__guardDecisions.length`)===0,at+'the guard sends no decision');
             await ev(`window.switchNavTab('hub-inbox');import(${S}+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
             await expandGoals(ev,waitFor);
             await ev(`[...document.querySelectorAll('${T} .nl-file')].find(r=>r.textContent.includes('plan-1.md')).querySelector('.nl-file-open').click();true`);
             await waitFor(`/plan-1\\.md/.test(document.getElementById('artifact-viewer-title')?.textContent||'')&&document.getElementById('artifact-viewer-title').getClientRects().length>0`,at+'the global file entry opens the viewer');
             check(await ev(`window.__guardDecisions.length`)===0,at+'opening the file sends no approval');
             await ev(`history.back();true`); await ev(framesJs(4));
-            await openTeam(); await press(2); await ev(framesJs(3));
-            check(await ev(`!document.querySelector('#team-panel-needs .dt-bar-confirm')`),at+'one already-read file approves without the unopened guard');
-            await waitFor(`window.__guardDecisions.length===1`,at+'read file sends exactly one approval');
-            check(await ev(`window.__guardDecisions[0].decision`)==='approve',at+'the decision payload approves');
             if (!mobile) {
                 const panel = await ev(`import(${S} + 'operator_asks.js').then(async m => { await m.openAskDialog({ asker: 'Orchestrator', board: 'x', board_label: 'sprout', kind: 'wait', text: 'Do you accept it so I can close goal #1? I recommend yes.' }); const d = document.querySelector('dialog.inbox-ask-dialog'), r = d.getBoundingClientRect(), pre = d.querySelector('.inbox-ask-text:not([hidden])') || d.querySelector('#inbox-ask-title'); /* a short question is the dialog's title and has no body (#12143): the words are whichever of the two holds them */ const out = { left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top), bottom: Math.round(innerHeight - r.bottom), mono: /mono|courier/i.test(getComputedStyle(pre).fontFamily), font: getComputedStyle(pre).fontFamily }; d.close(); d.remove(); return out; })`);
                 check(Math.abs(panel.left - panel.right) <= 2 && Math.abs(panel.top - panel.bottom) <= 2 && panel.left > 20, at + 'the question panel is centred: ' + JSON.stringify(panel));
