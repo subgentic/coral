@@ -197,6 +197,8 @@ func (s *Server) registerBoardAPI(r *chi.Mux, boardHandler *routes.BoardHandler,
 		r.With(routes.RefuseSignInLink).Get("/api/board/{project}/orchestrator-grant", sessHandler.OrchestratorGrant)
 		r.With(routes.RefuseSignInLink).Put("/api/board/{project}/orchestrator-grant", sessHandler.OrchestratorGrant)
 		r.Get("/api/board/{project}/lifecycle-log", sessHandler.LifecycleLog)
+		r.Get("/api/board/{project}/reef", sessHandler.ReefFeed)                                  // the Reef page's history of one team in a window (task #22935): the Operator's alone, local, never through the Hub
+		r.Get("/api/board/{project}/reef/now", sessHandler.ReefNow)                               // who is on the team and what each is doing now
 		r.Post("/api/board/{project}/archive", sessHandler.ArchiveTeam)                           // Archive team (#21850): sleep, archive each agent, flag and pause the board
 		r.Delete("/api/board/{project}/archive", sessHandler.RestoreTeam)                         // Restore team
 		sessHandler.RegisterEditSend(r)                                                           // Send to agent with the diff (#13802)

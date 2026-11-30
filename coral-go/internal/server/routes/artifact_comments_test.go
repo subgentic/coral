@@ -86,6 +86,8 @@ func newCmtRig(t *testing.T) *cmtRig {
 	h.RegisterReviewDraftsSend(r)
 	h.RegisterEditSend(r)
 	h.RegisterAgentArtifacts(r)
+	r.Get("/api/board/{project}/reef", h.ReefFeed) // the Reef feed's reads (task #22935)
+	r.Get("/api/board/{project}/reef/now", h.ReefNow)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	rig := &cmtRig{t: t, srv: srv, h: h, ss: ss}
