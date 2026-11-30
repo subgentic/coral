@@ -13,7 +13,7 @@ const BASE = require('./test_base').BASE;
         window.fetch = async (u, o = {}) => { const url = String(u), m = (o.method || 'GET').toUpperCase();
             const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
             if (url.endsWith('/api/cloud/status') && m === 'GET') { const r = await real(u, o); const st = await r.json(); Object.assign(st, { configured: true, state: 'connected', hub_url: 'https://hub.example', label: 'My Laptop', max_mode: 'interact', server_id: 'srv_demo', user_code: '', verification_url: '' }); st.owner_label_missing = window.__missing; if (window.__adopted) st.owner_adopted_at = window.__adopted; return json(st); }
-            if (url.endsWith('/api/cloud/owner-label') && m === 'GET') { window.__gets++; return json(window.__cand); }
+            if (url.endsWith('/api/cloud/owner-label') && m === 'GET') { window.__gets++; const d = window.__cand; if (window.__labelDelay) await new Promise(r => setTimeout(r, window.__labelDelay)); window.__answers = (window.__answers || 0) + 1; return json(d); }
             if (url.endsWith('/api/cloud/owner-label/arm') && m === 'POST') { window.__arms.push(o.body); if (window.__armSeveral) return json({ code: 'several_hub_users', error: 'More than one Coral Hub account tried this; check who has access, then try again', retry_after: 1500 }, 409); return json({ ok: true, armed_until: new Date(Date.now() + window.__armSeconds * 1000).toISOString(), seconds: window.__armSeconds, hub: 'hub.example', candidate: window.__cand.candidate }); }
             return real(u, o); }; return true; })()`);
     try {
@@ -39,6 +39,15 @@ const BASE = require('./test_base').BASE;
         await waitFor(`/hub-user-0a1b2c3d/.test(document.getElementById('settings-cloud-owner-candidate').textContent)`, 'the candidate', 6000).catch(() => {});
         r = await row();
         check('reopening Settings looks again and shows the last owner, the hub, and "seen 2 min ago"', /hub-user-0a1b2c3d/.test(r.cand || '') && /hub\.example/.test(r.cand) && /seen 2 min ago/.test(r.cand), JSON.stringify(r));
+
+        // task #23247: opening Settings can look twice (the pane's announce and the settings fill both load the status). While a second look is on its way the line keeps the owner it shows (it was blanked, and read blank by the check above on the final gate)
+        await ev(`window.__labelDelay = 1500; (async () => { const m = await import((window.__coralStatic || '/static/') + 'cloud_connect.js'); m.loadCloudStatus(); return true; })()`);
+        const gets2 = await ev('window.__gets');
+        await waitFor(`window.__gets > ${gets2}`, 'the second look', 6000);
+        r = await row();
+        check('while Settings looks for the owner again, the line keeps the owner it shows (no blank line between two looks)', /hub-user-0a1b2c3d/.test(r.cand || ''), JSON.stringify(r));
+        await ev(`window.__labelDelay = 0; true`);
+        await waitFor(`window.__answers >= window.__gets`, 'the second look answered', 6000);
 
         // the dialog stays open and the owner shown changes: a status load more than 30 s after the last look refreshes it too
         await ev(`window.__cand = { label_missing: true, hub: 'hub.example', candidate: 'hub-user-0a1b2c3d', candidate_seen_at: new Date().toISOString(), several: false }; (async () => { const p = document.getElementById('settings-cloud')._cloudPanel; p.ownerSeenAt = Date.now() - 31000; await p.load(); return true; })()`);
