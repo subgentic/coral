@@ -40,14 +40,14 @@ const BASE = require('./test_base').BASE;
             const p = await pressNext(); assert.equal(p.step, true, 'pressing Next stays on Members'); assert.equal(p.focus, 'team-add-orchestrator', 'the Add Orchestrator button takes the focus'); assert.equal(p.said, 'Add an Orchestrator to continue', 'one line says what is missing'); assert.equal(p.red, true, 'in the red of step 1');
             assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Add an Orchestrator\.\s*It plans tasks, runs reviews and receives other teams' requests\. A member counts as the Orchestrator only when its role is exactly/, 'the line says why in words');
             assert.ok(await t.has('button', N.addOrch), 'an Add Orchestrator button');
-            assert.ok(!(await t.has('select', N.bulk)), 'no "Set all workers to" while there are no workers');
+            assert.ok(!(await t.has('select', N.bulk)), 'no Workers run as row while there are no workers');
         });
         await S.run('Add Orchestrator adds one at the top that "Gets the first task", the line and the reason go, and Next turns on', async () => {
             await t.click('button', N.addOrch); await settle(300);
             assert.deepEqual(await roles(), ['Orchestrator']);
             assert.match(await rowText('Orchestrator'), /Gets the first task/);
             assert.ok(!(await t.has('button', N.addOrch)), 'the Add Orchestrator button is gone'); assert.ok(!(await nextOff()), 'Next is on');
-            assert.ok(await t.has('select', N.bulk), 'Everyone runs as is available with the Blank team Orchestrator');
+            assert.ok(await t.has('select', N.orchBulk), 'Orchestrators run as is available with the Blank team Orchestrator');
         });
         await S.run('Add Orchestrator again after a worker is there still adds it at the top (a team that has workers but no Orchestrator)', async () => {
             await t.click('button', N.addMember); await waitFor(`!!window.__nt.dlg(${N.member})`, 'the Add member dialog', 5000);
@@ -83,7 +83,7 @@ const BASE = require('./test_base').BASE;
         });
 
         // a team with a template: Orchestrator and workers
-        await S.run('Set all workers to: a provider choice sets every non-Orchestrator member\'s provider, resets their model and thinking, and leaves the Orchestrator, modes, roles and prompts alone', async () => {
+        await S.run('Workers run as and Orchestrators run as: each row sets the Model and Mode of exactly the members it names; a member set by hand keeps its own and the line under the rows says so', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`); await settle(200); await openNewTeam(ev, waitFor);
             await t.to(2, { template: /Coding|\(\d+ members\)/ });
             const r0 = await roles(); assert.ok(r0.length >= 3 && r0[0] === 'Orchestrator', `a template with an Orchestrator and workers (${JSON.stringify(r0)})`);
@@ -93,26 +93,25 @@ const BASE = require('./test_base').BASE;
             await ev(`(() => { const d = window.__nt.dlg(${N.member}); const g = [...d.querySelectorAll('[role=radiogroup]')].find(e => /mode$/i.test(window.__na.name(e))); const r = window.__na.radios(g).find(x => /^Plan/i.test(window.__na.radioName(x))); r.click(); return true; })()`); await settle(200); await save();
             const orchBefore = await rowText('Orchestrator'), w1Before = await rowText(r0[1]);
             assert.match(w1Before, /small|High/i, 'the worker shows its model and thinking before'); assert.match(w1Before, /Plan/i, 'and its mode');
-            assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Everyone runs as[\s\S]*Workers take these unless set by hand\.\s*The built-in Orchestrator takes Model and Mode too; one you set by hand keeps its own\./, 'the group says who takes it, what keeps its own, and that the built-in Orchestrator follows the Mode (LT1, #15892; #16147)');
-            const ok = await ev(`(() => { const s = window.__nt.find(window.__nt.dlg(${N.team}), 'select', ${N.bulk}); if (!s) return false; const o = [...s.options].find(o => /Codex/.test(o.textContent)); if (!o) return false; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            assert.ok(ok, 'a Set all workers to select with Codex'); await settle(500);
-            assert.equal(await rowText('Orchestrator'), orchBefore, 'the Orchestrator keeps its own provider, model and thinking');
-            for (const w of r0.slice(1)) { const txt = await rowText(w); assert.match(txt, /Codex/, `${w}: provider is Codex now`); assert.ok(!/small/.test(txt) && !/High/.test(txt), `${w}: model and thinking are back to their defaults (${txt})`); }
-            assert.match(await rowText(r0[1]), /Plan/i, 'the worker\'s mode is left alone');
+            assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Workers run as[\s\S]*Orchestrators run as/, 'two rows, Workers run as and Orchestrators run as (task #22822)');
+            const pickId = (id, v) => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === ${JSON.stringify(v)})) return false; m.value = ${JSON.stringify(v)}; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await waitFor(`(() => { const m = document.getElementById('team-set-workers-model'); return !!m && [...m.options].some(o => o.value === 'claude-big'); })()`, 'a model list for the workers', 6000);
+            assert.ok(await pickId('team-set-workers-model', 'claude-big'), 'Workers run as > Model takes claude-big'); await settle(400);
+            assert.equal(await rowText('Orchestrator'), orchBefore, 'the Orchestrators row was not touched: the Orchestrator keeps its model');
+            for (const w of r0.slice(2)) assert.match(await rowText(w), /big/i, `${w}: a worker takes the Workers row's model`);
+            assert.match(await rowText(r0[1]), /small/i, 'the worker set by hand keeps its own model');
+            const summary = () => ev(`document.getElementById('team-runs-summary').textContent`);
+            assert.match(await summary(), new RegExp(`${r0[1]}: [^.]*, set by hand`), 'the line under the rows says who was set by hand: ' + await summary());
+            assert.match(await summary(), /runs? on [^.]*big/i, 'and who runs on the model picked: ' + await summary());
+            assert.ok(await pickId('team-set-workers-mode', 'plan'), 'Workers run as > Mode takes Plan'); await settle(300);
+            for (const w of r0.slice(2)) assert.match(await rowText(w), /Plan/i, `${w}: a worker takes the Workers row's mode`);
+            assert.equal(await rowText('Orchestrator'), orchBefore, 'the Orchestrator keeps its mode when the workers are set');
+            assert.ok(await pickId('team-set-orch-mode', 'acceptEdits'), 'Orchestrators run as > Mode takes Accept edits'); await settle(300);
+            assert.match(await rowText('Orchestrator'), /Accept edits/i, 'the Orchestrator takes the Orchestrators row\'s mode: ' + await rowText('Orchestrator'));
+            for (const w of r0.slice(2)) assert.match(await rowText(w), /Plan/i, `${w}: the workers keep theirs`);
             assert.deepEqual(await roles(), r0, 'roles are left alone');
-            // #15079: the provider choice is followed by a model list that sets the model of every worker at once
-            await waitFor(`(() => { const m = document.getElementById('team-set-all-model'); return !!m && !m.hidden && [...m.options].some(o => o.value === 'codex-small'); })()`, 'a model list for the workers after the provider is picked', 6000);
-            await ev(`(() => { const m = document.getElementById('team-set-all-model'); m.value = 'codex-small'; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await settle(400);
-            assert.equal(await rowText('Orchestrator'), orchBefore, 'the Orchestrator keeps its own model when the workers are set');
-            for (const w of r0.slice(1)) assert.match(await rowText(w), /small/i, `${w}: the model is the one picked for all`);
-            // LT1 (#15892): a member set by hand keeps its own and says so; the rest follow Everyone runs as
-            await openRow(r0[1]); await mtab('Agent'); await setModel(/codex-large|codex-small/); await ev(`(() => { const d = window.__nt.dlg(${N.member}); const s = window.__nt.find(d, 'select', /^Model$/i); const o = [...s.options].filter(o => o.value && !/^__/.test(o.value)).pop(); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await save();
-            const handModel = await ev(`document.getElementById('team-agents-list').querySelectorAll('.team-agent-row')[1].dataset.modelHand`);
-            const handBefore = await rowText(r0[1]);
-            await ev(`(() => { const m = document.getElementById('team-set-all-mode'); m.value = 'plan'; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await settle(300);
-            const wOther = r0[2]; { const tx = await rowText(wOther); assert.match(tx, /Set by hand: mode[\s\S]*Auto/, `${wOther}: its template's own Mode is kept and it says it differs (${tx})`); }
-            if (handModel === '1') { assert.match(await ev(`${'document.querySelectorAll("#team-agents-list .team-agent-row")[1].textContent'}`), /Set by hand: model/, 'a member whose model was set by hand says that it differs'); }
-            assert.match(handBefore, /\S/, 'the hand-set member still has its summary');
+            assert.ok(!/Set the model of/.test(await ev(`document.getElementById('team-undo').textContent`)), 'no "Set the model of N members" line');
+            assert.match(await rowText(r0[1]), /\S/, 'the hand-set member still has its summary');
         });
         await S.run('Edit member is a dialog named "Edit member": it opens on the member\'s settings (the sections Agent, Permissions, Skills, Advanced), the persona page (Role) is one Back away; Cancel is leftmost and Save member the rightmost; it is the same size as New team', async () => {
             const roles0 = await roles(); const tt = await t.rect(); await openRow(roles0[1]);

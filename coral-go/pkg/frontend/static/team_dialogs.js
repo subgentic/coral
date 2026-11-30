@@ -7,7 +7,7 @@ import { showToast, escapeHtml, escapeAttr, boardNameProblem, OPERATOR_ID } from
 import { loadLiveSessions } from './api.js';
 import { state } from './state.js';
 import { recordRecentDir, getRecentDirs, pruneMissingRecents } from './browser.js';
-import { teamForm, showTeamWorktree, showTeamWorkers, showTeamDescribe, syncSuggestionExists, trustTicked, resetFolderTrust, scheduleFolderTrust } from './team_form.js';
+import { teamForm, showTeamWorktree, showTeamDescribe, syncSuggestionExists, trustTicked, resetFolderTrust, scheduleFolderTrust } from './team_form.js';
 import { agentNameForm } from './agent_form.js';
 const { cliPathButton } = await importOnce('./prerequisites.js');
 import { serverFetch, boardFetch, identityKey, LOCAL_SERVER, isHub } from './server_base.js';
@@ -125,9 +125,10 @@ function _syncTeamMembers() {
     const count = document.getElementById('team-agents-count');
     if (count) count.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? 'member' : 'members'}. Select one to edit it. The Orchestrator plans the work and hands tasks to the others.` : '';
     const line = document.getElementById('team-orchestrator-line'); if (line) line.hidden = hasOrchestrator();
-    showTeamWorkers(rows.length > 0);
-    _fillEveryone(); // the four controls show what the team and its workers hold
-    _syncOrchestratorLine();
+    showTeamRuns(rows.some(r => _kindOf(r) === 'worker'), rows.some(r => _kindOf(r) === 'orch'));
+    _fillRuns(); // the two rows show what the workers and the Orchestrators hold
+    _applyOrchNew();
+    _syncRunsSummary();
     _syncTeamGate();
 }
 
@@ -330,7 +331,9 @@ function saveTeamAgentFromModal() {
     const skillIds = m.skillsNow ? m.skillsNow() : m.skills || []; // what the Skills section says now (#18657), else what the member had
     if (opener?.dataset.acfId) {
         opener.dataset.followsTeamType = followsType ? '1' : '';
-        opener.dataset.modelHand = (config.model || '') !== _everyone.model ? '1' : ''; // set by hand only when it differs from Everyone runs as
+        const prevCfg = getAgentConfig(opener.dataset.acfId), prevMode = document.getElementById(opener.dataset.acfId)?.querySelector('.acf-permission-mode')?.value || '';
+        if ((config.model || '') !== (prevCfg.model || '')) opener.dataset.modelHand = (config.model || '') !== _baseModel(opener) ? '1' : ''; // changed here: by hand unless it is what its row says
+        if (isOrchestrator(config.name) && modalMode && modalMode !== prevMode) opener.dataset.modeHand = modalMode !== _baseMode(opener) ? '1' : '';
         opener.dataset.thinkingHand = (config.thinking || '') !== _everyone.thinking ? '1' : '';
         setAgentConfig(opener.dataset.acfId, config);
         setRowSkills(opener, skillIds);
@@ -340,6 +343,8 @@ function saveTeamAgentFromModal() {
         const added = _addTeamAgent(config.name, config.prompt, config.capabilities, followsType ? '' : config.agentType, config.model, config.flags, { reveal: true, thinking: config.thinking });
         setAgentConfig(added.dataset.acfId, config);
         setRowSkills(added, skillIds);
+        if (config.model && config.model !== _baseModel(added)) added.dataset.modelHand = '1';
+        if (isOrchestrator(config.name)) { added.dataset.runsApplied = '1'; if (modalMode && modalMode !== _baseMode(added)) added.dataset.modeHand = '1'; }
         added.dataset.permissionExplicit = modalMode === 'default' || modalMode !== document.getElementById('team-permission-mode')?.value ? '1' : '';
     }
     _leaveMember();
@@ -503,7 +508,7 @@ async function _initTeamForm() {
         const teamSettings = _settingsFor(_effectiveServer(launch.server));
         _applyTeamDefaultMode();
     }
-    _everyone.model = ''; _everyone.thinking = '';
+    _everyone.model = ''; _everyone.thinking = ''; _orch.model = ''; _orch.mode = '';
     launch.teamAgentCounter = 0;
     const list = document.getElementById("team-agents-list");
     list.innerHTML = "";
@@ -620,7 +625,6 @@ function _addTeamAgent(defaultName, defaultPrompt, defaultCapabilities, defaultA
     row.dataset.idx = idx;
     row.dataset.acfId = acfId;
     if (!defaultAgentType) row.dataset.followsTeamType = '1';
-    if (defaultModel) row.dataset.modelHand = '1';
     if (thinking) row.dataset.thinkingHand = '1';
     if (Array.isArray(reminders) && reminders.length) row.dataset.reminders = JSON.stringify(reminders); // a template's reminders for this role (#21019): the launch sends them and the server creates them
 
@@ -773,105 +777,100 @@ function _pickTeamTemplate(name) {
     _loadTeamTemplate(name);
 }
 
-/** Everyone runs as (LT1, #15892): four controls (provider, model, thinking, mode) that workers take unless set by hand; Model also reaches the Orchestrator. Provider and Mode are the team's own fields, which the members with none of their own already follow. */
-const _workerBoxes = () => teamRows().filter(r => !isOrchestrator(rowRole(r))).map(r => document.getElementById(r.dataset.acfId)).filter(Boolean);
-const _followingBoxes = key => teamRows().filter(r => (key === 'modelHand' || !isOrchestrator(rowRole(r))) && r.dataset[key] !== '1').map(r => document.getElementById(r.dataset.acfId)).filter(Boolean);
+/** "Workers run as" and "Orchestrators run as" (task #22822): each row sets exactly the members it names, a Model and a Mode. A member set by hand in Edit member keeps its own. Workers follow the team's Mode field (members with none of their own already follow it); an Orchestrator row has its own Model and Mode. */
+const _orch = { model: '', mode: '' };
 const _eo = id => document.getElementById(id);
-function _setAllWorkers(type) { // Provider
-    const team = _eo('team-agent-type');
-    if (!type || !team || ![...team.options].some(o => o.value === type)) return;
-    const same = team.value === type; // #15121: choosing the provider they already have keeps every worker's model and thinking
-    for (const row of teamRows()) if (isOrchestrator(rowRole(row))) row.dataset.followsTeamType = ''; // the Orchestrator keeps the provider it has: it stops following the team's
-    team.value = type;
-    team.dispatchEvent(new Event('change', { bubbles: true })); // the members that follow take it (_followTeamType); the others keep their own
-    if (!same) {
-        _everyone.model = ''; _everyone.thinking = ''; // a new provider: its own models and levels
-        for (const row of teamRows()) if (!isOrchestrator(rowRole(row)) && row.dataset.followsTeamType === '1') { row.dataset.modelHand = ''; row.dataset.thinkingHand = ''; const box = _eo(row.dataset.acfId); if (box && getAgentConfig(row.dataset.acfId).agentType !== type) resetProviderChoices(row.dataset.acfId, type); }
-        _eo('team-set-all-model')?.setAttribute('hidden', ''); _eo('team-set-all-thinking')?.closest('label')?.setAttribute('hidden', '');
+const _kindOf = row => isOrchestrator(rowRole(row)) ? 'orch' : 'worker';
+const _kindRows = kind => teamRows().filter(r => _kindOf(r) === kind);
+const _baseModel = row => _kindOf(row) === 'orch' ? _orch.model : _everyone.model;
+const _baseMode = row => (_kindOf(row) === 'orch' && _orch.mode) || _eo('team-permission-mode')?.value || 'default'; // an Orchestrators Mode nobody chose follows the team's
+const _RUNS = { worker: { model: 'team-set-workers-model', mode: 'team-set-workers-mode' }, orch: { model: 'team-set-orch-model', mode: 'team-set-orch-mode' } };
+const _modelBox = row => _eo(row.dataset.acfId)?.querySelector('.acf-model-select');
+/** Workers run as / Orchestrators run as (and the line under them) show only when the team has members of that kind. */
+function showTeamRuns(w, o) {
+    for (const [id, on] of [['team-set-workers-model', w], ['team-set-orch-model', o], ['team-runs-summary', w || o]]) { const r = _eo(id)?.closest('.sv-row'); if (r) r.hidden = !on; }
+}
+/** The Orchestrator rows that follow the Orchestrators row: the ones not set by hand. */
+function _applyOrchMode(rows = _kindRows('orch')) {
+    for (const row of rows) {
+        const sel = _eo(row.dataset.acfId)?.querySelector('.acf-permission-mode');
+        if (row.dataset.modeHand === '1' || !sel || !_orch.mode || ![...sel.options].some(o => o.value === _orch.mode)) continue;
+        sel.value = _orch.mode; sel.dataset.pickedByPerson = '1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+        row.dataset.permissionExplicit = '1'; // an own Mode, Default included, so the launch names it
     }
-    setTimeout(_fillEveryone, 800); // the new provider's lists arrive a moment after the change
-    _saySet('provider');
-    _syncTeamMembers();
 }
-function _saySet(what) {
-    _clearTeamUndo(); const line = _eo('team-undo');
-    const n = _workerBoxes().length, hand = teamRows().filter(r => !isOrchestrator(rowRole(r)) && r.dataset[`${what}Hand`] === '1' || (what === 'provider' && r.dataset.followsTeamType !== '1' && !isOrchestrator(rowRole(r)))).length;
-    if (line) line.textContent = `Set the ${what} of ${Math.max(0, n - hand)} ${n - hand === 1 ? 'worker' : 'workers'}${hand ? `; ${hand} set by hand ${hand === 1 ? 'keeps' : 'keep'} their own` : ''}.`;
+/** A row's Model choices come from a member of its own kind (the lists are the provider's). */
+function _fillRunsModels() {
+    for (const kind of ['worker', 'orch']) {
+        const sel = _eo(_RUNS[kind].model), rows = _kindRows(kind), box = rows.map(_modelBox).find(Boolean);
+        if (!sel || !box) continue;
+        const want = kind === 'orch' ? _orch.model : _everyone.model;
+        const opts = [...box.options].filter(o => o.value && !o.dataset.unlisted && !o.value.startsWith('__')).map(o => new Option(o.textContent, o.value));
+        const mixed = new Set(rows.filter(r => r.dataset.modelHand !== '1').map(r => getAgentConfig(r.dataset.acfId).model || '')).size > 1;
+        sel.replaceChildren(...(mixed && !want ? [Object.assign(new Option("Each member's own", '__own'), { disabled: true })] : []), new Option('Default model', ''), ...opts);
+        sel.value = mixed && !want ? '__own' : ([...sel.options].some(o => o.value === want) ? want : '');
+    }
 }
-/** The Orchestrator on its own line under Everyone runs as: it keeps its own provider; its Mode is its own only when set by hand, else the team's. */
-function _syncOrchestratorLine() {
-    const line = _eo('team-orch-runs'), row = teamRows().find(r => isOrchestrator(rowRole(r)));
-    if (!line) return;
-    line.hidden = !row;
-    if (row) line.textContent = `Orchestrator (${_ownMode(row) ? 'its own' : "follows the team's Mode"}): ${row.querySelector('.team-agent-summary')?.textContent || ''}`; // #16147: only an Orchestrator set by hand keeps its own Mode; a built-in one takes Everyone's, Bypass included
+function _fillRuns() {
+    const src = _eo('team-permission-mode');
+    for (const kind of ['worker', 'orch']) {
+        const mode = _eo(_RUNS[kind].mode);
+        if (mode && src) { mode.replaceChildren(...[...src.options].map(o => new Option(o.textContent, o.value))); mode.value = kind === 'orch' && _orch.mode ? _orch.mode : src.value; } // until the Orchestrators row is chosen, an Orchestrator follows the team's Mode and the row shows it
+    }
+    _fillRunsModels();
 }
-function _fillEveryone() {
-    const team = _eo('team-agent-type'), prov = _eo('team-set-all');
-    if (prov && team) { prov.replaceChildren(...[...team.options].map(o => new Option(o.textContent.replace(/ \(.*\)$/, ''), o.value))); prov.value = team.value; }
-    const mode = _eo('team-set-all-mode'), src = _eo('team-permission-mode');
-    if (mode && src) { mode.replaceChildren(...[...src.options].map(o => new Option(o.textContent, o.value))); mode.value = src.value; }
-    _fillAllModels(); _fillAllThinking();
-}
-function _fillAllModels() {
-    const sel = _eo('team-set-all-model'), box = _workerBoxes().find(b => b.querySelector('.acf-model-select')) || _eo(teamRows()[0]?.dataset.acfId);
-    if (!sel || !box) return;
-    sel.replaceChildren(new Option('Default model', ''), ...[...box.querySelector('.acf-model-select').options].filter(o => o.value && !o.dataset.unlisted && !o.value.startsWith('__')).map(o => new Option(o.textContent, o.value)));
-    sel.value = [...sel.options].some(o => o.value === _everyone.model) ? _everyone.model : '';
-    sel.hidden = false;
-}
-function _fillAllThinking() {
-    const sel = _eo('team-set-all-thinking'), box = _workerBoxes().find(b => b.querySelector('.acf-thinking') && !b.querySelector('.acf-thinking-wrap')?.hidden);
-    if (!sel) return;
-    const lab = sel?.closest('label');
-    if (!box) { if (lab) lab.hidden = true; return; }
-    const src = box.querySelector('.acf-thinking');
-    sel.replaceChildren(new Option('Default thinking', ''), ...[...src.options].filter(o => o.value).map(o => new Option(o.textContent, o.value)));
-    sel.value = [...sel.options].some(o => o.value === _everyone.thinking) ? _everyone.thinking : '';
-    if (lab) lab.hidden = false;
-}
-function _setAllModel(value) {
-    _everyone.model = value || '';
-    let applied = 0;
-    for (const box of _followingBoxes('modelHand')) {
-        const s = box.querySelector('.acf-model-select');
+const _runsChange = el => (el.dataset.what === 'mode' ? _setRunsMode : _setRunsModel)(el.dataset.kind, el.value.slice(0, 120));
+function _setRunsModel(kind, value) {
+    if (kind === 'orch') _orch.model = value || ''; else _everyone.model = value || '';
+    for (const row of _kindRows(kind)) {
+        if (row.dataset.modelHand === '1') continue; // set by hand: it keeps its own
+        const s = _modelBox(row);
         if (!s || (value && ![...s.options].some(o => o.value === value))) continue;
         s.value = value || ''; s.dispatchEvent(new Event('change', { bubbles: true }));
-        applied++;
     }
-    _clearTeamUndo();
-    _eo('team-undo').textContent = `Set the model of ${applied} ${applied === 1 ? 'member' : 'members'}. Others keep their own.`;
     _syncTeamMembers();
 }
-function _setAllThinking(value) {
-    _everyone.thinking = value || '';
-    for (const box of _followingBoxes('thinkingHand')) {
-        const cfg = getAgentConfig(box.id);
-        setAgentConfig(box.id, { ...cfg, thinking: value || undefined });
-    }
-    _saySet('thinking'); _syncTeamMembers();
-}
-// A mode that turns the checks off needs a yes, as in Settings (settings_risks.js): here it reaches every worker and a built-in Orchestrator too (#16147)
+// A mode that turns the checks off needs a yes, as in Settings (settings_risks.js)
 const _RISKY_MODES = {
-    bypassPermissions: { label: 'Bypass permissions', text: 'Permission checks are off for every worker and the built-in Orchestrator. They can run tools without asking.' },
-    dontAsk: { label: "Don't ask", text: 'Permission questions are off for every worker and the built-in Orchestrator. Tools that need permission are denied instead of asking.' },
+    bypassPermissions: { label: 'Bypass permissions', text: 'Permission checks are off for {who}. They can run tools without asking.' },
+    dontAsk: { label: "Don't ask", text: 'Permission questions are off for {who}. Tools that need permission are denied instead of asking.' },
 };
-async function _setAllMode(value) {
-    const el = _eo('team-permission-mode'), risky = _RISKY_MODES[value];
-    if (el && risky && el.value !== value) { // ask first; Cancel puts the box back
-        const pick = _eo('team-set-all-mode'), back = () => { if (pick) { pick.value = el.value; pick.focus(); } };
-        if (pick) pick.value = el.value;
+async function _setRunsMode(kind, value) {
+    const cur = kind === 'orch' ? _orch.mode : (_eo('team-permission-mode')?.value || 'default'), risky = _RISKY_MODES[value], pick = _eo(_RUNS[kind].mode);
+    const who = kind === 'orch' ? 'the Orchestrators' : 'the workers';
+    if (risky && cur !== value) { // ask first; Cancel puts the box back
+        const back = () => { if (pick) { pick.value = cur; pick.focus(); } };
+        if (pick) pick.value = cur;
         const { showConfirmModal } = await importOnce('./confirm_dialog.js');
-        showConfirmModal(`Turn on ${risky.label} for everyone?`, risky.text, () => { if (pick) pick.value = value; _applyAllMode(value); pick?.focus(); }, back, { label: 'Turn on', danger: false });
+        showConfirmModal(`Turn on ${risky.label} for ${who}?`, risky.text.replace('{who}', who), () => { if (pick) pick.value = value; _applyRunsMode(kind, value); pick?.focus(); }, back, { label: 'Turn on', danger: false });
         return;
     }
-    _applyAllMode(value);
+    _applyRunsMode(kind, value);
 }
-function _applyAllMode(value) {
+function _applyRunsMode(kind, value) {
+    if (kind === 'orch') { _orch.mode = value || ''; _applyOrchMode(); _syncTeamMembers(); return; }
     const el = _eo('team-permission-mode');
     if (!el || !value || ![...el.options].some(o => o.value === value)) return;
-    el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); // the members with no Mode of their own follow it
+    if (!_orch.mode) { _orch.mode = el.value; _applyOrchMode(); } // the Orchestrators row keeps the Mode the Orchestrators have: the Workers row sets only the workers
+    el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); // the workers with no Mode of their own follow it
     _updatePermModeDescription?.(el);
-    _saySet('mode'); _syncTeamMembers();
+    _syncTeamMembers();
+}
+/** A new Orchestrator row takes the Orchestrators row's Mode once; one that already has its own Mode (a saved template's, a pick) keeps it as set by hand. */
+function _applyOrchNew() {
+    const fresh = _kindRows('orch').filter(r => r.dataset.runsApplied !== '1');
+    for (const r of fresh) { r.dataset.runsApplied = '1'; if (r.dataset.permissionExplicit === '1' || _eo(r.dataset.acfId)?.querySelector('.acf-permission-mode')?.dataset.pickedByPerson === '1') r.dataset.modeHand = '1'; }
+    if (fresh.length && _orch.mode) _applyOrchMode(fresh);
+}
+/** The line under the two rows, in plain words: who runs on what, and who was set by hand (team_runs_summary.js). */
+async function _syncRunsSummary() {
+    const line = _eo('team-runs-summary'); if (!line) return;
+    const { runsSummary } = await importOnce('./team_runs_summary.js');
+    const server = _effectiveServer(launch.server), label = row => {
+        const c = getAgentConfig(row.dataset.acfId), type = c.agentType || _eo('team-agent-type')?.value || 'claude', id = c.model || _settingsFor(server)['default_model_' + type] || '';
+        return id ? modelName(type, id, server) : 'the default model';
+    };
+    line.textContent = runsSummary(teamRows().map(r => ({ kind: _kindOf(r), name: rowRole(r) || 'New member', hand: r.dataset.modelHand === '1', model: label(r) })));
 }
 
 function _validateTeamName() {
@@ -1112,4 +1111,4 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
 }
 window.launchTeam = launchTeam;
 
-export { _fillAllModels, _setAllModel, _setAllThinking, _setAllMode, _fillEveryone, _openLaunchedTeam, _addTeamAgent, _applyACFPresetFor, _checkTeamGitDir, _initTeamForm, _loadExistingTeamBoards, _moveTeamAgent, _removeMemberFromDialog, _moveMemberFromDialog, _renderTeamTemplateSelector, _syncTemplateMenu, _removeTeamAgent, _undoTeamAgentRemoval, _syncTeamMembers, _pickTeamTemplate, _setAllWorkers, _addOrchestrator, teamStepMove };
+export { _fillRunsModels, _runsChange, _openLaunchedTeam, _addTeamAgent, _applyACFPresetFor, _checkTeamGitDir, _initTeamForm, _loadExistingTeamBoards, _moveTeamAgent, _removeMemberFromDialog, _moveMemberFromDialog, _renderTeamTemplateSelector, _syncTemplateMenu, _removeTeamAgent, _undoTeamAgentRemoval, _syncTeamMembers, _pickTeamTemplate, _addOrchestrator, teamStepMove };

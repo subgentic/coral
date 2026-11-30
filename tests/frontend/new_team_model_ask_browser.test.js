@@ -20,21 +20,20 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`new URL(document.querySelector('dialog.inbox-ask-dialog a[data-artifact]').href).pathname`),'/api/artifacts/'+hex);
             await ev(`document.querySelector('dialog.inbox-ask-dialog .inbox-ask-buttons .btn').click();true`);
             await openNewTeam(ev,waitFor); await t.to(2);
-            await waitFor(`document.querySelector('#team-set-all-model option[value="claude-small"]')`,'model choices loaded');
-            await pick('team-set-all-model','claude-small');
-            assert.ok((await models()).every(r=>r.model==='claude-small'),width+': template members including Orchestrator take Model: '+JSON.stringify(await models()));
-            // Selecting the same provider preserves the model (#15121 / M10).
-            await pick('team-set-all','claude');
-            assert.ok((await models()).every(r=>r.model==='claude-small'),width+': same provider preserves Model');
-            // An explicit edit keeps its own model when Everyone changes again.
+            await waitFor(`document.querySelector('#team-set-workers-model option[value="claude-small"]')`,'model choices loaded');
+            await pick('team-set-workers-model','claude-small');
+            assert.ok((await models()).slice(1).every(r=>r.model==='claude-small')&&(await models())[0].model!=='claude-small',width+': Workers run as sets the workers and not the Orchestrator: '+JSON.stringify(await models()));
+            await pick('team-set-orch-model','claude-small');
+            assert.ok((await models()).every(r=>r.model==='claude-small'),width+': Orchestrators run as sets the Orchestrator: '+JSON.stringify(await models()));
+            // An explicit edit keeps its own model when its row changes again.
             await ev(`document.querySelector('#team-agents-list .team-agent-edit-btn').click();true`);
             await waitFor(`!!window.__nt.dlg(${N.member})`,'edit Orchestrator'); await mem.section('Agent');
             assert.ok(await t.pick(/^Model$/i,/claude Big/i,N.member),'explicit Orchestrator model'); await mem.save();
-            await pick('team-set-all-model','');
+            await pick('team-set-orch-model',''); await pick('team-set-workers-model','');
             const own=await models(); assert.equal(own[0].model,'claude-big','manual Orchestrator model stays'); assert.ok(own.slice(1).every(r=>!r.model),'following workers take default');
             await t.pick(N.template,/^Blank/); await t.click('button',N.addOrch);
-            await waitFor(`document.querySelector('#team-set-all-model').getClientRects().length && document.querySelector('#team-set-all-model option[value="claude-small"]')`,'Blank Orchestrator has Everyone Model');
-            await pick('team-set-all-model','claude-small');
+            await waitFor(`document.querySelector('#team-set-orch-model').getClientRects().length && document.querySelector('#team-set-orch-model option[value="claude-small"]')`,'Blank Orchestrator has the Orchestrators Model');
+            await pick('team-set-orch-model','claude-small');
             assert.deepEqual(await models(),[{name:'Orchestrator',model:'claude-small'}],'Blank Orchestrator takes Model');
             await t.click('button',N.cancel);
         }

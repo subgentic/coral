@@ -3888,12 +3888,11 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 .team-template-pick { flex: 1 1 12rem; min-width: min(12rem, 100%); }
 .team-template-pick select { width: 100%; }
 .team-more-wrap { position: relative; flex: none; }
-.team-allworkers { margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
-.team-allworkers[hidden] { display: none; }
+.team-ra-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .team-ra-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 9em; }
 .team-ra-field[hidden] { display: none; }
 .team-ra-cap { font-size: var(--fs-sm); color: var(--text-secondary); }
-.team-allworkers select { min-width: 0; max-width: 100%; width: 100%; }
+.team-ra-row select { min-width: 0; max-width: 100%; width: 100%; }
 .team-ra-orch { flex-basis: 100%; margin: 0; }
 .team-agent-differs { color: var(--warning-text); }
 .team-agents-list { display: flex; flex-direction: column; }
@@ -3924,7 +3923,7 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
     .team-agent-badge { display: block; width: max-content; margin: 4px 0 0; }
     .team-menu { position: static; margin-top: 4px; min-width: 0; max-width: none; } /* on a phone the menu opens in the flow under its button, as the Inbox's More menu does: an absolutely placed one was wider than the dialog's scroll box at 200% text and lost its left edge (#8678) */
     .team-orchestrator-line { flex-direction: column; align-items: stretch; }
-    .team-template-row .btn, .team-template-pick select, .team-allworkers select { min-height: var(--control-touch-height, 44px); }
+    .team-template-row .btn, .team-template-pick select, .team-ra-row select { min-height: var(--control-touch-height, 44px); }
     .team-template-row { flex-wrap: wrap; align-items: stretch; } /* the select is a row of its own, so "Default team (3 members)" reads whole; Describe your team and More share the row under it (#10532) */
     .team-template-pick { flex: 1 1 100%; }
 }
