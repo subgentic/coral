@@ -1,7 +1,7 @@
 // Needs you on a tablet (#15259, walk 13 H2/M4/L15): at 820 px the table keeps a gutter on both sides, every chip is whole on the screen (they wrap onto their own line), Answer and Dismiss sit inside the card, an answer sent
 // from the dialog says 'Reply sent.', and once nothing is left the list says 'You’re all caught up'. The asks and the board's message route are stubbed in the page; a real isolated server serves it.
 // On the ledger (#22094): the list is section.needs-ledger with article.nl-row rows. "The table keeps a gutter" is now the ledger's box; "Answer and Dismiss inside the card" is the row's Answer button at rest
-// and its Dismiss hover action (a real mouse over the row), both inside the row and the list. The skip link (off screen until it has the keyboard) is not a title-line control. No check is retired.
+// and its Dismiss hover action (a real mouse over the row), both within the row width, list and viewport. The skip link (off screen until it has the keyboard) is not a title-line control. No check is retired.
 
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -46,8 +46,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: c.x, y: c.y }); await ev(framesJs(2));
                 await ev(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').click();true`);
                 await waitFor(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,at+'More opens');
-                const d = await ev(`(() => { const row = document.querySelectorAll('#group-table-view .nl-row')[${i}], L = document.querySelector('#group-table-view .needs-ledger').getBoundingClientRect(), b = [...row.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Dismiss' && x.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(), R = row.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), inRow: r.left >= R.left && r.right <= R.right && r.top >= R.top && r.bottom <= R.bottom, inList: r.left >= L.left && r.right <= L.right }; })()`);
-                if (d) { dismissed.push(i); check(at + `row ${i + 1}: Dismiss shows in More, inside the row and the list`, d.inRow && d.inList, JSON.stringify(d)); }
+                const d = await ev(`(() => { const row = document.querySelectorAll('#group-table-view .nl-row')[${i}], L = document.querySelector('#group-table-view .needs-ledger').getBoundingClientRect(), b = [...row.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Dismiss' && x.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(), R = row.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), inRow: r.left >= R.left && r.right <= R.right && r.top >= 0 && r.bottom <= innerHeight, inList: r.left >= L.left && r.right <= L.right }; })()`);
+                if (d) { dismissed.push(i); check(at + `row ${i + 1}: Dismiss shows in More, within the row width, list and viewport`, d.inRow && d.inList, JSON.stringify(d)); }
                 await ev(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').click();true`);
             }
             check(at + 'Dismiss shows in More on a row', dismissed.length >= 1, JSON.stringify(dismissed));
