@@ -191,6 +191,7 @@
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
+    .ir-row:not(.ir-goal) > .ir-side > .ir-agent { order: -4; margin-right: -5px; } /* an item row's strip starts with the avatar, then the chip (task #22866: after a focused row's hidden chip it floated); a goal head keeps mock v4's [Active] team (O) time; margin-right -5px: the next item starts where the 44 px hit box ends (12 px after the dot), not inside it */
     .ir-agent-dot { width: 20px; height: 20px; }
     .ir-side > .ir-time { margin-left: auto; flex: none; } /* the team link is at its natural width and gives way first (flex-shrink 100), so it ellipsizes only when the strip has no room (task #22631, inbox mock v4 "harbor-web") */
     .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
