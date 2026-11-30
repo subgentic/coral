@@ -1,4 +1,5 @@
 import { responseUpdateError } from './server_base.js';
+import { plural } from './format.js';
 
 /* The Inbox's Activity folder (#12070, the Activity record #12064): what the Operator did in Needs you, newest first, on the shared data table. The server's record is GET /api/activity (the Operator's alone, on this
  * computer; a dashboard that links other computers reads each online one on its own and merges them, #15380). A row says what was done, to what, in which team, when and from where; a file's row opens THAT version in the viewer with its comments and its other versions
@@ -200,7 +201,7 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
     const readFailures = unread.filter(u => u.why === 'could not be read' || u.update);
     const partialTitle = readFailures.length ? `Activity from ${readFailures.length} computer${readFailures.length === 1 ? ` (${serverLabel(readFailures[0].id)})` : 's'} could not be read.` : 'Partial multi-computer view';
     const narrowed = AF.isFiltered(f), onlyNotes = !narrowed && f.important === true && shown().length > 0; // the view is Important (the default, not a filter the person set) and every row read is a delivery note (#19219)
-    return { title: 'Activity', noun: ['action', 'actions'], rows: list,
+    return { title: 'Activity', noun: ['action', 'actions'], count: plural(list.length, 'action'), rows: list,
         // An incomplete read is not an empty record: keep its notice even without rows.
         // All failures still use the existing error; all refusals keep their missing-computer notice.
         empty: loaded && !loading && !failed && missingComputers().length ? null : { line: !loaded || loading ? 'Reading the record…' : failed ? (denied ? 'Only the account this computer is linked to can see the Activity record.' : unread.some(u => u.update) ? missingWords(missingComputers(), shownComputers()) : 'The record could not be read.') : narrowed ? 'No action matches the search and filters.' : onlyNotes ? 'Nothing important yet.' : 'Nothing yet.',
@@ -208,7 +209,6 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
         signature: JSON.stringify([list.map(keyOf), check, loaded, failed, denied, more, missingComputers(), multipleServers(), grouped, grouped ? taskSignature : '']),
         node: () => {
             const wrap = DT.el('div', 'activity-folder');
-            if (list.length) wrap.append(DT.el('div', 'al-sum', `${list.length} ${list.length === 1 ? 'action' : 'actions'}`)); // the count of the rows below, in words, under the top line (#22100)
             const words = checkWords(check);
             if (words) { // a notice with its icon, a heading and the sentence under it (the mock's record integrity notice, #19871)
                 const n = DT.el('div', `activity-check${check && !check.intact ? ' activity-check-broken' : ''}`), tile = DT.el('span', 'activity-check-tile material-icons'), text = DT.el('div', 'activity-check-text');

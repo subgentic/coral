@@ -20,12 +20,12 @@
 /* a phone: the mock's 390 is "Group: Day" and the Filters icon; Important moves into the panel */
 @media (max-width: 767px) {
     .al-bar .list-bar-search-row > .al-important { display: none; }
+    .al-bar .inbox-folder-head .session-group-count { display: none; } /* the top bar's pill says it (phone_bar_search.js, task #22711) */
     #group-table-view .al-bar .list-bar-search-row > .list-bar-search-wrap { display: none; } /* the mock's 390 has no search box: the top bar's pill is the search. Not left to .phone-searched, which the pill adds only when it repaints: a bar drawn after it showed the box (UI/UX's MUST on task #22621) */
     .al-kind-important { display: flex; }
     .al-bar .al-visible-group .al-by { display: none; }
     .al-bar .list-bar-search-row { justify-content: flex-start; }
     .al-bar .list-bar-search-row > .list-bar-toggle { margin-left: auto; }
-    #group-table-view .al-bar .list-bar-search-row > .inbox-folder-head { position: absolute; width: 1px; height: 1px; margin: 0; flex: none; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #group-table-view .al-bar .list-bar-search-row > .inbox-folder-head { margin: 0; flex: none; } /* the phone bar says the title; the heading's count pill ("6 actions", task #22711) stays in the row, its h2 is for a screen reader */
+    #group-table-view .al-bar .list-bar-search-row > .inbox-folder-head > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-/* the mock's Activity title has no count badge: the line under the top row says it in words */
-.al-bar .inbox-folder-head .session-group-count { display: none; }

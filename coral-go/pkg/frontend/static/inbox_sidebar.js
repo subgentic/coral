@@ -2,6 +2,7 @@ const HJ = await importOnce('./hub_join.js');
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
+import { plural } from './format.js';
 import { keepMenuOnScreen } from './menu_fit.js';
 import { rememberFocus } from './dom_morph.js';
 import { onArtifactsRev } from './artifacts_feed.js';
@@ -1425,11 +1426,8 @@ function savedListSpec(where = '') {
     const allEntries = [...tabFiles.map(a => ({ kind: 'file', a, at: Date.parse(a.saved_at || a.updated_at || a.created_at || '') || 0, server: serverOf(a), team: reviewSourceLabel(a.team), when: saved.ago(a.saved_at || a.updated_at || a.created_at || '') })), ...v.shown.map(it => ({ kind: 'message', it, f: saved.savedItemFacts(it), at: Date.parse(it.saved_at || '') || 0, server: serverOf(it), team: String(it.team || ''), when: saved.savedItemFacts(it).saved }))].sort((x, y) => (saved.savedFiltersNow().sort === 'oldest' ? -1 : 1) * (y.at - x.at)); // one list, newest saved first, or oldest when the toolbar says so (#20508): a file's saved_at (#20519) orders it, and an older server's list has none, so its newest version's time stands in
     const entries = savedKind === 'all' ? allEntries : allEntries.filter(e => e.kind === savedKind); // the All · Files · Messages switch (task #22405)
     const loadingMore = savedReviewPages().some(p => p.has_more || p.error || (p.loading && !p.loaded) || p.truncated);
-    const order = saved.savedFiltersNow().sort === 'oldest' ? 'oldest saved first' : 'newest saved first';
-    return { ...spec, count: `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`, empty: entries.length || loadingMore ? null : allEntries.length ? `No saved ${savedKind === 'file' ? 'files' : 'messages'} here.` : spec.empty, signature: JSON.stringify([spec.signature, v.tab, savedKind, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
+    return { ...spec, count: ((w) => plural(entries.length, w, w))(v.tab === 'done' ? 'done' : 'saved'), empty: entries.length || loadingMore ? null : allEntries.length ? `No saved ${savedKind === 'file' ? 'files' : 'messages'} here.` : spec.empty, signature: JSON.stringify([spec.signature, v.tab, savedKind, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
         const wrap = DT.el('div', 'saved-files-wrap saved-ledger-wrap'), host = DT.el('div', 'saved-ledger-host');
-        if (entries.length) { const line = DT.el('p', 'saved-ledger-count'); line.append(DT.el('b', '', `${entries.length} ${v.tab === 'done' ? 'done' : 'saved'}`), // Done's line says done, so the two tabs do not read alike (task #22181)
-            ` \u00b7 ${[(nf => nf ? `${nf} file${nf === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind === 'file').length), (nm => nm ? `${nm} message${nm === 1 ? '' : 's'}` : '')(entries.filter(e => e.kind !== 'file').length)].filter(Boolean).join(', ')} \u00b7 ${order}`); wrap.append(line); }
         wrap.append(host); appendReviewPaging(wrap, true);
         if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout() })).catch(e => console.error('saved list', e));
         return wrap; } };

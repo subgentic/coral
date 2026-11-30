@@ -1,10 +1,9 @@
 /* The Activity folder around the shared rows (goal #347, task #22405): the day heads and their counts and a task's story; the card, the row lines and the hover are the library's (inbox_row.css, task #22450). Lazy: loaded by inbox_activity.js. */
 .al-story-row { padding: var(--space-lg) var(--space-xl); border-top: 1px solid var(--border); }
 #group-table-view .inbox-folder-toolbar.list-bar-bar:has(+ .activity-folder) { padding-bottom: var(--space-md); }
-.al-sum { font-size: var(--fs-md); font-weight: var(--fw-strong); margin: 0 0 var(--space-lg) var(--space-xs); min-height: 1.9rem; display: flex; align-items: center; }
 .al-days > .al-date-head { display: flex; align-items: baseline; gap: var(--space-md); margin: var(--space-2xl) 0 var(--space-sm) var(--space-xs); padding: 0; background: none; border: 0; position: static; font-size: var(--fs-base); font-weight: var(--fw-strong); color: var(--text-secondary); text-transform: none; letter-spacing: 0; }
 .al-days > .al-date-head:first-child { margin-top: 0; }
-@media (max-width: 767px) { .al-sum, .al-days > .al-date-head { margin-left: 0; } } /* a phone has one left edge: the search, the banner, the day heads and the list (#22226) */
+@media (max-width: 767px) { .al-days > .al-date-head { margin-left: 0; } } /* a phone has one left edge: the search, the banner, the day heads and the list (#22226) */
 .al-day-count { font-weight: var(--fw-regular); color: var(--text-muted); }
 .al-row.is-noise { opacity: 0.72; }
 .al-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* the row's ring is the view's (spec section 5, rule 4) */
