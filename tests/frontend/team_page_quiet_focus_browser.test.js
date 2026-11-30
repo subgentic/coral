@@ -21,12 +21,12 @@ const TEAM = `qa-quiet-${Date.now() % 100000}`;
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev, TEAM); await openTeam(ev, waitFor, TEAM); await settle(500);
         await S.run('a real click on a goal row: the Back link is focused with no ring (the keyboard starts at the way back, not the heading, #7404)', async () => {
-            await mouse(await center('.goals-body .dt-primary'));
+            await mouse(await center('.goals-body .goal-decision-head .ir-name'));
             const s = await state(); assert.equal(s.focused, true, 'the goal page Back link has the focus'); assert.equal(s.quiet, true, 'the view is marked quiet'); assert.match(s.outline, /^none|0px$/, `no outline (got ${s.outline})`);
         });
         await S.run('Enter on the focused row: the Back link shows its ring', async () => {
             await ev(`window.__tp.find('button, a', /^(\\u2190\\s*)?Goals$/).click(); true`); await settle(400);
-            await ev(`document.querySelector('.goals-body .dt-primary').focus(); true`);
+            await ev(`document.querySelector('.goals-body .goal-decision-head .ir-name').focus(); true`);
             await key('Enter', 'Enter', 13);
             const s = await state(); assert.equal(s.focused, true, 'the Back link has the focus'); assert.equal(s.quiet, false, 'the view is not marked quiet'); assert.ok(!/^none/.test(s.outline), `an outline (got ${s.outline})`);
         });
