@@ -2,6 +2,7 @@
  * the number of the match on screen and previous, next and Clear, and the matches marked in the messages. The server finds the matches (GET /api/board/{project}/messages/search, #4745); the
  * board takes the page to a match with its own jump (message_board.js: the pages between are loaded, the board's windowed rendering and its prepend stay as they were). Matches are numbered newest
  * first: 1 is the latest message that matches, the up arrow goes to an older one, the down arrow to a newer one. */
+import { importOnce, loadedModule } from './import_once.js';
 import { buildListBar } from './list_bar.js';
 import { EMPTY, clean, chips, isFiltered, without, toParams, resultsText } from './board_filters.js';
 import { boardFetch } from './server_base.js';
@@ -32,7 +33,6 @@ export function createBoardSearch(idp) {
     let _index = -1; // the match on screen
     let _seq = 0;
 
-    const escapeRegex = s => s.replace(/[.*+?^${}()[\]\\|]/g, '\\$&');
 
     function make(tag, className, text) {
         const n = document.createElement(tag);
@@ -45,33 +45,9 @@ export function createBoardSearch(idp) {
     function highlightBoard(container) {
         if (!container) return;
         container._mbHighlight = () => highlightBoard(container);
-        for (const m of container.querySelectorAll('mark.mb-hit')) m.replaceWith(document.createTextNode(m.textContent));
-        for (const row of container.querySelectorAll('.mb-message-match, .mb-message-current')) row.classList.remove('mb-message-match', 'mb-message-current');
-        const active = isFiltered(_filters) && _list.ids.length;
-        if (!active) return;
-        const ids = new Set(_list.ids.map(String));
-        const current = _index >= 0 ? String(_list.ids[_index]) : null;
-        const re = _filters.q ? new RegExp(escapeRegex(_filters.q), 'gi') : null;
-        const has = _filters.q ? new RegExp(escapeRegex(_filters.q), 'i') : null; // to test a text node: a global expression keeps its place from one test() to the next, and skips the next node's first match
-        for (const row of container.querySelectorAll(':scope > .mb-message[data-message-id], .mb-table .mb-row-reply[data-message-id]')) {
-            if (row.matches('.mb-table > .mb-thread-reply')) continue;
-            const id = row.dataset.messageId;
-            if (!ids.has(id)) continue;
-            row.classList.add(id === current ? 'mb-message-current' : 'mb-message-match');
-            if (!re) continue;
-            const body = row.querySelector('.mb-message-body, .mb-row-reply-words');
-            if (!body) continue;
-            const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-            const nodes = [];
-            for (let n = walker.nextNode(); n; n = walker.nextNode()) if (has.test(n.nodeValue)) nodes.push(n);
-            for (const node of nodes) {
-                const frag = document.createDocumentFragment();
-                let last = 0;
-                node.nodeValue.replace(re, (hit, at) => { frag.append(node.nodeValue.slice(last, at)); frag.append(make('mark', 'mb-hit', hit)); last = at + hit.length; return hit; });
-                frag.append(node.nodeValue.slice(last));
-                node.replaceWith(frag);
-            }
-        }
+        const paint = m => m.markBoardHits(container, _filters, _list, _index, isFiltered(_filters));
+        const ready = loadedModule('./board_search_marks.js');
+        return ready ? paint(ready) : importOnce('./board_search_marks.js').then(paint).catch(() => {});
     }
 
     function status() {

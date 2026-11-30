@@ -37,3 +37,19 @@
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) .mb-phone-search { display: flex; flex-direction: column; gap: 4px; }
     .mb-tools .mb-phone-search .field { min-height: var(--control-touch-height, 44px); }
 }
+
+/* Table's compact composer keeps the same textarea, attachments and send handlers; Chat retains its own layout. */
+.mb-board:has(.mb-table) .mb-post-form { padding: 0; margin-top: 8px; border-top: 0; flex: none; }
+.mb-board:has(.mb-table) .mb-post-form .mb-post-card { flex: none; align-items: center; padding: 8px 10px; border-radius: var(--radius-lg); }
+.mb-board:has(.mb-table) .mb-post-form .field-pictures { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; align-self: auto; gap: 8px; }
+.mb-board:has(.mb-table) .mb-post-form .mb-post-input { flex: 1; width: 0; padding: 0; min-height: 22px; overflow-x: hidden; font-size: var(--fs-md); line-height: 22px; }
+.mb-board:has(.mb-table) .mb-post-form .mb-post-input:placeholder-shown { white-space: nowrap; }
+.mb-board:has(.mb-table) .mb-post-form :is(.ac-images, .ac-images-hint) { flex-basis: 100%; }
+.mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 32px; height: 32px; }
+@media (max-width: 767px) {
+    .mb-board:has(.mb-table) .mb-post-form .mb-post-card { padding: 7px 9px; }
+    .mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 44px; height: 44px; margin-block: -8px; }
+}
+
+#mb-messages:not(.mb-table) { padding-left: 8px !important; } /* Chat keeps its prose inset; Table supplies its own cell padding. */
+#mb-messages:has(> .empty-state:only-child) { padding-left: 0 !important; } /* the board's own notice starts at the page's content edge like every team tab's empty state, not 8 px in (#9470) */
