@@ -377,3 +377,6 @@
     .needs-ledger-toolbar .nl-toolbar-actions > .list-bar-toggle { margin-left: auto; }
     #group-table-view .needs-ledger-toolbar :is(.nl-visible-group, .inbox-kind-control) > button { font-size: var(--fs-md); font-weight: var(--fw-medium); padding: 0 10px; gap: 5px; }
 }
+/* The story under a task row (task #23124) lines up under the task's title */
+.nl-story .thread-story { padding-inline-start: 104px; }
+@media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: 40px; } }
