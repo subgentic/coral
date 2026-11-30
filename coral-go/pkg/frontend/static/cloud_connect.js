@@ -412,11 +412,15 @@ class CloudPanel {
         const cand = this.part('owner-candidate');
         const say = this.part('owner-status');
         if (!cand) return;
-        cand.hidden = true; if (say) say.textContent = '';
+        if (say) say.textContent = '';
+        // Opening Settings can look twice (the pane's announce and the settings fill both load the status): the line keeps what it shows until an answer replaces it, and only the latest look's answer is drawn (a blank line between two looks was a flicker, task #23247).
+        const look = this.ownerLook = (this.ownerLook || 0) + 1;
         try {
             const r = await fetch('/api/cloud/owner-label');
-            if (!r.ok) return;
+            if (!r.ok || look !== this.ownerLook) return;
             const d = await r.json();
+            if (look !== this.ownerLook) return;
+            cand.hidden = true;
             const host = typeof d.hub === 'string' ? d.hub : '';
             if (typeof d.candidate === 'string' && /^hub-user-[0-9a-f]{8}$/.test(d.candidate)) {
                 const seen = Date.parse(d.candidate_seen_at);
