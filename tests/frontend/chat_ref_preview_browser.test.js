@@ -19,6 +19,9 @@ const sceneShots = require('./helpers/scene_shots');
    await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Mock: Saved page rows')`,'task data rendered');
    assert.ok(await ev(`(()=>{const c=document.querySelector('.ref-preview');return /In review/.test(c.textContent)&&/High/.test(c.textContent)&&/UI\\/UX/.test(c.textContent)&&/1 of 3 approved/.test(c.textContent)&&c.querySelector('.ref-preview-open')&&c.querySelector('.ref-preview-copy');})()`),'same task fields, review counts and actions');
    assert.ok(await ev(`!location.href.includes('22678')`),'opening preview does not navigate');
+   assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-pill')).borderRadius`),'999px','approved mock pill radius');
+   if(width===390){assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-sheet')).borderTopLeftRadius`),'16px','approved mock sheet radius');assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-grab')).borderRadius`),'2px','approved mock grab radius');}
+
    for(const theme of ['dark','light']) {await ev(`document.documentElement.dataset.theme='${theme}';true`);await shot(`chat-ref-preview-${width}-${theme}`);assert.ok(await ev(`(()=>{const r=document.querySelector('.ref-preview').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;})()`),'card fits '+width+' '+theme);}
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await waitFor(`!document.querySelector('.ref-preview')`,'Escape closes preview');
