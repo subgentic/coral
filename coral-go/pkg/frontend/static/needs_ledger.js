@@ -201,8 +201,8 @@ export function needsLedger(cfg) {
         const t = facts.get(a.taskId), s = taskState(t?.status), newest = ordered(kids)[0], m = { kind: 'task', key: `task:${server}:${a.taskId}`, depth: 1, id: a.taskId, title: safe(t?.title || a.taskTitle || 'Task'), state: t?.status, cls: 'nl-task', inheritTeam: true,
             select: selectOf(kids, `Select task #${a.taskId}`), open: { run: () => cfg.openTask?.(a) }, status: s ? { text: s.text, tone: s.tone } : undefined, time: at(newest) ? { at: at(newest) } : undefined, actions: [{ label: 'Open task', run: () => cfg.openTask?.(a) }] };
         if (t?.assigned_to) m.agent = { name: safe(t.assigned_to), board: team };
-        const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk);
-        const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId)); });
+        const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
+        const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId, { last: 3 })); });
         if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
         const node = rowOf(m).row; checks.push({ input: alias(node, m, false), items: kids });
         if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }

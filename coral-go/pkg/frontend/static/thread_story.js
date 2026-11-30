@@ -12,6 +12,7 @@ await loadStyles('thread_story.css');
 
 const PAGE = 10, FRESH_MS = 20000;
 const cache = new Map(); // `${team}#${task}` -> { at, entries (newest first), more, cursor, failed }
+const all = new Set(); // `${team}#${task}` whose collapsed story has been opened up: kept when the node is drawn again
 const drawers = new Map(); // `${team}#${task}` -> the draw of the story node on screen now: the table is drawn again (a redraw makes a new node), and a read that was in flight answers into that one, not a node that is gone
 /** Words an agent or the Operator wrote: every hidden character is written out (<U+202E>), never drawn, so nothing in a reply, an ask, a file name or a decision reorders or hides the row (Security's rule for Activity and Needs you, #14444). */
 const safe = x => markHidden(x == null ? '' : String(x), { strict: true });
@@ -61,7 +62,7 @@ export function entryNode(e) {
             n.classList.add('thread-paired');
             for (const d of e.decisions) {
                 const p = activityParts({ ...d, action: d.action, item_kind: d.item_kind }, r => r.title || kindWord(r)), box = el('div', 'thread-decided');
-                box.append(el('span', 'thread-decided-by', 'You decided'), ' ', el('span', 'chip chip-tag thread-decision', p.did), ' ', DT.timeCell(d.at));
+                box.append(el('span', 'thread-decided-by', 'You decided'), ' ', el('span', 'chip chip-tag thread-decision', safe(p.did)), ' ', DT.timeCell(d.at));
                 const words = String(d.note || '').trim() ? p.detail.replace(/^from [^·]*·\s*/, '') : '';
                 if (words) box.append(el('div', 'thread-quote', safe(words)));
                 n.append(box);
@@ -75,7 +76,7 @@ export function entryNode(e) {
         n.append(head(e.from), el('div', 'thread-text', `${safe(e.text)}${e.truncated ? '…' : ''}`));
     } else if (e.kind === 'decision') {
         const p = activityParts({ ...e, action: e.action, item_kind: e.item_kind }, r => r.title || kindWord(r));
-        n.append(head('You'), el('span', 'chip chip-tag thread-decision', p.did));
+        n.append(head('You'), el('span', 'chip chip-tag thread-decision', safe(p.did)));
         if (p.on) n.append(' ', el('span', 'thread-on', safe(p.on)));
         if (p.detail) n.append(el('div', 'thread-quote', safe(p.detail)));
     } else {
@@ -86,15 +87,16 @@ export function entryNode(e) {
 
 /** The story of a task as a node, drawn at once from what is known and filled when the read arrives. `team` is the board's key (with its computer when it is another one's), `task` the task's number.
  *  Oldest first; 'Show earlier' above the first entry reads the page before it. */
-export function storyNode(team, task) {
+export function storyNode(team, task, { last = 0 } = {}) { // last: draw only the newest `last` entries at first, with 'Show earlier' above them (the entries already read come first, then the page before)
     const key = `${team}#${task}`, box = el('div', 'thread-story'), list = el('ol', 'thread-list'), status = el('p', 'thread-status', 'Reading the story…');
     status.setAttribute('role', 'status');
     list.setAttribute('aria-label', `The story of task ${task}`);
     const earlier = el('button', 'btn btn-small thread-earlier', 'Show earlier'); earlier.type = 'button'; earlier.hidden = true;
     box.append(earlier, list, status);
     const draw = st => {
-        list.replaceChildren(...pairEntries([...st.entries].reverse()).map(entryNode)); // newest first from the read, oldest first on the page, each decision inside the ask it answered
-        earlier.hidden = !st.more; earlier.disabled = false;
+        const shown = pairEntries([...st.entries].reverse()), cut = last > 0 && !all.has(key) && shown.length > last; // newest first from the read, oldest first on the page, each decision inside the ask it answered
+        list.replaceChildren(...(cut ? shown.slice(-last) : shown).map(entryNode));
+        earlier.hidden = !st.more && !cut; earlier.disabled = false;
         status.hidden = st.entries.length > 0 || !!st.failed;
         if (!st.entries.length && !st.failed) status.textContent = 'Nothing has been said about this task yet.';
         if (st.failed) { status.hidden = false; status.textContent = st.update || 'The story could not be read.'; }
@@ -109,7 +111,9 @@ export function storyNode(team, task) {
         cache.set(key, next); drawers.get(key)(next);
     };
     earlier.addEventListener('click', async () => {
-        const st = cache.get(key); if (!st || !st.more) return;
+        const st = cache.get(key); if (!st) return;
+        if (last > 0 && !all.has(key)) { all.add(key); drawers.get(key)(st); return; } // the entries already read, before the page before
+        if (!st.more) return;
         earlier.disabled = true;
         const got = await read(team, task, st.cursor);
         if (got.failed) { earlier.disabled = false; status.hidden = false; status.textContent = got.update || 'Earlier entries could not be read.'; return; }
