@@ -1364,6 +1364,11 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
     .terminal-header-actions > .terminal-branch { flex: 1 1 auto; margin-left: 12px; } /* apart from the name when it fills the row */
     .terminal-branch > svg { margin-left: auto; }
     .terminal-branch-text { flex: 1 1 auto; width: 22ch; max-width: max-content; }
+    /* The past-chat header the same (task #23224): its row wraps, so the branch goes last and takes the rest of the row (the tags stay right after the title, as in a chat
+       without a branch); the copy button stays beside the text. The gap stands for the spaces between the icon, the text and the button, which a flex box drops. */
+    .history-title-row > .title-branch { order: 1; display: inline-flex; align-items: center; gap: 0.25em; flex: 1 1 auto; min-width: 0; }
+    .history-title-row > .title-branch .branch-text { flex: 1 1 auto; width: 22ch; max-width: max-content; }
+    .history-title-row > .title-branch .copy-branch-btn { margin-right: auto; }
 }
 .terminal-header { position: relative; }
 .title-branch { position: relative; }
