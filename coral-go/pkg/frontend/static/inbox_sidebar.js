@@ -1692,7 +1692,7 @@ function agentWaitOf(s) {
     const line = DT.el('span', 'nl-wait-line');
     if (!grouped) {
         line.append(AW.waitTarget(agentLink(who, { board: team, session: ws.live?.session_id || '' })));
-        const chip = AW.stateChip(refOf(s)); if (chip) { if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(' ', chip); }
+        const chip = AW.stateChip(refOf(s)); if (chip) { const said = AW.stateLine(who, ws.state, it ? it.kind : ''); if (said) chip.title = said; /* the inactive agent's sentence, as the #19904 card's line said it: the chip's tooltip and name */ if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(' ', chip); }
     }
     const kind = it ? it.kind : 'review', wakeNode = grouped ? null : AW.wakeButton(ws, it?.kind);
     const wake = wakeNode ? { label: `${wakeNode.textContent} ${who}`, title: wakeNode.getAttribute('aria-label'), primary: true, run: () => wakeNode.click() } : null;
@@ -1702,10 +1702,10 @@ function agentWaitOf(s) {
     if (ws.live) actions.push({ label: 'Open agent', run: () => openInAgents({ ...ws.live, server: sessionServer(s) }) });
     if (ws.state === 'awake') actions.push({ label: 'Nudge', title: `Nudge ${who}`, run: () => AW.nudge(it || s.review, ws) });
     more.push(...AW.menuItems(it || s.review, ws, { addNote: () => openNeedsItem(s), openBoard: () => go(keyRoute('team', team)) }).filter(m => !/^Nudge /.test(m.label)));
-    more.push({ label: 'Stop waiting', title: 'Take it off this list; nobody is told', run: () => { if (it) { WA.dismiss(it); renderInboxNav(true); } else importOnce('./artifact_review.js').then(m => m.ignoreRow(s.review.team, s.review)).then(() => renderInboxNav(true)).catch(() => {}); } });
+    more.push({ label: 'Stop waiting', title: 'Take it off this list; nobody is told', run: () => { if (it) { WA.dismiss(it); renderInboxNav(true); } else importOnce('./artifact_review.js').then(async m => { const out = await m.ignoreRow(s.review.team, s.review); WA.dismissArtifact(s.review.id); m.sayIgnored(s.review.team, s.review, out); }).then(() => renderInboxNav(true)).catch(() => {}); } }); // the file and the request-changes comment that shares its row go together, as the #19904 card's Stop waiting did (inbox_controls_sendback item 8)
     return {
         chip: kind === 'answered_ask' ? { text: 'Answered ask', tone: 'blue' } : kind === 'comment_sent' ? { text: 'Comment sent', tone: 'blue' } : { text: '↺ Sent back', tone: 'amber' },
-        title: it ? WA.titleOf(it) : null, line, note: kind === 'answered_ask' ? 'No reply or task update yet' : '', wake, actions, more,
+        title: it ? WA.titleOf(it) : null, kindLabel: kind === 'answered_ask' ? 'Answered ask' : kind === 'comment_sent' ? 'Comment sent' : '', line, note: kind === 'answered_ask' ? 'No reply or task update yet' : '', wake, actions, more,
         ask: it ? null : sentBackExcerpt(s.review, splitKey(s.review.team).server, splitKey(s.review.team).name), // a sent-back file says what you asked for, and the agent's reply, as its #19904 card did (inbox_file_header)
     };
 }
@@ -1714,7 +1714,7 @@ function agentHeads(rows) {
     const by = new Map(); for (const r of rows) { const ws = AW.agentWaitState(refOf(r)), k = ws.who || (r.waitItem ? r.waitItem.agent?.name : r.review?.produced_by) || ''; if (!by.has(k)) by.set(k, { ws, rows: [] }); by.get(k).rows.push(r); }
     return [...by].map(([k, g]) => {
         const ws = g.ws, first = g.rows[0], who = markHidden(k || 'Unknown agent', { strict: true }), line = DT.el('span', 'nl-wait-line'), chip = AW.stateChip(refOf(first));
-        if (chip) { if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(chip); }
+        if (chip) { const said = AW.stateLine(who, ws.state, first.waitItem?.kind || ''); if (said) chip.title = said; if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(chip); }
         const w = AW.wakeButton(ws, first.waitItem?.kind), wake = w ? { label: `${w.textContent} ${who}`, title: w.getAttribute('aria-label'), primary: true, run: () => w.click() } : null;
         const actions = [...(ws.live ? [{ label: 'Open agent', run: () => openInAgents({ ...ws.live, server: sessionServer(first) }) }] : []), ...(ws.state === 'awake' ? [{ label: 'Nudge', title: `Nudge ${who}`, run: () => AW.nudge(first.waitItem || first.review, ws) }] : [])];
         const teams = new Set(g.rows.map(r => r.waitItem ? boardTeamKey(LOCAL_SERVER, r.waitItem.board || '') : needsAbout(r).team)), teamKey = teams.size === 1 ? [...teams][0] : undefined;
