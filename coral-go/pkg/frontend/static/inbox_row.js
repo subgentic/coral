@@ -106,7 +106,7 @@ function segNode(s, i) {
     if (!s) return null;
     if (s.quote != null) return make('span', 'ir-quote', `“${txt(s.quote)}”`);
     if (s.strong != null) return make('strong', '', txt(s.strong));
-    if (s.agent) { const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
+    if (s.agent) { if (!txt(s.agent.name).trim()) return null; const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
     if (s.goal) { const n = linkOr(s.goal, 'ir-link', `#${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`), f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); n.prepend(f); return n; } // mock v4: the goal's flag, in its colour, before #ID
     if (s.task) return linkOr(s.task, 'ir-link', `task #${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`); // mock v4: 'task #ID Title'
     if (s.reply) { const w = make('span', 'ir-reply'); const st = make('strong'); st.append(agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', st); return w; } // the agent is bold, as a context line's own agent is
