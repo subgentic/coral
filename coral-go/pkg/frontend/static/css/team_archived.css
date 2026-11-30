@@ -39,7 +39,7 @@
     #team-page-add-agent > .team-add-words { display: none; }
     #team-page-add-agent[hidden] { display: none; }
     #team-page-add-agent::before { content: '+ Agent'; font-size: var(--fs-md); }
-    #team-page-add-agent::after { content: ''; position: absolute; left: 0; top: -6px; width: 100%; height: 44px; } /* a 44 px touch target round a 32 px button */
+    #team-page-add-agent::after { content: ''; position: absolute; inset: -7px -2px; } /* a 44 px touch target round a 32 px button (7 px past its 30 px padding box), wider than the button so it is the target */
     #team-page-more-menu > .team-more-add { display: none !important; } /* + Agent is in the bar: ⋯ does not say it again (601-760 px keeps it in ⋯, team_page.css) */
     /* little room (320 px, or 200% text): the name keeps its room; + Agent is "+" (its name stays Add agent) and the badge is its dot (the live region says the words) */
     @container (max-width: 22rem) { /* 22: a 390 px phone (its bar 382 px, or less beside a scrollbar) keeps "+ Agent" and the badge's words, as the mock; 200 % text (44 rem) or a narrower phone takes the compact form */

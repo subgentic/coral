@@ -49,6 +49,7 @@
 @media (max-width: 767px) {
     .mb-board:has(.mb-table) .mb-post-form .mb-post-card { padding: 7px 9px; }
     .mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 44px; height: 44px; margin-block: -8px; }
+    .mb-board:has(.mb-table) .mb-post-form .mb-post-input { min-height: var(--control-touch-height, 44px); padding-block: 11px; margin-block: -11px; } /* a 44 px touch target; the margins keep the card its one-line height */
 }
 
 #mb-messages:not(.mb-table) { padding-left: 8px !important; } /* Chat keeps its prose inset; Table supplies its own cell padding. */
@@ -62,7 +63,8 @@
 .mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn { width: auto; min-width: 0; padding: 0 10px; border-radius: var(--radius-md); background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); font-size: var(--fs-ledger-meta); font-weight: var(--fw-strong); }
 @media (max-width: 767px) {
     .mb-board:has(.mb-table) .mb-post-form .ac-add-image { margin-block: -8px; }
-    .mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn { height: 28px; min-height: 28px; margin-block: 0; }
+    .mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn { position: relative; height: 28px; min-height: 28px; margin-block: 0; }
+    .mb-board:has(.mb-table) .mb-post-form .mb-post-send-btn::after { content: ''; position: absolute; inset: -9px -2px; } /* a 44 px touch target round the 28 px Send */
 }
 
 .mb-board:has(.mb-table) .mb-post-form .ac-add-image::before { content: none; }
