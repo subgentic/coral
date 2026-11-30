@@ -30,12 +30,12 @@ const board = 'task-line-' + Date.now().toString(36);
                 } else {
                 const rows = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => { const v = e => !!e && e.getClientRects().length > 0, rect = e => { const b = e && e.getBoundingClientRect(); return b ? { x: b.x, mid: b.y + b.height / 2, w: b.width, h: b.height } : null; };
                     const chip = r.querySelector('.ir-status'), title = r.querySelector('.ir-name'), av = r.querySelector('.ir-agent-dot'), list = r.closest('.ir-list'); const row = r.getBoundingClientRect();
-                    return { chip: v(chip) && rect(chip), title: v(title) && rect(title), av: v(av) && rect(av), h: Math.round(row.height), ellipsis: title ? getComputedStyle(title).textOverflow : '', nowrap: title ? getComputedStyle(title).whiteSpace : '', cut: !!title && title.scrollWidth > title.clientWidth, scrolls: list.scrollWidth - list.clientWidth }; })`);
+                    return { table: list.classList.contains('ir-table'), chip: v(chip) && rect(chip), title: v(title) && rect(title), av: v(av) && rect(av), h: Math.round(row.height), ellipsis: title ? getComputedStyle(title).textOverflow : '', nowrap: title ? getComputedStyle(title).whiteSpace : '', cut: !!title && title.scrollWidth > title.clientWidth, scrolls: list.scrollWidth - list.clientWidth }; })`);
                 for (const r of rows) {
                     assert.ok(r.chip && r.title && r.av, 'status, title and avatar are on the row: ' + JSON.stringify(r));
                     assert.ok(Math.abs(r.chip.mid - r.title.mid) < 6 && Math.abs(r.av.mid - r.title.mid) < 6, 'all three share one line: ' + JSON.stringify(r));
                     assert.ok(r.title.x < r.av.x && r.av.x < r.chip.x, 'title, agent, status, in that order');
-                    assert.ok(r.h <= 60, 'one line: the row is at most 60 px, not three lines: ' + r.h);
+                    assert.ok(r.h <= (r.table ? 76 : 60), 'one line: the row is at most ' + (r.table ? 76 : 60) + ' px, not three lines (a table row holds its fixed hover-buttons line, task #22901): ' + r.h);
                     assert.ok(r.scrolls <= 1, 'no sideways scroll');
                     assert.equal(r.ellipsis, 'ellipsis', 'the title is cut with an ellipsis'); assert.equal(r.nowrap, 'nowrap', 'and stays on one line'); assert.ok(r.cut, 'a long title is really cut, not wrapped (scrollWidth ' + JSON.stringify(r) + ')');
                 }
