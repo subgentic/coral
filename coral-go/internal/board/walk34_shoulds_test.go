@@ -7,12 +7,13 @@ import (
 
 func TestWalk34SHOULDs(t *testing.T) {
 	t.Run("quick-reply padding on touch", func(t *testing.T) {
-		src := frontendSource(t, "css/board_quick_reply.css") // the Reply button's rules are a lazy stylesheet (the Hub's CSP refuses an injected <style>, #18816)
-		if !strings.Contains(src, "@media(hover:none)") {
-			t.Fatal("the Reply button's CSS must add padding on hover:none (touch) so it does not overlap the row's tags and time")
-		}
-		if !strings.Contains(src, "padding-inline-end") {
-			t.Fatal("the touch rule must add padding-inline-end to the message row")
+		// Since task #22445 (mock v4) a closed Board row is the shared table row: board_table.css hides
+		// every child but its title line and select box, so the Reply button (a child of the row) is not
+		// drawn over the row's tags and time, and no touch padding is needed. If that rule goes, the
+		// Reply button covers text again and a touch padding rule must come back.
+		table := frontendSource(t, "css/board_table.css")
+		if !strings.Contains(table, ".mb-table .mb-message:not(.mb-open) > :not(.mb-row-toggle):not(.mb-message-header) { display: none; }") {
+			t.Fatal("a closed Board row must hide all its children but the title line and select box (board_table.css), or the Reply button covers the row's tags and time on touch")
 		}
 	})
 
