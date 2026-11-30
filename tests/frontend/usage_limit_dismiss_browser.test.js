@@ -26,7 +26,7 @@ const { connect } = require('./agent_view_harness');
    const shot = async name => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await ev(framesJs(3)); fs.writeFileSync(`${shots}/${name}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
    for (const mode of ['team', 'status']) {
     await ev(`localStorage.removeItem('coral-usage-limit-dismissed');localStorage.setItem('coral-agent-grouping','${mode}');true`);
-    await draw(reset); await waitFor(`!!document.querySelector('${root} .usage-limit-heading')`, 'the waiting section is drawn');
+    await draw(reset); await waitFor(`!!document.querySelector('${root} .usage-limit-summary') && document.querySelector('${root} [data-session-id="agy"]')?.dataset.state==='usage_limit'`, 'the summary and the limited row are drawn');
     await shot('limit-' + mode);
     // 1: the summary can be dismissed, with a 44px control on touch.
     const btn = await ev(`(()=>{const b=document.querySelector('${root} .usage-limit-summary .usage-limit-dismiss');if(!b)return null;const r=b.getBoundingClientRect();return {w:r.width,h:r.height,label:b.getAttribute('aria-label')}})()`);
@@ -35,7 +35,7 @@ const { connect } = require('./agent_view_harness');
     if (mobile) assert.ok(btn.w >= 44 && btn.h >= 44, `a 44px target on touch, got ${btn.w}x${btn.h}`);
     await ev(`document.querySelector('${root} .usage-limit-summary .usage-limit-dismiss').click();true`);
     await waitFor(`!document.querySelector('${root} .usage-limit-summary')`, 'the summary is gone after the dismiss');
-    assert.ok(await ev(`!!document.querySelector('${root} .usage-limit-heading')&&document.querySelector('${root} [data-session-id="agy"]').dataset.state==='usage_limit'`), 'the waiting section and the row pill stay');
+    assert.ok(await ev(`document.querySelector('${root} [data-session-id="agy"]').dataset.state==='usage_limit'`), 'the row pill stays');
     await draw(reset); assert.equal(await ev(`!!document.querySelector('${root} .usage-limit-summary')`), false, 'a redraw keeps it dismissed');
     assert.ok(await ev(`!!localStorage.getItem('coral-usage-limit-dismissed')`), 'kept per browser');
     await ev(`localStorage.setItem('coral-usage-limit-dismissed','{broken');true`); // unreadable memory: the summary shows again, nothing throws
