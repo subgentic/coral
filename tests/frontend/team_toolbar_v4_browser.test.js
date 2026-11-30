@@ -31,8 +31,8 @@ const TEAM = `qa-tbv4-${Date.now() % 100000}`;
             if (!mobile) {
                 // The magnifier: drawn in the field, before its text.
                 const icon = await ev(`(() => { const wrap = document.querySelector('${row} > .list-bar-search-wrap'), q = wrap.querySelector('.list-bar-search'), s = getComputedStyle(wrap, '::before'), r = q.getBoundingClientRect();
-                    return { content: s.content, w: parseFloat(s.width), h: parseFloat(s.height), left: parseFloat(s.left), mask: (s.maskImage || s.webkitMaskImage || '').slice(0, 30), pad: parseFloat(getComputedStyle(q).paddingLeft), fieldH: r.height }; })()`);
-                assert.ok(icon.content === '""' && icon.w >= 12 && icon.h >= 12 && /url\(/.test(icon.mask), `${at}the search field leads with the magnifier: ${JSON.stringify(icon)}`);
+                    return { content: s.content, w: parseFloat(s.width), h: parseFloat(s.height), left: parseFloat(s.left), pad: parseFloat(getComputedStyle(q).paddingInlineStart), fieldH: r.height }; })()`);
+                assert.ok(icon.content === '""' && icon.w >= 8 && icon.h >= 8 && icon.left >= 0, `${at}the search field leads with the magnifier (task #22605's shared one): ${JSON.stringify(icon)}`);
                 assert.ok(icon.pad >= icon.left + icon.w + 4, `${at}the field's text starts past the magnifier: ${JSON.stringify(icon)}`);
                 // 32 px: the field, the pill strip and its pills.
                 const strip = await box(`${row} > .team-tb-pills > .goals-chips`), field = await box(`${row} .list-bar-search`), pill = await box(`${row} > .team-tb-pills .goals-chip`);
