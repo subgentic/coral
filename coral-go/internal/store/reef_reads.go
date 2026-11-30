@@ -109,3 +109,82 @@ func (s *TaskStore) ReefContextSamples(ctx context.Context, sessionIDs []string,
 	}
 	return out, nil
 }
+
+// reefLookback is how far before a window's start the state at the start is looked for: a window is at most 7 days, so is the look back.
+const reefLookback = 7 * 24 * time.Hour
+
+// reefEdgeRows is how many of a session's newest rows before the start are read, for the ones the exact test on the time drops at the edge.
+const reefEdgeRows = 5
+
+// ReefLastEventsBefore gives, for each session, its newest turn-level event strictly before at (looking back reefLookback); a session with none has no entry.
+func (s *TaskStore) ReefLastEventsBefore(ctx context.Context, sessionIDs []string, at time.Time) (map[string]ReefAgentEvent, error) {
+	out := map[string]ReefAgentEvent{}
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	ids, err := sessionIDsJSON(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ID        int64  `db:"id"`
+		SessionID string `db:"session_id"`
+		Type      string `db:"event_type"`
+		CreatedAt string `db:"created_at"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT id, session_id, event_type, created_at FROM (
+		SELECT id, session_id, event_type, created_at, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id DESC) AS rn FROM agent_events
+		WHERE session_id IN (SELECT value FROM json_each(?)) AND event_type IN (?, ?, ?, ?, ?, ?, ?) AND created_at >= ? AND created_at < ?) WHERE rn <= ?`,
+		append(append([]any{ids}, reefAgentEventTypes...), reefSecond(at.Add(-reefLookback)), reefSecond(at.Add(time.Second)), reefEdgeRows)...); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		t, err := time.Parse(time.RFC3339Nano, r.CreatedAt)
+		if err != nil || !t.Before(at) {
+			continue
+		}
+		if cur, ok := out[r.SessionID]; !ok || r.ID > cur.ID {
+			out[r.SessionID] = ReefAgentEvent{ID: r.ID, SessionID: r.SessionID, Type: r.Type, At: t}
+		}
+	}
+	return out, nil
+}
+
+// ReefLastContextBefore gives, for each session, its newest context sample strictly before at (looking back reefLookback).
+func (s *TaskStore) ReefLastContextBefore(ctx context.Context, sessionIDs []string, at time.Time) (map[string]ReefContextSample, error) {
+	out := map[string]ReefContextSample{}
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	ids, err := sessionIDsJSON(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ID      int64   `db:"id"`
+		Session string  `db:"session_id"`
+		Model   *string `db:"model"`
+		Input   int     `db:"input_tokens"`
+		At      string  `db:"recorded_at"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT id, session_id, model, input_tokens, recorded_at FROM (
+		SELECT id, session_id, model, input_tokens, recorded_at, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id DESC) AS rn FROM token_usage
+		WHERE session_id IN (SELECT value FROM json_each(?)) AND recorded_at >= ? AND recorded_at < ?) WHERE rn <= ?`,
+		ids, reefSecond(at.Add(-reefLookback)), reefSecond(at.Add(time.Second)), reefEdgeRows); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		t, err := time.Parse(time.RFC3339Nano, r.At)
+		if err != nil || !t.Before(at) {
+			continue
+		}
+		if cur, ok := out[r.Session]; !ok || r.ID > cur.ID {
+			smp := ReefContextSample{ID: r.ID, SessionID: r.Session, Tokens: r.Input, At: t}
+			if r.Model != nil {
+				smp.Model = *r.Model
+			}
+			out[r.Session] = smp
+		}
+	}
+	return out, nil
+}

@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strconv"
@@ -53,6 +54,16 @@ type reefMember struct {
 	State      string      `json:"state,omitempty"` // working, idle, waiting, asleep, archived; empty when the agent has no live session
 	ContextPct *int        `json:"context_pct,omitempty"`
 	Task       *waitingRef `json:"task,omitempty"`
+	// StateAtFrom is set on the history read only: where the agent stood when the window began.
+	StateAtFrom *reefStateAt `json:"state_at_from,omitempty"`
+}
+
+// reefStateAt is an agent's state at a moment in the past, from its last turn-level event before it. state is working, idle, waiting, stopped (its session ended) or unknown (no event in the 7 days before); at is when that event was
+// (omitted when unknown); context_pct is the size of its context at its last call before then (omitted when none or its window is not known). Asleep and archived are not recorded by time, so they are never said here.
+type reefStateAt struct {
+	State      string `json:"state"`
+	At         string `json:"at,omitempty"`
+	ContextPct *int   `json:"context_pct,omitempty"`
 }
 
 // reefMembers reads the team's members and the sessions they are on.
@@ -143,6 +154,46 @@ func (h *SessionsHandler) ReefNow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"board": project, "now": now.Format(time.RFC3339), "members": members})
 }
 
+// reefStateAtFrom sets StateAtFrom on every member that has a session (one without any is unknown).
+func (h *SessionsHandler) reefStateAtFrom(ctx context.Context, members []reefMember, from time.Time) bool {
+	var sessions []string
+	for _, m := range members {
+		if m.SessionID != "" {
+			sessions = append(sessions, m.SessionID)
+		}
+	}
+	last, err := h.ts.ReefLastEventsBefore(ctx, sessions, from)
+	if err != nil {
+		return false
+	}
+	ctxs, err := h.ts.ReefLastContextBefore(ctx, sessions, from)
+	if err != nil {
+		return false
+	}
+	stateOf := map[string]string{"prompt_submit": "working", "compact_start": "working", "stop": "idle", "session_reset": "idle", "notification": "waiting", "permission_request": "waiting", "session_end": "stopped"}
+	for i := range members {
+		m := &members[i]
+		st := &reefStateAt{State: "unknown"}
+		m.StateAtFrom = st
+		if m.SessionID == "" {
+			continue
+		}
+		if e, ok := last[m.SessionID]; ok {
+			st.State, st.At = stateOf[e.Type], e.At.UTC().Format(time.RFC3339)
+		}
+		if c, ok := ctxs[m.SessionID]; ok {
+			window := proxy.LookupContextWindow(c.Model)
+			if window <= 0 {
+				if ls, err := h.ss.GetLiveSession(ctx, m.SessionID); err == nil && ls != nil {
+					window = ls.ContextWindow
+				}
+			}
+			st.ContextPct = reefPct(c.Tokens, window)
+		}
+	}
+	return true
+}
+
 func reefPct(tokens, window int) *int {
 	if tokens <= 0 || window <= 0 {
 		return nil
@@ -216,6 +267,11 @@ func (h *SessionsHandler) ReefFeed(w http.ResponseWriter, r *http.Request) {
 			nameOf[m.SessionID] = m.Name
 			sessions = append(sessions, m.SessionID)
 		}
+	}
+
+	if !h.reefStateAtFrom(ctx, members, from) {
+		errInternalServer(w, "could not read the agents' state at the start")
+		return
 	}
 
 	var events []reefEvent
