@@ -17,7 +17,7 @@ import (
 // defused, cut, with the reply command). The decision comes first, in its own transaction; a later failure deletes the comment this call made and the board handler undoes the decision.
 
 // changeWordsPrefix opens the comment's text, as the client's three-call path wrote it.
-const changeWordsPrefix = "Changes requested: "
+const changeWordsPrefix = store.SendBackPrefix
 
 // ChangeWordsPrefix is changeWordsPrefix for the wiring (#21989).
 const ChangeWordsPrefix = changeWordsPrefix

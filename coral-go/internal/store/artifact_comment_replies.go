@@ -9,6 +9,15 @@ import (
 // An agent's reply in a thread the Operator started is news for them until they open the thread (#12026, the Operator): the file's row says "New comments". artifact_comment_seen holds, per thread, when the
 // owner last opened it.
 
+// SendBackPrefix opens the comment a "Request changes" decision makes (task #22827): a thread that starts with it is a send-back, and on it a plain agent reply is not news (only a reply that asks for the Operator is).
+const SendBackPrefix = "Changes requested: "
+
+// FlagReplyNeedsYou records that an agent's reply asks for the Operator (task #22827).
+func (s *SessionStore) FlagReplyNeedsYou(ctx context.Context, commentID int64) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO artifact_reply_needs_you (comment_id) VALUES (?)`, commentID)
+	return err
+}
+
 // CommentReply is one thread the owner started that an agent has replied in since the owner last opened it: the thread (its first comment), the artifact and board it is on, the agent that replied last, when,
 // and how many replies are unseen.
 type CommentReply struct {
@@ -32,14 +41,17 @@ func (s *SessionStore) UnseenAgentReplies(ctx context.Context) ([]CommentReply, 
 		At         string  `db:"at"`
 		SeenAt     *string `db:"seen_at"`
 	}
+	// On a thread that is a send-back, a reply is news only when it asked for the Operator (task #22827): a plain "On it" leaves the file waiting on the agent.
 	err := s.reader().SelectContext(ctx, &rows, `
 		SELECT r.id AS id, c.id AS root_id, c.artifact_id AS artifact_id, c.board AS board, r.author_name AS agent, r.created_at AS at, s.seen_at AS seen_at
 		FROM artifact_comments r
 		JOIN artifact_comments c ON c.id = r.parent_id
 		LEFT JOIN artifact_comment_seen s ON s.comment_id = c.id
+		LEFT JOIN artifact_reply_needs_you f ON f.comment_id = r.id
 		WHERE r.author_kind = 'agent' AND r.deleted_at IS NULL
 		  AND c.author_kind = 'owner' AND c.parent_id IS NULL AND c.deleted_at IS NULL
-		ORDER BY c.artifact_id, c.id, r.id`)
+		  AND (f.comment_id IS NOT NULL OR substr(c.body, 1, ?) <> ?)
+		ORDER BY c.artifact_id, c.id, r.id`, len(SendBackPrefix), SendBackPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +176,46 @@ func (s *SessionStore) LatestChangeNotes(ctx context.Context, prefix string) (ma
 	out := map[string]string{}
 	for _, r := range rows { // ordered by id: the last one wins
 		out[r.ArtifactID] = strings.TrimSpace(strings.TrimPrefix(r.Body, prefix))
+	}
+	return out, nil
+}
+
+// AgentReplyNote is the newest agent reply in a file's send-back thread: who, when, the words, and whether it asked for the Operator (task #22827).
+type AgentReplyNote struct {
+	Agent    string
+	At       string
+	Body     string
+	NeedsYou bool
+}
+
+// LatestSendBackReplies answers, per artifact, the newest agent reply in the thread of its newest send-back (the top comment that opens with SendBackPrefix). One read for every file; nothing is marked seen.
+func (s *SessionStore) LatestSendBackReplies(ctx context.Context) (map[string]AgentReplyNote, error) {
+	var rows []struct {
+		ArtifactID string `db:"artifact_id"`
+		RootID     int64  `db:"root_id"`
+		Agent      string `db:"agent"`
+		At         string `db:"at"`
+		Body       string `db:"body"`
+		Flagged    int    `db:"flagged"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `
+		SELECT c.artifact_id AS artifact_id, c.id AS root_id, r.author_name AS agent, r.created_at AS at, r.body AS body, (f.comment_id IS NOT NULL) AS flagged
+		FROM artifact_comments r
+		JOIN artifact_comments c ON c.id = r.parent_id
+		LEFT JOIN artifact_reply_needs_you f ON f.comment_id = r.id
+		WHERE r.author_kind = 'agent' AND r.deleted_at IS NULL
+		  AND c.author_kind = 'owner' AND c.parent_id IS NULL AND c.deleted_at IS NULL AND substr(c.body, 1, ?) = ?
+		ORDER BY c.id, r.id`, len(SendBackPrefix), SendBackPrefix); err != nil {
+		return nil, err
+	}
+	root := map[string]int64{}
+	out := map[string]AgentReplyNote{}
+	for _, r := range rows { // ordered by thread, then reply: the last reply of the newest thread wins
+		if r.RootID < root[r.ArtifactID] {
+			continue
+		}
+		root[r.ArtifactID] = r.RootID
+		out[r.ArtifactID] = AgentReplyNote{Agent: r.Agent, At: r.At, Body: r.Body, NeedsYou: r.Flagged != 0}
 	}
 	return out, nil
 }

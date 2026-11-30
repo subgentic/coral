@@ -86,6 +86,8 @@ type teamArtifact struct {
 	DraftCount int `json:"draft_count,omitempty"`
 	// ReviewNote: the Operator's latest Request-changes note on this file, cut at 500 characters (#21989); only on a row that has changes requested, and only in the owner's own list.
 	ReviewNote string `json:"review_note,omitempty"`
+	// AgentReply: the newest agent reply in the thread of this file's Request-changes (task #22827); only on a row that has changes requested, and only in the owner's own list.
+	AgentReply *agentReplyView `json:"agent_reply,omitempty"`
 	// Version and Versions: which version of its series this artifact is and how many the series has (#11890), present only for an artifact in a series of two or more; the Needs you row says "version 2"
 	// from them, with no request of its own. They come from the upload records, the authority (digestSeries, seriesMembers).
 	Version  int `json:"version,omitempty"`
@@ -332,6 +334,10 @@ func (h *BoardHandler) projectArtifactItemsView(r *http.Request, project, sessio
 	if h.reviewNotes != nil && len(items) > 0 && operatorOrKeyCaller(r) {
 		own()
 		h.attachReviewNotes(r, items)
+	}
+	if h.agentReplies != nil && len(items) > 0 && operatorOrKeyCaller(r) {
+		own()
+		h.attachAgentReplies(r, items)
 	}
 	if h.draftCounts != nil && len(items) > 0 && operatorOrKeyCaller(r) {
 		if drafts, derr := h.draftCounts(r); derr == nil && len(drafts) > 0 {

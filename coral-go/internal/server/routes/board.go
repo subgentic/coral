@@ -104,7 +104,9 @@ type BoardHandler struct {
 	// goalThreads says, per goal subject key, how many open comment threads it has (#21989); a read that marks nothing; nil: none.
 	// reviewNotes says, per artifact id, the latest Request-changes note the Operator left (#21989); a read that marks nothing; nil: none.
 	reviewNotes func(ctx context.Context) (map[string]string, error)
-	goalThreads func(ctx context.Context) (map[string]int, error)
+	// agentReplies says, per artifact id, the newest agent reply in its send-back thread (task #22827); nil: none.
+	agentReplies func(ctx context.Context) (map[string]store.AgentReplyNote, error)
+	goalThreads  func(ctx context.Context) (map[string]int, error)
 	// draftCounts says, per artifact id, how many draft comments the owner holds on that exact version (#21194, #21189); nil: none. Only the owner's own list carries it.
 	draftCounts func(r *http.Request) (map[string]int, error)
 	// reviewDrafts sends the owner's draft comments with a decision (#21195); nil: a decision takes none.

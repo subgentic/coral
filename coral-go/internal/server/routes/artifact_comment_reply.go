@@ -40,7 +40,8 @@ func (h *SessionsHandler) agentReplyArtifactComment(w http.ResponseWriter, r *ht
 		return
 	}
 	var in struct {
-		Body string `json:"body"`
+		Body     string `json:"body"`
+		NeedsYou bool   `json:"needs_you"` // the reply asks for the Operator: on a file sent back, only such a reply moves it to Needs you (task #22827)
 	}
 	if !readJSONBody(w, r, 2*store.MaxAskReplyBytes, &in) {
 		return
@@ -141,6 +142,11 @@ func (h *SessionsHandler) agentReplyArtifactComment(w http.ResponseWriter, r *ht
 		slog.Warn("[artifact comments] agent reply failed", "error", err)
 		errInternalServer(w, "could not save the reply")
 	default:
+		if in.NeedsYou {
+			if ferr := h.ss.FlagReplyNeedsYou(r.Context(), c.ID); ferr != nil {
+				slog.Warn("[artifact comments] reply flag not kept", "error", ferr)
+			}
+		}
 		if h.bs != nil {
 			h.bs.NoteAllArtifactsChanged()
 		}
