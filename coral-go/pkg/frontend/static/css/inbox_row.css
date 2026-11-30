@@ -119,6 +119,7 @@
     .ir-row:not(.ir-trow):is(:has(> .ir-side > .ir-actions), :not(:has(> .ir-side > .ir-fold))) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto) minmax(22px, auto); }
     .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 3; }
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(4), > .ir-main > :not(.ir-title, .ir-context, .ir-quote-line)) > .ir-side > .ir-actions { grid-row: auto; order: 99; } /* placed after the row's lines: beside the last line of words, or under a body box */
+    .ir-row:not(.ir-trow):has(> .ir-main > .ir-own > .nl-answer-only):not(:has(> .ir-main > :nth-child(4), > .ir-main > :not(.ir-title, .ir-context, .ir-quote-line, .ir-choices), .inbox-review-error:not(:empty))) > .ir-side > .ir-actions { grid-row: 3; order: 0; } /* a question with no choices: a mouse hides its lone Write an answer (needs_ledger.css), so its box is no body and the bar keeps line 3, not a 4th line under an empty one (task #22995) */
     .ir-trow:has(> .ir-side > .ir-actions) { grid-template-rows: auto 22px; padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
     .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / var(--ir-t); justify-content: flex-end; }
 }
