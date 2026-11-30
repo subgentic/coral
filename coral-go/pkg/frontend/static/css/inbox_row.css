@@ -184,13 +184,13 @@
     .ir-side > .ir-status { order: -2; justify-content: flex-start; }
     .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
     .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; } /* the ★ mark takes no desktop button box (ART-MUST-2) */
-    .ir-side > .ir-team { position: relative; z-index: 3; min-width: 36px; max-width: 65px; margin-right: 7px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+    .ir-side > .ir-team { position: relative; z-index: 3; flex: 0 100 max-content; min-width: 36px; max-width: none; margin-right: 7px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
     .ir-team .team-label { display: contents; }
     .ir-team > * { min-width: 0; max-width: 100%; }
     .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
     .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; } /* a full strip: the team's ellipsis gives way, the agent keeps its 44 px target */
     .ir-agent-dot { width: 20px; height: 20px; }
-    .ir-side > .ir-time { margin-left: auto; }
+    .ir-side > .ir-time { margin-left: auto; flex: none; } /* the team link is at its natural width and gives way first (flex-shrink 100), so it ellipsizes only when the strip has no room (task #22631, inbox mock v4 "harbor-web") */
     .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
     .ir-prog:not(.ir-cols)::before { width: 18px; } /* compact: the strip keeps the team's name */
     .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
