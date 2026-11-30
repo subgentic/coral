@@ -1361,7 +1361,7 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
 @media (min-width: 768px) {
     .terminal-header-left { flex-grow: 1000; max-width: max-content; }
     .terminal-header-actions { flex-grow: 1; justify-content: flex-end; }
-    .terminal-header-actions > .terminal-branch { flex: 1 1 auto; }
+    .terminal-header-actions > .terminal-branch { flex: 1 1 auto; margin-left: 12px; } /* apart from the name when it fills the row */
     .terminal-branch > svg { margin-left: auto; }
     .terminal-branch-text { flex: 1 1 auto; width: 22ch; max-width: max-content; }
 }
