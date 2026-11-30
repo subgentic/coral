@@ -12,16 +12,16 @@ const { expandGoals } = require('./helpers/needs_ledger');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'review-read-' + Date.now().toString(36), failures = [];
-    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row, #team-panel-needs tbody tr')].find(r=>r.getClientRects().length&&r.textContent.includes(${JSON.stringify(name)}))`;
+    const row = name => `[...document.querySelectorAll('#group-table-view .nl-row, #team-panel-needs .nl-row')].find(r=>r.getClientRects().length&&r.textContent.includes(${JSON.stringify(name)}))`;
     const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`);
     const navCount = () => ev(`(() => { const e = [...document.querySelectorAll('.view-list-item, [data-view-key="needs"], #inbox-nav [data-key="needs"]')].find(x => /Needs you/.test(x.textContent)); return e ? e.textContent.replace(/Needs you/, '').trim() : null; })()`);
     const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getComputedStyle(m).display!=='none')document.getElementById('confirm-modal-yes').click();return true})()"; // an unopened file asks 'Approve without opening?' (#11999)
     const click = async (name, label) => {
         if(label==='Mark unread') {
             await ev(`window.openTeamPage(${JSON.stringify(team)},{tab:'needs'})`);
-            await waitFor(`document.querySelector('#team-panel-needs tbody tr')?.getClientRects().length>0`,'supported team-scoped read actions');
-            await ev(`(()=>{const r=${row(name)},b=[...r.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread'));if(!b?.getClientRects().length)r.querySelector('.inbox-row-more-toggle,.dt-mail-more-toggle')?.click();return true})()`);
-            await ev(`[...(${row(name)}).querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread')).click();true`);
+            await waitFor(`document.querySelector('#team-panel-needs .nl-row')?.getClientRects().length>0`,'supported team-scoped read actions');
+            await ev(`(()=>{const r=${row(name)},b=[...r.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').startsWith('Mark unread'));if(!b?.getClientRects().length)r.querySelector('.ir-more,.inbox-row-more-toggle,.dt-mail-more-toggle')?.click();return true})()`);
+            await ev(`[...(${row(name)}).querySelectorAll('button'),...document.querySelectorAll('.ir-menu button,[role=menuitem],.menu-item')].find(b=>(b.getAttribute('aria-label')||b.textContent||'').trim().startsWith('Mark unread')).click();true`);
             await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs'));true`);
             await expandGoals(ev,waitFor);return;
         }
