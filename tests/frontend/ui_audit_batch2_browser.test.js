@@ -32,9 +32,10 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(await ev(`(document.getElementById('team-board-name').getAttribute('aria-describedby') || '').split(' ').map(id => (document.getElementById(id) || {}).textContent)`), ["A team is a group of agents working on one board. Letters, digits, - and _.", ''], 'the name is described by its help, then the notice under it');
         assert.ok(await ev(vis('#team-board-name')) && await ev(vis('#launch-team-dir')), 'the name and the folder are on the first step');
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'crew-x'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = ${JSON.stringify(TEAM_DIR)}; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
-        await waitFor(vis('#team-template-select'), 'the template picker on the second step');
+        await waitFor(vis('#team-template-tiles'), 'the template picker on the second step');
         assert.equal(await ev(`document.getElementById('team-template-more').getAttribute('aria-expanded')`), 'false', 'the template tools start closed');
         assert.equal(await ev(vis('#team-template-menu')), false, 'the template actions are behind the More menu');
+        await ev(`document.getElementById('team-more-toggle').click(); true`); // More opens the other templates and the template options (task #23237)
         await ev(`document.getElementById('team-template-more').click(); true`);
         await waitFor(vis('#team-template-menu'), 'the template actions after More opens');
         assert.ok(await ev(vis('#team-describe')), 'Describe your team is beside the templates, not behind More (#10314)');
