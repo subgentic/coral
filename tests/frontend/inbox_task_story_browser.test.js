@@ -89,6 +89,11 @@ const BASE = require('./test_base').BASE;
             await waitFor(`/could not be read/.test((document.querySelector('.thread-status') || {}).textContent || '')`, `${at}a failed read says so`, 8000);
             await ev(`window.__threadFail = false; true`);
             check(await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`) <= 0, `${at}no sideways scroll`);
+            // the team page's Needs you is the same list: the same Story control on its task rows
+            await ev(`window.openTeamPage(${JSON.stringify(team)}, { tab: 'needs' }); true`);
+            await waitFor(`document.querySelectorAll('#team-panel-needs .nl-task').length === 2`, `${at}the team page draws the two task rows`, 15000);
+            if (!mobile) await waitFor(`!![...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent))?.querySelector('.ir-hover button')`, `${at}the team page's task row has its hover actions`, 4000);
+            check(await ev(`(() => { const t = [...document.querySelectorAll('#team-panel-needs .nl-task')].find(t => /#12(?!\\d)/.test(t.textContent)); return ${mobile ? "!!t.querySelector('.ir-more')" : "[...t.querySelectorAll('.ir-hover button')].some(b => b.textContent.trim() === 'Story')"}; })()`), `${at}the team page's task row has the Story control too`);
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
