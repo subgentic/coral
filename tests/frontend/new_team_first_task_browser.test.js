@@ -27,6 +27,9 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(s.placeholder, 'e.g. Build a small invoice calculator with tests and a README', at + 'its grey placeholder is the example project');
             assert.equal(s.disabled, true, at + 'Launch team is off while the box is empty: ' + JSON.stringify(s));
             assert.ok(s.goShown && /first|work on/i.test(s.reason) && s.link === 'Teach me Coral instead' && s.linkShown && s.linkBelow && s.linkIn, at + 'Launch team says why it is off and the link sits under the box: ' + JSON.stringify(s));
+            await waitFor(`getComputedStyle(document.querySelector('.team-teach-link')).textDecorationLine === 'underline'`, at + 'the link style loads', 4000);
+            const look = await ev(`(() => { const l = document.querySelector('.team-teach-link'), r = l.getBoundingClientRect(), c = getComputedStyle(l), b = document.getElementById('team-goal').getBoundingClientRect(); return { w: r.width, h: r.height, boxW: b.width, bg: c.backgroundColor, border: c.borderTopWidth, ul: c.textDecorationLine }; })()`);
+            assert.ok(look.w < look.boxW * 0.6 && look.h >= 20 && look.bg === 'rgba(0, 0, 0, 0)' && look.border === '0px' && look.ul === 'underline', at + 'Teach me Coral instead is a small link, not a full-width grey button: ' + JSON.stringify(look));
             await shot(`new-team-first-task-empty-${w}`);
             // words in the box turn Launch team on; spaces alone do not
             await ev(`(() => { const b = document.getElementById('team-goal'); b.value = '   '; b.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);

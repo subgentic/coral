@@ -1,0 +1,3 @@
+/* The link under step 3's first-task box that writes the Getting started tutorial into it (task #22821): a small link, not a button. */
+.team-teach-link { display: block; width: max-content; max-width: 100%; margin-top: 6px; padding: 0 2px; min-height: var(--control-touch-height, 24px); background: none; border: 0; font: inherit; color: var(--link-text); text-decoration: underline; text-align: left; cursor: pointer; }
+.team-teach-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
