@@ -70,7 +70,8 @@ const D = 'a'.repeat(64), D2 = 'b'.repeat(64), V1 = 'c'.repeat(64), V2 = 'd'.rep
       const titleAt = () => ev(`(()=>{const r=${vRow}, t=r.querySelector('.ir-title').getBoundingClientRect(); return [Math.round(t.left), Math.round(t.top), Math.round(t.width)].join(',')})()`), before = await titleAt();
       await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: rowBox.x, y: rowBox.y }); await ev(framesJs(3));
       assert.equal(await titleAt(), before, `${at}: the title does not move when the row is pointed at`);
-      assert.ok(await ev(`(()=>{const r=${vRow}; return [...r.querySelectorAll('.ir-hover > .btn')].some(${seen}) && !${seen}(r.querySelector(':scope > .ir-side > .ir-time'))})()`), `${at}: pointing at a row shows its buttons in place of the time`);
+      const hov = await ev(`(()=>{const r=${vRow}, top=r.querySelector('.ir-title').getBoundingClientRect().top, b=[...r.querySelectorAll('.ir-hover > .btn')].filter(${seen}); return {buttons:b.length, below:b.every(e => e.getBoundingClientRect().top > top + 10), time:${seen}(r.querySelector(':scope > .ir-side > .ir-time'))}})()`);
+      assert.ok(hov.buttons && hov.below && hov.time, `${at}: pointing at a row shows its buttons on their own line under the top line, and the time stays (task #22901): ${JSON.stringify(hov)}`);
       await shot(`activity-hover-${width}-${theme}`);
       await ev(`(${vRow}).querySelector('.ir-more').click(); true`); await ev(framesJs(2));
       assert.ok(await ev(`(${vRow}).querySelectorAll('[role=menu]:not([hidden]) .menu-item').length>=1`), `${at}: the More menu opens with its actions`);
