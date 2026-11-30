@@ -9,7 +9,7 @@ import { isPhoneLayout } from './phone_layout.js';
 const [{ rowOf, rowList, groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
-const folds = new Map();
+const folds = new Map(), openStories = new Set(); // openStories: `${team}#${task}` whose story is shown under its task row (#14444, kept across redraws)
 let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
@@ -201,7 +201,12 @@ export function needsLedger(cfg) {
         const t = facts.get(a.taskId), s = taskState(t?.status), newest = ordered(kids)[0], m = { kind: 'task', key: `task:${server}:${a.taskId}`, depth: 1, id: a.taskId, title: safe(t?.title || a.taskTitle || 'Task'), state: t?.status, cls: 'nl-task', inheritTeam: true,
             select: selectOf(kids, `Select task #${a.taskId}`), open: { run: () => cfg.openTask?.(a) }, status: s ? { text: s.text, tone: s.tone } : undefined, time: at(newest) ? { at: at(newest) } : undefined, actions: [{ label: 'Open task', run: () => cfg.openTask?.(a) }] };
         if (t?.assigned_to) m.agent = { name: safe(t.assigned_to), board: team };
-        const node = rowOf(m).row; checks.push({ input: alias(node, m, false), items: kids }); return node;
+        const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk);
+        const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId)); });
+        if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
+        const node = rowOf(m).row; checks.push({ input: alias(node, m, false), items: kids });
+        if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }
+        return { node, story };
     }
     const openRow = row => { if (row.review) keepPlaceAfterViewer(row); open(row); };
     /** A file decided in the viewer leaves the list: when the viewer closes on a list without it, the list is where it was and the keyboard is on its neighbour (the next row, or the one before
@@ -268,7 +273,7 @@ export function needsLedger(cfg) {
                 const units = new Map(); for (const row of g.rows) { const a = about(row), k = a.taskId ? `t${a.taskId}` : `r${keyOf(row)}`; if (!units.has(k)) units.set(k, { a, rows: [] }); units.get(k).rows.push(row); }
                 for (const u of [...units.values()].sort((x, y) => newest(y.rows) - newest(x.rows))) {
                     if (!u.a.taskId) { body.append(rowNode(u.rows[0], 1, ctx)); continue; }
-                    const sv = cfg.server(u.rows[0]); body.append(taskNode(sv, u.a, u.rows, facts.get(sv) || new Map(), g.a.team));
+                    const sv = cfg.server(u.rows[0]); { const t = taskNode(sv, u.a, u.rows, facts.get(sv) || new Map(), g.a.team); body.append(t.node, t.story); }
                     for (const row of ordered(u.rows)) body.append(rowNode(row, 2, { ...ctx, underTask: true }));
                 }
             } else for (const row of ordered(g.rows)) body.append(rowNode(row, 1, ctx));
