@@ -40,10 +40,10 @@
 :where(.ir-main > .ir-title, .ir-side > .ir-team, .ir-name-cell > .ir-title, .ir-col, .ir-head-text, .ir-agent-name, .ir-actions .btn) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .ir-main > * { grid-column: main / end; min-width: 0; max-width: var(--ir-body-max); }
-.ir-main > :is(.ir-title, .ir-context) { grid-column: main; max-width: none; }
+.ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { grid-column: main; max-width: none; }
 .ir-main > .ir-title { grid-row: 1; min-height: 22px; line-height: var(--ir-lh); } /* a line grows with the font: at a large text size two lines of a title do not overlap */
 .ir-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text-primary); display: flex; align-items: baseline; } /* a long name ends in an ellipsis, the same in every view; its version stays */
-.ir-context { line-height: var(--ir-lh-ctx); overflow-wrap: anywhere; }
+:is(.ir-context, .ir-quote-line) { line-height: var(--ir-lh-ctx); overflow-wrap: anywhere; }
 .ir-context :is(.ir-link, a[data-route]) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } /* a subject stays one line; the question and command still wrap */
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; } /* inline-block: the hover underline is under the title's words, not its #id */
@@ -67,8 +67,8 @@
 .ir-brief::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(14px + var(--ir-sel-cw)); width: calc(var(--ir-depth, 1) * var(--ir-step)); background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); pointer-events: none; }
 .ir-brief strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 
-:is(.ir-context, .ir-body-label, .ir-brief, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
-:is(.ir-context, .ir-body-label, .ir-brief, .ir-ver, .ir-col) { font-size: var(--fs-ledger-meta); }
+:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-brief, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
+:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-brief, .ir-ver, .ir-col) { font-size: var(--fs-ledger-meta); }
 /* a right track holds its gap: R3 + gap + R4 = 186 px */
 .ir-side > * { grid-row: 1; align-self: start; min-height: 22px; display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-ledger-meta); }
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
@@ -167,13 +167,13 @@
     .ir-list:not(.ir-selecting) .ir-sel { display: none; }
     .ir-list.ir-selecting { --ir-sel-cw: 22px; }
     .ir-row { padding: 10px 12px; }
-    .ir-main > :is(.ir-title, .ir-context) { margin-right: 44px; }
+    .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 44px; }
     .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; position: relative; z-index: 2; } /* only the links extend their tap targets; the grid measures the full title before placing its context */
     .ir-main > .ir-title > .ir-name { white-space: normal; overflow: visible; }
     .ir-context :is(a[href], button.ir-link, a.ir-link) { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; } /* a 44 px tap target for a link in the context line */
     .ir-context { position: relative; z-index: 1; }
     .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
-    .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context) { margin-right: 72px; }
+    .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 72px; }
     .ir-main > * { max-width: none; }
     .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
     .ir-choices-phone { display: flex !important; }

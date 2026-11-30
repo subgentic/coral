@@ -17,7 +17,7 @@ const EXPR = `(() => {
   // The table cells that name a goal or a task (a Goal or Task column, the review table, the queue): the same words, drawn by the same helper (goal_task_words.js).
   for (const a of document.querySelectorAll('a[data-goal-link], button[data-goal-link], a[data-task-link], button[data-task-link], a[data-goal-id], a[data-task-id]')) {
     if (!a.getClientRects().length || a.closest('.ir-context')) continue;
-    seen.links++; const t = a.textContent.trim(); if (!/^(#\d+|task #\d+)$/i.test(t)) out.push('cell says "' + t.slice(0, 60) + '"');
+    seen.links++; const t = a.textContent.trim(); if (/^task /i.test(t)) seen.tasks++; if (!/^(#\\d+|task #\\d+)$/i.test(t)) out.push('cell says "' + t.slice(0, 60) + '"');
   }
   return { out, seen };
 })()`;

@@ -49,14 +49,14 @@ const ITEMS = [
             // Full artifact lists have the requested uploader second line (#12996); compact scopes keep their old height.
             check(`${label}: rows stay equal height, including the full-list uploader line`, Math.max(...t.rows.map(r => r.h)) - Math.min(...t.rows.map(r => r.h)) <= 2 && Math.max(...t.rows.map(r => r.h)) <= (t.rows.some(r => r.mail) ? 128 : 46), JSON.stringify(t.rows.map(r => [r.name, r.h])));
             check(`${label}: no sideways scroll`, !t.sideways);
-            await assertContextNumbers(ev, `artifacts goal column ${label}`, { need: 2, tasks: 1 });
+            await assertContextNumbers(ev, `artifacts goal column ${label}`, { need: 2 });
             if (!t.heads.includes('goal')) { check(`${label}: a phone drops the Goal column and keeps the Task column out`, !t.heads.includes('task'), JSON.stringify(t.heads)); await shot(`artifact-goal-column-${label}`); continue; }
             check(`${label}: the column is Goal, not Task`, t.heads.includes('goal') && !t.heads.includes('task'), JSON.stringify(t.heads));
             const lg = by('long-goal-report.md').goal;
-            check(`${label}: a long goal is one line with an ellipsis, its whole title the tooltip and the accessible name`, lg && lg.cut && lg.overflow === 'ellipsis' && lg.ws === 'nowrap' && lg.title === LONG_GOAL && lg.aria === 'Goal: ' + LONG_GOAL && lg.h <= 24, JSON.stringify(lg));
+            check(`${label}: a long goal is only its number on one line, its whole title the tooltip and the accessible name`, lg && lg.text === '#3' && lg.title === '#3 ' + LONG_GOAL && lg.aria === lg.title && lg.ws === 'nowrap' && lg.h <= 24, JSON.stringify(lg));
             const upd = await ev(`(() => [...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key] [data-col="time"]')].map(td => [td.textContent.trim(), [td, ...td.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')]))()`);
             check(`${label}: the Updated column is whole (the Goal column does not take its room)`, upd.length === ITEMS.length && upd.every(([, cut]) => !cut), JSON.stringify(upd));
-            check(`${label}: a short goal is whole`, by('short-goal.md').goal && !by('short-goal.md').goal.cut && by('short-goal.md').goal.text === '#4 Ship the beta');
+            check(`${label}: a short goal is whole`, by('short-goal.md').goal && !by('short-goal.md').goal.cut && by('short-goal.md').goal.text === '#4' && by('short-goal.md').goal.title === '#4 Ship the beta');
             check(`${label}: a file with no task, and a task with no goal, have an empty Goal cell`, by('no-task-notes.md').goal === null && ['','—'].includes(by('no-task-notes.md').cell) && by('no-goal-task.md').goal === null && ['','—'].includes(by('no-goal-task.md').cell), JSON.stringify([by('no-task-notes.md'), by('no-goal-task.md')]));
             await shot(`artifact-goal-column-${label}`);
             await ev(`document.querySelector('#group-table-view [data-goal-link="3"]').click(); true`);

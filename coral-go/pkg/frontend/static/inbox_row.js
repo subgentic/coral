@@ -146,7 +146,7 @@ export function inboxRow(o) {
     if (o.title) o.title.classList.add('ir-title');
     if (o.table) { const cell = make('span', 'ir-name-cell'); cell.dataset.col = 'name'; cell.setAttribute('role', 'rowheader'); cell.append(icon, ...(o.title ? [o.title] : [])); main.append(cell); row.append(sel, main); }
     else { row.append(sel, rail, icon, main); if (o.title) main.append(o.title); }
-    for (const n of o.context || []) if (n) { n.classList.add('ir-context'); main.append(n); }
+    for (const n of o.context || []) if (n) { if (!n.classList.contains('ir-quote-line')) n.classList.add('ir-context'); main.append(n); }
     for (const n of o.body || []) if (n) main.append(n);
     const put = (n, cls) => { if (!n) return; n.classList.add(cls); side.append(n); };
     put(o.prog, 'ir-prog');

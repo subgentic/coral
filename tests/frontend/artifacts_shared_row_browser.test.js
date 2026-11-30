@@ -50,7 +50,7 @@ const WORLD = `(() => {
    await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key]').length===5`,'five shared artifact rows',12000);
    assert.equal(await ev(`document.querySelector('.ia-table').getAttribute('role')`),mobile?'list':'table');
    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});await ev(`document.activeElement?.blur();true`);await ev(framesJs(3));
-   await assertContextNumbers(ev,'artifacts shared row '+width,{need:2,tasks:1});
+   await assertContextNumbers(ev,'artifacts shared row '+width,{need:2});
    const rest=await ev(readRowsJs(scope));await shot('artifacts-shared-'+width+'-'+theme);assertRowNames(rest);
    const toolbar=await ev(`(()=>{const c=document.querySelector('.artifact-table-controls'),r=c.closest('.list-bar-search-row'),f=r.querySelector('.list-bar-toggle'),h=r.querySelector('.inbox-folder-head'),b=c.getBoundingClientRect(),fb=f.getBoundingClientRect(),search=r.querySelector('input'),sb=search?.getBoundingClientRect();const boxes=[...r.parentElement.children,...document.querySelector('.team-artifacts-body').children].map(n=>{const a=n.getBoundingClientRect(),s=getComputedStyle(n);return {cls:n.className,top:a.top,bottom:a.bottom,margin:s.margin,padding:s.padding,position:s.position,display:s.display}});return {filterSeen:f.getClientRects().length>0,boxes,toolbarEnd:r.getBoundingClientRect().bottom,tableTop:document.querySelector('.ia-table').getBoundingClientRect().top,controls:b.top,filter:fb.top,center:b.top+b.height/2,filterCenter:fb.top+fb.height/2,searchCenter:sb?sb.top+sb.height/2:null,head:h.getBoundingClientRect().bottom,headShown:!!h.getClientRects().length,margins:[...c.querySelectorAll('button')].map(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginRight,s.marginBottom,s.marginLeft];})};})()`);
    if(mobile){assert.ok(!toolbar.filterSeen,'a phone bar is Sort and Group only, no filter icon (inbox mock v4, task #22620): '+JSON.stringify(toolbar));await waitFor(`[...document.querySelectorAll('.phone-bar-title-text')].some(n=>n.textContent==='Artifacts')`,'phone heading retains the Artifacts name',5000);}
@@ -126,6 +126,7 @@ const WORLD = `(() => {
     await shot('artifacts-grouped-'+width+'-'+theme);
    }
 
+   await ev(`document.querySelector('.ia-table .ir-row[data-key] .ir-name').click();true`);await waitFor(`!!document.querySelector('.artifact-sheet-head')`,'the sheet opens',6000);await ev(`(()=>{const b=document.querySelector('.details-toggle');if(b&&b.getAttribute('aria-expanded')!=='true')b.click();return true})()`);await waitFor(`[...document.querySelectorAll('[data-task-link]')].some(a=>a.getClientRects().length)`,'the sheet shows its task',4000);await assertContextNumbers(ev,'artifacts sheet '+width,{need:1,tasks:1});await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);await ev(framesJs(3));
   }
   assert.deepEqual(failures,[],'all narrow container checks');
  }finally{await client.close();}
