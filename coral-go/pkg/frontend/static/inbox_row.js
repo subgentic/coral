@@ -139,7 +139,7 @@ export function fitActions(actions = [], more = [], zone = 186) {
  */
 export function inboxRow(o) {
     const row = make(o.tag || 'article', `ir-row ir-${o.kind || 'item'}${o.cls ? ` ${o.cls}` : ''}`), depth = Math.max(0, Math.min(4, Number(o.depth) || 0));
-    row.style.setProperty('--ir-depth', String(depth)); row.dataset.depth = String(depth);
+    row.style.setProperty('--ir-depth', String(depth)); row.dataset.depth = String(depth); row.setAttribute('data-ir-kind', o.kind || 'item');
     const sel = make('span', 'ir-sel'); if (o.sel) sel.append(o.sel);
     const rail = make('span', 'ir-rail'); rail.setAttribute('aria-hidden', 'true');
     const icon = o.icon || make('span', 'ir-kind'); icon.classList.add('ir-kind');
@@ -235,9 +235,9 @@ export function setFold(head, open) {
     const id = b?.getAttribute('aria-controls'), g = id && (document.getElementById(id) || [...(head.parentElement?.children || [])].find(n => n.id === id)); if (g) g.hidden = !open;
 }
 
-/** The container (spec 4): opts { tag, label, select, star, fold, table, cls }. Its three listeners are the only ones; a click finds [data-ir-ctl], then the row, then its model. */
+/** The container (spec 4): opts { tag, label, select, star, fold, table, cls, kind }; kind declares a homogeneous list, so its matching rows omit the redundant kind icon. Its three listeners are the only ones; a click finds [data-ir-ctl], then the row, then its model. */
 export function rowList(o = {}) {
-    const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && 'ir-table', o.cls].filter(Boolean).join(' '));
+    const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && 'ir-table', o.kind && `ir-only-${o.kind}`, o.cls].filter(Boolean).join(' '));
     list.setAttribute('role', 'list'); if (o.table) list.setAttribute('role', 'table'); if (o.label) list.setAttribute('aria-label', o.label); list.tabIndex = -1;
     list.addEventListener('click', listClick); list.addEventListener('change', listChange); list.addEventListener('keydown', listKey);
     return list;

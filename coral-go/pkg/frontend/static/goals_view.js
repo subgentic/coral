@@ -204,7 +204,7 @@ function drawTableRaw(col) {
             of: g => ({ checked: st.selected.has(String(g.id)), disabled: !W.isOpenGoal(g), label: `Select Goal #${g.id} ${g.title}`, onChange: (on, e) => pick(g, on, e) }) }
     });
     if (model.noGoalOpen > 0 && (model.filter === 'all' || model.filter === DEFAULT_FILTER)) {
-        const nav = rowList({ label: 'Tasks with no goal' }); nav.append(rowOf({ kind: 'task', key: 'no-goal', title: W.noGoalRowText(model.noGoalOpen), open: { run: () => window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) } }).row); tracker.append(nav);
+        const nav = rowList({ kind: 'task', label: 'Tasks with no goal' }); nav.append(rowOf({ kind: 'task', key: 'no-goal', title: W.noGoalRowText(model.noGoalOpen), open: { run: () => window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) } }).row); tracker.append(nav);
     }
     col.append(tracker, live); drawBar(); Toolbar.mountSelection(toolbar, st.selected.size ? bar : null);
 

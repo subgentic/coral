@@ -104,7 +104,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
     mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => observer?.disconnect(), setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = ` · ${goals.filter(g => g.state === 'active').length} active`; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
     const summary = el('p', 'gl-summary'); summary.append(el('strong', null, `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`), ` · ${goals.filter(g => g.state === 'active').length} active`); if (!teamPage) root.append(summary);
-    const list = rowList({ label: `Goals, ${goals.length}`, fold: true, table, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ label: 'Tasks of the goals, flat', cls: 'goal-decision-flat' });
+    const list = rowList({ kind: 'goal', label: `Goals, ${goals.length}`, fold: true, table, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ kind: 'task', label: 'Tasks of the goals, flat', cls: 'goal-decision-flat' });
     flatList.hidden = !viewFlat(); list.hidden = viewFlat(); root.append(list, flatList);
     if (table) {
         list.style.setProperty('--ir-cols', 'var(--ir-sel-cw) minmax(12rem,1fr) minmax(10rem,13rem) 100px 76px var(--ir-fold-cw)');

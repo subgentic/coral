@@ -33,7 +33,7 @@ export function taskRows(rows, o) {
     const phone = o.phone ?? isPhoneLayout(), table = !phone, grouped = !!o.group, st = o.st, byKey = new Map(rows.map(t => [keyOf(t), t]));
     for (const t of rows) st.rowCache.set(keyOf(t), t);
     for (const k of [...st.selected]) if (!byKey.has(k)) st.selected.delete(k); // a task that is gone is not selected
-    const list = rowList({ label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
+    const list = rowList({ kind: 'task', label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
     if (table) {
         // The Goal column goes when the list is too narrow for a 24-character Task and a 16-character Goal beside the short columns (about 1024 px of window); the Task keeps the room.
         const setCols = (noGoal) => {

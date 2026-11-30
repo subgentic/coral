@@ -212,3 +212,8 @@
 @media (forced-colors: active) {
     .ir-prog:not(.ir-cols)::before { border: 1px solid CanvasText; background: Highlight; }
 }
+
+/* A homogeneous list declares its kind once. Nested rows of another kind keep their icon. */
+:is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]){--ir-kind-w:0px}
+:is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-kind,
+:is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-main > .ir-name-cell > .ir-kind{display:none}
