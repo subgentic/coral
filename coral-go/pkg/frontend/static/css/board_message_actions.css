@@ -77,3 +77,4 @@
 }
 
 .mb-earlier-loading { z-index: 3; white-space: nowrap; font-variant-numeric: tabular-nums; } /* task #23166: over the Table's sticky day line (z-index 2, later in the page: it covered the pill, so nothing showed while pages loaded); one line at 390 with Jump to first's count, which does not jitter as the digits change */
+.mb-messages-wrap:has(> .mb-table) > .mb-earlier-loading { top: auto; bottom: var(--space-xs, 4px); } /* task #23178: the Table lists the newest first, so earlier posts arrive at the bottom: the pill is there; the Chat keeps it at the top */
