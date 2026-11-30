@@ -25,14 +25,13 @@ const { connect } = require('./agent_view_harness');
    assert.equal(await ev(`document.querySelector('${root} [data-session-id="codex"]').dataset.state`),'usage_limit');
    assert.match(await ev(`document.querySelector('${root} .usage-limit-summary').textContent`),/Codex agent.*reset/);
    assert.equal(await ev(`document.querySelector('${root} [data-session-id="codex"] .usage-limit-vendor').textContent`),'Codex','the limited row names its vendor as in the mock');
-   assert.match(await ev(`document.querySelector('${root} .usage-limit-heading').textContent`),/Waiting for a usage limit to reset/);
+   assert.equal(await ev(`!!document.querySelector('${root} .usage-limit-heading')`),false,'no separate usage-limit section: a limited agent stays in its group (task #22879)');
    assert.match(await ev(`document.querySelector('${root} [data-session-id="agy"]').textContent`),/time unknown/);
-   const mockStyle=await ev(`(() => {const box=document.querySelector('${root} .usage-limit-summary'),h=document.querySelector('${root} .usage-limit-heading');return {bold:[...box.querySelectorAll('strong')].map(e=>e.textContent),mark:box.querySelector('.usage-limit-mark').textContent,help:box.querySelector('small').textContent,header:[...h.children].find(e=>e.getBoundingClientRect().height).textContent,upper:getComputedStyle(h).textTransform,band:getComputedStyle(h).backgroundColor,summary:[...box.querySelectorAll('p')].filter(e=>e.getBoundingClientRect().height).map(e=>e.textContent)};})()`);
+   const mockStyle=await ev(`(() => {const box=document.querySelector('${root} .usage-limit-summary');return {bold:[...box.querySelectorAll('strong')].map(e=>e.textContent),mark:box.querySelector('.usage-limit-mark').textContent,help:box.querySelector('small').textContent,summary:[...box.querySelectorAll('p')].filter(e=>e.getBoundingClientRect().height).map(e=>e.textContent)};})()`);
    assert.ok(mockStyle.bold.includes('3 Codex agents')&&mockStyle.bold.includes('22:07')&&mockStyle.bold.includes('09:00 tomorrow'),'mock counts, vendors and clocks are emphasized');
    assert.equal(mockStyle.mark,'!');
    assert.equal(mockStyle.help,'Coral sends nothing to them until then. Other agents carry on.');
-   assert.equal(mockStyle.header,mobile?'Usage limit · 5':'Waiting for a usage limit to reset · 5');
-   assert.equal(mockStyle.upper,'uppercase');assert.notEqual(mockStyle.band,'rgba(0, 0, 0, 0)');
+   assert.equal(await ev(`document.querySelectorAll('${root} .session-group-item[data-state="usage_limit"]').length`),5,'the five limited rows are drawn with their usage-limit state, in their groups (task #22879: no section of their own)');
    if(mobile)assert.deepEqual(mockStyle.summary,['3 Codex agents reset 22:07','1 Claude agent resets 09:00 tomorrow','1 Antigravity agent: reset time unknown']);
 
 
@@ -49,7 +48,7 @@ const { connect } = require('./agent_view_harness');
    await ev(`T.state.liveSessions=T.state.liveSessions.map(s=>s.session_id==='agy'?{...s,blocked:{kind:'usage_limit',vendor:'agy',reset_at:${JSON.stringify(reset)}}}:s);T.render.renderLiveSessions(T.state.liveSessions);true`);
    assert.doesNotMatch(await ev(`document.querySelector('${root} [data-session-id="agy"]').textContent`),/time unknown/,'agy duration-derived clock is shown when the row carries it');
    await ev(`T.state.liveSessions=T.state.liveSessions.map(s=>s.session_id==='codex'?{...s,blocked:null,working:true}:s);T.render.renderLiveSessions(T.state.liveSessions);true`);
-   assert.equal(await ev(`document.querySelector('${root} [data-session-id="codex"]').dataset.state`),'working','a resumed agent leaves the limit section');
+   assert.equal(await ev(`document.querySelector('${root} [data-session-id="codex"]').dataset.state`),'working','a resumed agent leaves the usage-limit state');
    await ev(`T.state.liveSessions=T.state.liveSessions.map(s=>({...s,blocked:null}));T.render.renderLiveSessions(T.state.liveSessions);true`);
    assert.equal(await ev(`!!document.querySelector('${root} .usage-limit-summary')`),false,'no limits means no summary');
    await ev(`T.state.liveSessions=[{session_id:'boundary',name:'Boundary',agent_type:'claude',sleeping:false,blocked:{kind:'usage_limit',vendor:'claude',reset_at:new Date(Date.now()+150).toISOString()}}];T.render.renderLiveSessions(T.state.liveSessions);true`);

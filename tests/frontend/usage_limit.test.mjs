@@ -13,7 +13,7 @@ assert.match(resetClock(now+3*86400000,now),/Nov/);
 assert.match(usageLimitChat({sleeping:true,sleep_reason:'agent_exited'},'limit'),/asleep.*not be resumed/);
 assert.match(usageLimitChat({sleeping:true,sleep_reason:'agent_exited'},'Codex refuses its model.'),/^Codex refuses its model\./,'an exited CLI never changes another refusal into a usage limit');
 const root = new URL('../../coral-go/pkg/frontend/static/',import.meta.url);
-for(const [f,words] of [['usage_limit.js','Waiting for a usage limit to reset'],['settings_fields.js','Resume at limit reset'],['settings_fields.js','Off by default.']])assert.ok(readFileSync(new URL(f,root),'utf8').includes(words),f+': '+words);
+for(const [f,words] of [['usage_limit.js','Coral sends nothing to them until then. Other agents carry on.'],['settings_fields.js','Resume at limit reset'],['settings_fields.js','Off by default.']])assert.ok(readFileSync(new URL(f,root),'utf8').includes(words),f+': '+words);
 for(const f of ['settings_form.js','settings_fill.js','settings_core.js','settings_saved_words.js'])assert.ok(readFileSync(new URL(f,root),'utf8').includes('auto_resume_at_limit_reset'),f);
 console.log('usage_limit: clocks, unknowns, expiry, vendor summaries, asleep wording and Settings labels pinned');
 
