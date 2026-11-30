@@ -93,6 +93,7 @@
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
 
     /* Typography */
+    --font-system: system-ui, sans-serif; /* approved task preview (#22764) */
     --font-sans:  'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono:  ui-monospace, 'SF Mono', Menlo, 'Fira Code', 'Cascadia Code', monospace;
 
