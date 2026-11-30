@@ -30,11 +30,19 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
     const heapMB = async () => {
         await HeapProfiler.collectGarbage(); await HeapProfiler.collectGarbage();
         const m = Object.fromEntries((await Performance.getMetrics()).metrics.map(x => [x.name, x.value]));
-        return { heap: m.JSHeapUsedSize / 1048576, nodes: m.Nodes };
+        // Performance counts every live node, including detached ones. Subtract only the
+        // actual message subtree growth, not a guessed number of nodes per row: the
+        // shared Board markup can grow without leaking old windows (#23114).
+        const boardNodes = await ev(`(() => { const root = document.getElementById('board-panel-msgs'); if (!root) return 0; const w = document.createTreeWalker(root, NodeFilter.SHOW_ALL); let n = 1; while (w.nextNode()) n++; return n; })()`);
+        return { heap: m.JSHeapUsedSize / 1048576, nodes: m.Nodes, boardNodes };
     };
 
     try {
         await Promise.all([Page.enable(), Runtime.enable(), HeapProfiler.enable(), Performance.enable()]);
+        // This guard exercises Chat's oldest-first window and top-edge history loading.
+        // Table is newest-first since #22599; waiting for its last row to be newest spent
+        // 60 full soft timeouts, concealing the stale view assumption behind the suite limit.
+        await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.setItem('coral.board.view', 'chat');" });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await coralReady();
 
@@ -88,10 +96,11 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         const feed = async loads => {
             for (let k = 0; k < loads; k++) {
                 const want = await ev(`(async () => { const st = window.__board4318; st.total += 20; const m = await import(${S} + 'render.js'); m.showBoardChatTab(${JSON.stringify(board)}); return st.total; })()`);
-                await waitFor(`(() => { const last = [...document.querySelectorAll('#board-panel-msgs .mb-message-body')].at(-1); return !!last && last.textContent.startsWith('Message ' + window.__board4318.total + ':'); })()`, `message ${want} shown`, { timeout: 5000, soft: true });
+                await waitFor(`(() => { const last = [...document.querySelectorAll('#board-panel-msgs .mb-message-body')].at(-1); return !!last && last.textContent.startsWith('Message ' + window.__board4318.total + ':'); })()`, `message ${want} shown`, { timeout: 5000 });
             }
         };
         await feed(3); // 60 messages: the first page and two loads after it
+        check('(B) the guard runs in oldest-first Chat', await ev(`document.getElementById('board-panel-msgs').dataset.view === 'chat'`));
         const b0 = await heapMB();
         await feed(57); // 1,200 in all
         const b1 = await heapMB();
@@ -101,7 +110,8 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         check('(B) it keeps a window of the newest messages, not all 1,200', n >= 300 && n <= 350, `${n} shown`);
         const counts = await ev(`window.__coral.boardChatCounts()`);
         check('(B) the rest are not loaded, and the panel has no "Load earlier" button or count (#7762)', counts.notLoaded === 1200 - n && (await ev(`document.querySelectorAll('#board-panel-msgs [data-on-click="board-chat-earlier"], #board-panel-msgs .mb-load-earlier').length`)) === 0 && !(await ev(`document.getElementById('board-panel-msgs').textContent`)).match(/Load \d+ earlier|remaining\)/), JSON.stringify(counts));
-        check('(B) its DOM stays bounded while 1,140 more messages arrive', b1.nodes - b0.nodes < 8000, `${b0.nodes} -> ${b1.nodes} nodes`);
+        const extraNodes = (b1.nodes - b0.nodes) - (b1.boardNodes - b0.boardNodes);
+        check('(B) its DOM stays bounded while 1,140 more messages arrive', extraNodes < 1000, `${b0.nodes} -> ${b1.nodes} nodes; live message subtree ${b0.boardNodes} -> ${b1.boardNodes}; unexplained growth ${extraNodes}`);
         check('(B) and so does its heap', b1.heap - b0.heap < 10, `${b0.heap.toFixed(1)} -> ${b1.heap.toFixed(1)} MB`);
 
         // Scrolled up, the reader's messages are not cut from under them.
@@ -115,7 +125,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         const before = await ev(shown);
         for (let k = 0; k < 3; k++) {
             await ev(`(window.__board4318.total += 20, true)`);
-            await waitFor(`(() => { const last = [...document.querySelectorAll('#board-panel-msgs .mb-message-body')].at(-1); return !!last && last.textContent.startsWith('Message ' + window.__board4318.total + ':'); })()`, 'the poll brings them', { timeout: 10000, soft: true });        }
+            await waitFor(`(() => { const last = [...document.querySelectorAll('#board-panel-msgs .mb-message-body')].at(-1); return !!last && last.textContent.startsWith('Message ' + window.__board4318.total + ':'); })()`, 'the poll brings them', { timeout: 10000 });        }
         const after = await ev(shown);
         const top = await ev(`document.getElementById('board-panel-msgs').scrollTop`);
         check('(B) scrolled up, new messages are added and none is dropped', after === before + 60 && top < 50, `${before} -> ${after}, scrollTop ${top}`);
@@ -123,7 +133,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         // Scrolling to the top brings older ones back by itself (#7762): no button; "Loading earlier messages..." floats over the list while it loads, the row at the top stays put, a screen reader is told.
         await ev(`new Promise(r => { document.getElementById('board-panel-msgs').scrollTop = 300; setTimeout(() => r(true), 150); })`); // away from the top first: a scroll event needs a change
         const row0 = await ev(`(() => { const el = document.getElementById('board-panel-msgs'); el.scrollTop = 0; const r = el.querySelector('.mb-message'); return { id: r.querySelector('.mb-message-body').textContent.slice(0, 14), y: r.getBoundingClientRect().top }; })()`); // at the top: the scroll event, and the load, come after this read
-        await waitFor(`${shown} === ${after + 50}`, 'an earlier page', { timeout: 5000, soft: true });
+        await waitFor(`${shown} === ${after + 50}`, 'an earlier page', { timeout: 5000 });
         check('(B) scrolling to the top brings back a page of the older messages', (await ev(shown)) === after + 50, String(await ev(shown)));
         const row1 = await ev(`(() => { const r = [...document.querySelectorAll('#board-panel-msgs .mb-message')].find(x => x.querySelector('.mb-message-body').textContent.startsWith(${JSON.stringify(row0.id)})); return r ? r.getBoundingClientRect().top : null; })()`);
         check('(B) the row that was at the top stays where it was', row1 !== null && Math.abs(row1 - row0.y) < 40, `${row0.y} -> ${row1}`);
