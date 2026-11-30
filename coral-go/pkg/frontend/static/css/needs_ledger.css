@@ -258,7 +258,7 @@
 @media(max-width:767px) {
     .nl-phone-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
     .needs-ledger.nl-tools-open .nl-phone-chips { display: none; }
-    .nl-phone-chip { background: rgba(var(--accent-rgb), 0.10); border-color: rgba(var(--accent-rgb), 0.35); color: var(--text-primary); }
+    .nl-phone-chip { background: rgba(var(--accent-rgb), 0.10); border-color: var(--accent); color: var(--text-primary); } /* a control's edge is 3:1: the 35% accent was 1.7 to 1.9:1 (list_bars_themes, task #22719) */
     .nl-phone-chip-key { color: var(--text-secondary); }
 }
 @media(max-width:767px) {
@@ -339,7 +339,7 @@
 .needs-ledger .nl-permission .nl-actions .inbox-answer:not(.inbox-answer ~ .inbox-answer):not(:disabled):hover { background: color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); border-color: color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); color: var(--text-on-accent); }
 .needs-ledger .nl-permission .nl-actions > .inbox-answer-step:not(.inbox-hook-note) { display: none; }
 /* The toolbar (Gemini NEEDS-MUST-6, mock v4's .tb-btn): at a mouse it is one line of 32 px controls (the search keeps its 10rem), and Group by and Show tasks are tinted when they are on (Group by: Goal, Show tasks: On). */
-#group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent); }
+#group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { background: rgba(var(--accent-rgb), 0.14); border-color: var(--accent); color: var(--accent); } /* its edge the full accent: half of it was 2.1 to 2.7:1, a control's edge is 3:1 (list_bars_themes, task #22719) */
 #group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active b { color: var(--text-primary); }
 [data-theme="light"] #group-table-view .needs-ledger-toolbar .nl-visible-group > button.is-active { color: var(--accent-dim); } /* #22555: the light tint behind --accent text was 3.92:1; the deeper accent is 5.7:1, the same blue look (phone_targets_census_b) */
 .needs-ledger-toolbar .nl-toolbar-actions .nl-visible-group { margin-left: 0; } /* the actions' gap spaces them */
