@@ -23,12 +23,11 @@ const { coralReady } = require('./helpers/wait');
         return true; })()`; // installed at document start: the page's own reads (the live list, the goal page's Orchestrator check) already see the stub
     const load = async (url, w, h, mobile, theme, asleep) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-        if (stubId) await Page.removeScriptToEvaluateOnNewDocument({ identifier: stubId });
-        stubId = (await Page.addScriptToEvaluateOnNewDocument({ source: STUB(asleep) })).identifier;
-        await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
-        await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
+        // Reuse the loaded document and server. Reset the stub counters/live row and the
+        // production freshness cache between cases, then use the app's own route owner.
+        await ev(`window.__wakes = 0; window.__created = 0; window.__row.sleeping = ${asleep}; window.__row.status = '${asleep ? 'sleeping' : 'working'}'; window.T.state.liveSessions = [window.__row]; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
+        await ev(`(async () => { await (await import((window.__coralStatic || '/static/') + 'goal_wake.js')).sleepingOrchestrator(${JSON.stringify(B)}, { fresh: true }); const nav = await import((window.__coralStatic || '/static/') + 'nav.js'), routes = await import((window.__coralStatic || '/static/') + 'routes.js'); await nav.go(routes.parse(${JSON.stringify(url)})); return true; })()`);
     };
-    let stubId = null;
     const submitGoal = async (title, at) => {
         await waitFor(`!!document.querySelector('#team-panel-goals .goals-new')`, at + 'the New goal button', 15000);
         await ev(`document.querySelector('#team-panel-goals .goals-new').click(); true`);
@@ -40,6 +39,7 @@ const { coralReady } = require('./helpers/wait');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+        await ev(STUB(true));
         assert.ok((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Orchestrator', job_title: 'Orchestrator', session_name: 'claude-' + SESSION })).status < 300);
         const goalCount = async () => (await api('GET', `/api/board/${B}/goals`)).body.goals?.length ?? (await api('GET', `/api/board/${B}/goals`)).body.length;
         let made = 0;
