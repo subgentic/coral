@@ -173,6 +173,7 @@ node topbar_contract.test.mjs
 node team_artifacts_copy_link.test.mjs
 node shared_images.test.mjs
 node board_keyset_paging.test.mjs
+node board_reply_preview.test.mjs
 node cross_team_ui.test.mjs
 node test_base.test.js
 node suite_census.test.mjs
