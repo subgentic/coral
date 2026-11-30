@@ -59,7 +59,7 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()); true`); // the files' group holds no question, so it starts folded
                 assert.ok(await ev(`!${row('Waiting file.txt')}`), 'a sent-back file is not on Waiting on you');
                 await ev(`document.querySelector('[data-needs-tab="agent"]').click(); true`); await waitFor(`!!(${row('Waiting file.txt')})`, 'it is on Waiting on an agent', 8000);
-                assert.ok(await ev(`(${row('Waiting file.txt')}).classList.contains('dt-read')`), 'a sent-back file remains visible and uncounted while waiting on its agent');
+                assert.ok(await ev(`(r=>r.classList.contains('dt-read')||(r.classList.contains('nl-row')&&!r.classList.contains('ir-unread')))(${row('Waiting file.txt')})`), 'a sent-back file remains visible and uncounted while waiting on its agent');
                 await ev(`document.querySelector('[data-needs-tab="you"]').click(); true`); await waitFor(`!!(${row('Replied file.txt')})?.closest('.needs-ledger')`, 'and back on Waiting on you', 8000); await ev(`document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()); true`);
                 // Every file with agent replies retains its new-comment count, decided or not.
                 if (!(await marker('Changes file.txt'))) failures.push(width + ': with changes requested AND an agent reply in the thread it is back, but its row does not say how many new comments: ' + await ev(`(${row('Changes file.txt')}).textContent`));
