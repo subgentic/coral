@@ -181,7 +181,7 @@ function drawTableRaw(col) {
         onSort: () => drawList(), // keep the no-goal navigation row last in either direction
         ...(finished.length ? { groupBy: g => ({ key: g.state === 'done' ? 'done' : 'open', label: g.state === 'done' ? `Done (${finished.length})` : 'Active' }), groupSorted: true } : {}),
         open: g => g.noGoal ? window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) : openGoal(g.id, true),
-        columns: GC.goalColumns({}, ['goal', 'state', 'progress', 'updated']), oneLine: true, resize: true, sortBar: false, bare: PHONE.matches, // a phone: no card around the rows (#12230)
+        columns: GC.goalColumns({ open: g => (g.noGoal ? window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) : openGoal(g.id, true)) }, ['goal', 'state', 'progress', 'updated']), oneLine: true, resize: true, sortBar: false, bare: PHONE.matches, // a phone: no card around the rows (#12230)
         ...(PHONE.matches ? { mail: g => (g.noGoal ? { lead: { icon: 'checklist', square: true, name: 'Tasks with no goal' }, title: g.title, snippet: '', state: '', time: '' } : { lead: { icon: 'flag', square: true, name: W.stateWord(g) }, title: `#${g.id} ${g.title}`, data: { goalId: String(g.id) }, state: W.stateWord(g), timeNode: GC.goalStateMark(g), time: `${looksDone(g) ? ', all tasks done' : ''}${totalOf(g.rollup) ? ` \u00b7 ${doneOf(g.rollup)}/${totalOf(g.rollup)}` : ''}` }) } : {}), // a phone's row, like the Inbox's Goals: a flag, the goal, its outcome, when it moved
     });
     if (PHONE.matches) { const bleed = el('div', 'goals-bleed'); bleed.append(table.el); col.append(bleed); } else col.append(table.el); // a phone: the rows run to the screen's edges (goals_phone.css)

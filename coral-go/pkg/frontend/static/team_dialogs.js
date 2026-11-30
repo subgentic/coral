@@ -1027,7 +1027,7 @@ async function launchTeam() {
                 const boardId = result.board_id || boardName; // the id the server made (a repeated name gets its own, "Create another"), not the label that was typed
                 const seen = _refreshAfterLaunch(server, { boardName: boardId });
                 // The team opens the way a single agent does (#5989): its board with the Team view beside it, and the goal, if one was typed, as the Operator's first message to the lead. On a remote this waits for the hub to see the team.
-                if (launched.length - failed.length > 0) _openLaunchedTeam(server, boardId, goal, agents, seen, settings.board, settings.save_goal);
+                if (launched.length - failed.length > 0) _openLaunchedTeam(server, boardId, goal, agents, seen, settings.board, settings.save_goal, settings.done_when);
             }
         }
     } catch (e) {
@@ -1048,11 +1048,11 @@ function firstTaskTitle(text) {
 }
 
 /** The first task as a task of the team, assigned to its lead (titled by its first sentence, the whole text the body), and, when asked, the team's goal with the task under it. A refusal is said in a toast and the board line still goes (#10007, #10279). */
-async function addFirstTask(key, lead, goal, saveGoal = false) {
+async function addFirstTask(key, lead, goal, saveGoal = false, doneWhen = '') {
     const title = firstTaskTitle(goal);
     const makeGoal = async () => { // the first task is also the team's goal, and the task is listed under it (#10279)
         try {
-            const g = await goalWrite(key, 'goal_create', 0, '/goals', 'POST', { title, ...(goal !== title ? { outcome: goal } : {}), subscriber_id: OPERATOR_ID }); // previewed first when the Hub asks for it (#13503)
+            const g = await goalWrite(key, 'goal_create', 0, '/goals', 'POST', { title, ...(goal !== title ? { outcome: goal } : {}), ...(doneWhen ? { done_when: doneWhen } : {}), subscriber_id: OPERATOR_ID }); // previewed first when the Hub asks for it (#13503)
             if (!g.ok) throw new Error(String(g.status));
             const id = Number((await g.json()).id) || null;
             if (id) showToast("Your first task is saved as the team's goal: it is on the Goals tab."); // the Goals 1 that appears says where it came from (#10532)
@@ -1076,7 +1076,7 @@ async function addFirstTask(key, lead, goal, saveGoal = false) {
     } catch { showToast('The team started, but the first task was not added to its Tasks tab.', true); }
 }
 /** Open the launched team, and post the goal to its lead: the agent named Orchestrator, else the first member. The goal that could not be sent is left in the message box of the team page's Messages tab with a toast, to send again without launching the team twice. */
-async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false) {
+async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false, doneWhen = '') {
     const key = identityKey(server, boardName);
     const lead = (agents.find(a => isOrchestrator(a.name)) || agents[0]).name;
     const content = goal ? `@${lead} ${goal}` : '';
@@ -1086,7 +1086,7 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
         const unsaved = await applyTeamBoardSettings(key, boardSettings); // Require a goal, the health check's rules and the messaging switches, held until the board existed (#7407)
         if (unsaved) showToast(unsaved, true, undefined, { action: { label: 'Open Team settings', onClick: () => window.showTeamWorkingModeWorkspace?.(key) } });
         if (goal) {
-            await addFirstTask(key, lead, goal, saveGoal); // the request is work on the Tasks tab as well as a line on the board (#10007)
+            await addFirstTask(key, lead, goal, saveGoal, doneWhen); // the request is work on the Tasks tab as well as a line on the board (#10007)
             const r = await boardFetch(key, '/messages', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1098,7 +1098,11 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
     try {
         await loadLiveSessions();
         const { openTeamPage } = await importOnce('./team_page.js');
-        await openTeamPage(key, { tab: sent ? 'needs' : 'messages' }); // sent: the Inbox, where the first approval arrives; failed: the Board, where the message box has the unsent text
+        if (sent) { // sent: the person stays where they started (the Inbox), and the toast is the way to the team
+            showToast(`Team "${boardName}" started.`, false, 8000, { action: { label: 'Open team', onClick: () => openTeamPage(key, { tab: 'needs' }) } });
+            return;
+        }
+        await openTeamPage(key, { tab: 'messages' }); // failed: the Board, where the message box has the unsent text
     } catch { /* the toast and the row are still there */ }
     const input = document.getElementById('mb-post-input');
     if (!sent) {
@@ -1108,7 +1112,7 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
     // Sent: the page opens on Needs you, where the Board's input is hidden — focus the heading (#16732). Failed: the Board tab is showing and the message box has the unsent text — focus the input so the person can re-send. A touch screen always gets the heading, whose focus does not raise the on-screen keyboard over a page nobody has looked at yet (#10281, #10067).
     const isPhone = window.matchMedia?.('(pointer: coarse)').matches || isPhoneLayout(); // the phone layout counts as a phone whether or not the browser says coarse (#10589)
     const heading = document.getElementById('team-page-title');
-    (sent || isPhone ? heading : input || heading)?.focus({ preventScroll: sent || isPhone });
+    (isPhone ? heading : input || heading)?.focus({ preventScroll: isPhone });
 }
 window.launchTeam = launchTeam;
 

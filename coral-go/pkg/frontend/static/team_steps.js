@@ -47,9 +47,10 @@ export function showTeamStep(step, { focus = false } = {}) {
     }
     const live = document.getElementById('team-step-live');
     if (live) live.textContent = `Step ${i + 1} of ${TEAM_STEPS.length}: ${STEP_NAMES[step]}`;
+    for (let e = document.getElementById(`team-panel-${step}`); e && e !== document.body; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; // a step opens at its top: the members' templates, not where the last step was scrolled to
     document.dispatchEvent(new CustomEvent('team-step-shown', { detail: { step } }));
     if (focus) {
         const first = { team: '#team-board-name', members: '#team-template-select' }[step];
-        (step === 'start' ? document.getElementById('team-goal') : document.querySelector(first))?.focus();
+        (step === 'start' ? document.getElementById('team-goal') : document.querySelector(first))?.focus({ preventScroll: true });
     }
 }

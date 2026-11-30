@@ -46,7 +46,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click();true`);
             await waitFor(`!document.querySelector('#artifact-viewer .artifact-viewer-menu').hidden`,at+'viewer More opens');
             const menu=await ev(`[...document.querySelectorAll('#artifact-viewer .menu-item')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())`);
-            for(const label of ['Approve with a note','Refuse','Copy version ID'])assert.ok(menu.includes(label),at+'viewer retains '+label+': '+JSON.stringify(menu));
+            for(const label of ['Refuse','Copy version ID'])assert.ok(menu.includes(label),at+'viewer retains '+label+': '+JSON.stringify(menu));
             assert.ok(menu.every(t=>!/Ignore/.test(t)),at+'no obsolete Ignore wording');
             await shot('needs-actions-viewer-'+w);
             await ev(`document.querySelector('.artifact-viewer-close').click();true`);

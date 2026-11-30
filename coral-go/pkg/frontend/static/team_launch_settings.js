@@ -82,7 +82,8 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
         groups: [
             { id: 'start', label: 'Start', icon: 'play_arrow', fields: [
                 { key: 'first_task', type: 'textarea', id: 'team-goal', label: 'What should the team work on?', help: 'Optional. It goes to the Orchestrator as the first task. Templates do not save goals or the first task.', wide: true, rows: 4, placeholder: 'For example: build a small invoice calculator', attrs: { maxlength: '2000' } },
-                { key: 'save_goal', type: 'toggle', id: 'team-save-goal', label: "Also save this as the team's goal", help: 'The first task is then listed under that goal on the Goals tab.' },
+                { key: 'save_goal', type: 'toggle', id: 'team-save-goal', labelId: 'team-save-goal-l', label: "Also save this as the team's goal", help: 'The first task is then listed under that goal on the Goals tab.' },
+                { key: 'done_when', type: 'textarea', id: 'team-done-when', label: 'Done when', optional: true, help: 'How you will know the goal is met. It starts as your first task.', wide: true, rows: 2, disabledWhen: v => !v.save_goal && 'Needs the goal switch above.' },
                 { key: 'custom_instructions', type: 'textarea', id: 'team-custom-instructions', label: 'Additional instructions', help: 'Optional.', wide: true, rows: 4, placeholder: 'Team-specific conventions' },
             ] },
             { id: 'workflow', label: 'Workflow', icon: 'account_tree', fields: [
@@ -113,6 +114,12 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
         state.textContent = !sw.checked ? "Off: the first task will not be saved as a goal." : task && task.value.trim() ? "On: the first task will also be the team's goal." : "On: a first task, once you write one, will also be the team's goal.";
     };
     host.addEventListener('input', syncGoalState, on); host.addEventListener('change', syncGoalState, on);
+    host.addEventListener('input', e => { // Done when starts as the first task and follows it until the person writes their own
+        const d = document.getElementById('team-done-when'); if (!d) return;
+        if (e.target === d) d.dataset.own = d.value.trim() ? '1' : '';
+        else if (e.target.id === 'team-goal' && !d.dataset.own) d.value = e.target.value;
+    }, on);
+    host.addEventListener('click', e => { const l = e.target.closest?.('#team-save-goal-l'); if (l) document.getElementById('team-save-goal')?.click(); }, on); // the words flip the switch too (the label has no for, so a click on it did nothing)
     _view.ready.then(syncGoalState);
     _view.ready.then(syncMenuStates);
 }
@@ -122,13 +129,14 @@ export function mountTeamLaunchSettings(firstTask = '', saveGoal = true) {
  * settings) is the PUT after it. `problem` is { text } for a field out of its range, with its tab open and the field focused.
  */
 export function readTeamLaunchSettings() {
-    const out = { working_mode: null, health_monitor: undefined, board: null, problem: null, save_goal: true };
+    const out = { working_mode: null, health_monitor: undefined, board: null, problem: null, save_goal: true, done_when: '' };
     if (!_view) return out;
     const check = _view.validate({ focus: true });
     if (!check.ok) { out.problem = { text: document.querySelector('#team-start-host .sv-error:not([hidden])')?.textContent?.trim() || 'Check the settings of this step.' }; return out; }
     const v = _view.values();
     const wm = { mode: v.mode || 'none', dependency_guidance: !!v.dependency_guidance, asks_are_tasks: !!v.asks_are_tasks, custom_instructions: String(v.custom_instructions || '').trim() };
     if (wm.mode !== 'none' || wm.dependency_guidance || wm.asks_are_tasks || wm.custom_instructions) out.working_mode = wm; // a new team has Turn requests for work into tasks on: it is sent unless the person turned it off
+    out.done_when = String(v.done_when || '').trim();
     out.save_goal = !!v.save_goal; // the first task's goal (team_dialogs.js): on by default
     const board = {};
     if (v.require_goal) board.require_goal = true;

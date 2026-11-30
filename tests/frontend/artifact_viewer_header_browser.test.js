@@ -46,7 +46,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(g.headRows <= 3, `${w}: the header is the name with Comments and ⋯, then the version and status, then the from line (it was four): ${g.headRows}`);
             }
             assert.ok(!g.rows.versionBar && !g.rows.reviewBar, `${w}: no separate version bar or review bar row: ` + JSON.stringify(g.rows));
-            assert.ok(!g.visibleAtRest.newtab && !g.visibleAtRest.download && !g.visibleAtRest.note && !g.visibleAtRest.compare, `${w}: Open in new tab, Download, Approve with a note and Compare are in menus, not on the row: ` + JSON.stringify(g.visibleAtRest));
+            assert.ok(!g.visibleAtRest.newtab && !g.visibleAtRest.download && g.visibleAtRest.note && !g.visibleAtRest.compare, `${w}: Open in new tab, Download and Compare are in menus, and Approve with comment is on the row: ` + JSON.stringify(g.visibleAtRest));
             assert.ok(w <= 390 ? g.headRows <= 4 : g.headRows === 1, `${w}: the controls are on ${w <= 390 ? 'at most four short lines (slice d makes the phone two plus a bottom bar)' : 'one line'}: ${g.headRows}`);
             assert.ok(g.above <= (w <= 390 ? 230 : 110), `${w}: the controls above the file take at most ${w <= 390 ? 230 : 110} px (they take ${g.above}; before: 168 at 1280 and 379 at 390): the from line and the header`);
             // opening Details hides none of the header's other buttons, and the open box has its own Hide details at its top right (#12786)
@@ -66,7 +66,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
             await waitFor(`!!document.querySelector('.artifact-viewer-menu:not([hidden])')`, `${w}: the ⋯ menu opens`, 4000);
             const items = await ev(`[...document.querySelectorAll('.artifact-viewer-menu [role=menuitem]')].filter(e => e.getClientRects().length).map(e => e.textContent.trim())`);
-            assert.deepEqual(items.filter(t => t !== 'Details' && t !== 'Full screen' && t !== 'Exit full screen'), ['Approve with a note', 'Refuse', 'Wait for agent', 'Remove from review', 'Copy file ID', 'Copy version ID', 'Copy for an agent', 'Open in new tab', 'Download'], `${w}: the ⋯ menu holds the less used (Refuse too while a decision waits, #20241), and Remove from review for a file that is in review (#13152; Details and Full screen when the layout needs them): ` + JSON.stringify(items));
+            assert.deepEqual(items.filter(t => t !== 'Details' && t !== 'Full screen' && t !== 'Exit full screen'), ['Refuse', 'Wait for agent', 'Remove from review', 'Copy file ID', 'Copy version ID', 'Copy for an agent', 'Open in new tab', 'Download'], `${w}: the ⋯ menu holds the less used (Refuse too while a decision waits, #20241), and Remove from review for a file that is in review (#13152; Details and Full screen when the layout needs them): ` + JSON.stringify(items));
             await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
             // the version list holds Compare
             await ev(`document.querySelector('.av-current').click(); true`);
@@ -87,7 +87,7 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${H3}', { filename: 'release-plan.md', board: 'team-a' })).then(() => true)`);
                 await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`, `${w}: reopened, waiting for the review (${how})`, 8000);
                 if (how === 'note') {
-                    await ev(`document.querySelector('.artifact-viewer-more').click(); document.querySelector('.artifact-review-note').click(); true`);
+                    await ev(`document.querySelector('.artifact-review-note').click(); true`);
                     // #15545: the menu item opens the review form (one comment box); Approve with comment sends it
                     await waitFor(`!!document.querySelector('.artifact-review-form:not([hidden]) .artifact-review-approve-note')`, `${w}: the review form opens`, 4000);
                     await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Fine, mind the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.artifact-review-approve-note').click(); return true; })()`);

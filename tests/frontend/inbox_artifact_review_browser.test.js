@@ -193,7 +193,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`),/12 items/,'the list and the badge agree after review');
                 if(width===1280){
                     // #11888: Approve with a note, from the row's More menu: a dialog with one short note; the approval goes out once with the note, the row leaves Needs you
-                    await viewerOpen('Review file 02.txt'); await ev(`document.querySelector('.artifact-viewer-more').click();true`); // Approve with a note is in the viewer's menu, beside Approve
+                    await viewerOpen('Review file 02.txt'); // Approve with comment is a button on the viewer's header, beside Approve
                     await waitFor(`!!document.querySelector('.artifact-review-note')`,'the viewer offers Approve with a note',4000);
                     await ev(`document.querySelector('.artifact-review-note').click();true`);
                     await waitFor(`!!document.querySelector('.artifact-review-form:not([hidden]) #artifact-review-text')`,'the viewer opens its comment box',4000); // the viewer's own comment box, not the old row dialog

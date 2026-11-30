@@ -15,7 +15,6 @@ const { agentCopyText } = await importOnce('./agent_doc_map.js');
 import { foldWayBack } from './way_back.js';
 import * as W from './goal_words.js';
 const C = await importOnce('./goal_closed_words.js'); // who closed a goal, and what Close and Reopen do (#15244): loads with the goal page
-const { shortTitle } = await importOnce('./goal_short.js');
 import { onGoalsSeq } from './goals_feed.js';
 import { markHidden } from './visible_marks.js';
 import { looksDone, hiddenList, hideGoalDone, quietEndsAt } from './goal_done.js';
@@ -202,8 +201,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (menuItems.length) acts.append(moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' }));
         row.append(acts); main.append(row);
         if (W.isOpenGoal(g) && operatorChangesNeedNewer(sp.server)) { const note = el('p', 'goals-note goals-ops-note', operatorChangesNote()); note.setAttribute('role', 'note'); main.append(note); } // an older computer behind a Hub: the two buttons are hidden, and the page says why (#13517)
-        const h = el('h2', 'goals-detail-title', shortTitle(g.title)); h.dataset.goalId = String(g.id); h.tabIndex = -1; if (phone) { row.classList.add('goal-head-phone'); } h.id = 'goals-detail-title';
-        row.append(h); if (g.title && shortTitle(g.title) !== g.title.trim()) { const full = el('p', 'goals-note', g.title); row.after(full); } // the heading is the short name; the whole title is the line under it (#15245)
+        const h = el('h2', 'goals-detail-title', g.title || `Goal ${g.id}`); h.dataset.goalId = String(g.id); h.tabIndex = -1; if (phone) { row.classList.add('goal-head-phone'); } h.id = 'goals-detail-title';
+        row.append(h); // the heading is the whole goal name, not cut at the colon
         // the title is in the header row: a phone puts the back beside it and the link and actions under (team_page.css), as on the task page
         foldWayBack(main, '.goals-back', '.goals-detail-title');
         const line = el('div', 'goals-detail-line'); line.append(stateChip(g));

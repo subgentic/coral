@@ -36,6 +36,8 @@
     .artifact-review-state { padding: 2px 6px; }
     .artifact-viewer-chips > .artifact-review-state:not([hidden]) { display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the status uses the room beside the version controls; wider fonts must not force an extra row for a fraction of a pixel (#12913). Its full text stays accessible. */
     .artifact-viewer-foot .artifact-review-approve, .artifact-viewer-foot .artifact-review-changes { flex: 1 1 0; min-height: 44px; }
+    .artifact-viewer-foot { flex-wrap: wrap; }
+    .artifact-viewer-foot .artifact-review-note { flex: 1 0 100%; min-height: 44px; order: 5; } .artifact-viewer-foot .artifact-review-note[hidden] { display: none; } /* Approve with comment: its own row under Approve and Request changes */
     .artifact-review { flex: 0 0 auto; min-height: 0; max-height: max(120px, calc(var(--visual-viewport-height, 100dvh) - 260px)); overflow-y: auto; } /* the change-request form scrolls inside what the keyboard leaves, so Send is reachable (#12226 review); it does not shrink under the file below it, which scrolls instead, so Cancel is not cut off (#17131) */
     .artifact-viewer-foot .artifact-review-approve[hidden], .artifact-viewer-foot .artifact-review-changes[hidden] { display: none; }
     .artifact-viewer[data-review-form-open] .artifact-viewer-foot { display: none; } /* the note form's Send request / Approve with comment / Cancel are the only actions while it is open; Cancel or send brings the bar back (#20736, the Operator: multiple Approve buttons) */
