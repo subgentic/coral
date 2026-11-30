@@ -60,6 +60,7 @@ const BASE = require('./test_base').BASE;
         for (const theme of ['dark', 'light']) {
             const at = `390 ${theme}: `;
             await open(390, theme);
+            await ev(`document.querySelectorAll('.list-bar-search-wrap.phone-searched').forEach(w => w.classList.remove('phone-searched')); true`); // the race UI/UX hit: the bar drawn after the top bar's pill last painted (task #22621); the bar alone must hide its search
             const b = await bar(), order = b.items.map(i => i.what).filter(w => w !== 'title');
             assert.deepEqual(order, ['group', 'filters'], at + "the mock's 390: Group and the Filters icon: " + JSON.stringify(b.items.map(i => [i.what, i.text])));
             const by = Object.fromEntries(b.items.map(i => [i.what, i]));
