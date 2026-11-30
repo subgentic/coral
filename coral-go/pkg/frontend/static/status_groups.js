@@ -175,7 +175,7 @@ export function nameButton() {
 for (const t of ['change', 'click']) document.addEventListener(t, () => setTimeout(nameButton)); // after the bar's own handlers have set the filters
 nameButton();
 
-export function lay(regular, limits, archived, renderRow, wrap) {
+export function lay(regular, archived, renderRow, wrap) {
     arch = archived;
     mountGroupBy();
     mountSearchFit();
@@ -183,9 +183,7 @@ export function lay(regular, limits, archived, renderRow, wrap) {
     const g = groupBy();
     if (g.server || g.team || g.task) groupByStyles(); // a grouped view is drawing: its sheet (none ticked: only the bundle's)
     if (g.team) return null;
-    const sleeping = limits?.sleeping || [];
-    if (limits) limits.sleeping = []; // drawn here, with the rest: render.js has none left to draw under the Team groups
-    const all = [...regular, ...sleeping, ...archived.filter(doneToday)];
+    const all = [...regular, ...archived.filter(doneToday)];
     const rows = list => list.map(s => withTaskLine(rowHtml(s, renderRow), s)).join('');
     const view = own => (g.task ? rows(own.filter(isOrch)) + taskSplit(own.filter(s => !isOrch(s)).sort((a, b) => age(a) - age(b)), '*', rows) : renderStatusGroups(own, renderRow)); // the Task box without Team: the orchestrators are the first rows of the list (or of their computer), above the split and in neither group
     return { h: wrap(all, view), a: archived.filter(s => !doneToday(s)) };

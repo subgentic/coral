@@ -3,7 +3,7 @@ import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 import { escapeAttr } from './html_escape.js';
 /* Presentation only: the server owns detection and delivery gates. Never infer a limit from chat words. */
-const VENDORS = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
+const VENDORS = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini' };
 export function usageLimit(s, now = Date.now()) {
     const b = s?.blocked;
     if (s?.sleeping || s?.waiting_for_input || s?.stuck || s?.not_started || b?.kind !== 'usage_limit') return null;
@@ -60,8 +60,8 @@ const DISMISSED = 'coral-usage-limit-dismissed'; // read here, written by usage_
 const readDismissed = () => { try { return browserLocal.get(DISMISSED) || ''; } catch { return ''; } };
 /** The summary's identity: the limited agents and their reset minutes. A new agent, or a new reset time, is a new key, so a dismissed summary comes back. */
 const summaryKey = limited => limited.map(s => { const l = usageLimit(s); return `${s.session_id}@${l.at ? Math.floor(l.at / 60000) : ''}`; }).sort().join(',');
-/** Markup stays lazy too; row rendering and escaping are the list's existing helpers. */
-export function usageLimitList(sessions, renderRow, esc) {
+/** The summary above the list (#21676), lazy markup like the rows' own. A limited agent stays in its team's group, in its place, with its pill and reset line: no section of its own (task #22879, the Operator's report). */
+export function usageLimitSummary(sessions, esc) {
     const limited = sessions.filter(s => usageLimit(s));
     if (limited.length) { loadStyles('usage_limit.css'); importOnce('./usage_limit_actions.js'); } // the dismiss's action, lazy too
     const summary = usageLimitGroups(limited, Date.now()).map(g => {
@@ -72,12 +72,7 @@ export function usageLimitList(sessions, renderRow, esc) {
         const phone = g.at ? `${name} ${g.count === 1 ? 'resets' : 'reset'} ${time}` : `${name}: reset time unknown`;
         return `<p class="usage-limit-desktop">${desktop}</p><p class="usage-limit-phone">${phone}</p>`;
     }).join('');
-    return {
-        regular: sessions.filter(s => !usageLimit(s) && (!limited.length || !s.sleeping)),
-        sleeping: limited.length ? sessions.filter(s => s.sleeping) : [],
-        summary: limited.length && readDismissed() !== summaryKey(limited) ? `<li class="usage-limit-summary" aria-label="${escapeAttr(usageLimitSummaries(limited).join('. '))}"><span class="usage-limit-mark" aria-hidden="true">!</span><div>${summary}<small>Coral sends nothing to them until then. Other agents carry on.</small></div><button type="button" class="btn btn-icon usage-limit-dismiss" data-on-click="usage-limit-dismiss" data-key="${escapeAttr(summaryKey(limited))}" aria-label="Dismiss the usage limit summary" title="Dismiss"><span class="material-icons" aria-hidden="true">close</span></button></li>` : '',
-        waiting: limited.length ? `<li class="usage-limit-heading" role="heading" aria-level="2"><span class="usage-limit-desktop">Waiting for a usage limit to reset · ${limited.length}</span><span class="usage-limit-phone">Usage limit · ${limited.length}</span></li>` + limited.map(s => renderRow(s, '__usage_limit__', true, false, '')).join('') : '',
-    };
+    return limited.length && readDismissed() !== summaryKey(limited) ? `<li class="usage-limit-summary" aria-label="${escapeAttr(usageLimitSummaries(limited).join('. '))}"><span class="usage-limit-mark" aria-hidden="true">!</span><div>${summary}<small>Coral sends nothing to them until then. Other agents carry on.</small></div><button type="button" class="btn btn-icon usage-limit-dismiss" data-on-click="usage-limit-dismiss" data-key="${escapeAttr(summaryKey(limited))}" aria-label="Dismiss the usage limit summary" title="Dismiss"><span class="material-icons" aria-hidden="true">close</span></button></li>` : '';
 }
 export function usageLimitPresentation(s, key, derive, opts) {
     if (s?.blocked?.kind !== 'usage_limit' || s.sleeping || ['stuck', 'needs_input', 'check_terminal'].includes(key)) return key;
