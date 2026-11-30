@@ -11,12 +11,14 @@ let pictures, pictureProject;
 export function mountBoardPictures(project) {
     const input = document.getElementById('mb-post-input');
     if (!input || (pictureProject === project && pictures?.node.isConnected)) return;
-    if (pictures) { pictures.destroy(); pictures.node.replaceWith(input); }
+    if (pictures) { pictures.destroy(); pictures.node.replaceWith(input); pictures.picker?.remove(); }
     pictureProject = project;
     pictures = mountFieldPictures(input, { project, scope: 'chat', field: 'content' });
     const add = pictures.node.querySelector('.ac-add-image');
     const label = document.createElement('span'); label.textContent = add.textContent;
     add.replaceChildren(createFileIcon('image.png', false, false, 'image/png'), label);
+    const picker = add.closest('.ac-picker'), card = input.closest('.mb-post-card'), send = card?.querySelector('.mb-post-send-btn');
+    if (send) { card.insertBefore(picker, send); pictures.picker = picker; } // every view (Chat and Table): the picture icon sits on the text's row, between the text and Send, not on a row of its own (task #23098)
     const syncHint = () => { pictures.node.querySelector('.ac-images-hint').hidden = pictures.items().length === 0; };
     pictures.listen(syncHint); syncHint(); // board composer only: keep the full placeholder, reveal privacy words with the first picture
 }
