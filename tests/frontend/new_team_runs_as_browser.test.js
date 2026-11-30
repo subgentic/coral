@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installNT, N, T, openNewTeam, stubModels } = require('./helpers/new_team');
 const { fillFirstTask } = require('./helpers/first_task');
+const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 
 (async () => {
@@ -66,7 +67,7 @@ const BASE = require('./test_base').BASE;
         check(by.Orchestrator && by.Orchestrator.model === 'claude-big' && modeOf(by.Orchestrator, teamMode) === 'acceptEdits', `the Orchestrator is saved with claude-big and Accept edits: ${JSON.stringify(by.Orchestrator)}`);
         check(by[workers[0]] && by[workers[0]].model === 'claude-big' && modeOf(by[workers[0]], teamMode) === 'plan', `${workers[0]} (set by hand) keeps claude-big and takes Plan: ${JSON.stringify(by[workers[0]])}`);
         for (const w of workers.slice(1)) check(!by[w].model && modeOf(by[w], teamMode) === 'plan', `${w} follows the Workers row: Default model (it was cleared) and Plan: ${JSON.stringify(by[w])}`);
-    } finally { await client.close(); }
+    } finally { await removeBoards(ev, ['qa-board-7']); await client.close(); } // the stubbed launch answers board qa-board-7, and the page then really writes the first task's board line there (task #22821's first task): take it away (#4959)
     assert.deepEqual(problems, [], 'Workers run as / Orchestrators run as:\n  ' + problems.join('\n  '));
     console.log('PASS Workers run as and Orchestrators run as: each row sets exactly its members, a member set by hand keeps its own, the request carries each model and mode');
 })().catch(e => { console.error(e); process.exit(1); });
