@@ -70,20 +70,23 @@ const B = 'goal-done-' + Date.now().toString(36);
             await openNeeds();
             await waitFor(`[...document.querySelectorAll('${T} .nl-row')].some(tr => tr.querySelector('.nl-title') && tr.dataset.needsKey.includes('goal_done:'))`, `${theme}: the goal item`, 20000);
         { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/inbox-goal-done-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } // the row as the approved list draws it (#19824)
+            await ev(`[...document.querySelectorAll('${T} .nl-row')].find(r=>r.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').click();true`);
+            await waitFor(`[...document.querySelectorAll('${T} .nl-row')].find(r=>r.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,theme+': goal More opens');
             const g = await ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.dataset.needsKey.includes('goal_done:')), box = tr.querySelector('.inbox-goaldone-actions'), td = box.closest('.nl-body'), R = e => e.getBoundingClientRect(),
                 btns = [...box.querySelectorAll(':scope > button, :scope > .inbox-row-more > button')].filter(b => R(b).width > 0), tr_ = R(tr), c = e => { const r = R(e); return (r.top + r.bottom) / 2; },
                 px = col => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); },
                 lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); },
                 ratio = (a, b) => { const x = lum(px(a)), y = lum(px(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); },
                 bgOf = e => { for (let n = e; n; n = n.parentElement) { const v = getComputedStyle(n).backgroundColor; if (px(v).length && !/rgba\(.*, 0\)|transparent/.test(v)) return v; } return getComputedStyle(document.body).backgroundColor; },
-                d = [...tr.querySelectorAll('.nl-hover-actions button')].find(b => /^Dismiss$/.test(b.textContent.trim())), cs = d && getComputedStyle(d), bg = bgOf(td);
+                d = [...tr.querySelectorAll('[role=menuitem]')].find(b => /^Dismiss$/.test(b.textContent.trim())), cs = d && getComputedStyle(d), bg = d && bgOf(d);
                 return { n: btns.length, names: btns.map(b => b.textContent.trim() || b.getAttribute('aria-label')), centres: btns.map(b => Math.round(c(b))), rowCentre: Math.round((tr_.top + tr_.bottom) / 2), tdAlign: getComputedStyle(td).verticalAlign,
                     border: cs && parseFloat(cs.borderTopWidth), text: cs && ratio(cs.color, bg), edge: cs && ratio(cs.borderTopColor, bg), rowH: Math.round(tr_.height), fits: box.scrollWidth <= box.clientWidth + 1 }; })()`);
             assert.ok(g.n >= 2 && g.names.slice(0, 2).join() === 'Close goal,Not yet', `${theme}: the three buttons (an unread row has no three dots on a desktop: its menu is only Mark unread, for a row already read): ` + JSON.stringify(g));
             assert.ok(Math.max(...g.centres) - Math.min(...g.centres) <= 1, `${theme}: the buttons (and the three dots, when the row has them) are on one line (same centre): ` + JSON.stringify(g));
             assert.ok(g.centres[0] > g.rowCentre && g.centres[0] < g.rowCentre + g.rowH / 2, `${theme}: the actions are on the row's bottom line, under its text (#15162): ` + JSON.stringify(g));
-            assert.ok(g.border >= 1 && g.edge >= 3 && g.text >= 4.5, `${theme}: Dismiss has an outline (3:1) and words at 4.5:1: ` + JSON.stringify(g));
+            assert.ok(g.text >= 4.5, `${theme}: More Dismiss has words at 4.5:1: ` + JSON.stringify(g));
             assert.ok(g.fits, `${theme}: nothing is cut off in the actions cell: ` + JSON.stringify(g));
+            await ev(`[...document.querySelectorAll('${T} .nl-row')].find(r=>r.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').click();true`);
         }
         if (process.env.CORAL_SCREENSHOT_DIR) { // the row on a phone, for the review page (#19841)
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -154,7 +157,9 @@ const B = 'goal-done-' + Date.now().toString(36);
         const rowAt = await ev(`(() => { const r = [...document.querySelectorAll('${T} .nl-row')].find(tr => tr.dataset.needsKey.includes('goal_done:')); r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return { x: Math.round(b.left + 40), y: Math.round(b.top + b.height / 2) }; })()`);
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: rowAt.x, y: rowAt.y }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the pointer events reach the page
         const dismissAt = Date.now();
-        await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr => tr.dataset.needsKey.includes('goal_done:')).querySelector('button[aria-label^="Dismiss"]').click(); true`);
+        await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').click();true`);
+        await waitFor(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,'goal More opens for Dismiss');
+        await ev(`[...document.querySelectorAll('${T} .nl-row')].find(tr=>tr.dataset.needsKey.includes('goal_done:')).querySelectorAll('[role=menuitem]').forEach(b=>{if(b.textContent.trim()==='Dismiss')b.click()});true`);
         await waitFor(`![...document.querySelectorAll('${T} .nl-row')].some(tr => tr.querySelector('.nl-title') && tr.dataset.needsKey.includes('goal_done:'))`, 'the item gone after Dismiss', 8000);
         assert.ok(Date.now() - dismissAt < 4000, `the dismissed goal left at once under a resting pointer (took ${Date.now() - dismissAt} ms)`);
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 });

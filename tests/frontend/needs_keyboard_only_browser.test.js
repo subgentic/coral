@@ -1,5 +1,5 @@
 // The Needs you list by keyboard alone (#17226, walk 56 and walk 79; the approved list of #22094 on the row library, task #22474: article.nl-row rows under the "Not tied to a goal" group head, itself a library row
-// .nl-group-head that is a stop of the list): Up and Down, Home and End move between the rows and the group head, a Dismiss by keyboard (the row's hover Dismiss in .nl-hover-actions) leaves the keyboard on the next row (the previous at the end), never the page, and the focus ring of that button is drawn in full, not
+// .nl-group-head that is a stop of the list): Up and Down, Home and End move between the rows and the group head, a Dismiss by keyboard (the row's More menu Dismiss) leaves the keyboard on the next row (the previous at the end), never the page, and the focus ring of that button is drawn in full, not
 // clipped by the row or the list. 1280 and 390 px; the agents are mocked (inbox_answer_keyboard's setup, two agents asking a question: a permission prompt has no Dismiss in the approved list, needs_ledger_browser).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -49,8 +49,17 @@ const { coralReady } = require('./helpers/wait');
             if (JSON.stringify(walk) !== JSON.stringify([stops[2], stops[1], stops[2], stops[0]])) problems.push(`${w}: Down, Up, End, Home move between the rows (the keyboard went ${JSON.stringify(walk)}, the stops are ${JSON.stringify(stops)})`);
             if (!mobile) {
                 // (2) the focus ring of the row's Dismiss is drawn whole: an outline of 2 px or more, inside every box that clips
-                // the row's Dismiss shows while the keyboard is in the row: the keyboard reaches it with Tab from the row
-                const toDismiss = async who => { await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.dataset.needsKey.endsWith(':${who}-id')).focus(); true`); for (let i = 0; i < 12 && !(await ev(`document.activeElement.matches('.nl-hover-actions button') && document.activeElement.textContent.trim() === 'Dismiss'`)); i++) await key('Tab', 9); return ev(`document.activeElement.matches('.nl-hover-actions button') && document.activeElement.textContent.trim() === 'Dismiss' && !!document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`); };
+                // Tab reaches More; Enter and ArrowDown reach its Dismiss
+                const toDismiss = async who => {
+                    await key('Escape',27);
+                    await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.dataset.needsKey.endsWith(':${who}-id')).focus(); true`);
+                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('.nl-more-toggle') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`));i++) await key('Tab',9);
+                    if (!await ev(`document.activeElement.matches('.nl-more-toggle') && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`)) return false;
+                    await key('Enter',13,'\r');
+                    await waitFor(`document.querySelector('.nl-row[data-needs-key$=":${who}-id"] .ir-more')?.getAttribute('aria-expanded') === 'true'`, `${w}: keyboard opens ${who}'s More`);
+                    for (let i=0;i<12 && !(await ev(`document.activeElement.matches('[role=menuitem]') && document.activeElement.textContent.trim()==='Dismiss'`));i++) await key('ArrowDown',40);
+                    return ev(`document.activeElement.matches('[role=menuitem]') && document.activeElement.textContent.trim()==='Dismiss' && document.activeElement.closest('.nl-row')?.dataset.needsKey.endsWith(':${who}-id')`);
+                };
                 const DISMISS = `document.activeElement`;
                 if (!await toDismiss('dev')) problems.push(`${w}: Tab from a row reaches its Dismiss (the keyboard is on ${await where()})`);
                 await sleep(400); // sleep-ok: a button's outline transition ends before its ring is measured

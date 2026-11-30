@@ -46,7 +46,7 @@ const MENU = { question: 'Quick safety check: Is this a project you created or o
             await waitFor(`document.querySelectorAll('${T} .inbox-only-reject').length === 3`, `${at}three trust notes`, 15000);
             await waitFor(`(() => { const t = document.querySelector('${LIST}'); const k = t.innerText + ':' + Math.round(t.getBoundingClientRect().height); if (window.__ntn !== k) { window.__ntn = k; window.__ntnAt = performance.now(); return false; } return performance.now() - window.__ntnAt > 600; })()`, `${at}the rows have settled`, 8000);
             await shot(`needs-trust-note-${where}-${w}`);
-            if (mobile && where === 'inbox') for (let i = 0; i < 3; i++) { // the library's ⋯ menu is built on its first open
+            if (where === 'inbox') for (let i = 0; i < 3; i++) { // the library's ⋯ menu is built on its first open
                 const more = `[...document.querySelectorAll('${ROWS}')].filter(tr => tr.querySelector('.inbox-only-reject'))[${i}].querySelector('.ir-more')`;
                 await ev(`${more}.click(); true`);
                 await waitFor(`${more}.getAttribute('aria-expanded') === 'true' && [...${more}.parentElement.querySelectorAll('[role=menu] .menu-item')].some(b => b.getClientRects().length)`, `${at}row ${i + 1}'s ⋯ menu opens`, 8000);
@@ -61,7 +61,7 @@ const MENU = { question: 'Quick safety check: Is this a project you created or o
             console.log(`${at}` + JSON.stringify(r.map(x => ({ tr: x.textRight, nr: x.noteRight, cr: x.clipRight, ov: x.noteOverflow, out: x.outside, over: x.over, b: x.btnCount }))));
             check(`${at}three rows with the note`, r.length === 3 && r.every(x => /^Folder trust is unavailable here\. Coral does not trust a shared or shallow folder, or one that other people on this computer can write into, from here\. Open the agent to review it\.$/.test(x.text)), JSON.stringify(r.map(x => x.text.slice(0, 30))));
             check(`${at}the whole sentence is inside its row: nothing cut at the right edge`, r.every(x => !x.noteOverflow && x.textRight <= x.clipRight + 1), JSON.stringify(r.map(x => [x.textRight, x.clipRight, x.noteOverflow])));
-            check(`${at}No, exit (and Dismiss on a wide row; on a phone it is in the three dots) stay inside their row`, r.every(x => x.outside === 0 && x.btnCount >= (mobile ? 1 : 2) && (where === 'team' || (x.names.includes('No, exit') && (mobile ? x.menu.includes('Dismiss') : x.names.includes('Dismiss'))))), JSON.stringify(r.map(x => [x.outside, x.btnCount, x.names, x.menu])));
+            check(`${at}No, exit stays inside its row and More holds Dismiss`, r.every(x => x.outside === 0 && x.btnCount >= (mobile ? 1 : 2) && (where === 'team' || (x.names.includes('No, exit') && x.menu.includes('Dismiss')))), JSON.stringify(r.map(x => [x.outside, x.btnCount, x.names, x.menu])));
             if (mobile) check(`${at}the note is inset like the button above it: not flush with the screen's left edge, 12 px clear on the right`, r.every(x => x.btnLeft !== null && x.noteLeft >= x.btnLeft - 1 && x.textRight <= w - 12), JSON.stringify(r.map(x => [x.noteLeft, x.btnLeft, x.textRight])));
             check(`${at}no row runs over the next`, r.every(x => !x.over), JSON.stringify(r.map(x => x.over)));
         }
