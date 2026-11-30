@@ -55,7 +55,7 @@ const BASE = require('./test_base').BASE;
             await shot(`kinds-panel-open-${tag}`);
             assert.equal(await badge(), '1', `${tag}: the Filters icon counts the kinds as one filter that is on`);
             if (!phone) assert.equal(await chipText(), 'Kind: 2 kinds', `${tag}: a chip says the kinds are on`);
-            if (w >= 1100) { const g = await ev(`(() => { const r = e => document.querySelector('.al-bar ' + e)?.getBoundingClientRect(); return { group: Math.round(r('.al-visible-group').right), imp: Math.round(r('.al-important').left) }; })()`); assert.ok(g.imp - g.group >= 40, `${tag}: with a chip on, Important still sits at the right, not against Group by: ${JSON.stringify(g)}`); }
+            if (w >= 1100) { const g = await ev(`(() => { const r = e => document.querySelector('.al-bar ' + e)?.getBoundingClientRect(); return { group: Math.round(r('.al-visible-group').right), imp: Math.round(r('.al-important').left) }; })()`); assert.ok(g.imp >= g.group && g.imp - g.group <= 24, `${tag}: with a chip on, Important still sits right after Group by in the left cluster of row 2 (task #23103's layout): ${JSON.stringify(g)}`); }
             assert.deepEqual(await clipped(), [], `${tag}: nothing in the top line is cut`);
             const heights = await ev(`[...document.querySelectorAll('.al-bar :is(.list-bar-toggle, .al-visible-group > button, .al-important)')].filter(b => b.getClientRects().length).map(b => [b.className, Math.round(b.getBoundingClientRect().height)])`);
             assert.ok(heights.length >= 2 && heights.every(([, h]) => h >= (phone ? 44 : 28)), `${tag}: the controls are ${phone ? '44 px' : 'a normal height'}: ${JSON.stringify(heights)}`);
