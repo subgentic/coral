@@ -58,6 +58,8 @@ scratch files "internal"; a file for other agents or for yourself (logs, patches
 nothing is stored. Test screenshots, logs and walk evidence are not for review: upload them without the tag and link them in your post.
 The tag is also refused for a file Needs you cannot show inline (it shows Markdown, HTML, an image, a PDF, a CSV or TSV table and other text).
 
+--goal N ties the file to that goal of your team (any upload). With no --goal and no task that has a goal, a file goes to the one active goal you drive; with none or several it is tied to no goal. Name the goal when you upload a goal's plan before any task.
+
 --kind says what a file for review is, so the Operator can choose what reaches Needs you; no --kind is a plain file, which cannot be muted. Coral checks the fact for a kind, not your word:
 done needs --task N of an OPERATOR task assigned to you (the file that says it is finished; the task may already be completed), or --goal N for a goal's finished result (the goal's driver or the Orchestrator; the goal may already be closed); release needs --task N of the task titled exactly Release vX.Y.Z assigned to you;
 decided is accepted only from the team's Orchestrator; a digest is written only by Coral. Anything else is refused in words. The kind belongs to the file's series: a new version
@@ -183,8 +185,8 @@ func cmdArtifact(args []string) {
 	mediaType := mediatype.Resolve(opts.Values["media-type"], file, name)
 	uploadNoReview = opts.Bools["no-review"]
 	if g := strings.TrimPrefix(strings.TrimSpace(opts.Values["goal"]), "#"); g != "" {
-		if n, perr := strconv.ParseInt(g, 10, 64); perr != nil || n <= 0 || opts.Values["kind"] != "done" {
-			fmt.Fprintf(os.Stderr, "Error: --goal N goes only with --kind done (a goal's finished result)\n%s\n", artifactUploadUsageText)
+		if n, perr := strconv.ParseInt(g, 10, 64); perr != nil || n <= 0 {
+			fmt.Fprintf(os.Stderr, "Error: --goal needs a goal number\n%s\n", artifactUploadUsageText)
 			os.Exit(2)
 		}
 		uploadGoal = g
@@ -430,7 +432,7 @@ func goalQuery() string {
 	return "&goal=" + url.QueryEscape(uploadGoal)
 }
 
-// uploadGoal is --goal N on this upload (#21811): the goal a --kind done file is the result of.
+// uploadGoal is --goal N on this upload (#21811, task #22824): the goal a file is tied to (for --kind done, the goal it is the result of).
 var uploadGoal string
 
 func noReviewQuery() string {

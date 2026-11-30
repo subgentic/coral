@@ -289,6 +289,13 @@ func (h *SessionsHandler) uploadAgentArtifact(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// The goal the file is tied to (task #22824): --goal N, else the one active goal the agent drives when no task of its own carries one. Nothing is refused for lacking a goal.
+	uploadGoalID, goalRefused := h.uploadGoalFor(r.Context(), r, taskID)
+	if goalRefused != "" {
+		writeError(w, http.StatusBadRequest, "goal_refused", goalRefused)
+		return
+	}
+
 	// A new version of an artifact (#6357): worked out under the series lock, which is held until the object, its record and the index are written (the series lock first, the digest's after).
 	var plan *seriesPlan
 	var stamp *seriesStamp
@@ -405,7 +412,11 @@ func (h *SessionsHandler) uploadAgentArtifact(w http.ResponseWriter, r *http.Req
 			taskID = rec.TaskID
 		}
 	}
-	meta, fresh, err := storeArtifactFile(coralDir, sid, name, mediaType, tmpPath, hexID, size, stamp, taskID)
+	meta, fresh, err := storeArtifactFileAs(coralDir, sid, name, mediaType, tmpPath, hexID, size, stamp, taskID, func(ur *agentUploadRecord) {
+		if uploadGoalID > 0 {
+			ur.GoalID = uploadGoalID
+		}
+	})
 	if errors.Is(err, errStoreFull) {
 		b, _, max := st.size()
 		artifactRefusal(w, http.StatusRequestEntityTooLarge, "artifact_quota", "store",
