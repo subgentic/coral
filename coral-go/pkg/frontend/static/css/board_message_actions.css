@@ -23,7 +23,7 @@
 @media (max-width: 767px) {
     .mb-table-tools :is(.mb-pills, .mb-view-switch), .mb-export-btn { display: none; }
     .mb-pick { display: block; flex: 0 1 auto; min-width: 0; min-height: var(--control-touch-height, 44px); padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); }
-    .mb-pill-pick { border-color: var(--accent); color: var(--accent); }
+    .mb-pill-pick { border-color: var(--accent); color: var(--link-text); } /* the light accent is 4.44:1 on the field; the link colour is 4.5 or more */
     .mb-table-tools, .mb-tools > .mb-table-tools { min-width: 0; flex-wrap: nowrap; } /* at 320 px the two menus shrink a little (their words are short) rather than push the icons off the screen */
     /* the Table view (mock v4): one line, the two menus, then the filter and More icons; the search is in the filters. Chat keeps its search row. */
     .mb-tools:has(.mb-view-btn[data-view="table"][aria-pressed="true"]) { flex-wrap: nowrap; }
