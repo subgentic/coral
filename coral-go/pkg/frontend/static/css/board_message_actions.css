@@ -45,7 +45,7 @@
 .mb-board:has(.mb-table) .mb-post-form .mb-post-input { flex: 1; width: 0; padding: 0; min-height: 22px; overflow-x: hidden; font-size: var(--fs-md); line-height: 22px; }
 .mb-board:has(.mb-table) .mb-post-form .mb-post-input:placeholder-shown { white-space: nowrap; }
 .mb-board:has(.mb-table) .mb-post-form :is(.ac-images, .ac-images-hint) { flex-basis: 100%; }
-.mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 32px; height: 32px; }
+.mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 32px; height: 32px; transition-property: background-color, border-color, color, box-shadow, opacity; } /* .btn's transition: all animated the compact size and margin in as the table drew, moving the rows under the reader (board_table_newest_first at 390, task #22748): only the colours ease */
 @media (max-width: 767px) {
     .mb-board:has(.mb-table) .mb-post-form .mb-post-card { padding: 7px 9px; }
     .mb-board:has(.mb-table) .mb-post-form :is(.ac-add-image, .mb-post-send-btn) { min-height: 44px; height: 44px; margin-block: -8px; }
