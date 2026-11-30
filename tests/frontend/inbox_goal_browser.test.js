@@ -33,7 +33,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 2`, 'two agents waiting', 10000);
 
         console.log('1. Needs you, flat: the agent with a goal has a "#N <title>" goal link on its context line, the other has none');
-        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.ir-agent')?.title || '', goal: (tr.querySelector('.nl-meta a[href*="/goals/"]')?.textContent || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.nl-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
+        const rows = await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].map(tr => ({ name: tr.querySelector('.ir-agent')?.title || '', goal: (tr.querySelector('.nl-meta a[href*="/goals/"]')?.title || '').replace(/^#[0-9]+ /,''), aria: (tr.querySelector('.nl-meta a[href*="/goals/"]') || {}).ariaLabel || '' }))`);
         assert.deepEqual(rows.map(r => [r.name, r.goal]).sort(), [['fe', 'Ship the new installer'], ['qa', '']]);
         assert.match(rows.find(r => r.name === 'fe').goal, /Ship the new installer/, 'the goal link names its destination');
         assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-meta a[href*="/goals/"]').length`), 1);
