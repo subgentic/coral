@@ -23,9 +23,10 @@
 :is(#live-sessions-list, #mobile-session-list) .session-label-split .sln-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 :is(#live-sessions-list, #mobile-session-list) .session-label-split .sln-tail { flex: none; white-space: nowrap; }
 :is(#live-sessions-list, #mobile-session-list) .session-label:not(.session-label-split) .session-label-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } /* a name with no space ends in an ellipsis inside its row (mobile_text_sizes at 320 px) */
-#live-sessions-list .session-group-item { padding-left: clamp(28px, 100% - 186px, 49px) !important; } /* the mock's 49 px indent down to 28 px in a sidebar dragged in to 200 px, so a name keeps its last word (#4624); a % padding reads the list's width: no container-type, which would hold the fixed row menus (fixed_containing_block_census) */
-/* the mark: always there, in the same place */
-:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot[class*="mk-"] { display: block; position: absolute; left: 30px; top: 12px; width: 9px; height: 9px; margin: 0; border: 0; border-radius: 50%; box-sizing: border-box; background: transparent; box-shadow: none; animation: none; opacity: 1; visibility: visible; }
+#live-sessions-list .session-group-item { --sb-indent: clamp(28px, 100% - 186px, 49px); padding-left: var(--sb-indent) !important; } /* the mock's 49 px indent down to 28 px in a sidebar dragged in to 200 px, so a name keeps its last word (#4624); a % padding reads the list's width: no container-type, which would hold the fixed row menus (fixed_containing_block_census) */
+/* the mark: always there, in the same place: 10 px before the name wherever the indent shrinks to (task #22747: at 28 px a fixed left of 30 px drew it over the first letter) */
+#live-sessions-list .session-group-item { --sb-dot-left: calc(var(--sb-indent) - 19px); }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot[class*="mk-"] { display: block; position: absolute; left: var(--sb-dot-left, 30px); top: 12px; width: 9px; height: 9px; margin: 0; border: 0; border-radius: 50%; box-sizing: border-box; background: transparent; box-shadow: none; animation: none; opacity: 1; visibility: visible; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot[class*="mk-"]::before { content: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-work { background: var(--success); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-dot.mk-idle { border: 2px solid var(--success); }
