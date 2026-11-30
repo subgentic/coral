@@ -25,7 +25,7 @@ dt{color:var(--mute)}dd{margin:0}
 ul{margin:0;padding-left:18px}li{margin-bottom:3px}
 #log{list-style:none;padding:0;font-size:var(--fs-lg)}
 #log li{display:flex;gap:8px}#log time{color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
-.ok{color:var(--accent);font-weight:var(--fw-strong)}.bad{color:var(--warn);font-weight:var(--fw-strong)}
+.ok{color:var(--success-text);font-weight:var(--fw-strong)}.bad{color:var(--warning-text);font-weight:var(--fw-strong)}
 details{margin-top:14px;color:var(--mute)}details summary{cursor:pointer;color:var(--ink)}
 details table{border-collapse:collapse;margin-top:8px;font-size:var(--fs-lg)}
 details td{padding:3px 14px 3px 0;border-bottom:1px solid var(--line);vertical-align:top}

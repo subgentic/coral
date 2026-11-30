@@ -271,7 +271,7 @@ function panels(){
  var a=S.ag[selected],d=DEF[selected];$('info').replaceChildren();
  if(d&&!d.placeholder)for(const [k,v] of [['Who',d.name],['Role',d.role],['State',a.state],['Context',a.known?Math.round(a.ctx)+'% full':'Unknown']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('info').append(dt,dd);}
  $('health').textContent=health().why.join('. ')||'No waiting signals in this view.';
- $('log').replaceChildren(...S.log.slice(-7).reverse().map(e=>{const li=document.createElement('li');li.textContent=hhmm(e.t)+' '+e.x;return li;}));
+ $('log').replaceChildren(...S.log.slice(-7).reverse().map(e=>{const li=document.createElement('li');li.textContent=hhmm(e.t)+' '+e.x;if(e.tone)li.className=e.tone;return li;}));
  [...$('chips').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===selected)));
 }
 function roster(members){
@@ -318,7 +318,16 @@ function applyEvent(e,animate){
  }
  if(e.kind==='post'&&id&&animate)postFx(id);
  if(e.kind==='crossboard'&&animate)fx.bottles.push({from:e.dir==='in'?'harbor':'reef',to:e.dir==='in'?'reef':'harbor',t0:now()});
- S.log.push({t:(Date.parse(e.t)-windowFrom)/60000,x:[text(e.agent||e.by),text(e.kind),e.verdict&&text(e.verdict)].filter(Boolean).join(' ')});
+ const who=text(e.by||e.agent||'An agent');
+ const sentences={
+  'task.assigned':[who+' took a task'], 'review.requested':[who+' sent a task for review'],
+  'task.completed':[who+' finished a task','ok'], 'agent.waiting':[who+' is waiting for you','bad'],
+  'agent.slept':[who+' went to sleep'], 'agent.woke':[who+' woke up'], 'agent.launched':[who+' joined'],
+  'agent.stopped':[who+' stopped'], 'agent.compact':[who+' is compacting'], 'post':[who+' posted'],
+  'crossboard':[e.dir==='in'?'A message came from another team':'A message went to another team']
+ };
+ const sentence=e.kind==='review.verdict'?(e.verdict==='approved'?[who+' approved a task: landed','ok']:e.verdict==='rejected'?[who+' sent a task back','bad']:null):sentences[e.kind];
+ if(sentence)S.log.push({t:(Date.parse(e.t)-windowFrom)/60000,x:sentence[0],tone:sentence[1]||''});
 }
 function seek(t){tSim=t;reset();applyMembers(baseline);cursor=0;while(cursor<timeline.length&&Date.parse(timeline[cursor].t)<=windowFrom+t*60000)applyEvent(timeline[cursor++],false);draw(0,0);panels();}
 async function read(path){const r=await serverFetch('local', '/api/board/'+encodeURIComponent($('reef-team').value)+'/reef'+path);if(!r.ok)throw Error(r.status===404?'Reef feed is not available for this team yet.':'Could not read the Reef ('+r.status+').');return r.json();}
