@@ -182,7 +182,8 @@ const AGENTS = (waiting) => waiting ? [
                 await ev(`document.activeElement.blur(); true`);
                 const rowAt = await ev(`(() => { const r = document.querySelector('${ROW}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                 await mouseTo(rowAt.x, rowAt.y);
-                await waitFor(`getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible' && [...document.querySelector('${ROW}').querySelectorAll('.ir-side > .ir-passive')].every(e => getComputedStyle(e).visibility === 'hidden')`, at + 'and on the row\'s hover, in the status and time\'s place', 3000);
+                await waitFor(`getComputedStyle(document.querySelector('${ROW} .ir-actions')).visibility === 'visible' && [...document.querySelector('${ROW}').querySelectorAll('.ir-side > .ir-passive')].every(e => getComputedStyle(e).visibility === 'visible')`, at + 'hover shows actions while status and time remain visible (#22901)', 3000);
+                assert.equal(await ev(`(() => { const r=document.querySelector('${ROW}'), bar=r.querySelector('.ir-actions').getBoundingClientRect(), meta=[r.querySelector('.ir-title'), ...r.querySelectorAll('.ir-side > .ir-passive')]; return meta.every(e=>e.getBoundingClientRect().bottom <= bar.top + 1); })()`), true, at + 'hover actions sit below the title, status and time without covering them');
             } else assert.equal(await ev(`(() => { const m = document.querySelector('${ROW} .ir-more'); return !!m && m.getClientRects().length > 0 && /^More actions: /.test(m.getAttribute('aria-label')); })()`), true, at + 'a phone row: its actions behind the ⋯ in the strip');
             await mouseTo(2, 2);
             if (w === 1024) { // a touch screen has no hover: the actions are always drawn
