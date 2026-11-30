@@ -1,0 +1,32 @@
+/* One Inbox top bar (task #22925, the Operator: "switching between them jumps things around"). Every Inbox view (Needs you, Activity, Saved, Goals, Files, Chats) draws its list bar row in the
+   same slots, the approved Saved toolbar (task #22754) for all: the title and its count (Needs you: its two Waiting tabs) in a slot of one width, the 192 px search, the view's own controls, then
+   Filters at the row's right edge. A view's extras (Goals: Collapse all, New goal; Activity: Important) sit just left of Filters. The title slot is
+   18.5 rem and the search 12 rem when the row has room; a filter chip or big text takes from them first (the title, then the search), and only
+   then does the row wrap. So what the views share never moves when you switch. Needs you's actions box is
+   display: contents, so its controls take these slots as the other views' do. The id is written twice: the views' own sheets load later and are not to move these slots again.
+   Lazy: loaded with the Inbox. */
+#group-table-view#group-table-view[data-group^="hub-inbox"] > .inbox-folder-toolbar { padding: 4px 0 8px; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar { flex-wrap: wrap; gap: var(--toolbar-gap); margin: 0 0 var(--space-lg); }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .gt-toolbar { min-height: var(--tb-bar-h, 40px); } /* the toolbar family's bar height (inbox_review_groups.css), on every view: that sheet is not loaded by them all */
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .nl-toolbar-actions { display: contents; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .artifact-table-controls { padding: 0; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .page-header-actions:empty { display: none; } /* an empty actions box takes no gap */
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > :not(.inbox-folder-head, .inbox-needs-tabs, .list-bar-search-wrap) { order: 2; margin: 0; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-toggle { order: 9; margin-left: auto; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > :is(.fold-all, .goals-new, .al-important) { order: 8; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .goals-new, > .al-important) > .list-bar-toggle { margin-left: 0; }
+#group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > :is(.fold-all:not([hidden]), .fold-all[hidden] + .goals-new, .al-important) { margin-left: auto; }
+@media (min-width: 768px) {
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > :is(.inbox-folder-head:not(.sr-only), .inbox-needs-tabs) { order: 0; flex: 1 0 0; width: auto; min-width: min-content; max-width: 18.5rem; margin: 0; }
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .inbox-needs-tabs { gap: var(--space-lg); align-self: stretch; align-items: stretch; }
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .list-bar-search-wrap { order: 1; flex: 100 0 6rem; width: auto; min-width: 6rem; max-width: 12rem; margin: 0; } /* 12 rem whenever the row has room: it takes the free room first, then the title slot */
+}
+@media (max-width: 767px) {
+    #group-table-view#group-table-view:is([data-group^="hub-inbox:artifacts"], [data-group^="hub-inbox:chats"]) { --space-2xl: 12px; } /* Files and Chats on the 12 px phone gutter of Needs you, Activity, Saved and Goals: the bar, the page's content edge and the rows (they bleed by this gutter, data_table.css) sit where the other views' do */
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .gt-toolbar { min-height: var(--control-touch-height, 44px); }
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .al-important) > .list-bar-toggle { margin-left: auto; } /* Important is in the panel on a phone (activity_kind_menu.css): Filters takes the right edge */
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-toggle-text { display: inline; } /* "Filters" said on a phone, as the Saved mock at 390 */
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-toggle-labeled { gap: 4px; padding: 0 6px; }
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .nl-phone-chips { min-height: 44px; margin: 8px 0 20px; } /* Needs you's phone row (its bar is the app bar's): where the other views' control row is, and its list starts where theirs do */
+    #group-table-view#group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
