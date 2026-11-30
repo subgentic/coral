@@ -160,7 +160,7 @@ function folderHead(node, t) {
     if (count != null) { const c = document.createElement('span'); c.className = 'session-group-count'; c.textContent = String(count); head.append(c); }
 }
 
-function drawTable() {
+function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what is written in place (counts, status) and answer 'changed' when the rows would be drawn again
     const host = document.getElementById('group-table-view');
     const src = open && sources.get(open.kind);
     // Capture before source builders mutate the live toolbar and force layout (#22355).
@@ -192,6 +192,7 @@ function drawTable() {
     // A row the keyboard is on keeps it across a redraw (the Inbox's "waiting 4 min" moves on every 30 seconds while the table is the only list, #7004): it is found again by its class and data attributes
     const focusTargets = '.group-chip, .dt-primary, .dt-quiet, .inbox-answer, .inbox-ask-subject-link, .nl-row, .nl-meta a'; // (#22262) a Needs you row's meta link (its task, goal or team) too
     const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.rows || [])].indexOf(a.closest('tr')) } : null;
+    if (onlyIfSame && host.dataset.drawn !== drawn) return 'changed';
     if (host.dataset.drawn !== drawn) {
         hooks.wipe(host, html);
         host.dataset.drawn = drawn;
@@ -292,6 +293,8 @@ export function refreshGroupTable(kind) {
     const src = sources.get(kind);
     if (open && open.kind === kind) {
         if (src?.holdRedraw && holding()) { deferredKind = kind; if (actedRefresh) actedDeferred = true; flushLater(); return; } // the person's own result keeps being theirs while the press hold lets go of it (#14483)
+        // A refresh that would draw the same rows (a status poll, a count) is not held and says nothing: "Some new waiting" with nothing new grew the list under the pointer, and the held line went at the next real draw (task #23247).
+        if (src?.holdRedraw && hoverOver && !actedRefresh && deferredKind === null && document.getElementById('group-table-view')?.style.display !== 'none' && drawTable({ onlyIfSame: true }) === true) return;
         if (src?.holdRedraw && hoverOver && !actedRefresh) { if (hoverHeldSince === null) hoverHeldSince = Date.now(); const n = src.newCount?.(), cap = n == null ? 1e4 : 2e3; if (n || Date.now() - hoverHeldSince < cap) { deferredKind = kind; showHeldNote(n); if (!n) setTimeout(() => { const k = deferredKind; if (k && !holding()) { deferredKind = null; refreshGroupTable(k); } }, cap + 100); return; } hoverHeldSince = null; }
         const host = document.getElementById('group-table-view');
         if (!host || host.style.display === 'none') { open = null; return; }
