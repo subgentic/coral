@@ -230,7 +230,13 @@
 }
 .ir-title-meta .team-label-link { font: inherit; }
 @container (max-width: 22.5rem) {
-    .ir-has-refs .ir-title-meta { gap: 4px; margin-left: 4px; max-width: calc(100% - 4px); font-size: var(--fs-base); }
+    .ir-has-refs .ir-title-meta { gap: 4px; margin-left: 4px; max-width: calc(100% - var(--fs-lg) - 4px); font-size: var(--fs-sm); }
     .ir-title-meta > .ir-team { min-width: 2ch; }
     .ir-refs .ir-flag { display: none; } /* decorative: the goal number remains, leaving room for the team at 200% text */
 }
+
+@container (max-width: 22.5rem) {
+    :root .ir-has-refs > .ir-main > .ir-title > .ir-name { min-width: 1em; }
+}
+:root .ir-row .ir-title-meta .ir-refs .ir-numbered { text-decoration: none; }
+:root .ir-row .ir-title-meta .ir-refs .ir-numbered:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-color: currentColor; }
