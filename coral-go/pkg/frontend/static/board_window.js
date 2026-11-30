@@ -353,7 +353,8 @@ export async function jumpToFirst() {
     for (let guard = 0; _earlierInFlight && guard < 200; guard++) await new Promise(r => setTimeout(r, 50)); // a page already on its way lands first
     if (project && bs.currentProject === project && bs._loadedProject === project && bs._loadedOffset > 0 && bs._allMessages.length && !_earlierInFlight) {
         _earlierInFlight = true;
-        setEarlierLoading(true);
+        const of = bs._loadedOffset;
+        setEarlierLoading(true, 0, of);
         let older = bs._allMessages, offset = bs._loadedOffset;
         try {
             for (let guard = 0; offset > 0 && guard < 400; guard++) {
@@ -362,6 +363,7 @@ export async function jumpToFirst() {
                 const merged = mergeMessages(result.messages, older);
                 if (merged.length <= older.length) break; // no progress: stop rather than ask again
                 older = merged; offset = result.beforeCount;
+                if (offset > 0) setEarlierLoading(true, Math.max(0, of - offset), of);
             }
         } catch (e) {
             console.error('Failed to load earlier messages:', e);
@@ -570,11 +572,16 @@ export function updateBoardHeader(container) {
     else if (fresh) { if (flipped(container)) container.append(fresh); else container.prepend(fresh); } // the Table ends with its first post: the line is below the rows
 }
 
-/** "Loading earlier messages\u2026" over the top of the box while a page is out: it takes no room, so the rows do not move when it comes and goes. */
-function setEarlierLoading(on) {
+/** "Loading earlier messages\u2026" over the top of the box while a page is out: it takes no room, so the rows do not move when it comes and goes. Jump to first, which fetches
+ *  every page before it draws, gives a count ("\u2026 150 of 1,731", task #23166) so a long board shows it is getting there; the screen reader hears the start and the end only. */
+function setEarlierLoading(on, loaded = 0, of = 0) {
     const el = document.getElementById('mb-earlier-loading');
-    if (el && el.hidden === on) el.hidden = !on;
-    if (on) sayEarlier('Loading earlier messages\u2026');
+    if (el) {
+        const text = 'Loading earlier messages\u2026' + (on && of > 0 ? ` ${loaded.toLocaleString()} of ${of.toLocaleString()}` : '');
+        if (el.textContent !== text) el.textContent = text;
+        if (el.hidden === on) el.hidden = !on;
+    }
+    if (on && !loaded) sayEarlier('Loading earlier messages\u2026');
 }
 
 /** What the screen reader hears when earlier messages are added (a status, not a focus move). */
