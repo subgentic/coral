@@ -252,6 +252,8 @@ export function openGoalEditor(opts = {}) {
             return;
         }
         try {
+            const gw = await importOnce('./goal_wake.js').catch(() => null), sleeper = gw && await gw.sleepingOrchestrator(project, { fresh: true }); // a sleeping team's Orchestrator reads nothing: ask before the goal goes in (task #22812)
+            if (sleeper) await gw.askWake(dlg, project, sleeper); // Wake, or Not now: the goal is created either way, and its page says the team is asleep
             const r = await goalWrite(project, 'goal_create', 0, '/goals', 'POST', createBody({ title: t.value, description: desc.value, doneWhen: d.value, driver: dr.value, images: tray ? tray.hexes() : [], by: OPERATOR_ID }));
             if (!r.ok) throw await failure(r);
             dlg.close();
