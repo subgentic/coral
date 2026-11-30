@@ -55,7 +55,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      await waitFor(`${rows}.length===2`, 'both source-qualified artifact rows');
      assert.ok(await ev(`${rows}.some(r=>r.dataset.key.startsWith('box-2:'))&&${rows}.some(r=>!r.dataset.key.startsWith('box-2:'))`),'Artifacts keeps both computer identities');
      assert.ok(await ev(`!document.querySelector('.ia-table [data-col=server]')`),'approved Artifacts table has no Computer column');
-     await ev(`(()=>{const b=[...document.querySelectorAll('#group-table-view .list-bar-toggle, #group-table-view .list-bar-filter-btn, #group-table-view [aria-controls$="-menu"], .inbox-folder-toolbar .list-bar-toggle')].find(e=>e.getClientRects().length);b.click();return true;})()`);
+     await ev(`(()=>{const b=[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle, .inbox-folder-toolbar .list-bar-filter-btn')].find(e=>e.getClientRects().length);b.click();return true;})()`);
      await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Artifacts Computer filter');
      await ev(`(()=>{window.__serverReads=[];const s=${pick};s.value='box-2';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
      await waitFor(`${rows}.length===1&&${rows}.every(r=>r.dataset.key.startsWith('box-2:'))`,'Computer filter narrows Artifacts to remote source');
@@ -95,7 +95,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      await waitFor(`${rows}>=2`,'rows of both origins in '+folder+' on a phone',8000);
      if(folder==='needs')await waitFor(`(()=>{const t=[...document.querySelectorAll('#group-table-view .nl-row')].map(r=>r.textContent);return t.some(x=>x.includes('Local agent'))&&t.some(x=>x.includes('Remote agent'));})()`,'rows of BOTH computers in needs on a phone (the local agent and the remote one; the remote one alone is two rows that the filter would not narrow)',8000);
      let all=await ev(rows);for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,350));/* sleep-ok: the list settles as the other computer's files arrive */const next=await ev(rows);if(next===all)break;all=next;}
-     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, #group-table-view .list-bar-filter-btn, #group-table-view [aria-controls$="-menu"], .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`;
+     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`;
      if(!(await ev(`!!(${TOG})`)))await ev(`document.querySelector('.nl-phone-count')?.click();true`); // the ledger's phone keeps its search and filters behind the count (v19, "Show Needs you search and filters")
      await waitFor(`!!(${TOG})`,'the Filters button in '+folder+' on a phone',5000);
      await ev(`(${TOG}).click();true`);
@@ -116,7 +116,7 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
      const R=`[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row')]`,teams=`${R}.map(r=>r.querySelector('.ir-team')?.textContent||'')`; // Saved's shared row (task #22405) names the team, and its computer, in .ir-team (task #22583); the team is a link at 1280 and plain text on a phone: the line names the computer either way
      await waitFor(`${teams}.some(t=>t.includes('This computer'))&&${teams}.some(t=>t.includes('Remote box'))`,'both origins in saved',8000);
      assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'saved: no horizontal overflow');
-     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, #group-table-view .list-bar-filter-btn, #group-table-view [aria-controls$="-menu"], .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
+     const TOG=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`,pick=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
      await waitFor(`!!(${TOG})`,'the Filters button in saved',5000);await ev(`(${TOG}).click();true`);
      await waitFor(`!!(${pick})&&(${pick}).getClientRects().length>0`,'Server filter in saved');
      await ev(`(()=>{const s=${pick};s.value='box-2';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
