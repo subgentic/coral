@@ -1,5 +1,6 @@
 // #15494 (Walk 21 part 2, 960 x 1040, light theme), one check per finding, each red before its fix:
-//   M4  the team page's tabs do not move when a count arrives (an empty count keeps a one-digit pill's room)
+//   M4  the team page's tabs do not move when a count changes: a pill is one glyph's room whichever digit or the '…', so a count going 1 to 8 moves no tab. Since team mock v4 (034966447d) an empty count takes
+//       no room (no badge at zero or unknown), so a count that appears grows its own tab by its pill and nothing else changes
 //   M7  Edit member: the Thinking select fills its row (it was 82 px wide beside its hint, and cut 'Default'); the hint goes under it
 //   L2  the file viewer's title keeps room for its name beside the review chip and the extra chips (it was cut to 'index.h...')
 //   L3  the terminal's light surface is a pale one, not a heavy mid-grey slab, and the terminal colours still read on it (3.5:1 or more)
@@ -69,13 +70,21 @@ const BASE = require('./test_base').BASE;
         assert.ok((await api('PUT', `/api/board/${B}/artifacts/${hex}/review`, {})).status < 300, 'the file is in review');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, {}); true`);
         await waitFor(`document.querySelectorAll('#team-tabs [role=tab]').length >= 6`, 'the team tabs', 15000);
-        const lefts = () => ev(`[...document.querySelectorAll('#team-tabs [role=tab]')].filter(x => x.getClientRects().length).map(x => [x.id, Math.round(x.getBoundingClientRect().left)])`);
-        const first = Object.fromEntries(await lefts());
+        const TABS = `[...document.querySelectorAll('#team-tabs [role=tab]')].filter(x => x.getClientRects().length)`;
+        const tabs = () => ev(`${TABS}.map(x => [x.id, { w: Math.round(x.getBoundingClientRect().width), n: x.querySelector('.team-tab-count')?.textContent || '', pill: (c => { if (!c || !c.getClientRects().length) return 0; const cs = getComputedStyle(c); return Math.round(c.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0) + (parseFloat(getComputedStyle(x).columnGap) || 0)); })(x.querySelector('.team-tab-count')) }])`);
+        const first = Object.fromEntries(await tabs());
+        const roomless = Object.entries(first).filter(([, t]) => !t.n && t.pill).map(([k, t]) => `${k} ${t.pill} px`);
+        assert.deepEqual(roomless, [], 'M4: an empty count takes no room (team mock v4)');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`); // the Artifacts count is read when the tab is visited
         await waitFor(`/\\d/.test(document.querySelector('#team-tab-artifacts .team-tab-count')?.textContent || '') && /\\d/.test(document.querySelector('#team-tab-agents .team-tab-count')?.textContent || '')`, 'the Artifacts and Agents counts', 20000);
-        const later = Object.fromEntries(await lefts());
-        const moved = Object.keys(first).filter(k => Math.abs(first[k] - later[k]) > 1).map(k => `${k} ${first[k]} to ${later[k]}`);
-        assert.deepEqual(moved, [], 'M4: no tab moved when the counts arrived');
+        const later = Object.fromEntries(await tabs());
+        // a tab's width changes only by the pill of a count that appeared on it
+        const grew = Object.keys(first).filter(k => Math.abs(later[k].w - first[k].w - (!first[k].n && later[k].n ? later[k].pill : 0)) > 1).map(k => `${k} ${JSON.stringify(first[k])} to ${JSON.stringify(later[k])}`);
+        assert.deepEqual(grew, [], 'M4: a tab grows only by the pill of a count that appeared on it');
+        // the original finding: a count's digits changing moves no tab (one glyph's room for 1 to 9 and the '…')
+        const shifts = await ev(`(() => { const c = document.querySelector('#team-tab-agents .team-tab-count'), was = c.textContent, at = () => ${TABS}.map(x => Math.round(x.getBoundingClientRect().left));
+            const a = at(), out = []; for (const t of ['8', '\u2026', '0']) { c.textContent = t; const b = at(); if (b.some((v, i) => Math.abs(v - a[i]) > 1)) out.push(t + ': ' + b.join(',') + ' vs ' + a.join(',')); } c.textContent = was; return out; })()`);
+        assert.deepEqual(shifts, [], 'M4: no tab moved when a count changed digits');
 
         });
         await section('L2', async () => {
