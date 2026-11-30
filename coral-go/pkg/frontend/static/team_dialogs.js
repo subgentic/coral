@@ -48,11 +48,11 @@ function _followTeamType() {
     }
 }
 
-/** "Everyone runs as" (LT1, #15892): what the workers that were not set by hand take. Provider and Mode are the team's own fields; Model and Thinking are kept here ('' is each provider's default). */
+/** "All workers" (LT1, #15892): what the workers that were not set by hand take. Provider and Mode are the team's own fields; Model and Thinking are kept here ('' is each provider's default). */
 const _everyone = { model: '', thinking: '' };
 /** Whether a member's Mode was set by hand: else it follows the team's Mode (#16147: that includes the built-in Orchestrator). */
 const _ownMode = row => row.dataset.permissionExplicit === '1' || (document.getElementById(row.dataset.acfId || '')?.querySelector('.acf-permission-mode')?.value || 'default') !== 'default';
-/** The things a member holds that differ from Everyone runs as AND were set by hand: a value that merely equals it is not a difference. */
+/** The things a member holds that differ from All workers AND were set by hand: a value that merely equals it is not a difference. */
 function _differsFromEveryone(row, config, type, mode) {
     const out = [];
     if (row.dataset.followsTeamType !== '1' && type !== (document.getElementById('team-agent-type')?.value || '')) out.push('provider');
@@ -90,7 +90,7 @@ function _updateTeamAgentSummary(row) {
     parts.push([lm.narrowed ? lm.text : `${modeLabel} mode`.replace(/^Default mode$/, 'default mode'), mode !== 'default' || !!lm.narrowed, !!lm.warn]);
     const differs = isOrchestrator(name) ? [] : _differsFromEveryone(row, config, type, mode); // the Orchestrator is on its own line, not one of everyone
     const main = row.querySelector('.team-agent-main');
-    if (main) { // a member set by hand says so, and in what (the rest follow "Everyone runs as")
+    if (main) { // a member set by hand says so, and in what (the rest follow "All workers")
         let chip = main.querySelector('.team-agent-differs');
         if (differs.length && !chip) { chip = document.createElement('span'); chip.className = 'chip team-agent-differs'; main.append(chip); }
         if (chip) { chip.hidden = !differs.length; chip.textContent = `Set by hand: ${differs.join(', ')}`; }
@@ -330,7 +330,7 @@ function saveTeamAgentFromModal() {
     const skillIds = m.skillsNow ? m.skillsNow() : m.skills || []; // what the Skills section says now (#18657), else what the member had
     if (opener?.dataset.acfId) {
         opener.dataset.followsTeamType = followsType ? '1' : '';
-        opener.dataset.modelHand = (config.model || '') !== _everyone.model ? '1' : ''; // set by hand only when it differs from Everyone runs as
+        opener.dataset.modelHand = (config.model || '') !== _everyone.model ? '1' : ''; // set by hand only when it differs from All workers
         opener.dataset.thinkingHand = (config.thinking || '') !== _everyone.thinking ? '1' : '';
         setAgentConfig(opener.dataset.acfId, config);
         setRowSkills(opener, skillIds);
@@ -773,7 +773,7 @@ function _pickTeamTemplate(name) {
     _loadTeamTemplate(name);
 }
 
-/** Everyone runs as (LT1, #15892): four controls (provider, model, thinking, mode) that workers take unless set by hand; Model also reaches the Orchestrator. Provider and Mode are the team's own fields, which the members with none of their own already follow. */
+/** All workers (LT1, #15892): four controls (provider, model, thinking, mode) that workers take unless set by hand; Model also reaches the Orchestrator. Provider and Mode are the team's own fields, which the members with none of their own already follow. */
 const _workerBoxes = () => teamRows().filter(r => !isOrchestrator(rowRole(r))).map(r => document.getElementById(r.dataset.acfId)).filter(Boolean);
 const _followingBoxes = key => teamRows().filter(r => (key === 'modelHand' || !isOrchestrator(rowRole(r))) && r.dataset[key] !== '1').map(r => document.getElementById(r.dataset.acfId)).filter(Boolean);
 const _eo = id => document.getElementById(id);
@@ -798,7 +798,7 @@ function _saySet(what) {
     const n = _workerBoxes().length, hand = teamRows().filter(r => !isOrchestrator(rowRole(r)) && r.dataset[`${what}Hand`] === '1' || (what === 'provider' && r.dataset.followsTeamType !== '1' && !isOrchestrator(rowRole(r)))).length;
     if (line) line.textContent = `Set the ${what} of ${Math.max(0, n - hand)} ${n - hand === 1 ? 'worker' : 'workers'}${hand ? `; ${hand} set by hand ${hand === 1 ? 'keeps' : 'keep'} their own` : ''}.`;
 }
-/** The Orchestrator on its own line under Everyone runs as: it keeps its own provider; its Mode is its own only when set by hand, else the team's. */
+/** The Orchestrator on its own line under All workers: it keeps its own provider; its Mode is its own only when set by hand, else the team's. */
 function _syncOrchestratorLine() {
     const line = _eo('team-orch-runs'), row = teamRows().find(r => isOrchestrator(rowRole(r)));
     if (!line) return;

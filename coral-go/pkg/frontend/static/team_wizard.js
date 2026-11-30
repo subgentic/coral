@@ -94,7 +94,7 @@ function showDraftedNote(n) {
     if (!note) { note = document.createElement('p'); note.id = 'team-drafted-note'; note.className = 'notice notice-info team-drafted-note'; note.setAttribute('role', 'status'); list.before(note); }
     note.textContent = `Drafted: ${_membersWords(n)}. Change anything below before you launch.`;
     note.hidden = false;
-    const done = (e) => { if (e.target && e.target.closest && e.target.closest('#team-drafted-note')) return; if (e.type === 'click' && !(e.target.closest && e.target.closest('#team-agents-list, .team-add-agent-btn, #team-add-orchestrator, #team-set-all'))) return; note.hidden = true; panel.removeEventListener('input', done, true); panel.removeEventListener('click', done, true); };
+    const done = (e) => { if (e.target && e.target.closest && e.target.closest('#team-drafted-note')) return; if (e.type === 'click' && !(e.target.closest && e.target.closest('#team-agents-list, .team-add-agent-btn, #team-add-orchestrator, #team-allworkers'))) return; note.hidden = true; panel.removeEventListener('input', done, true); panel.removeEventListener('click', done, true); };
     panel.addEventListener('input', done, true); panel.addEventListener('click', done, true);
 }
 
