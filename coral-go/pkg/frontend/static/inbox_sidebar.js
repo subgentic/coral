@@ -29,7 +29,6 @@ import { failedUnread, refreshRuns, markSeen, runRoute, failureWords } from './a
 import { operatorAsks, refreshOperatorAsks, askLine, askFull, askIsLong, askOpened, askKey, openAskDialog, askSubjects, questionContextNote, yesNoButtons, buttonsOffered, claimButton, forgetAsk, closeAnsweredDuplicates, noteButtonsOwnerOnly } from './operator_asks.js';
 import { go, note, backIs, currentRoute } from './nav.js';
 import { unreadReviewCount, reviewAttentionCount } from './ask_filter.js'; // the files waiting: the full read's once it has run, else what the computers counted (#13172)
-import { isNeedsUnread } from './needs_unread.js'; // the one unread rule (#22675)
 
 import { build, keyRoute, parse as parseRoute, inboxFolderPath, BOARDS_FOLDER, BOARDS_SUB } from './routes.js';
 import { testHooksOn, serverFetch, sessionServer, normServer, boardTeamKey, keyLabel, identityKey, splitKey, goalTeamKey, nativeInbox, nativeNeeds, nativeTasks, nativeSaved, personalInboxNotice, personalInboxAllowed, personalInboxSources, decisionNeedsPerson, LOCAL_SERVER, serverUrl, isCloud } from './server_base.js';
@@ -49,6 +48,7 @@ import { loadStyles } from './lazy_styles.js';
 import { syncDisplayPanels } from './display_panel.js';
 import { onViewShown } from './view_switch.js';
 import { importOnce } from './import_once.js';
+const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unread rule (#22675)
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';

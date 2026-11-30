@@ -2,7 +2,6 @@ import './board_fetch.js'; // shared retry-safe route helpers used statically by
 import './inbox_servers.js'; // source helpers shared by lazy Inbox filters and lists
 import { needsYou, askedRow } from './asked_before_restart.js';
 import { unrecordedItem } from './waiting.js';
-import { countUnread } from './needs_unread.js';
 /* Inbox tab (#4718, #4811, #7472): on every Coral. Where the hub serves the dashboard it is the Coral Hub's /inbox page (what needs the Operator, what was saved) inside the dashboard, in a
  * frame whose address is the constant below: never built from a URL, a hash or a message, and nothing is posted to or read from the frame. On every other Coral the dashboard builds its own
  * Inbox on the shared sidebar: three groups, Needs you (the agents waiting for input, from the live list the dashboard already holds, each opening that agent), Tasks and Saved for later, whose names
@@ -17,10 +16,10 @@ import { pendingProposals, refreshProposals, onProposalsChanged } from './propos
 import { goalDoneCount, closedByAgentCount } from './goal_done.js';
 import { skillCount } from './needs_skills.js';
 import { operatorAsks, refreshOperatorAsks, onOperatorAsksChanged } from './operator_asks.js';
-import { isCloud, nativeInbox, nativeNeeds, sessionServer } from './server_base.js';
+import { isCloud, nativeInbox, nativeNeeds } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { markReady } from './ready.js';
-import { resolveSessionIdentity, sessionStateInfo, askWords } from './session_state.js';
+import { askWords } from './session_state.js';
 import './safe_markdown.js'; // the shared Inbox renderer's wrapper: the lazy Inbox modules import it, and a lazy module imports only what loads at startup (import_hygiene)
 
 const INBOX_URL = '/inbox';
@@ -29,17 +28,19 @@ onProposalsChanged(updateInboxTab); // what agents asked to add and wait for the
 onRunsChanged(updateInboxTab); // a failed run nobody has opened is a Needs you row (#9296)
 onOperatorAsksChanged(updateInboxTab); // a question an agent asked the Operator is a Needs you row (#11417)
 document.addEventListener('coral:asked-dismissed', updateInboxTab); // a question asked before Coral restarted leaves Needs you (#10368)
-document.addEventListener('coral:question-read', updateInboxTab); // a question opened (or marked unread) leaves (or rejoins) the count, as its row's New tag does (#22675)
+document.addEventListener('coral:question-read', updateInboxTab); // #22675
 document.addEventListener('coral:welcome-changed', updateInboxTab); // a welcome item done, dismissed or hidden redraws Needs you (#11443)
 
+let unread = null; // the list's unread rule, lazy (#22675)
+importOnce('./needs_unread.js').then(m => { unread = m; updateInboxTab(); });
+const countUnread = rows => (unread ? unread.countUnread(rows) : rows.length);
 /** How many agents are waiting for input right now, from the feed's list. */
 export function waitingCount() {
-    return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow)) + !!unrecordedItem(state.liveSessions); // the rows the list draws (askedRow), through the list's own unread rule (#22675); the agents held until recorded are one item (#11415)
+    return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow)) + !!unrecordedItem(state.liveSessions); // agents held until recorded are one item (#11415)
 }
-/** The questions to the Operator, as the rows the list draws (an opened one is listed without New, so it is not counted: #22675). */
 const unreadAsks = () => countUnread(operatorAsks().map(a => ({ operatorAsk: a, server: a.server })));
 
-/** The ONE number of unread things that need the person (every row it counts carries the list's New tag, #22675): the tab's badge, the sidebar's Needs you count and the page header all read it, so they cannot disagree (#15380 D). Each source is counted with the list's isNeedsUnread (needs_unread.js): the questions and agents here, the files in unreadReviewItems (the server's count applies the same rule, needsYouFileV), the goal items set by the sidebar; a failed run, a proposal, a skill, a grant or a welcome item has no read state, so its row is always New. Only what is live is counted: rows kept from a computer that is offline are shown, not counted (#15380 C). */
+/** The ONE number of unread things that need the person: the tab's badge, the sidebar's Needs you count and the page header all read it, so they cannot disagree (#15380 D). Only what is live is counted: rows kept from a computer that is offline are shown, not counted (#15380 C). */
 export function needsCount(reviews = reviewAttentionCount().value) {
     return (_hooks.extra?.() || 0) + (state.grantN || 0) + waitingCount() + reviews + failedUnread().length + pendingProposals().length + unreadAsks() + goalDoneCount() + (state.welcomeN || 0) + closedByAgentCount() + skillCount();
 }
@@ -99,7 +100,7 @@ export function updateInboxTab() {
     }
     _hooks.goals?.(); // goals that moved (a goal finished) are read again, at most every 30 s and not in a hidden tab: the age tick no longer reads them
     _hooks.needs?.(); // the Needs you rows, once the sidebar is loaded and while the Inbox is on screen
-    announceNewlyWaiting(tab);
+    importOnce('./inbox_announce.js').then(m => m.announceNewlyWaiting(tab)); // lazy (#22675: start bytes); calls resolve in order, so the first look is still the baseline
     document.dispatchEvent(new CustomEvent('coral:needs-updated'));
 }
 
@@ -121,29 +122,8 @@ export function setInboxCount(kind, n, high = 0) {
     _hooks.counts?.();
 }
 
-let _announced = null; // the agents that were waiting at the last look (null before the first)
-const waitingKey = s => `${sessionServer(s)}|${s.session_id}`;
-/** A screen reader hears who has just started waiting, once each (#4926): "<agent> needs you: <why>" in a polite live region of the Inbox. Only an agent that was not waiting at the last look is new, so a redraw of
- *  the list, a refresh of the same agents, or the page loading with agents already waiting says nothing. It speaks only while the Inbox is on screen: elsewhere the toast ("needs input") and the tab's badge
- *  carry it, and a second voice for the same agent would only repeat it. The look is kept up while the Inbox is not shown, so what waited meanwhile is in the list but not announced when it is opened. */
-function announceNewlyWaiting(tab) {
-    const rows = (state.liveSessions || []).filter(needsYou).map(askedRow);
-    const now = new Set(rows.map(waitingKey));
-    const before = _announced;
-    _announced = now;
-    if (!before) return;
-    const live = document.getElementById('inbox-live');
-    const shown = live && tab.classList.contains('active') && !document.getElementById('inbox-local')?.hidden;
-    const fresh = rows.filter(s => !before.has(waitingKey(s)));
-    if (!shown || !fresh.length) return;
-    const span = document.createElement('span'); // a new node each time: the same words for the same agent waiting again are said again
-    span.textContent = fresh.map(s => `${resolveSessionIdentity(s)} needs you: ${needsWords(s)}`).join('. ');
-    live.replaceChildren(span);
-}
-
-/** What a Needs you row says an agent waits for, in one string: the state's words, then the agent's own ask when it has one (the same words as the row's two lines, so the announcement never differs from the row). */
+/** What an agent's own ask says (inbox_announce.js speaks it after the state's words, as the row's two lines do). */
 const askOf = s => askWords(s.waiting_summary);
-const needsWords = s => { const why = sessionStateInfo(s).label, ask = askOf(s); return ask && ask !== why ? `${why}. ${ask}` : why; };
 
 export { askOf };
 
