@@ -60,16 +60,17 @@ const TEAM = `qa-docs-${Date.now() % 100000}`;
             await S.run(`${label}: Knowledge has the table Entry, Updated, From and a button "Distill knowledge"`, async () => {
                 await goTab(ev, settle, 'Knowledge'); await settle(500);
                 assert.ok(await ev(`!!window.__tp.find('button', /^Distill knowledge$/i)`), 'a button named Distill knowledge (sentence case)');
-                const hd = await ev(`window.__tp.headers()`); assert.ok(hd, 'the Knowledge tab has a table');
-                if (!mobile) assert.deepEqual(hd.slice(0, 3), ['Entry', 'Updated', 'From'], 'the columns');
-                const rows = await ev(`window.__tp.rows()`); assert.ok(rows.some(r => /Backend Dev/.test(r)) && rows.some(r => /Orchestrator/.test(r)), `a row per agent's knowledge (${JSON.stringify(rows.map(r => r.slice(0, 40)))})`);
+                // Knowledge is on the shared rows (task #22445, team mock v4): a table of Entry, Tags, From, Kind and Updated on a computer, rows on a phone
+                const hd = await ev(`[...document.querySelectorAll('.knowledge-rows .ir-hcell')].filter(window.__na.vis).map(h => (h.querySelector('.ir-sort') || h).textContent.replace(/[\\u2191\\u2193\\u2195]/g, '').trim())`);
+                if (!mobile) assert.deepEqual(hd.slice(0, 5), ['Entry', 'Tags', 'From', 'Kind', 'Updated'], 'the columns, as the mock: ' + JSON.stringify(hd));
+                const rows = await ev(`[...document.querySelectorAll('.knowledge-rows .ir-row')].filter(window.__na.vis).map(r => window.__na.text(r).replace(/\\s+/g, ' ').trim())`); assert.ok(rows.some(r => /Backend Dev/.test(r)) && rows.some(r => /Orchestrator/.test(r)), `a row per agent's knowledge (${JSON.stringify(rows.map(r => r.slice(0, 40)))})`);
             });
             await S.run(`${label}: Knowledge's Updated is relative words with the exact time on hover`, async () => {
-                const c = await ev(`(() => { const t = window.__tp.table(); const td = t && t.querySelector('tbody tr td:nth-child(2)'); const sp = td && td.querySelector('[title]'); return sp ? { text: sp.textContent, title: sp.title } : null; })()`);
+                const c = await ev(`(() => { const sp = [...document.querySelectorAll('.knowledge-rows .ir-row .ir-time')].find(window.__na.vis); return sp ? { text: sp.textContent, title: sp.title } : null; })()`);
                 assert.ok(c && c.title && !/^\s*$/.test(c.text), `the Updated cell has words and a title (${JSON.stringify(c)})`); assert.notEqual(c.text, c.title, 'the words are relative, the title is the exact time');
             });
             await S.run(`${label}: a Knowledge row opens the pane with the entry's text`, async () => {
-                assert.ok(await ev(`(() => { const b = [...window.__tp.table().querySelectorAll('button')].find(x => /Backend Dev/.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`), 'no row button for Backend Dev'); await settle(400);
+                assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('.knowledge-rows .ir-row button')].filter(window.__na.vis).find(x => /Backend Dev/.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`), 'no row button for Backend Dev'); await settle(400);
                 assert.ok(await ev(`!!window.__tp.pane() && /Backend knowledge text\\./.test(window.__na.text(window.__tp.pane()))`), 'the pane shows the entry text');
             });
             await S.run(`${label}: Edit on an agent's entry: the bar reads Cancel and Save, an unchanged Escape leaves, a changed one asks "Discard your changes?", a refusal says Could not save: <reason>, Save says Saved.`, async () => {

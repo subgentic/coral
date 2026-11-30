@@ -25,9 +25,10 @@ const board = 'saved-line-' + Date.now().toString(36);
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const R = window.fetch; window.fetch = (u, o = {}) => { const url = new URL(String(u && u.url || u), location.origin);
             if (/\\/knowledge$/.test(url.pathname)) return Promise.resolve(new Response(JSON.stringify({ exists: true, index: '# Index', created_at: new Date().toISOString(), agents: [{ name: 'Backend Dev', content: 'notes' }, { name: 'QA Engineer', content: 'notes' }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
             return R(u, o); }; })()` }); // the team's Knowledge answer, from the first script of every page
-        const measure = () => ev(`[...document.querySelectorAll('.dt-table tbody tr:not(.dt-group)')].filter(r => r.getClientRects().length > 0).map(r => { const v = e => !!e && e.getClientRects().length > 0, mid = e => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; };
-            const title = r.querySelector('button.dt-primary'), others = [...r.querySelectorAll('td')].filter(td => v(td) && td.dataset.key !== 'message' && td.dataset.key !== 'entry' && td.textContent.trim()).map(td => ({ key: td.dataset.key, d: Math.abs(mid(td) - mid(title)) }));
-            const box = r.closest('.dt-box'); return { h: Math.round(r.getBoundingClientRect().height), title: v(title), off: others.filter(o => o.d > 8).map(o => o.key), keys: others.map(o => o.key), scrolls: box.scrollWidth - box.clientWidth }; })`);
+        // Knowledge is on the shared rows (task #22445, team mock v4): a computer's row is one line (the entry, its tags, From, Kind, Updated); a phone's is the mock's two bands, the title, then Kind, From and Updated on one line
+        const measure = () => ev(`[...document.querySelectorAll('.knowledge-rows .ir-row')].filter(r => r.getClientRects().length > 0).map(r => { const v = e => !!e && e.getClientRects().length > 0, mid = e => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; };
+            const title = r.querySelector('.ir-name'), cells = [...r.querySelectorAll(':scope > .ir-side > *')].filter(c => v(c) && c.textContent.trim()), others = cells.map(c => ({ key: c.className.split(' ')[0], d: Math.abs(mid(c) - mid(title)) }));
+            const ms = cells.map(mid), box = r.closest('.knowledge-rows'); return { h: Math.round(r.getBoundingClientRect().height), title: v(title), off: others.filter(o => o.d > 8).map(o => o.key), keys: others.map(o => o.key), band: ms.length ? Math.round(Math.max(...ms) - Math.min(...ms)) : 0, scrolls: box.scrollWidth - box.clientWidth }; })`);
         for (const [width, mobile] of [[1280, false], [390, true]]) {
             for (const [name, where, folder] of [['Saved', '/', 'saved'], ['Knowledge', `/team/${board}/knowledge`, null]]) {
                 const at = `${width} ${name}: `;
@@ -43,8 +44,10 @@ const board = 'saved-line-' + Date.now().toString(36);
                     for (const r of rows) {
                         assert.ok(r.title, at + 'the title is on the row');
                         if (name === 'Saved') continue; // Saved is the Inbox's row since #20508 (the words and the buttons under the title, not one line): one_list_browser pins its shape
-                        assert.deepEqual(r.off, [], at + 'every other cell shares the title\'s line: ' + JSON.stringify(r));
-                        assert.ok(r.h <= 64, at + 'one line (a folded compact row is about 61 px; two lines were 76 and more): ' + r.h + ' px: ' + JSON.stringify(r)); assert.ok(r.scrolls <= 1, at + 'no sideways scroll');
+                        if (!mobile) { assert.deepEqual(r.off, [], at + 'every other cell shares the title\'s line: ' + JSON.stringify(r));
+                            assert.ok(r.h <= 64, at + 'one line (a folded compact row is about 61 px; two lines were 76 and more): ' + r.h + ' px: ' + JSON.stringify(r)); }
+                        else assert.ok(r.keys.length > 0 && r.band <= 8, at + 'the second band (Kind, From, Updated) is one line, as the mock: ' + JSON.stringify(r));
+                        assert.ok(r.scrolls <= 1, at + 'no sideways scroll');
                     }
                     if (width === 390 && name === 'Saved') { // 200% text: a phone's Saved name wraps (the Saved mock, #22108); nothing is cut or scrolls sideways (#8981)
                         await ev(`document.documentElement.style.fontSize = '32px'; true`); await new Promise(r => setTimeout(r, 600)); // sleep-ok: the table's fold observer settles
