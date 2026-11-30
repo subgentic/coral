@@ -57,6 +57,7 @@ func TestSessionFactsAreKeptOnceComplete(t *testing.T) {
 
 // The same facts as the unkept read at the size of the Analytics reads (5,000 sessions of 20 usage rows), and the second read of them is a lookup: far inside the 115 ms the first one took.
 func TestSessionFactsAtScale(t *testing.T) {
+	t.Parallel() // its own databases and no package switch is flipped: it runs with the other parallel tests after the serial ones, not after each of them (#22680, -race)
 	db := openTestDB(t)
 	ctx := context.Background()
 	const sessions, per = 5000, 20

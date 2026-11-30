@@ -16,6 +16,7 @@ import (
 // snapshots per session, live sessions with and without display names) the old function and the new one return
 // the same result for random filters, each condition below counted from it happening, with a floor.
 func TestListSessionsPagedAgreesWithBefore4756(t *testing.T) {
+	t.Parallel() // its own databases and no package switch is flipped: it runs with the other parallel tests after the serial ones, not after each of them (#22680, -race)
 	db := openTestDB(t)
 	s := NewSessionStore(db)
 	ctx := context.Background()

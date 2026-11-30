@@ -155,6 +155,7 @@ func TestEfficiencyUsageCoarseEqualsTheFullRead(t *testing.T) {
 
 // At the size of #9086's baseline (40,000 rolled-up hourly rows over 30 days, 200 sessions, five models, three thinking levels) the coarse read is the same sums from far fewer rows, and faster than the read of every row.
 func TestEfficiencyUsageCoarseAtScale(t *testing.T) {
+	t.Parallel() // its own databases and no package switch is flipped: it runs with the other parallel tests after the serial ones, not after each of them (#22680, -race)
 	db := openTestDB(t)
 	ts := NewTokenUsageStore(db)
 	ctx := context.Background()
