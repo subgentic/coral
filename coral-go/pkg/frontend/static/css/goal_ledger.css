@@ -39,3 +39,8 @@
 .team-goals-tracker .ir-trow > .ir-side > .ir-actions{grid-column:4 / 6}
 .team-goals-tracker .ir-prog{font-size:var(--fs-sm)}
 .team-goals-tracker .ir-table .ir-group{border-top:1px solid var(--border)}
+
+@media(max-width:767px){
+.team-goals-tracker .ir-side > .ir-status{order:-1}
+.team-goals-tracker .ir-main > .ir-title > .ir-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;padding-block:0;margin-block:0}
+}

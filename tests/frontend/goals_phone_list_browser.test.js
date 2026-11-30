@@ -8,6 +8,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shot = async n => { const d=process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d,{recursive:true}); require('node:fs').writeFileSync(`${d}/${n}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); };
     const B = 'goalsphone-' + Date.now().toString(36), failures = [], check = (ok, what) => { if (!ok) failures.push(what); };
     const api = (m, path, body) => ev(`fetch('/api/board/${B}' + ${JSON.stringify(path)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => null) }))`);
     const P = '#team-panel-goals', SEED = B + '-earlier';
@@ -44,9 +45,17 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const q=await ev(`(()=>{const c=document.querySelector('${scope} .goal-decision-card:has([data-goal-id="${firstGoalId}"])'),t=c.querySelector('.goal-decision-title'),r=t.getBoundingClientRect(),b=c.getBoundingClientRect();return {title:t.textContent,number:c.querySelector('.goal-decision-id').textContent,state:c.querySelector('.goal-decision-state').getAttribute('aria-label'),done:c.querySelector('.goal-decision-done')?.textContent,left:r.left,right:r.right,cardLeft:b.left,cardRight:b.right,over:document.documentElement.scrollWidth>innerWidth+1,expand:c.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')};})()`);
                 check(q.number==='#'+firstGoalId&&q.state==='Active'&&q.title.includes('Ship the pilot'),at+' identity, state and full title: '+JSON.stringify(q));
                 check(q.left>=q.cardLeft&&q.right<=q.cardRight+1&&!q.over,at+' wrapping ledger title fits its card: '+JSON.stringify(q));
-                await ev(`document.querySelector('${scope} [data-goal-id="${firstGoalId}"]').click();true`);
+                if (place === 'team') {
+                    const geo = await ev(`(() => { const r=document.querySelector('${scope} [data-goal-id="${firstGoalId}"]'), n=r.querySelector('.ir-name'), title=r.querySelector('.ir-title').getBoundingClientRect(), side=r.querySelector('.ir-side').getBoundingClientRect(), state=r.querySelector('.ir-status').getBoundingClientRect(), progress=r.querySelector('.ir-prog').getBoundingClientRect(), style=getComputedStyle(n), card=r.getBoundingClientRect(); return {titleLeft:title.left,sideLeft:side.left,titleBottom:title.bottom,sideTop:side.top,clamp:style.webkitLineClamp,align:style.textAlign,nameH:n.getBoundingClientRect().height,lineH:parseFloat(style.lineHeight),stateLeft:state.left,stateBottom:state.bottom,progressTop:progress.top,progressLeft:progress.left,progressRight:progress.right,cardRight:card.right,count:r.querySelector('.ir-prog').textContent}; })()`);
+                    check(['left', 'start'].includes(geo.align) && Math.abs(geo.titleLeft-geo.sideLeft)<=2, at+' title and metadata align left: '+JSON.stringify(geo));
+                    check(geo.clamp === '2' && geo.nameH <= 2*geo.lineH+2, at+' title is clamped to two lines: '+JSON.stringify(geo));
+                    check(geo.sideTop >= geo.titleBottom-2 && (geo.stateLeft < geo.progressLeft || geo.progressTop >= geo.stateBottom-1) && geo.progressRight <= geo.cardRight+1 && /0\/1.*tasks done/.test(geo.count), at+' status then task progress fit below title: '+JSON.stringify(geo));
+                    await shot('team-'+w+'-'+theme+'-'+zoom);
+                }
+
+                await ev(`document.querySelector('${scope} [data-goal-id="${firstGoalId}"] .goal-decision-toggle').click();true`);
                 check(await ev(`document.querySelector('${scope} [data-goal-id="${firstGoalId}"]').getAttribute('aria-expanded')`)!==q.expand,at+' heading tap toggles the set');
-                await ev(`document.querySelector('${scope} [data-goal-id="${firstGoalId}"]').click();true`);
+                await ev(`document.querySelector('${scope} [data-goal-id="${firstGoalId}"] .goal-decision-toggle').click();true`);
                 continue;
             }
         }
