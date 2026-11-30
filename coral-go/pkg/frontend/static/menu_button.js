@@ -34,10 +34,18 @@ function liftTableMenu(toggle, menu) {
     } else {
         marker = document.createComment('row menu'); menu.before(marker); document.body.append(menu);
     }
-    const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(t.right - r.width, innerWidth - r.width - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(t.bottom + r.height + 4 <= innerHeight - 8 ? t.bottom + 4 : t.top - r.height - 4, innerHeight - r.height - 8))}px`;
+    const place = () => {
+        const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(8, Math.min(t.right - r.width, innerWidth - r.width - 8))}px`;
+        menu.style.top = `${Math.max(8, Math.min(t.bottom + r.height + 4 <= innerHeight - 8 ? t.bottom + 4 : t.top - r.height - 4, innerHeight - r.height - 8))}px`;
+    };
+    place();
+    // Text zoom and late font loading can resize an already open menu.
+    const sizeObserver = new ResizeObserver(place);
+    sizeObserver.observe(menu);
+    sizeObserver.observe(toggle);
     return () => {
+        sizeObserver.disconnect();
         if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
         if (marker) marker.replaceWith(menu);
         if (popover === null) menu.removeAttribute('popover'); else menu.setAttribute('popover', popover);

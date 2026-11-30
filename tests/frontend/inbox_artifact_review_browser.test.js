@@ -98,7 +98,7 @@ const { coralReady } = require('./helpers/wait');
                 }
                 assert.match(await ev(`document.querySelector('#group-table-view .nl-summary').textContent`),/13 items/,'the list says it holds all thirteen files, the pinned one once');
                 { const n = await ev(`(() => { const r = ${row('Review file 01.txt')}, t = r.querySelector('.nl-file-open'); return { text: t.firstChild.textContent, label: r.getAttribute('aria-label'), save: r.querySelector('.nl-save-later')?.getAttribute('aria-label') }; })()`);
-                  assert.equal(n.text, 'Review file 01.txt', 'the file name is the row\'s title in full'); assert.match(n.label, /^(Unread\. )?File: Review file 01\.txt\. To review\. /, 'and the row\'s accessible name (the row library\'s "File: <name>. To review. …", task #22474)');
+                  assert.equal(n.text, 'Review file 01.txt', 'the file name is the row\'s title in full'); assert.match(n.label, /^(Unread\. )?Document: Review file 01\.txt\. To review\. /, 'and the row\'s accessible name (the row library\'s "Document: <name>. To review. …", task #22474)');
                   if (width > 390) assert.equal(n.save, 'Save for later: Review file 01.txt', `${width}: Save for later stays a separate action on the row`);
                   else { // a phone folds a row's actions into its ⋯ (the row library, task #22474): Save for later is an item of that menu
                       const more = `(${row('Review file 01.txt')}).querySelector('.ir-more')`;
