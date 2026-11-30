@@ -10,7 +10,7 @@ import { onAccountForgotten } from './local_store.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
 const SELECTOR = 'a.chat-task-ref';
-let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null;
+let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null, restoringFocus = false;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
@@ -21,9 +21,9 @@ function clearPreview() {
     card = scrim = triggerLink = null;
 }
 function close({ back = true, focus = false } = {}) {
-    const restore = triggerLink, wasSheet = sheet; clearPreview(); sheet = false;
+    const restore = triggerLink, wasSheet = sheet, hadCardFocus = card?.contains(document.activeElement); clearPreview(); sheet = false;
     if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
-    if (focus && wasSheet && restore?.isConnected) restore.focus({ preventScroll: true });
+    if (focus && (wasSheet || hadCardFocus) && restore?.isConnected) { restoringFocus = true; restore.focus({ preventScroll: true }); restoringFocus = false; }
 }
 const leave = () => { clearTimeout(openTimer); if (card && !sheet) closeTimer = setTimeout(() => close(), 250); }; // hover grace: the pointer can cross from link to card
 async function navigate(a) {
@@ -93,7 +93,7 @@ async function show(a) {
     } catch (error) { if (seq === generation && error.name !== 'AbortError') { unavailable(goal); place(); } }
     finally { if (seq === generation) card?.removeAttribute('aria-busy'); }
 }
-const enter = a => { if (isPhoneLayout()) return; cancelClose(); clearTimeout(openTimer); if (card) show(a); else openTimer = setTimeout(() => show(a), 400); }; // approved hover/focus dwell
+const enter = a => { if (restoringFocus || isPhoneLayout()) return; cancelClose(); clearTimeout(openTimer); if (card) show(a); else openTimer = setTimeout(() => show(a), 400); }; // approved hover/focus dwell
 // Capture before the existing delegated link navigation. Desktop clicks retain it.
 document.addEventListener('click', e => { const a = e.target.closest?.(SELECTOR); if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { if (isPhoneLayout()) { e.preventDefault(); e.stopImmediatePropagation(); show(a); } else close(); } else if (card && !card.contains(e.target)) close(); }, true);
 document.addEventListener('pointerover', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
