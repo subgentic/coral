@@ -29,10 +29,11 @@ const doneNote = g => {
 const { linkedText } = await importOnce('./artifact_refs.js');
 const { renderGoalText } = await importOnce('./goal_text.js'); // the description is Markdown-lite (#12724)
 const CHECKLIST = /^\s*[-*+]\s+\[[ xX]\]\s/m;
-const linkedDd = (text, server, checklist = true) => { // checklist: false where renderGoalText draws the words anyway (the description, #12724): two writers into one element would race
-    const d = document.createElement('dd'); d.append(linkedText(text, { server }));
+const pageRefs = (node, team, server) => { if (team && /(task|goal)\s+#\d/i.test(node.textContent)) importOnce('./chat_task_refs.js').then(m => m.linkTaskRefs(node, team, server)).catch(() => {}); };
+const linkedDd = (text, server, checklist = true, team = '') => { // checklist: false where renderGoalText draws the words anyway (the description, #12724): two writers into one element would race
+    const d = document.createElement('dd'); d.append(linkedText(text, { server })); pageRefs(d, team, server);
     if (checklist && CHECKLIST.test(String(text || ''))) { // a checklist is drawn as one (real, read-only checkboxes), the way a task's text is (#12770); other descriptions stay the plain text they were
-        importOnce('./vendor_loader.js').then(v => v.loadSafeMarkdown()).then(() => importOnce('./safe_markdown.js')).then(async sm => { const { node } = sm.renderSafe(String(text), {}); if (!d.isConnected && !d.parentNode) return; (await importOnce('./artifact_refs.js')).linkArtifactRefsIn(node, { server }); d.replaceChildren(node); }).catch(() => {});
+        importOnce('./vendor_loader.js').then(v => v.loadSafeMarkdown()).then(() => importOnce('./safe_markdown.js')).then(async sm => { const { node } = sm.renderSafe(String(text), {}); if (!d.isConnected && !d.parentNode) return; (await importOnce('./artifact_refs.js')).linkArtifactRefsIn(node, { server }); d.replaceChildren(node); pageRefs(d, team, server); }).catch(() => {});
     }
     return d;
 }; // a coral://artifacts/<hex> in a goal's words is a link (#11416)
@@ -224,10 +225,10 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (g.outcome || g.doneWhen || g.images.length) {
             const dl = el('dl', 'facts goals-facts');
             if (g.outcome) { // the outcome field, which the New goal screen's writing fills (#11653): plain words at once, then the same words as Markdown-lite (#12724); both look artifact names up on the goal's own computer (#12583)
-                const server = splitKey(model.project).server, dd = linkedDd(g.outcome, server, false); dl.append(el('dt', null, 'Description'), dd);
-                renderGoalText(g.outcome, { server }).then(node => { if (dd.isConnected) dd.replaceChildren(node); }).catch(() => { /* the plain words stay */ });
+                const server = splitKey(model.project).server, dd = linkedDd(g.outcome, server, false, splitKey(model.project).name); dl.append(el('dt', null, 'Description'), dd);
+                renderGoalText(g.outcome, { server, team: splitKey(model.project).name }).then(node => { if (dd.isConnected) dd.replaceChildren(node); pageRefs(d, team, server); }).catch(() => { /* the plain words stay */ });
             }
-            if (g.doneWhen) dl.append(el('dt', null, 'Done when'), linkedDd(g.doneWhen, splitKey(model.project).server));
+            if (g.doneWhen) dl.append(el('dt', null, 'Done when'), linkedDd(g.doneWhen, splitKey(model.project).server, true, splitKey(model.project).name));
             main.append(dl);
             if (g.images.length) main.append(goalPictures(g));
         }
