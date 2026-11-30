@@ -97,7 +97,7 @@ export const parts = {
     // A row's context is the asker and the refs on ONE line ("Developer · #233 · task #14390"); a quote, a question or a command is its own line above it, never inside it (task #22609, the Operator).
     contextNodes(segs) {
         const out = [], rest = [], own = s => s && (s.quote != null || s.node?.matches?.('.nl-file-question, .nl-command'));
-        for (const s of segs) if (s?.reply) { out.push({ quote: s.reply.quote }); rest.push({ to: s.reply.to }); } else (own(s) ? out : rest).push(s);
+        for (const s of segs) if (s?.reply) { out.push({ quote: s.reply.quote }); rest.push({ to: s.reply.to }); } else if (own(s)) { out.push(s); rest.push(null); } else rest.push(s);
         const line = out.length ? [make('div', 'ir-quote-line')] : [];
         out.forEach((s, i) => { const n = segNode(s, i); if (n && i) line[0].append(' · '); if (n) line[0].append(n); });
         return rest.some(Boolean) ? [...line, parts.contextLine(rest)] : line;
@@ -164,6 +164,20 @@ export function inboxRow(o) {
     return { row, main, side };
 }
 
+// Keep reference controls themselves: their routes, direct listeners and delegated indices survive the move.
+function takeReferences(context) {
+    const refs = make('span', 'ir-refs');
+    for (const line of context) for (const n of line.querySelectorAll('.ir-numbered')) {
+        const owned = n.closest('[data-ir-own]');
+        const before = n.previousSibling, after = n.nextSibling;
+        if (before?.nodeType === Node.TEXT_NODE && /^[\s·]*$/.test(before.textContent)) before.remove();
+        else if (after?.nodeType === Node.TEXT_NODE && /^[\s·]*$/.test(after.textContent)) after.remove();
+        if (owned) n.dataset.irOwn = ''; // a view-owned link keeps its own click handler
+        if (refs.childElementCount) refs.append(' · '); refs.append(n);
+    }
+    for (let i = context.length - 1; i >= 0; i--) if (!context[i].textContent.trim() && !context[i].querySelector('img,input,button,a')) context.splice(i, 1);
+    return refs;
+}
 const review = m => m.kind === 'task' && m.id != null && taskLabel(m.id, m.title).review; // a review task is drawn once, as the task it reviews (task #22677)
 const rowTitle = m => txt(review(m) ? taskText(m.id, m.title) : m.title);
 const rowName = m => `${kindWord(m)}${m.id != null && !review(m) ? ` ${m.id}` : ''}: ${rowTitle(m)}${m.version ? ` ${txt(m.version)}` : ''}`; // the version is a word of the name, as the title shows it
@@ -183,6 +197,7 @@ export function rowOf(m, x = {}) {
     if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
     for (const b of m.badges || []) if (b?.text) title.append(make('span', `chip ir-badge ir-tone-${b.tone || 'neutral'}`, txt(b.text))); // generic bordered badges beside the title ('PR #418', a host): text + tone
     const context = !table && m.context?.length ? parts.contextNodes(m.context) : [];
+    const refs = takeReferences(context);
     const body = table ? [] : [m.body && parts.bodyBox(m.body), m.choices && choicesOf(m.choices)];
     const cols = (m.cols || []).map(c => { const cell = make('span', `ir-col${c.align === 'end' ? ' ir-end' : ''}`); cell.dataset.col = c.key; if (c.node) { cell.dataset.irOwn = ''; cell.append(c.node); } else cell.textContent = txt(c.text); if (c.label) cell.setAttribute('aria-label', c.label); return cell; });
     if (table) for (const cell of cols) body.push(cellOf(cell, cell.dataset.col)); // a table: cells of the grid; otherwise the cells sit in the Prog track, after the progress bar
@@ -192,6 +207,11 @@ export function rowOf(m, x = {}) {
     if (m.star) star = lite ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, act);
     if (star && lite) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
+    if (refs.childElementCount) {
+        const meta = make('span', 'ir-title-meta'); meta.append(refs);
+        if (team) { team.classList.add('ir-team'); meta.append(team); }
+        title.append(meta);
+    }
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName) : table ? make('span', 'ir-agent') : null;
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
     let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
@@ -200,8 +220,9 @@ export function rowOf(m, x = {}) {
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
-    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
+    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team: refs.childElementCount ? null : team, agent, status, time, actions, fold });
     const { row, main, side } = r;
+    if (refs.childElementCount) row.classList.add('ir-has-refs');
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
     if (table) {

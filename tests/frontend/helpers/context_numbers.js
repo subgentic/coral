@@ -5,7 +5,7 @@ const assert = require('node:assert');
 // Violations on the page now: a goal or task link whose text is more than its number, and a context with such a link that takes more than one line (no exemption: a quote, a question or a command is its own line above the context, never inside it).
 const EXPR = `(() => {
   const out = [], seen = { links: 0, tasks: 0, lines: 0 };
-  for (const c of document.querySelectorAll('.ir-context')) {
+  for (const c of document.querySelectorAll('.ir-context, .ir-refs')) {
     if (!c.getClientRects().length) continue;
     const links = [...c.querySelectorAll('a, button')].filter(a => /^(#\\d+|task #\\d+)(\\s|$)/i.test(a.textContent.trim()));
     if (!links.length) continue;
@@ -16,7 +16,7 @@ const EXPR = `(() => {
   }
   // The table cells that name a goal or a task (a Goal or Task column, the review table, the queue): the same words, drawn by the same helper (goal_task_words.js).
   for (const a of document.querySelectorAll('a[data-goal-link], button[data-goal-link], a[data-task-link], button[data-task-link], a[data-goal-id], a[data-task-id]')) {
-    if (!a.getClientRects().length || a.closest('.ir-context')) continue;
+    if (!a.getClientRects().length || a.closest('.ir-context, .ir-refs')) continue;
     seen.links++; const t = a.textContent.trim(); if (/^task /i.test(t)) seen.tasks++; if (!/^(#\\d+|task #\\d+)$/i.test(t)) out.push('cell says "' + t.slice(0, 60) + '"');
   }
   return { out, seen };

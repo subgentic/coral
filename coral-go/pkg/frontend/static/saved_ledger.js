@@ -25,7 +25,7 @@ export function toRow(r) {
         file: r.kind === 'file' ? fileKind(r.media, r.name) : 'message',
         title: r.name, name: said, version: r.version ? `version ${r.version}` : '', // name: the controls say the whole name ("Remove: <words> (1 of 2)"), so two that start alike never share one (#6541)
         open: { run: () => r.open(), label: `Open ${said}${r.version ? `, version ${r.version}` : ''}` },
-        context: [r.text ? { quote: unquote(r.text) } : '', r.goal ? goalSeg(r.goal) : ''],
+        context: [r.kind !== 'file' && r.text ? { quote: unquote(r.text) } : '', r.goal ? goalSeg(r.goal) : ''],
         team: r.team?.text ? { text: r.team.text, run: r.team.open } : undefined,
         agent: r.agent?.text ? { name: r.agent.text } : undefined,
         status: r.tag ? { text: MARK[r.tag.text] || r.tag.text, tone: TONE[r.tag.tone] || 'neutral' } : { text: 'Saved', tone: 'neutral' },

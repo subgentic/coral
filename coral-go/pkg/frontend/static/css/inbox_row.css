@@ -213,3 +213,18 @@
 
 /* Mock v4 row tags share one outlined-rectangle geometry; status chips keep the compact capsule family. */
 .ir-list .chip-tag { height: var(--chip-tag-height); line-height: var(--lh-label); padding: 1px 6px; border-radius: var(--chip-tag-radius); }
+
+/* Secondary goal/task references share the title's first line, before its team (#22746). */
+.ir-has-refs > .ir-main > .ir-title { display: flex; align-items: baseline; white-space: nowrap; overflow: visible; }
+.ir-has-refs .ir-title > .ir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-has-refs .ir-title > .ir-ver { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-title-meta { display: inline-flex; align-items: baseline; flex: 0 0 auto; max-width: calc(100% - 8px); min-width: 0; margin-left: 8px; gap: 8px; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); }
+.ir-refs { flex: none; white-space: nowrap; }
+.ir-title-meta > .ir-team { min-width: 0; max-width: var(--ir-team-w); flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+:root .ir-row .ir-numbered { color: var(--text-muted); text-decoration: none; }
+:root .ir-row .ir-numbered .ir-flag { color: inherit; }
+:root .ir-row .ir-numbered:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-color: currentColor; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-has-refs > .ir-main > .ir-title > :is(a, button).ir-name { display: block; padding-block: 12px; margin-block: -12px; }
+    .ir-title-meta .ir-numbered, .ir-title-meta .team-label-link { display: inline-block; line-height: var(--ir-lh-ctx); padding-block: 13px; margin-block: -13px; }
+}

@@ -1,2 +1,2 @@
 // A goal or task named in a row or a table cell is only its number, "#345" / "task #22493"; the whole name is the link's hover text and accessible name (task #22609). One place for the row library's context renderer and every cell.
-export const numbered = (a, kind, id, title) => { const t = (kind === 'goal' ? '#' : 'task #') + id, full = title ? `${t} ${title}` : t; a.textContent = t; a.title = full; a.setAttribute('aria-label', full); return a; };
+export const numbered = (a, kind, id, title) => { const t = (kind === 'goal' ? '#' : 'task #') + id, full = title ? `${t} ${title}` : t; a.classList.add('ir-numbered'); a.textContent = t; a.title = full; a.setAttribute('aria-label', full); return a; };
