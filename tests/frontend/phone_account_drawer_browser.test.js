@@ -16,9 +16,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 560, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await waitFor(`!!document.querySelector('.phone-account-btn') && document.querySelector('.phone-account-btn').getClientRects().length > 0`, 'the phone bar', 10000);
+        // the Inbox's own bar, not the Agents page's still on screen while the switch runs: a tap then went to a bar about to be repainted and opened nothing (after team_tasks_new_task, task #23041)
+        await waitFor(`location.pathname.startsWith('/inbox') && !!document.querySelector('#top-phone-bar.phone-inbox-bar .phone-account-btn') && document.querySelector('#top-phone-bar .phone-account-btn').getClientRects().length > 0`, 'the Inbox\'s phone bar', 10000);
+        await ev(framesJs(4));
 
-        await tap('.phone-account-btn');
+        await tap('#top-phone-bar .phone-account-btn');
         await waitFor(`!document.getElementById('nav-more-menu').hidden`, 'the drawer opens from the account button', 6000);
         await ev(framesJs(8));
         const a = await state();
