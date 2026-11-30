@@ -69,10 +69,7 @@ registerActions({
     'team-menu': el => { if (el.id === 'team-template-more') teamDialogs._syncTemplateMenu(); toggleMenu(el); }, // More (templates) and a member's actions (#7407); the template's Export is for a saved one only (#10366)
     'team-template-filter': el => teamDialogs._renderTeamTemplateSelector(textOf(el.value, 200) || ''), // textOf('') is null: an emptied search lists every template again (#6411)
     'team-template-select': el => teamDialogs._pickTeamTemplate(textOf(el.value, 200) || ''), // textOf('') is null: Blank team
-    'team-set-all': el => teamDialogs._setAllWorkers(textOf(el.value, 40) || ''),
-    'team-set-all-model': el => teamDialogs._setAllModel(textOf(el.value, 120) || ''),
-    'team-set-all-models': () => teamDialogs._fillAllModels(),
-    'team-set-all-thinking': el => teamDialogs._setAllThinking(textOf(el.value, 40) || ''),
-    'team-set-all-mode': el => teamDialogs._setAllMode(textOf(el.value, 40) || ''),
+    'team-runs': el => teamDialogs._runsChange(el),
+    'team-runs-models': () => teamDialogs._fillRunsModels(),
     'team-add-orchestrator': () => teamDialogs._addOrchestrator(),
 });

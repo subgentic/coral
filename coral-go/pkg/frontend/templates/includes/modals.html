@@ -299,12 +299,16 @@
                                 <button type="button" id="team-wizard-generate-btn" class="btn btn-primary" data-on-click="m-generate-team-from-wizard">Generate team</button>
                             </div>
                         </div>
-                        <div class="team-allworkers team-runs-as" id="team-allworkers" role="group" aria-label="Everyone runs as">
-                            <label class="team-ra-field"><span class="team-ra-cap">Provider</span><select id="team-set-all" aria-label="Everyone's provider" data-on-change="team-set-all"></select></label>
-                            <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-all-model" aria-label="Everyone's model" data-on-change="team-set-all-model" data-on-mousedown="team-set-all-models"></select></label>
-                            <label class="team-ra-field" hidden><span class="team-ra-cap">Thinking</span><select id="team-set-all-thinking" aria-label="Everyone's thinking level" data-on-change="team-set-all-thinking"></select></label>
-                            <label class="team-ra-field"><span class="team-ra-cap">Mode</span><select id="team-set-all-mode" aria-label="Everyone's permission mode" data-on-change="team-set-all-mode"></select></label>
-                            <p class="settings-hint team-ra-orch" id="team-orch-runs" hidden></p>
+                        <div class="team-allworkers team-runs-as" id="team-allworkers">
+                            <div class="team-ra-row" id="team-runs-workers" role="group" aria-label="Workers run as">
+                                <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-workers-model" aria-label="Workers' model" data-kind="worker" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
+                                <label class="team-ra-field"><span class="team-ra-cap">Mode</span><select id="team-set-workers-mode" aria-label="Workers' permission mode" data-kind="worker" data-what="mode" data-on-change="team-runs"></select></label>
+                            </div>
+                            <div class="team-ra-row" id="team-runs-orch" role="group" aria-label="Orchestrators run as">
+                                <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-orch-model" aria-label="Orchestrators' model" data-kind="orch" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
+                                <label class="team-ra-field"><span class="team-ra-cap">Mode</span><select id="team-set-orch-mode" aria-label="Orchestrators' permission mode" data-kind="orch" data-what="mode" data-on-change="team-runs"></select></label>
+                            </div>
+                            <p class="settings-hint team-ra-orch" id="team-runs-summary" aria-live="polite"></p>
                         </div>
                         <p class="team-agents-count" id="team-agents-count" aria-live="polite"></p>
                         <p class="sr-only" id="team-agents-live" role="status"></p>
