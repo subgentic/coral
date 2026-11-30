@@ -53,7 +53,7 @@ export function askWake(host, project, who) {
 export async function paintAsleep(project, note) {
     const who = await sleepingOrchestrator(project); if (!note.isConnected) return;
     if (!who) { note.hidden = true; note.replaceChildren(); return; }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small goal-asleep-wake'; b.textContent = 'Wake'; b.setAttribute('aria-label', `Wake ${who}: the team is asleep`);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small goal-asleep-wake'; b.textContent = 'Wake'; b.setAttribute('aria-label', `Wake ${markHidden(who, { strict: true })}: the team is asleep`);
     b.addEventListener('click', async () => { b.disabled = true; if (await wakeOrchestrator(project, who)) { note.hidden = true; note.replaceChildren(); } else b.disabled = false; });
     note.replaceChildren('Team asleep. ', b); note.hidden = false;
 }
