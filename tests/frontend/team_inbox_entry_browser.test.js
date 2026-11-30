@@ -27,9 +27,9 @@ const sceneShots = require('./helpers/scene_shots');
     const teamsFolder = async at => {
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('chats-group')).then(() => true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length >= 1`, `${at}the Teams folder`, 15000);
+        await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length >= 1`, `${at}the Teams folder`, 15000); // the Teams folder's rows (task #22530: the shared rows)
     };
-    const rowOf = name => `[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].find(r => (r.querySelector('.dt-primary') || r).textContent.includes(${JSON.stringify(name)}))`;
+    const rowOf = name => `[...document.querySelectorAll('#group-table-view .ir-row')].find(r => r.querySelector('.ir-name')?.textContent === ${JSON.stringify(name)})`;
     const lit = () => ev(`[...document.querySelectorAll('.top-nav-tab.active')].map(b => b.id + (b.getAttribute('aria-current') === 'page' ? ':page' : ''))`);
     const shown = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; })()`);
     try {
@@ -40,14 +40,10 @@ const sceneShots = require('./helpers/scene_shots');
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await stub();
             await teamsFolder(at);
-            if (mobile) { // the Archived teams group is shut on a phone until it is pressed (#21850)
-                await waitFor(`!!document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]')`, `${at}the Archived teams heading`, 8000);
-                await ev(`document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]')?.click(); true`);
-                await waitFor(`!!(${rowOf('Docs Site')})`, `${at}the archived team listed`, 8000);
-            }
+            await waitFor(`!!(${rowOf('Docs Site')})`, `${at}the archived team listed`, 8000); // its own list under "Archived teams", open on a phone too (task #22530)
 
             // A live team from the Teams folder: its team page inside the Inbox.
-            await ev(`(${rowOf('Billing Revamp')}).querySelector('.dt-primary').click(); true`);
+            await ev(`(${rowOf('Billing Revamp')}).querySelector('.ir-name').click(); true`);
             await waitFor(`location.pathname === '/inbox/teams/billing-revamp' && document.getElementById('team-page-view').style.display !== 'none' && /Billing Revamp/.test(document.getElementById('team-page-title').textContent)`, `${at}the team page at /inbox/teams/billing-revamp`, 10000);
             if (!mobile) {
                 assert.deepEqual(await lit(), ['nav-tab-hub-inbox:page'], `${at}Inbox is the lit tab, and only it`);
@@ -63,9 +59,8 @@ const sceneShots = require('./helpers/scene_shots');
             await waitFor(`location.pathname === '/inbox/boards' && !!(${rowOf('Billing Revamp')})`, `${at}back in the Teams folder`, 10000);
 
             // An archived team opens the same way, without restoring it.
-            if (mobile && !(await ev(`!!(${rowOf('Docs Site')})`))) { await waitFor(`!!document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]')`, `${at}the Archived teams heading`, 8000); await ev(`document.querySelector('#group-table-view button.dt-group-toggle[data-group-key="archived-teams"]')?.click(); true`); }
             await waitFor(`!!(${rowOf('Docs Site')})`, `${at}the archived team listed`, 8000);
-            await ev(`(${rowOf('Docs Site')}).querySelector('.dt-primary').click(); true`);
+            await ev(`(${rowOf('Docs Site')}).querySelector('.ir-name').click(); true`);
             await waitFor(`location.pathname === '/inbox/teams/docs-site' && !!document.querySelector('#team-page-archived button')`, `${at}the archived team's page with its notice`, 10000);
             const arch = await ev(`({ chip: document.querySelector('#team-page-title .team-page-archived-chip')?.textContent, add: (e => !!e && e.getClientRects().length > 0)(document.getElementById('team-page-add-agent')), notice: document.getElementById('team-page-archived').textContent.replace(/Restore team$/, '').trim(), underTabs: (document.getElementById('team-tabs-row') || document.getElementById('team-tabs')).nextElementSibling?.id === 'team-page-archived' && document.getElementById('team-page-archived').getBoundingClientRect().top >= document.getElementById('team-tabs').getBoundingClientRect().bottom - 1 && document.getElementById('team-page-archived').getBoundingClientRect().height < 160, inHead: document.getElementById('team-page-archived').parentElement.id === 'team-page-head', calls: window.__archiveCalls.slice() })`);
             assert.equal(arch.chip, 'Archived', `${at}an Archived chip on the name's line: ${JSON.stringify(arch)}`);
