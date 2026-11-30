@@ -1,5 +1,5 @@
 // The shared Inbox row's DOM contract (goal #347, task #22404; static/inbox_row.js, spec v5 sections 3 to 6, 10 and 12.1): rowOf for each kind (classes, slot order, empty vs left-out slots, the row's
-// name), the hover width budget, rowTime and taskState, text stays text, the list's delegated listeners (a click on act:1 runs that model's action; no listener on a row), swapRows' focus rule, the
+// name), the hover width budget, rowTime and taskState, text stays text, the list's delegated listeners (a menu action runs that model's callback; no listener on a row), swapRows' focus rule, the
 // table roles and rowHeader's aria-sort, and at most 30 elements a plain row. jsdom, no browser: node inbox_row.test.mjs. The layout is checked in Chrome through helpers/inbox_row_measure.js.
 import assert from 'node:assert';
 import path from 'node:path';
