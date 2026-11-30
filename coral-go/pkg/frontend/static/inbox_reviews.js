@@ -1,4 +1,5 @@
 import { artifactRevision, artifactsUnchanged, onArtifactsRev, invalidateArtifactReads } from './artifacts_feed.js';
+import { isNeedsUnread } from './needs_unread.js';
 import { setReviewCacheReader } from './ask_filter.js';
 /* Review artifacts use the same owner-protected team list and tags routes as Artifacts.
  * After the Inbox first opens, keep its badge updated on other tabs without eager startup reads. */
@@ -12,6 +13,7 @@ import { hideAsksWhen } from './ask_filter.js';
 import { importOnce } from './import_once.js';
 const { createReviewPages } = await importOnce('./review_pages.js');
 const { needsReviewAttention, hasNewVersion, waitingOnAgent } = await importOnce('./inbox_review_state.js');
+const unreadFile = a => isNeedsUnread({ review: a }); // a file is unread by the one Needs you rule (#22675)
 
 let items = [], saved = [], muted = [], errors = [], pending = null, lastRead = 0, revision = 0, changed = (detail = null) => { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail })); };
 let savedActivated = false;
@@ -108,7 +110,7 @@ export const savedFiles = () => {
     return permitted(savedView);
 };
 export const isRead = a => !!(a.tags && a.tags.includes('read')) && !(a.new_comments > 0) && !hasNewVersion(a); // a read file whose Operator-started thread has agent replies not yet opened is unread again, counted once as itself (#12026)
-export const unreadReviewItems = () => reviewItems().filter(needsReviewAttention);
+export const unreadReviewItems = () => reviewItems().filter(unreadFile); // the list's own unread rule (#22675)
 /** Reflect an acknowledged server write across cached versions, including collapsed copies. */
 export function reviewStarChanged(row, on) {
     const key = vkey(row);
@@ -226,7 +228,7 @@ export const reviewQueryState = () => {
     const attentionKnown = hasSources && !fview.localFilters && !fview.invalidCounts && pages.every(p => Number.isSafeInteger(p.attentionTotal) && !p.error && !p.truncated);
     return { total: fview.localFilters ? completeWindow ? rows.length : null : known ? pages.reduce((n, p) => n + p.total, 0) : null, shown: rows.length,
         more: pages.some(p => p.has_more), loading: pages.some(p => p.loading),
-        attentionTotal: fview.localFilters ? completeWindow ? rows.filter(needsReviewAttention).length : null : attentionKnown ? pages.reduce((n, p) => n + p.attentionTotal, 0) : null,
+        attentionTotal: fview.localFilters ? completeWindow ? rows.filter(unreadFile).length : null : attentionKnown ? pages.reduce((n, p) => n + p.attentionTotal, 0) : null,
         goalFiltered: !!fview.goal, localFilters: fview.localFilters,
         error: !hasSources ? 'No selected computer is online.' : pages.some(p => p.error) ? 'Some computers could not be asked.' : '', failed: pages.filter(p => p.error).length + (hasSources ? 0 : 1) };
 };
