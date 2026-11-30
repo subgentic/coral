@@ -15,6 +15,7 @@ dom.window.matchMedia = globalThis.matchMedia = () => ({ matches: false, addEven
 globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
 const { state } = await import(pathToFileURL(path.join(dir, 'state.js')).href);
 const T = await import(pathToFileURL(path.join(dir, 'inbox_tab.js')).href);
+await import(pathToFileURL(path.join(dir, 'needs_unread.js')).href); await new Promise(r => setTimeout(r, 0)); // the badge counts once the unread rule has loaded (#22725): before that it is blank
 const waiting = (id, server) => ({ session_id: id, display_name: id, server, waiting_for_input: true, waiting_kind: 'permission', waiting_since: '2026-11-10T12:00:00Z', status: 'waiting' });
 state.hub = true;
 state.servers = [{ id: 'on1', label: 'Lab', status: 'online' }, { id: 'off1', label: 'Attic', status: 'offline' }];
