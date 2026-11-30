@@ -57,7 +57,7 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
                 g = await geo();
                 console.log(tag, 'long', JSON.stringify(g));
                 check(`${tag}: a branch longer than the header is cut with an ellipsis`, g.shown && g.cut && g.text === `${REPO} : ${LONG}`, JSON.stringify([g.cut, g.textW]));
-                check(`${tag}: and it fills the free width: no empty space between the name and the branch`, g.gapBefore <= 24, String(g.gapBefore));
+                check(`${tag}: and it fills the free width: no empty space between the name and the branch, but a clear gap`, g.gapBefore >= 8 && g.gapBefore <= 24, String(g.gapBefore));
                 check(`${tag}: the name stays whole, one row, nothing off screen`, !g.labelCut && g.headerH === one.headerH && g.over <= 0 && g.btnOut === 0, JSON.stringify([g.labelCut, g.headerH, g.over, g.btnOut]));
                 // hover still shows the whole name
                 const tr = await ev(`(() => { const r = document.querySelector('#terminal-header-branch .terminal-branch-text').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
