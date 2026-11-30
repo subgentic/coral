@@ -10,7 +10,8 @@
 @media (max-width: 767px) { .team-page-crumb { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .team-page-crumb { display: none; } }
 .team-page-archived-chip { vertical-align: middle; margin-left: 4px; color: var(--text-secondary); background: var(--bg-tertiary); } /* "Archived" on an archived team's name line (team mock v4) */
-@media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; gap: 4px 12px; margin: 10px 12px 0; padding: 8px 10px; font-size: var(--fs-base); } } /* a phone's notice sits under the tabs, its words and its button on one wrapping line (team mock v4) */
+@media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; gap: 4px 12px; margin: 10px 12px 0; padding: 8px 10px; font-size: var(--fs-base); }
+    .team-page-archived > .btn { height: var(--table-quiet-control-h); } .team-page-archived > .btn::after { inset: -9px 0; } } /* a phone's notice sits under the tabs, its words and its button on one wrapping line, the button the mock's 28 px with its hit area still 44 (9 px past its 26 px padding box) (team mock v4) */
 /* A phone's team bar (team mock v4, Gemini's MUST-12): ONE 56 px row: the arrow, the name, its status as a compact badge, then + Agent and ⋯. The status line stays for a screen reader (its live region), shortened in
  * the badge (team_page.js shortStatus); a count that needs attention is the team-health button drawn as the count, a tap opens Needs you. A computer draws no badge: its header has the line. Lazy, after team_page.css
  * and mobile.css: the two ids outrank mobile.css's '.team-page #team-page-head' (44px 1fr 44px), which left + Agent and ⋯ one 44 px column and pushed ⋯ off the screen. Columns: arrow, name (cut first), badge,
