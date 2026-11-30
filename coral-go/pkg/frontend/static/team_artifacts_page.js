@@ -250,7 +250,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (gen !== model.gen || e.name === 'AbortError') return;
             model.error = e.message || 'Unable to load artifacts.';
         } finally {
-            if (gen === model.gen) { model.controller = null; model.loading = false; model.loadingMore = false; draw(); if (typeof hooks.stripHint === 'function') hooks.stripHint();
+            if (gen === model.gen) { model.controller = null; model.loading = false; model.loadingMore = false; draw();
                 // Follow this same series only; a late refresh cannot replace another file's pane.
                 if (previousDetail && detailKey() === itemKey(previousDetail) && !model.error) {
                     const latest = model.items.find(it => serverOf(it) === serverOf(previousDetail) && it.board_id === previousDetail.board_id &&
@@ -278,8 +278,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         const panel = inbox ? 'inbox-artifacts' : model.scope ? 'artifacts' : 'team-artifacts';
         const plain = !!(model.scope && model.scope.standalone); // an agent with no team: its list has no search or filters, only the More icon
         // The list's other action behind the More icon (#7686); Refresh is gone: the tab reads itself again (watch below).
-        const more = [{ label: 'Copy publishing instructions', run: async () => { try { await navigator.clipboard.writeText(AGENT_ARTIFACT_PROMPT); showToast('Publishing instructions copied'); } catch { showToast('The instructions could not be copied', true); } } }];
-        if (model.scope && !plain && !external) more.push({ label: 'Upload a file', run: () => root?._share?.choose() }); // the same action as the + beside the search (#13584)
+        const baseMore = [{ label: 'Copy publishing instructions', run: async () => { try { await navigator.clipboard.writeText(AGENT_ARTIFACT_PROMPT); showToast('Publishing instructions copied'); } catch { showToast('The instructions could not be copied', true); } } }];
+        let folder = null; if (!inbox && !model.scope) importOnce('./artifact_team_files.js').then(m => { folder = m; }).catch(() => {}); // the folder actions load once; the menu is drawn again when it opens
+        const stripFiles = () => model.items.map(it => ({ it, link: linkOf(it) })).filter(x => x.link?.preview).map(x => ({ url: x.link.url, name: readableName(x.it) }));
+        const more = !inbox && !model.scope ? () => [...(isPhoneLayout() ? [{ label: 'Search and filters', run: () => { const row = bar?.node.querySelector('.list-bar-search-row'); row?.classList.add('ta-search-open'); bar?.setOpen(true); row?.querySelector('input[type=search]')?.focus(); } }] : []), ...baseMore, ...(folder ? folder.folderActions(model.project, { hasMore: () => model.hasMore, files: stripFiles }) : [])] : baseMore; // Copy path and Download all moved here from the strip above the table (mock v4)
+        if (model.scope && !plain && !external) baseMore.push({ label: 'Upload a file', run: () => root?._share?.choose() }); // the same action as the + beside the search (#13584)
         if (!plain) { bar = buildBar(setFilters, { page: true, personal: !!model.scope, more, moreNoun: 'artifact', hooks: { onPanel: open => savePanelOpen(panel, filterKey(), open) } }); bar.setOpen(loadPanelOpen(panel, filterKey())); }
         const title = el('span', 'sr-only', inbox ? 'Artifacts of every team' : model.scope ? `Artifacts of ${model.scope.name}` : `Artifacts of ${keyLabel(model.project)}`); // the tab names the list: no label beside the search (UI/UX, #7622);
         if (plain) { const node = el('div', 'team-artifacts-plain-head'); node.append(title, buildMoreMenu('ta-plain', more, 'artifact')); bar = { node, names() {}, set() {}, setOpen() {} }; }
@@ -440,14 +443,6 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         const status = el('p', counting ? 'sr-only team-count-line' : `goals-note team-count-line${model.error ? ' team-artifacts-error' : !model.loading && !model.items.length ? ' empty-state-line' : ''}`, statusLine());
         status.setAttribute('role', model.error ? 'alert' : 'status');
         body.append(status);
-        if (!inbox && !model.scope && !model.error && !model.loading && model.items.length) { // where the team's files are and one zip of them (#15154): a newcomer can run the app the team built
-            const strip = el('div', 'team-files-strip-host team-files-strip-reserve'); body.append(strip);
-            // the strip's space is held before its module and the folder answer arrive: the same three parts, drawn but not seen, so the table under it does not move (#15618)
-            strip.setAttribute('aria-hidden', 'true'); strip.append(el('div', 'team-files-strip-ghost', ''));
-            strip.firstChild.append(el('p', 'goals-note', 'The team works in the folder . The app runs from there: open index.html in that folder.'), el('button', 'btn btn-small', 'Copy path'), el('button', 'btn btn-small', 'Download the files listed (zip)'));
-            const stripFiles = () => model.items.map(it => ({ it, link: linkOf(it) })).filter(x => x.link?.preview).map(x => ({ url: x.link.url, name: readableName(x.it) }));
-            importOnce('./artifact_team_files.js').then(m => m.fillStrip(strip, { project: model.project, hasMore: () => model.hasMore, files: stripFiles })).then(up => { if (up) hooks.stripHint = up; }).catch(() => { strip.remove(); }); // a failed load takes its held space with it: the table moves up once, only on failure (#15624)
-        }
         if (inbox && !model.error && (model.partial || (model.versionless && model.versionless.length))) body.append(partialLine());
         if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) status.append(el('span', 'empty-state-hint', 'An agent shares a file when it finishes a task with one; you can ask an agent to share a file as an artifact.')); // inside the line's own element: one block, the family's gap
         if (model.error && !model.notFound) body.append(btn('btn btn-small team-artifacts-retry', 'Retry', () => {
