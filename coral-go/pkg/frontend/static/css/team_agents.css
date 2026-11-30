@@ -15,8 +15,8 @@
     .team-agents-body .team-tb-with-more > .team-tb-more, .team-agents-body .goals-chip:not([data-filter=all]):not([data-filter=working]) { display: none; }
     .team-agents-body .goals-chip:is([data-filter=all], [data-filter=working]) { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: var(--chip-control-height); min-height: var(--chip-control-height); border: 1px solid var(--control-border); border-radius: var(--radius-md); padding: 0 10px; }
     .team-agents-body .goals-chip[data-filter=all] { min-width: 5rem; color: var(--accent); border-color: var(--accent); background: var(--bg-primary); }
-    .team-agents-body .goals-chip[data-filter=all][data-face] { font-size: 0; } /* the picked state's words (task #22710) stand in for "All N" */
+    .team-agents-body .goals-chip[data-filter=all][data-face] > .team-chip-words { display: none; } /* the picked state's words (task #22710) stand in for "All N", in the accessible name as well (task #22729) */
     .team-agents-body .goals-chip[data-filter=all][data-face]::before { content: attr(data-face); font-size: var(--fs-base); }
-    .team-agents-body .goals-chip[data-filter=all]::after { content: ' ▾'; margin-inline-start: 4px; font-size: var(--fs-base); }
+    .team-agents-body .goals-chip[data-filter=all]::after { content: ' ▾' / ''; margin-inline-start: 4px; font-size: var(--fs-base); } /* the arrow is drawn, not read */
     .team-agents-body .goals-chip[data-filter=working]::after { content: ''; position: absolute; inset: -9px 0; } /* 44 px: 9 px past the 26 px padding box inside its 1 px border (team_toolbar_v4) */
 }
