@@ -347,9 +347,7 @@ function _renderLiveSessions(sessions) {
     const usage = loadedModule('./usage_limit.js');
     if (!usage && sessions.some(s => s.blocked?.kind === 'usage_limit')) importOnce('./usage_limit.js').then(() => redrawLiveList());
     usage?.scheduleUsageLimitRefresh(sessions, redrawLiveList);
-    const limits = usage?.usageLimitList(sessions, _renderSessionItem, escapeHtml);
-    const regularAgents = limits?.regular || sessions;
-    let html = limits?.summary || '';
+    let html = usage?.usageLimitSummary(sessions, escapeHtml) || ''; // a limited agent stays in its team (task #22879)
     if (!SG) return; // the list by status (#21466) draws once its module is in (asked for above)
     const wrap = (agents, draw) => { // the Computer box (#21685): a header per computer, the list's view inside it
         if (!isGroupedByServer()) return draw(agents);
@@ -361,11 +359,9 @@ function _renderLiveSessions(sessions) {
         }
         return h;
     };
-    const st = SG.lay(regularAgents, limits, archived, _renderSessionItem, wrap);
-    html += st ? st.h : wrap(regularAgents, (own, id) => _renderGroups(own, groupByTeam, id === undefined || id === LOCAL_SERVER));
+    const st = SG.lay(sessions, archived, _renderSessionItem, wrap);
+    html += st ? st.h : wrap(sessions, (own, id) => _renderGroups(own, groupByTeam, id === undefined || id === LOCAL_SERVER));
 
-    html += limits?.waiting || '';
-    if (limits?.sleeping.length) html += _renderGroups(limits.sleeping, groupByTeam);
     html += _renderArchivedSection(st ? st.a : archived);
     html = oneRowStop(html);
     // A row's open menu stays open across the redraw (#10786, Beta #10775): the list is drawn again every few seconds and the new row's menu starts closed, so a person who looked at the open menu and then clicked Rename clicked what was under it.
