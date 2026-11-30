@@ -26,11 +26,29 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelector('#team-panel-needs')?.textContent.includes('Team waiting agent')`, 'row');
             const dir = process.env.CORAL_SCREENSHOT_DIR; if (dir) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${process.env.CORAL_SHOT_TAG || 'after'}-team-needs-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             const m = await ev(`(() => { const p = document.querySelector('#team-panel-needs'), rows = [...p.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length); return { rows: rows.length, list: !!p.querySelector('.ir-list'), nl: rows.filter(r => r.classList.contains('nl-row')).length, cards: p.querySelectorAll('.dt-box, .inbox-kind-row, .inbox-review-card, table').length, sideways: document.documentElement.scrollWidth > innerWidth + 1, text: rows.map(r => r.querySelector('.ir-name')?.textContent || '').slice(0, 3) }; })()`);
+            let mainHead = null;
+            const groupCount = await ev(`[...document.querySelectorAll('#team-panel-needs button')].filter(b => b.getClientRects().length && /^Group( by)?:/.test((b.getAttribute('aria-label') || b.textContent).trim())).length`);
+            const tabX = h => Number((h.controls.find(c => c.startsWith('Waiting on you')) || '@0,0').split('@')[1].split(',')[0]);
+            const head = await ev(`(() => { const t = document.querySelector('#team-panel-needs .inbox-folder-toolbar, #team-panel-needs .team-needs-toolbar'); const box = e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }; const vis = e => e.getClientRects().length > 0; const lab = e => (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24); return { search: [...t.querySelectorAll('.list-bar-search-wrap')].filter(vis).map(box), controls: [...t.querySelectorAll('button, select, [role=tab]')].filter(vis).map(e => lab(e) + '@' + box(e).x + ',' + box(e).y), list: (() => { const l = document.querySelector('#team-panel-needs .ir-list, #team-panel-needs .ir-table'); return l ? box(l) : null; })() }; })()`);
+            await ev(`[...document.querySelectorAll('#team-panel-needs [role=tab]')].find(t => /Waiting on an agent/.test(t.textContent)).click(); true`);
+            await waitFor(`!!document.querySelector('#team-panel-needs .needs-ledger-toolbar')`, 'the Waiting on an agent tab draws');
+            const agentTab = await ev(`(() => { const p = document.querySelector('#team-panel-needs'); return { old: p.querySelectorAll('.dt-box, .dt-table, table, .inbox-kind-row').length, ledger: !!p.querySelector('.needs-ledger, .empty-state, .goals-note'), bar: !!p.querySelector('.needs-ledger-toolbar') }; })()`);
+            {
+                await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
+                await waitFor(`!!document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row')`, 'the main Needs you header');
+                const main = await ev(`(() => { const t = document.querySelector('#group-table-view .inbox-folder-toolbar'); if (!t) return null; const box = e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }; const vis = e => e.getClientRects().length > 0; const lab = e => (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24); return { search: [...t.querySelectorAll('.list-bar-search-wrap')].filter(vis).map(box), controls: [...t.querySelectorAll('button, select, [role=tab]')].filter(vis).map(e => lab(e) + '@' + box(e).x + ',' + box(e).y) }; })()`);
+                mainHead = main;
+                if (dir) fs.writeFileSync(`${dir}/${process.env.CORAL_SHOT_TAG || 'after'}-main-needs-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+            }
             try {
             assert.ok(m.rows >= 1 && m.list, 'the team Needs you rows are shared-library rows (.ir-row in an .ir-list) at ' + width + ' px: ' + JSON.stringify(m));
             assert.ok(m.nl >= 1, 'the item is a Needs ledger row (a goal group header is the other .ir-row), as in the main Needs you at ' + width + ' px: ' + JSON.stringify(m));
             assert.equal(m.cards, 0, 'no boxed card or table markup of its own at ' + width + ' px: ' + JSON.stringify(m));
             assert.equal(m.sideways, false, 'no sideways scroll at ' + width + ' px');
+            assert.deepEqual([agentTab.old, agentTab.bar], [0, true], 'Waiting on an agent is the shared ledger too, not the old table, at ' + width + ' px: ' + JSON.stringify(agentTab));
+            assert.equal(groupCount, 1, 'one Group control, not the toolbar and a second chip row, at ' + width + ' px: ' + JSON.stringify(head));
+            assert.equal(head.search.length <= 1, true, 'one search field at ' + width + ' px: ' + JSON.stringify(head));
+            assert.equal(tabX(head), tabX(mainHead), 'the header starts at the same x as the main Needs you at ' + width + ' px (the 12 px phone gutter): team ' + JSON.stringify(head) + ' main ' + JSON.stringify(mainHead));
             } catch (e) { failures.push(e); }
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
