@@ -21,4 +21,4 @@ const {connect}=require('./agent_view_harness');const {coralReady}=require('./he
  }
  await ev(`document.documentElement.style.fontSize='';true`);
  console.log('PASS the team Artifacts phone table is the mock\'s width and row height, and the tabs are one width at 200% text');
-}finally{await client.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+}finally{await ev(`fetch('/api/board/layout-team',{method:'DELETE'}).then(r=>r.status)`).catch(()=>{});await client.close()}})().catch(e=>{console.error(e);process.exitCode=1});
