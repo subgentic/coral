@@ -1,4 +1,4 @@
-// #22205: approved v19 More menus replace direct phone footer Dismiss; existing desktop refresh guards remain.
+// #22946: Dismiss lives in More at every width; desktop refresh guards remain.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { axName } = require('./helpers/ax_tree');
@@ -40,8 +40,15 @@ const AGENTS = [
             await ev(`window.__rowChange = performance.now(); new MutationObserver(() => { window.__rowChange = performance.now(); }).observe(document.querySelector('${T}'), { childList: true, subtree: true }); true`);
             await waitFor(`performance.now() - window.__rowChange >= 300`, at + 'the list is still', 6000);
             if (!mobile) {
-                await waitFor(`[...document.querySelectorAll('${T} .nl-hover-actions button')].filter(b=>b.textContent==='Dismiss').length === 3`,at+'desktop single Dismiss actions');
-                check(at+'a desktop exposes each sole Dismiss directly',true);
+                await waitFor(`document.querySelectorAll('${T} .nl-more-toggle').length === 3`,at+'desktop More actions');
+                check(at+'desktop Dismiss is absent from the hover bar',await ev(`[...document.querySelectorAll('${T} .nl-hover-actions button')].every(b=>b.textContent!=='Dismiss')`));
+                for (let i=0;i<3;i++) {
+                    await ev(`document.querySelectorAll('${T} .nl-more-toggle')[${i}].click();true`);
+                    await waitFor(`document.querySelectorAll('${T} .nl-row')[${i}].querySelector('.ir-actions [role=menu]')?.hidden === false`,at+'desktop More opens');
+                    const labels=await ev(`[...document.querySelectorAll('${T} .nl-row')[${i}].querySelectorAll('.ir-actions [role=menu] button')].map(b=>b.textContent.trim())`);
+                    check(at+'desktop More holds one Dismiss after Open',labels.filter(x=>x==='Dismiss').length===1&&labels[0]==='Open'&&labels[1]==='Dismiss',JSON.stringify(labels));
+                    await key('Escape','Escape',27);
+                }
                 await ev(`(async()=>{const S=window.__coralStatic||'/static/',DT=await import(S+'data_table.js'),G=await import(S+'sidebar_groups.js'),M=await import(S+'menu_button.js');window.__refreshRows=[{id:'same-row',waiting_since:'old'}];window.__chosen=[];const node=()=>DT.dataTable({label:'Refresh menu',rows:window.__refreshRows,rowKey:r=>r.id,columns:[{key:'name',label:'Agent',primary:true,cell:r=>r.id},{key:'action',label:'Actions',cell:r=>{const wrap=document.createElement('span'),t=document.createElement('button'),m=document.createElement('div');t.textContent='More';t.className='refresh-test-toggle';t.setAttribute('aria-haspopup','menu');t.setAttribute('aria-expanded','false');t.setAttribute('aria-controls','refresh-test-menu');m.id='refresh-test-menu';m.className='menu';m.hidden=true;for(const label of (r.actions||['First','Second'])){const b=document.createElement('button');b.textContent=label;b.setAttribute('role','menuitem');b.addEventListener('click',()=>window.__chosen.push(r.waiting_since+label));m.append(b)}t.addEventListener('click',()=>M.toggleMenu(t));wrap.append(t,m);return wrap}}],state:DT.tableState()}).el;G.registerGroupSource('refresh-menu-test',{keys:()=>['needs','other'],table:()=>({title:'Needs you refresh fixture',rows:window.__refreshRows,node,signature:JSON.stringify(window.__refreshRows)})});G.openGroupTable('refresh-menu-test','needs');window.__redrawMenu=()=>G.refreshGroupTable('refresh-menu-test');window.__renderMenuNode=node;document.querySelector('.refresh-test-toggle').click();return true})()`);
                 await waitFor(`document.querySelector('.refresh-test-toggle')?.getAttribute('aria-expanded')==='true'`,at+'desktop table menu open');
                 await ev(`document.querySelectorAll('#refresh-test-menu [role=menuitem]')[1].focus();window.__oldDesktopToggle=document.querySelector('.refresh-test-toggle');window.__refreshRows=[{id:'same-row',waiting_since:'new'}];window.__redrawMenu();true`);
