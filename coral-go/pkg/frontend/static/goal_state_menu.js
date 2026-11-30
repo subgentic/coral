@@ -1,4 +1,4 @@
-/* The Goals State menu: every state with its count, in one menu inside the View panel (task #22678, mock v4: the bar has no State button; UI/UX #22527 MUST-6). */
+/* The Goals State menu: every state with its count, in one menu inside the Filters panel (task #22678, mock v4: the bar has no State button; UI/UX #22527 MUST-6; task #22888: Filters opens it, not View). */
 import { importOnce } from './import_once.js';
 const { el } = await importOnce('./dom_el.js');
 const { moreMenu } = await importOnce('./more_menu.js');
@@ -11,5 +11,5 @@ export function mountGoalStateMenu(node, pills, readCounts) {
     const b = menu.querySelector('button'); const word = pills.items.find(it => it.key === pills.current)?.label || 'All'; b.textContent = `${word} ▾`; b.setAttribute('aria-label', `State: ${word}`);
     if (readCounts) b.addEventListener('click', async () => { try { const counts = await readCounts(); if (menu.isConnected) menu.querySelectorAll('.gl-state-count').forEach((n, i) => { n.textContent = String(counts[pills.items[i].key]); }); } catch { /* Keep unknown counts explicit; choices remain usable. */ } });
     const field = el('div', 'list-bar-field gl-state-field'); field.append(el('span', 'list-bar-field-label', 'State'), menu);
-    const view = panel.querySelector(':scope > .goals-view-field'); if (view) view.after(field); else panel.prepend(field); // View first, then State, then the old Filters fields (the Orchestrator's ruling)
+    panel.prepend(field); // State first, then the other filters (the Orchestrator's ruling)
 }
