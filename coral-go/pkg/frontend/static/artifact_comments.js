@@ -235,7 +235,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         const scope = k.card ? panel.querySelector(`.ac-card[data-id="${k.card}"], .ac-reply[data-id="${k.card}"]`) : panel;
         const cand = scope ? [...scope.querySelectorAll('button, textarea, a')].filter(n => n.classList.contains(k.cls) && (n.textContent || '').trim() === k.text) : [];
         const target = (k.cls === 'ac-lock' && panel.querySelector('.ac-lock')) || cand[0] || panel.querySelector('.ac-card.ac-active') || panel.querySelector('.ac-filter[aria-pressed="true"]');
-        if (target) { if (!target.matches('button, textarea, a')) target.tabIndex = -1; target.focus({ preventScroll: true }); }
+        if (target) { if (!target.matches('button, textarea, a') && target.tabIndex < 0) target.tabIndex = -1; target.focus({ preventScroll: true }); }
     }
     function render() {
         const wasDraftDocument = dialog.classList.contains('av-draft-document');
@@ -413,7 +413,11 @@ export function attachComments(dialog, body, host, opts = {}) {
             li.append(rb);
         }
         if (st.composing && st.composing.parentId === c.id) li.append(composer());
-        li.addEventListener('click', (e) => { if (e.target.closest('button, textarea, .ac-ask') || panelSelection()) return; activate(c.id, true); }); // the picker's own clicks (a checkbox) are not a click on the card: drawing it again would drop the box that was ticked
+        // a click on the card (not its buttons, links or boxes), or Enter on the card, goes to its text in the document (task #23138): a whole-document comment is only made current, one whose text changed says so
+        const go = () => { if (st.ranges.has(c.id)) jumpTo(c.id); else { activate(c.id, true); if (st.orphan.has(c.id)) announce('Its text changed: it is not in the document now'); } };
+        if (st.ranges.has(c.id)) li.tabIndex = 0;
+        li.addEventListener('click', (e) => { if (e.target.closest('button, textarea, a, input, select, .ac-ask') || panelSelection()) return; go(); }); // the picker's own clicks (a checkbox) are not a click on the card: drawing it again would drop the box that was ticked
+        li.addEventListener('keydown', (e) => { if (e.target !== li || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return; e.preventDefault(); go(); });
         // The card and its highlight light each other while the pointer is on either (a click makes them current).
         li.addEventListener('pointerenter', () => hover(c.id)); li.addEventListener('pointerleave', () => hover(null));
         return li;
@@ -449,9 +453,18 @@ export function attachComments(dialog, body, host, opts = {}) {
 
     // ── a comment's text from its card, and the next or previous comment from the document, by keyboard
     function jumpTo(id) {
+        if (sheet()) setSheet(false); // first: a phone's sheet covers the text, and the page under it is laid out again when it goes
         activate(id, true);
-        if (sheet()) setSheet(false);
+        flash(id);
         body.focus({ preventScroll: true });
+    }
+    // The text a comment is on, lit for a moment when its card is chosen (task #23138): the eye finds it after the jump.
+    let flashTimer = 0;
+    function flash(id) {
+        const hl = window.CSS && CSS.highlights, r = st.ranges.get(id);
+        if (!hl || !r || typeof Highlight !== 'function') return;
+        const h = new Highlight(r); h.priority = 1; hl.set('ac-flash', h);
+        clearTimeout(flashTimer); flashTimer = setTimeout(() => hl.delete('ac-flash'), 1200);
     }
     function step(dir) {
         const ids = [...panel.querySelectorAll('.ac-card')].map(c => Number(c.dataset.id)).filter(id => st.ranges.has(id));
@@ -487,7 +500,15 @@ export function attachComments(dialog, body, host, opts = {}) {
         syncThread(id);
         paint(false);
         const r = st.ranges.get(id);
-        if (fromCard && r) (r.startContainer.parentElement || body).scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+        if (fromCard && r) reveal(r);
+    }
+    // The commented text in the middle of its scroller; a block taller than the scroller is scrolled to the text, not to the block's middle (task #23138).
+    function reveal(r) {
+        const el = r.startContainer.parentElement || body;
+        let sc = el.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+        if (!sc || sc === document.body || el.getBoundingClientRect().height <= sc.clientHeight) { el.scrollIntoView({ block: 'center', behavior: scrollBehavior() }); return; }
+        const b = r.getBoundingClientRect(), box = sc.getBoundingClientRect();
+        sc.scrollBy({ top: b.top - box.top - (box.height - b.height) / 2, behavior: scrollBehavior() });
     }
     // The comment whose text is under the point, if any.
     function rangeIdAt(x, y) {
