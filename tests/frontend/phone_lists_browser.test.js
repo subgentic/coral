@@ -1,4 +1,4 @@
-// The shared phone form of a team's Tasks and Artifacts tabs (#12230, the operator: the same as Goals): rows edge to edge like the chat (no bordered card, no sort bar), the toolbar one line (the search, the filter
+// The shared phone form of a team's Tasks and Artifacts tabs (#12230, the operator: the same as Goals): the shared rows, as wide as the phone inside the library's card (no sort bar), the toolbar one line (the search, the filter
 // icon, a compact + for the action), no Select button and no row checkboxes, and a long press selects a row with the bar of Needs you. Real tasks on the isolated server; the artifacts list stubbed in the page.
 // 390 and 430 px as touch, 1280 as a mouse (the desktop keeps its table and its buttons). Drives Chrome over CDP through agent_view_harness.js.
 const { connect } = require('./agent_view_harness');
@@ -23,17 +23,17 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const stub = tab === 'artifacts' ? (await Page.addScriptToEvaluateOnNewDocument({ source: stubArtifacts })).identifier : null; // the list route stood in before the page's own scripts
             await Page.navigate({ url: BASE + '/team/' + B + '/' + tab }); await Page.loadEventFired(); await install(); await coralReady(ev);
             if (stub) await Page.removeScriptToEvaluateOnNewDocument({ identifier: stub });
-            await waitFor(`document.querySelectorAll('${P} tbody tr').length >= 3`, at + 'the rows', 15000).catch(() => check(false, at + 'the rows did not appear'));
+            await waitFor(`document.querySelectorAll('${P} .ir-row').length >= 3`, at + 'the rows', 15000).catch(() => check(false, at + 'the rows did not appear'));
             await ev(framesJs(6));
-            const m = await ev(`(() => { const t = document.querySelector('${P}'), box = t && t.querySelector('.dt-box'); if (!box) return null; const r = e => e.getBoundingClientRect(), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+            const m = await ev(`(() => { const t = document.querySelector('${P}'), box = t && t.querySelector('.ir-list'); if (!box) return null; const r = e => e.getBoundingClientRect(), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
                 const bar = t.querySelector('.list-bar-search-row, .team-toolbar-row'), kids = bar ? [...bar.children].filter(vis) : [];
-                return { boxLeft: Math.round(r(box).left), boxW: Math.round(r(box).width), vw: innerWidth, radius: getComputedStyle(box).borderTopLeftRadius, checks: [...t.querySelectorAll('input[type=checkbox]')].filter(vis).length, selectBtn: [...t.querySelectorAll('button')].filter(b => vis(b) && /^Select$/.test(b.textContent.trim())).length, sortBar: !!t.querySelector('.dt-sortbar') && vis(t.querySelector('.dt-sortbar')), tops: [...new Set(kids.map(k => Math.round(r(k).top / 4)))].length, rows: t.querySelectorAll('tbody tr').length, mail: box.classList.contains('dt-mail-on') }; })()`);
+                return { boxLeft: Math.round(r(box).left), boxW: Math.round(r(box).width), vw: innerWidth, radius: getComputedStyle(box).borderTopLeftRadius, checks: [...t.querySelectorAll('input[type=checkbox]')].filter(vis).length, selectBtn: [...t.querySelectorAll('button')].filter(b => vis(b) && /^Select$/.test(b.textContent.trim())).length, sortBar: !!t.querySelector('.dt-sortbar') && vis(t.querySelector('.dt-sortbar')), tops: [...new Set(kids.map(k => Math.round(r(k).top / 4)))].length, rows: t.querySelectorAll('.ir-row').length, mail: !box.classList.contains('ir-table') }; })()`);
             check(!!m, at + 'the tab has its table'); if (!m) continue;
             if (mobile) {
-                check(m.boxLeft === 0 && m.boxW === m.vw && m.radius === '0px', at + 'rows edge to edge, no card: ' + JSON.stringify(m));
+                check(m.boxLeft >= 0 && m.boxLeft + m.boxW <= m.vw && m.boxW >= m.vw - 40, at + 'the shared rows fill the width of the phone inside their card, nothing cut off or sideways (the shared library card is the approved form since task #22534; it was edge to edge before): ' + JSON.stringify(m));
                 check(m.checks === 0 && m.selectBtn === 0 && !m.sortBar, at + 'no checkboxes, no Select button, no sort bar: ' + JSON.stringify([m.checks, m.selectBtn, m.sortBar]));
                 check(m.tops === 1, at + 'the toolbar is one line: ' + m.tops + ' lines');
-                const at1 = await ev(`(() => { const r = document.querySelector('${P} tbody tr .dt-mail-title, ${P} tbody tr .dt-primary').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+                const at1 = await ev(`(() => { const r = document.querySelector('${P} .ir-row .ir-name').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
                 const tt = type => client.Input.dispatchTouchEvent({ type, touchPoints: type === 'touchEnd' ? [] : [{ x: at1.x, y: at1.y, id: 1 }] });
                 await tt('touchStart'); await new Promise(r => setTimeout(r, 700)); await tt('touchEnd'); // sleep-ok: a long press is a held finger
                 await waitFor(`/1 selected/.test(document.querySelector('${P}')?.textContent || '')`, at + 'a long press selects the row', 5000).catch(() => check(false, at + 'a long press selects the row (no "1 selected" bar)'));
