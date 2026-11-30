@@ -17,7 +17,7 @@ func TestReefEventsAreTheBoardsWindowWithNoPostText(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.CreateTaskWithOpts(ctx, "other", "Another team's task", "", "high", "Orchestrator", nil, "Dev")
 	require.NoError(t, err)
-	_, err = s.PostMessage(ctx, "team", "Orchestrator", "@Dev please start; the key is hunter2")
+	_, err = s.PostMessage(ctx, "team", "Orchestrator", "@Dev please start; the key is hunter2", nil)
 	require.NoError(t, err)
 
 	now := time.Now().UTC()

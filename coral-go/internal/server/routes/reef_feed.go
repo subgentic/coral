@@ -86,7 +86,7 @@ func (h *SessionsHandler) reefGuard(w http.ResponseWriter, r *http.Request) (str
 		errNotFound(w, "board not found")
 		return "", false
 	}
-	if _, err := h.bs.ListSubscribers(r.Context(), project); err != nil {
+	if known, err := h.bs.BoardKnown(r.Context(), project); err != nil || !known { // a mistyped team name is not an empty team
 		errNotFound(w, "board not found")
 		return "", false
 	}
