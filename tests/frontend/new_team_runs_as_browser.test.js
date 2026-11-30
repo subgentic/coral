@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installNT, N, T, openNewTeam, stubModels } = require('./helpers/new_team');
+const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
 
 (async () => {
@@ -57,7 +58,7 @@ const BASE = require('./test_base').BASE;
         await ev(`document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)').click(); true`); await settle(300);
         check(await val('team-set-orch-mode') === before, `Cancel keeps the Orchestrators' Mode: ${await val('team-set-orch-mode')}`);
         // the launch request carries every member's model and mode
-        await t.click('button', N.next); await t.step(3); await t.click('button', N.launch);
+        await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await t.click('button', N.launch); // Launch team is off until the first-task box has words (task #22821)
         await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
         const q = await ev(`window.__qa.launch[0]`);
         const teamMode = modeOf({ flags: q.flags }); // the team's flags carry the Workers row's Mode
