@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 installDom();
-const { fillReplies } = await importUi('board_reply_preview.js');
+const { fillReplies } = await importUi('board_reply_preview');
 const row = (id, parent) => {
     const n = document.createElement('div'); n.className = 'mb-message';
     n.dataset.messageId = String(id); n.dataset.replyTo = String(parent);
