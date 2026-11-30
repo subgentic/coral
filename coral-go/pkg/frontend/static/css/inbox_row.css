@@ -114,12 +114,13 @@
 .ir-cell { display: flex; align-items: center; min-width: 0; }
 .ir-row .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility (.btn eases all): a control shown by its row's focus takes the keyboard at once (task #22460) */
 .ir-row:is(:hover, :focus-within, .ir-refocus) :is(.ir-choices-hover, .ir-star, .ir-actions) { visibility: visible; }
-.ir-trow:is(:hover, :focus-within):has(.ir-actions) .ir-passive { visibility: hidden; } /* a table's bar covers its status and time cells; a list row's bar has its own line (task #22901) */
-/* At a mouse a row with a hover bar always has a third line, and the bar sits on it at the right, never over the top line's meta (the Operator, task #22901): a row's last line when that is a line of words, else its own line under a body */
+/* At a mouse every item row always has a third line (a goal group head, a fold with no bar, keeps its own height: the Orchestrator, task #22901 round 2), and the bar sits on it at the right, never over the top line's meta (the Operator, task #22901): a row's last line when that is a line of words, else its own line under a body */
 @media (min-width: 768px) and (pointer: fine) {
-    .ir-row:not(.ir-trow):has(> .ir-side > .ir-actions) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto) minmax(22px, auto); }
+    .ir-row:not(.ir-trow):is(:has(> .ir-side > .ir-actions), :not(:has(> .ir-side > .ir-fold))) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto) minmax(22px, auto); }
     .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 3; }
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(4), > .ir-main > :not(.ir-title, .ir-context, .ir-quote-line)) > .ir-side > .ir-actions { grid-row: auto; order: 99; } /* placed after the row's lines: beside the last line of words, or under a body box */
+    .ir-trow:has(> .ir-side > .ir-actions) { grid-template-rows: auto 22px; padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
+    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / var(--ir-t); justify-content: flex-end; }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
 
