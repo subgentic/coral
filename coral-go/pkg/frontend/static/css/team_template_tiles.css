@@ -35,9 +35,9 @@
     .team-template-pick select { min-height: var(--control-touch-height, 44px); }
 }
 /* The Members step (and Edit member, opened from it, so the dialog does not jump) is the mock's 1120 px page at 1280 (the other steps keep the flow dialog's 960) and, on a phone, the whole screen with 12 px gutters (the approved geometry, task #23237). */
-@media (min-width: 768px) { #launch-modal:is([data-team-stage="members"], [data-member]) .modal-content.launch-wizard-content.launch-team-content { width: min(1120px, calc(100vw - 32px)); max-width: none; } }
+@media (min-width: 768px) { #launch-modal[data-team-stage="members"] .modal-content.launch-wizard-content.launch-team-content, #launch-modal[data-member] .modal-content.launch-wizard-content.launch-team-content { width: min(1120px, calc(100vw - 32px)); max-width: none; } }
 @media (max-width: 767px) {
-    #launch-modal:is([data-team-stage="members"], [data-member]) .modal-content.launch-wizard-content.launch-team-content { width: 100vw !important; max-width: none !important; } /* (!important: mobile.css's 95vw is one too) */
+    #launch-modal[data-team-stage="members"] .modal-content.launch-wizard-content.launch-team-content, #launch-modal[data-member] .modal-content.launch-wizard-content.launch-team-content { width: 100vw !important; max-width: none !important; } /* (!important: mobile.css's 95vw is one too) */
     #launch-modal[data-team-stage="members"] #team-panel-members { padding-inline: 11px; } /* the dialog's 1 px edge and 11: the picker spans x 12 to 378 */
     #launch-modal[data-team-stage="members"] .launch-wizard .settings-modal-body { scrollbar-width: none; } /* a phone's scrollbar floats over the page: it takes none of the width */
 }
