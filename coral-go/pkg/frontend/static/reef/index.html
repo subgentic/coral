@@ -149,8 +149,8 @@
 <span id="clock">09:00 UTC</span>
 <input id="seek" type="range" min="0" max="262" step="1" value="0" aria-label="Time in the replay">
 <span id="livePill" hidden><b>● Live</b> · updates from this computer</span>
-<label>Window <select id="reef-window"><option value="hour">Last hour</option><option value="today">Today</option></select></label><span>Speed</span>
-<button class="sp" data-s="0.5">Slow</button><button class="sp" data-s="1" aria-pressed="true">Normal</button><button class="sp" data-s="4">Fast</button>
+<label id="window-control">Window <select id="reef-window"><option value="hour">Last hour</option><option value="today">Today</option></select></label><span id="speed-control" role="group" aria-label="Speed"><span>Speed</span>
+<button class="sp" data-s="0.5">Slow</button><button class="sp" data-s="1" aria-pressed="true">Normal</button><button class="sp" data-s="4">Fast</button></span>
 </div>
 
 <details class="kopts" id="kopts"><summary>Make the keeper look like you</summary>

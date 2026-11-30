@@ -42,3 +42,9 @@ details td{padding:3px 14px 3px 0;border-bottom:1px solid var(--line);vertical-a
 
 #reef-status{color:var(--mute)}
 iframe{border:0}
+
+select{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:var(--radius-md);padding:4px 8px;color-scheme:dark}
+:root[data-theme="light"] select{color-scheme:light}
+#speed-control{display:inline-flex;gap:8px;align-items:center;white-space:nowrap}
+#window-control{white-space:nowrap}
+#health .glass{margin:10px 0 4px;color:var(--mute)}
