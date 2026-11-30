@@ -23,9 +23,9 @@
 .ref-preview-assignee { display: inline-flex; align-items: center; }
 .ref-preview-avatar { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: var(--avatar-3); color: var(--text-on-accent); font-size: var(--fs-sm); font-weight: var(--fw-title); align-items: center; justify-content: center; margin-right: 4px; }
 .ref-preview-goal { display: block; font-size: var(--fs-base); color: var(--ref-preview-goal); text-decoration: none; overflow-wrap: anywhere; }
-.ref-preview-note { font-size: var(--fs-ledger-meta); border-left: 2px solid var(--border-light); padding-left: 8px; margin: 8px 0; }
+.ref-preview-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-ledger-meta); border-left: 2px solid var(--border-light); padding-left: 8px; margin: 8px 0; }
 .ref-preview-note b { display: block; font-size: var(--fs-sm); color: var(--ref-preview-muted); font-weight: var(--fw-strong); }
-.ref-preview-note-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.ref-preview-note-text { white-space: pre-line; overflow-wrap: anywhere; }
 .ref-preview-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 .ref-preview-muted { font-size: var(--fs-sm); color: var(--ref-preview-muted); }
 .ref-preview-buttons { display: flex; flex: none; gap: 4px; }
@@ -35,7 +35,7 @@
 .ref-preview-scrim { position: fixed; inset: 0; z-index: 100009; background: rgba(0,0,0,.4); }
 .ref-preview-sheet { left: 0; right: 0; bottom: 0; width: 100%; max-width: none; max-height: calc(100dvh - 8px); padding: 8px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
 .ref-preview-grab { width: 36px; height: 4px; background: var(--border-light); border-radius: 2px; margin: 0 auto 10px; }
-.ref-preview-sheet .ref-preview-note { font-size: var(--fs-md); }
+.ref-preview-sheet .ref-preview-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-md); }
 .ref-preview-sheet .ref-preview-footer { display: block; }
 .ref-preview-sheet .ref-preview-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .ref-preview-sheet .ref-preview-open { order: -1; }
