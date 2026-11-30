@@ -10,9 +10,9 @@ function refreshSearch(box) {
     pending.add(box);
     queueMicrotask(() => { pending.delete(box); box._mbHighlight?.(); });
 }
-export function fillReplies(row, replies, all = batchRows(row.parentElement)) {
+export function fillReplies(row, replies, all = batchRows(row.parentElement), depth = 0) {
     const holder = row.querySelector(':scope > .mb-row-replies');
-    if (!holder) return;
+    if (!holder || depth >= 8) return;
     const kids = replies ?? (row.parentElement ? row.parentElement.querySelectorAll(`:scope > .mb-message[data-reply-to="${CSS.escape(row.dataset.messageId)}"]`) : []);
     holder.replaceChildren();
     holder.hidden = !kids.length;
@@ -48,7 +48,7 @@ export function fillReplies(row, replies, all = batchRows(row.parentElement)) {
             item.append(more);
         }
         const descendants = [...(all || [])].filter(n => n.dataset.replyTo === kid.dataset.messageId);
-        if (descendants.length) { const sub = document.createElement('div'); sub.className = 'mb-row-replies'; item.append(sub); fillReplies(item, descendants, all); }
+        if (descendants.length) { const sub = document.createElement('div'); sub.className = 'mb-row-replies'; item.append(sub); fillReplies(item, descendants, all, depth + 1); }
         holder.append(item);
     }
     refreshSearch(row.closest('.mb-messages-scroll, .board-chat-messages'));
