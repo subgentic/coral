@@ -49,7 +49,7 @@ export function showTeamStep(step, { focus = false } = {}) {
     if (live) live.textContent = `Step ${i + 1} of ${TEAM_STEPS.length}: ${STEP_NAMES[step]}`;
     document.dispatchEvent(new CustomEvent('team-step-shown', { detail: { step } }));
     if (focus) {
-        const first = { team: '#team-board-name', members: '#team-template-select' }[step];
+        const first = { team: '#team-board-name', members: '.team-card' }[step];
         (step === 'start' ? document.getElementById('team-goal') : document.querySelector(first))?.focus();
     }
 }

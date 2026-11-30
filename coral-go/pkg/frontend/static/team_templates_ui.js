@@ -2,7 +2,7 @@
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
-await loadStyles('team_template_tiles.css'); // the tiles' look: not at start (#21023)
+await loadStyles('team_template_tiles.css'); // the cards' look: not at start (#21023)
 const { _getSavedTeamTemplates, _upsertSavedTeamTemplates } = await importOnce('./persona_store.js');
 const { SHIPPED_CAPABILITIES } = await importOnce('./agent_presets.js');
 const { getAgentConfig } = await importOnce('./agent_config_form.js');
@@ -134,19 +134,48 @@ for (const template of BUILTIN_TEAM_TEMPLATES) for (const member of template.age
     member.capabilities = { allow: [...SHIPPED_CAPABILITIES], deny: [] };
 }
 
-/** The built-in templates as tiles under "Start from a template" (#21023): name, two lines, role count; the pressed one is the choice the select shows (one state, _chosenTemplate). */
-function _renderTemplateTiles() {
-    const host = document.getElementById('team-template-tiles');
-    if (!host) return;
-    host.onclick = e => { const b = e.target instanceof Element && e.target.closest('.team-tile'); if (b) importOnce('./team_dialogs.js').then(m => m._pickTeamTemplate(b.dataset.name)); }; // one listener on the host: the same pick as the select's (no new action at start)
-    host.replaceChildren(...BUILTIN_TEAM_TEMPLATES.filter(t => t.does).map(t => {
-        const b = document.createElement('button'), d = document.createElement('div'), i = document.createElement('i'), n = t.agents.length;
-        b.type = 'button'; b.className = 'team-tile'; b.dataset.name = t.name; b.setAttribute('aria-pressed', String(t.name === _chosenTemplate));
-        const nm = document.createElement('div'), m = document.createElement('div');
-        nm.className = 'nm'; nm.textContent = t.name; d.className = 'd'; const y = document.createElement('span'); y.textContent = y.title = t.does; d.append(y, i); i.textContent = i.title = t.you; m.className = 'm'; m.textContent = `${n} ${n === 1 ? 'role' : 'roles'}`;
-        b.append(nm, d, m); return b;
-    }));
-    host.hidden = !host.childElementCount;
+/** What the picker's cards say (the approved mock, task #23237): sentence-case label, one line, the roles as a scan aid. The template's own name is its identity (saved teams, imports); only the card's words are here. The count comes from the template's members. */
+const CARDS = {
+    '__default': { label: 'Default team', blurb: 'A small team for any kind of work.', roles: 'Orchestrator, Lead, Reviewer', icon: '\u25c7' },
+    'Coding Team': { label: 'Coding team', blurb: 'Build and review software.', roles: 'Orchestrator, Developers, QA, Security', icon: '\u2318' },
+    'Consumer Research': { label: 'Consumer research', blurb: 'Explore a question with simulated customers.', roles: 'Orchestrator, Study designer, 10 participants', icon: '\u25ce' },
+    'Dungeon Master': { label: 'Dungeon master', blurb: 'Run a tabletop story together.', roles: 'Narrator, Characters', icon: '\u2667' },
+    'Overnight run': { label: 'Overnight run', blurb: 'Plan, build and check work overnight.', roles: 'Planner, Builder, Checker', icon: '\u25f7' },
+    'Builder and reviewer': { label: 'Builder and reviewer', blurb: 'Build with an independent second opinion.', roles: 'Orchestrator, Builder, Reviewer', icon: '\u21c4' },
+    'Bug sweep': { label: 'Bug sweep', blurb: 'Reproduce issues and fix confirmed bugs.', roles: 'Orchestrator, Reproducer, Fixer', icon: '\u2299' },
+    'Docs and tests catch-up': { label: 'Docs and tests catch-up', blurb: 'Cover recent changes with docs and tests.', roles: 'Orchestrator, Test writer, Docs writer', icon: '\u25a4' },
+    'Research and write-up': { label: 'Research and write-up', blurb: 'Turn research into a sourced report.', roles: 'Orchestrator, Researcher, Writer', icon: '\u2315' },
+};
+const QUICK = ['__default', 'Research and write-up']; // the one row to start: Default, Research and write-up, then More (the other templates)
+
+/** The words for the choice that fills Members now: the footer's second line and the cards' labels. */
+function chosenTemplateLabel() {
+    if (_chosenTemplate === GENERATED_TEAM_KEY) return 'Generated team';
+    if (!_chosenTemplate) return 'Blank team';
+    return CARDS[_chosenTemplate]?.label || _chosenTemplate;
+}
+
+/** The starting teams as cards (mock v5): Default and Research and write-up in one row with More; More opens the other built-in templates in a grid. The pressed card is the choice the select shows (one state, _chosenTemplate). */
+function _renderTemplateCards() {
+    const host = document.getElementById('team-template-tiles'), grid = document.getElementById('team-more-grid'), panel = document.getElementById('team-more-panel');
+    if (!host || !grid) return;
+    const pick = e => { const b = e.target instanceof Element && e.target.closest('.team-card'); if (b) importOnce('./team_dialogs.js').then(m => m._pickTeamTemplate(b.dataset.name)); }; // one listener per host: the same pick as the select's (no new action at start)
+    host.onclick = pick; grid.onclick = pick;
+    const card = key => {
+        const t = key === DEFAULT_TEAM_KEY ? { agents: DEFAULT_TEAM_MEMBERS } : BUILTIN_TEAM_TEMPLATES.find(x => x.name === key), c = CARDS[key];
+        if (!t || !c) return null;
+        const b = document.createElement('button'), top = document.createElement('span'), ic = document.createElement('span'), nm = document.createElement('strong'), ck = document.createElement('span'), d = document.createElement('span'), m = document.createElement('span'), n = t.agents.length;
+        b.type = 'button'; b.className = 'team-card'; b.dataset.name = key; b.setAttribute('aria-pressed', String(key === _chosenTemplate));
+        top.className = 'team-card-top'; ic.className = 'team-card-icon'; ic.textContent = c.icon; ic.setAttribute('aria-hidden', 'true'); nm.textContent = c.label; ck.className = 'team-card-check'; ck.setAttribute('aria-hidden', 'true'); ck.textContent = key === _chosenTemplate ? '\u2713' : '';
+        top.append(ic, nm, ck); d.className = 'team-card-desc'; d.textContent = c.blurb; m.className = 'team-card-roles'; m.textContent = `${n} ${n === 1 ? 'member' : 'members'} \u00b7 ${c.roles}`;
+        b.append(top, d, m); return b;
+    };
+    const more = document.createElement('button'), open = panel && !panel.hidden;
+    more.type = 'button'; more.id = 'team-more-toggle'; more.className = 'btn team-more-toggle'; more.setAttribute('aria-controls', 'team-more-panel'); more.setAttribute('aria-expanded', String(!!open)); more.textContent = 'More \u25be';
+    more.onclick = () => { if (panel) { panel.hidden = !panel.hidden; more.setAttribute('aria-expanded', String(!panel.hidden)); } };
+    host.replaceChildren(...QUICK.map(card).filter(Boolean), more);
+    grid.replaceChildren(...BUILTIN_TEAM_TEMPLATES.filter(t => CARDS[t.name] && !QUICK.includes(t.name)).map(t => card(t.name)).filter(Boolean));
+    host.hidden = false;
 }
 
 function _allTemplates() { return [..._getSavedTeamTemplates(), ...BUILTIN_TEAM_TEMPLATES]; }
@@ -179,7 +208,7 @@ function _renderTeamTemplateSelector(query = '') {
         sel.append(new Option(`${t.name} (${members}${t.builtin ? '' : ', saved'})`, t.name));
     }
     sel.value = [...sel.options].some(o => o.value === _chosenTemplate) ? _chosenTemplate : '';
-    _renderTemplateTiles();
+    _renderTemplateCards();
     syncMemberCount();
     const list = document.getElementById('team-agents-list');
     if (list && !list.dataset.countWatched) { list.dataset.countWatched = '1'; new MutationObserver(syncMemberCount).observe(list, { childList: true }); }
@@ -207,7 +236,8 @@ function markTeamTemplate(name) {
     _chosenTemplate = name || '';
     const sel = document.getElementById('team-template-select');
     if (sel) sel.value = [...sel.options].some(o => o.value === _chosenTemplate) ? _chosenTemplate : '';
-    document.querySelectorAll('#team-template-tiles .team-tile').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.name === _chosenTemplate)));
+    document.querySelectorAll('#team-template-tiles .team-card, #team-more-grid .team-card').forEach(b => { const on = b.dataset.name === _chosenTemplate; b.setAttribute('aria-pressed', String(on)); b.querySelector('.team-card-check').textContent = on ? '\u2713' : ''; });
+    const grid = document.getElementById('team-more-grid'), panel = document.getElementById('team-more-panel'); if (panel && panel.hidden && grid?.querySelector('.team-card[aria-pressed="true"]')) { panel.hidden = false; document.getElementById('team-more-toggle')?.setAttribute('aria-expanded', 'true'); } // a choice made from the select shows its card
     syncMemberCount();
 }
 
@@ -286,4 +316,4 @@ async function _confirmSaveTemplate() {
 }
 window._confirmSaveTemplate = _confirmSaveTemplate;
 
-export { BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, markGeneratedTeam, resetTeamTemplatePicker };
+export { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, markGeneratedTeam, resetTeamTemplatePicker };
