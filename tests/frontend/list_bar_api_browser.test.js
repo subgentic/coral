@@ -1,7 +1,7 @@
 // The shared list bar's two small promises (#4778, Frontend's review of #4744): a panel may give its own plural, and a bar that is replaced lets go of everything it put on the page
 // (dispose()). Built directly in a page, away from any panel: the count says "1 octopus", "2 octopuses" (the spec's plural) and "5 cats" (none given: the noun and an s), "N+" for a cut list
 // and "k of N+" for a filtered cut one; dispose() removes the document click listener it added (every addEventListener has its removeEventListener), the node, and a search still waiting
-// (typed, then disposed: onChange is never called). Run against an isolated dev server.
+// (typed, then disposed: onChange is never called); a redraw before a typed search is sent keeps its words (task #22815). Run against an isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -70,6 +70,18 @@ const { coralReady } = require('./helpers/wait');
             return { early, late };
         })()`);
         assert.deepEqual(said, { early: '', late: '2 of 5' }, 'a timer set by the old count says nothing once the count is gone, and the count that arrives later is said');
+        // A redraw while a typed word waits for its pause keeps the word (task #22815): on a phone the words come from the top bar's field, so this box never has the focus, and the panel's draw has the old filters
+        console.log('4. A redraw before the search is sent keeps the typed words in an unfocused box');
+        const kept = await ev(`(async () => {
+            const wait = ms => new Promise(r => setTimeout(r, ms)); const seen = [];
+            const bar = window.__LB.buildListBar(${spec('{}')}, next => seen.push(next.q)); document.body.append(bar.node); bar.set({ q: '' }, null);
+            const q = bar.node.querySelector('.list-bar-search'); q.blur(); q.value = 'zz'; q.dispatchEvent(new Event('input', { bubbles: true }));
+            bar.set({ q: '' }, null); const during = q.value; // the page drew again with the filters it had
+            await wait(450); // sleep-ok: the search is sent 300 ms after the last key; there is no event for it
+            bar.set({ q: 'zz' }, null); bar.set({ q: '' }, null); const after = q.value; // once sent, a draw sets the box again (a cleared search clears it)
+            bar.dispose(); return { during, seen, after };
+        })()`);
+        assert.deepEqual(kept, { during: 'zz', seen: ['zz'], after: '' }, 'the typed words stay through a redraw before the pause and are sent; after it a draw sets the box again');
         console.log('PASS');
     } catch (e) {
         console.error(e && e.stack || e);

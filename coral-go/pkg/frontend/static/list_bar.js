@@ -186,7 +186,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
         const name = on ? `${panelName}, ${on} on` : panelName;
         tog.setAttribute('aria-label', name); tog.title = name;
     }
-    const apply = next => { f = clean(trimmed(next)); announce = true; onChange({ ...f }); };
+    const apply = next => { clearTimeout(timer); timer = 0; f = clean(trimmed(next)); announce = true; onChange({ ...f }); };
     const later = next => { clearTimeout(timer); timer = setTimeout(() => apply(next), DEBOUNCE_MS); };
     const typed = next => { if (!spec.commitOnEnter) later(next); }; // commitOnEnter: a typed word is sent on Enter, not after a pause (a bar whose search is a request to another computer)
     // the first field that is drawn: a hidden one (the Inbox's Server field with one computer, showField) takes no focus, and the panel would open with the focus on the page (#8812)
@@ -204,8 +204,8 @@ export function buildListBar(spec, onChange, hooks = {}) {
 
     if (!noSearch) {
         q.addEventListener('input', () => { clearQ.hidden = !q.value; typed({ ...f, q: q.value }); });
-        q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; /* a held Enter is one search, not thirty a second */ clearTimeout(timer); apply({ ...f, q: q.value }); } });
-        clearQ.addEventListener('click', () => { clearTimeout(timer); q.value = ''; clearQ.hidden = true; apply({ ...f, q: '' }); q.focus(); });
+        q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; /* a held Enter is one search, not thirty a second */ apply({ ...f, q: q.value }); } });
+        clearQ.addEventListener('click', () => { q.value = ''; clearQ.hidden = true; apply({ ...f, q: '' }); q.focus(); });
     }
     if (tog) tog.addEventListener('click', () => setOpen(menu.hidden, { focus: true, silent: false }));
     if (done) done.addEventListener('click', () => { setOpen(false, { silent: false }); tog.focus(); });
@@ -225,7 +225,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
         else fld.input.addEventListener('change', () => apply({ ...f, [key]: fld.input.value }));
     }
     if (sort) sort.input.addEventListener('change', () => apply({ ...f, sort: sort.input.value }));
-    const everything = () => { clearTimeout(timer); apply({ ...EMPTY, sort: f.sort }); };
+    const everything = () => { apply({ ...EMPTY, sort: f.sort }); };
     const focusSearch = () => { if (!noSearch) q.focus(); else if (inline) fields[0]?.input.focus(); else filterBtn.focus(); };
     clearAll.addEventListener('click', () => { everything(); focusSearch(); });
 
@@ -236,7 +236,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
         /** Show these filters and counts ({shown, matched, all}); a field the person is typing in is left as typed. */
         set(next, counts) {
             f = clean(next);
-            const put = (el, v) => { if (el.value !== v && document.activeElement !== el) el.value = v; };
+            const put = (el, v) => { if (el.value !== v && document.activeElement !== el && !timer) el.value = v; }; // nor a typed word not yet sent (#22815)
             if (!noSearch) { put(q, f.q); clearQ.hidden = !q.value; }
             for (const fld of fields) {
                 const key = fld.spec.key;
@@ -251,7 +251,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
                 const li = make('li'); const b = make('button', 'list-bar-chip'); b.type = 'button';
                 b.append(make('span', 'list-bar-chip-text', c.label), make('span', 'list-bar-chip-x', '×'));
                 b.setAttribute('aria-label', `Remove filter: ${c.label}`);
-                b.addEventListener('click', () => { clearTimeout(timer); apply(without(f, c.key)); focusSearch(); });
+                b.addEventListener('click', () => { apply(without(f, c.key)); focusSearch(); });
                 li.append(b); return li;
             }));
             if (inRow && list.length > 1) { const li = make('li', 'list-bar-chips-more-item'); const b = make('button', 'list-bar-chip list-bar-chip-more', `+${list.length - 1}`); b.type = 'button'; b.setAttribute('aria-label', `${list.length - 1} more filters are on: open the filters`); b.title = b.getAttribute('aria-label'); b.addEventListener('click', () => tog && tog.click()); li.append(b); chipList.append(li); }

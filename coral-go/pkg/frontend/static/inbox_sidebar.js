@@ -550,7 +550,7 @@ function inboxNeedsToolbar() {
     const ledger = needsTab === 'you' && !activeNeedsTeam, extra = node.querySelector('.needs-tools');
     if (ledger) { // mock v4 (task #22678): search, Group by, Show tasks, then Filters (an intended difference, as on Activity) and Kind at the right; Kind holds All, Unread and the kinds, so the All/Unread/Questions chips are gone
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
-        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.append(control); }
+        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.insertBefore(control, tools.querySelector(':scope > .inbox-kind-control')); } // before Kind, which stays last and is not moved: its open menu stays open (task #22815)
     }
     node.querySelector('.inbox-fold-all')?.sync();
     if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent, .inbox-fold-all')); extra.hidden = ledger; } // no robot and no Collapse all on Waiting on you (the Orchestrator's ruling): each goal group keeps its own chevron

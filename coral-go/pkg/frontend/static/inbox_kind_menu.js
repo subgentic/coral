@@ -5,11 +5,14 @@ import { setHidden } from './dom_write.js';
 const { moreMenu } = await importOnce('./more_menu.js');
 await loadStyles('inbox_kind_menu.css');
 export function mount(node, pills) {
+    const key = pills && JSON.stringify([(pills.menuItems || pills.items).map(it => [it.label, it.count, it.key === pills.current]), !!pills.menuItems]), old = node.querySelector('.inbox-kind-control');
+    if (old && old._key === key && (!pills.menuItems || !old.nextElementSibling)) return; // the bar drawn again with the same choices keeps its Kind menu: an open one stays open (a redraw follows a click, task #22815)
     node._kindObserver?.disconnect();
-    node.querySelector('.inbox-kind-control')?.remove();
+    old?.remove();
     const row = node.querySelector('.list-bar-search-row'), group = row.querySelector('.team-tb-pills');
     if (!group || !pills) return;
     const menu = moreMenu('inbox-kind', (pills.menuItems || pills.items).map(it => ({ label: `${it.label}${it.count == null ? '' : ' '+it.count}`, pressed: it.key === pills.current, run: () => pills.onPick(it.key) })), { label: 'Kind', wrapClass: 'inbox-kind-control task-more' });
+    menu._key = key;
     const button = menu.querySelector('button'), word = (pills.menuItems || pills.items).find(it => it.key === pills.current)?.label || 'All';
     button.setAttribute('aria-label', `Kind: ${word}`);
     group.classList.add('inbox-kind-strip');
