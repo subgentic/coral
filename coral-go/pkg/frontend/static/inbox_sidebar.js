@@ -1015,11 +1015,10 @@ function inboxGoalsToolbar() {
         options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, goalTeam({ board_id: t })])) }, driver: { values: drivers } },
         action: newGoalAction(),
     });
-    { // mock v4 (task #22678): search, View, then Collapse all and New goal at the right. View is the panel's button (View, State, then the old Filters fields); no Filters icon, no State button, no robot.
-        const row = node.querySelector('.list-bar-search-row'), panel = node.querySelector('.list-bar-menu'), tog = row?.querySelector('.list-bar-toggle');
+    { // search, View, the shared Filters button (State, then the other filters; its badge counts them), then Collapse all and New goal at the right (task #22888; mock v4, task #22678). No robot.
+        const row = node.querySelector('.list-bar-search-row');
         row?.querySelector('.goals-fold-all')?.remove();
-        if (row && tog) { row.querySelector('.list-bar-search-wrap')?.after(GoalDecisions.goalViewToggle(tog)); row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } // expand all / collapse all goals, beside New goal (#22056)
-        if (panel && !panel.querySelector(':scope > .goals-view-field')) panel.prepend(GoalDecisions.goalViewField());
+        if (row) { row.querySelector('.list-bar-search-wrap')?.after(GoalDecisions.goalViewMenu()); row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } // expand all / collapse all goals, beside New goal (#22056)
     }
     importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };

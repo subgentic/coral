@@ -14,6 +14,7 @@ const { taskPhrase } = await importOnce('./task_label.js');
 const { operatorAsks, onOperatorAsksChanged } = await importOnce('./operator_asks.js');
 const { needsReviewAttention } = await importOnce('./inbox_review_state.js');
 const { el } = await importOnce('./dom_el.js');
+const { moreMenu } = await importOnce('./more_menu.js');
 const { taskRows, subjectRows, taskModel } = await importOnce('./goal_ledger_rows.js');
 const { rowList, rowOf, swapRows, goalBrief, groupBody, setFold } = await importOnce('./inbox_row.js');
 const DT = await importOnce('./data_table.js');
@@ -41,26 +42,22 @@ export function goalFoldButton() {
     b.classList.add('goals-fold-all'); foldButtons.add(b); b.sync();
     return b;
 }
-/** The toolbar's View (task #22678, mock v4): the folder's one panel button. It names the view (Nested: goal > task > files and questions, or Flat tasks: every task in one list) and opens the panel that holds
- * the View choice, the State menu and the other filters; the Filters icon and the State button are gone from the bar. `tog` is the list bar's panel button, so it keeps its aria-expanded and its count of filters on. */
+/** The toolbar's View (task #22888, the Operator: "use the filter button to show the filters"): its own menu, Nested (goal > task > files and questions) or Flat tasks (every task in one list), and
+ * nothing else. The filters, the State menu and their count are behind the list bar's Filters button, as on every Inbox view. Built once; each new bar takes the same menu. */
 const viewButtons = new Set();
 const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); };
-export function goalViewToggle(tog) {
-    if (!tog.sync) {
-        const badge = tog.querySelector('.display-badge'), name = tog.title;
-        tog.classList.add('goals-view-switch');
-        tog.sync = () => { const words = flat ? ['Flat tasks', 'Flat ("Show tasks")'] : ['Nested', 'Nested (Goal > Task > Items)'], b = el('b'); b.append(el('span', 'gv-short', words[0]), el('span', 'gv-long', words[1])); tog.replaceChildren(el('span', 'gv-lead', 'View: '), b, badge); tog.dataset.view = flat ? 'flat' : 'nested'; tog.setAttribute('aria-label', `View: ${words[0]}. ${tog.title || name}`); };
-        viewButtons.add(tog);
+const VIEWS = [['nested', 'Nested', 'Nested (Goal > Task > Items)'], ['flat', 'Flat tasks', 'Flat ("Show tasks")']];
+let viewMenu = null;
+export function goalViewMenu() {
+    if (!viewMenu) {
+        viewMenu = moreMenu('inbox-goals-view', VIEWS.map(([v, short, long]) => ({ label: v === 'flat' ? short : long, pressed: false, run: () => setFlat(v === 'flat') })), { label: 'View', wrapClass: 'task-more goals-view-menu' });
+        const b = viewMenu.querySelector('button'), items = [...viewMenu.querySelectorAll('[role=menuitemcheckbox]')];
+        b.classList.add('goals-view-switch');
+        viewMenu.sync = () => { const i = flat ? 1 : 0, [view, short, long] = VIEWS[i], w = el('b'); w.append(el('span', 'gv-short', short), el('span', 'gv-long', long));
+            b.replaceChildren(el('span', 'gv-lead', 'View: '), w); b.dataset.view = view; b.setAttribute('aria-label', `View: ${short}`); items.forEach((it, k) => it.setAttribute('aria-checked', String(k === i))); };
+        viewButtons.add(viewMenu);
     }
-    tog.sync(); return tog;
-}
-/** The panel's View field: Nested or Flat tasks. */
-export function goalViewField() {
-    const wrap = el('label', 'list-bar-field goals-view-field'), s = el('select', 'field list-bar-select'); s.id = 'inbox-goals-view';
-    for (const [v, t] of [['nested', 'Nested (Goal > Task > Items)'], ['flat', 'Flat tasks']]) { const o = el('option', null, t); o.value = v; s.append(o); }
-    s.addEventListener('change', () => setFlat(s.value === 'flat'));
-    wrap.sync = () => { s.value = flat ? 'flat' : 'nested'; }; wrap.sync(); viewButtons.add(wrap);
-    wrap.append(el('span', 'list-bar-field-label', 'View'), s); return wrap;
+    viewMenu.sync(); return viewMenu;
 }
 let mounted = null, reading = 0, changeRevision = 0; const readQueue = [];
 async function limitedRead(run) { if (reading < 3) reading++; else await new Promise(resolve => readQueue.push(resolve)); try { return await run(); } finally { const next = readQueue.shift(); if (next) next(); else reading--; } }
