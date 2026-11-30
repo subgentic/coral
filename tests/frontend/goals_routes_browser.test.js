@@ -36,7 +36,7 @@ const S = `(window.__coralStatic || '/static/')`;
         await ev(`[...document.querySelectorAll('#team-panel-goals .goals-chip')].find(c => /^All\\b/.test(c.textContent.trim())).click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'three goals (the closed one too: the list asks for every state)', 10000);
         assert.deepEqual(await texts('#team-panel-goals .goals-chip'), ['All 3', 'Active 1', 'Blocked 0', 'Proposed 1', 'Done 1', 'Dropped 0']);
-        assert.ok((await rows()).some(r => /Ship it.*0\/2 tasks done.*Active/.test(r)), 'the rollup\'s numbers: 0 of 2 done ' + JSON.stringify(await rows()));
+        assert.ok((await rows()).some(r => /Ship it.*Active.*0\/2 tasks done/.test(r)), 'the rollup\'s numbers: 0 of 2 done ' + JSON.stringify(await rows()));
         await ev(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].find(r => r.querySelector('.goal-decision-title')?.textContent === 'Ship it').querySelector('.ir-name').click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-goals .dt-row').length >= 2 && /First task/.test(document.getElementById('team-panel-goals').textContent)`, 'the goal\'s two tasks from tasks?goal=', 10000);
         assert.ok((await texts('#team-panel-goals .dt-primary')).includes('First task') && (await texts('#team-panel-goals .dt-primary')).includes('Second task'), 'the goal\'s tasks ' + JSON.stringify(await texts('#team-panel-goals .dt-primary')));
