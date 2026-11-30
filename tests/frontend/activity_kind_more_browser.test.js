@@ -1,4 +1,5 @@
-// Beta walk MUST (task #22189): at doubled text the Kind button grows with its words (they stay inside its border), and "Show older actions" is flush with the list's left edge (the mock, #287530). 1280 and 390, 100% and 200% text.
+// Beta walk MUST (task #22189): at doubled text the bar's buttons grow with their words (they stay inside their border), and "Show older actions" is flush with the list's left edge (the mock, #287530). 1280 and 390, 100% and 200% text.
+// The Kind button became a section of the Filters panel (inbox mock v4, task #22621): the buttons checked are the bar's own, Important at 1280 and Group by at both widths.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -16,15 +17,16 @@ const BASE = require('./test_base').BASE;
    await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
    await ev(`(() => { window.T.state.settings = { ...window.T.state.settings, inbox_welcome:'off' }; const real=window.fetch; window.fetch=(u,o)=>{ const path=new URL(u,location.href).pathname; if(path==='/api/activity') return Promise.resolve(new Response(JSON.stringify({actions:${JSON.stringify(actions)},check:{intact:true,rows:200}}),{status:200,headers:{'content-type':'application/json'}})); return real(u,o); }; window.switchNavTab('hub-inbox'); })()`);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('activity'))`);
-   await waitFor(`!!document.querySelector('.activity-more') && !!document.querySelector('.al-kind-menu button')`, `${at}: Show older actions and Kind`, 10000);
+   await waitFor(`!!document.querySelector('.activity-more') && !!document.querySelector('.al-bar .al-visible-group > button')`, `${at}: Show older actions and the bar`, 10000);
    await ev(`document.documentElement.style.fontSize = ${JSON.stringify(size)}; true`); await ev(framesJs(4));
    await shot(`activity-kind-${width}-${size ? '200' : '100'}`);
    await ev(`document.querySelector('.activity-more').scrollIntoView({block:'center'}); true`); await ev(framesJs(2));
-   const m = await ev(`(() => { const k = document.querySelector('.al-kind-menu .task-more-btn'), kr = k.getBoundingClientRect(); const rg = document.createRange(); rg.selectNodeContents(k); const tr = rg.getBoundingClientRect(); const more = document.querySelector('.activity-more').getBoundingClientRect(); const list = document.querySelector('.al-row').getBoundingClientRect(); return { kTop: kr.top, kBottom: kr.bottom, tTop: tr.top, tBottom: tr.bottom, moreLeft: more.left, listLeft: list.left }; })()`);
-   assert.ok(m.tTop >= m.kTop - 0.5 && m.tBottom <= m.kBottom + 0.5, `${at}: the words of Kind stay inside the button ${JSON.stringify(m)}`);
+   const m = await ev(`(() => { const fit = k => { const kr = k.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(k); const tr = rg.getBoundingClientRect(); return { cls: k.className, kTop: kr.top, kBottom: kr.bottom, kLeft: kr.left, kRight: kr.right, tTop: tr.top, tBottom: tr.bottom, tLeft: tr.left, tRight: tr.right }; }; const btns = [...document.querySelectorAll('.al-bar :is(.al-important, .al-visible-group > button)')].filter(b => b.getClientRects().length).map(fit); const more = document.querySelector('.activity-more').getBoundingClientRect(); const list = document.querySelector('.al-row').getBoundingClientRect(); return { btns, moreLeft: more.left, listLeft: list.left }; })()`);
+   assert.ok(m.btns.length >= (width === 390 ? 1 : 2), `${at}: the bar's buttons are there ${JSON.stringify(m.btns)}`);
+   for (const b of m.btns) assert.ok(b.tTop >= b.kTop - 0.5 && b.tBottom <= b.kBottom + 0.5 && b.tLeft >= b.kLeft - 0.5 && b.tRight <= b.kRight + 0.5, `${at}: the words of ${b.cls} stay inside the button ${JSON.stringify(b)}`);
    assert.ok(Math.abs(m.moreLeft - m.listLeft) <= 1, `${at}: Show older actions is flush with the list ${JSON.stringify(m)}`);
    await shot(`activity-kind-more-${width}-${size ? '200' : '100'}`);
   }
-  console.log('PASS Activity: Kind grows with its words; Show older actions is flush with the list');
+  console.log('PASS Activity: the bar buttons grow with their words; Show older actions is flush with the list');
  } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; } finally { try { client.close(); } catch (_) {} }
 })();

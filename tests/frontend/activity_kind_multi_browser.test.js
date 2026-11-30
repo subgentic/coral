@@ -1,5 +1,6 @@
-// Activity's Kind menu (#16087, #22100 the approved mock): Important | Everything stays a two-part switch and the kinds are one Kind menu with their counts; several at once, "All" clears them, no filter chip or
-// badge repeats the choice, the counts stay what they were, and the choice is kept for a reload as the filters are. The record is stubbed in the page.
+// Activity's kinds (#16087; inbox mock v4 and the Orchestrator's ruling on task #22621): the bar is search, Group by, one Important toggle and the Filters icon; the five kinds are a section of the Filters
+// panel with their counts, several at once. A kind that is on is a chip and counts on the Filters icon (nothing narrows the list unseen), the counts stay what they were, and the choice is kept for a reload
+// as the filters are. The record is stubbed in the page.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -26,47 +27,53 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('#group-table-view .al-row').length > 0`, 'the record is drawn');
     };
     const rowsNow = () => ev(`document.querySelectorAll('#group-table-view .al-row').length`);
-    const menuItemsOpen = async () => { await openMenu(); return menuItems(); };
-    const kindWord = () => ev(`(document.querySelector('.al-kind-menu .task-more-btn') || {}).textContent`);
-    const menuItems = () => ev(`[...document.querySelectorAll('#inbox-activity-kind-menu [role^="menuitem"]')].map(b => ({ text: [...b.childNodes].map(n => n.textContent).join(' ').replace(/\\s+/g, ' ').trim(), on: b.getAttribute('aria-checked') }))`);
-    const openMenu = async () => { assert.ok(await ev(`(() => { const b = document.querySelector('#inbox-activity-kind'); if (!b || !b.getClientRects().length) return false; b.click(); return true; })()`), 'the Kind button is there to press'); await waitFor(`!document.querySelector('#inbox-activity-kind-menu').hidden`, 'the Kind menu opens'); };
-    const pick = async word => { await openMenu(); assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('#inbox-activity-kind-menu [role^="menuitem"]')].find(x => x.textContent.trim().startsWith(${JSON.stringify(word)})); if (!b) return false; b.click(); return true; })()`), `the ${word} item is there`); await ev(framesJs(4)); };
-    const clipped = () => ev(`(() => { const bar = document.querySelector('.inbox-folder-toolbar'), br = bar.getBoundingClientRect(), out = []; for (const e of bar.querySelectorAll('.al-switch, .al-kind-menu, .list-bar-search-wrap, .list-bar-toggle')) if (e.getClientRects().length) { const r = e.getBoundingClientRect(); if (r.right > br.right + 1 || r.left < br.left - 1) out.push(e.className); } return out; })()`);
+    const panelOpen = () => ev(`!!document.querySelector('.al-kind-field') && !!document.querySelector('.al-kind-field').getClientRects().length`);
+    const openPanel = async () => { if (await panelOpen()) return; assert.ok(await ev(`(() => { const b = document.querySelector('.al-bar .list-bar-toggle'); if (!b || !b.getClientRects().length) return false; b.click(); return true; })()`), 'the Filters icon is there to press'); await waitFor(`!!document.querySelector('.al-kind-field')?.getClientRects().length`, 'the Filters panel shows the Kind section'); };
+    const kinds = () => ev(`[...document.querySelectorAll('.al-kind-field label[data-kind]')].map(l => ({ text: l.querySelector('.al-kind-label').textContent.trim() + ' ' + l.querySelector('.al-kind-count').textContent.trim(), on: l.querySelector('input').checked }))`);
+    const tick = async word => { await openPanel(); assert.ok(await ev(`(() => { const l = [...document.querySelectorAll('.al-kind-field label[data-kind]')].find(x => x.textContent.trim().startsWith(${JSON.stringify(word)})); if (!l) return false; l.querySelector('input').click(); return true; })()`), `the ${word} box is there`); await ev(framesJs(4)); };
+    const chipText = () => ev(`[...document.querySelectorAll('.al-bar :is(.list-bar-chip, .team-tb-chip)')].filter(e => e.getClientRects().length).map(e => e.textContent.replace(/\\s+/g, ' ').replace(/\u00d7$/, '').trim()).join('|')`); // without the chip's remove mark
+    const badge = () => ev(`(() => { const b = document.querySelector('.al-bar .list-bar-toggle .display-badge'); return b && !b.hidden ? b.textContent : ''; })()`);
+    const clipped = () => ev(`(() => { const bar = document.querySelector('.inbox-folder-toolbar'), br = bar.getBoundingClientRect(), out = []; for (const e of bar.querySelectorAll('.al-important, .al-visible-group, .list-bar-search-wrap, .list-bar-toggle')) if (e.getClientRects().length) { const r = e.getBoundingClientRect(); if (r.right > br.right + 1 || r.left < br.left - 1) out.push(e.className); } return out; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, theme] of [[1440, 'dark'], [1440, 'light'], [1100, 'dark'], [900, 'light'], [768, 'dark'], [390, 'dark'], [390, 'light']]) {
-            const tag = `${w}-${theme}`;
+            const tag = `${w}-${theme}`, phone = w < 768;
             await open(w, theme, false);
-            assert.equal(await rowsNow(), 6, `${tag}: Everything shows all six (a send to an agent is in the record but not a row, #18466)`);
-            assert.equal(await ev(`[...document.querySelectorAll('.al-switch .al-switch-btn')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed')).join('|')`), 'Important:false|Everything:true', `${tag}: the two-part switch, on Everything`);
+            assert.equal(await rowsNow(), 6, `${tag}: with Important off all six show (a send to an agent is in the record but not a row, #18466)`);
             assert.equal(await ev(`!!document.querySelector('.team-tb-pills')?.getClientRects().length`), false, `${tag}: the seven tabs are gone`);
-            assert.equal(await kindWord(), 'Kind: All \u25be', `${tag}: the Kind menu says All`);
-            const counts = (await menuItemsOpen()).map(i => i.text); await ev(`document.querySelector('#inbox-activity-kind').click(); true`);
-            assert.ok(counts.some(t => /^All \d+$/.test(t)) && counts.some(t => /^Permissions \d+$/.test(t)), `${tag}: every kind keeps its count in the menu: ${JSON.stringify(counts)}`);
-            await pick('Words sent'); await pick('Permissions');
-            assert.equal(await kindWord(), 'Kind: 2 kinds \u25be', `${tag}: two kinds are on together`);
+            assert.equal(await ev(`!!document.querySelector('.al-switch, .al-kind-menu, #inbox-activity-kind')`), false, `${tag}: no Important | Everything switch and no Kind button on the bar (mock v4)`);
+            await openPanel();
+            const counts = (await kinds()).map(i => i.text);
+            assert.ok(counts.length === 5 && counts.some(t => /^Permissions \d+$/.test(t)), `${tag}: the panel has the five kinds, each with its count: ${JSON.stringify(counts)}`);
+            assert.equal(await badge(), '', `${tag}: no kind on, no badge`);
+            await tick('Words sent'); await tick('Permissions');
             assert.equal(await rowsNow(), 2, `${tag}: the two kinds' rows (two permissions; the word has no row, #18466)`);
-            assert.deepEqual((await menuItemsOpen()).map(i => i.text), counts, `${tag}: the counts do not move with the choice`);
-            const edge = await ev(`(() => { const m = document.querySelector('#inbox-activity-kind-menu').getBoundingClientRect(), it = document.querySelector('#inbox-activity-kind-menu [role^="menuitem"]'), c = it.querySelector('.menu-item-count'), l = it.querySelector('.more-item-label'); return { right: Math.round(m.right - c.getBoundingClientRect().right), grey: getComputedStyle(c).color !== getComputedStyle(l).color }; })()`);
-            assert.ok(edge.right <= 20 && edge.grey, `${tag}: the count sits at the menu's right edge in grey (the mock): ${JSON.stringify(edge)}`);
-            await shot(`kinds-menu-open-${tag}`); // the Kind menu open, two kinds ticked
-            await ev(`document.querySelector('#inbox-activity-kind').click(); true`);
-            assert.equal(await ev(`[...document.querySelectorAll('.list-bar-chip, .team-tb-chip')].filter(e => e.getClientRects().length).map(e => e.textContent).join('|')`), '', `${tag}: no filter chip repeats the kinds`);
-            assert.equal(await ev(`!!document.querySelector('.inbox-folder-toolbar .list-bar-toggle .display-badge:not([hidden])')`), false, `${tag}: and no badge counts them`);
+            assert.deepEqual((await kinds()).map(i => i.text), counts, `${tag}: the counts do not move with the choice`);
+            assert.ok(await panelOpen(), `${tag}: the panel stays open while kinds are ticked`);
+            const edge = await ev(`(() => { const l = document.querySelector('.al-kind-field label[data-kind]'), c = l.querySelector('.al-kind-count'); return { right: Math.round(l.getBoundingClientRect().right - c.getBoundingClientRect().right), grey: getComputedStyle(c).color !== getComputedStyle(l).color }; })()`);
+            assert.ok(edge.right <= 2 && edge.grey, `${tag}: the count sits at the line's right end in grey: ${JSON.stringify(edge)}`);
+            await shot(`kinds-panel-open-${tag}`);
+            assert.equal(await badge(), '1', `${tag}: the Filters icon counts the kinds as one filter that is on`);
+            if (!phone) assert.equal(await chipText(), 'Kind: 2 kinds', `${tag}: a chip says the kinds are on`);
+            if (w >= 1100) { const g = await ev(`(() => { const r = e => document.querySelector('.al-bar ' + e)?.getBoundingClientRect(); return { group: Math.round(r('.al-visible-group').right), imp: Math.round(r('.al-important').left) }; })()`); assert.ok(g.imp - g.group >= 40, `${tag}: with a chip on, Important still sits at the right, not against Group by: ${JSON.stringify(g)}`); }
             assert.deepEqual(await clipped(), [], `${tag}: nothing in the top line is cut`);
-            assert.ok(await ev(`[...document.querySelectorAll('.al-kind-menu .task-more-btn, .al-switch button')].every(b => b.getBoundingClientRect().height >= ${w < 500 ? 44 : 28})`), `${tag}: the controls are ${w < 500 ? '44 px' : 'a normal height'}: ` + JSON.stringify(await ev(`[...document.querySelectorAll('.al-kind-menu .task-more-btn, .al-switch button')].map(b => [b.className, Math.round(b.getBoundingClientRect().height)])`)));
+            const heights = await ev(`[...document.querySelectorAll('.al-bar :is(.list-bar-toggle, .al-visible-group > button, .al-important)')].filter(b => b.getClientRects().length).map(b => [b.className, Math.round(b.getBoundingClientRect().height)])`);
+            assert.ok(heights.length >= 2 && heights.every(([, h]) => h >= (phone ? 44 : 28)), `${tag}: the controls are ${phone ? '44 px' : 'a normal height'}: ${JSON.stringify(heights)}`);
             await shot(`kinds-two-${tag}`);
-            await pick('Words sent'); assert.equal(await kindWord(), 'Kind: Permissions \u25be', `${tag}: picking a kind again takes it off`);
-            await pick('All'); assert.equal(await kindWord(), 'Kind: All \u25be', `${tag}: All clears the others`); assert.equal(await rowsNow(), 6);
-            await pick('Files'); await pick('Decisions'); // the choice is kept: a reload brings the same kinds back
+            await tick('Words sent'); assert.equal(await rowsNow(), 2, `${tag}: Permissions alone`);
+            if (!phone) assert.equal(await chipText(), 'Kind: Permissions', `${tag}: the chip names the one kind`);
+            await tick('Permissions'); assert.equal(await rowsNow(), 6, `${tag}: no kind ticked is every kind`); assert.equal(await badge(), '', `${tag}: and the badge goes`);
+            await tick('Files'); await tick('Decisions'); // the choice is kept: a reload brings the same kinds back
             const kept = await ev(`JSON.parse(localStorage.getItem('coral-inbox-activity-filters') || '{}')`);
             assert.deepEqual([...(kept.kind || [])].sort(), ['decisions', 'files'], `${tag}: kept in the browser: ${JSON.stringify(kept)}`);
             const before = await rowsNow();
             await open(w, theme, true);
-            assert.equal(await kindWord(), 'Kind: 2 kinds \u25be', `${tag}: after a reload the same kinds are on`);
+            assert.equal(await badge(), '1', `${tag}: after a reload the kept kinds show on the Filters icon, so nothing narrows the list unseen`);
             assert.equal(await rowsNow(), before, `${tag}: and the same rows`);
-            await ev(`document.querySelector('.al-switch .al-switch-btn').click(); true`); await ev(framesJs(4));
-            assert.equal(await ev(`document.querySelector('.al-switch .al-switch-btn').getAttribute('aria-pressed')`), 'true', `${tag}: Important is on`);
+            await openPanel();
+            assert.deepEqual((await kinds()).filter(k => k.on).map(k => k.text.split(' ')[0]), ['Decisions', 'Files'], `${tag}: and the same boxes are ticked`);
+            if (phone) { await ev(`document.querySelector('.al-kind-field [data-al-show=important]').click(); true`); await ev(framesJs(4)); assert.equal(await ev(`document.querySelector('.al-kind-field [data-al-show=important]').checked`), true, `${tag}: Important only is on`); }
+            else { await ev(`document.querySelector('.al-bar .al-important').click(); true`); await ev(framesJs(4)); assert.equal(await ev(`document.querySelector('.al-bar .al-important').getAttribute('aria-pressed')`), 'true', `${tag}: Important is on`); }
         }
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
