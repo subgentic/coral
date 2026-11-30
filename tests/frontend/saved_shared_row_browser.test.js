@@ -49,8 +49,9 @@ const M = require('./helpers/inbox_row_measure');
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true, `${at}no sideways scroll`);
             let rows = await ev(M.readRowsJs(L));
             M.assertRowNames(rows);
-            const facts = await ev(`[...document.querySelectorAll('${L} .sl-row')].map(r => ({ msg: r.classList.contains('sl-message'), glyph: r.querySelector('.ir-kind')?.getAttribute('aria-label') || '', status: r.querySelector('.ir-status')?.textContent.trim() || '', quote: /“|"/.test(r.querySelector('.ir-context')?.textContent || ''), starOn: r.querySelector('.ir-star')?.getAttribute('aria-pressed') === 'true', starShown: (() => { const s = r.querySelector('button.ir-star, .ir-star-mark'); return !!s && getComputedStyle(s).visibility !== 'hidden' && s.getClientRects().length > 0; })() }))`);
+            const facts = await ev(`[...document.querySelectorAll('${L} .sl-row')].map(r => ({ msg: r.classList.contains('sl-message'), glyph: r.querySelector('.ir-kind')?.getAttribute('aria-label') || '', status: r.querySelector('.ir-status')?.textContent.trim() || '', quote: /“|"/.test(r.querySelector('.ir-quote-line')?.textContent || ''), starOn: r.querySelector('.ir-star')?.getAttribute('aria-pressed') === 'true', starShown: (() => { const s = r.querySelector('button.ir-star, .ir-star-mark'); return !!s && getComputedStyle(s).visibility !== 'hidden' && s.getClientRects().length > 0; })() }))`);
             assert.ok(facts.filter(f => f.msg).every(f => /message/i.test(f.glyph)), `${at}a message wears the chat glyph: ${JSON.stringify(facts)}`);
+            assert.ok(facts.filter(f => !f.msg).every(f => !f.quote), `${at}Saved files omit review-question quotes`);
             assert.ok(facts.every(f => f.status), `${at}every row has its status (Saved when it has no tag): ${JSON.stringify(facts)}`);
             if (!mobile) {
                 assert.ok(facts.every(f => f.starShown === f.starOn), `${at}a star shows at rest only when it is on: ${JSON.stringify(facts)}`);
