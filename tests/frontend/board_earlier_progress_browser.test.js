@@ -3,6 +3,7 @@
 // and it is gone once the board is drawn. A real board of 600 posts over the isolated server's API, each earlier page held back 250 ms so the wait can be watched:
 // the Table at 1280 dark and 390 light, and the Chat at 1280 light (at its bottom pin when Jump to first is pressed). CORAL_SCREENSHOT_DIR=<dir> saves the pill.
 // Where it floats (task #23178): the Table lists the newest first, so earlier posts arrive at the bottom and the pill is at the bottom of the box; the Chat keeps it at the top.
+// An earlier page that fails (task #23178): one plain line with Retry in the pill's spot, taking no room; Retry loads the rest. Jump to first in the Table at 1280, and one scrolled-for page in the Chat at 390.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -31,7 +32,8 @@ const B = 'earlier-progress-' + Date.now().toString(36), TOTAL = 600, HOLD_MS = 
         assert.equal(await ev(`(async () => { const ids = []; for (let i = 1; i <= ${TOTAL}; i++) { const b = { subscriber_id: i % 3 ? 'w' : 'v', content: 'post ' + i };
             if (i % 9 === 4 && ids.length) b.reply_to = ids[ids.length - 1]; const j = await fetch('/api/board/${B}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()); ids.push(j.id || j.message.id); } return ids.length; })()`), TOTAL);
         // Each earlier page is held back, so the fetches take long enough to see what the person sees meanwhile.
-        safePaused(client, async ({ requestId, request }) => { if (/[?&]before_id=/.test(request.url)) await new Promise(r => setTimeout(r, HOLD_MS)); await Fetch.continueRequest({ requestId }); }); // sleep-ok: a slow earlier page is the thing under test
+        let seen = 0, failOn = 0; // failOn: the earlier-page request (counted by seen) the network drops
+        safePaused(client, async ({ requestId, request }) => { if (/[?&]before_id=/.test(request.url)) { seen++; if (failOn && seen === failOn) { failOn = 0; await Fetch.failRequest({ requestId, errorReason: 'Failed' }); return; } await new Promise(r => setTimeout(r, HOLD_MS)); } await Fetch.continueRequest({ requestId }); }); // sleep-ok: a slow earlier page is the thing under test
         await Fetch.enable({ patterns: [{ urlPattern: `*/api/board/${B}/messages/all*` }] });
         for (const [label, w, h, mobile, theme, view] of [['Table 1280 dark', 1280, 800, false, 'dark', 'table'], ['Table 390 light', 390, 844, true, 'light', 'table'], ['Chat 1280 light', 1280, 800, false, 'light', 'chat']]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -69,8 +71,38 @@ const B = 'earlier-progress-' + Date.now().toString(36), TOTAL = 600, HOLD_MS = 
             const after = await ev(`(() => { const el = document.getElementById('mb-earlier-loading'); return { hidden: el.hidden, shown: el.getClientRects().length > 0, counts: window.__coral.boardCounts() }; })()`);
             check(after.hidden && !after.shown && after.counts.notLoaded === 0 && after.counts.shown === after.counts.total, `${at}: once the board is drawn the pill is gone and every message is there: ${JSON.stringify(after)}`);
         }
+        // A page that does not come: the notice and Retry, in the pill's spot.
+        for (const [label, w, h, mobile, theme, view, how] of [['Table 1280 dark, Jump to first', 1280, 800, false, 'dark', 'table', 'first'], ['Chat 390 light, a scrolled-for page', 390, 844, true, 'light', 'chat', 'page']]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await ev(`(async () => { localStorage.setItem('coral.board.view', '${view}'); const sc = await import((window.__coralStatic || '/static/') + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme('${theme}'); return true; })()`);
+            const loaded = Page.loadEventFired(); await Page.navigate({ url: `${BASE}/team/${B}/messages` }); await loaded; await coralReady();
+            await waitFor(`window.__coral && window.__coral.boardCounts && window.__coral.boardCounts().shown === 50 && document.querySelectorAll('#mb-messages > .mb-message').length >= 40`, `${label}: the newest page`, { timeout: 20000 });
+            const at = label, shownBefore = await ev(`window.__coral.boardCounts().shown`);
+            failOn = seen + (how === 'first' ? 3 : 1); // Jump to first: two pages come, the third does not
+            if (how === 'first') {
+                await ev(`document.querySelector('#mb-tools .list-bar-more-btn').click(); true`);
+                await waitFor(`[...document.querySelectorAll('#mb-tools .list-bar-more-menu [role=menuitem]')].some(x => /Jump to first/.test(x.textContent))`, `${label}: the More menu`, { timeout: 5000 });
+                await ev(`[...document.querySelectorAll('#mb-tools .list-bar-more-menu [role=menuitem]')].find(x => /Jump to first/.test(x.textContent)).click(); true`);
+            } else await ev(`window.__coral.loadEarlierMessages(); true`);
+            const ok = await waitFor(`(() => { const el = document.getElementById('mb-earlier-loading'); return !el.hidden && !!el.querySelector('button'); })()`, `${label}: the notice`, { timeout: 15000 }).then(() => true, () => false);
+            await shot(`earlier-failed-${label.split(',')[0].replace(/ /g, '-').toLowerCase()}`);
+            const n = await ev(`(() => { const el = document.getElementById('mb-earlier-loading'), c = document.getElementById('mb-messages'), r = el.getBoundingClientRect(), b = c.getBoundingClientRect(), btn = el.querySelector('button');
+                const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.6, br = btn && btn.getBoundingClientRect(); const top = br && document.elementFromPoint((br.left + br.right) / 2, (br.top + br.bottom) / 2);
+                return { hidden: el.hidden, text: el.textContent.trim(), btn: btn && btn.textContent.trim(), hit: !!top && top === btn, ariaHidden: el.getAttribute('aria-hidden'), said: document.getElementById('mb-earlier-status').textContent, pos: getComputedStyle(el).position,
+                    l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height, bh: br && br.height, lh, boxT: b.top, boxB: b.bottom, vw: innerWidth, shown: window.__coral.boardCounts().shown }; })()`);
+            check(ok && /^Couldn.t load earlier messages\./.test(n.text) && n.btn === 'Retry', `${at}: a failed page says so, with Retry, in the pill's spot: ${JSON.stringify({ text: n.text, btn: n.btn, hidden: n.hidden })}`);
+            check(n.hit && n.ariaHidden === null && /Couldn.t load earlier/.test(n.said), `${at}: Retry can be pressed and the notice is read out: ${JSON.stringify({ hit: n.hit, ariaHidden: n.ariaHidden, said: n.said })}`);
+            check(n.pos === 'absolute' && n.l >= 0 && n.r <= n.vw && n.t >= n.boxT - 1 && n.b <= n.boxB + 1 && n.h <= Math.max(n.lh * 1.5 + 6, (n.bh || 0) + 8), `${at}: one line, floating in the box (it takes no room): ${JSON.stringify({ pos: n.pos, l: n.l, r: n.r, t: n.t, b: n.b, h: n.h, boxT: n.boxT, boxB: n.boxB })}`);
+            check(view === 'table' ? n.b >= n.boxB - 16 : n.t <= n.boxT + 16, `${at}: the notice is where the earlier posts come in (${view === 'table' ? 'bottom' : 'top'}): ${JSON.stringify({ t: n.t, b: n.b, boxT: n.boxT, boxB: n.boxB })}`);
+            if (how === 'first') check(n.shown === shownBefore + 100, `${at}: the two pages that came are drawn: ${n.shown} shown, ${shownBefore} before`);
+            await ev(`(() => { const b = document.querySelector('#mb-earlier-loading button'); if (b) b.click(); return true; })()`);
+            const want = how === 'first' ? `window.__coral.boardCounts().notLoaded === 0` : `window.__coral.boardCounts().shown >= ${shownBefore + 50}`;
+            const back = await waitFor(`${want} && document.getElementById('mb-earlier-loading').hidden`, `${label}: Retry loads the rest`, { timeout: 60000 }).then(() => true, () => false);
+            const end = await ev(`(() => { const el = document.getElementById('mb-earlier-loading'); return { hidden: el.hidden, button: !!el.querySelector('button'), failed: el.classList.contains('mb-earlier-failed'), counts: window.__coral.boardCounts() }; })()`);
+            check(back && !end.button && !end.failed, `${at}: Retry loads ${how === 'first' ? 'the rest' : 'the page'} and the notice goes: ${JSON.stringify(end)}`);
+        }
         assert.deepEqual(problems, [], 'Loading earlier progress:\n  ' + problems.join('\n  '));
-        console.log('PASS Jump to first counts the earlier messages as they load, on one line, nothing moving, gone once drawn, at the bottom in the Table and the top in the Chat (Table 1280 dark, 390 light; Chat 1280 light)');
+        console.log('PASS Jump to first counts the earlier messages as they load, on one line, nothing moving, gone once drawn, at the bottom in the Table and the top in the Chat; a failed page says so with Retry, which loads the rest (Table 1280 dark, 390 light; Chat 1280 light, 390)');
     } finally {
         try { await Fetch.disable(); } catch (e) {}
         try { await ev(`localStorage.removeItem('coral.board.view'); true`); } catch (e) {}

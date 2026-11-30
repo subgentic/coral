@@ -39,6 +39,7 @@ export async function loadBoardMessages(project) {
         msgsEl.appendChild(loadingEl);
     }
     bs._loadedProject = null;
+    clearEarlierFailed(); // a notice about another board's earlier page goes with it
     try {
         const result = await fetchMessages(project, PAGE_SIZE);
         if (bs.currentProject !== project) return;
@@ -82,16 +83,17 @@ export async function loadEarlierMessages() {
     _earlierInFlight = true;
     setEarlierLoading(true);
     const firstId = bs._allMessages[0].id;
-    let result;
+    let result, failed = false;
     try {
         result = await fetchMessages(project, PAGE_SIZE, { before_id: firstId });
     } catch (e) {
         console.error('Failed to load earlier messages:', e);
-        return;
+        failed = true;
     } finally {
         _earlierInFlight = false; // before the render: a search jump that still misses its message loads the next page from it
         setEarlierLoading(false); // the line goes with the load, success or not
     }
+    if (failed) { showEarlierFailed(project, loadEarlierMessages); return; } // task #23178: say so, with Retry, where the pill was
     // A trim or a reload while it was out moved the oldest message loaded: this page would leave a gap.
     if (bs.currentProject !== project || !bs._allMessages.length || bs._allMessages[0].id !== firstId) return;
     const had = bs._allMessages.length;
@@ -144,7 +146,7 @@ function placeAnchor(c, a) {
 /** Earlier messages with nothing to scroll: a box the loaded messages do not fill (short messages, a tall window) never gets a scroll event, so the page before loads without one. */
 function fillTop() {
     const c = document.getElementById('mb-messages');
-    if (c && c.clientHeight > 0 && bs._loadedOffset > 0 && !_earlierInFlight && c.scrollHeight <= c.clientHeight + 80) loadEarlierMessages();
+    if (c && c.clientHeight > 0 && bs._loadedOffset > 0 && !_earlierInFlight && !earlierFailed() && c.scrollHeight <= c.clientHeight + 80) loadEarlierMessages();
 }
 
 function wireBoardScroll(container) {
@@ -161,7 +163,7 @@ function wireBoardScroll(container) {
     container.addEventListener('scroll', () => {
         pinned = atLatest(container);
         if (performance.now() < focusScrollUntil && document.activeElement?.closest?.('.mb-load-earlier')) return;
-        if (nearOlder(container, 80) && bs._loadedOffset > 0) loadEarlierMessages();
+        if (nearOlder(container, 80) && bs._loadedOffset > 0 && !earlierFailed()) loadEarlierMessages(); // after a failed page, Retry asks again: a scroll does not (Jump to first's own scroll to the first message wiped the notice at once, task #23178)
         if (bs._unseen && atLatest(container)) clearNewPill();
     }, { passive: true });
 }
@@ -355,7 +357,7 @@ export async function jumpToFirst() {
         _earlierInFlight = true;
         const of = bs._loadedOffset;
         setEarlierLoading(true, 0, of);
-        let older = bs._allMessages, offset = bs._loadedOffset;
+        let older = bs._allMessages, offset = bs._loadedOffset, failed = false;
         try {
             for (let guard = 0; offset > 0 && guard < 400; guard++) {
                 const result = await fetchMessages(project, PAGE_SIZE, { before_id: older[0].id });
@@ -367,6 +369,7 @@ export async function jumpToFirst() {
             }
         } catch (e) {
             console.error('Failed to load earlier messages:', e);
+            failed = true; // the pages that came are still drawn below; the notice says the rest did not come (task #23178)
         } finally {
             _earlierInFlight = false;
             setEarlierLoading(false);
@@ -379,6 +382,7 @@ export async function jumpToFirst() {
         const added = bs._allMessages.length - had;
         if (added > 0) renderMessages(bs._allMessages, { keepAnchor: true, prepended: added });
         sayEarlier(added > 0 ? `${added} earlier message${added === 1 ? '' : 's'} loaded${offset <= 0 ? '. This is the start of the board' : ''}.` : '');
+        if (failed) showEarlierFailed(project, jumpToFirst);
     }
     const rows = [...container.querySelectorAll(ROW)];
     container.scrollTop = flipped(container) ? container.scrollHeight : 0; // the Table's oldest post is its last row
@@ -577,11 +581,32 @@ export function updateBoardHeader(container) {
 function setEarlierLoading(on, loaded = 0, of = 0) {
     const el = document.getElementById('mb-earlier-loading');
     if (el) {
+        if (el.classList.contains('mb-earlier-failed')) { el.classList.remove('mb-earlier-failed'); el.setAttribute('aria-hidden', 'true'); el.textContent = ''; }
         const text = 'Loading earlier messages\u2026' + (on && of > 0 ? ` ${loaded.toLocaleString()} of ${of.toLocaleString()}` : '');
         if (el.textContent !== text) el.textContent = text;
         if (el.hidden === on) el.hidden = !on;
     }
     if (on && !loaded) sayEarlier('Loading earlier messages\u2026');
+}
+
+/** An earlier page that did not come (task #23178): one plain line with Retry in the pill's spot, instead of only a console error. It floats like the pill, so nothing moves;
+ *  it takes clicks and is read out, and it goes when Retry (or a search jump) starts the next load or another board is opened; a scroll does not ask again while it shows. */
+function showEarlierFailed(project, retry) {
+    const el = document.getElementById('mb-earlier-loading');
+    if (!el || bs.currentProject !== project) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn btn-small mb-earlier-retry'; btn.textContent = 'Retry';
+    btn.addEventListener('click', () => { if (bs.currentProject === project) retry(); else clearEarlierFailed(); });
+    el.classList.add('mb-earlier-failed'); el.removeAttribute('aria-hidden');
+    el.replaceChildren('Couldn\u2019t load earlier messages. ', btn);
+    el.hidden = false;
+    sayEarlier('Couldn\u2019t load earlier messages.');
+}
+
+const earlierFailed = () => !!document.getElementById('mb-earlier-loading')?.classList.contains('mb-earlier-failed');
+
+function clearEarlierFailed() {
+    if (document.getElementById('mb-earlier-loading')?.classList.contains('mb-earlier-failed')) setEarlierLoading(false);
 }
 
 /** What the screen reader hears when earlier messages are added (a status, not a focus move). */
