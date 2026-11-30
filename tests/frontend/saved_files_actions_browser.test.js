@@ -1,5 +1,5 @@
 // The Saved page's file rows (#22108, the Saved mock of task #22107): no Approve or Request changes on the row (the verdict is given in the file, as in Needs you); with a mouse, Remove from Saved, Star and
-// More show at the row's hover, More holding Copy version ID and Dismiss; a phone has one 44x44 menu with Open and the rest. Dismiss takes the file out of Saved with a toast and Undo, and Undo brings it back
+// More show at the row's hover, More holding Open, Dismiss, then Copy version ID; a phone has one 44x44 menu with Open and the rest. Dismiss takes the file out of Saved with a toast and Undo, and Undo brings it back
 // (decisions 'ignore' and 'unignore', nothing else is posted). The server's tags are modelled in the page. 1440 and 390. Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -62,7 +62,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`);
             await waitFor(`!!document.querySelector('.saved-ledger .menu:not([hidden]) .menu-item')`, at + 'the dots open', 5000);
             const items = await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].map(x => x.textContent.trim())`);
-            check(JSON.stringify(items) === JSON.stringify(mobile ? ['Open', 'Remove', 'Copy version ID', 'Dismiss', 'Star'] : ['Copy version ID', 'Dismiss']), at + 'the dots hold: ' + JSON.stringify(items));
+            check(JSON.stringify(items) === JSON.stringify(mobile ? ['Open', 'Dismiss', 'Remove', 'Copy version ID', 'Star'] : ['Open', 'Dismiss', 'Copy version ID']), at + 'the dots hold: ' + JSON.stringify(items));
             await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await new Promise(r => setTimeout(r, 250)); // sleep-ok: the menu closes (the same button again)
             // Dismiss: out of Saved, with a toast and Undo
             { await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await waitFor(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].some(x => x.textContent.trim() === 'Dismiss')`, at + 'the dots have Dismiss', 5000); await ev(`[...document.querySelectorAll('.saved-ledger .menu:not([hidden]) .menu-item')].find(x => x.textContent.trim() === 'Dismiss').click(); true`); }
