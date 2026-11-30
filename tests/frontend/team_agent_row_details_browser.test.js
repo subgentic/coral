@@ -41,16 +41,19 @@ const row = `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => r.que
             await shot('details');
             const back = async () => { await ev(`window.__tp.find('button, a', /^(\\u2190\\s*)?Agents$/).click(); true`); await waitFor(`!!${row}`, 'back to rows'); };
             await back();
+            await ev(`${row}.click(); true`);
+            await waitFor(`!!window.__tp.find('h2', /^Backend Dev$/)`, 'row surface opens details'); await back();
             await ev(`${row}.focus(); true`); await key('Enter', 'Enter', 13, '\r');
             await waitFor(`!!window.__tp.find('h2', /^Backend Dev$/)`, 'Enter opens details'); await back();
             assert.equal(await ev(`!!${row}.querySelector('[aria-label^="Details"]')`), false, 'redundant Details removed');
             if (mobile) {
                 await ev(`${row}.querySelector('.ir-more').click(); true`);
-                await waitFor(`!!document.querySelector('[role=menuitem]')`, 'touch actions');
+                const menu = `document.getElementById(${row}.querySelector('.ir-more').getAttribute('aria-controls'))`;
+                await waitFor(`!!${menu}?.querySelector('[role=menuitem]')`, 'touch actions');
                 await shot('menu');
-                const action = await ev(`(() => { const b = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Open chat'); return { first: b === document.querySelector('[role=menuitem]'), h: b?.getBoundingClientRect().height }; })()`);
+                const action = await ev(`(() => { const m = ${menu}; const b = [...m.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Open chat'); return { first: b === m.querySelector('[role=menuitem]'), h: b?.getBoundingClientRect().height }; })()`);
                 assert.equal(action.first, true, 'Open chat first in touch menu'); assert.ok(action.h >= 44, 'touch target 44 px');
-                await ev(`document.querySelector('[role=menuitem]').click(); true`);
+                await ev(`${menu}.querySelector('[role=menuitem]').click(); true`);
             } else {
                 await ev(`${row}.focus(); true`); await key('Tab', 'Tab', 9);
                 for (let i = 0; i < 10 && !(await ev(`document.activeElement.getAttribute('aria-label') === 'Open chat with Backend Dev'`)); i++) await key('Tab', 'Tab', 9);
