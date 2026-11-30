@@ -31,3 +31,11 @@
 :root #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar.list-bar-bar{padding-bottom:0}
 .gl-state-menu .menu-item{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .gl-state-count{color:var(--text-secondary);font-weight:var(--fw-regular)}
+/* The team Goals tab uses the same ledger with Goal / Progress / Status / Updated. */
+.team-goals-tracker .ir-trow > .ir-side > .ir-prog{grid-column:3;justify-self:start}
+.team-goals-tracker .ir-trow > .ir-side > .ir-status{grid-column:4}
+.team-goals-tracker .ir-trow > .ir-side > .ir-time{grid-column:5}
+.team-goals-tracker .ir-trow > .ir-side > [data-col=fold]{grid-column:6}
+.team-goals-tracker .ir-trow > .ir-side > .ir-actions{grid-column:4 / 6}
+.team-goals-tracker .ir-prog{font-size:var(--fs-sm)}
+.team-goals-tracker .ir-table .ir-group{border-top:1px solid var(--border)}

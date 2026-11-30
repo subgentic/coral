@@ -37,24 +37,11 @@ assert.ok(rows[0].display_name.includes('Goal #1 closed as done by orch'), 'the 
 const opClosed = closedGoal(2, 'Operator', now - 60000);
 assert.equal(GCI.closedGoalRows([opClosed], teamOf, { reopen: noop, now }).length, 0, 'the Operator\'s own close has no row');
 
-// --- Bug 1: "All N done" rendered by goalColumns ---
-const GC = await importUi('goal_columns');
-const goalCol = GC.goalColumns().find(c => c.key === 'goal');
-
-// a goal with all 3 tasks done: the tasks span says "All 3 done"
-const cell3 = goalCol.cell({ id: 1, title: 'Ship it', rollup: { done: 3 } });
-const tasks3 = cell3.querySelector('.goals-row-tasks');
-assert.equal(tasks3.textContent, 'All 3 done', 'a goal with 3/3 done says "All 3 done": ' + tasks3.textContent);
-
-// a goal with 1 task done: the tasks span says "1 done", not "All 1 done"
-const cell1 = goalCol.cell({ id: 2, title: 'Solo task', rollup: { done: 1 } });
-const tasks1 = cell1.querySelector('.goals-row-tasks');
-assert.equal(tasks1.textContent, '1 done', '"1 done" for one task, not "All 1 done": ' + tasks1.textContent);
-
-// a goal with some open tasks: the tasks span says "2 done · 1 left"
-const cellMix = goalCol.cell({ id: 3, title: 'In progress', rollup: { done: 2, active: 1 } });
-const tasksMix = cellMix.querySelector('.goals-row-tasks');
-assert.equal(tasksMix.textContent, '2 done · 1 left', 'a partial goal says "2 done · 1 left": ' + tasksMix.textContent);
+// --- Completed and partial rollups keep their counts in the shared inline progress ---
+const { parts } = await importUi('inbox_row');
+assert.equal(parts.progress(3, 3).textContent, '3/3 tasks done', 'all three done is explicit');
+assert.equal(parts.progress(1, 1).textContent, '1/1 tasks done', 'one done is explicit');
+assert.equal(parts.progress(2, 3).textContent, '2/3 tasks done', 'partial rollup preserves both numbers');
 
 // --- Bug 2: empty-state text rendered in the Goals folder ---
 let goalsReply = [], goalReads = 0;

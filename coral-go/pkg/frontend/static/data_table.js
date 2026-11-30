@@ -123,17 +123,6 @@ export function timeCell(stamp) {
 export const shortTime = stamp => shortWhen(stamp);
 export function link(text, run) { return button('dt-link', text, run); }
 
-/** Task completion: visible counts remain meaningful without colour or a filled bar. */
-export function progressCell(done, total) {
-    const cell = el('span', 'dt-progress');
-    if (!total) { cell.textContent = 'No tasks yet'; return cell; }
-    const label = `${done} of ${total} done`;
-    const meter = el('progress', 'dt-progress-meter');
-    meter.max = total; meter.value = done; meter.setAttribute('aria-label', label);
-    cell.append(el('span', 'dt-progress-text', label), meter);
-    return cell;
-}
-
 // ── the table ─────────────────────────────────────────────────────────────
 const INTERACTIVE = 'a, input, select, textarea, summary, button:not(.dt-primary)';
 export const compareBy = (col) => { // exported for its unit test (data_table_compare.test.mjs)

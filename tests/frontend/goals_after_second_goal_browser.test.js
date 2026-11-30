@@ -19,9 +19,9 @@ const { coralReady } = require('./helpers/wait');
         const t1 = (await api('POST', `/api/board/${B}/tasks`, { title: 'Build the habit page', created_by: 'orch', goal_id: g1 })).body;
         assert.equal((await api('POST', `/api/board/${B}/tasks/${t1.id}/complete`, { subscriber_id: 'orch', message: 'built' })).status, 200); // finished: the board lists it after the open tasks, so goal 1's two tasks are not side by side unless the page groups them (#15364)
         assert.equal((await api('POST', `/api/board/${B}/goals/${g1}/close`, { subscriber_id: 'Operator', reason: 'shipped' })).status, 200);
-        const rows = () => ev(`[...document.querySelectorAll('#team-panel-goals tbody tr')].map(r => ({ group: r.classList.contains('dt-group'), text: r.textContent.replace(/\\s+/g, ' ').trim() }))`);
+        const rows = () => ev(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].map(r => ({ group: r.classList.contains('dt-group'), text: r.textContent.replace(/\\s+/g, ' ').trim() }))`);
         // Active 0 contains no finished goals; All still offers the finished work (#17625).
-        await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals tbody tr').length > 0 || /No active goals/.test(document.body.innerText)`);
+        await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals .goal-decision-head').length > 0 || /No active goals/.test(document.body.innerText)`);
         let r = await rows();
         assert.equal(r.filter(x => !x.group).length, 0, 'Active 0 has no completed goal rows');
         assert.ok(/No active goals/.test(await ev(`document.body.innerText`)));
@@ -32,11 +32,11 @@ const { coralReady } = require('./helpers/wait');
         await api('POST', `/api/board/${B}/tasks`, { title: 'Add reminders', created_by: 'orch', goal_id: g2 });
         await api('POST', `/api/board/${B}/tasks`, { title: 'Polish the habit page', created_by: 'orch', goal_id: g1 }); // made after goal 2's task: the groups still go goal 1, goal 2 (#15364)
         await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Idea for later', state: 'proposed' }); // a goal the default list does not show: the badge is not the count of all goals
-        await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals tbody tr:not(.dt-group)').length >= 1`);
+        await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 1`);
         await ev(`document.querySelector('#team-panel-goals [data-filter="active"]').click(); true`); // the All the person chose above is remembered in this browser: Active is chosen again here (#17625)
-        await waitFor(`document.querySelectorAll('#team-panel-goals tbody tr:not(.dt-group)').length === 2`, 'Active lists the two active goals: a task added to the closed goal reopens it (c8b19f6bc6)');
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 2`, 'Active lists the two active goals: a task added to the closed goal reopens it (c8b19f6bc6)');
         await ev(`document.querySelector('#team-panel-goals [data-filter="all"]').click(); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-goals tbody tr:not(.dt-group)').length === 3`, 'All includes all three goals');
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'All includes all three goals');
         r = await rows();
         assert.ok(r.some(x => !x.group && /Habit tracker with reminders/.test(x.text)) && r.some(x => !x.group && /Habit tracker/.test(x.text) && !/reminders/.test(x.text)), 'All retains every goal: ' + JSON.stringify(r));
         const badge = await ev(`(document.querySelector('#team-tab-goals .team-tab-count') || {}).textContent`);
@@ -44,9 +44,9 @@ const { coralReady } = require('./helpers/wait');
         // All searches include a finished goal when its title matches.
         const search = async text => { await ev(`(() => { const i = document.querySelector('#team-panel-goals input[type=search], #team-panel-goals input[placeholder="Search goals"]'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); };
         await search('reminders');
-        await waitFor(`![...document.querySelectorAll('#team-panel-goals tbody tr.dt-group')].some(r => /Done/.test(r.textContent))`, 'the Done group hidden by a search that matches no finished goal', 4000);
+        await waitFor(`![...document.querySelectorAll('#team-panel-goals .goal-decision-head.dt-group')].some(r => /Done/.test(r.textContent))`, 'the Done group hidden by a search that matches no finished goal', 4000);
         await search('Habit tracker');
-        await waitFor(`[...document.querySelectorAll('#team-panel-goals tbody tr:not(.dt-group)')].some(r => /Habit tracker/.test(r.textContent) && !/reminders/.test(r.textContent))`, 'All search includes the matching finished goal', 4000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].some(r => /Habit tracker/.test(r.textContent) && !/reminders/.test(r.textContent))`, 'All search includes the matching finished goal', 4000);
         await search('');
         // tasks: one group per goal
         await open(`/team/${B}/tasks`, `!!document.querySelector('#team-panel-tasks [data-filter="all"]') && !/Loading tasks/.test(document.getElementById('team-panel-tasks').textContent)`);

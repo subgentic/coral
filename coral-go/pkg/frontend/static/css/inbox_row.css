@@ -208,3 +208,7 @@
 @container (max-width: 22.5rem) {
     .ir-row > .ir-side { flex-wrap: wrap; row-gap: 4px; }
 }
+
+@media (forced-colors: active) {
+    .ir-prog:not(.ir-cols)::before { border: 1px solid CanvasText; background: Highlight; }
+}

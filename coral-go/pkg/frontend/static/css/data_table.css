@@ -194,11 +194,6 @@
 .dt-box.dt-fold-labeled.dt-folded td:not(.dt-tone-primary)::before { content: attr(data-label); color: var(--table-tertiary-color); font-size: var(--table-tertiary-size); font-weight: var(--table-tertiary-weight); flex: none; }
 @media (forced-colors: active) { .dt-row.dt-selected { outline: 2px solid Highlight; } .dt-table th { border-bottom-color: CanvasText; } }
 
-.dt-progress { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--table-progress-gap); font-variant-numeric: tabular-nums; }
-.dt-progress-meter { appearance: none; width: var(--table-progress-w); height: var(--table-progress-h); border: 0; border-radius: var(--table-radius); overflow: hidden; background: var(--table-progress-track); }
-.dt-progress-meter::-webkit-progress-bar { background: var(--table-progress-track); }
-.dt-progress-meter::-webkit-progress-value { background: var(--table-progress-fill); }
-.dt-progress-meter::-moz-progress-bar { background: var(--table-progress-fill); }
 
 
 .dt-note { max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; font-size: var(--table-tertiary-size); font-weight: var(--table-tertiary-weight); }
@@ -211,7 +206,6 @@
 .dt-primary:focus-visible { outline: var(--table-focus-w) solid var(--table-focus-color); outline-offset: calc(-1 * var(--table-focus-w)); }
 
 @media (forced-colors: active) {
-    .dt-progress-meter { border: var(--table-track-border-w) solid var(--table-progress-edge); }
 }
 
 .dt-bar-choice, .dt-bar-text { min-width: 0; max-width: 100%; min-height: var(--table-control-h); padding: var(--table-control-pad-y) var(--table-control-pad-x); border: var(--table-track-border-w) solid var(--table-control-border); border-radius: var(--table-control-radius); color: var(--table-primary-color); background: var(--table-control-bg); font: inherit; font-size: var(--table-secondary-size); }
@@ -390,7 +384,6 @@
 @container (max-width: 20rem) { .dt-one-line [data-drop-at="20"] { display: none; } } /* a 320 px phone: the Last run column (12rem) left the name 51 px, one letter a line; it gives way and the state sits beside the name (#10475) */
 @container (max-width: 16rem) { .dt-one-line [data-drop-at="16"] { display: none; } } /* a phone at 200% text (355 px is 11 rem): the name keeps the row, the Last run column gives way (run 154c) */
 @container (max-width: 36rem) { .dt-one-line.dt-wrap-names .dt-td { white-space: normal; text-overflow: clip; } .dt-box.dt-one-line.dt-wrap-names .dt-primary { display: block; white-space: normal; text-overflow: clip; overflow-wrap: break-word; text-align: left; } } /* Automations (#10275): a long name wraps at its words in a narrow list, not cut mid-word */
-@container (max-width: 36rem) { .dt-one-line td:has(> .goals-title-cell) { white-space: normal; } .dt-box.dt-one-line .goals-title-cell > .dt-primary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; text-align: left; } } /* the Goals row on a phone (#11549): the title gets two lines, ending in an ellipsis after that */
 .dt-name-off { display: none; flex: none; margin-left: 6px; } @container (max-width: 20rem) { .dt-one-line .dt-name-off { display: inline-flex; } }
 .dt-paused-name { display: none; flex: none; } @container (max-width: 28rem) { .dt-one-line .dt-paused-name { display: inline-flex; } } /* a paused job says so beside its name when the Next column (with the same chip) is gone (#10275) */
 

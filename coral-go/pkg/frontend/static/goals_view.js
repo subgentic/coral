@@ -15,10 +15,12 @@ import { importOnce } from './import_once.js';
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const DT = await importOnce('./data_table.js'); // the one table (#7743): the goal's column is its folded form
 const { el } = DT;
-const GC = await importOnce('./goal_columns.js');
+const { goalTracker } = await importOnce('./goal_decisions.js');
+const { selectionBar } = await importOnce('./selection_bar.js');
+const { rowList, rowOf } = await importOnce('./inbox_row.js');
+const { operatorAsks, openAskDialog } = await importOnce('./operator_asks.js');
 
 import * as W from './goal_words.js';
-import { looksDone } from './goal_done.js';
 const { mountGoal } = await importOnce('./goal_view.js');
 await loadStyles('data_table_goals.css');
 await loadStyles('phone_lists.css'); // the phone form of a team list: edge-to-edge rows, a one-line toolbar (#12230); not at start (page_weight)
@@ -100,11 +102,11 @@ function focusDetail() { root?.querySelector(layout === 'page' ? '.goal-main .go
 /** Redraw a column and give the keyboard its place back: the control that had focus (a chip by its filter, a card by its goal, anything else by its class and words) is found again in the new draw; when it is gone ("Show all" and "Try again" go when they work) focus goes to the pressed chip, never to the page. */
 function keepFocus(col, redraw) {
     const a = document.activeElement;
-    const held = a && col && col.contains(a) && a !== col ? { sortKey: a.classList.contains('dt-sort') ? a.dataset.key : '', sortSelect: a.classList.contains('dt-sortbar-select'), sortDir: a.classList.contains('dt-sortbar-dir'), filter: a.dataset.filter, goal: a.dataset.goalId, id: a.id, cls: a.className, text: a.textContent } : null;
+    const held = a && col && col.contains(a) && a !== col ? { sortKey: a.classList.contains('ir-sort') ? a.dataset.irCtl : a.classList.contains('dt-sort') ? a.dataset.key : '', sortSelect: a.classList.contains('dt-sortbar-select'), sortDir: a.classList.contains('dt-sortbar-dir'), filter: a.dataset.filter, goal: a.dataset.goalId, id: a.id, cls: a.className, text: a.textContent } : null;
     redraw();
     if (!held) return;
     const all = [...col.querySelectorAll('button, [tabindex]')];
-    const same = held.sortKey ? col.querySelector(`.dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : all.find(e => e.className === held.cls && e.textContent === held.text);
+    const same = held.sortKey ? col.querySelector(`.ir-sort[data-ir-ctl="${CSS.escape(held.sortKey)}"], .dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : all.find(e => e.className === held.cls && e.textContent === held.text);
     (same || col.querySelector('.goals-chip[aria-pressed="true"]') || (col.classList.contains('goals-detail-col') ? col : col.querySelector('#goals-detail-title')))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail
 }
 
@@ -114,6 +116,7 @@ const drawList = () => drawPage(); // the chips are above the list column: the k
 
 const doneOf = (rollup) => rollup.done, totalOf = (rollup) => W.allTasksOf(rollup);
 let goalsTableState = DT.tableState();
+let goalIntent = null;
 
 function drawPage() {
     const body = root && root.querySelector('.goals-body'); if (!body) return;
@@ -170,22 +173,41 @@ function drawTableRaw(col) {
         col.append(e);
         return;
     }
-    const sort = goalsTableState.sort;
+    const sort = goalsTableState.sort ||= { key: 'updated', dir: 'desc' };
     const sortValue = g => sort.key === 'goal' ? g.title : sort.key === 'state' ? W.stateWord(g) : sort.key === 'progress' ? (totalOf(g.rollup) ? doneOf(g.rollup) / totalOf(g.rollup) : 0) : g.updatedAt;
     if (sort) shown.sort((a, b) => { const x = sortValue(a), y = sortValue(b); return (sort.dir === 'desc' ? -1 : 1) * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })); });
     if (sort) finished.sort((a, b) => { const x = sortValue(a), y = sortValue(b); return (sort.dir === 'desc' ? -1 : 1) * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })); });
-    const rows = shown.concat(model.noGoalOpen > 0 && (model.filter === 'all' || model.filter === DEFAULT_FILTER) ? [{ id: 'no-goal', title: W.noGoalRowText(model.noGoalOpen), noGoal: true }] : [], finished); // the finished goals stay under the active ones, in their own group (#15305, walk 18 M7)
-    const table = DT.dataTable({
-        label: `Goals, ${shown.length}`, rows, rowKey: g => g.id, state: goalsTableState, rowName: g => g.title,
-        selectable: { contextKey: model.project, canSelect: g => !g.noGoal && W.isOpenGoal(g), actions: goalBulkActions(), onChange: keys => Toolbar.mountSelection(toolbar, keys.size ? table.bar : null), ...(PHONE.matches ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) }, // a phone: a long press selects, as in Needs you; no checkboxes and no Select button (#12230)
-        onSort: () => drawList(), // keep the no-goal navigation row last in either direction
-        ...(finished.length ? { groupBy: g => ({ key: g.state === 'done' ? 'done' : 'open', label: g.state === 'done' ? `Done (${finished.length})` : 'Active' }), groupSorted: true } : {}),
-        open: g => g.noGoal ? window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) : openGoal(g.id, true),
-        columns: GC.goalColumns({}, ['goal', 'state', 'progress', 'updated']), oneLine: true, resize: true, sortBar: false, bare: PHONE.matches, // a phone: no card around the rows (#12230)
-        ...(PHONE.matches ? { mail: g => (g.noGoal ? { lead: { icon: 'checklist', square: true, name: 'Tasks with no goal' }, title: g.title, snippet: '', state: '', time: '' } : { lead: { icon: 'flag', square: true, name: W.stateWord(g) }, title: `#${g.id} ${g.title}`, data: { goalId: String(g.id) }, state: W.stateWord(g), timeNode: GC.goalStateMark(g), time: `${looksDone(g) ? ', all tasks done' : ''}${totalOf(g.rollup) ? ` \u00b7 ${doneOf(g.rollup)}/${totalOf(g.rollup)}` : ''}` }) } : {}), // a phone's row, like the Inbox's Goals: a flag, the goal, its outcome, when it moved
+    const st = goalsTableState;
+    for (const g of model.goals) st.rowCache.set(String(g.id), g);
+    for (const key of [...st.selected]) if (!model.goals.some(g => String(g.id) === key && W.isOpenGoal(g))) st.selected.delete(key);
+    const bar = el('div', 'dt-bar'), live = el('span', 'sr-only'); live.setAttribute('aria-live', 'polite');
+    const clear = () => { st.selected.clear(); st.confirming = -1; drawList(); };
+    const drawBar = selectionBar({ bar, live, st, clear, sel: { actions: goalBulkActions(), ...(PHONE.matches ? { iconBar: true, clearLabel: 'Cancel' } : {}) } });
+    const pick = (g, on, event) => {
+        if (!W.isOpenGoal(g)) return;
+        const key = String(g.id), order = shown.filter(W.isOpenGoal).map(g => String(g.id));
+        if (event?.shiftKey && st.anchor != null && order.includes(st.anchor) && order.includes(key)) {
+            const a = order.indexOf(st.anchor), b = order.indexOf(key);
+            for (const id of order.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? st.selected.add(id) : st.selected.delete(id);
+        } else on ? st.selected.add(key) : st.selected.delete(key);
+        st.anchor = key; drawList();
+    };
+    const selectable = shown.filter(W.isOpenGoal), all = selectable.length > 0 && selectable.every(g => st.selected.has(String(g.id)));
+    const tracker = goalTracker({ goals: shown.map(g => ({ ...g, board_id: model.project, updated_at: g.updatedAt, new_comments: g.newComments })),
+        questions: g => operatorAsks().filter(a => a.board === splitKey(model.project).name && (a.server || LOCAL_SERVER) === splitKey(model.project).server && Number(a.goal_id) === g.id),
+        openQuestion: a => a.answered ? importOnce('./activity_dialog.js').then(m => m.openThread({ ...a, team: model.project, item_id: a.id }, { openBoard: x => window.openTeamPage?.(x.team, { tab: 'messages', item: Number(x.item_id) }), openTask: x => window.openTeamPage?.(x.team, { tab: 'tasks', item: Number(x.task_id) }) })) : openAskDialog(a),
+        teamPage: true, teamOf: () => splitKey(model.project).name, openTeam: () => {},
+        openGoal: g => openGoal(g.id, true), openFile: (g, item, opener, files) => { goalIntent = { initialTab: 'artifacts', initialArtifact: item, initialFiles: files }; openGoal(g.id, true); },
+        sort: { ...sort, key: { goal: 'name', state: 'status', updated: 'time' }[sort.key] || sort.key },
+        onSort: (key, dir) => { st.sort = { key: { name: 'goal', status: 'state', time: 'updated' }[key] || key, dir }; drawList(); },
+        selection: { all: { checked: all, indeterminate: !all && selectable.some(g => st.selected.has(String(g.id))), label: 'Select all goals', onChange: on => { for (const g of selectable) on ? st.selected.add(String(g.id)) : st.selected.delete(String(g.id)); st.anchor = null; drawList(); } },
+            of: g => ({ checked: st.selected.has(String(g.id)), disabled: !W.isOpenGoal(g), label: `Select Goal #${g.id} ${g.title}`, onChange: (on, e) => pick(g, on, e) }) }
     });
-    if (PHONE.matches) { const bleed = el('div', 'goals-bleed'); bleed.append(table.el); col.append(bleed); } else col.append(table.el); // a phone: the rows run to the screen's edges (goals_phone.css)
-    Toolbar.mountSelection(toolbar, goalsTableState.selected.size ? table.bar : null);
+    if (model.noGoalOpen > 0 && (model.filter === 'all' || model.filter === DEFAULT_FILTER)) {
+        const nav = rowList({ label: 'Tasks with no goal' }); nav.append(rowOf({ kind: 'task', key: 'no-goal', title: W.noGoalRowText(model.noGoalOpen), open: { run: () => window.openTeamPage?.(model.project, { tab: 'tasks', noGoal: true }) } }).row); tracker.append(nav);
+    }
+    col.append(tracker, live); drawBar(); Toolbar.mountSelection(toolbar, st.selected.size ? bar : null);
+
 }
 
 function drawGoalPageRaw(col) {
@@ -193,7 +215,8 @@ function drawGoalPageRaw(col) {
     if (detail && detailHost === col && detailId === goal.id) { detail.update(goal); return; }
     clearDetail();
     detailHost = col; detailId = goal.id;
-    detail = mountGoal(col, { team: model.project, id: goal.id, goal, back: closeGoal, refresh: loadGoals, status: say });
+    detail = mountGoal(col, { team: model.project, id: goal.id, goal, back: closeGoal, refresh: loadGoals, status: say, ...goalIntent });
+    goalIntent = null;
 }
 
 function draw() {

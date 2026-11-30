@@ -86,12 +86,6 @@
    "covered_by": "tasks (live Inbox)"
   },
   {
-   "file": "goals_view.js",
-   "calls": 1,
-   "surface": "Goals list",
-   "covered_by": "goals (live Inbox)"
-  },
-  {
    "file": "history_list.js",
    "calls": 1,
    "surface": "Chats history list",
