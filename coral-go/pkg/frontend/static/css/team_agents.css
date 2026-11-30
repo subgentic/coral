@@ -18,5 +18,5 @@
     .team-agents-body .goals-chip[data-filter=all][data-face] { font-size: 0; } /* the picked state's words (task #22710) stand in for "All N" */
     .team-agents-body .goals-chip[data-filter=all][data-face]::before { content: attr(data-face); font-size: var(--fs-base); }
     .team-agents-body .goals-chip[data-filter=all]::after { content: ' ▾'; margin-inline-start: 4px; font-size: var(--fs-base); }
-    .team-agents-body .goals-chip[data-filter=working]::after { content: ''; position: absolute; inset: -8px 0; }
+    .team-agents-body .goals-chip[data-filter=working]::after { content: ''; position: absolute; inset: -9px 0; } /* 44 px: 9 px past the 26 px padding box inside its 1 px border (team_toolbar_v4) */
 }
