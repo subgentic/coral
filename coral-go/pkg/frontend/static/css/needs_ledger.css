@@ -278,6 +278,7 @@
     }
     .nl-phone-summary .btn { min-width: 44px; min-height: 44px; padding: 0 4px; font-size: var(--fs-md); white-space: nowrap; }
     .nl-phone-select { margin-left: auto; }
+    .nl-phone-select.btn { color: var(--link-text); } /* mock v4: the header's Select is blue text, a button that acts like a link */
     #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar { display: none; }
     body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search-row { display: block; }
     .needs-ledger:not(.nl-has-selection) .nl-summary { display: none; }

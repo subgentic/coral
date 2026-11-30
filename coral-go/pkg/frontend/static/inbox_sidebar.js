@@ -1662,7 +1662,7 @@ function needsAbout(s) {
 }
 function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };
-    const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
+    const link = (label, route, full) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; if (full) { a.title = markHidden(full, { strict: true }); a.setAttribute('aria-label', a.title); } return a; }; // full: the hover text of a link that shows only a number
     const hid = v => markHidden(String(v || ''), { strict: true });
     return needsLedger({ rows, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, showTasks: groupReviews && needsShowTasks, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
         agentRef: s => { const who = needsAgentName(s); return who ? { name: hid(who), board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.review ? s.review.session_id || '' : s.session_id } : null; }, // R2: the asker, sender or uploader
@@ -1675,8 +1675,8 @@ function newNeedsList(rows) {
         eligible: s => !!(s.waitItem || s.review || s.operatorAsk || s.welcome || s.autorun || s.proposal || s.goalDone || promptCanSelect(s)),
         secondaryActions: s => !isItem(s) ? rowActions(s) : [], onFoldChange: () => document.querySelector('.inbox-fold-all')?.sync(), kindIcon: NF.kindIcon, open, openTerminal: s => { markQuestionRead(s); openInAgents(s); }, readQuestion: markQuestionRead, bulkActions: needsBulkActions(), dismissPrompt: s => promptCanSelect(s) ? promptDismiss(s).catch(e => showToast(e.message || 'Not dismissed', true)) : undefined,
         agentLink: s => agentLink(markHidden(needsAgentName(s), { strict: true }), { board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.session_id }),
-        goalLink: a => link(`#${a.goalId} ${a.goalTitle}`, { ...folderRoute, id: a.team, item: a.goalId }),
-        taskLink: a => link(`task #${a.taskId}${a.taskTitle ? ' '+a.taskTitle : ''}`, { view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }),
+        goalLink: a => link(`#${a.goalId}`, { ...folderRoute, id: a.team, item: a.goalId }, `#${a.goalId} ${a.goalTitle}`),
+        taskLink: a => link(`task #${a.taskId}`, { view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }, `task #${a.taskId}${a.taskTitle ? ' ' + a.taskTitle : ''}`),
         openGoal: a => go({ view: 'inbox-goals', sub: 'goals', id: a.team, item: a.goalId }),
         
         dragFile: (node, s) => { if (!s.review || decisionNeedsPerson(splitKey(s.review.team).server)) return; node.draggable = true; node.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-coral-review', s.review.reviewKey); e.dataTransfer.effectAllowed = 'move'; dragging = s.review; }); node.addEventListener('dragend', () => { dragging = null; }); }, // a file row dragged onto Saved is saved (#11641), as the table's rows were
