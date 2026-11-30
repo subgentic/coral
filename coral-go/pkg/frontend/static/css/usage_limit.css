@@ -9,10 +9,12 @@
 #mobile-session-list .usage-limit-desktop { display: none; }
 .session-dot.usage-limit { background: var(--warning); }
 .session-state-pill.usage-limit { color: var(--warning-text); background: rgba(var(--warning-rgb), .12); white-space: normal; }
-.usage-limit-detail { display: block; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.usage-limit-line { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; } /* line 2: the Usage limit pill, then the reset words; the name's line keeps the whole name (task #22910) */
+.usage-limit-detail { display: block; min-width: 0; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .session-group-item[data-state="usage_limit"] .session-name-row { flex-wrap: wrap; height: auto; padding-right: var(--space-2xl); }
 #mobile-session-list .session-group-item[data-state="usage_limit"] .session-status-line { display: block; position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: var(--warning-text); }
-#mobile-session-list .usage-limit-detail { display: none; }
+#mobile-session-list .usage-limit-line { display: none; } /* a phone says it in its one amber line */
+#live-sessions-list .session-group-item[data-state="usage_limit"]:has(.session-model) .usage-limit-vendor { display: none; } /* line 3 names the vendor: the tag would cut the name (task #22910) */
 @media (forced-colors: active) { .session-dot.usage-limit { outline: 2px solid CanvasText; } }
 .session-list li.usage-limit-summary { display: flex; gap: var(--space-md); align-items: flex-start; }
 .session-group-item[data-state="usage_limit"] .session-info { overflow: visible; }
