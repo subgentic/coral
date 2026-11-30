@@ -208,3 +208,37 @@ func (w *limitWriter) Write(p []byte) (int, error) {
 	w.left -= len(p)
 	return len(p), nil
 }
+
+// Task #22952: a tracked source file is never a secret by its name; the id_ rule is for the forgotten key.
+func TestLooksSecretLeavesATrackedSourceFileAloneWhateverItsName(t *testing.T) {
+	for _, c := range []struct {
+		base    string
+		tracked bool
+		secret  bool
+	}{
+		{"id_test.go", true, false},    // internal/subagent/id_test.go: was silently left out of every remote run
+		{"id_test.go", false, true},    // the same name untracked is the forgotten file the rule is for
+		{"id_rsa", true, true},         // not source by extension: tracked or not, never sent
+		{"id_ed25519.key", true, true}, // a key file stays a key
+		{".env", true, true},
+		{"server.pem", true, true},
+		{"token_poller.go", true, false},
+		{"credentials.json", true, true},
+	} {
+		assert.Equal(t, c.secret, looksSecret(c.base, c.tracked), "%s tracked=%v", c.base, c.tracked)
+	}
+}
+
+func TestACommandThatNamesNodeOrNpmInstallsThePackagesFirstWhenTheLockIsShipped(t *testing.T) {
+	with := FileSet{Send: []FileEntry{{Name: "tests/frontend/package-lock.json"}}}
+	without := FileSet{Send: []FileEntry{{Name: "coral-go/go.mod"}}}
+	for _, cmd := range []string{"node tests/frontend/run_cdp_suites.mjs --only x", "cd tests/frontend && npm run test:cloud", "export PATH=$PATH; npx playwright test"} {
+		got := withNpmCi(cmd, with)
+		assert.True(t, strings.HasPrefix(got, "([ -d tests/frontend/node_modules ] || (cd tests/frontend && npm ci --no-audit --no-fund --ignore-scripts)) && {\n"), cmd)
+		assert.True(t, strings.HasSuffix(got, cmd+"\n}"), "the command is whole, after the install: %s", got)
+		assert.Equal(t, cmd, withNpmCi(cmd, without), "no lock shipped: untouched")
+	}
+	for _, cmd := range []string{"go test ./...", "cd coral-go && go test -run NodeThing ./internal/x", "ls node_modules", "make test"} {
+		assert.Equal(t, cmd, withNpmCi(cmd, with), "a command that names neither: untouched")
+	}
+}

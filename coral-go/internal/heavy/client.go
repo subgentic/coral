@@ -59,11 +59,13 @@ type FileSet struct {
 // codeExt are the extensions of source and text whose names may say "token" or "credentials" without being secrets (internal/background/token_poller.go builds the product).
 var codeExt = map[string]bool{".go": true, ".js": true, ".mjs": true, ".cjs": true, ".ts": true, ".tsx": true, ".jsx": true, ".css": true, ".html": true, ".md": true, ".sh": true, ".py": true, ".rs": true, ".c": true, ".h": true, ".sql": true}
 
-// looksSecret is the belt and braces beyond git's own ignore: a name that looks like a key or a credential is not sent even when git does not ignore it. .env*, *.pem, *.key and id_* never; credentials* and *token* unless
-// the file is TRACKED source or text by its extension (an untracked credentials.sh or token.md is skipped).
+// looksSecret is the belt and braces beyond git's own ignore: a name that looks like a key or a credential is not sent even when git does not ignore it. .env*, *.pem, *.key, id_*, credentials* and *token* are skipped
+// unless the file is TRACKED source or text by its extension (an untracked credentials.sh or id_x.go is skipped; a tracked id_test.go is the product's own).
 func looksSecret(base string, tracked bool) bool {
 	l := strings.ToLower(base)
 	switch {
+	case tracked && codeExt[strings.ToLower(filepath.Ext(l))]:
+		return false // a file git tracks and whose extension says source or text is the product's own, whatever its name (internal/subagent/id_test.go starts with id_)
 	case strings.HasPrefix(l, ".env"), strings.HasSuffix(l, ".pem"), strings.HasSuffix(l, ".key"), strings.HasPrefix(l, "id_"):
 		return true
 	case strings.Contains(l, "credentials"), strings.Contains(l, "token"):
@@ -336,6 +338,24 @@ type RunOptions struct {
 	Transport  Transport
 }
 
+var nodeWord = regexp.MustCompile(`\b(node|npm|npx)\b`)
+
+// npmCiPrefix installs the dashboard tests' packages on the other machine when they are not there: the tracked tree has no node_modules, so a run that names node or npm would fail on its first import.
+const npmCiPrefix = "[ -d tests/frontend/node_modules ] || (cd tests/frontend && npm ci --no-audit --no-fund --ignore-scripts)"
+
+// withNpmCi puts the install in front of a command that names node or npm, when the shipped tree has tests/frontend/package-lock.json. It runs at the worktree's top, before any folder the command changes to; the command only starts when it succeeds.
+func withNpmCi(command string, fs FileSet) string {
+	if !nodeWord.MatchString(command) {
+		return command
+	}
+	for _, f := range fs.Send {
+		if f.Name == "tests/frontend/package-lock.json" {
+			return "(" + npmCiPrefix + ") && {\n" + command + "\n}"
+		}
+	}
+	return command
+}
+
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // Run sends the worktree, runs the command on the other machine, streams its output and returns its exit code (ExitConnection when ssh failed; ExitRefused or ExitKilled with the wrapper's reason said).
@@ -362,6 +382,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		}
 		command = "cd " + shellQuote(clean) + " && " + command
 	}
+	command = withNpmCi(command, fs)
 	h := Header{Agent: Slug(o.Agent), Run: hex.EncodeToString(rb[:]), Command: command, MaxSeconds: o.MaxSeconds, Files: len(fs.Send) + 16, Bytes: fs.Bytes + 1<<20, Env: o.Env}
 	conn, err := o.Transport(ctx)
 	if err != nil {
