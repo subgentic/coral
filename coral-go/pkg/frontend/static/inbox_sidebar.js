@@ -1156,6 +1156,7 @@ function inboxSavedToolbar() {
     const node = savedBar.draw({ filters, options,
         pills: { label: 'Show', current: v.tab, items: [{ key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }], onPick: key => saved.setSavedTab(key) } }); // a two-part switch with no numbers: the count is said once, above the list (#22108)
     if (!node.querySelector('.agent-copy')) (node.querySelector(':scope > .list-bar-search-row') || node).append(agentCopyButton('saved_messages', 'The Operator\u2019s Saved list (Inbox, Saved): messages kept for later.')); // on the header row, like Needs you (#18802)
+    node.querySelector('.inbox-folder-head')?.classList.toggle('sr-only', isPhoneLayout()); // the phone's app bar says Saved: the head is for a screen reader, and the census knows a label by this class (task #22720)
     savedKindSwitch(node);
     return { node, signature: JSON.stringify([filters, v.tab, v.totals, options, countSavedReviews(), savedKind, savedKindTally()]) };
 }
