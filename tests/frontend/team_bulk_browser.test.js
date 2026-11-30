@@ -54,15 +54,17 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
         await ev(`window.openTeamPage(${JSON.stringify(B)},{tab:'artifacts'});true`);
         const P='#team-panel-artifacts';
-        await waitFor(`${q(P+' tbody')}?.children.length===3`,'artifact rows',15000);
+        const ROWS = P+' .ir-row[data-key]'; // the team's Artifacts are the shared row table (616ad25940)
+        await waitFor(`document.querySelectorAll('${ROWS}').length===3`,'artifact rows',15000);
         // a phone selects by a long press (#12230: the shared phone form has no Select button and no checkboxes); a key then adds the second file
         // the page is still settling when the rows first appear (the files strip and the search row finish loading and move the table): press only once the row has held still for 400 ms and the point is on the row, or the finger lands on whatever moved into that spot
-        { const at1 = await ev(`new Promise((res,rej)=>{const sel='${P} tbody tr .dt-mail-title, ${P} tbody tr .dt-primary';let last='',n=0,t0=performance.now();const tick=()=>{const el=document.querySelector(sel);const r=el&&el.getBoundingClientRect();const x=r?Math.round(r.left+r.width/2):0,y=r?Math.round(r.top+r.height/2):0;const on=r&&r.width>0&&el.closest('tr').contains(document.elementFromPoint(x,y));const k=on?x+','+y:'';n=k&&k===last?n+1:0;last=k;if(n>=8)return res({x,y});if(performance.now()-t0>10000)return rej(new Error('the first row never held still under its point'));setTimeout(tick,50);};tick();})`);
-          const tt = type => client.Input.dispatchTouchEvent({ type, touchPoints: type === 'touchEnd' ? [] : [{ x: at1.x, y: at1.y, id: 1 }] });
-          await tt('touchStart'); await waitFor(`/1 selected/.test(((document.querySelector('${P} .dt-bar'))||{}).textContent||'')`, 'a long press selects the first file (the finger is held until it does)', 20000); await tt('touchEnd'); } // (a fixed 700 ms hold ends early when a slow CPU runs the press timer late)
-        await waitFor(`/1 selected/.test(((document.querySelector('${P} .dt-bar'))||{}).textContent||'')`,'a long press selects the first file',5000);
-        { const at2 = await ev(`(()=>{const ok=[...document.querySelectorAll('${P} tbody tr')].filter(tr=>tr.querySelector('.dt-check input:not(:disabled)'));const r=ok[1].querySelector('.dt-mail-lead').getBoundingClientRect(); /* the row's circle: a tap adds it while selecting */return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};})()`);
-          for (const type of ['touchStart', 'touchEnd']) { await client.Input.dispatchTouchEvent({ type, touchPoints: type === 'touchEnd' ? [] : [{ x: at2.x, y: at2.y, id: 1 }] }); await new Promise(r => setTimeout(r, 60)); } } // sleep-ok: a tap while selecting adds the row
+        // a phone selects by holding a row (#12230: no Select button and no checkboxes on the shared phone rows, 616ad25940), as artifacts_shared_row presses one; a tap then adds the second file
+        { const name = i => `[...document.querySelectorAll('${ROWS}')].filter(r=>r.querySelector('[data-ir-ctl=select]:not(:disabled)'))[${i}].querySelector('.ir-name')` /* the unverified file cannot be selected */, checked = n => `document.querySelectorAll('${ROWS} [data-ir-ctl=select]:checked').length===${n}`;
+          await ev(`(()=>{const b=${name(0)},r=b.getBoundingClientRect();b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:r.left+4,clientY:r.top+r.height/2}));return true;})()`);
+          await waitFor(checked(1),'a long press selects the first file',8000);
+          await waitFor(`/1 selected/.test(((document.querySelector('${P} .dt-bar'))||{}).textContent||'')`,'the bar says it',5000);
+          await ev(`(()=>{const b=${name(0)};b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch'}));b.click();${name(1)}.click();return true;})()`);
+          await waitFor(checked(2),'a tap adds the second file',5000); }
         assert.equal(await ev(`${q(P+' .dt-bar-count')}.textContent`),'2 selected','unverified excluded');
         await ev(`(async()=>{const n=await import((window.__coralStatic||'/static/')+'notifications.js');n.showToast('Closed 2 goals',false,60000);return true;})()`);
         await waitFor(`document.getElementById('notices').getBoundingClientRect().top>=document.getElementById('local-auth-banner').getBoundingClientRect().bottom+7`,'toast below sign-in banner');
@@ -78,12 +80,12 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),'large-text selection has no sideways overflow');
         await shot('artifacts-selected-phone-200-light');
         await ev(`document.documentElement.style.removeProperty('font-size');document.documentElement.setAttribute('data-theme','dark');true`);
-        await search(P,'Beta'); await waitFor(`${q(P+' tbody')}?.children.length===1`,'filtered artifact');
+        await search(P,'Beta'); await waitFor(`document.querySelectorAll('${ROWS}').length===1`,'filtered artifact');
         await artifactAction('Download');
         await waitFor(`window.__downloads.length===2`,'both downloads');
         assert.deepEqual((await ev(`window.__downloads`)).sort(),['Alpha.txt','Beta.txt']);
-        await search(P,''); await waitFor(`${q(P+' tbody')}?.children.length===3`,'clear artifact filter');
-        await ev(`[...document.querySelectorAll('${P} tbody .dt-check input:not(:disabled)')].forEach(c=>c.click());true`);
+        await search(P,''); await waitFor(`document.querySelectorAll('${ROWS}').length===3`,'clear artifact filter');
+        await ev(`[...document.querySelectorAll('${ROWS} [data-ir-ctl=select]:not(:disabled)')].forEach(c=>c.click());true`);
         // #13949: the metadata route says which files other teams hold too (held_by_teams, 2 or more): the confirmation counts them; with none, its words are as they were
         await ev(`(()=>{const prev=window.fetch;window.__metaQueue=[];window.fetch=(u,o={})=>{const m=new URL(String(u),location.origin).pathname.match(/^\\/api\\/artifacts\\/([0-9a-f]{64})\\/meta$/);if(m)return new Promise(resolve=>window.__metaQueue.push({hex:m[1],answer:n=>resolve(new Response(JSON.stringify(n?{held_by_teams:n}:{}),{status:200,headers:{'Content-Type':'application/json'}}))}));return prev(u,o);};return true;})()`); // every metadata read waits until the test answers it
         const confirmText = () => ev(`${q(P+' .dt-bar-confirm')}?.textContent || ''`);
