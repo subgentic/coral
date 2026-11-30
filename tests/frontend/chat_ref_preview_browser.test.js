@@ -74,6 +74,13 @@ const sceneShots = require('./helpers/scene_shots');
    await ev(`document.querySelector('#goal-page-preview-words [data-id="22678"]').${width===390?'click':'focus'}();true`);
    await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Mock: Saved page rows')`,'goal page reference opens the same card');
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   if(width===1280){
+    await ev(`${link}.style.cssText='position:fixed;left:80px;bottom:20px';${link}.focus();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'preview near lower viewport edge');
+    assert.ok(await ev(`document.querySelector('.ref-preview').getBoundingClientRect().bottom<${link}.getBoundingClientRect().top`),'card flips above a low link');
+    await ev(`document.body.click();true`);await waitFor(`!document.querySelector('.ref-preview')`,'outside click closes');
+    await ev(`${link}.blur();${link}.focus();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'preview before chat scroll');await ev(`document.getElementById('preview-scene').dispatchEvent(new Event('scroll'));true`);await waitFor(`!document.querySelector('.ref-preview')`,'chat scroll closes preview');
+   }
+
   }
  } finally {await client.close();}
  console.log('PASS task and goal previews: delayed keyboard focus, phone tap, fields, actions, geometry, Escape and unavailable state');
