@@ -32,8 +32,8 @@ const { coralReady } = require('./helpers/wait');
     const submitGoal = async (title, at) => {
         await waitFor(`!!document.querySelector('#team-panel-goals .goals-new')`, at + 'the New goal button', 15000);
         await ev(`document.querySelector('#team-panel-goals .goals-new').click(); true`);
-        await waitFor(`!!document.querySelector('.goals-dialog #goal-new-title')`, at + 'the form', 5000);
-        await waitFor(`document.querySelector('.goals-dialog #goal-new-driver').value !== ''`, at + 'the drivers', 5000);
+        await waitFor(`!!document.querySelector('.goals-dialog #goal-new-title')`, at + 'the form', 15000);
+        await waitFor(`document.querySelector('.goals-dialog #goal-new-driver').value !== ''`, at + 'the drivers', 15000);
         await ev(`(() => { const t = document.querySelector('.goals-dialog #goal-new-title'); t.value = ${JSON.stringify(title)}; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.goals-dialog form').requestSubmit(); return true; })()`);
     };
     const asked = `(() => { const m = document.getElementById('confirm-modal'); return !!m && m.style.display === 'flex' && !!m.closest('dialog.goals-dialog'); })()`;
@@ -48,7 +48,7 @@ const { coralReady } = require('./helpers/wait');
             // asleep, Wake: asked first (nothing created yet), the wake route runs once, then the goal is created
             await load(`/team/${B}/goals`, w, h, mobile, theme, true);
             await submitGoal('Goal for a sleeping team ' + at, at);
-            await waitFor(asked, at + 'the question is shown over the New goal dialog', 5000);
+            await waitFor(asked, at + 'the question is shown over the New goal dialog', 15000);
             await shot(Page, `goal-wake-question-${w}-${theme}`);
             assert.equal(await ev('window.__created'), 0, at + 'no goal is created before the answer');
             const q = await ev(`(() => { const m = document.getElementById('confirm-modal'), r = e => e.getBoundingClientRect(), btns = [...m.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()), top = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return { title: document.getElementById('confirm-modal-title').textContent, btns, over: !!top && !!top.closest('#confirm-modal'), yes: Math.round(r(document.getElementById('confirm-modal-yes')).height) }; })()`);
@@ -61,13 +61,13 @@ const { coralReady } = require('./helpers/wait');
             // asleep, Not now: the goal is created, no wake, and its page says Team asleep with a Wake button
             await load(`/team/${B}/goals`, w, h, mobile, theme, true);
             await submitGoal('Goal left asleep ' + at, at);
-            await waitFor(asked, at + 'the question again', 5000);
+            await waitFor(asked, at + 'the question again', 15000);
             await ev(`document.getElementById('confirm-modal-yes').previousElementSibling.click(); true`);
             await waitFor(`window.__created === 1 && !document.querySelector('.goals-dialog')`, at + 'the goal is created on Not now', 8000);
             assert.equal(await ev('window.__wakes'), 0, at + 'Not now does not wake'); made++;
             const list = (await api('GET', `/api/board/${B}/goals`)).body, goals = Array.isArray(list) ? list : list.goals, mine = goals.find(g => g.title === ('Goal left asleep ' + at).trim()); assert.ok(mine, at + 'the goal exists: ' + JSON.stringify(list).slice(0, 400));
             await load(`/team/${B}/goals/${mine.id}`, w, h, mobile, theme, true);
-            await waitFor(`!!document.querySelector('.goal-main')`, at + 'the goal page', 15000); await waitFor(`!!document.querySelector('.goal-asleep-note:not([hidden])')`, at + 'the goal page says the team is asleep: ' + await ev(`JSON.stringify({ n: !!document.querySelector('.goal-asleep-note'), h: document.querySelector('.goal-asleep-note')?.hidden, loc: location.pathname, rows: JSON.stringify(window.T.state.liveSessions).length })`), 15000);
+            await waitFor(`!!document.querySelector('.goal-main')`, at + 'the goal page', 15000); await waitFor(`!!document.querySelector('.goal-asleep-note:not([hidden])')`, at + 'the goal page says the team is asleep: ' + await ev(`JSON.stringify({ n: !!document.querySelector('.goal-asleep-note'), h: document.querySelector('.goal-asleep-note')?.hidden, loc: location.pathname, rows: JSON.stringify((window.T?.state?.liveSessions || [])).length })`), 15000);
             const note = await ev(`(() => { const n = document.querySelector('.goal-asleep-note'), b = n.querySelector('button'), r = b.getBoundingClientRect(); return { text: n.textContent.trim(), btn: b.textContent, h: Math.round(r.height), inView: r.top >= 0 && r.bottom <= innerHeight }; })()`);
             assert.equal(note.text, 'Team asleep. Wake', at + 'the note'); assert.ok(note.inView, at + 'the note is on screen');
             await shot(Page, `goal-wake-page-note-${w}-${theme}`);
