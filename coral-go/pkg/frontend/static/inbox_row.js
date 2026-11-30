@@ -207,7 +207,7 @@ export function rowOf(m, x = {}) {
     const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
     if (refs.childElementCount) {
         const meta = make('span', 'ir-title-meta'); meta.append(refs);
-        if (team) { team.classList.add('ir-team'); meta.append(team); }
+        if (team && !phone) { team.classList.add('ir-team'); meta.append(team); } // a phone keeps the team on the strip's line, as every other row (task #23139)
         title.append(meta);
     }
     const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName) : table ? make('span', 'ir-agent') : null;
@@ -218,7 +218,7 @@ export function rowOf(m, x = {}) {
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
-    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team: refs.childElementCount ? null : team, agent, status, time, actions, fold });
+    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team: refs.childElementCount && !phone ? null : team, agent, status, time, actions, fold });
     const { row, main, side } = r;
     if (refs.childElementCount) row.classList.add('ir-has-refs');
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
