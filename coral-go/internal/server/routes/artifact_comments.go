@@ -778,6 +778,13 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 			h.bs.NoteAllArtifactsChanged()
 		}
 		h.recordCommentActivity(r, caller, id, in.Board, body)
+		if caller.Kind == commentCallerOwner { // the Operator wrote in a thread: the agents in it have all their replies again, whatever becomes of the delivery below (task #22931)
+			root := c.ID
+			if c.ParentID != nil {
+				root = *c.ParentID
+			}
+			h.ss.ResetThreadAskReplies(r.Context(), root)
+		}
 		view := h.commentView(caller, c, locked, hubWrite)
 		if _, isGuide := guideOf(r); !isGuide && (in.NotifyAgent == nil || *in.NotifyAgent) {
 			if d := h.deliverOperatorComment(r, caller, c, id, in.Board); d.To != "" || d.Queued != "" {
@@ -785,6 +792,8 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 				view.QueuedFor = d.Queued
 			} else if words := notDeliveredWords(d.Reason); words != "" {
 				view.NotDelivered = words
+			} else if d.Reason == "no_uploader" && c.ParentID != nil { // a reply with nobody to take it said nothing (task #22931): the agent left the board or the thread has none
+				view.NotDelivered = noAgentInThreadWords
 			}
 		}
 		writeJSON(w, http.StatusCreated, view)
@@ -1074,6 +1083,9 @@ func redactCommentViews(views []commentView) bool {
 
 // validCommentBoard is whether a comment's board is one a comment may be made on: a team's key, or the reserved key of the files of agents on no team, whose review rows the Operator comments on too (#13532).
 func validCommentBoard(b string) bool { return commentBoardRe.MatchString(b) || b == noTeamBoardID }
+
+// noAgentInThreadWords is the sentence for a reply no agent is left in the thread to receive.
+const noAgentInThreadWords = "no agent is in this thread now (it left the team or was replaced): send the thread to one with Send to agent"
 
 // notDeliveredWords is the Operator's sentence for why a comment did not reach an agent (autoDelivery.Reason), "" for a reason that is nothing to say (the comment was not the Operator's, or no agent was meant).
 func notDeliveredWords(reason string) string {
