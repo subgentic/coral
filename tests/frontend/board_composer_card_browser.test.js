@@ -63,7 +63,7 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(!/mono|courier|consolas|menlo/i.test(m.taFont), `${where}: the UI font, not monospace (${m.taFont})`);
         assert.ok(m.ta.b <= m.send.t + 1, `${where}: Send stays below the text`);
         assert.ok(m.pane.r - m.chip.r < 24 && m.chip.t >= m.ta.t - 1 && m.chip.t < m.ta.b, `${where}: image control is in the text editor right corner`);
-        assert.equal(m.chipLabel,m.agentLabel,`${where}: same accessible name as agent chat`);
+        assert.equal(m.chipLabel,'Attach an image to the team board',`${where}: board-specific label approved by Orchestrator`);
         assert.equal(m.icon,m.agentIcon,`${where}: same picture glyph as agent chat`);
         assert.ok(m.noteHidden,`${where}: privacy note waits for a picture`);
         if(where.startsWith('phone')) assert.ok(m.chip.w>=44 && m.chip.h>=44,`${where}: picture target44px`);

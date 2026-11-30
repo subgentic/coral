@@ -162,7 +162,7 @@ export function showBoardChatTab(boardName, agent = null) {
         text.after(chatPictures.node);
         const picker = chatPictures.node.querySelector('.ac-picker'), add = picker.querySelector('button'), file = picker.querySelector('input');
         add.className = 'btn btn-quiet btn-icon btn-small attach-image-btn';
-        add.setAttribute('aria-label', 'Attach an image; type @ for a file in this folder');
+        add.setAttribute('aria-label', 'Attach an image to the team board');
         add.title = add.getAttribute('aria-label');
         const icon = document.createElement('span'); icon.className = 'material-icons'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = 'image'; add.replaceChildren(icon);
         text.parentElement.append(add, file); picker.remove();
