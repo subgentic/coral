@@ -151,3 +151,43 @@ func findName(states map[string]string, title string) string {
 	}
 	return title
 }
+
+func reefMemberByName(out map[string]any, name string) map[string]any {
+	for _, m := range out["members"].([]any) {
+		if mm := m.(map[string]any); mm["name"] == name {
+			return mm
+		}
+	}
+	return nil
+}
+
+func TestTheReefFeedSaysWhereEachAgentStoodWhenTheWindowBegan(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.agent(2, "QA", false)
+	rig.turn(1, "Dev", "prompt_submit")
+	rig.turn(1, "Dev", "stop")
+	rig.turn(2, "QA", "prompt_submit")
+	now := time.Now().UTC()
+
+	// a window that begins after those events: Dev stood idle (its last event was a stop), QA was working
+	code, out := rig.do("GET", reefPath+"?from="+now.Add(time.Hour).Format(time.RFC3339)+"&to="+now.Add(2*time.Hour).Format(time.RFC3339), cmtAsOwner, nil)
+	require.Equal(t, http.StatusOK, code, fmt.Sprint(out))
+	dev := reefMemberByName(out, "Dev")["state_at_from"].(map[string]any)
+	assert.Equal(t, "idle", dev["state"])
+	assert.NotEmpty(t, dev["at"], "and since when")
+	assert.Equal(t, "working", reefMemberByName(out, "QA")["state_at_from"].(map[string]any)["state"])
+
+	// a window that begins before them: nothing is known of that moment, and it is said so, not guessed from today
+	code, out = rig.do("GET", reefPath+"?from="+now.Add(-2*time.Hour).Format(time.RFC3339)+"&to="+now.Add(-time.Hour).Format(time.RFC3339), cmtAsOwner, nil)
+	require.Equal(t, http.StatusOK, code)
+	dev = reefMemberByName(out, "Dev")["state_at_from"].(map[string]any)
+	assert.Equal(t, "unknown", dev["state"])
+	assert.NotContains(t, dev, "at")
+	assert.NotContains(t, dev, "context_pct")
+
+	// the snapshot has no such field: it is today's
+	code, out = rig.do("GET", reefPath+"/now", cmtAsOwner, nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.NotContains(t, reefMemberByName(out, "Dev"), "state_at_from")
+}
