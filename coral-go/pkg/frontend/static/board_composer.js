@@ -6,6 +6,7 @@ import { showToast, OPERATOR_ID } from './utils.js';
 import { isOutcomeUnknown, OUTCOME_UNKNOWN_LINE } from './outcome_unknown.js';
 import { bs } from './board_state.js';
 const { mountFieldPictures, savedWords } = await importOnce('./field_pictures.js');
+const { createFileIcon } = await importOnce('./file_icons.js');
 let pictures, pictureProject;
 export function mountBoardPictures(project) {
     const input = document.getElementById('mb-post-input');
@@ -13,6 +14,9 @@ export function mountBoardPictures(project) {
     if (pictures) { pictures.destroy(); pictures.node.replaceWith(input); }
     pictureProject = project;
     pictures = mountFieldPictures(input, { project, scope: 'chat', field: 'content' });
+    const add = pictures.node.querySelector('.ac-add-image');
+    const label = document.createElement('span'); label.textContent = add.textContent;
+    add.replaceChildren(createFileIcon('image.png', false, false, 'image/png'), label);
     const syncHint = () => { pictures.node.querySelector('.ac-images-hint').hidden = pictures.items().length === 0; };
     pictures.listen(syncHint); syncHint(); // board composer only: keep the full placeholder, reveal privacy words with the first picture
 }
