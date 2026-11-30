@@ -225,6 +225,7 @@
 .dt-bar-step .dt-bar-choice { flex: 0 1 var(--table-value-width); }
 .list-bar-search-row:has(.dt-bar-step) > .team-tb-selection { flex-basis: 0; }
 .dt-select-toggle { margin: 0; flex: none; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .dt-select-toggle { display: none; } } /* the team Artifacts phone row is Sort, Group, Upload (mock v4) */
 .dt-check input:focus-visible { outline: var(--table-focus-w) solid var(--table-focus-color); outline-offset: calc(-1 * var(--table-focus-w)); }
 @media (max-width: 760px) {
     .list-bar-search-row:has(> .dt-select-toggle) > .team-tb-selection { order: 1; flex-basis: 100%; }

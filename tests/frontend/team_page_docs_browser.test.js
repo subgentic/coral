@@ -38,15 +38,16 @@ const TEAM = `qa-docs-${Date.now() % 100000}`;
                 assert.ok(await ev(`/\\b\\d[\\d,]*\\s+artifacts\\b/i.test(window.__na.text(window.__tp.page()))`), 'the count as words ("<n> artifacts")');
                 const hd = await ev(`window.__tp.headers()`); assert.ok(hd, 'the Artifacts tab has a table');
                 if (!mobile) {
-                    assert.equal(await ev(`window.__tp.table().querySelector('thead th input[type="checkbox"]')?.getAttribute('aria-label')`), 'Select all rows on this page', 'the first column selects artifacts for bulk actions');
-                    assert.deepEqual(hd.slice(1, 7).map(h => String(h).replace(/[\u2195\u2191\u2193]/g, '').trim().toLowerCase()), ['name', 'type', 'size', 'updated'], 'the data columns after selection (Goal and Tags are not drawn while no artifact here has either, #9846): the shared artifact table with the Goal link (#9274: the column names the goal, the task is its tooltip)');
+                    assert.equal(await ev(`window.__tp.table().querySelector('.ir-head [data-ir-ctl=selectall]')?.getAttribute('aria-label')`), 'Select artifacts', 'the first column selects artifacts for bulk actions (the row library\'s header box)');
+                    const cols = hd.map(h => String(h).replace(/[\u2195\u2191\u2193]/g, '').trim().toLowerCase()).filter(Boolean);
+                    assert.ok(['name', 'type', 'updated'].every((c, i, a) => cols.includes(c) && (i === 0 || cols.indexOf(c) > cols.indexOf(a[i - 1]))) && !cols.includes('team') && !cols.includes('tags'), `the data columns in the row library's order, no Team column (the team is the page's) and no Tags: ${JSON.stringify(cols)}`);
                 }
                 assert.ok((await ev(`window.__tp.rows()`)).length >= 5, 'the first page is present (the visible footer may already append the second)');
             });
             await S.run(`${label}: automatic paging appends the next page without duplicate or reordered rows`, async () => {
-                await ev(`window.__tp.table().querySelector('tbody tr:last-child')?.scrollIntoView({block:'start'});true`); // the phone's first page fills the pane: reveal its paging footer without pressing Load more
+                await ev(`[...window.__tp.table().querySelectorAll('.ir-row[data-key]')].at(-1)?.scrollIntoView({block:'start'});true`); // the phone's first page fills the pane: reveal its paging footer without pressing Load more
                 await waitFor(`window.__tp.rows().length === 10`, 'ten rows after automatic paging', 6000);
-                const names = await ev(`[...window.__tp.table().querySelectorAll('tbody .dt-primary')].map(b => (b.textContent.match(/^Report \\d+/) || [b.textContent])[0])`); // a phone's row is a mail row: the name, then its goal and date in the same button (#12230)
+                const names = await ev(`[...window.__tp.table().querySelectorAll('.ir-row .ir-name')].map(b => (b.textContent.match(/^Report \\d+/) || [b.textContent])[0])`); // a phone's row is a mail row: the name, then its goal and date in the same button (#12230)
                 assert.deepEqual(names, [0, 1, 2, 3, 4, 100, 101, 102, 103, 104].map(n => 'Report ' + n), 'both pages retain their order with no duplicate rows');
                 assert.equal(await ev(`!!window.__tp.find('button', /^Load more$/i)`), false, 'no paging button after the last page');
             });

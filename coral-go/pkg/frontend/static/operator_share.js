@@ -50,8 +50,8 @@ export function mountOperatorShare(root, ctx) {
     const row = el('div', `share-drop${ctx.session ? '' : ' share-drop-team'}`);
     // One small + beside the search box (the operator, #13584): its tip carries the explanation, the More menu offers the same action, and a drop on the tab still works.
     const teamMode = !ctx.session; // a team's files (#15317): one visible, labelled button at the top of the page, since a small + beside a search box is not found
-    const pick = teamMode ? el('button', 'btn btn-small share-drop-add') : el('button', 'btn btn-quiet btn-icon sidebar-collapse-btn share-drop-pick'); pick.type = 'button';
-    if (teamMode) { const plus = el('span', 'material-icons', 'add'); plus.setAttribute('aria-hidden', 'true'); pick.append(plus, document.createTextNode(' Add files')); }
+    const pick = teamMode ? el('button', `btn btn-small share-drop-add${ctx.primary ? ' btn-primary' : ''}`) : el('button', 'btn btn-quiet btn-icon sidebar-collapse-btn share-drop-pick'); pick.type = 'button';
+    if (teamMode) { const plus = el('span', 'material-icons', 'add'); plus.setAttribute('aria-hidden', 'true'); pick.append(plus, document.createTextNode(` ${ctx.label || 'Add files'}`)); if (ctx.labelTail) pick.append(el('span', 'share-drop-tail', ctx.labelTail)); /* 'Upload' + ' file': a phone says only Upload (team mock v4) */ }
     else { pick.setAttribute('aria-label', 'Upload a file'); const plus = el('span', 'material-icons', 'add'); plus.setAttribute('aria-hidden', 'true'); pick.append(plus); }
     // who can read the files and who is told: for a keyboard or screen-reader user too, not only a pointer's tip (UI Accessibility, #13584)
     const desc = el('span', 'sr-only'); desc.id = `share-drop-desc-${++descSeq}`; pick.setAttribute('aria-describedby', desc.id);

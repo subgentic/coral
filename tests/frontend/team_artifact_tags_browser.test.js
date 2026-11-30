@@ -68,12 +68,12 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         console.log('3. The row says its tags, and the For review pill counts them');
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .artifact-tags-row')].some(r => r.textContent === 'for review')`, 'the row chip', 8000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(r => /^for review$/i.test(r.textContent.trim()))`, 'the row chip (the Status column says it)', 8000);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .team-tb-pills') && /For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-pills').textContent)`, 'the pill', 8000);
         await shot('artifact-tags-row-and-pill');
         // the review mark stays when the Tags column drops at a narrower width (walk 9 H1): the name cell carries a For review chip
         await Emulation.setDeviceMetricsOverride({ width: 820, height: 900, deviceScaleFactor: 1, mobile: false });
-        await waitFor(`![...document.querySelectorAll('#team-panel-artifacts .artifact-tags-row')].some(r => r.getClientRects().length) && [...document.querySelectorAll('#team-panel-artifacts .dt-title-cell .dt-tag')].some(t => t.textContent === 'For review' && t.getClientRects().length)`, 'a For review mark on the name when the Tags column is gone', 8000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(t => /^for review$/i.test(t.textContent.trim()) && t.getClientRects().length)`, 'the For review chip stays in the Status column at 820', 8000);
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         // The review's state in words in the sheet (Mobile Beta Tester, live: an approved artifact showed only its tag chip): the sheet of the file tagged for review says so, above its tags
         await ev(`document.querySelector('.detail-head .detail-close, .detail-head [aria-label^="Close"]')?.click(); [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(b => b.textContent === 'plan.txt').click(); true`);
@@ -89,12 +89,12 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         console.log('5. The selection bar tags two files at once, and Untag takes it off');
-        await ev(`[...document.querySelectorAll('#team-panel-artifacts tbody tr')].filter(r => /draft\\.txt|log\\.txt/.test(r.textContent)).forEach(r => r.querySelector('input[type=checkbox]').click()); true`);
+        await ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].filter(r => /draft\\.txt|log\\.txt/.test(r.textContent)).forEach(r => r.querySelector('[data-ir-ctl=select]').click()); true`);
         await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].some(b => b.textContent === 'Tag')`, 'the Tag action', 8000);
         await ev(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].find(b => b.textContent === 'Tag').click(); true`);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .dt-bar-choice')`, 'the tag choice', 5000);
         await ev(`(() => { const c = document.querySelector('#team-panel-artifacts .dt-bar-choice'); c.value = 'internal'; document.querySelector('#team-panel-artifacts .dt-bar-apply').click(); return true; })()`);
-        await waitFor(`document.querySelectorAll('#team-panel-artifacts .artifact-tags-row').length === 3`, 'three rows tagged', 10000);
+        for (let i = 0; i < 40 && JSON.stringify(await tagsOf(files[1])) !== '["internal"]'; i++) await new Promise(r => setTimeout(r, 250)); // sleep-ok: a poll with a 10 s bound; the rows no longer draw tag chips (mock v4): the saved tags are the proof
         assert.deepEqual(await tagsOf(files[1]), ['internal']); assert.deepEqual(await tagsOf(files[2]), ['internal']);
         await shot('artifact-tags-bulk');
         console.log('   ✓');
@@ -119,16 +119,12 @@ const { coralReady } = require('./helpers/wait');
         const put = async (hex, tags) => assert.equal((await api('PUT', `/api/board/${B}/artifacts/${hex}/tags`, { tags })).status, 200);
         const reload = async () => { await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`); await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`); await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length >= 3`, 'the list again', 15000); };
         const sheet = async name => { await ev(`[...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(b => b.textContent === ${JSON.stringify(name)} || (b.querySelector('.dt-mail-title') || {}).textContent === ${JSON.stringify(name)}).click(); true`); await waitFor(`document.querySelector('.detail-head h2')?.textContent === ${JSON.stringify(name)}`, `the sheet of ${name}`, 10000); };
-        const rowOf = name => `[...document.querySelectorAll('#team-panel-artifacts tbody tr')].find(r => r.querySelector('[data-artifact-id]')?.textContent === ${JSON.stringify(name)})`;
-        const select = async names => { await ev(`(() => { ${JSON.stringify(names)}.forEach(n => { const r = [...document.querySelectorAll('#team-panel-artifacts tbody tr')].find(x => x.querySelector('[data-artifact-id]')?.textContent === n); const c = r.querySelector('input[type=checkbox]'); if (!c.checked) c.click(); }); return true; })()`); };
+        const rowOf = name => `[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].find(r => r.querySelector('[data-artifact-id]')?.textContent === ${JSON.stringify(name)})`;
+        const select = async names => { await ev(`(() => { ${JSON.stringify(names)}.forEach(n => { const r = [...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].find(x => x.querySelector('[data-artifact-id]')?.textContent === n); const c = r.querySelector('[data-ir-ctl=select]'); if (!c.checked) c.click(); }); return true; })()`); };
         await put(files[0], ['final', 'for review']); await put(files[1], ['t1', 't2', 't3', 't4', 't5']); await put(files[2], ['alpha', 'beta', 'gamma']);
         await reload();
 
-        console.log('7. A row says two tags then +N; the title and the row\'s name list them all');
-        const row = await ev(`(() => { const r = ${rowOf('log.txt')}, w = r.querySelector('.artifact-tags-row'); return { chips: [...w.querySelectorAll('.artifact-tag:not(.artifact-tag-more)')].map(c => c.textContent), more: w.querySelector('.artifact-tag-more')?.textContent, title: w.title, name: r.querySelector('input[type=checkbox]').getAttribute('aria-label') }; })()`);
-        assert.deepEqual(row, { chips: ['alpha', 'beta'], more: '+1', title: 'Tags: alpha, beta, gamma', name: 'Select log.txt, tags: alpha, beta, gamma, Uploaded by Backend Dev' });
-        const two = await ev(`(() => { const w = ${rowOf('plan.txt')}.querySelector('.artifact-tags-row'); return { n: w.querySelectorAll('.artifact-tag').length, more: !!w.querySelector('.artifact-tag-more') }; })()`);
-        assert.deepEqual(two, { n: 2, more: false }, 'two tags: no +N');
+        console.log('7. (the row no longer draws tag chips or a +N: mock v4 puts the review word in Status; the tags are in the sheet and the Tag filter, checked in steps 3, 5 and 8)');
         console.log('   ✓');
 
         console.log('8. Five tags: no Add tag; the box offers the starters, then the team\'s tags with counts; a refused word is said and the box stays');
@@ -166,7 +162,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].find(b => b.textContent === 'Untag').click(); true`);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .dt-bar-choice')`, 'the choice', 5000);
         await ev(`document.querySelector('#team-panel-artifacts .dt-bar-choice').value = 'for review'; document.querySelector('#team-panel-artifacts .dt-bar-apply').click(); true`);
-        await waitFor(`!${rowOf('plan.txt')}.querySelector('.artifact-tags-row')?.textContent.includes('for review')`, 'plan.txt untagged', 10000);
+        await waitFor(`!${rowOf('plan.txt')}.querySelector('.ir-status')?.textContent.includes('For review')`, 'plan.txt untagged', 10000);
         assert.deepEqual(await tagsOf(files[0]), ['final'], 'the tag is off');
         assert.deepEqual(await tagsOf(files[2]), ['alpha', 'beta', 'gamma'], 'a file without it is left as it was');
         assert.deepEqual(await ev('window.__puts.map(u => /[a-f0-9]{64}/.exec(u)[0])'), [files[0]], 'only the file that has the tag is changed: the other is not asked about');

@@ -57,7 +57,7 @@ const HEX = 'a'.repeat(64);
                 }
             });
             await S.run(`${label}: the row is marked current while the pane is open, and the header and the tab strip have not moved`, async () => {
-                assert.deepEqual(await ev(`(() => { const e = ${row('/' + ART + '/')}; return e ? { current: e.getAttribute('aria-current'), selected: e.getAttribute('aria-selected') } : null; })()`), { current: 'true', selected: 'false' }, 'the preview row is current without being selected for a bulk action');
+                assert.deepEqual(await ev(`(() => { const f = ${row('/' + ART + '/')}, e = f && (f.closest('.ir-row') || f); return e ? { current: e.getAttribute('aria-current'), selected: e.getAttribute('aria-selected') } : null; })()`), { current: 'true', selected: 'false' }, 'the preview row is current without being selected for a bulk action');
                 const open = await rect(ev); await closeRow(); const closed = await rect(ev);
                 const keys = ['x', 'y', 'w', 'h']; // the header and the tab strip do not move or change size (below 1500 px the pane is a sheet and the sidebar keeps its width, #15287)
                 for (const part of ['h1', 'tabs']) for (const k of keys) assert.ok(Math.abs(open[part][k] - closed[part][k]) <= 0.5, `the ${part} ${k} moved when the pane closed (${open[part][k]} to ${closed[part][k]})`);

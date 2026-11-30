@@ -51,8 +51,10 @@ It appears in the Artifacts tab right away. A team agent's upload also appears i
 Local paths like /tmp/<file> are not reachable by the user, so always upload. Full docs: artifacts.md in the Coral agent docs.`;
 
 /** One artifacts list with its own state: the team page's Artifacts tab and an agent's (createArtifactsList()), or the Inbox's Artifacts folder across every team (createArtifactsList({ inbox: true })). */
+const { artifactsTable: rowsAdapter } = await importOnce('./inbox_artifacts_table.js');
 export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
-    const mountSelection = (row, node) => { Toolbar.mountSelection(row, node); if (inboxTable) row?.classList.remove('tb-low'); }; // this adapter replaces controls instead of adding a second action row
+    const rowsFor = () => inboxTable || (!inbox && !model.scope ? rowsAdapter : null); // a team's list, like the Inbox's, is the shared row table (team page part E); an agent's tab keeps its own table
+    const mountSelection = (row, node) => { Toolbar.mountSelection(row, node); if (rowsFor()) row?.classList.remove('tb-low'); }; // this adapter replaces controls instead of adding a second action row
     let artifactState = DT.tableState();
     const itemKey = item => inbox && serverOf(item) !== LOCAL_SERVER ? `${serverOf(item)}:${artifactKey(item)}` : artifactKey(item);
     // the filters: the team page's (and an agent's), or the Inbox's, which add the team
@@ -163,11 +165,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 try {
                     const r = await serverFetch(server(), `/api/artifacts/${hex}`, { method: 'DELETE' });
                     if (r.ok || r.status === 404) {
-                        const at = [...(root?.querySelectorAll('tbody tr') || [])].findIndex(tr => tr.dataset.key === hex);
+                        const at = [...(root?.querySelectorAll('tbody tr, .ir-row[data-key]') || [])].findIndex(tr => tr.dataset.key === hex);
                         forget(hex); deletions?.postMessage({ hex, server: server() });
                         say(r.ok ? `Deleted ${name}.` : `${name} was already gone.`);
                         // the row the focus was on is gone: the same place in the list (the next row, else the one before), never the page (#4469)
-                        const after = [...(root?.querySelectorAll('tbody tr') || [])]; ((after[at] || after[at - 1])?.querySelector('.dt-primary') || root?.querySelector('.list-bar-search') || root?.querySelector('.list-bar-more-btn'))?.focus(); // and the search box when none is left
+                        const after = [...(root?.querySelectorAll('tbody tr, .ir-row[data-key]') || [])]; ((after[at] || after[at - 1])?.querySelector('.dt-primary, .ir-name') || root?.querySelector('.list-bar-search') || root?.querySelector('.list-bar-more-btn'))?.focus(); // and the search box when none is left
                     } else { const d = await r.json().catch(() => ({})); showToast(`Couldn't delete ${name}: ${d.error || `HTTP ${r.status}`}`, true); }
                 } catch { showToast(`Couldn't delete ${name}: Coral didn't answer.`, true); }
             }, null, { label: 'Delete', danger: true });
@@ -253,7 +255,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 if (previousDetail && detailKey() === itemKey(previousDetail) && !model.error) {
                     const latest = model.items.find(it => serverOf(it) === serverOf(previousDetail) && it.board_id === previousDetail.board_id &&
                         ((savedEdit?.previous === managedHex(previousDetail) && managedHex(it) === savedEdit.digest) || (previousDetail.series_id && it.series_id === previousDetail.series_id)));
-                    if (latest && itemKey(latest) !== itemKey(previousDetail)) openArtifactSheet(latest, root?.querySelector(`[data-artifact-id="${CSS.escape(itemKey(latest))}"] .dt-primary`), { focus: false });
+                    if (latest && itemKey(latest) !== itemKey(previousDetail)) openArtifactSheet(latest, (root?.querySelector(`[data-artifact-id="${CSS.escape(itemKey(latest))}"] .dt-primary`) || root?.querySelector(`[data-artifact-id="${CSS.escape(itemKey(latest))}"]`)), { focus: false });
                 }
                 if (refreshNeeded && !reading) queueMicrotask(refreshQuiet); }
         }
@@ -265,7 +267,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
         F.save(filterKey(), next);
-        loadArtifacts(inboxTable ? { keep: true } : {});
+        loadArtifacts(rowsFor() ? { keep: true } : {});
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────
@@ -432,7 +434,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         ensureBar();
         const a = document.activeElement;
         const held = a && body.contains(a) && !bar.node.contains(a) ? (a.dataset.artifactId || (a.classList.contains('dt-more') ? '#load-more' : a.classList.contains('team-artifacts-retry') ? '#retry' : '')) : '';
-        for (const c of [...body.children]) if (c !== bar.node && !(inboxTable && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
+        for (const c of [...body.children]) if (c !== bar.node && !(rowsFor() && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
         if (!external && bar.node.parentElement !== body) body.prepend(bar.node);
         const counting = !model.error && !model.loading && model.items.length > 0; // the count is not a line above the table: a screen reader hears it (sr-only), and "Showing 100 of 163" is under the table with Load more (#7729)
         const status = el('p', counting ? 'sr-only team-count-line' : `goals-note team-count-line${model.error ? ' team-artifacts-error' : !model.loading && !model.items.length ? ' empty-state-line' : ''}`, statusLine());
@@ -461,19 +463,19 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
         }
         if (model.items.length || artifactState.selected.size) {
-            const by = !model.scope && !inbox ? model.filters.group : ''; // the team's list read by task or goal: a head per group, its files together (an agent's list is not grouped)
+            const by = !model.scope && !rowsFor() ? model.filters.group : ''; // the team's list read by task or goal: a head per group, its files together (an agent's list is not grouped)
             const shown = by ? orderByGroup(model.items, by) : model.items;
             const phoneTeam = !inbox && !model.scope && matchMedia('(max-width: 760px)').matches; // a team's own list on a phone: the shared phone form (#12230)
             if (phoneTeam) toolbarRow?.classList.add('phone-list-bar');
-            const table = (inboxTable || artifactTable)({
-                ...(inboxTable ? { group: model.filters.group, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group }), starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
+            const table = (rowsFor() || artifactTable)({
+                ...(rowsFor() ? { group: model.filters.group, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group }), starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
                 label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
-                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (inboxTable && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (inboxTable && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
+                selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (rowsFor() && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (rowsFor() && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
                 open: (item, tr) => openArtifact(item, tr.querySelector('.ir-name, .dt-primary')),
                 paged: model.hasMore || model.truncated,
-                onPageSort: sort => setFilters({ ...model.filters, sort, ...(inboxTable ? { group: '' } : {}) }),
+                onPageSort: sort => setFilters({ ...model.filters, sort, ...(rowsFor() ? { group: '' } : {}) }),
                 details: model.scope ? detailsLink : null,
                 star: item => { const hex = managedHex(item); return hex ? starControl(item, { hex, name: readableName(item) }) : null; },
                 nameBadge: item => {
@@ -506,7 +508,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (selectionBar !== table.bar) { heldFiles.end(); selectionBar = table.bar; wireHeld(table.bar); } // a new table is a new selection bar: the confirmation of the old one is over
             // This table never folds: optional columns disappear as its container narrows.
             if (phoneTeam) { const bleed = document.createElement('div'); bleed.className = 'goals-bleed'; bleed.append(table.el); body.append(bleed); } else body.append(table.el); mountSelection(toolbarRow, artifactState.selected.size ? table.bar : null);
-            if (!inboxTable && !model.scope && !phoneTeam && matchMedia('(max-width: 760px)').matches) toolbarRow?.append(table.selectButton); // a team's list on a phone selects by long press, with no Select button
+            if (!rowsFor() && !model.scope && !phoneTeam && matchMedia('(max-width: 760px)').matches) toolbarRow?.append(table.selectButton); // a team's list on a phone selects by long press, with no Select button
         }
         root._share?.attach();
         if (model.truncated) body.append(el('p', 'goals-note', 'Some older artifacts are not included in this list.'));
@@ -587,7 +589,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 contentURL: link.contentURL, externalURL: link.preview ? undefined : link.url,
                 tagging: link.hex ? { project: model.project, tags: item.tags, review: item.review, editable: local(), offer: teamTags, onChange: tags => retag(link.hex, tags) } : undefined, // the tags in the preview's head (#8594)
             }));
-            root?.querySelectorAll('tr[data-key]').forEach(r => { if (r.dataset.key === key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+            root?.querySelectorAll('tr[data-key], .ir-row[data-key]').forEach(r => { if (r.dataset.key === key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
             return;
         }
         openArtifactSheet(item, opener);
@@ -681,9 +683,9 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             body: link && link.preview ? (host, { signal, isStale }) => {
                 return renderArtifact(host, hex ? `coral://artifacts/${hex}` : item.uri || '', { server: link.server, filename: name, mediaType: item.media_type, contentURL: link.contentURL }, { signal, isStale, renderContent: renderText, openEntry: () => {}, setMeta: () => {} }); } : null,
             actions,
-            onClose: () => { root?.querySelectorAll('tr[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
+            onClose: () => { root?.querySelectorAll('tr[aria-current="true"], .ir-row[aria-current="true"]').forEach(r => r.removeAttribute('aria-current')); },
         });
-        root?.querySelectorAll('tr[data-key]').forEach(r => { if (r.dataset.key === key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
+        root?.querySelectorAll('tr[data-key], .ir-row[data-key]').forEach(r => { if (r.dataset.key === key) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
     }
 
     /** Show the team's artifacts in `host`; with `scope` ({ session, server, standalone, name }) one agent's (standalone: it has no team, its list has no search). hooks: onCount(n), emptyText() (the empty list's line, the team page says where its files land). */
@@ -733,7 +735,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         if (scope && !scope.standalone && project && !external && !inbox) { // an agent with a team: files can be dropped on its list to share them with it (#11376)
             importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: scope.session, server: scope.server, name: scope.name, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
         } else if (!scope && project && !external && !inbox) { // the team's own Artifacts tab (#15317): a visible Add files button shares files with the whole team
-            importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: '', name: '', reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
+            importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: '', name: '', label: 'Upload', labelTail: ' file', primary: true, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
         } else if (root._share) importOnce('./operator_share.js').then(m => m.unmountOperatorShare(root)).catch(() => {}); // an agent with no team: nothing to share with
         watch();
         draw();
