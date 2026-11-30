@@ -44,10 +44,13 @@ const { coralReady, framesJs } = require('./helpers/wait');
             for (const i of [0, 1]) {
                 const c = await ev(`(() => { const b = document.querySelectorAll('#group-table-view .nl-row')[${i}].getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + 12) }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: c.x, y: c.y }); await ev(framesJs(2));
-                const d = await ev(`(() => { const row = document.querySelectorAll('#group-table-view .nl-row')[${i}], L = document.querySelector('#group-table-view .needs-ledger').getBoundingClientRect(), b = [...row.querySelectorAll('.nl-hover-actions button')].find(x => x.textContent.trim() === 'Dismiss' && x.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(), R = row.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), inRow: r.left >= R.left && r.right <= R.right && r.top >= R.top && r.bottom <= R.bottom, inList: r.left >= L.left && r.right <= L.right }; })()`);
-                if (d) { dismissed.push(i); check(at + `row ${i + 1}: Dismiss shows under the mouse, inside the row and the list`, d.inRow && d.inList, JSON.stringify(d)); }
+                await ev(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').click();true`);
+                await waitFor(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,at+'More opens');
+                const d = await ev(`(() => { const row = document.querySelectorAll('#group-table-view .nl-row')[${i}], L = document.querySelector('#group-table-view .needs-ledger').getBoundingClientRect(), b = [...row.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === 'Dismiss' && x.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(), R = row.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), inRow: r.left >= R.left && r.right <= R.right && r.top >= R.top && r.bottom <= R.bottom, inList: r.left >= L.left && r.right <= L.right }; })()`);
+                if (d) { dismissed.push(i); check(at + `row ${i + 1}: Dismiss shows in More, inside the row and the list`, d.inRow && d.inList, JSON.stringify(d)); }
+                await ev(`document.querySelectorAll('#group-table-view .nl-row')[${i}].querySelector('.ir-more').click();true`);
             }
-            check(at + 'Dismiss shows under the mouse on a row', dismissed.length >= 1, JSON.stringify(dismissed));
+            check(at + 'Dismiss shows in More on a row', dismissed.length >= 1, JSON.stringify(dismissed));
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
             // answer it from the dialog: the toast, then the empty list's words
             await open('Dev'); await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-box')`, at + 'the dialog opens', 4000);
