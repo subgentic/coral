@@ -34,7 +34,7 @@ const LONG_GOAL = 'Build a small reading list web app that works offline and can
         await seed(ev, TEAM); await stub();
         await openTeam(ev, waitFor, TEAM).catch(() => {});
         await goTab(ev, require('./helpers/wait').bind(ev).settle, 'Artifacts'); await waitFor(`!!window.__tp.rows() && window.__tp.rows().length >= 2`, 'both rows', 10000);
-        const rows = await ev(`[...window.__tp.table().querySelectorAll('tbody tr')].filter(r => !r.querySelector('th')).map(r => { const n = r.querySelector('.dt-primary') || r.querySelector('td'); const name = r.querySelector('.dt-name, .dt-primary .dt-name-text, .dt-primary'); return { text: r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200), badges: [...r.querySelectorAll('.team-artifact-badge')].map(b => b.textContent.trim()), cut: [...r.querySelectorAll('.dt-primary, .dt-primary *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis').map(e => e.className) }; })`);
+        const rows = await ev(`[...window.__tp.table().querySelectorAll('tbody tr, .ir-row')].filter(r => !r.querySelector('th')).map(r => { return { text: r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200), badges: [...r.querySelectorAll('.team-artifact-badge, .ir-ver')].map(b => b.textContent.trim()), cut: [...r.querySelectorAll('.dt-primary, .dt-primary *, .ir-name, .ir-name *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis').map(e => e.className) }; })`);
         const newest = rows.find(r => /2 earlier|1 earlier|v2/.test(r.badges.join('|'))) || rows[0];
         assert.ok(rows.some(r => r.badges.some(b => /^v2\b/.test(b))), 'the newest of a file with versions says "v2": ' + JSON.stringify(rows));
         assert.ok(rows.filter(r => r.badges.some(b => /^v\d/.test(b))).length === 1, 'a file with one version wears no version tag: ' + JSON.stringify(rows.map(r => r.badges)));
@@ -48,7 +48,7 @@ const LONG_GOAL = 'Build a small reading list web app that works offline and can
         const task = chips.find(c => /^Task:/.test(c.text)), goal = chips.find(c => /^Goal:/.test(c.text)), ver = chips.find(c => /^Version:/.test(c.text));
         assert.ok(task && goal && ver, 'Task, Goal and Version are facts: ' + JSON.stringify(chips));
         for (const c of [task, goal, ver]) assert.equal(c.cut, false, 'no fact is cut with an ellipsis: ' + JSON.stringify(c));
-        assert.ok(task.text.includes('cream background') && goal.text.includes('reading list web app'), 'the whole words are there: ' + JSON.stringify([task.text, goal.text]));
+        assert.ok(/task #4$/.test(task.text) && /#1$/.test(goal.text), 'Task and Goal say their number whole, as the shared words do (task #22609): ' + JSON.stringify([task.text, goal.text]));
         // the "2 versions" action lists v1 and v2 (#15285)
         const found = await ev(`(() => { const b = [...document.querySelectorAll('#detail-pane button, #detail-pane [role=menuitem]')].find(x => /^2 versions$/.test(x.textContent.trim())); if (!b) return false; b.click(); return true; })()`);
         assert.ok(found, 'Details has a "2 versions" action');

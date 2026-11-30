@@ -48,7 +48,7 @@ const STUB = `(() => { const real = window.fetch; window.__queueTickMs = 1000; w
                 assert.deepEqual(seen, { goal: true, head: true, agentWhole: true }, at + 'the Goal column is on screen at this width and the longest agent name is not cut: ' + JSON.stringify(seen));
                 assert.equal(await ev(`${row('Data Science')}.querySelector('td:nth-child(4) button').textContent`), '#13596', at + 'the task is a link named #id');
                 const goal = await ev(`(() => { const b = ${row('Data Science')}.querySelector('button.queue-goal'); return b && [b.textContent, b.getAttribute('aria-label'), b.title]; })()`);
-                assert.ok(goal && /^#225 Resource queue/.test(goal[0]) && /^Open goal #225/.test(goal[1]), at + 'the goal is "#id title" as a link: ' + JSON.stringify(goal));
+                assert.ok(goal && goal[0] === '#225' && /^#225 Resource queue/.test(goal[1]), at + 'the goal says only its number (task #22609) and names its title to a screen reader, as a link: ' + JSON.stringify(goal));
                 assert.equal(await ev(`${row('Frontend Dev')}.querySelectorAll('button.queue-goal').length`), 0, at + 'a task with no goal has no goal link');
                 assert.equal(await ev(`${row('Gone Agent')}.querySelectorAll('td button.dt-link, button.queue-goal').length`), 0, at + 'a row with no task has neither link');
                 // the targets
