@@ -17,7 +17,7 @@ const BASE = require('./test_base').BASE;
         await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
         await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none'`, 'the team step', 8000);
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'draft-x'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
-        await waitFor(vis('#team-template-select'), 'the Members step', 8000);
+        await waitFor(vis('#team-template-tiles'), 'the Members step', 8000);
         const before = await ev(`[...document.querySelectorAll('#team-agents-list [role=listitem], #team-agents-list > *')].map(r => r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40))`);
         assert.ok(before.length > 0, 'the template has members to replace: ' + JSON.stringify(before));
         await ev(`document.getElementById('team-describe').click(); true`);

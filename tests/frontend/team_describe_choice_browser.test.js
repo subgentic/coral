@@ -17,7 +17,7 @@ const BASE = require('./test_base').BASE;
         await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
         await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none'`, 'the team step', 8000);
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'describe-x'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
-        await waitFor(vis('#team-template-select'), 'the Members step', 8000);
+        await waitFor(vis('#team-template-tiles'), 'the Members step', 8000);
         const choice = await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-members .team-template-row button')].find(x => /^Describe your team$/.test(x.textContent.trim())); const menu = document.getElementById('team-template-menu');
             return { shown: !!b && b.checkVisibility({ checkVisibilityCSS: true }), inMore: !!b && !!b.closest('#team-template-menu'), moreItems: [...menu.querySelectorAll('button')].map(x => x.textContent.trim()) }; })()`);
         assert.ok(choice.shown && !choice.inMore, 'a visible "Describe your team" beside the templates: ' + JSON.stringify(choice));
