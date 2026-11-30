@@ -57,5 +57,6 @@ func TestAPruneKeepsTheWALSmallSoNoWriteCopiesMegabytes(t *testing.T) {
 		// GitHub's Windows runner (run 46309765766, #22551) grew the log to 2.29 MB while a checkpoint was held short by its slow, antivirus-scanned disk, 13 times in 20. 3 MiB still sits under the roughly 4 MB a prune with no checkpoint per batch reaches.
 		limit = 3 << 20
 	}
+	t.Logf("peak WAL %d bytes", most)
 	assert.Less(t, most, limit, "the WAL stayed under its limit while 150000 rows were pruned (about 4 MB without a checkpoint per batch)")
 }
