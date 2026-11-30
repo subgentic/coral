@@ -155,7 +155,8 @@
     .team-tabs-more-menu { right: 8px; }
     .team-page-actions .btn, .goals-pinbar .btn { min-height: 44px; }
     .team-more-menu > button.team-more-add, .team-more-menu > hr.team-more-add { display: block !important; }
-    .goals-table-page, .team-needs-list, #team-panel-branches { padding: var(--team-page-padding, 12px 12px 0); }
+    .goals-table-page, #team-panel-branches { padding: var(--team-page-padding, 12px 16px 0); }
+    .team-needs-list { padding: var(--team-page-padding, 12px 12px 0); } /* Needs you alone uses the Inbox gutter; Knowledge keeps the Board gutter (#23227). */
     .goals-pinbar .btn { flex: 1 1 auto; }
     .goals-table-page .goals-back, .inbox-board-head .goals-back { min-height: 44px; min-width: 44px; } /* a short label ("Goals") is still a 44 px target both ways */
     .team-task-extra summary { min-height: 44px; display: flex; align-items: center; } /* the dialog's folded sections are 44 px targets on a phone */
