@@ -318,7 +318,9 @@ export function _gitStateSummary(gs) {
     const paused = gs.paused && typeof gs.paused === 'object' ? gs.paused : null; // live git updates are paused for this folder (#13092)
     if (gs.dirty) parts.push(`<span class="gs-dirty" title="${escapeAttr(gs.dirty)} uncommitted file${gs.dirty !== 1 ? 's' : ''}${paused ? ' (last count read)' : ''}">●${gs.dirty}</span>`);
     // The paused total is what the Files list compared when it was last read (the chosen comparison, committed changes included): said as that, never as uncommitted files, which stay the count above.
-    if (paused) parts.push(`<span class="gs-paused" tabindex="0" title="${escapeAttr(PAUSED_HELP)}" aria-label="${escapeAttr('Live updates paused. ' + PAUSED_HELP)}">paused${paused.changes > 0 ? `: ${escapeHtml(String(paused.changes))} file${paused.changes !== 1 ? 's' : ''} in the comparison` : ''}</span>`);
+    // One short word at the top (task #23179, the Operator: too much information there); the count and the help are in its tooltip and name, and the agent's status panel says it too
+    const help = PAUSED_HELP + (paused?.changes > 0 ? ` (${paused.changes} file${paused.changes !== 1 ? 's' : ''} in the comparison)` : '');
+    if (paused) parts.push(`<span class="gs-paused" tabindex="0" title="${escapeAttr(help)}" aria-label="${escapeAttr('Live updates paused. ' + help)}">paused</span>`);
     return parts.join(' ');
 }
 
