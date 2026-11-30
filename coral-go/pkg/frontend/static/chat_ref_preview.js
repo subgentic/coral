@@ -2,14 +2,15 @@
  * reads use the link's team and computer, never the currently selected chat. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-import { boardFetch, boardTeamKey, pathId } from './server_base.js';
+import { boardFetch, boardTeamKey, pathId, splitKey } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { whenText } from './when_text.js';
 import { copyText } from './utils.js';
+import { onAccountForgotten } from './local_store.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
 const SELECTOR = 'a.chat-task-ref';
-let anchor = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null;
+let anchor = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
@@ -21,7 +22,7 @@ function remove() {
 }
 function close({ back = true, focus = false } = {}) {
     const restore = anchor, wasSheet = sheet; remove(); sheet = false;
-    if (historyOwned && back) { historyOwned = false; history.back(); } else historyOwned = false;
+    if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
     if (focus && wasSheet && restore?.isConnected) restore.focus({ preventScroll: true });
 }
 const leave = () => { clearTimeout(openTimer); if (card && !sheet) closeTimer = setTimeout(() => close(), 250); }; // hover grace: the pointer can cross from link to card
@@ -60,10 +61,11 @@ function render(data, notes, a) {
     const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
     footer.append(el('span', 'ref-preview-muted', [stamp && `${sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
-    if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { const { taskHref } = await importOnce('./task_navigation.js'); await copyText(new URL(taskHref(boardTeamKey(a.dataset.server, a.dataset.team), Number(a.dataset.id)), location.href).href); }));
+    if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(a.href); }));
     const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
 }
 async function show(a) {
+    if (popClosing) { afterBack = a; return; }
     if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);
     if (anchor === a && card) return;
     const wasSheet = sheet; remove(); anchor = a; sheet = isPhoneLayout();
@@ -79,7 +81,7 @@ async function show(a) {
         if (seq !== generation) return;
         if (!response.ok) { unavailable(goal); place(); return; }
         const data = await response.json(); if (seq !== generation) return;
-        if (!data || Number(data.id) !== Number(a.dataset.id) || (!goal && data.board_id && data.board_id !== a.dataset.team)) { unavailable(goal); return; }
+        if (!data || Number(data.id) !== Number(a.dataset.id) || (data.board_id && data.board_id !== splitKey(project).name)) { unavailable(goal); return; }
         let notes = [];
         if (!goal) try { const r = await boardFetch(project, `/messages/all?task_id=${pathId(a.dataset.id)}&limit=200`, {signal}); if (r.ok) { const got = await r.json(); if (Array.isArray(got)) notes = got; } } catch { /* a task still previews its body when notes are unavailable */ }
         if (seq !== generation) return; render(data, notes, a);
@@ -99,6 +101,11 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('scroll', e => { if (card && !card.contains(e.target)) close(); }, true);
 window.addEventListener('resize', () => close());
-window.addEventListener('popstate', () => { if (card) { historyOwned = false; close({back:false,focus:true}); } });
+window.addEventListener('popstate', e => {
+    if (popClosing) { popClosing = false; e.stopImmediatePropagation(); const next = afterBack; afterBack = null; if (next?.isConnected) show(next); return; }
+    if (historyOwned && sheet) { historyOwned = false; e.stopImmediatePropagation(); close({back:false,focus:true}); } else if (card) close({back:false});
+}, true);
+document.addEventListener('coral:route-changed', () => close({back:false}));
+onAccountForgotten(() => close({back:false}));
 document.addEventListener('touchstart', e => { if (sheet && card?.contains(e.target)) touchY = e.touches[0]?.clientY; }, {passive:true});
 document.addEventListener('touchend', e => { if (sheet && touchY != null && (e.changedTouches[0]?.clientY || 0) - touchY > 70 && card?.scrollTop === 0) close({focus:true}); touchY = null; }, {passive:true});

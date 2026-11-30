@@ -5,6 +5,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { boardTeamKey, currentServer } from './server_base.js';
 await loadStyles('chat_task_refs.css');
+const { build } = await importOnce('./routes.js');
 await importOnce('./chat_ref_preview.js'); // preview loads with the first task/goal reference, never at startup
 
 const REF = /(?<![\w#/&:.-])(task|goal)\s+#([1-9]\d{2,8})(?![\w-])/gi;
@@ -19,7 +20,7 @@ export function linkTaskRefs(root, team = state.currentSession?.board_project, s
         const frag = document.createDocumentFragment(); let at = 0;
         for (const m of n.nodeValue.matchAll(REF)) {
             const a = document.createElement('a'), goal = m[1].toLowerCase() === 'goal';
-            a.className = 'chat-task-ref'; a.href = '#'; a.textContent = m[0];
+            a.className = 'chat-task-ref'; a.href = build({ view: goal ? 'inbox-goals' : 'inbox-tasks', sub: goal ? 'goals' : 'tasks', id: boardTeamKey(server, team), item: Number(m[2]) }); a.textContent = m[0];
             a.dataset.kind = goal ? 'goal' : 'task'; a.dataset.id = m[2]; a.dataset.team = team; a.dataset.server = server;
             a.title = `Open ${goal ? 'goal' : 'task'} #${m[2]}`;
             frag.append(n.nodeValue.slice(at, m.index), a); at = m.index + m[0].length;
@@ -34,7 +35,7 @@ export const linkBoardRefs = (root, board, server) => (root.matches('.mb-message
 
 document.addEventListener('click', async e => {
     const a = e.target.closest?.('a.chat-task-ref');
-    if (!a || e.defaultPrevented || e.button !== 0) return;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     const goal = a.dataset.kind === 'goal', { go } = await importOnce('./nav.js');
     go({ view: goal ? 'inbox-goals' : 'inbox-tasks', sub: goal ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) });
