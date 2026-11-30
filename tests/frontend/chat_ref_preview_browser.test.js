@@ -27,7 +27,7 @@ const sceneShots = require('./helpers/scene_shots');
    if(width===390){assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-sheet')).borderTopLeftRadius`),'16px','approved mock sheet radius');assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-grab')).borderRadius`),'2px','approved mock grab radius');}
 
    for(const theme of ['dark','light']) {await ev(`document.documentElement.dataset.theme='${theme}';true`);await shot(`chat-ref-preview-${width}-${theme}`);assert.ok(await ev(`(()=>{const r=document.querySelector('.ref-preview').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;})()`),'card fits '+width+' '+theme);}
-   if(width===1280)await ev(`document.querySelector('.ref-preview-copy').focus();true`);
+   if(width===1280){for(const type of ['keyDown','keyUp'])await client.Input.dispatchKeyEvent({type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});assert.ok(await ev(`document.querySelector('.ref-preview').contains(document.activeElement)`),'Tab enters interactive preview controls');}
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await waitFor(`!document.querySelector('.ref-preview')`,'Escape closes preview');
    if(width===1280)assert.ok(await ev(`document.activeElement===${link}`),'Escape preserves link focus');

@@ -102,6 +102,15 @@ document.addEventListener('focusin', e => { const a = e.target.closest?.(SELECTO
 document.addEventListener('focusout', e => { if (e.target.closest?.(SELECTOR) && !card?.contains(e.relatedTarget)) leave(); });
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && card) { e.preventDefault(); e.stopImmediatePropagation(); close({focus:true}); }
+    else if (!sheet && card && e.key === 'Tab') {
+        const controls = [...card.querySelectorAll('button,a[href]')], first = controls[0], last = controls.at(-1);
+        if (!e.shiftKey && e.target === triggerLink && first) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); triggerLink?.focus({preventScroll:true}); }
+        else if (!e.shiftKey && document.activeElement === last) {
+            const order = [...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter(n => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length && !card.contains(n));
+            const next = order[order.indexOf(triggerLink) + 1]; if (next) { e.preventDefault(); next.focus(); }
+        }
+    }
     else if (sheet && card && e.key === 'Tab') { const bs = [...card.querySelectorAll('button,a[href]')], first = bs[0], last = bs.at(-1); if (e.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) { e.preventDefault(); first?.focus(); } }
 }, true);
 document.addEventListener('scroll', e => { if (card && !card.contains(e.target)) close(); }, true);
