@@ -34,7 +34,11 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: `${BASE}/team/${B}/messages` }); await Page.loadEventFired(); await install(); await coralReady(ev);
             const views = {};
             for (const view of ['Table', 'Chat']) {
-                await ev(`[...document.querySelectorAll('.mb-view-btn')].find(b => b.textContent.trim() === ${JSON.stringify(view)})?.click(); true`);
+                // The switch is drawn after the page is ready, and the view is remembered (coral.board.view): the 390 pass opens on the Chat the 1280 pass left. Click only once the button is there, and wait for it to take.
+                const btn = `[...document.querySelectorAll('.mb-view-btn')].find(b => b.textContent.trim() === ${JSON.stringify(view)})`;
+                await waitFor(`!!${btn}`, `${w} ${view}: the view switch`, 15000);
+                await ev(`${btn}.click(); true`);
+                await waitFor(`${btn}.getAttribute('aria-pressed') === 'true'`, `${w} ${view}: the view switch takes`, 15000);
                 await waitFor(`${view === 'Table' ? '' : '!'}document.querySelector('.mb-board:has(.mb-table)') && !!document.querySelector('.mb-post-form .ac-add-image') && document.querySelector('.mb-post-form .ac-add-image').getClientRects().length > 0 && document.querySelector('.mb-post-send-btn').getAnimations().length === 0`, `${w} ${view}: the composer`, 15000);
                 await shot(`board-picture-${w}-${view.toLowerCase()}`);
                 const m = views[view] = await measure(); const at = `${w} ${view}`;
