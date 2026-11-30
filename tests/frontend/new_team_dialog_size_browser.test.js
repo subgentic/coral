@@ -63,7 +63,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
                 const role = (await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`))[1];
                 await ev(`(() => { const b = window.__nt.rows(window.__nt.dlg(${N.team})).find(x => window.__na.name(x) === 'Edit ' + ${JSON.stringify(role)}); b.click(); return true; })()`);
                 await waitFor(`!!window.__nt.dlg(${N.member})`, 'Edit member opens', 5000); await settle(300);
-                const m0 = await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`); same(r0, m0, 'Edit member vs New team');
+                const m0 = await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`); same(wide2, m0, 'Edit member vs New team');
                 const mem = M(ev, waitFor);
                 for (const n of N.memberTabs) { await mem.section(n); same(m0, await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`), `Edit member tab ${n}`); }
                 await mem.toPersona(); same(m0, await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`), 'Edit member persona page');
