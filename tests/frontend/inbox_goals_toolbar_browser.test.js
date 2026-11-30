@@ -49,6 +49,16 @@ const GOALS = [
                 const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
                 check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 3 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
             }
+            if (mobile) { // task #22806 (Codex Designer, review #22799, on a build before task #22678): the toolbar and its state selector are inset by the 12 px page gutter as in mock v4; the state selector's left border fell outside x=0
+                const box = sel => ev(`[...document.querySelectorAll('${sel}')].filter(c => c.getClientRects().length).map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10]; })`);
+                const inside = cs => cs.length > 0 && cs.every(([, l, r]) => l >= 11.5 && r <= w - 11.5);
+                const bar = await box('.inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select');
+                check(`${label}: every toolbar control sits inside the 12 px page gutter (left >= 12, right <= ${w - 12})`, inside(bar), JSON.stringify(bar));
+                await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(250);
+                const st = await box('.inbox-folder-toolbar .list-bar-menu .gl-state-menu > button');
+                check(`${label}: the state selector (in the View panel since task #22678) sits inside the gutter too`, inside(st), JSON.stringify(st));
+                await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(250);
+            }
             await pick('all'); // the rest of this suite includes open and finished goals
             await waitFor(`document.querySelectorAll('.goal-decision-title').length === 5`, 'all five goals including the finished one', 10000); await settle(300);
             { // #22056: one expand-all / collapse-all icon beside New goal, named for what it does next; no robot on this toolbar
