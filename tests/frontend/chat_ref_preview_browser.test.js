@@ -42,6 +42,7 @@ const sceneShots = require('./helpers/scene_shots');
    await ev(`document.querySelector('#preview-scene [data-id="22730"]').${width===390?'click':'focus'}();true`);
    await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Completed task without notes')`,'completed no-note task');
    assert.ok(await ev(`(()=>{const t=document.querySelector('.ref-preview').textContent;return t.includes('Completed')&&t.includes('Body')&&t.includes('First body lines without notes.');})()`),'completed state and body fallback');
+   assert.ok(await ev(`!document.querySelector('.ref-preview-copy')`),'completed edge matches the mock Open-only action');
    await edgeShots('completed',width);
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await ev(`document.querySelector('#preview-scene [data-id="22679"]').${width===390?'click':'focus'}();true`);

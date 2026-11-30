@@ -1,5 +1,6 @@
 /* Approved task preview mock #22764 / build #22807. Lazy, never startup CSS. */
 .ref-preview {
+ --ref-preview-shadow: 0 12px 32px rgba(var(--black-rgb), .55);
  --ref-preview-primary: #1f6feb;
  --ref-preview-text: #e8e8ec;
  --ref-preview-muted: #9a9aa6;
@@ -8,7 +9,7 @@
  --ref-preview-warning: #e3b341;
  --ref-preview-warning-fill: #3a2f0b;
  --ref-preview-goal: #c084fc;
- position: fixed; z-index: 100010; width: 360px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box; padding: 12px 14px; background: var(--ref-preview-fill, var(--bg-elevated)); border: 1px solid var(--border-light); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); color: var(--ref-preview-text); outline: none; font: var(--fw-regular) var(--fs-lg)/1.45 var(--font-system); }
+ position: fixed; z-index: 100010; width: 360px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box; padding: 12px 14px; background: var(--ref-preview-fill, var(--bg-elevated)); border: 1px solid var(--border-light); border-radius: var(--radius-xl); box-shadow: var(--ref-preview-shadow); color: var(--ref-preview-text); outline: none; font: var(--fw-regular) var(--fs-lg)/1.45 var(--font-system); }
 .ref-preview:not(.ref-preview-sheet)::before { content: ''; position: fixed; top: var(--ref-arrow-y); left: var(--ref-arrow-x); width: 10px; height: 10px; background: var(--ref-preview-fill, var(--bg-elevated)); border-left: 1px solid var(--border-light); border-top: 1px solid var(--border-light); transform: rotate(45deg); }
 .ref-preview-above:not(.ref-preview-sheet)::before { transform: rotate(225deg); }
 .ref-preview-heading { display: flex; gap: 8px; align-items: flex-start; }
@@ -43,6 +44,7 @@
 .ref-preview-sheet .btn { width: 100%; min-height: 44px; padding: 12px; font-size: var(--fs-lg); }
 
 [data-theme="light"] .ref-preview {
+ --ref-preview-shadow: 0 12px 32px rgba(var(--black-rgb), .18);
  --ref-preview-fill: var(--card-fill);
  --ref-preview-text: #1b1d21;
  --ref-preview-muted: #5c626b;
@@ -56,7 +58,7 @@
 .ref-preview-goal:hover, .ref-preview-goal:focus-visible { text-decoration: underline; }
 
 .ref-preview-buttons .ref-preview-open { background: var(--ref-preview-primary); color: var(--text-on-accent); border: 0; line-height: normal; }
-.ref-preview-buttons .ref-preview-copy { color: var(--ref-preview-text); line-height: normal; }
+.ref-preview-buttons .ref-preview-copy { background: var(--bg-tertiary); color: var(--ref-preview-text); line-height: normal; }
 
 .ref-preview-loading { color: var(--ref-preview-muted); }
 .ref-preview-unavailable-note { margin-top: 8px; }
