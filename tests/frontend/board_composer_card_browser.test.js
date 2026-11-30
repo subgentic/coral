@@ -110,8 +110,10 @@ const { coralReady } = require('./helpers/wait');
                 const words='@all Picture reference '+where;
                 await ev(`document.getElementById('board-panel-input').value=${JSON.stringify(words)};document.querySelector('#board-chat-input-pane .btn-send').click();true`);
                 await waitFor(`document.getElementById('board-panel-input').value===''`, 'picture message sent');
-                const sent=await ev(`fetch('/api/board/${board}/messages/all?limit=50').then(r=>r.json()).then(j=>(Array.isArray(j)?j:j.messages||[]).find(m=>m.content===${JSON.stringify(words)}))`);
-                assert.ok(sent,`${where}: manually typed @all and words stored`);assert.equal(sent.images.content.length,1,`${where}: picture stored with message`);
+                const sent=await ev(`fetch('/api/board/${board}/messages/all?limit=50').then(r=>r.json()).then(j=>(Array.isArray(j)?j:j.messages||[]).find(m=>m.content.startsWith(${JSON.stringify(words)})))`);
+                assert.ok(sent,`${where}: manually typed @all and words stored`);const links=sent.content.match(/coral:\/\/artifacts\/[a-f0-9]{64}/g)||[];assert.equal(links.length,1,`${where}: picture reference stored with message`);
+                const picture=await ev(`fetch('/api/artifacts/'+${JSON.stringify(links[0].split('/').at(-1))}).then(async r=>({ok:r.ok,type:r.headers.get('content-type'),bytes:Array.from(new Uint8Array(await r.arrayBuffer()).slice(0,8))}))`);
+                assert.ok(picture.ok && picture.type.startsWith('image/png'),`${where}: real uploaded picture remains readable`);assert.deepEqual(picture.bytes,[137,80,78,71,13,10,26,10],`${where}: PNG bytes preserved`);
                 assert.ok(await ev(`document.querySelector('#board-chat-input-pane .ac-images-hint').hidden`),`${where}: privacy note hides again after sending`);
                 // The focus ring is the chat's: the card's border turns to the accent while the box has focus.
                 await ev(`document.getElementById('board-panel-input').focus(); true`);
