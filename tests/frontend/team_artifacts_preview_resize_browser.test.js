@@ -28,13 +28,13 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
     const key = async (k, code, vk) => { await client.Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
     const drag = async dx => { const r = await ev(`(() => { const b = document.querySelector('.detail-grip').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + 200) }; })()`); const I = client.Input;
         await I.dispatchMouseEvent({ type: 'mouseMoved', x: r.x, y: r.y }); await I.dispatchMouseEvent({ type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount: 1 }); await I.dispatchMouseEvent({ type: 'mouseMoved', x: r.x + dx, y: r.y, button: 'left' }); await I.dispatchMouseEvent({ type: 'mouseReleased', x: r.x + dx, y: r.y, button: 'left', clickCount: 1 }); };
-    const openRow = async rx => { assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts tbody .dt-primary')].find(x => ${rx}.test(x.textContent)); if (!b) return false; b.focus(); b.click(); return true; })()`), `no row ${rx}: ` + await ev(`(document.querySelector('#team-panel-artifacts') || document.body).innerText.slice(0, 300) + ' | ' + document.querySelectorAll('#team-panel-artifacts tbody tr').length`)); await settle(300); };
+    const openRow = async rx => { assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-name')].find(x => ${rx}.test(x.textContent)); if (!b) return false; b.focus(); b.click(); return true; })()`), `no row ${rx}: ` + await ev(`(document.querySelector('#team-panel-artifacts') || document.body).innerText.slice(0, 300) + ' | ' + document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length`)); await settle(300); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await ev(`localStorage.removeItem('coral-detail-width'); true`);
-        await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Artifacts'); await waitFor(`document.querySelectorAll('#team-panel-artifacts tbody tr').length >= 2`, 'the two artifacts', 10000);
+        await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Artifacts'); await waitFor(`document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length >= 2`, 'the two artifacts', 10000);
         await S.run('an artifact opens in the right pane with the shared handle: a separator, named, with the dock\'s limits', async () => {
             await openRow('/Settings audit/'); await waitFor(`!!window.__tp.pane() && !!document.querySelector('.detail-grip')`, 'the pane and its handle', 8000);
             const sep = await ev(`(() => { const g = document.querySelector('.detail-grip'); return { role: g.getAttribute('role'), name: g.getAttribute('aria-label'), min: g.getAttribute('aria-valuemin'), tab: g.tabIndex }; })()`);
@@ -51,7 +51,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
             await ev(`document.querySelector('.detail-grip').focus(); true`); await key('End', 'End', 35);
             const max = await ev(`Math.round(document.getElementById('team-page-row').getBoundingClientRect().width) - 380`);
             assert.ok(Math.abs((await width()) - max) <= 1, `End is the page's room less 380 (${await width()} / ${max})`); assert.ok(max > 800, 'and that is wide: ' + max);
-            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts table'); return { w: Math.round(t.getBoundingClientRect().width), th: [...t.querySelectorAll('th')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/[\\u2195\\u2191\\u2193]/g, '')) }; })()`);
+            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts .ia-table'); return { w: Math.round(t.getBoundingClientRect().width), th: [...t.querySelectorAll('.ir-head .ir-hcell')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/[\\u2195\\u2191\\u2193]/g, '')) }; })()`);
             assert.ok(list.th.some(h => /^Name/i.test(h)) && list.th.some(h => /^Updated/i.test(h)), `the list keeps its Name and Updated at the widest: ${JSON.stringify(list)}`);
             await shot('team-artifacts-preview-maximised');
             await key('Home', 'Home', 36); assert.equal(await width(), 280, 'Home is the narrowest');

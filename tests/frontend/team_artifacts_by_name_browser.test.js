@@ -12,7 +12,7 @@ const ITEMS = ['plan.md', 'notes.md'].map((name, i) => ({ name, media_type: 'tex
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
-    const rows = () => ev(`document.querySelectorAll('#team-panel-artifacts tbody tr').length`);
+    const rows = () => ev(`document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length`);
     const err = () => ev(`(document.querySelector('#team-panel-artifacts .team-artifacts-error') || {}).textContent || ''`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -46,7 +46,7 @@ const ITEMS = ['plan.md', 'notes.md'].map((name, i) => ({ name, media_type: 'tex
             } else {
                 await ev(`window.__labelRead = import((window.__coralStatic || '/static/') + 'board_fetch.js').then(m => m.fetchProjects()); window.__releaseLabels(); true`);
             }
-            await waitFor(`document.querySelectorAll('#team-panel-artifacts tbody tr').length === 2 || !!document.querySelector('#team-panel-artifacts .team-artifacts-error')`, `${label}: artifacts after the labels arrive`, 10000);
+            await waitFor(`document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length === 2 || !!document.querySelector('#team-panel-artifacts .team-artifacts-error')`, `${label}: artifacts after the labels arrive`, 10000);
             check(`${label}: labels arriving recover the cold link automatically, without navigation or Refresh`, (await rows()) === 2 && (await err()) === '', `${await rows()} rows; ${await err()}`);
             await Page.removeScriptToEvaluateOnNewDocument({ identifier: delayed.identifier });
             }
@@ -61,7 +61,7 @@ const ITEMS = ['plan.md', 'notes.md'].map((name, i) => ({ name, media_type: 'tex
                             return R(u, o); }; } return true; })()`);
                 await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(LABEL)}, { tab: 'artifacts' }); true`);
                 await waitFor(`!!document.querySelector('#team-panel-artifacts') && !document.querySelector('#team-panel-artifacts').hidden`, `${label}: the Artifacts tab`, 10000);
-                await waitFor(`(() => { const p = document.querySelector('#team-panel-artifacts'); return !!p && (p.querySelectorAll('tbody tr').length > 0 || !!p.querySelector('.team-artifacts-error')); })()`, `${label}: the tab answered (rows or an error)`, 20000);
+                await waitFor(`(() => { const p = document.querySelector('#team-panel-artifacts'); return !!p && (p.querySelectorAll('.ir-row[data-key]').length > 0 || !!p.querySelector('.team-artifacts-error')); })()`, `${label}: the tab answered (rows or an error)`, 20000);
                 await settle(300);
                 if (answerId === ID) check(`${label}: opened by name, the answer for the board the name's label names lists its two files, with no error`, (await rows()) === 2 && (await err()) === '', `${await rows()} rows; ${await err()}`);
                 else check(`${label}: an answer for another board is still refused ("unexpected response scope")`, (await rows()) === 0 && /unexpected response scope/.test(await err()), `${await rows()} rows; ${await err()}`);

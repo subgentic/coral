@@ -1,8 +1,9 @@
 /* Inbox Artifacts: the adapter owns responsive columns; the shared library owns rows. */
 .inbox-artifacts-table { container: ia-table / inline-size; min-width: 0; }
-.ia-table.ir-list.ir-table { --ir-team-w: 84px; --ir-agent-w: 108px; --ir-status-w: 104px; --ia-st: 104px; --ir-time-w: 72px; --ir-cols: 16px minmax(234px,1fr) 114px 76px 52px 22px 84px 108px var(--ia-st) 72px; }
+.ia-table.ir-list.ir-table { --ir-team-w: var(--ia-tm); --ir-agent-w: 108px; --ir-status-w: 104px; --ia-st: 104px; --ia-tm: 84px; --ir-time-w: 72px; --ir-cols: 16px minmax(234px,1fr) 114px 76px 52px 22px var(--ia-tm) 108px var(--ia-st) 72px; }
 .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px minmax(234px,1fr) 76px 52px 22px 108px var(--ia-st) 72px 26px; --ir-r: -6; }
 .ia-table.ir-list.ir-table:not(:has(.ir-row [data-col=status]:not(:empty))) { --ia-st: 0px; } .ia-table.ir-list.ir-table:not(:has(.ir-row [data-col=status]:not(:empty))) [data-col=status] { width: 0; min-width: 0; padding: 0; overflow: hidden; visibility: hidden; } /* no row has a status: the track closes (table_rules R3) */
+.ia-table.ir-list.ir-table.ia-noteam { --ia-tm: 0px; } .ia-noteam [data-col=team] { width: 0; min-width: 0; padding: 0; overflow: hidden; visibility: hidden; } /* a team's own list: the team is the page's, its track closes (team page part E) */
 .artifact-table-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 6px; }
 .artifact-table-controls .btn { margin: 0; }
 .artifact-table-controls .btn[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -13,7 +14,7 @@
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell { position: relative; }
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell::before { content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 12px; border-left: 1px solid var(--ir-rail); }
 @container ia-table (width < 1100px) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px minmax(234px,1fr) 114px 76px 22px 84px 108px var(--ia-st) 72px; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px minmax(234px,1fr) 114px 76px 22px var(--ia-tm) 108px var(--ia-st) 72px; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=size] { display: none; }
 }
 @container ia-table (width < 970px) {
@@ -81,14 +82,26 @@
 .artifact-fact-strip .ir-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-table.ir-table .artifact-goal-head > .ir-sel { align-self: start; padding-top: 14px; }
 /* Goal heads retain Team beside the driver; children inherit Team and have no track. */
-.ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) 84px 108px var(--ia-st) 72px 26px; }
+.ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) var(--ia-tm) 108px var(--ia-st) 72px 26px; }
 .ia-table.ir-table .artifact-goal-head .ir-name-cell.ir-span { grid-column: 2; }
 .ia-table.ir-table .artifact-goal-head [data-col=star] { display: none; }
 .ia-table.ir-table .artifact-goal-head [data-col=team] { display: inline-block; }
 @container ia-table (width < 840px) {
- .ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) 84px 24px var(--ia-st) 72px 26px; }
+ .ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) var(--ia-tm) 24px var(--ia-st) 72px 26px; }
 }
 .ia-table:not(.ir-table) .ir-ver { border: 0; padding: 0; }
 
 /* Shared sr-only pattern, scoped above the Inbox heading's phone override. */
 #group-table-view .inbox-folder-head.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* Team page, Artifacts tab (mock v4): [search] [All | For review | Saved] ... [Group by] [Upload file]; the count is read, not drawn. */
+@media (min-width: 768px) { #team-panel-artifacts .list-bar-search-row > .share-drop-add { order: 9; margin-left: 0; } #team-panel-artifacts .list-bar-search-row .list-bar-count { display: none; } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+ #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 0; }
+ #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) > :is(.list-bar-count, .list-bar-more) { display: none; }
+ #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-search-wrap { order: 0; flex: 1 1 100%; } /* the search stays: a row of its own above Sort, Group, Upload */
+ #team-panel-artifacts .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-left: auto; }
+ #team-panel-artifacts .list-bar-search-row > .artifact-table-controls { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
+ #team-panel-artifacts .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
+ #team-panel-artifacts .share-drop-add > :is(.material-icons, .share-drop-tail) { display: none; }
+ #team-panel-artifacts .list-bar-search-row > .list-bar-toggle { display: none; } /* mock v4's phone row is Sort, Group, Upload; the filters stay on a wider screen */
+}

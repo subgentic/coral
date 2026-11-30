@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const B = 'ag-' + Date.now().toString(36);
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const heads = () => ev(`[...document.querySelectorAll('#team-panel-artifacts tr.dt-group')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
+    const heads = () => ev(`[...document.querySelectorAll('#team-panel-artifacts .artifact-goal-head')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
     const names = () => ev(`[...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].map(b => b.textContent)`);
     const pick = async (id, value) => { await ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); };
     try {
@@ -37,29 +37,17 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(await heads(), []);
         console.log('   ✓');
 
-        console.log('2. Group by Task: a head per task, its files together, with the count');
-        await pick('ta-group', 'task');
-        await waitFor(`document.querySelectorAll('#team-panel-artifacts tr.dt-group').length === 3`, 'three task heads', 8000);
-        const byTask = await heads();
-        for (const want of [`#${t1} Write the report, 2 files`, `#${t2} Draw the graph, 1 file`, `#${t3} Tidy up, 1 file`]) assert.ok(byTask.some(h => h.toLowerCase().includes(want.toLowerCase())), want + ' in ' + JSON.stringify(byTask));
-        const order = await ev(`[...document.querySelectorAll('#team-panel-artifacts tbody tr')].map(r => r.classList.contains('dt-group') ? 'H' : 'r').join('')`);
-        assert.match(order, /^H(r+H)+r+$|^Hr+Hr+Hr+$/, 'a head, then its files: ' + order);
-        await shot('artifacts-group-task');
-        await ev(`document.querySelector('#team-panel-artifacts .list-bar-filter-btn, #team-panel-artifacts button[aria-label*="Filters" i], #team-panel-artifacts .list-bar-icon')?.click(); true`);
-        await waitFor(`!!document.getElementById('ta-group') && document.getElementById('ta-group').offsetParent !== null`, 'the Filters menu with Group by', 5000);
-        await shot('artifacts-group-menu');
-        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-        await shot('artifacts-group-task-390');
-        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        console.log('2. (Group by Task is gone: mock v4 groups by Goal only; the Task filter in step 4 narrows to a task)');
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await shot('artifacts-group-390'); await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         console.log('   ✓');
 
-        const heading = () => ev(`[...document.querySelectorAll('#team-panel-artifacts thead th')].map(th => th.textContent.trim().toLowerCase())`);
-        assert.ok(!(await heading()).includes('task') && (await heading()).includes('goal'), 'grouped by task: the head says the task, the Goal column stays (the Task column is gone, #9274): ' + JSON.stringify(await heading()));
+        const heading = () => ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-head .ir-hcell')].filter(h => h.getClientRects().length).map(th => th.textContent.replace(/[\u2195\u2191\u2193]/g, '').trim().toLowerCase())`);
+        assert.ok(!(await heading()).includes('task') && (await heading()).includes('goal'), 'ungrouped: the Goal column stays (the Task column is gone, #9274): ' + JSON.stringify(await heading()));
         console.log('3. Group by Goal: the goal\'s title, and No goal for the rest');
         await pick('ta-group', 'goal');
-        await waitFor(`document.querySelectorAll('#team-panel-artifacts tr.dt-group').length === 2`, 'two goal heads', 8000);
+        await waitFor(`document.querySelectorAll('#team-panel-artifacts .artifact-goal-head').length === 2`, 'two goal heads', 8000);
         const byGoal = (await heads()).map(h => h.toLowerCase());
-        assert.ok(byGoal.some(h => h.includes('ship it, 3 files')) && byGoal.some(h => h.includes('no goal, 1 file')), JSON.stringify(byGoal));
+        assert.ok(byGoal.some(h => h.includes('ship it') && h.includes('3 artifacts')) && byGoal.some(h => h.includes('no goal') && h.includes('1 artifact')), JSON.stringify(byGoal));
         await shot('artifacts-group-goal');
         console.log('   ✓');
 
@@ -98,12 +86,12 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         console.log('5. The grouping is kept for the team');
-        await pick('ta-goal', ''); await pick('ta-group', 'task');
-        await waitFor(`document.querySelectorAll('#team-panel-artifacts tr.dt-group').length === 3`, 'grouped again', 8000);
+        await pick('ta-goal', ''); await pick('ta-group', 'goal');
+        await waitFor(`document.querySelectorAll('#team-panel-artifacts .artifact-goal-head').length === 2`, 'grouped again', 8000);
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-artifacts tr.dt-group').length === 3`, 'still grouped by task after a reload', 15000);
+        await waitFor(`document.querySelectorAll('#team-panel-artifacts .artifact-goal-head').length === 2`, 'still grouped by goal after a reload', 15000);
         console.log('   ✓');
         console.log('PASS team artifacts group and filters: Group by task and goal, the Task and Goal filters with their chips, the grouping kept');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
