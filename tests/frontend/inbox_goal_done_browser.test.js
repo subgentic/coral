@@ -18,6 +18,7 @@ const B = 'goal-done-' + Date.now().toString(36);
     const doneRows = () => ev(`[...document.querySelectorAll('${T} .nl-row')].filter(tr => tr.dataset.needsKey.includes('goal_done:')).map(tr => ({ text: tr.textContent.replace(/\\s+/g, ' ').trim(), buttons: [...new Set([...tr.querySelectorAll('button')].map(b => b.textContent.trim()))] }))`);
     const openNeeds = async () => {
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        await ev(`import((window.__coralStatic||'/static/')+'menu_button.js').then(()=>true)`);
         await ev(`localStorage.removeItem('coral.inbox.tab'); localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
     };
@@ -31,7 +32,7 @@ const B = 'goal-done-' + Date.now().toString(36);
         return tid;
     };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `localStorage.setItem('coral-inbox-group-mode','none');` });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         assert.ok((await api('POST', '/subscribe', { subscriber_id: 'Boss', job_title: 'Orchestrator' })).status < 300);
