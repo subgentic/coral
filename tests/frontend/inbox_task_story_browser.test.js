@@ -54,7 +54,7 @@ const BASE = require('./test_base').BASE;
                 return true; })()`);
             // Story is the task row's own control: a button at a mouse, a ⋯ menu item on a phone
             const press = async n => {
-                if (!mobile) { await ev(`(() => { const b = [...${task(n)}.querySelectorAll('.ir-hover button')].find(b => b.textContent.trim() === 'Story'); b.click(); return true; })()`); return; }
+                if (!mobile) { await waitFor(`!![...${task(n)}.querySelectorAll('.ir-hover button')].find(b => b.textContent.trim() === 'Story')`, `${at}a Story control on task #${n}'s row`, 4000); await ev(`(() => { const b = [...${task(n)}.querySelectorAll('.ir-hover button')].find(b => b.textContent.trim() === 'Story'); b.click(); return true; })()`); return; }
                 await ev(`${task(n)}.querySelector('.ir-more').click(); true`);
                 await waitFor(`!![...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim() === 'Story')`, `${at}Story in the task's ⋯ menu`, 4000);
                 await ev(`[...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim() === 'Story').click(); true`);
