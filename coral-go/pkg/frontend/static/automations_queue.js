@@ -1,5 +1,5 @@
 import { responseUpdateError } from './server_base.js';
-import { numbered } from './goal_task_words.js';
+const { numbered } = await importOnce('./goal_task_words.js');
 /* Who sees Move and Kick (#13651, the Orchestrator's ruling): the Queue folder is local-only (its routes are never reached through the Hub), so its one viewer is the Operator, who is always a manager. There is no
  * up-front permission check; the server still decides, and a 403 (anything else asking) takes the buttons away for good.
  * The Queue folder of Automations (#13651, goal #225): the resource queue of this computer (GET /api/resources) as one table, each resource a group: its name, how many of its slots are in use,
