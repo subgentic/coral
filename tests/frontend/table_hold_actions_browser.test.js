@@ -32,9 +32,11 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     if (!m[1]) return json({ project: '${team}', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false });
                     const it = window.__items.find(a => a.id === m[1]), body = opts.body ? JSON.parse(opts.body) : {};
                     if (m[2] === 'review') {
-                        if (body.decision === 'ignore' && window.__refuse) return json({ message: 'refused by the test' }, 500);
-                        if (body.decision === 'ignore' && window.__delay) return new Promise(done => setTimeout(() => { it.tags = it.tags.filter(x => x !== 'for review').concat('ignored'); window.__replied = Date.now(); done(json({ id: it.id, tags: it.tags })); }, window.__delay));
-                        if (body.decision === 'ignore') { it.tags = it.tags.filter(x => x !== 'for review').concat('ignored'); return json({ id: it.id, tags: it.tags }); }
+                        const gone = it => { it.tags = body.decision === 'unsave' ? it.tags.filter(x => x !== 'saved') : it.tags.filter(x => x !== 'for review').concat('ignored'); }; // Saved's Remove is an unsave (task #22405); Dismiss was an ignore
+                        const away = body.decision === 'ignore' || body.decision === 'unsave';
+                        if (away && window.__refuse) return json({ message: 'refused by the test' }, 500);
+                        if (away && window.__delay) return new Promise(done => setTimeout(() => { gone(it); window.__replied = Date.now(); done(json({ id: it.id, tags: it.tags })); }, window.__delay));
+                        if (away) { gone(it); return json({ id: it.id, tags: it.tags }); }
                         if (body.decision === 'unignore') { it.tags = it.tags.filter(x => x !== 'ignored').concat('for review'); return json({ id: it.id, tags: it.tags }); }
                         if (body.decision === 'unsave') { it.tags = it.tags.filter(x => x !== 'saved'); return json({ id: it.id, tags: it.tags }); }
                     }
@@ -54,11 +56,11 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const heldNote = () => ev(`!!document.querySelector('#group-table-view .group-table-held')`);
             await rest(); await mark();
             // 1) the dots open and close: nothing is released
-            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`);
+            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`);
             await waitFor(`!!document.querySelector('.saved-ledger .menu:not([hidden]) .menu-item')`, at + 'the dots open', 5000);
-            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions for plan-1.md"]').click(); true`); await new Promise(r => setTimeout(r, 250)); // sleep-ok: the menu closes
+            await ev(`document.querySelector('.saved-ledger button[aria-label="More actions: plan-1.md"]').click(); true`); await new Promise(r => setTimeout(r, 250)); // sleep-ok: the menu closes
             // 2) a REFUSED Dismiss: an error, the row stays, and nothing is released
-            await ev(`window.__refuse = true; document.querySelector('.saved-ledger button[aria-label="Dismiss: plan-1.md"]').click(); true`);
+            await ev(`window.__refuse = true; document.querySelector('.saved-ledger button[aria-label="Remove: plan-1.md"]').click(); true`);
             await waitFor(`!!document.querySelector('.toast.error') && [...document.querySelectorAll('.saved-ledger .sl-row')].some(r => /plan-1/.test(r.textContent))`, at + 'a refused Dismiss says why, and the row stays', 8000);
             await arrive(3);
             check(await rows() === 2 && await kept() === 2 && await heldNote(), at + 'after the menu and a refused Dismiss an unrelated new row is still held (rows ' + await rows() + ', kept ' + await kept() + ', note ' + await heldNote() + ')');
@@ -69,7 +71,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // 3) a Dismiss that is accepted after 6.5 s: the row leaves at once when it is, not up to 10 s later
             await ev(`window.__refuse = false; window.__delay = 6500; true`);
             await rest(); await mark();
-            await ev(`document.querySelector('.saved-ledger button[aria-label="Dismiss: plan-1.md"]').click(); true`);
+            await ev(`document.querySelector('.saved-ledger button[aria-label="Remove: plan-1.md"]').click(); true`);
             await waitFor(`!!window.__replied`, at + 'the slow answer came', 12000);
             const t0 = Date.now();
             await waitFor(`document.querySelectorAll('.saved-ledger .sl-row').length === 2 && ![...document.querySelectorAll('.saved-ledger .sl-row')].some(r => /plan-1\\.md/.test(r.textContent))`, at + 'the dismissed row leaves after the slow success', 10000);
@@ -77,7 +79,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             // 4) the person goes ELSEWHERE while a Dismiss is slow, and comes back to a fresh Saved: the late success is for the table it began in, not this one
             await ev(`window.__replied = 0; window.__delay = 6500; true`);
             await rest(); await mark();
-            await ev(`document.querySelector('.saved-ledger button[aria-label^="Dismiss: plan-"]').click(); true`);
+            await ev(`document.querySelector('.saved-ledger button[aria-label^="Remove: plan-"]').click(); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the other table is drawn
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`);
             await waitFor(`!!document.querySelector('.saved-ledger') && document.querySelectorAll('.saved-ledger .sl-row').length >= 2`, at + 'Saved is drawn again (a new table)', 10000);
@@ -86,9 +88,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`!!window.__replied`, at + 'the slow answer of the first table came', 12000);
             await new Promise(r => setTimeout(r, 1200)); // sleep-ok: a redraw the late answer wrongly asked for would have happened by now
             check(await rows() === before && await kept() === before && await heldNote(), at + 'the late answer of the table the person left did not release this one: rows ' + before + ' -> ' + await rows() + ', kept ' + await kept() + ', note ' + await heldNote());
-            await removeBoards(ev, [team]).catch(() => {});
         }
-    } finally { await client.close(); }
+    } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('table_hold_actions_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });
