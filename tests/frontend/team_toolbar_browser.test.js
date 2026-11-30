@@ -42,12 +42,12 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     await shot(`toolbar-${tab.toLowerCase()}-${label}`);
                     const t = await probe(); assert.ok(t, `${tab} has a toolbar row`);
                     const subbar = mobile && tab === 'Agents'; // a phone's Agents toolbar is mock v4's sub-bar, [All N ▾] [Working N], with no search field (task #22446, Gemini MUST-13): team_toolbar_v4 checks it
-                    const noSearch = subbar || (mobile && tab === 'Tasks'); // nor has a phone's Tasks toolbar (mock v4: the state select, Sort and + Task)
+                    const noSearch = subbar || (mobile && ['Tasks', 'Board', 'Knowledge'].includes(tab)); // nor has a phone's Tasks toolbar (mock v4: the state select, Sort and + Task), nor its Board's (All N ▾, View: Table; the search is in Filters) or Knowledge's (Add note, Distill; task #22445)
                     if (!noSearch) edges.push(t.left); // a toolbar with no field has none to line up
                     assert.equal(t.search, !noSearch, `${tab}: the search field ${noSearch ? 'is not' : 'is'} there`);
                     assert.equal(t.filters, want.filters, `${tab}: the Filters icon ${want.filters ? 'is' : 'is not'} there`);
                     assert.equal(t.more, !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
-                    assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : (want.action || ''), `${tab}: the action`); // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
+                    assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : mobile && tab === 'Knowledge' ? 'Distill' : (want.action || ''), `${tab}: the action`); /* a phone's Knowledge says Distill, as mock v4's sub-bar (its name stays Distill knowledge) */ // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
                     if (want.pills) assert.ok(subbar ? t.select && t.working : mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${subbar ? 'the compact select and the Working pill' : mobile ? 'a phone has the compact select' : want.many ? 'seven pills with counts need 62 rem: the compact select stands in at 1280 (#9861)' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select, working: t.working })})`);
                     else assert.ok(!t.pills && !t.select, `${tab}: no pills`);
                     assert.ok(t.last, `${tab}: the action is the last control at the right`);

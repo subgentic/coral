@@ -39,8 +39,11 @@ const TEAM = `qa-design-${Date.now() % 100000}`;
                 const tasks = await searchBox(); assert.equal(!!tasks, !mobile, 'the Tasks tab has its search box (a phone has none: team mock v4, task #22591)');
                 await goTab(ev, settle, 'Board'); await settle(700);
                 assert.equal(await ev(`!!document.querySelector('.mb-search-toggle')`), false, 'no Search disclosure row on any width: the field and its icons are shown directly (#7713)');
-                const m = await searchBox(); assert.ok(m, 'the Board tab has its search box');
+                const toggleFilters = () => ev(`${panel()}.querySelector('.list-bar-toggle').click(); true`); // a phone's Board search is in its Filters: team mock v4's phone sub-bar has none (task #22445)
+                if (mobile) { await toggleFilters(); await settle(300); }
+                const m = await searchBox(); assert.ok(m, mobile ? 'the Board tab has its search box, in its Filters on a phone' : 'the Board tab has its search box');
                 assert.equal(m.ph, 'Search the board', 'the placeholder');
+                if (mobile) { await toggleFilters(); await settle(300); }
                 if (tasks) assert.ok(Math.abs(m.left - tasks.left) <= 1, `the search box's left edge ${m.left} is the Tasks tab's ${tasks.left}`);
                 if (tasks) assert.ok(Math.abs(m.top - tasks.top) <= 6, `its top ${m.top} is the Tasks tab's ${tasks.top} (not 4 px under the tab strip)`);
                 // the toolbar is the Artifacts and Tasks tabs' (#7686): the Filters icon and the More icon (the jumps are its menu items), no text buttons
