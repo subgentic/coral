@@ -290,7 +290,7 @@ function draw() {
             } else {
             groupBtn = groupBtn || btn('btn team-tb-group', '', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); });
             groupBtn.replaceChildren('Group by: ', el('b', null, model.group === 'goal' ? 'Goal' : 'None')); groupBtn.setAttribute('aria-pressed', String(model.group === 'goal')); newTask.before(groupBtn); }
-            const host = phone ? el('div', 'goals-bleed') : body; host.append(list, tb.live); if (phone) body.append(host); // a phone: the rows run to the screen's edges
+            body.append(list, tb.live); // mock v4: phone cards keep the toolbar's side gutter
         }
         const openLeft = !query && !!model.cursor && model.totalOpen != null && model.rows.filter(t => bucket(t) !== 'done').length < model.totalOpen; // more open tasks than the pages loaded (#9121)
         if (query ? queryHasMore() : (model.cursor && (openLeft || model.filter === 'all' || model.filter === 'done'))) body.append(btn('btn goals-more', model.loadingMore ? 'Loading…' : (query ? 'Load more' : openLeft ? 'Load more open tasks' : 'Load more done tasks'), loadMore));
