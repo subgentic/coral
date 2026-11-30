@@ -1,4 +1,5 @@
 // A Needs you question with no choices keeps no empty line (task #22359, walk D: each kept ~70 px under its meta line for a Write an answer shown only on hover, so 30 rows ran ~3900 px).
+// Since task #22901 (the Operator: "adding the extra line always") every row of words at a mouse keeps the hover bar's line 3: under the asker line only that one line is allowed, and no 4th line (an empty one above the bar was task #22995).
 // At 1280 its Write an answer is a hover control at the right, beside Dismiss: the row is as tall as its lines, a hover moves nothing, and the button opens the question. At 390 the
 // button is in the row, as before, and no hover copy shows. Drives Chrome over CDP through agent_view_harness.js.
 // On the shared row library (task #22474, mock v4 "Plain question (no preset choices): Desktop puts Write an answer in Hover Bar (0 dead gap); Phone shows it inline"):
@@ -31,11 +32,12 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 const seen = e => e.getClientRects().length && R(e).height > 0 && getComputedStyle(e).visibility !== 'hidden';
                 const lowest = Math.max(...[...r.querySelectorAll('.nl-title, .nl-body > .nl-meta, .nl-body > .ir-choices, .nl-body > .ir-body-own, .nl-side > *, .nl-check-hit, :scope > .ir-kind')].filter(seen).map(e => R(e).bottom)); // what is drawn: a hidden line's kept room is the empty line this checks for
                 const btn = (sel, words) => [...r.querySelectorAll(sel)].filter(e => words.includes(e.textContent.trim()) && seen(e)).length;
-                return { h: Math.round(b.height), tail: Math.round(b.bottom - lowest - pad), body: btn('.nl-body .nl-actions button', ['Write an answer']), hover: btn('.nl-hover-actions button', ['Write an answer', 'Answer']) }; })`;
+                const tracks = cs.gridTemplateRows.split(' ').map(parseFloat), gap = parseFloat(cs.rowGap) || 0, kept = Math.round((tracks[2] || 0) + gap), extra = tracks.slice(3).filter(t => t > 0).length; // task #22901: at a mouse a row's hover bar has its own line 3, and no line after it
+                return { h: Math.round(b.height), tail: Math.round(b.bottom - lowest - pad), kept, extra, body: btn('.nl-body .nl-actions button', ['Write an answer']), hover: btn('.nl-hover-actions button', ['Write an answer', 'Answer']) }; })`;
             const rest = await ev(read);
             assert.equal(rest.length, 3, `${w}: three question rows ` + JSON.stringify(rest));
             if (!mobile) {
-                if (!rest.every(r => r.tail >= -1 && r.tail <= 2 && r.body === 0 && r.hover === 0)) failures.push('1280: at rest a question with no choices is as tall as its lines, no empty line for a hidden button ' + JSON.stringify(rest)); // collected, so 390 is still checked
+                if (!rest.every(r => r.tail >= -1 && r.tail <= r.kept + 2 && r.extra === 0 && r.body === 0 && r.hover === 0)) failures.push('1280: at rest a question with no choices is as tall as its lines plus the row\'s fixed hover line (task #22901), no empty line for a hidden button ' + JSON.stringify(rest)); // collected, so 390 is still checked
                 const p = await ev(`(() => { const b = document.querySelectorAll('${T} .nl-row.nl-question')[1].getBoundingClientRect(); return { x: Math.round(b.left + b.width / 3), y: Math.round(b.top + 12) }; })()`);
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y }); await ev(framesJs(12));
                 const hov = await ev(read);
