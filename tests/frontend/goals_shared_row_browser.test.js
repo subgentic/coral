@@ -114,7 +114,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             await ev(`document.querySelector('${T} .ir-goal .ir-fold').click(); true`);
             for (const theme of ['dark', 'light']) { await swapTheme(ev, theme); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'drawn', 5000); await shot(`goals-shared-row-${w}-${theme}`); } await swapTheme(ev, 'light');
             // Flat tasks: every task at depth 0, its team on each row and its goal in the context line
-            await ev(`document.querySelector('.goals-view-switch').click(); true`);
+            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'flat'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); // View's panel picks the view (task #22678; was: View toggled it)
             await waitFor(`document.querySelectorAll('${T} .goal-decision-flat .ir-task').length >= 4`, `${at}Flat tasks lists every task`, 15000); await ev(framesJs(4));
             const flat = await ev(M.readRowsJs(`${T} .goal-decision-flat`));
             assert.ok(flat.every(r => r.depth === 0 && /ir-task/.test(r.cls)), `${at}every flat row is a task at depth 0`);
@@ -126,7 +126,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             assert.ok(await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-link .ir-flag')].every(f => { const p = document.createElement('i'); p.style.color = 'var(--text-muted)'; document.body.append(p); const want = getComputedStyle(p).color; p.remove(); return getComputedStyle(f).color === want; })`) && await ev(`[...document.querySelectorAll('${T} .goal-decision-flat .ir-task')].some(r => r.querySelector('.ir-flag'))`), `${at}each flat task's goal flag shares the muted reference colour`);
             await assertContextNumbers(ev, `goals flat ${w}`, { need: 1 });
             await shot(`goals-flat-tasks-${w}-light`);
-            await ev(`document.querySelector('.goals-view-switch').click(); true`);
+            await ev(`(() => { const s = document.getElementById('inbox-goals-view'); s.value = 'nested'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2 && !document.querySelector('${T} .goal-decision-flat:not([hidden])')`, `${at}back to Nested`, 8000);
             console.log(`ok ${w}`);
         }
