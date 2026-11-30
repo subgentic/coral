@@ -123,7 +123,7 @@ const AGENTS = (waiting) => waiting ? [
             await ev(`document.querySelector('#group-table-view .nl-visible-group > button').click(); true`);
             await waitFor(`!!document.querySelector('#needs-group-by-menu button')`, at + 'Group by choices');
             await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b => b.textContent.trim() === 'None').click(); true`);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-meta a')].some(a => a.textContent.includes('Ship 169'))`, at + 'the flat row retains its goal link');
+            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-meta a')].some(a => a.title.includes('Ship 169'))`, at + 'the flat row retains its goal link');
 
 
             // The shared search still narrows and clears the ledger.

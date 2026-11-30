@@ -22,7 +22,7 @@ const BASE=require('./test_base').BASE;
    await set('goal');await waitFor(`document.querySelectorAll('.activity-folder .al-group-head').length>=2`,width+': Goal: goal headings');
    assert.equal(await ev(`document.querySelectorAll('.activity-folder .al-subgroup-head').length`),0,width+': Goal: no task headings');
    assert.ok(await ev(`document.querySelectorAll('.activity-folder .al-row').length`)>=8,width+': Goal: the records are plain rows under their goal (not shut with a task)');
-   assert.ok(await ev(`[...document.querySelectorAll('.activity-folder .al-row')].some(r=>/Write the plan/.test(r.textContent))`),width+': Goal: a row still names its task');
+   assert.ok(await ev(`[...document.querySelectorAll('.activity-folder .al-row')].some(r=>[...r.querySelectorAll('a, button')].some(a=>/Write the plan/.test(a.title||a.textContent))||/Write the plan/.test(r.textContent))`),width+': Goal: a row still names its task');
    await set('task');await waitFor(`document.querySelectorAll('.activity-folder .al-subgroup-head').length===2`,width+': Goal and task: task headings');
    assert.equal(await ev(`localStorage.getItem('coral-inbox-activity-group-mode')`),'task',width+': kept in this browser, under Activity\'s own key (#22043)');
    await set('none');await waitFor(`document.querySelectorAll('.activity-folder .al-group-head').length===0`,width+': None again');
