@@ -29,7 +29,7 @@ function assertLinedUp(rows, at = '', { statusW = 114 } = {}) {
     const base = Math.min(...rows.filter(r => r.kind != null).map(r => r.kind - 30 * r.depth)); // a list of one kind hides that kind's icon (task #22765): the levels are counted from the rows that still show one
     for (const r of rows) {
         assert.ok(r.status && Math.abs(r.status[1] - r.status[0] - statusW) <= 1, `${at}${r.title}: R3 is ${statusW} px ` + JSON.stringify(r));
-        assert.ok(r.titleR <= (r.team ?? r.agent ?? r.status[0]) + 1, `${at}${r.title}: its title stops before the right side ` + JSON.stringify(r));
+        assert.ok(r.titleR <= ((r.inlineTeam ? null : r.team) ?? r.agent ?? r.status[0]) + 1, `${at}${r.title}: its title stops before the right side ` + JSON.stringify(r));
         if (Number.isFinite(base) && r.kind != null) assert.ok(Math.abs(r.kind - base - 30 * r.depth) <= 1, `${at}${r.title}: ${r.depth} levels in, 30 px each ` + JSON.stringify(r));
     }
 }
