@@ -42,7 +42,7 @@ function unavailable(goal) {
 }
 function render(data, notes, a) {
     const goal = a.dataset.kind === 'goal', number = `${goal ? 'goal' : 'task'} #${a.dataset.id}`;
-    card.replaceChildren();
+    card.replaceChildren(); card.classList.toggle('ref-preview-goal-card', goal);
     if (sheet) card.append(el('div', 'ref-preview-grab'));
     const heading = el('div', 'ref-preview-heading'), title = el('div', 'ref-preview-title', data.title), num = el('span', 'ref-preview-number', number); heading.append(title, num); card.append(heading);
     const meta = el('div', 'ref-preview-meta'), word = goal ? ({ active: 'Open', proposed: 'Proposed', done: 'Completed', blocked: 'Blocked', dropped: 'Dropped' }[data.state] || data.state) : data.status === 'completed' ? 'Completed' : statusWord(data, data.status === 'review_pending');
@@ -61,7 +61,7 @@ function render(data, notes, a) {
     footer.append(el('span', 'ref-preview-muted', [stamp && `${sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
     if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { const { taskHref } = await importOnce('./task_navigation.js'); await copyText(new URL(taskHref(boardTeamKey(a.dataset.server, a.dataset.team), Number(a.dataset.id)), location.href).href); }));
-    actions.append(button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a))); footer.append(actions); card.append(footer); place();
+    const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
 }
 async function show(a) {
     if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);

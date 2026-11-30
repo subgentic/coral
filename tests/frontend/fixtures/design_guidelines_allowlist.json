@@ -40,6 +40,11 @@
    "radius: 5px": 1,
    "radius: 999px": 2
   },
+  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": {
+   "radius: 999px": 1,
+   "radius: 16px 16px 0 0": 1,
+   "radius: 2px": 1
+  },
   "coral-go/pkg/frontend/static/css/cm_shadow.css": {
    "radius: 2px": 2
   },
@@ -183,5 +188,8 @@
   "coral-go/pkg/frontend/static/platform/native.js": {
    "radius: inline 3px": 1
   }
+ },
+ "approved_mock_exceptions": {
+  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": "Operator-approved mock #22764, coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235: round state/priority pills,16px sheet top corners,2px grab handle. Exact computed shapes pinned by chat_ref_preview_browser."
  }
 }
