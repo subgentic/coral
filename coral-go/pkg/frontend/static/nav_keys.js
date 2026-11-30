@@ -1,0 +1,66 @@
+/* The keyboard keys that move about the dashboard, loaded on first use (shortcuts.js keeps only the keydown that matches them, so the start bundle does not carry them):
+ * Cmd/Ctrl+1 to 9 open the top tabs (task #23249), Alt/Option+Down and Up the next agent or team, Cmd/Ctrl+Shift+F Search all chats. */
+import { importOnce } from './import_once.js';
+import { state } from './state.js';
+import { sessionTeamKey } from './server_base.js';
+
+const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+
+// The top tabs as they show, left to right: a tab hidden on this Coral (Computers, Artifacts, the Hub's Chats) is not counted, so the keys follow the bar the person sees,
+// not a list. Under 640 px the bar is one Menu button and no tab shows: the keys do nothing there.
+const shownTabs = () => [...document.querySelectorAll('.top-nav-tabs .top-nav-tab')].filter(t => !t.hidden && t.getClientRects().length > 0);
+
+/** Cmd/Ctrl+N: the Nth tab of the bar, opened as a click on it opens it. */
+export function openTab(n) {
+    const tab = shownTabs()[n - 1];
+    if (tab) tab.click();
+}
+
+/** Each of the first nine tabs names its key: in its tooltip ("Agents (Cmd+2)") and to a screen reader (aria-keyshortcuts). Done again when the pointer or the focus comes to the bar, so a tab shown
+ *  or hidden since shifts the numbers before anyone reads them. */
+export function labelTabs() {
+    const mac = onMac(), shown = shownTabs();
+    for (const t of document.querySelectorAll('.top-nav-tabs .top-nav-tab')) {
+        if (!('baseTitle' in t.dataset)) t.dataset.baseTitle = t.getAttribute('title') || '';
+        const n = shown.indexOf(t) + 1, base = t.dataset.baseTitle;
+        if (n >= 1 && n <= 9) {
+            const title = `${base || t.dataset.label || t.firstChild?.textContent?.trim() || ''} (${mac ? 'Cmd' : 'Ctrl'}+${n})`.trim();
+            if (t.title !== title) t.title = title;
+            if (t.getAttribute('aria-keyshortcuts') !== `${mac ? 'Meta' : 'Control'}+${n}`) t.setAttribute('aria-keyshortcuts', `${mac ? 'Meta' : 'Control'}+${n}`);
+        } else {
+            if (base) t.title = base; else t.removeAttribute('title');
+            t.removeAttribute('aria-keyshortcuts');
+        }
+    }
+}
+
+export function wireTabKeys() {
+    labelTabs();
+    const nav = document.querySelector('.top-nav-tabs');
+    if (!nav || nav._tabKeys) return;
+    nav._tabKeys = true;
+    nav.addEventListener('pointerover', labelTabs, { passive: true });
+    nav.addEventListener('focusin', labelTabs);
+}
+
+/** Open Inbox > All chats with its search box under the cursor (Cmd/Ctrl+Shift+F, and the command list's Search all chats). */
+export function searchAllChats() {
+    window.switchNavTab('hub-inbox');
+    importOnce('./inbox_tab.js').then(m => m.selectInboxTab('chats')).then(() => {
+        let tries = 0;
+        const find = () => { const box = document.getElementById('gt-search'); if (box && box.getClientRects().length) box.focus(); else if (++tries < 20) setTimeout(find, 50); }; // sleep-ok: the folder draws over frames
+        find();
+    });
+}
+
+/** The next or previous agent of the list, as it is drawn (Alt/Option+Down and Up), and the next or previous team. */
+export function moveAgent(by) {
+    const rows = [...document.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length && r.dataset.name);
+    const at = rows.findIndex(r => r.getAttribute('aria-current') === 'true'), to = rows[(at + by + rows.length) % rows.length] || null;
+    if (to) window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { pointer: false }); // the keyboard stays where it is: the next press moves on (a message box would keep the arrows)
+}
+export function moveTeam(by) {
+    const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))];
+    const at = teams.indexOf(state.selectedTeam || (state.currentSession && sessionTeamKey(state.currentSession)) || '');
+    if (teams.length) window.openTeamPage(teams[(at + by + teams.length) % teams.length], { tab: state.lastTeamTab || 'goals' });
+}
