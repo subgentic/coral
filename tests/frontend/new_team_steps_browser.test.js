@@ -96,6 +96,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
         await S.run('step 2 is "Step 2 of 3: Members": a template select ("Blank team" first, templates with their member counts), a More menu, Add member, Back, Cancel, Next, no tabs', async () => {
             await reopen(); await t.to(2);
             assert.match(await stepLine(ev), /^Step 2 of 3: Members/);
+            await ev(`document.getElementById('team-more-toggle').click(); true`); await settle(200); // the template select is under More (task #23237)
             const o = await ev(`[...window.__nt.find(window.__nt.dlg(${N.team}), 'select', ${N.template}).options].map(o => o.textContent.trim())`);
             assert.match(o[0], /^Blank team/); assert.ok(o.slice(1).some(x => /\(\d+ members?\)/.test(x)), `templates show their member counts (${JSON.stringify(o)})`);
             assert.ok(await t.has('button', /^More/i), 'a More menu button');
@@ -103,7 +104,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await footer(N.next, 'step 2');
         });
         await S.run('step 2: the More menu holds Import a template, Import from a folder, Save this team as a template', async () => {
-            await t.click('button', /^More/i); await settle(200); await t.click('button', /^Template options/i); await settle(200);
+            await t.click('button', /^Template options/i); await settle(200);
             const items = await names('[role=menuitem]');
             for (const want of [/Import a template/i, /Import from a folder/i, /Save this team as a template/i]) assert.ok(items.some(x => want.test(x)), `${want} in ${JSON.stringify(items)}`);
             await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(150);
