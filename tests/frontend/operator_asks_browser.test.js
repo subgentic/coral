@@ -18,6 +18,8 @@ const LONG = 'Which of the two \u202edesigns do we ship? ' + 'We have weighed th
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev);
             const at = `${w}: `;
+            await ev(`localStorage.removeItem('coral-needs-question-read'); true`); // each viewport starts with the same two unread asks; #22675 counts unread questions, and the previous viewport opened these IDs
+
             // the server's list, and the posts the page makes
             await ev(`(() => { window.__asks = [{ board: 'team', kind: 'ask', id: 41, asker: 'Lead', text: ${JSON.stringify(LONG)}, at: '2026-10-31T01:00:00Z' }, { board: 'team', board_label: 'Sprout team', kind: 'wait', id: 7, asker: 'Dev', text: 'may I delete the old table?', at: '2026-10-31T02:00:00Z' }];
                 window.__posts = []; window.__failPost = false; const orig = window.fetch.bind(window);
