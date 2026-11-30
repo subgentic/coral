@@ -127,7 +127,7 @@ const AGENTS = (waiting) => waiting ? [
             await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b => b.textContent.trim() === 'None').click(); true`);
             const goalRef = `document.querySelector('#group-table-view .nl-permission .ir-title-meta .ir-refs a.ir-numbered[title="#5 Ship 169"]')`;
             await waitFor(`${goalRef}`, at + 'the flat row retains its inline goal link');
-            assert.deepEqual(await ev(`(() => { const a = ${goalRef}; return [a.textContent, a.getAttribute('aria-label'), a.closest('.ir-refs').nextElementSibling?.querySelector('.team-label-link')?.textContent.trim()]; })()`), ['#5', '#5 Ship 169', 'team-a'], at + 'number only, full accessible name, before its team');
+            assert.deepEqual(await ev(`(() => { const a = ${goalRef}; return [a.textContent, a.getAttribute('aria-label'), a.closest('.ir-row').querySelector('.ir-side > .ir-team .team-label-link')?.textContent.trim()]; })()`), ['#5', '#5 Ship 169', 'team-a'], at + 'number only, full accessible name, and the team in the team column');
             await assertContextNumbers(ev, at + 'flat goal reference');
 
 
