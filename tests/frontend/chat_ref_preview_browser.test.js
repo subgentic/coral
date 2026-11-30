@@ -67,6 +67,13 @@ const sceneShots = require('./helpers/scene_shots');
    assert.ok(await ev(`window.__previewReads.includes('/api/remote/box-2/api/board/preview-team/tasks/22678')`),'read preserves the link computer and team');
    await ev(`document.querySelector('.ref-preview-copy').click();true`);await waitFor(`decodeURIComponent(window.__previewCopied||'').includes('@box-2/preview-team')`,'copy preserves remote identity');
    await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await ev(`(async()=>{const base=window.__coralStatic||'/static/';const g=await(await import(base+'goal_text.js')).renderGoalText('Follow task #22678 for goal #301. Bare #123 remains text.',{server:'local',team:'preview-team'});g.id='goal-page-preview-words';document.getElementById('preview-scene').append(g);const host=document.createElement('article');host.id='task-page-preview-words';document.getElementById('preview-scene').append(host);(await import(base+'team_tasks_page.js')).renderTaskPage(host,{id:22730,board_id:'preview-team',title:'Task page words',body:'Follow task #22678 for goal #301. Bare #123 remains text.',status:'completed',assigned_to:'Developer'},{project:'preview-team',onBack:()=>{},openGoal:()=>{}});return true;})()`);
+   await waitFor(`document.querySelectorAll('#task-page-preview-words .team-task-md .chat-task-ref').length===2`,'task page description uses shared references');
+   assert.equal(await ev(`document.querySelectorAll('#goal-page-preview-words .chat-task-ref').length`),2,'goal description uses shared references');
+   assert.ok(await ev(`document.getElementById('goal-page-preview-words').textContent.includes('Bare #123 remains text.')&&!document.querySelector('#goal-page-preview-words [data-id="123"]')`),'bare page numbers remain plain');
+   await ev(`document.querySelector('#goal-page-preview-words [data-id="22678"]').${width===390?'click':'focus'}();true`);
+   await waitFor(`document.querySelector('.ref-preview')?.textContent.includes('Mock: Saved page rows')`,'goal page reference opens the same card');
+   await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   }
  } finally {await client.close();}
  console.log('PASS task and goal previews: delayed keyboard focus, phone tap, fields, actions, geometry, Escape and unavailable state');

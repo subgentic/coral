@@ -7,10 +7,12 @@ const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js');
 const { keepBreaks } = await importOnce('./goal_guide.js'); // single line breaks stay breaks
 
-/** @param {string} text @param {{ server?: string }} [opts] @returns {Promise<HTMLElement>} */
-export async function renderGoalText(text, { server } = {}) {
+/** @param {string} text @param {{ server?: string, team?: string }} [opts] @returns {Promise<HTMLElement>} */
+export async function renderGoalText(text, { server, team } = {}) {
     await loadSafeMarkdown().catch(() => { /* renderSafe's own fallback: plain text */ });
     const { node } = renderSafe(keepBreaks(text));
     node.classList.add('goal-md');
-    return linkArtifactRefsIn(node, { server });
+    linkArtifactRefsIn(node, { server });
+    if (team && /(task|goal)\s+#\d/i.test(text)) (await importOnce('./chat_task_refs.js')).linkTaskRefs(node, team, server);
+    return node;
 }
