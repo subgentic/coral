@@ -397,9 +397,9 @@ let needsTab = browserLocal.get(NEEDS_TAB_KEY) === 'agent' ? 'agent' : 'you';
 const tabKinds = { you: '', agent: '' }; // the kind pill of each tab, kept apart
 const isAgentRow = s => !!(s.waitItem || (s.review && stillWaitingOnAgent(s.review)));
 const refOf = s => s.review || s.agentRef; // what the agent-state reader takes: a file's own fields, or the item's agent and team // a reply from the agent brings the file back to Waiting on you
-// Waiting on an agent has two options of its own in the Filters panel (the mock): the agent's state, and Group by Agent. Kept in this browser; the other tab never sees them.
+// Waiting on an agent has options of its own: the agent's state in the Filters panel, and Agent / Goal / None in the header's one Group by (task #23162, mock v3). Kept in this browser; the other tab never sees them.
 const AGENT_STATE_KEY = 'coral-inbox-agent-state', AGENT_GROUP_KEY = 'coral-inbox-agent-group';
-let agentState = ['awake', 'asleep', 'archived'].includes(browserLocal.get(AGENT_STATE_KEY)) ? browserLocal.get(AGENT_STATE_KEY) : '', agentGroup = browserLocal.get(AGENT_GROUP_KEY) === 'agent', agentGoal = browserLocal.get(AGENT_GROUP_KEY) === 'goal';
+let agentState = ['awake', 'asleep', 'archived'].includes(browserLocal.get(AGENT_STATE_KEY)) ? browserLocal.get(AGENT_STATE_KEY) : '', agentGroup = browserLocal.get(AGENT_GROUP_KEY) === 'agent', agentGoal = !['agent', 'none'].includes(browserLocal.get(AGENT_GROUP_KEY)); // Goal until the person picks, as Waiting on you (mock v3, task #23162)
 const agentHeading = r => { const ws = AW.agentWaitState(refOf(r)), who = markHidden(ws.who || 'Unknown agent', { strict: true }); return { key: `agent:${ws.who}`, label: `${who}${ws.state ? ` \u00b7 ${AW.STATE_WORD[ws.state]}` : ''}` }; }; // Group by Agent: a heading per agent, with its state
 const groupedAgents = () => agentGroup && needsTab === 'agent'; // grouped by agent, the heading says who and in what state: a row does not say it again (mock v3, #20147)
 const goalHeading = (r, rows) => { const g = r.goal && r.goal.id ? r.goal : null, n = rows.filter(x => isAgentRow(x) && !x.review?.starred && (g ? x.goal?.id === g.id : !x.goal?.id)).length; return { key: `goal:${g ? g.id : 'none'}`, label: `${g ? `Goal #${g.id}${g.title ? ` \u00b7 ${markHidden(String(g.title), { strict: true })}` : ''}` : NO_GOAL} \u00b7 ${n} waiting` }; }; // Group by Goal on Waiting on an agent (mock v3): a heading per goal, rows with none under No goal
@@ -407,10 +407,10 @@ const agentStateOk = s => !agentState || AW.agentWaitState(refOf(s)).state === a
 const inTab = s => (needsTab === 'agent' ? isAgentRow(s) && agentStateOk(s) : !isAgentRow(s));
 const setAgentState = v => { agentState = v; browserLocal.set(AGENT_STATE_KEY, v); needsOrder = null; needsState.shown = null; renderInboxNav(true); };
 const setAgentGroup = v => { agentGroup = v === 'agent'; agentGoal = v === 'goal'; browserLocal.set(AGENT_GROUP_KEY, agentGroup || agentGoal ? v : 'none'); needsOrder = null; needsState.shown = null; renderInboxNav(true); };
-/** The two Filters-panel fields of Waiting on an agent: Agent state (All, Awake, Asleep, Archived) and Group by (None, Agent, Goal). */
+/** The Filters-panel field of Waiting on an agent: Agent state (All, Awake, Asleep, Archived). Its Group by is the header's (task #23162). */
 const agentFields = () => {
     const field = (cls, label, value, options, onChange) => { const l = DT.el('label', `list-bar-field ${cls}`), sel = DT.el('select', 'field list-bar-select'); for (const [v, t] of options) { const o = DT.el('option', null, t); o.value = v; sel.append(o); } sel.value = value; sel.addEventListener('change', () => onChange(sel.value)); l.append(DT.el('span', 'list-bar-field-label', label), sel); return l; };
-    return [field('inbox-agent-state-field', 'Agent state', agentState, [['', 'All'], ['awake', 'Awake'], ['asleep', 'Asleep'], ['archived', 'Archived']], setAgentState), field('inbox-agent-group-field', 'Group by', agentGroup ? 'agent' : agentGoal ? 'goal' : 'none', [['none', 'None'], ['agent', 'Agent'], ['goal', 'Goal']], setAgentGroup)];
+    return [field('inbox-agent-state-field', 'Agent state', agentState, [['', 'All'], ['awake', 'Awake'], ['asleep', 'Asleep'], ['archived', 'Archived']], setAgentState)];
 };
 const setNeedsTab = tab => { if (tab === needsTab) return; tabKinds[needsTab] = needsFilters.kind; needsTab = tab; browserLocal.set(NEEDS_TAB_KEY, tab); needsFilters = { ...needsFilters, kind: tabKinds[tab] || '' }; persistNeedsFilters(); needsOrder = null; needsState.shown = null; liveGoals(); renderInboxNav(true); };
 const GROUP_REVIEW_KEY = 'coral-inbox-group-review-goal';
@@ -502,7 +502,8 @@ function inboxNeedsToolbar() {
     const shownKinds = needsKinds.filter(k => rows.some(s => NF.kindOf(s) === k));
     const counts = shownKinds.map(k => rows.filter(s => NF.kindOf(s) === k).length);
     const moreReviews = moreReviewsToCome(); // keep the active-window paging guard from integ
-    const ledgerPills = { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, {key:'new',label:'Unread',count:rows.filter(needsUnread).length}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
+    const agentKinds = [['review', 'Sent back'], ['answered_ask', 'Answered ask'], ['comment_sent', 'Comment sent']].map(([key, label]) => ({ key, label, count: rows.filter(x => (x.waitItem ? x.waitItem.kind : 'review') === key).length })).filter(k => k.count || k.key !== 'comment_sent'); // Waiting on an agent names its own kinds (task #23162): nothing there is unread
+    const ledgerPills = needsTab === 'agent' ? { label: 'Show agents waiting on', current: needsFilters.kind || 'all', menuItems: [{ key: 'all', label: 'All', count: rows.length }, ...agentKinds], items: [{ key: 'all', label: 'All' }, ...agentKinds], onPick: key => { needsNewOnly = false; needsFilters = { ...needsFilters, kind: key === 'all' ? '' : key }; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } } : { label: 'Show Needs you', current: needsNewOnly ? 'new' : needsFilters.kind || 'all', menuItems: [{key:'all',label:'All'}, {key:'new',label:'Unread',count:rows.filter(needsUnread).length}, ...shownKinds.map((key,i) => ({key,label:NF.KIND_LABEL[key],count:key === 'review' && moreReviews ? `${counts[i]}+` : counts[i]}))], items: [{key:'all',label:'All'},{key:'new',label:'Unread'},{key:'question',label:'Questions'}], onPick: key => { needsNewOnly = key === 'new'; needsFilters = {...needsFilters,kind:['all','new'].includes(key) ? '' : key}; persistNeedsFilters(); needsOrder = null; renderInboxNav(true); } };
     const node = needsBar.draw({
         filters: needsFilters,
         options: { team: { values: teams, labels: {} }, agent: { values: names, labels: {} }, goal: { values: goalNames, labels: {} } },
@@ -525,7 +526,7 @@ function inboxNeedsToolbar() {
     if (groupToggle && needsTab === 'agent') groupToggle.hidden = true; // that tab has its own Group by
     else if (groupToggle) groupToggle.hidden = (!!needsFilters.kind && needsFilters.kind !== 'review') || (!reviewItems().length && needsFilters.kind !== 'review');
     node.querySelectorAll('.nl-visible-group').forEach(e => e.remove()); // Group by and Show tasks: both are drawn again below
-    { if (groupToggle) groupToggle.hidden = true; const visible = needsGroupButton(groupMode === 'none' ? 'none' : 'goal', setGroupMode, { tintWhenGrouped: true }); (node.querySelector('.list-bar-search-row') || node).append(visible); if (groupMode !== 'none') visible.after(needsTasksButton(needsShowTasks, setNeedsShowTasks)); const box = node.querySelector('input[type=search]'); if (box) { box.placeholder = 'Search Needs you'; box.setAttribute('aria-label', 'Search Needs you'); } }
+    { if (groupToggle) groupToggle.hidden = true; const agentTab = needsTab === 'agent', visible = agentTab ? needsGroupButton(agentGroup ? 'agent' : agentGoal ? 'goal' : 'none', setAgentGroup, { modes: [['agent', 'Agent'], ['goal', 'Goal'], ['none', 'None']], tintWhenGrouped: true }) : needsGroupButton(groupMode === 'none' ? 'none' : 'goal', setGroupMode, { tintWhenGrouped: true }); (node.querySelector('.list-bar-search-row') || node).append(visible); if (agentTab ? agentGoal : groupMode !== 'none') visible.after(needsTasksButton(needsShowTasks, setNeedsShowTasks)); /* Waiting on an agent: one Group by, Agent / Goal / None (task #23162); Show tasks with Goal only */ const box = node.querySelector('input[type=search]'); if (box) { box.placeholder = 'Search Needs you'; box.setAttribute('aria-label', 'Search Needs you'); } }
     node.querySelectorAll('.skip-link, .inbox-filter-note').forEach(e => e.remove()); /* the bar is kept between draws: what was added to it last time goes first */
     const skip = DT.el('a', 'skip-link', 'Skip to the list'); skip.href = '#'; skip.addEventListener('click', e => { e.preventDefault(); document.querySelector('#group-table-view .nl-row, #group-table-view tbody tr:not(.dt-group) button, #group-table-view tbody tr:not(.dt-group) a')?.focus(); }); node.prepend(skip); // a keyboard user passes the search and filters (walk 7 M3)
     node.querySelectorAll('.inbox-needs-tabs').forEach(e => e.remove());
@@ -1682,17 +1683,56 @@ function needsAbout(s) {
     const r = s.review, a = s.operatorAsk, task = s.board_task && s.board_task.status === 'in_progress' ? s.board_task : s.task;
     return { team: r?.team || boardTeamKey(sessionServer(s), a?.board || s.board_project || task?.board || ''), goalId: Number(r?.goal_id || a?.goal_id || s.goal?.id || task?.goal_id) || 0, goalTitle: r?.goal_title || a?.goal_title || s.goal?.title || task?.goal_title || '', taskId: Number(r?.task_id || a?.task_id || task?.id) || 0, taskTitle: r?.task_title || a?.task_title || task?.title || '' };
 }
+/** Waiting on an agent on the shared ledger (task #23162, the #19904 card's facts on the shared row): the kind chip, the question as an answered ask's title, "Waiting on X" with the agent's state (and how long an asleep one has slept), Wake or Start agent first, then Open file or Open agent and Nudge; the rest in the row's More. null for a row that waits on the Operator. */
+const sleptFor = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return Number.isFinite(m) ? (m < 60 ? `${m}m` : m < 2880 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`) : ''; };
+function agentWaitOf(s) {
+    if (!isAgentRow(s)) return null;
+    const it = s.waitItem, ws = AW.agentWaitState(refOf(s)), grouped = groupedAgents(), who = markHidden(ws.who || (it ? it.agent?.name : s.review.produced_by) || 'the agent', { strict: true });
+    const team = it ? boardTeamKey(LOCAL_SERVER, it.board || '') : needsAbout(s).team;
+    const line = DT.el('span', 'nl-wait-line');
+    if (!grouped) {
+        line.append(AW.waitTarget(agentLink(who, { board: team, session: ws.live?.session_id || '' })));
+        const chip = AW.stateChip(refOf(s)); if (chip) { if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(' ', chip); }
+    }
+    const kind = it ? it.kind : 'review', wakeNode = grouped ? null : AW.wakeButton(ws, it?.kind);
+    const wake = wakeNode ? { label: `${wakeNode.textContent} ${who}`, title: wakeNode.getAttribute('aria-label'), primary: true, run: () => wakeNode.click() } : null;
+    const actions = [], more = [];
+    if (it) { if (it.kind === 'comment_sent') actions.push({ label: 'Open thread', run: () => openWaitItem(s) }); }
+    else actions.push({ label: 'Open file', run: () => openNeedsItem(s) });
+    if (ws.live) actions.push({ label: 'Open agent', run: () => openInAgents({ ...ws.live, server: sessionServer(s) }) });
+    if (ws.state === 'awake') actions.push({ label: 'Nudge', title: `Nudge ${who}`, run: () => AW.nudge(it || s.review, ws) });
+    more.push(...AW.menuItems(it || s.review, ws, { addNote: () => openNeedsItem(s), openBoard: () => go(keyRoute('team', team)) }).filter(m => !/^Nudge /.test(m.label)));
+    more.push({ label: 'Stop waiting', title: 'Take it off this list; nobody is told', run: () => { if (it) { WA.dismiss(it); renderInboxNav(true); } else importOnce('./artifact_review.js').then(m => m.ignoreRow(s.review.team, s.review)).then(() => renderInboxNav(true)).catch(() => {}); } });
+    return {
+        chip: kind === 'answered_ask' ? { text: 'Answered ask', tone: 'blue' } : kind === 'comment_sent' ? { text: 'Comment sent', tone: 'blue' } : { text: '↺ Sent back', tone: 'amber' },
+        title: it ? WA.titleOf(it) : null, line, note: kind === 'answered_ask' ? 'No reply or task update yet' : '', wake, actions, more,
+    };
+}
+/** Grouped by Agent (mock v3, #20147): one head per agent, in the order of its longest-waiting row, with its name, its state, Wake or Start agent once, Open agent and Nudge; the team once when its rows share one. */
+function agentHeads(rows) {
+    const by = new Map(); for (const r of rows) { const ws = AW.agentWaitState(refOf(r)), k = ws.who || (r.waitItem ? r.waitItem.agent?.name : r.review?.produced_by) || ''; if (!by.has(k)) by.set(k, { ws, rows: [] }); by.get(k).rows.push(r); }
+    return [...by].map(([k, g]) => {
+        const ws = g.ws, first = g.rows[0], who = markHidden(k || 'Unknown agent', { strict: true }), line = DT.el('span', 'nl-wait-line'), chip = AW.stateChip(refOf(first));
+        if (chip) { if (ws.state === 'asleep' && ws.live?.last_timestamp) { const t = sleptFor(ws.live.last_timestamp); if (t) chip.append(` ${t}`); } line.append(chip); }
+        const w = AW.wakeButton(ws, first.waitItem?.kind), wake = w ? { label: `${w.textContent} ${who}`, title: w.getAttribute('aria-label'), primary: true, run: () => w.click() } : null;
+        const actions = [...(ws.live ? [{ label: 'Open agent', run: () => openInAgents({ ...ws.live, server: sessionServer(first) }) }] : []), ...(ws.state === 'awake' ? [{ label: 'Nudge', title: `Nudge ${who}`, run: () => AW.nudge(first.waitItem || first.review, ws) }] : [])];
+        const teams = new Set(g.rows.map(r => r.waitItem ? boardTeamKey(LOCAL_SERVER, r.waitItem.board || '') : needsAbout(r).team)), teamKey = teams.size === 1 ? [...teams][0] : undefined;
+        return { key: `agent:${k}`, rows: g.rows, head: { title: who, line, wake, actions, more: [], teamKey, team: teamKey && !activeNeedsTeam ? { key: teamKey, full: teamLabel(teamKey, first.board_label || ''), name: first.board_label || '' } : null } };
+    });
+}
 function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };
     const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
     const hid = v => markHidden(String(v || ''), { strict: true });
-    return needsLedger({ rows, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, showTasks: groupReviews && needsShowTasks, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
+    const agentTab = needsTab === 'agent', grouped = agentTab ? agentGroup || agentGoal : groupReviews;
+    return needsLedger({ rows, state: needsState, more: !agentTab && moreReviewsToCome(), grouped, showTasks: grouped && !groupedAgents() && needsShowTasks, groupLabel: agentTab ? (agentGroup ? 'Agent' : agentGoal ? 'Goal' : 'None') : '', groupHeads: groupedAgents() ? agentHeads : undefined, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
         agentRef: s => { const who = needsAgentName(s); return who ? { name: hid(who), board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.review ? s.review.session_id || '' : s.session_id } : null; }, // R2: the asker, sender or uploader
         teamRef: s => { if (activeNeedsTeam) return null; /* a team's page says its team once, in its header */ const team = needsAbout(s).team; return splitKey(team).name ? { key: team, full: teamLabel(team, s.board_label || ''), name: s.board_label || '' } : (t => t ? { text: t } : null)(multipleServers() ? pagingServerLabel(serverOf(s)) : teamOf(s)); }, // R1: the row's own team name, not its board id (#11895)
         goalFacts: a => goals.find(g => g.board_id === a.team && Number(g.id) === a.goalId) || null, openTask: a => go({ view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }), searching: !!queries.needs.trim() || NF.isFiltered(needsFilters), decidedFile: s => !!s.review && decidedWithNews(s.review), keyOf: s => `${sessionServer(s)}:${s.session_id}`, about: needsAbout, unread: needsUnread, name: s => s.skillReview ? skillLine(s.skillReview) : s.goalDone?.title || needsName(s), 
         words: s => s.operatorAsk ? askOpened(s.operatorAsk) : askOf(s) || s.waiting_summary || '', quoteFileQuestion: s => !!s.review && !decidedWithNews(s.review), linkQuestion, fileQuestion: s => s.review && decidedWithNews(s.review) ? `${decidedWord(s.review)} · ${Number(s.review.new_comments)} new comments` : [questionOf(s), Number(s.review?.new_comments) > 0 ? `${Number(s.review.new_comments)} new comments` : ''].filter(Boolean).join(' · '), contextNote: s => s.operatorAsk ? questionContextNote(s.operatorAsk) : s.goalDone?.new_comments > 0 ? 'New comments' : s.proposal && carriesInstructions(s.proposal) ? 'Carries instructions' : '', // a row's Approve makes the task as proposed, so the row says when it carries instructions (#11389)
         fileCommented: s => { const line = s.review && commentedNode(s.review); return line ? [commentedQuote(s.review), line].filter(Boolean) : null; }, // the For review table's You commented line and quote (#20735), on the ledger's file row (#22262)
-        questionExtra: s => agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); },
+        phoneCount: needsTab !== 'agent' ? undefined : () => { const yours = allNeeds().filter(x => !isAgentRow(x)); return `${yours.length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount())}${moreReviewsToCome() ? '+' : ''} · ${yours.filter(needsUnread).length} new`; }, // Needs you counts Waiting on you only, as the badges do (#19904): the agent tab's count is on its tab
+        agentWait: agentWaitOf, agentWaitKind: s => !isAgentRow(s) ? '' : s.waitItem ? s.waitItem.kind : 'review', questionExtra: s => agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); },
         
         eligible: s => !!(s.waitItem || s.review || s.operatorAsk || s.welcome || s.autorun || s.proposal || s.goalDone || promptCanSelect(s)),
         secondaryActions: s => !isItem(s) ? rowActions(s) : [], onFoldChange: () => document.querySelector('.inbox-fold-all')?.sync(), kindIcon: NF.kindIcon, open, openTerminal: s => { markQuestionRead(s); openInAgents(s); }, readQuestion: markQuestionRead, bulkActions: needsBulkActions(), dismissPrompt: s => promptCanSelect(s) ? promptDismiss(s).catch(e => showToast(e.message || 'Not dismissed', true)) : undefined,
