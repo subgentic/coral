@@ -1138,7 +1138,7 @@ function teamsBar() {
 
 // ── Saved ────────────────────────────────────────────────────────────────
 let savedBar = null;
-/** The Saved page's toolbar (#8602): the search, the Open | Done pills and the Filters icon (Type, Team, From, Saved since, Sort) on the same filters as the sidebar's Display options. */
+/** The Saved page's toolbar (#8602; mock v4, task #22754): the search, All / Files / Messages and the Filters icon (Show Open or Done, Type, Team, From, Saved since, Sort) on the same filters as the sidebar's Display options. */
 /** Saved's All · Files · Messages switch (mock v4, task #22405; beside Open/Done, the Orchestrator's option 2): a filter of the tab's rows in the page, remembered per viewer, no request. */
 const SAVED_KINDS = [['all', 'All'], ['file', 'Files'], ['message', 'Messages']], SAVED_KIND_KEY = 'coral-inbox-saved-kind';
 let savedKind = (k => (SAVED_KINDS.some(([key]) => key === k) ? k : 'all'))(browserLocal.get(SAVED_KIND_KEY));
@@ -1160,9 +1160,18 @@ function inboxSavedToolbar() {
         });
     }
     const v = saved.savedView(), filters = saved.savedFiltersNow(), options = saved.savedPageOptions();
-    const node = savedBar.draw({ filters, options,
-        pills: { label: 'Show', current: v.tab, items: [{ key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }], onPick: key => saved.setSavedTab(key) } }); // a two-part switch with no numbers: the count is said once, above the list (#22108)
-    if (!node.querySelector('.agent-copy')) (node.querySelector(':scope > .list-bar-search-row') || node).append(agentCopyButton('saved_messages', 'The Operator\u2019s Saved list (Inbox, Saved): messages kept for later.')); // on the header row, like Needs you (#18802)
+    const node = savedBar.draw({ filters, options }); // mock v4 (task #22754): no Open | Done segment and no robot on the bar; Open / Done is the Filters panel's first field (the Orchestrator's ruling)
+    const panel = node.querySelector('.list-bar-menu');
+    let show = panel?.querySelector(':scope > .saved-show-field');
+    if (panel && !show) {
+        show = document.createElement('label'); show.className = 'list-bar-field saved-show-field';
+        const word = document.createElement('span'); word.className = 'list-bar-field-label'; word.textContent = 'Show';
+        const pick = document.createElement('select'); pick.className = 'field list-bar-select'; pick.id = 'inbox-saved-show';
+        for (const [key, text] of [['open', 'Open'], ['done', 'Done']]) { const o = document.createElement('option'); o.value = key; o.textContent = text; pick.append(o); }
+        pick.addEventListener('change', () => saved.setSavedTab(pick.value));
+        show.append(word, pick); panel.prepend(show);
+    }
+    const pick = show?.querySelector('select'); if (pick && pick.value !== v.tab) pick.value = v.tab;
     node.querySelector('.inbox-folder-head')?.classList.toggle('sr-only', isPhoneLayout()); // the phone's app bar says Saved: the head is for a screen reader, and the census knows a label by this class (task #22720)
     savedKindSwitch(node);
     return { node, signature: JSON.stringify([filters, v.tab, v.totals, options, countSavedReviews(), savedKind, savedKindTally()]) };

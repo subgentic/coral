@@ -189,8 +189,8 @@ export function buildListBar(spec, onChange, hooks = {}) {
     const apply = next => { f = clean(trimmed(next)); announce = true; onChange({ ...f }); };
     const later = next => { clearTimeout(timer); timer = setTimeout(() => apply(next), DEBOUNCE_MS); };
     const typed = next => { if (!spec.commitOnEnter) later(next); }; // commitOnEnter: a typed word is sent on Enter, not after a pause (a bar whose search is a request to another computer)
-    // the first field that is drawn: a hidden one (the Inbox's Server field with one computer, showField) takes no focus, and the panel would open with the focus on the page (#8812)
-    const focusFirstField = () => (fields.find(x => !x.wrap.hidden) || fields[0])?.input.focus();
+    // the first field drawn, a page's own too (Saved's Show, task #22754): a hidden one (the Inbox's Server field with one computer) takes no focus (#8812)
+    const focusFirstField = () => menu.querySelector(':not([hidden])>:is(select,input)')?.focus();
     // the panel of a collapsible bar: opened and shut by the icon (the state is the panel's owner's to keep: hooks.onPanel)
     const setOpen = (open, { focus = false, silent = true } = {}) => {
         if (!tog) return;
