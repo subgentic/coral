@@ -379,5 +379,5 @@
 }
 
 /* A group head is the organization around the items, not what is needed: its title (goal, team, agent or not tied) and its count are muted and regular, like its #id; the item rows below keep the strong, primary text (task #23171, the Operator). Still a link: the underline comes on hover or focus (inbox_row.css), the 44 px phone target is unchanged. */
-:root .ir-row.nl-group-head > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
-:root .ir-row.nl-group-head > .ir-main > .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
+:root .ir-row[data-ledger-head] > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
+:root .ir-row[data-ledger-head] > .ir-main > .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
