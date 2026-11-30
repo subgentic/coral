@@ -129,8 +129,8 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
             await S.run(`${label}: the goal page's "N tasks" opens the Tasks tab with that goal chosen (#7878)`, async () => {
                 await ev(`localStorage.removeItem('coral-task-filters:${TEAM}'); true`);
                 await goTab(ev, settle, 'Goals');
-                await waitFor(`!!document.querySelector('${panel} .dt-primary')`, 'the goals table', 10000);
-                await ev(`[...document.querySelectorAll('${panel} .dt-primary')].find(b => b.textContent.includes(${JSON.stringify(G1)})).click(); true`);
+                await waitFor(`!!document.querySelector('${panel} .ir-row .ir-name')`, 'the goals table', 10000); // the goals are shared rows (task #22534 era): the title button is .ir-name
+                await ev(`[...document.querySelectorAll('${panel} .ir-row .ir-name')].find(b => b.textContent.includes(${JSON.stringify(G1)})).click(); true`);
                 await waitFor(`!!document.querySelector('.goals-tasks-link')`, 'the goal page with its task count', 10000);
                 assert.equal(await ev(`document.querySelector('.goals-tasks-link').textContent`), '3 tasks');
                 assert.equal(await ev(`document.querySelector('.goals-progress').textContent`), '0 of 3 tasks done', 'the sentence reads as it did');
