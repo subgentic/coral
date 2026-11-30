@@ -13,6 +13,7 @@
 .team-card-top { display: flex; align-items: center; gap: 8px; width: 100%; font-weight: var(--fw-strong); }
 .team-card-icon { width: 20px; text-align: center; color: var(--text-secondary); }
 .team-card-check { margin-left: auto; color: var(--accent); }
+[data-theme="light"] .team-card-check { color: var(--accent-dim); }
 .team-card-desc { font-size: var(--fs-md); }
 .team-card-roles { color: var(--text-secondary); font-size: var(--fs-base); margin-top: auto; }
 .team-more-toggle { min-height: var(--control-touch-height, 44px); }
