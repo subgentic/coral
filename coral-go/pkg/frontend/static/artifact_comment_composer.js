@@ -48,7 +48,7 @@ export function createComposer({ st, render, run, ownHex }) {
         row.append(count, ...(tray && !editOf ? [tray.picker()] : []), ...(actions ? [actions] : [cancel, send]));
         const hint = editOf || review ? '' : st.hint?.() || '', hintEl = hint ? el('p', 'ac-note ac-hint', hint) : null; // always drawn with its line; shown while the file waits for review (the review bar toggles it with the file's state, #15128)
         if (hintEl) { hintEl.id = `ac-hint-${++hintSeq}`; const on = !!st.hintOn?.(); hintEl.hidden = !on; if (on) ta.setAttribute('aria-describedby', `${hintEl.id} ${how.id}`); } // a screen reader hears it where the person types
-        const elsewhereNote = elsewhere && st.reviewDrafts ? el('p', 'ac-note ac-old-reply-note', `This thread is on ${cm.fromVersion != null ? 'v' + cm.fromVersion : 'an earlier version'}. Reply posts to it there now; it is not kept with your drafts.`) : null;
+        const elsewhereNote = elsewhere && st.reviewDrafts ? el('p', 'ac-note ac-old-reply-note', 'Reply posts to that thread now; it is not kept with your drafts.') : null;
         if (elsewhereNote) { elsewhereNote.id = `ac-old-reply-${++hintSeq}`; ta.setAttribute('aria-describedby', `${elsewhereNote.id} ${how.id}`); }
         const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this private. Send comments or Send delivers it to the agent.') : null;
         if (draftHint) { draftHint.id = `ac-draft-hint-${++hintSeq}`; ta.setAttribute('aria-describedby', `${draftHint.id} ${how.id}`); }
