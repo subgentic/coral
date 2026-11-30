@@ -65,14 +65,17 @@ async function readJson(path) {
 
 /** The description as the Inbox shows it (Markdown: bullets, not raw hyphens). The text is on screen as plain text first; the rendered DOM replaces it when the renderer is there, with the Inbox's link policy
  *  (an artifact link only when this server has it). A failure leaves the plain text, never markup. */
-async function renderTaskText(host, text, server) {
+async function renderTaskText(host, text, project) {
+    const { server, name } = splitKey(project);
     try {
         await loadSafeMarkdown().catch(() => {});
         let opts;
         try { const { artifactLinkPolicy } = await importOnce('./inbox_coral.js'); const policy = await artifactLinkPolicy(text, server); if (typeof policy === 'function') opts = { linkPolicy: policy }; } catch { /* links stay as the renderer's default has them */ }
         const { node, partial } = renderSafe(text, opts);
         if (partial || !host.isConnected) return; // the renderer did not load: the plain text stays; or the page was left
-        node.classList.add('team-task-md'); linkArtifactRefsIn(node, { server }); host.replaceWith(node);
+        node.classList.add('team-task-md'); linkArtifactRefsIn(node, { server });
+        if (/(task|goal)\s+#\d/i.test(text)) (await importOnce('./chat_task_refs.js')).linkTaskRefs(node, name, server);
+        if (host.isConnected) host.replaceWith(node);
     } catch { /* the plain text stays */ }
 }
 
@@ -473,7 +476,7 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
     const facts = factsOf(task, ctx); page.append(facts);
     if (task.status === 'review_pending') importOnce('./task_review_size.js').then(m => m.showReviewSize(ctx.project, task, facts, acts.reload)).catch(() => {}); // the size guard's warning goes above the facts, only on a change over the limit (#21027)
  if (task.version) { const versions = el('div', 'task-version-slot'); page.append(versions); importOnce('./task_versions.js').then(m => m.taskVersionHistory(ctx.project, task, acts.reload)).then(section => { if (versions.isConnected) versions.append(section); }).catch(() => {}); }
-    if (task.body) { const b = el('div', 'team-task-body'), doc = Object.assign(el('pre', 'team-task-text'), { textContent: task.body }); linkArtifactRefsIn(doc, { server: ctx && ctx.project ? splitKey(ctx.project).server : undefined }); b.append(el('h3', 'goals-sub', 'Description'), doc); page.append(b); renderTaskText(doc, task.body, ctx && ctx.project ? splitKey(ctx.project).server : undefined); }
+    if (task.body) { const b = el('div', 'team-task-body'), doc = Object.assign(el('pre', 'team-task-text'), { textContent: task.body }); linkArtifactRefsIn(doc, { server: ctx && ctx.project ? splitKey(ctx.project).server : undefined }); b.append(el('h3', 'goals-sub', 'Description'), doc); page.append(b); renderTaskText(doc, task.body, ctx.project); }
     const followUps = followUpsSection(task, ctx); if (followUps) page.append(followUps);
     Promise.all([importOnce('./task_detail_html.js'), importOnce('./task_list.js')]).then(([m, list]) => { // the dialog's other sections, escaped as it escaped them
         if (!page.isConnected) return;
