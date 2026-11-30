@@ -320,6 +320,7 @@ const (
 
 var queryIdentityReads = map[string]string{
 	"board_messages.go subscriber_id":      queryBoard,
+	"reef_feed.go from":                    "GET /api/board/{project}/reef?from=: the start of the window as a time (RFC 3339), not a person; an Operator-only route, never an agent token or Coral Hub (task #22935)",
 	"skills_attach_live.go session_id":     queryLookup, // POST live/{name}/skills?session_id=: names the running agent the Operator attaches a skill to; an Operator-only route (an agent token, a key and Coral Hub get 403), and the session must be the one the {name} in the path names (#12676)
 	"agent_mcp.go session_id":              queryLookup, // GET live/{name}/mcp-servers?session_id=: names the session whose CLI configuration is listed; an Operator-only route, never an agent token or Coral Hub (#9769)
 	"agent_skills_loaded.go session_id":    queryLookup, // GET live/{name}/loaded-skills?session_id=: names the session whose loaded skills are listed; an Operator-only route, never an agent token or Coral Hub (#9769)

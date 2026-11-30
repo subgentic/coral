@@ -87,7 +87,7 @@ func (s *TaskStore) ReefContextSamples(ctx context.Context, sessionIDs []string,
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `SELECT u.id AS id, u.session_id AS session_id, u.model AS model, u.input_tokens AS input_tokens, u.recorded_at AS recorded_at FROM token_usage u
 		JOIN (SELECT MAX(id) AS id FROM token_usage WHERE session_id IN (SELECT value FROM json_each(?)) AND recorded_at >= ? AND recorded_at < ?
-		      GROUP BY session_id, substr(recorded_at, 1, 16) ORDER BY substr(recorded_at, 1, 16) LIMIT ?) m ON m.id = u.id`,
+		      GROUP BY session_id, substr(recorded_at, 1, 16) ORDER BY substr(recorded_at, 1, 16), id LIMIT ?) m ON m.id = u.id`,
 		ids, reefSecond(from), reefSecond(to.Add(time.Second)), limit+1+reefSlack); err != nil {
 		return nil, err
 	}

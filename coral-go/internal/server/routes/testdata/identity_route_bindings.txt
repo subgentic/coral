@@ -86,6 +86,8 @@ GET /api/board/{project}/paused | board-claims
 GET /api/board/{project}/peek | board-claims
 GET /api/board/{project}/proposals | board-claims | operator-only
 GET /api/board/{project}/queue | board-claims
+GET /api/board/{project}/reef | board-claims | operator-only
+GET /api/board/{project}/reef/now | board-claims | operator-only
 GET /api/board/{project}/relay-targets | board-claims
 GET /api/board/{project}/reminder | board-claims | operator-only
 GET /api/board/{project}/review-size | board-claims +token-session

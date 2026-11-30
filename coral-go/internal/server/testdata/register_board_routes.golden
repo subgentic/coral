@@ -55,6 +55,8 @@ GET /api/board/{project}/paused | (*BoardHandler).GetPaused-fm
 GET /api/board/{project}/peek | (*BoardHandler).PeekAgent-fm
 GET /api/board/{project}/proposals | (*BoardHandler).ListProposals-fm
 GET /api/board/{project}/queue | (*BoardHandler).MergeQueue-fm
+GET /api/board/{project}/reef | (*SessionsHandler).ReefFeed-fm
+GET /api/board/{project}/reef/now | (*SessionsHandler).ReefNow-fm
 GET /api/board/{project}/relay-targets | (*BoardHandler).ListRelayTargets-fm
 GET /api/board/{project}/reminder | (*BoardHandler).GetSubscriberReminder-fm
 GET /api/board/{project}/review-size | (*BoardHandler).GetReviewSizeSetting-fm
