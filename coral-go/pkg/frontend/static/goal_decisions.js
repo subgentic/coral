@@ -41,12 +41,26 @@ export function goalFoldButton() {
     b.classList.add('goals-fold-all'); foldButtons.add(b); b.sync();
     return b;
 }
-/** The toolbar's View switch: Nested (goal > task > files and questions) or Flat tasks (every task of the goals in one list, each with its team and goal). */
+/** The toolbar's View (task #22678, mock v4): the folder's one panel button. It names the view (Nested: goal > task > files and questions, or Flat tasks: every task in one list) and opens the panel that holds
+ * the View choice, the State menu and the other filters; the Filters icon and the State button are gone from the bar. `tog` is the list bar's panel button, so it keeps its aria-expanded and its count of filters on. */
 const viewButtons = new Set();
-export function goalViewButton() {
-    const b = button('btn btn-small goals-view-switch', '', () => { flat = !flat; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); });
-    b.sync = () => { b.replaceChildren(el('span', 'gv-lead', 'View: '), el('b', null, flat ? 'Flat tasks' : 'Nested')); b.setAttribute('aria-pressed', String(flat)); b.title = flat ? 'Show goals with their tasks nested' : 'Show every task in one flat list'; b.setAttribute('aria-label', b.title); };
-    b.sync(); viewButtons.add(b); return b;
+const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); };
+export function goalViewToggle(tog) {
+    if (!tog.sync) {
+        const badge = tog.querySelector('.display-badge'), name = tog.title;
+        tog.classList.add('goals-view-switch');
+        tog.sync = () => { const words = flat ? ['Flat tasks', 'Flat ("Show tasks")'] : ['Nested', 'Nested (Goal > Task > Items)'], b = el('b'); b.append(el('span', 'gv-short', words[0]), el('span', 'gv-long', words[1])); tog.replaceChildren(el('span', 'gv-lead', 'View: '), b, badge); tog.dataset.view = flat ? 'flat' : 'nested'; tog.setAttribute('aria-label', `View: ${words[0]}. ${tog.title || name}`); };
+        viewButtons.add(tog);
+    }
+    tog.sync(); return tog;
+}
+/** The panel's View field: Nested or Flat tasks. */
+export function goalViewField() {
+    const wrap = el('label', 'list-bar-field goals-view-field'), s = el('select', 'field list-bar-select'); s.id = 'inbox-goals-view';
+    for (const [v, t] of [['nested', 'Nested (Goal > Task > Items)'], ['flat', 'Flat tasks']]) { const o = el('option', null, t); o.value = v; s.append(o); }
+    s.addEventListener('change', () => setFlat(s.value === 'flat'));
+    wrap.sync = () => { s.value = flat ? 'flat' : 'nested'; }; wrap.sync(); viewButtons.add(wrap);
+    wrap.append(el('span', 'list-bar-field-label', 'View'), s); return wrap;
 }
 let mounted = null, reading = 0, changeRevision = 0; const readQueue = [];
 async function limitedRead(run) { if (reading < 3) reading++; else await new Promise(resolve => readQueue.push(resolve)); try { return await run(); } finally { const next = readQueue.shift(); if (next) next(); else reading--; } }

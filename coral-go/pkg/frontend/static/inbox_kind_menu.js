@@ -10,14 +10,18 @@ export function mount(node, pills) {
     const row = node.querySelector('.list-bar-search-row'), group = row.querySelector('.team-tb-pills');
     if (!group || !pills) return;
     const menu = moreMenu('inbox-kind', (pills.menuItems || pills.items).map(it => ({ label: `${it.label}${it.count == null ? '' : ' '+it.count}`, pressed: it.key === pills.current, run: () => pills.onPick(it.key) })), { label: 'Kind', wrapClass: 'inbox-kind-control task-more' });
-    const button = menu.querySelector('button');
-    button.textContent = 'Kind'; button.setAttribute('aria-label', `Kind: ${(pills.menuItems || pills.items).find(it => it.key === pills.current)?.label || 'All'}`);
+    const button = menu.querySelector('button'), word = (pills.menuItems || pills.items).find(it => it.key === pills.current)?.label || 'All';
+    button.setAttribute('aria-label', `Kind: ${word}`);
+    group.classList.add('inbox-kind-strip');
+    if (pills.menuItems) { // Waiting on you (mock v4, task #22678): no chips; "Kind: All" says its value and sits last, at the right
+        const b = document.createElement('b'); b.textContent = word; button.replaceChildren('Kind: ', b);
+        setHidden(group, true); (row.querySelector('.nl-toolbar-actions') || row).append(menu); return;
+    }
+    button.textContent = 'Kind';
     const toggle = row.querySelector('.list-bar-toggle');
     row.insertBefore(menu, toggle?.parentElement === row ? toggle : row.querySelector('.nl-toolbar-actions'));
-    group.classList.add('inbox-kind-strip');
     const fit = () => {
         if (!node.isConnected) { node._kindObserver?.disconnect(); return; }
-        if (pills.menuItems) { setHidden(group, false); setHidden(menu, false); return; } // quick views and Kind are distinct controls in the ledger
         // Measure the unwrapped strip against its search row, excluding the title, the two tabs (their own line) and bulk-action rows.
         setHidden(group, false); setHidden(menu, true);
         const others = [...row.children].filter(e => e !== group && e !== menu && !e.matches('.inbox-folder-head,.inbox-needs-tabs,.needs-more,.team-tb-selection') && e.getClientRects().length);
