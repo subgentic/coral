@@ -293,7 +293,7 @@ func hasPlaceholder(screen string) bool {
 func boxPlaceholder(box string) bool {
 	t := strings.TrimSpace(box)
 	return t == "" || strings.HasPrefix(t, `Try "`) || strings.HasPrefix(t, "Ask Codex to do anything") ||
-		strings.HasPrefix(t, "Type your message") || strings.HasPrefix(t, queuedBoxHint) || hermesHints[t] || agyModeHint(t)
+		strings.HasPrefix(t, "Type your message") || t == queuedBoxHint || hermesHints[t] || agyModeHint(t)
 }
 
 // queuedBoxHint is what Claude draws in its input box while it holds a message of the person's in its queue (a turn or a compaction is running): "Press up to edit queued messages". The box holds no draft then, and
