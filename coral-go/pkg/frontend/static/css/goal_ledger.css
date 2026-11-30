@@ -13,7 +13,7 @@
 /* View is its own menu (task #22888; mock v4 .tb-btn, task #22678): "View: Nested (Goal > Task > Items)", "View: Nested" on a phone; the filters are behind the shared Filters button */
 .inbox-folder-toolbar .goals-view-switch{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border-light);background:var(--bg-secondary);color:var(--text-secondary);font-size:var(--fs-md);font-weight:var(--fw-medium);padding:0 10px;height:auto;min-height:var(--toolbar-control-h,32px);box-sizing:border-box}
 .goals-view-switch .gv-long{display:none}
-@media (min-width:768px){.goals-view-switch .gv-long{display:inline}.goals-view-switch .gv-short{display:none}#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row>.list-bar-search-wrap{flex:0 1 12rem;min-width:10rem}} /* the mock's 190 px search, then View; Collapse all and New goal at the right */
+@container (min-width:63rem){.goals-view-switch .gv-long{display:inline}.goals-view-switch .gv-short{display:none}} /* the long label when the bar's row (a container, layout.css) has room for it beside the one Inbox bar's slots (task #22925); the short one when it has not, so the search never moves */
 @media (max-width:767px),(pointer:coarse){.inbox-folder-toolbar .goals-view-switch{min-height:var(--control-touch-height,44px)}}
 .gl-state-menu>.task-more-btn{font-size:var(--fs-md);height:auto;min-height:var(--toolbar-control-h,32px);padding-block:0;box-sizing:border-box;white-space:nowrap}
 @media (max-width:767px),(pointer:coarse){.gl-state-menu>.task-more-btn{min-height:var(--control-touch-height,44px)}}
@@ -32,7 +32,6 @@
 }
 #group-table-view[data-group='hub-inbox:goals'] .session-group-count{display:none}
 @media(min-width:761px){#group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .material-icons{display:none}}
-@media(min-width:761px){#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row>.list-bar-toggle{margin-left:auto}#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row>.goals-fold-all{margin-left:0}#group-table-view[data-group='hub-inbox:goals'] .list-bar-search-row>.goals-fold-all[hidden]+.team-tb-action{margin-left:var(--toolbar-gap,8px)}} /* Filters at the right, before Collapse all and New goal: the spot it has on Saved, Activity and Needs you (task #22888) */ /* mock v4: Collapse all is its words at desktop; the phone keeps the icon (task #22678) */
 #group-table-view[data-group='hub-inbox:goals'] .group-table-node{margin-top:0}
 #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar{margin-bottom:0}
 /* Goals has no selection bar to reserve below its controls. */

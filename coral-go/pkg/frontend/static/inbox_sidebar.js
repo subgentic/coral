@@ -67,6 +67,7 @@ const DT = await importOnce('./data_table.js'); // the one table (#7743): the Ta
 await loadStyles('needs_actions.css'); // the actions cell's fixed slots (moved out of the start CSS, #12231)
 await loadStyles('inbox_review_groups.css');
 await loadStyles('inbox_folders.css'); // the Saved and Starred folders' cards (#19833)
+await loadStyles('inbox_bar.css'); // one top bar for every Inbox view: the same slots, so switching views moves nothing they share (task #22925)
 await loadStyles('needs_rows_compact.css'); // a computer's Needs you rows, compact: the grid and the labelled buttons (#15722); every rule is under the folded card list, so a phone is unchanged
 await loadStyles('inbox_agent_group.css'); // Group by Agent: the heading's icons and layout, the rows without the state they now say once (#20147)
 await loadStyles('needs_phone.css'); // a phone's Needs you rows: not in the start's stylesheet (page_weight), loaded with the Inbox before a row is drawn

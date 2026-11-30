@@ -463,6 +463,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 }
 @media (max-width: 767px) { /* a phone's mail rows run edge to edge (UI/UX, #9545): no card around them, the page's side padding given back, and no Sort row (a mail list has none) */
     .group-table-view .dt-box.dt-mail-on, #group-table-view[data-group^="hub-inbox:"] .dt-box { margin-inline: calc(-1 * var(--space-2xl)); border-inline: 0; border-radius: 0; }
+    #group-table-view[data-group^="hub-inbox:chats"] .dt-box.dt-box { margin-inline: 0; border-inline: 1px solid var(--table-outer); border-radius: var(--table-radius); } /* but the Inbox's Chats: a card on the 12 px edge of its other views (task #22925) */
     #group-table-view[data-group^="hub-inbox:"] { scrollbar-width: none; }
     #group-table-view[data-group^="hub-inbox:"] .dt-box:not(.dt-mail-on) { border: 0; box-shadow: none; --table-pad-x: 16px; }
     .dt-box.dt-mail-on .dt-sortbar { display: none; }
@@ -755,5 +756,5 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 639px) { :root #group-table-view .gt-toolbar.team-toolbar-selecting > .team-tb-selection { block-size: auto; min-block-size: var(--tb-bar-h); } :root #group-table-view .gt-toolbar.team-toolbar-selecting > .team-tb-selection .dt-bar { padding-block: 0; } } /* a phone's buttons are 44 px targets: the panel is as tall as they are and does not clip them (needs_phone_rows) */
 :root #group-table-view .inbox-starred-folder .dt-td[data-key="star"] > .dt-star { position: relative; inset-inline-end: 14px; } :root #group-table-view .inbox-starred-folder .dt-td[data-key="flags"] > .dt-chat-flags { position: relative; inset-inline-end: 4px; }
 :root #group-table-view .inbox-starred-folder .dt-td[data-key="flags"] { text-align: end; } :root #group-table-view .inbox-starred-folder .dt-chat-flags { flex-direction: row-reverse; }
-@media (max-width: 767px) { #group-table-view[data-group^="hub-inbox:"] .inbox-starred-folder .dt-box { margin-inline: 0; } }
+@media (max-width: 767px) { #group-table-view[data-group^="hub-inbox:"] .inbox-starred-folder .dt-box { margin-inline: 0; border-inline: 0; border-radius: 0; } }
 @media (max-width: 767px) { :root #group-table-view .inbox-starred-folder .dt-table { table-layout: auto !important; } }

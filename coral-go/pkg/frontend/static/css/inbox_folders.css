@@ -23,11 +23,9 @@
 .inbox-folder-toolbar:has([id^="inbox-saved"]) .goals-chip-zero:not([aria-pressed="true"]) { color: var(--text-secondary); }
 .inbox-folder-toolbar:has([id^="inbox-saved"]) .team-tb-pills .goals-chip:not([aria-pressed="true"], :hover) { background: var(--card-fill); } /* the half that is off is white in light, as the mock: grey read as switched off (the designer's check) */
 @container inboxfolder (max-width: 46rem) { .inbox-folder-toolbar:has([id^="inbox-saved"]) .team-tb-pills { display: flex; } .inbox-folder-toolbar:has([id^="inbox-saved"]) .inbox-pill-field { display: none; } } /* two short halves fit a phone's row: the switch stays in sight (the Saved mock at 390) */
-@media (max-width: 767px) { .inbox-folder-toolbar:has([id^="inbox-saved"]) .list-bar-toggle-text { display: inline; } .inbox-folder-toolbar:has([id^="inbox-saved"]) .list-bar-toggle-labeled { gap: 4px; padding: 0 6px; } } /* a phone: "6 saved" as plain words, and "Filters" said, as the Saved mock at 390 */
 /* A starred chat: who and team, then the chat's label, then when and the blue star (#19841) */
 .inbox-starred-folder .inbox-chat-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-block: 6px; min-width: 0; }
 .inbox-chat-who { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-title); font-weight: var(--fw-strong); color: var(--text-primary); }
-@media (max-width: 767px) { .inbox-starred-folder { margin-inline: calc(-1 * var(--space-2xl)); border-inline: 0; border-radius: 0; } } /* a phone: the folders run edge to edge like the list under them (inbox_phone_edge) */
 @media (max-width: 767px) { :root #group-table-view .inbox-starred-folder .inbox-folder-text > button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; } } /* a starred file's name is cut with an ellipsis on a phone (#19870, MUST-2) */
 .inbox-mail-star { margin-inline-end: 6px; font-size: var(--fs-lg); vertical-align: middle; } /* a starred chat's star on a phone, before its date (#19870, MUST-2) */
 .inbox-kind-icon[data-kind="saved_message"]::before { content: 'chat_bubble_outline'; }
