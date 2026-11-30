@@ -77,8 +77,8 @@ const GOALS = [
             assert.ok(bar.viewBadge === null && /^View: Nested/.test(bar.view), `${at}View names the view and carries no filter count: ${JSON.stringify(bar)}`);
             assert.equal(bar.chipInRow, savedChipInRow, `${at}the Team chip is where Saved shows its chip (${savedChipInRow ? 'in the row' : 'not in the row on a phone'}): ${JSON.stringify(bar)}`);
             if (!mobile) { const at3 = await ev(`(() => { const row = document.querySelector('${ROW}'), R = e => e.getBoundingClientRect(), t = R(document.getElementById('inbox-goals-toggle')), f = R(row.querySelector('.goals-fold-all')), n = R(row.querySelector('.team-tb-action')), v = R(document.querySelector('#group-table-view .goals-view-switch'));
-                return { afterView: Math.round(t.left - v.right), toFold: Math.round(f.left - t.right), foldBeforeNew: n.left > f.right }; })()`);
-                assert.ok(at3.afterView > 40 && at3.toFold <= 16 && at3.foldBeforeNew, `${at}Filters is at the right, before Collapse all and New goal, as on Saved and Needs you: ${JSON.stringify(at3)}`); }
+                return { afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right), foldBeforeNew: n.left > f.right, atEdge: Math.round(row.getBoundingClientRect().right - t.right) }; })()`);
+                assert.ok(at3.afterView > 40 && at3.fromNew <= 16 && at3.foldBeforeNew && Math.abs(at3.atEdge) <= 1, `${at}Filters is at the row's right edge, as on every Inbox view; Collapse all and New goal are just left of it (task #22925): ${JSON.stringify(at3)}`); }
             assert.deepEqual(bar.out, [], `${at}every control is inside the ${mobile ? '12 px gutter' : 'screen'}`);
             assert.ok(bar.over <= 0, `${at}no sideways scroll (${bar.over} px)`);
 
@@ -90,9 +90,9 @@ const GOALS = [
             await ev(`document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')[1].click(); true`);
             await waitFor(`document.querySelector('#group-table-view .goals-view-switch').dataset.view === 'flat' && !!document.querySelector('.goal-decision-flat:not([hidden])')`, `${at}Flat tasks is listed`, 8000);
             const flatNow = await ev(`(() => { const R = e => e.getBoundingClientRect(), t = R(document.getElementById('inbox-goals-toggle')), n = R(document.querySelector('${ROW} .team-tb-action')), v = R(document.querySelector('#group-table-view .goals-view-switch'));
-                return { panel: !document.getElementById('inbox-goals-menu').hidden, view: document.querySelector('#group-table-view .goals-view-switch').innerText.replace(/\\s+/g, ' ').trim(), afterView: Math.round(t.left - v.right), toNew: Math.round(n.left - t.right) }; })()`);
+                return { panel: !document.getElementById('inbox-goals-menu').hidden, view: document.querySelector('#group-table-view .goals-view-switch').innerText.replace(/\\s+/g, ' ').trim(), afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right) }; })()`);
             assert.ok(!flatNow.panel && /^View: Flat/.test(flatNow.view), `${at}View says Flat tasks; the filters stay shut: ${JSON.stringify(flatNow)}`);
-            if (!mobile) assert.ok(flatNow.afterView > 40 && flatNow.toNew <= 16, `${at}in Flat tasks (no Collapse all) Filters stays at the right, beside New goal: ${JSON.stringify(flatNow)}`);
+            if (!mobile) assert.ok(flatNow.afterView > 40 && flatNow.fromNew <= 16, `${at}in Flat tasks (no Collapse all) Filters stays at the right, New goal just left of it: ${JSON.stringify(flatNow)}`);
             await ev(`document.querySelector('#group-table-view .goals-view-switch').click(); true`);
             await waitFor(`!document.getElementById('inbox-goals-view-menu').hidden`, `${at}View opens again`, 5000);
             await ev(`document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')[0].click(); true`);
