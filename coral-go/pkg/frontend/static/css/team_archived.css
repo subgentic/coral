@@ -1,5 +1,7 @@
 /* An archived team opened from the Teams page (team_page.js, #21850). Lazy: loaded with the team page, not at start. */
-.team-page-archived { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; border: 1px solid rgba(var(--warning-rgb), 0.5); border-radius: var(--radius-md, 8px); background: rgba(var(--warning-rgb), 0.12); color: var(--text-primary); } /* an archived team (#21850): the notice and Restore team */
+.team-page-archived { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 9px 14px; border: 1px solid rgba(var(--warning-rgb), 0.48); border-radius: var(--radius-md, 8px); background: rgba(var(--warning-rgb), 0.11); color: var(--text-primary); font-size: var(--fs-ledger-meta); line-height: var(--lh-ui); } /* an archived team (#21850): the notice and Restore team, as compact as team mock v4's (52 px on a computer) */
+.team-page-archived > .btn { position: relative; min-height: 0; height: var(--toolbar-control-h); margin: 0; } .team-page-archived > .btn::after { content: ""; position: absolute; inset: -6px 0; } /* a 44 px hit area round the mock's 32 px button */
+.team-archived .goals-new { display: none; } /* an archived team is read-only (team mock v4): no New goal on its Goals tab, on a computer or a phone */
 /* "← Teams /" before the name when the team page was opened from the Inbox's Teams (team_page.js drawCrumb, team mock v4); a phone has its bar's arrow instead */
 .team-page-crumb { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: var(--fs-md); }
 .team-page-crumb-link { color: inherit; text-decoration: none; padding-block: 4px; }
@@ -8,7 +10,7 @@
 @media (max-width: 767px) { .team-page-crumb { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .team-page-crumb { display: none; } }
 .team-page-archived-chip { vertical-align: middle; margin-left: 4px; color: var(--text-secondary); background: var(--bg-tertiary); } /* "Archived" on an archived team's name line (team mock v4) */
-@media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; flex-direction: column; align-items: flex-start; margin: 10px 12px 0; } #team-tabs-row + .team-page-archived > .btn { margin: 0; } } /* a phone's notice sits under the tabs, its button under its words (team mock v4) */
+@media (max-width: 767px) { #team-tabs-row + .team-page-archived, #team-tabs + .team-page-archived { flex: none; gap: 4px 12px; margin: 10px 12px 0; padding: 8px 10px; font-size: var(--fs-base); } } /* a phone's notice sits under the tabs, its words and its button on one wrapping line (team mock v4) */
 /* A phone's team bar (team mock v4, Gemini's MUST-12): ONE 56 px row: the arrow, the name, its status as a compact badge, then + Agent and ⋯. The status line stays for a screen reader (its live region), shortened in
  * the badge (team_page.js shortStatus); a count that needs attention is the team-health button drawn as the count, a tap opens Needs you. A computer draws no badge: its header has the line. Lazy, after team_page.css
  * and mobile.css: the two ids outrank mobile.css's '.team-page #team-page-head' (44px 1fr 44px), which left + Agent and ⋯ one 44 px column and pushed ⋯ off the screen. Columns: arrow, name (cut first), badge,

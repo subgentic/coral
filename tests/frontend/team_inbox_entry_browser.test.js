@@ -66,6 +66,13 @@ const sceneShots = require('./helpers/scene_shots');
             assert.equal(arch.chip, 'Archived', `${at}an Archived chip on the name's line: ${JSON.stringify(arch)}`);
             assert.equal(arch.add, false, `${at}no Add agent on an archived team: ${JSON.stringify(arch)}`);
             assert.deepEqual(arch.calls, [], `${at}opening it does not restore it: no archive call`);
+            // Codex Designer's MUSTs (team mock v4): the notice is as compact as the mock's (52 px on a computer, about 70 on a phone) with a 44 px hit area round its button, and a read-only team's Goals tab has no New goal
+            await waitFor(`!!document.getElementById('goals-search')`, `${at}the archived team's Goals toolbar`, 8000);
+            const fit = await ev(`(() => { const n = document.getElementById('team-page-archived'), b = n.querySelector('button'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = yy => { const e = document.elementFromPoint(x, yy); return !!e && (e === b || b.contains(e)); };
+                return { h: Math.round(n.getBoundingClientRect().height), btn: Math.round(r.height), hit: on(y - 21) && on(y + 21), newGoal: [...document.querySelectorAll('#team-page-view .goals-new')].filter(e => e.getClientRects().length).length }; })()`);
+            assert.ok(fit.h <= (mobile ? 72 : 54) && fit.btn <= 32, `${at}the notice is the mock's height (52 px on a computer, about 70 on a phone): ${JSON.stringify(fit)}`);
+            assert.ok(fit.hit, `${at}Restore team keeps a 44 px hit area: ${JSON.stringify(fit)}`);
+            assert.equal(fit.newGoal, 0, `${at}an archived team's Goals tab has no New goal (read-only, the mock): ${JSON.stringify(fit)}`);
             if (mobile) assert.ok(arch.underTabs && arch.notice === 'Archived — board, goals and tasks are kept.', `${at}a phone's notice is under the tabs, in the mock's words: ${JSON.stringify(arch)}`);
             else {
                 assert.ok(arch.inHead && arch.notice === 'Docs Site is archived. Its board, goals and tasks are kept.', `${at}a computer's notice is under the name: ${JSON.stringify(arch)}`);

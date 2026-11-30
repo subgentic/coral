@@ -262,6 +262,7 @@ function drawHeader() {
     const archived = teamArchived();
     if (archived) h.append(' ', el('span', 'chip team-page-archived-chip', 'Archived')); // an archived team is read-only (team mock v4, "Archived team opened in Inbox"): Archived on its name's line, no Add agent; More keeps Restore team
     for (const id of ['team-page-add-agent', 'team-page-more-add']) { const x = $(id); if (x) x.hidden = archived; }
+    $('team-page-view')?.classList.toggle('team-archived', archived); // read-only: the Goals tab drops New goal (team_archived.css)
     let b = $('team-page-archived'); // an archived team opened from the Teams page says so, with Restore team (#21850)
     if (archived) {
         if (!b) { b = el('div', 'team-page-archived'); b.id = 'team-page-archived'; b.setAttribute('role', 'status'); }
