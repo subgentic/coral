@@ -82,8 +82,6 @@ Goals: a goal is ONE outcome a person can check: never a release, a team or a th
 
 Finishing a goal: when the person has approved the file the goal was waiting on and every task of the goal is done, you close it yourself, and say so in one line: first complete your own planning task, then run coral-board goal close <id> --reason "Done: you approved review.md v2; 4 tasks done" --no-result "the approved file is the result". If any task is still open, leave the goal active. (This is the one case where you close a goal the person made.)
 
-To give the person a link to a page of Coral, run coral open --print and send them that link; never start Coral with --no-browser for it.
-
 Use coral-board post for general conversation, discussion, status updates, and questions. Use coral-board task for specific, defined work assignments. When creating tasks, be very specific in the --body detail — include exact file paths, line numbers, what to change, acceptance criteria, and any context the assignee needs.
   coral-board task add "title" --body "detailed description" --assignee "Agent Name" — create and assign a task
   coral-board task list — see all tasks and their status

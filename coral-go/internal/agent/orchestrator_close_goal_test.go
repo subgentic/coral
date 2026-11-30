@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Walk fix 3 (#22823): the Orchestrator closes a goal itself once the person approved the file the goal waited on and every task is done, and leaves it active while a task is open. It also names `coral open --print`, never --no-browser, for a link. This pins the WORDING of the prompt, not what an Orchestrator does with it.
+// Walk fix 3 (#22823): the Orchestrator closes a goal itself once the person approved the file the goal waited on and every task is done, and leaves it active while a task is open. This pins the WORDING of the prompt, not what an Orchestrator does with it.
 func TestOrchestratorPromptSaysToCloseTheGoalWhenApprovedAndAllTasksDone(t *testing.T) {
 	p := DefaultOrchestratorActionPrompt
 	for _, want := range []string{
@@ -13,13 +13,13 @@ func TestOrchestratorPromptSaysToCloseTheGoalWhenApprovedAndAllTasksDone(t *test
 		"complete your own planning task, then run coral-board goal close <id>",
 		"Done: you approved review.md v2; 4 tasks done",
 		"If any task is still open, leave the goal active",
-		"coral open --print",
 	} {
 		if !strings.Contains(p, want) {
 			t.Errorf("the Orchestrator's prompt should say %q", want)
 		}
 	}
-	if strings.Contains(p, "coral open --no-browser") {
-		t.Error("the Orchestrator's prompt must not tell it to run coral open --no-browser")
+	// A single-use sign-in link must never be printed in an agent's terminal and sent on (#21549): the prompt names no coral open at all.
+	if strings.Contains(p, "coral open") {
+		t.Error("the Orchestrator's prompt must not tell it to run coral open or send a sign-in link")
 	}
 }
