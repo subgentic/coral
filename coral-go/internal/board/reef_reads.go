@@ -87,12 +87,12 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 			switch col {
 			case "created_at":
 				if at, ok := reefParse(t.CreatedAt); ok {
-					keep(ReefEvent{Key: "t:" + itoa(t.ID) + ":added", At: at, Kind: "task.added", Actor: t.CreatedBy, Target: who, Task: t.ID, Title: reefCut(t.Title, reefTitleMax)})
+					keep(ReefEvent{Key: "t:" + reefID(t.ID) + ":added", At: at, Kind: "task.added", Actor: t.CreatedBy, Target: who, Task: t.ID, Title: reefCut(t.Title, reefTitleMax)})
 				}
 			case "claimed_at":
 				if t.ClaimedAt != nil {
 					if at, ok := reefParse(*t.ClaimedAt); ok {
-						keep(ReefEvent{Key: "t:" + itoa(t.ID) + ":assigned", At: at, Kind: "task.assigned", Target: who, Task: t.ID, Title: reefCut(t.Title, reefTitleMax)})
+						keep(ReefEvent{Key: "t:" + reefID(t.ID) + ":assigned", At: at, Kind: "task.assigned", Target: who, Task: t.ID, Title: reefCut(t.Title, reefTitleMax)})
 					}
 				}
 			case "completed_at":
@@ -102,7 +102,7 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 						if t.CompletedBy != nil {
 							by = *t.CompletedBy
 						}
-						keep(ReefEvent{Key: "t:" + itoa(t.ID) + ":done", At: at, Kind: "task.completed", Actor: by, Task: t.ID, Title: reefCut(t.Title, reefTitleMax), Verdict: t.Status})
+						keep(ReefEvent{Key: "t:" + reefID(t.ID) + ":done", At: at, Kind: "task.completed", Actor: by, Task: t.ID, Title: reefCut(t.Title, reefTitleMax), Verdict: t.Status})
 					}
 				}
 			}
@@ -141,12 +141,12 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 				for _, rv := range r.Reviewers {
 					names = append(names, rv.Reviewer)
 				}
-				keep(ReefEvent{Key: "t:" + itoa(w.ID) + ":review:" + itoa(int64(r.Round)), At: at, Kind: "review.requested", Actor: r.DelegatedBy, To: names, Task: w.ID, Title: reefCut(w.Title, reefTitleMax)})
+				keep(ReefEvent{Key: "t:" + reefID(w.ID) + ":review:" + reefID(int64(r.Round)), At: at, Kind: "review.requested", Actor: r.DelegatedBy, To: names, Task: w.ID, Title: reefCut(w.Title, reefTitleMax)})
 			}
 			for _, rv := range r.Reviewers {
 				if (rv.State == "approved" || rv.State == "rejected") && rv.At != "" {
 					if at, ok := reefParse(rv.At); ok {
-						keep(ReefEvent{Key: "t:" + itoa(w.ID) + ":verdict:" + itoa(int64(r.Round)) + ":" + rv.Reviewer, At: at, Kind: "review.verdict", Actor: rv.Reviewer, Task: w.ID, Title: reefCut(w.Title, reefTitleMax), Verdict: rv.State})
+						keep(ReefEvent{Key: "t:" + reefID(w.ID) + ":verdict:" + reefID(int64(r.Round)) + ":" + rv.Reviewer, At: at, Kind: "review.verdict", Actor: rv.Reviewer, Task: w.ID, Title: reefCut(w.Title, reefTitleMax), Verdict: rv.State})
 					}
 				}
 			}
@@ -167,7 +167,7 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 	kinds := map[string]string{"launch": "agent.launched", "restart": "agent.restarted", "sleep": "agent.slept", "wake": "agent.woke"}
 	for _, l := range life {
 		if at, ok := reefParse(l.At); ok {
-			keep(ReefEvent{Key: "l:" + itoa(l.ID), At: at, Kind: kinds[l.Kind], Actor: l.Actor, Target: l.Target})
+			keep(ReefEvent{Key: "l:" + reefID(l.ID), At: at, Kind: kinds[l.Kind], Actor: l.Actor, Target: l.Target})
 		}
 	}
 
@@ -198,11 +198,11 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 				if label == "" {
 					label = x.Board
 				}
-				keep(ReefEvent{Key: "m:" + itoa(p.ID), At: at, Kind: "crossboard", Actor: p.Sender, Board: reefCut(label, 40), Dir: x.Direction})
+				keep(ReefEvent{Key: "m:" + reefID(p.ID), At: at, Kind: "crossboard", Actor: p.Sender, Board: reefCut(label, 40), Dir: x.Direction})
 				continue
 			}
 		}
-		keep(ReefEvent{Key: "m:" + itoa(p.ID), At: at, Kind: "post", Actor: p.Sender, To: reefNamed(p.Content, members, p.Sender)})
+		keep(ReefEvent{Key: "m:" + reefID(p.ID), At: at, Kind: "post", Actor: p.Sender, To: reefNamed(p.Content, members, p.Sender)})
 	}
 
 	sort.SliceStable(out, func(i, j int) bool {
@@ -217,7 +217,7 @@ func (s *Store) ReefEvents(ctx context.Context, project string, members []string
 	return out, nil
 }
 
-func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+func reefID(n int64) string { return strconv.FormatInt(n, 10) }
 
 // reefNamed is the members a post's text names with an @, in the order of the list, except the writer.
 func reefNamed(content string, members []string, sender string) []string {
