@@ -31,11 +31,13 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             for (const [tab, panel] of [['tasks', 'team-panel-tasks'], ['artifacts', 'team-panel-artifacts']]) {
+                const prim = tab === 'tasks' ? '.ir-row[data-task-id] .ir-name' : '.dt-primary'; // the Tasks tab is rows of the shared library since #22464
                 await Page.navigate({ url: BASE + `/team/${B}/${tab}` }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
-                await waitFor(`document.querySelectorAll('#${panel} .dt-primary').length >= 2`, `${tab}: rows`, 20000);
-                const sizes = await titles(`#${panel} .dt-primary`);
+                await waitFor(`document.querySelectorAll('#${panel} ${prim}').length >= 2`, `${tab}: rows`, 20000);
+                const sizes = await titles(`#${panel} ${prim}`);
                 const want = mobile ? '16px 400' : '13px 400'; // a phone's team Tasks and Artifacts lists are the shared phone form (#12230): mail rows, whose title is the Inbox's 16 px
-                assert.ok(sizes.length >= 2 && sizes.every(s => s === want), at + `${tab}: every title is ${want}: ` + sizes.join(', '));
+                if (tab === 'tasks') assert.ok(sizes.length >= 2 && sizes.every(s => s === sizes[0]), at + `${tab}: every title is the row library's one size: ` + sizes.join(', ')); // rows of the shared library: its title size, the same in every row
+                else assert.ok(sizes.length >= 2 && sizes.every(s => s === want), at + `${tab}: every title is ${want}: ` + sizes.join(', '));
                 for (const t of ['dark', 'light']) { await theme(t); await new Promise(r => setTimeout(r, 450)); await shot(`table-titles-${tab}-${t}-${w}`); } // sleep-ok: the theme's colour transition settles
             }
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');

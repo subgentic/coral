@@ -78,6 +78,7 @@ export const parts = {
         if (!agent.run) markAgent(b, agent.name, { board: agent.board, session: agent.session }); // a running agent's chat opens through the app's one agent-link listener
         return b;
     },
+    goalFlag() { const f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); return f; }, // the goal's flag in its colour, the same before every goal link (mock v4)
     labelNode(text) { return make('span', 'ir-time ir-passive', txt(text)); }, // R4 as a literal word ('Local', 'Hub linked'), not a time
     timeNode(at, style = 'ago') { const t = make('time', 'ir-time ir-passive', rowTime(at, style)); t.dateTime = at || ''; const d = Date.parse(at); if (Number.isFinite(d)) t.title = new Date(d).toLocaleString(); return t; },
     progress(done, total, tone = '') { const w = make('span', `ir-prog${tone ? ` ir-prog-${tone}` : ''}`); w.style.setProperty('--ir-p', `${total ? Math.round(100 * done / total) : 0}%`); w.append(make('b', '', `${done}/${total}`), ' tasks done'); return w; }, // the bar is the strip's ::before; N/M bold, the words muted; tone: the fill's colour
@@ -107,7 +108,7 @@ function segNode(s, i) {
     if (s.quote != null) return make('span', 'ir-quote', `“${txt(s.quote)}”`);
     if (s.strong != null) return make('strong', '', txt(s.strong));
     if (s.agent) { const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
-    if (s.goal) { const n = linkOr(s.goal, 'ir-link', `#${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`), f = svg('goal'); f.classList.add('ir-flag'); f.setAttribute('width', '12'); f.setAttribute('height', '12'); n.prepend(f); return n; } // mock v4: the goal's flag, in its colour, before #ID
+    if (s.goal) { const n = linkOr(s.goal, 'ir-link', `#${s.goal.id} ${txt(s.goal.title)}`, `ctx:${i}`); n.prepend(parts.goalFlag()); return n; } // mock v4: the goal's flag, in its colour, before #ID
     if (s.task) return linkOr(s.task, 'ir-link', `task #${s.task.id} ${txt(s.task.title)}`, `ctx:${i}`); // mock v4: 'task #ID Title'
     if (s.reply) { const w = make('span', 'ir-reply'); const st = make('strong'); st.append(agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', st); return w; } // the agent is bold, as a context line's own agent is
     if (s.node) { const w = make('span'); w.dataset.irOwn = ''; w.append(s.node); return w; } // inline in the line; the view's own node

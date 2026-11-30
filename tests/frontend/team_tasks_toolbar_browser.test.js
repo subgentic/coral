@@ -24,7 +24,7 @@ const board = 'task-tb-' + Date.now().toString(36);
             const bar = await ev(`(() => { const row = document.querySelector('#team-panel-tasks .list-bar-search-row'), btn = row.querySelector('.team-tb-action'), pane = document.getElementById('team-panel-tasks').getBoundingClientRect(), r = btn.getBoundingClientRect();
                 const shown = e => !!e && e.getClientRects().length > 0;
                 return { btnLeft: Math.round(r.left), btnRight: Math.round(r.right), btnShown: shown(btn), paneRight: Math.round(pane.right), rowOver: row.scrollWidth - row.clientWidth, pills: shown(row.querySelector('.team-tb-pills')), select: shown(row.querySelector('.team-tb-select')), text: btn.textContent.trim() }; })()`);
-            assert.ok(bar.btnShown && bar.text === 'New task', width + ': New task is on the toolbar ' + JSON.stringify(bar));
+            assert.ok(bar.btnShown && bar.text === '+ Task', width + ': New task (+ Task) is on the toolbar ' + JSON.stringify(bar));
             assert.ok(bar.btnRight <= bar.paneRight, width + ': New task is whole, not cut at the pane\'s right edge ' + JSON.stringify(bar));
             assert.ok(bar.rowOver <= 1, width + ': the toolbar row does not overflow sideways ' + JSON.stringify(bar));
             assert.ok(bar.pills !== bar.select, width + ': the state choice is the pills or the select, not both nor neither ' + JSON.stringify(bar));
