@@ -110,7 +110,7 @@ const id = n => n.toString(16).padStart(64, '0');
         await openSaved(); await refresh();
         await waitFor(`document.querySelectorAll('.saved-ledger .sl-row').length >= 1`, 'the saved files', 8000);
         const legacy = await ev(`[...document.querySelectorAll('.saved-ledger .sl-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
-        assert.ok(legacy.length === 1 && /\(version 2\)/.test(legacy[0]), 'two saved versions are one Saved row, version 2: ' + JSON.stringify(legacy));
+        assert.ok(legacy.length === 1 && /\bversion 2\b/.test(legacy[0]), 'two saved versions are one Saved row, version 2: ' + JSON.stringify(legacy));
         console.log('PASS a file with several versions: Save, Dismiss and Move to Needs you apply to the whole file; Saved is one row per file');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
