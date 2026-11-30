@@ -5,6 +5,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { boardTeamKey, currentServer } from './server_base.js';
 await loadStyles('chat_task_refs.css');
+await importOnce('./chat_ref_preview.js'); // preview loads with the first task/goal reference, never at startup
 
 const REF = /(?<![\w#/&:.-])(task|goal)\s+#([1-9]\d{2,8})(?![\w-])/gi;
 const SKIP = 'a, button, code, pre, kbd, samp, script, style, [data-file-ref]';

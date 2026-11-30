@@ -1,0 +1,104 @@
+/* #22807: the approved hover card. Loaded only with chat/board task references;
+ * reads use the link's team and computer, never the currently selected chat. */
+import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
+import { boardFetch, boardTeamKey, pathId } from './server_base.js';
+import { isPhoneLayout } from './phone_layout.js';
+import { whenText } from './when_text.js';
+import { copyText } from './utils.js';
+const { statusWord } = await importOnce('./backlog_word.js');
+await loadStyles('chat_ref_preview.css');
+const SELECTOR = 'a.chat-task-ref';
+let anchor = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null;
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
+const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
+const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
+function remove() {
+    clearTimeout(openTimer); cancelClose(); controller?.abort(); controller = null; generation++;
+    card?.remove(); scrim?.remove(); anchor?.classList.remove('ref-preview-active');
+    if (anchor) { anchor.removeAttribute('aria-expanded'); anchor.removeAttribute('aria-controls'); }
+    card = scrim = anchor = null;
+}
+function close({ back = true, focus = false } = {}) {
+    const restore = anchor, wasSheet = sheet; remove(); sheet = false;
+    if (historyOwned && back) { historyOwned = false; history.back(); } else historyOwned = false;
+    if (focus && wasSheet && restore?.isConnected) restore.focus({ preventScroll: true });
+}
+const leave = () => { clearTimeout(openTimer); if (card && !sheet) closeTimer = setTimeout(() => close(), 250); }; // hover grace: the pointer can cross from link to card
+async function navigate(a) {
+    if (historyOwned) { const rest = { ...history.state }; delete rest.coralRefPreview; history.replaceState(rest, ''); }
+    close({back:false}); const goal = a.dataset.kind === 'goal', { go } = await importOnce('./nav.js');
+    go({ view: goal ? 'inbox-goals' : 'inbox-tasks', sub: goal ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) });
+}
+function place() {
+    if (!card || sheet || !anchor?.isConnected) return;
+    const r = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), gap = 10;
+    const left = Math.max(8, Math.min(r.left - 40, innerWidth - c.width - 8)), above = r.bottom + gap + c.height > innerHeight - 8 && r.top > c.height + gap;
+    card.style.left = `${left}px`; card.style.top = `${Math.max(8, above ? r.top - gap - c.height : Math.min(r.bottom + gap, innerHeight - c.height - 8))}px`;
+    card.classList.toggle('ref-preview-above', above); const bounds = card.getBoundingClientRect(); card.style.setProperty('--ref-arrow-x', `${Math.max(left + 16, Math.min(r.left + r.width / 2, bounds.right - 24))}px`); card.style.setProperty('--ref-arrow-y', `${above ? bounds.bottom - 5 : bounds.top - 5}px`);
+}
+function unavailable(goal) {
+    const h = el('div', 'ref-preview-heading'); h.append(el('div', 'ref-preview-title', `This ${goal ? 'goal' : 'task'} is unavailable.`), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${anchor.dataset.id}`)); card.replaceChildren(h, el('div', 'ref-preview-muted', 'Deleted, or on another team.'));
+}
+function render(data, notes, a) {
+    const goal = a.dataset.kind === 'goal', number = `${goal ? 'goal' : 'task'} #${a.dataset.id}`;
+    card.replaceChildren();
+    if (sheet) card.append(el('div', 'ref-preview-grab'));
+    const heading = el('div', 'ref-preview-heading'), title = el('div', 'ref-preview-title', data.title), num = el('span', 'ref-preview-number', number); heading.append(title, num); card.append(heading);
+    const meta = el('div', 'ref-preview-meta'), word = goal ? ({ active: 'Open', proposed: 'Proposed', done: 'Completed', blocked: 'Blocked', dropped: 'Dropped' }[data.state] || data.state) : data.status === 'completed' ? 'Completed' : statusWord(data, data.status === 'review_pending');
+    const state = el('span', 'ref-preview-pill', word || 'Queued'); state.classList.toggle('ref-preview-ok', goal ? data.state === 'active' || data.state === 'done' : data.status === 'completed'); state.classList.toggle('ref-preview-warn', data.status === 'review_pending' || data.state === 'blocked'); meta.append(state);
+    if (goal) { const r = data.rollup || {}, total = ['done','active','blocked','queued'].reduce((n,k) => n + (Number(r[k]) || 0), 0); meta.append(el('span', '', `${r.done || 0} of ${total} tasks done`)); }
+    else {
+        if (data.priority) meta.append(el('span', 'ref-preview-pill', data.priority[0].toUpperCase() + data.priority.slice(1)));
+        if (data.assigned_to) { const who = el('span', 'ref-preview-assignee'), av = el('span', 'ref-preview-avatar', data.assigned_to[0]); av.setAttribute('aria-hidden', 'true'); who.append(av, document.createTextNode(data.assigned_to)); meta.append(who); }
+    }
+    card.append(meta);
+    if (!goal && data.goal_id) { const g = el('a', 'ref-preview-goal', `⚑ goal #${data.goal_id}${data.goal_title ? ' ' + data.goal_title : ''}`); g.href = '#'; g.addEventListener('click', e => { e.preventDefault(); const target = document.createElement('a'); Object.assign(target.dataset, a.dataset, { kind: 'goal', id: String(data.goal_id) }); navigate(target); }); card.append(g); }
+    const latest = notes.filter(n => typeof n?.content === 'string').sort((x,y) => String(y.created_at || '').localeCompare(String(x.created_at || '')) || Number(y.id) - Number(x.id))[0];
+    const body = goal ? data.done_when || data.doneWhen || data.outcome : latest?.content || data.body;
+    if (body) { const note = el('div', 'ref-preview-note'); note.append(el('b', '', goal ? 'Done when' : latest ? `Latest note${whenText(latest.created_at) ? ' · ' + whenText(latest.created_at) : ''}` : 'Body'), el('div', 'ref-preview-note-text', body)); card.append(note); }
+    const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
+    footer.append(el('span', 'ref-preview-muted', [stamp && `${sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${approved} of ${reviewers.length} approved` : data.verification?.state === 'verified' ? 'approved' : ''].filter(Boolean).join(' · ')));
+    const actions = el('div', 'ref-preview-buttons');
+    if (!goal) actions.append(button('ref-preview-copy', 'Copy link', async () => { const { taskHref } = await importOnce('./task_navigation.js'); await copyText(new URL(taskHref(boardTeamKey(a.dataset.server, a.dataset.team), Number(a.dataset.id)), location.href).href); }));
+    actions.append(button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a))); footer.append(actions); card.append(footer); place();
+}
+async function show(a) {
+    if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);
+    if (anchor === a && card) return;
+    const wasSheet = sheet; remove(); anchor = a; sheet = isPhoneLayout();
+    const seq = generation, goal = a.dataset.kind === 'goal', project = boardTeamKey(a.dataset.server, a.dataset.team);
+    controller = new AbortController(); const signal = controller.signal;
+    card = el('section', `ref-preview${sheet ? ' ref-preview-sheet' : ''}`); card.id = 'chat-ref-preview'; card.setAttribute('role', sheet ? 'dialog' : 'region'); card.setAttribute('aria-label', `${goal ? 'Goal' : 'Task'} #${a.dataset.id} preview`); if (sheet) card.setAttribute('aria-modal', 'true');
+    const loading = el('div', 'ref-preview-heading'); loading.append(el('div', 'ref-preview-muted', 'Loading…'), el('span', 'ref-preview-number', `${goal ? 'goal' : 'task'} #${a.dataset.id}`)); card.append(loading); card.setAttribute('aria-busy', 'true');
+    a.classList.add('ref-preview-active'); a.setAttribute('aria-expanded', 'true'); a.setAttribute('aria-controls', card.id);
+    if (sheet) { scrim = el('div', 'ref-preview-scrim'); scrim.addEventListener('click', () => close({focus:true})); document.body.append(scrim); if (!wasSheet) { history.pushState({ ...history.state, coralRefPreview: true }, ''); historyOwned = true; } }
+    document.body.append(card); card.addEventListener('pointerenter', cancelClose); card.addEventListener('pointerleave', leave); card.addEventListener('focusin', cancelClose); card.addEventListener('focusout', e => { if (!card?.contains(e.relatedTarget) && e.relatedTarget !== anchor) leave(); }); place();
+    try {
+        const response = await boardFetch(project, `/${goal ? 'goals' : 'tasks'}/${pathId(a.dataset.id)}`, {signal});
+        if (seq !== generation) return;
+        if (!response.ok) { unavailable(goal); place(); return; }
+        const data = await response.json(); if (seq !== generation) return;
+        if (!data || Number(data.id) !== Number(a.dataset.id) || (!goal && data.board_id && data.board_id !== a.dataset.team)) { unavailable(goal); return; }
+        let notes = [];
+        if (!goal) try { const r = await boardFetch(project, `/messages/all?task_id=${pathId(a.dataset.id)}&limit=200`, {signal}); if (r.ok) { const got = await r.json(); if (Array.isArray(got)) notes = got; } } catch { /* a task still previews its body when notes are unavailable */ }
+        if (seq !== generation) return; render(data, notes, a);
+    } catch (error) { if (seq === generation && error.name !== 'AbortError') { unavailable(goal); place(); } }
+    finally { if (seq === generation) card?.removeAttribute('aria-busy'); }
+}
+const enter = a => { if (isPhoneLayout()) return; cancelClose(); clearTimeout(openTimer); if (card) show(a); else openTimer = setTimeout(() => show(a), 400); }; // approved hover/focus dwell
+// Capture before the existing delegated link navigation. Desktop clicks retain it.
+document.addEventListener('click', e => { const a = e.target.closest?.(SELECTOR); if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { if (isPhoneLayout()) { e.preventDefault(); e.stopImmediatePropagation(); show(a); } else close(); } else if (card && !card.contains(e.target)) close(); }, true);
+document.addEventListener('pointerover', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
+document.addEventListener('pointerout', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) leave(); });
+document.addEventListener('focusin', e => { const a = e.target.closest?.(SELECTOR); if (a) enter(a); });
+document.addEventListener('focusout', e => { if (e.target.closest?.(SELECTOR) && !card?.contains(e.relatedTarget)) leave(); });
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && card) { e.preventDefault(); e.stopImmediatePropagation(); close({focus:true}); }
+    else if (sheet && card && e.key === 'Tab') { const bs = [...card.querySelectorAll('button,a[href]')], first = bs[0], last = bs.at(-1); if (e.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) { e.preventDefault(); first?.focus(); } }
+}, true);
+document.addEventListener('scroll', e => { if (card && !card.contains(e.target)) close(); }, true);
+window.addEventListener('resize', () => close());
+window.addEventListener('popstate', () => { if (card) { historyOwned = false; close({back:false,focus:true}); } });
+document.addEventListener('touchstart', e => { if (sheet && card?.contains(e.target)) touchY = e.touches[0]?.clientY; }, {passive:true});
+document.addEventListener('touchend', e => { if (sheet && touchY != null && (e.changedTouches[0]?.clientY || 0) - touchY > 70 && card?.scrollTop === 0) close({focus:true}); touchY = null; }, {passive:true});
