@@ -203,9 +203,11 @@ type errHumanSend struct{ code, text string }
 func (e *errHumanSend) Error() string { return e.text }
 
 var (
-	errSendNotReady     = &errHumanSend{"agent_not_ready", "The agent isn't ready for messages yet: your message was not sent. Try again in a moment."}
-	errSendMidTurn      = &errHumanSend{"agent_mid_turn", "Your message is in the agent's input box, but the agent is in the middle of its turn and has not taken it yet. Send it again once the agent is done, or press Enter in its terminal."}
-	errSendNotSubmit    = &errHumanSend{"not_submitted", "Your message is in the agent's input box but wasn't submitted. Send it again to submit it, or press Enter in its terminal."}
+	errSendNotReady  = &errHumanSend{"agent_not_ready", "The agent isn't ready for messages yet: your message was not sent. Try again in a moment."}
+	errSendMidTurn   = &errHumanSend{"agent_mid_turn", "Your message is in the agent's input box, but the agent is in the middle of its turn and has not taken it yet. Send it again once the agent is done, or press Enter in its terminal."}
+	errSendNotSubmit = &errHumanSend{"not_submitted", "Your message is in the agent's input box but wasn't submitted. Send it again to submit it, or press Enter in its terminal."}
+	// The agent is compacting its conversation and the message is neither queued nor in the box: said as that, not as a bare "may not have been sent" (#22872, after #19090).
+	errSendCompacting   = &errHumanSend{"agent_compacting", "The agent is compacting its conversation, so it has not taken your message yet. Send it again when the compaction is over (the agent's status says Compacting until then)."}
 	errSendNotConfirmed = &errHumanSend{"not_confirmed", "The agent didn't confirm your message: it may not have been sent. Check its terminal before sending it again."}
 	// An agent whose hook programs are gone (the app it started from was replaced) takes the message but cannot say so: said plainly, not as "may not have been sent" (#6089).
 	errSendHooksGone   = &errHumanSend{"hooks_unreachable", "Coral can't reach this agent's hooks, so it can't tell whether your message arrived. Check the agent's terminal. To fix this, reopen Coral or restart the agent."}
@@ -318,6 +320,7 @@ func (h *SessionsHandler) deliverHumanSend(ctx context.Context, name, agentType,
 	}
 	es, canEnter := h.terminal.(ptymanager.EnterSender)
 	base, busy := h.latestEvent(ctx, sessionID)
+	compacting := h.latestIsCompacting(ctx, sessionID)
 	confirmWait := tm.ConfirmWait
 	if attachesImages(text) {
 		confirmWait = tm.AttachConfirmWait // its hook comes once the CLI has read the images (#4794)
@@ -409,6 +412,9 @@ func (h *SessionsHandler) deliverHumanSend(ctx context.Context, name, agentType,
 			}
 			if hooksGone {
 				return errSendHooksGone // nothing confirms it, and nothing could: say why, not that it may be lost
+			}
+			if compacting || ptymanager.CompactingOnScreen(screen) {
+				return errSendCompacting // the likely reason, and it is the plain one (#22872)
 			}
 			return errSendNotConfirmed
 		}
@@ -507,6 +513,15 @@ func (h *SessionsHandler) latestEvent(ctx context.Context, sessionID string) (id
 		return 0, false
 	}
 	return events[0].ID, events[0].EventType == "prompt_submit" || events[0].EventType == "tool_use" || events[0].EventType == "compact_start" // compacting: a message typed meanwhile is queued by the CLI, as in a turn (#19090)
+}
+
+// latestIsCompacting reports whether the session's newest event is Claude's PreCompact (#22872).
+func (h *SessionsHandler) latestIsCompacting(ctx context.Context, sessionID string) bool {
+	if sessionID == "" || h.ts == nil {
+		return false
+	}
+	events, err := h.ts.ListAgentEvents(ctx, "", 1, &sessionID)
+	return err == nil && len(events) > 0 && events[0].EventType == "compact_start"
 }
 
 // attachesImages reports whether a composer message has images attached: the composer puts their upload paths first
