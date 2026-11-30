@@ -22,7 +22,7 @@ const STUB = `(() => {
             if (q.get('q')) { const t = q.get('q').toLowerCase(); items = items.filter(i => [i.name, i.task_title, i.produced_by, i.media_type].some(x => (x || '').toLowerCase().includes(t))); }
             if (q.get('kind')) { const k = q.get('kind'); items = items.filter(i => (i.media_type.startsWith('image/') ? 'image' : i.media_type === 'application/pdf' ? 'pdf' : i.media_type.startsWith('text/') ? 'text' : 'other') === k); }
             const sort = q.get('sort') || 'newest';
-            items.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'oldest' ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at));
+            items.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'name_desc' ? b.name.localeCompare(a.name) : sort === 'oldest' ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at));
             const total = items.length, offset = Number(q.get('cursor') || q.get('offset') || 0), pageSize = window.__pageSize || items.length;
             const body = { project: decodeURIComponent(m[1]), artifacts: items.slice(offset, offset + pageSize), has_more: offset + pageSize < total, next_cursor: offset + pageSize < total ? String(offset + pageSize) : '', truncated: false };
             if (q.get('session_id')) body.session_id = q.get('session_id');
@@ -79,6 +79,14 @@ const STUB = `(() => {
      assert.equal(await ev(`document.querySelectorAll('#artifact-surfaces-test .goal-decision-chip.is-approved').length`),3,'each goal file keeps its state');
      assert.ok(await ev(`[...document.querySelectorAll('#artifact-surfaces-test .goal-decision-name')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})`),'goal file names remain real visible controls at both widths');
      assert.equal(await ev(`!!document.querySelector('#artifact-surfaces-test .dt-folded')`),false,'goal ledger does not fold optional metadata into table cells');continue;
+    }
+    if(surface==='team'){ // a team's list is the shared row table since task #22447 (616ad25940): .ir-row items with .ir-hcell heads, not a dt-table
+     await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]').length===3`,'team artifact rows');
+     const tm=await ev(`(()=>{const asked=window.__req.filter(r=>r.kind==='board').map(r=>r.query.sort).pop(),h=document.querySelector('#artifact-surfaces-test .ir-hcell[data-col=name]');return {asked,sort:h&&h.getAttribute('aria-sort'),first:document.querySelector('#artifact-surfaces-test .ir-row[data-key] .ir-name')?.textContent,folded:!!document.querySelector('#artifact-surfaces-test .dt-folded'),names:[...document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key] .ir-name')].map(n=>({cut:n.scrollWidth>n.clientWidth+1,ws:getComputedStyle(n).whiteSpace}))}})()`);
+     assert.ok(tm.asked==='name_desc'&&(width===390||tm.sort==='descending'),width+': sort remembered across team and asked of the server (the shared table sorts by request; a phone has no header row): '+JSON.stringify(tm));
+     assert.equal(tm.first,'charlie.txt',width+': team: '+JSON.stringify(tm));
+     assert.ok(tm.names.every(n=>!n.cut&&(width===390||n.ws==='nowrap')),width+': team names are whole, one line on a desktop: '+JSON.stringify(tm));
+     assert.equal(tm.folded,false,width+': team never folds');continue;
     }
     await waitFor(`document.querySelectorAll('#artifact-surfaces-test tbody .dt-row').length===3`,surface+' artifact rows');
     assert.equal(await ev(`document.querySelector('#artifact-surfaces-test .dt-box').classList.contains('dt-one-line')`),true,surface);
