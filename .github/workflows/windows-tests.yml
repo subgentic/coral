@@ -139,6 +139,12 @@ jobs:
       - name: pkg/tunnel on its own
         if: matrix.shard == 'tunnel'
         run: go test -count=1 -timeout 40m -tags fts5 "./$TUNNEL_PKG"
+      - name: the two prune tests alone (nothing else running on this machine, #22619)
+        if: matrix.shard == 'timing'
+        run: go test -count=10 -cpu 1,4 -timeout 40m -tags fts5 -run 'TestPruningALarge|TestAPruneKeeps' ./internal/background
+      - name: the hook post-event timing test, repeated (#22619)
+        if: matrix.shard == 'timing' && always()
+        run: go test -count=10 -cpu 1,4 -timeout 20m -tags fts5 -run 'TestPostEventWaitsLessForAToolCallThanForAStop' ./cmd/coral-hook-agentic-state
       - name: the timing packages (internal/board, internal/server)
         if: matrix.shard == 'timing'
         run: |
