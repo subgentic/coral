@@ -16,6 +16,8 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios(); const t = T(ev, waitFor);
     const gitDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'qa-team-git-')); execFileSync('git', ['init', '-q', gitDir]);
+    // Step 2, the starting-team picker, is the approved mock's wider page (task #23237): 1120 px at 1280, the whole screen on a phone; it keeps every other step's height and top.
+    const sameRow = (a, b, what) => { assert.ok(a && b, `${what}: the dialog is open`); for (const k of ['y', 'h']) assert.ok(Math.abs(a[k] - b[k]) <= 0.5, `${what}: dialog ${k} changed from ${a[k]} to ${b[k]}`); assert.ok(b.w >= a.w - 0.5 && b.w <= a.w + 200, `${what}: the page is at least as wide as the other steps (${a.w} to ${b.w})`); };
     const same = (a, b, what) => { assert.ok(a && b, `${what}: the dialog is open`); for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(a[k] - b[k]) <= 0.5, `${what}: dialog ${k} changed from ${a[k]} to ${b[k]}`); };
     const goSection = async (rx, name, within) => { const used = await ev(`(() => { const d = window.__nt.dlg(${within}); const tab = [...d.querySelectorAll('[role=tab]')].filter(window.__na.vis).find(x => window.__na.name(x) === ${JSON.stringify(name)}); if (tab) { tab.click(); return true; } const s = window.__nt.find(d, 'select', ${N.section}); if (!s) return false; const o = [...s.options].find(o => o.textContent.trim() === ${JSON.stringify(name)}); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); assert.ok(used, `a ${name} tab or section choice`); await settle(300); };
     try {
@@ -31,8 +33,8 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
                 await openNewTeam(ev, waitFor); await settle(400); base = await t.rect(); assert.ok(base, 'the New team dialog is open');
                 const problem = mobile ? (Math.abs(base.h - h) <= 2 && base.w >= w - 24 ? '' : `phone: a full-height sheet (dialog ${base.w}x${base.h} in ${w}x${h})`) : (Math.abs(base.w - 960) <= 1 && Math.abs(base.h - Math.min(720, h - 32)) <= 1 ? '' : `desktop: 960 x min(720, ${h - 32}) (dialog is ${base.w}x${base.h})`);
                 await t.type('input', N.teamName, 'alpha'); await t.type('input', N.folder, '/work/payments-app'); same(base, await t.rect(), 'step 1 filled');
-                await t.click('button', N.next); await t.step(2); await settle(300); same(base, await t.rect(), 'step 2 blank');
-                await t.pick(N.template, /Coding|\(\d+ members\)/); await settle(500); same(base, await t.rect(), 'step 2 with a template');
+                await t.click('button', N.next); await t.step(2); await settle(300); sameRow(base, await t.rect(), 'step 2 blank'); const wide = await t.rect();
+                await t.pick(N.template, /Coding|\(\d+ members\)/); await settle(500); same(wide, await t.rect(), 'step 2 with a template');
                 await t.click('button', N.next); await t.step(3); await settle(300); same(base, await t.rect(), 'step 3');
                 assert.equal(problem, '', problem);
             });
@@ -55,8 +57,8 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
             });
             await S.run(`${label}: the More menu opens without resizing the dialog, and the Edit member dialog (every tab) is the same rectangle as New team`, async () => {
                 await openNewTeam(ev, waitFor); await settle(300); const r0 = await t.rect();
-                await t.to(2, { template: /Coding|\(\d+ members\)/ }); await settle(400); same(r0, await t.rect(), 'step 2 with a template');
-                await ev(`(() => { const b = document.getElementById('team-more-toggle'); if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; })()`); await settle(250); same(r0, await t.rect(), 'More open'); await t.click('button', /^Template options/i); await settle(250); same(r0, await t.rect(), 'More menu open');
+                await t.to(2, { template: /Coding|\(\d+ members\)/ }); await settle(400); sameRow(r0, await t.rect(), 'step 2 with a template'); const wide2 = await t.rect();
+                await ev(`(() => { const b = document.getElementById('team-more-toggle'); if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; })()`); await settle(250); same(wide2, await t.rect(), 'More open'); await t.click('button', /^Template options/i); await settle(250); same(wide2, await t.rect(), 'More menu open');
                 await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(200);
                 const role = (await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`))[1];
                 await ev(`(() => { const b = window.__nt.rows(window.__nt.dlg(${N.team})).find(x => window.__na.name(x) === 'Edit ' + ${JSON.stringify(role)}); b.click(); return true; })()`);
@@ -65,7 +67,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
                 const mem = M(ev, waitFor);
                 for (const n of N.memberTabs) { await mem.section(n); same(m0, await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`), `Edit member tab ${n}`); }
                 await mem.toPersona(); same(m0, await ev(`window.__na.box(window.__nt.panel(window.__nt.dlg(${N.member})))`), 'Edit member persona page');
-                await mem.cancel(); same(r0, await t.rect(), 'New team after Edit member closes');
+                await mem.cancel(); same(wide2, await t.rect(), 'New team after Edit member closes');
             });
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); document.documentElement.style.fontSize = ''; true`);
         }
