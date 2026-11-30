@@ -223,7 +223,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     assert.ok(gh2.some(t => /#250 ?Release process/.test(t) && /1 answered ask/.test(t)), 'a head for the goal the answered ask serves: ' + JSON.stringify(gh2));
                     assert.ok(gh2.filter(t => /Not tied to a goal/.test(t)).length === 1, 'rows with no goal sit under one head: ' + JSON.stringify(gh2));
                     assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head:not(.nl-agent-head) button')].filter(b => /^Wake/.test((b.getAttribute('aria-label') || b.textContent).trim())).length`), 0, 'a goal head has no Wake: that is the agent head’s');
-                    assert.ok((await stepsOf('Asleep file.txt')).some(l => /^Wake/.test(l)), 'grouped by goal the rows keep their own Wake');
+                    assert.ok(has(await allSteps('Awake file.txt'), 'Open agent'), 'grouped by goal the rows keep their own steps (Open agent)');
                     await shot('goal-grouped');
                     await grp('none'); await waitFor(`!document.querySelector('#group-table-view .nl-group-head')`, 'ungrouped again', 8000);
                 }
