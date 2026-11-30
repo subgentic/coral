@@ -494,3 +494,5 @@ node inbox_row_mock.test.mjs
 node context_numbers_census.test.mjs
 
 node menu_above_bar.test.mjs
+
+node chat_ref_preview_native.test.mjs
