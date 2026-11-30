@@ -51,6 +51,7 @@ import { importOnce } from './import_once.js';
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
 import { markHidden } from './visible_marks.js';
+import { numbered } from './goal_task_words.js';
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
 const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
 const { closedGoalRows, madeByPerson } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)
@@ -1662,7 +1663,7 @@ function needsAbout(s) {
 }
 function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };
-    const link = (label, route, full) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; if (full) { a.title = markHidden(full, { strict: true }); a.setAttribute('aria-label', a.title); } return a; }; // full: the hover text of a link that shows only a number
+    const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
     const hid = v => markHidden(String(v || ''), { strict: true });
     return needsLedger({ rows, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, showTasks: groupReviews && needsShowTasks, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
         agentRef: s => { const who = needsAgentName(s); return who ? { name: hid(who), board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.review ? s.review.session_id || '' : s.session_id } : null; }, // R2: the asker, sender or uploader
@@ -1675,8 +1676,8 @@ function newNeedsList(rows) {
         eligible: s => !!(s.waitItem || s.review || s.operatorAsk || s.welcome || s.autorun || s.proposal || s.goalDone || promptCanSelect(s)),
         secondaryActions: s => !isItem(s) ? rowActions(s) : [], onFoldChange: () => document.querySelector('.inbox-fold-all')?.sync(), kindIcon: NF.kindIcon, open, openTerminal: s => { markQuestionRead(s); openInAgents(s); }, readQuestion: markQuestionRead, bulkActions: needsBulkActions(), dismissPrompt: s => promptCanSelect(s) ? promptDismiss(s).catch(e => showToast(e.message || 'Not dismissed', true)) : undefined,
         agentLink: s => agentLink(markHidden(needsAgentName(s), { strict: true }), { board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.session_id }),
-        goalLink: a => link(`#${a.goalId}`, { ...folderRoute, id: a.team, item: a.goalId }, `#${a.goalId} ${a.goalTitle}`),
-        taskLink: a => link(`task #${a.taskId}`, { view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }, `task #${a.taskId}${a.taskTitle ? ' ' + a.taskTitle : ''}`),
+        goalLink: a => numbered(link('', { ...folderRoute, id: a.team, item: a.goalId }), 'goal', a.goalId, markHidden(a.goalTitle || '', { strict: true })),
+        taskLink: a => numbered(link('', { view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }), 'task', a.taskId, markHidden(a.taskTitle || '', { strict: true })),
         openGoal: a => go({ view: 'inbox-goals', sub: 'goals', id: a.team, item: a.goalId }),
         
         dragFile: (node, s) => { if (!s.review || decisionNeedsPerson(splitKey(s.review.team).server)) return; node.draggable = true; node.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-coral-review', s.review.reviewKey); e.dataTransfer.effectAllowed = 'move'; dragging = s.review; }); node.addEventListener('dragend', () => { dragging = null; }); }, // a file row dragged onto Saved is saved (#11641), as the table's rows were
@@ -1770,7 +1771,7 @@ wrap.append(DT.el('span', 'sr-only', `${waitingOnAgent(s.review) ? ` Waiting on 
                     if (s.review || s.operatorAsk || s.autorun || s.waitItem) return ''; if (s.unrecorded || s.welcome || s.goalDone || s.skillReview) { const why = DT.el('span', null, askOf(s)); why.title = askOf(s); return why; } // the whole reason is the tooltip: the line is one
                     if (!s.review) { if (s.operatorAsk) return ''; const ask = askOf(s); if (!ask) return ''; const why = DT.el('span', null, ask); why.title = ask; if (!isItem(s) && !isPhoneLayout() && agentAskIsLong(s)) why.append(' ', ...agentAskControls(s)); return why; } // the whole ask is the tooltip: the row is one line
                     const metadata = DT.el('span', 'inbox-review-metadata'); metadata.append(fromNode(s), ...(questionOf(s) ? [DT.el('span', 'inbox-review-question', questionOf(s))] : []), DT.el('span', null, decidedWithNews(s.review) ? decidedWord(s.review) : 'For review'), DT.el('span', 'inbox-review-team', teamOf(s))); // on a phone the uploader leads this line (the line under the name is cut beside the buttons); elsewhere it is the one under the name (#11456)
-                    if (s.task) { const t = DT.link(s.task.title || `Task ${s.task.id}`, () => openItemRoute('tasks', s.review.team, String(s.task.id), `${s.review.team}#${s.task.id}`)); t.classList.add('inbox-review-task'); t.setAttribute('aria-label', `Task: ${s.task.title || s.task.id}`); t.dataset.taskLink = String(s.task.id); t.title = `Task: ${s.task.title || `#${s.task.id}`}`; metadata.append(t); } // the task a review is for opens in the Inbox, in place (#8917): with the item's own words, not under the goal where it read as a second goal (#9060)
+                    if (s.task) { const t = numbered(DT.link('', () => openItemRoute('tasks', s.review.team, String(s.task.id), `${s.review.team}#${s.task.id}`)), 'task', s.task.id, s.task.title); t.classList.add('inbox-review-task'); t.dataset.taskLink = String(s.task.id); metadata.append(t); } // the task a review is for opens in the Inbox, in place (#8917): with the item's own words, not under the goal where it read as a second goal (#9060)
                     return metadata;
                 } }] : []), // no row has a question: no empty column
                 ...(rows.some(s => s.agent_type) ? [{ key: 'cli', label: 'CLI', drop: oneLineNeeds ? 7 : 1, ...(oneLineNeeds ? { width: '6rem', dropAt: 36 } : {}), sort: true, sortValue: s => providerName(s.agent_type) || '', line: 2, cell: s => (s.agent_type ? DT.tag(providerName(s.agent_type)) : '') }] : []),
@@ -1779,9 +1780,9 @@ wrap.append(DT.el('span', 'sr-only', `${waitingOnAgent(s.review) ? ` Waiting on 
                 ...(rows.every(s => s.autorun || s.unrecorded) ? [] : [{ key: 'team', label: 'Team', ...(oneLineNeeds ? { width: '13rem', dropAt: 36 } : { max: 26, drop: 7 }), sort: true, sortValue: s => teamOf(s), line: cards ? 1 : 0, cell: s => s.board_project ? teamLabelLink(identityKey(sessionServer(s), s.board_project), { full: teamOf(s), name: s.board_label || '' }) : teamOf(s) }]), // a run belongs to no team: with only runs there is no Team column
                 ...(goal || rows.some(s => s.review) ? [{ key: 'goal', label: 'Goal', ...(oneLineNeeds ? { width: '10rem', dropAt: 36 } : { min: 16, share: 1, drop: 3 }), sort: true, sortValue: s => (goalOf(s) ? s.goal.title : '\uffff'), line: rows.some(isItem) ? 2 : 0, cell: s => {
                     if ((s.review || s.waitItem) && !oneLineNeeds) return ''; // a Waiting on an agent row has its goal and task as chips in its meta line (the mock)
-                    if (!s.review) { if (!oneLineNeeds) return goalTaskLine(s, DT.link, go, goalTeamKey(s)) || ''; if (!goalOf(s)) return ''; const l = DT.link(GS.shortTitle(s.goal.title), () => { const team = goalTeamKey(s), id = Number(s.goal.id); if (team && id) go({ view: 'inbox-goals', sub: 'goals', id: team, item: id }); }); l.setAttribute('aria-label', `Goal: ${s.goal.title}`); l.dataset.goalId = String(s.goal.id); l.title = s.goal.title; return l; }
+                    if (!s.review) { if (!oneLineNeeds) return goalTaskLine(s, DT.link, go, goalTeamKey(s)) || ''; if (!goalOf(s)) return ''; const l = numbered(DT.link('', () => { const team = goalTeamKey(s), id = Number(s.goal.id); if (team && id) go({ view: 'inbox-goals', sub: 'goals', id: team, item: id }); }), 'goal', s.goal.id, s.goal.title); l.dataset.goalId = String(s.goal.id); return l; }
                     const cell = DT.el('span', 'inbox-review-goal');
-                    if (goalOf(s)) { const l = DT.link(GS.shortTitle(s.goal.title), () => go({ ...folderRoute, id: s.review.team, item: String(s.goal.id) })); l.setAttribute('aria-label', `Goal: ${s.goal.title}`); l.dataset.goalId = String(s.goal.id); l.title = s.goal.title; l.dataset.goalLink = String(s.goal.id); cell.append(l); } else cell.append(DT.el('span', 'inbox-review-nogoal', NO_GOAL));
+                    if (goalOf(s)) { const l = numbered(DT.link('', () => go({ ...folderRoute, id: s.review.team, item: String(s.goal.id) })), 'goal', s.goal.id, s.goal.title); l.dataset.goalId = String(s.goal.id); l.dataset.goalLink = String(s.goal.id); cell.append(l); } else cell.append(DT.el('span', 'inbox-review-nogoal', NO_GOAL));
                     // one line, one goal (#9060): the task is not a second link under the goal (a task named like its goal read as two goals): it is in the tooltip, and the review's preview has it as a fact
                     cell.title = [goalOf(s) ? `Goal: ${s.goal.title}` : NO_GOAL, s.task ? `Task: ${s.task.title || `#${s.task.id}`}` : ''].filter(Boolean).join(' \u00b7 ');
                     return cell;

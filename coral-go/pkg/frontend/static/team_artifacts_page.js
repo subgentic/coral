@@ -11,6 +11,7 @@ import { boardFetch, serverFetch, serverUrl, isCloud, splitKey, keyLabel, isBoar
 import { whenText } from './when_text.js';
 import { pollEvery } from './overload.js';
 import { importOnce } from './import_once.js';
+import { numbered } from './goal_task_words.js';
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { nameSpan } from './agent_live.js';
 import { markHidden } from './visible_marks.js';
@@ -544,20 +545,20 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
     /** The Goal column (#9274): the goal of the file's task, a link that opens it, on one line (cut with an ellipsis; the whole title is its tooltip); empty for a file with no task or a task with no goal. */
     function goalCell(item) {
         if (!item.goal_id || !item.goal_title) return '';
-        const b = DT.link(item.goal_title, () => {
+        const b = numbered(DT.link('', () => {
             const team = inbox ? item.board_id : model.project, id = Number(item.goal_id);
             if (!team || !id) return;
             if (inbox) importOnce('./nav.js').then(m => m.go({ view: 'inbox-goals', sub: 'goals', id: team, item: id }, { from: readableName(item) })).catch(() => {});
             else if (typeof window.openTeamPage === 'function') window.openTeamPage(team, { tab: 'goals', item: id });
-        });
-        b.title = item.goal_title; b.setAttribute('aria-label', `Goal: ${item.goal_title}`); b.dataset.goalLink = String(item.goal_id);
+        }), 'goal', item.goal_id, item.goal_title);
+        b.dataset.goalLink = String(item.goal_id);
         return b;
     }
 
     /** The task of a row as text and, when it has one, a link that opens the task's page (#8617): the row's tooltip says it; the Goal column replaced its own column (#9274). */
     function taskCell(item) {
         if (!item.task_id) return taskText(item);
-        const b = DT.link(taskText(item), () => { importOnce('./task_navigation.js').then(m => m.openTask(inbox ? item.board_id : model.project, item.task_id)).catch(() => {}); });
+        const b = numbered(DT.link('', () => { importOnce('./task_navigation.js').then(m => m.openTask(inbox ? item.board_id : model.project, item.task_id)).catch(() => {}); }), 'task', item.task_id, item.task_title);
         b.dataset.taskLink = String(item.task_id);
         return b;
     }

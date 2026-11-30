@@ -1,4 +1,5 @@
 import { responseUpdateError } from './server_base.js';
+import { numbered } from './goal_task_words.js';
 /* Who sees Move and Kick (#13651, the Orchestrator's ruling): the Queue folder is local-only (its routes are never reached through the Hub), so its one viewer is the Operator, who is always a manager. There is no
  * up-front permission check; the server still decides, and a 403 (anything else asking) takes the buttons away for good.
  * The Queue folder of Automations (#13651, goal #225): the resource queue of this computer (GET /api/resources) as one table, each resource a group: its name, how many of its slots are in use,
@@ -213,7 +214,7 @@ const teamLink = r => {
 };
 /** The links of one row (#13704): the agent opens its chat, the task its page, the goal its page on the team's. A row with no task has no task or goal link; a task with no goal has no goal link. */
 const taskLink = r => (queueReadOnly() ? (r.task ? DT.el('span', '', `#${r.task}`) : '') : r.task && r.project ? DT.link(`#${r.task}`, ev => openTaskPage(r, ev && ev.currentTarget)) : r.task ? DT.el('span', '', `#${r.task}`) : '');
-const goalLink = r => { if (queueReadOnly()) return r.goal_id ? DT.el('span', 'queue-goal', goalWords(r)) : ''; if (!(r.goal_id && r.project)) return ''; const b = DT.link(goalWords(r), () => openGoalPage(r)); b.classList.add('queue-goal'); b.title = goalWords(r); b.setAttribute('aria-label', `Open goal ${goalWords(r)}`); return b; };
+const goalLink = r => { if (queueReadOnly()) return r.goal_id ? numbered(DT.el('span', 'queue-goal', ''), 'goal', r.goal_id, r.goal_title) : ''; if (!(r.goal_id && r.project)) return ''; const b = numbered(DT.link('', () => openGoalPage(r)), 'goal', r.goal_id, r.goal_title); b.classList.add('queue-goal'); return b; };
 
 /** On a phone the row is a card: the links are its first actions (Agent, Task, Goal), each a button with its own name. */
 const linkActions = r => (r.state === 'free' || queueReadOnly() ? [] : [

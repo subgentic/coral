@@ -13,6 +13,7 @@ import { resolveSessionIdentity } from './session_state.js';
 import { waitIgnored } from './asked_before_restart.js';
 import { openAgent } from './agent_live.js';
 import { importOnce } from './import_once.js';
+import { numbered } from './goal_task_words.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('inbox_answer.css'); // the step line's rules (#11981) are a sheet of their own: not in the start's stylesheet, and here before any step is drawn
 const { canDismissWait, dismissButton, dismissWait, canRemoveWait, removeWait, REMOVE_WAIT_LINE } = await importOnce('./dismiss_wait.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
@@ -439,8 +440,8 @@ export function goalTaskLine(s, link, go, team) {
     const g = s.goal && s.goal.id && s.goal.title ? s.goal : null, t = s.task && s.task.id ? s.task : null;
     if (!team || (!g && !t)) return null;
     const box = mk('span', 'inbox-goal-task');
-    if (g) { const l = link(String(g.title), () => go({ view: 'inbox-goals', sub: 'goals', id: team, item: Number(g.id) })); l.setAttribute('aria-label', `Goal: ${g.title}`); l.dataset.goalId = String(g.id); l.title = `Goal: ${g.title}`; box.append(l); }
+    if (g) { const l = numbered(link('', () => go({ view: 'inbox-goals', sub: 'goals', id: team, item: Number(g.id) })), 'goal', g.id, g.title); l.dataset.goalId = String(g.id); box.append(l); }
     if (g && t) box.append(mk('span', 'inbox-goal-task-sep', ' \u00b7 '));
-    if (t) { const l = link(String(t.title || `Task #${t.id}`), () => go({ view: 'inbox-tasks', sub: 'tasks', id: team, item: t.id })); l.setAttribute('aria-label', `Task: ${t.title || '#' + t.id}`); l.dataset.taskId = String(t.id); l.title = `Task: ${t.title || '#' + t.id}`; box.append(l); }
+    if (t) { const l = numbered(link('', () => go({ view: 'inbox-tasks', sub: 'tasks', id: team, item: t.id })), 'task', t.id, t.title); l.dataset.taskId = String(t.id); box.append(l); }
     return box;
 }

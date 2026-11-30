@@ -4,7 +4,7 @@ import { serverField, syncServerField } from './inbox_servers.js';
 /* The one Tasks view (#8060, the operator: "shoot for simplicity"): a list of tasks is drawn by tasksTable(scope, rows, options) and nowhere else. A scope says which columns the list has: the team's Tasks tab all of them, a task's
  * follow-ups, the Inbox's own scope ("mine": Team in, Assigned to out, they are all the person's), a goal's side column and a goal's page. One state word set, one chip, who as an avatar and a name, the priority as a word, the update
  * as a relative time. A task is the board's own record (status, review_requested, assigned_to, worked_by, completed_by, goal_id, priority, created_at, updated_at, board).
- *   tasksTable('team', rows, { ctx: { openGoal(goalId), goalTitleOf(goalId), noGoal, teamOf(task) }, open, state, ...dataTable options }) -> { el, bar, selectButton, ... } (a data_table)
+ *   tasksTable('team', rows, { ctx: { openGoal(goalId), goalTitleOf(goalId), goalLink(goalId, run) (a link that says only the goal's number, goal_task_words.js), noGoal, teamOf(task) }, open, state, ...dataTable options }) -> { el, bar, selectButton, ... } (a data_table)
  *   taskColumns(ctx, ['state', 'task', 'who', 'goal', 'priority', 'updated']) -> Column[] (the columns alone, for a surface that adds its own) */
 import { boardFetch } from './server_base.js';
 import { taskStatusWord, statusClass, isParked } from './goal_words.js';
@@ -60,7 +60,7 @@ export function taskColumns(ctx, keys = ['state', 'task', 'who', 'goal', 'priori
             cell: (t) => { const c = DT.el('span', 'dt-title-cell'); const b = DT.primaryButton(t.title, ctx.hideTaskId ? `Open task #${t.id}: ${t.title}, ${taskWord(t)}` : `Open task #${t.id}: ${t.title}`); b.dataset.taskId = String(t.id); if (ctx.hideTaskId) c.title = `Task #${t.id}`; else c.append(DT.el('span', 'dt-id', `#${t.id}`)); c.append(b); return c; } }, // a goal's column does not lead with the number (#8784): it is the row's hover title and the button's name; its button's name also ends with the state a sighted row shows as a chip, as the dock's rows do (#8952)
         who: { key: 'who', label: 'Who', sort: true, sortValue: (t) => doerOf(t) || '', line: 1, width: '6rem', max: 12, cell: (t) => whoCell(t) },
         goal: { key: 'goal', label: 'Goal', min: 16, share: 1, drop: 4, sort: true, sortValue: (t) => (t.goal_id ? ctx.goalTitleOf(t.goal_id) : ''), line: 0,
-            cell: (t) => { if (!t.goal_id) return ctx.noGoal || 'No goal'; const l = DT.link(ctx.goalTitleOf(t.goal_id), () => ctx.openGoal?.(t.goal_id)); l.dataset.goalLink = String(t.goal_id); return l; } },
+            cell: (t) => { if (!t.goal_id) return ctx.noGoal || 'No goal'; const l = ctx.goalLink(t.goal_id, () => ctx.openGoal?.(t.goal_id)); l.dataset.goalLink = String(t.goal_id); return l; } },
         team: { key: 'team', label: 'Team', max: 26, drop: 1, sort: true, sortValue: (t) => (ctx.teamOf ? ctx.teamOf(t) : t.board || ''), line: 0, cell: (t) => (ctx.teamOf ? ctx.teamOf(t) : t.board || '') },
         priority: { key: 'priority', label: 'Priority', tone: 'tertiary', max: 9, drop: 3, sort: true, sortValue: (t) => PRIORITY_RANK[String(t.priority || '').toLowerCase()] ?? 3, line: 0, when: (t) => String(t.priority || '').toLowerCase() === 'high', cell: (t) => priorityWord(t.priority) },
         // How many artifacts the task's results reference (the server's artifact_count, #8575): a quiet "3 files" that opens the task page at its Artifacts. Not through Coral Hub: the team's artifacts are the owner's alone there.
