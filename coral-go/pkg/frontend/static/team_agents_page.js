@@ -248,7 +248,7 @@ function agentModel(ag, table, searchShown) {
     if (open) open.setAttribute('aria-label', `${n} open ${n === 1 ? 'task' : 'tasks'}: ${ag.name}`);
     const av = DT.avatar(ag.name).firstChild; av.classList.add('ir-agent-dot');
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
-    const actions = [wakeAct(ag), ag.availability !== 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }, ag.availability === 'sleeping' && chat && { label: 'Open chat', run: () => openChat(chat) }, { label: 'Details', title: `Details for ${ag.name}`, run: b => hooks.openAgent?.(ag, b) }].filter(Boolean);
+    const actions = [chat && { label: 'Open chat', ariaLabel: `Open chat with ${ag.name}`, run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }].filter(Boolean);
     const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
     const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', taskLabel(t0.id, t0.title).target))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
@@ -260,7 +260,7 @@ function agentModel(ag, table, searchShown) {
     return { kind: 'agent', kindLabel: 'Agent', key: keyOf(ag), icon: av, title: ag.name, cls: 'agents-row',
         context: table ? [] : [ag.availability === 'sleeping' ? 'Idle · ready to wake' : shortDoing(ag, doing) || '\u2014'],
         status: { text: statusWord(ag), tone: TONE[bucket(ag)] || 'neutral' }, time: ag.task_since && t ? { at: ag.task_since } : { label: '\u2014' }, cols, actions,
-        open: { run: () => { if (chat) openChat(chat); else hooks.openAgent?.(ag, null); } } }; // the row opens the agent's chat (#15857); an ended agent or a terminal has none, so its row opens its page (Resume is there)
+        open: { run: () => hooks.openAgent?.(ag, null) } }; // #22873: the row opens details; chat is the first shared hover/touch action.
 }
 function agentRows(rows, searchShown) {
     const phone = isPhoneLayout(), table = !phone;
