@@ -33,7 +33,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('1. Desktop: the data table');
         await load(1280, false);
-        const t = await ev(`(() => { const tb = document.querySelector('#team-panel-tasks .ir-list'); const rows = [...tb.querySelectorAll('.ir-row[data-task-id]')].map(r => ({ id: (r.querySelector('.ir-id') || {}).textContent, chip: (r.querySelector('.ir-status') || {}).textContent, when: (r.querySelector('.ir-time') || {}).textContent, h: Math.round(r.getBoundingClientRect().height), text: r.textContent }));
+        const t = await ev(`(() => { const tb = document.querySelector('#team-panel-tasks .ir-list'); const rows = [...tb.querySelectorAll('.ir-row[data-task-id]')].map(r => ({ id: (r.querySelector('.ir-id') || {}).textContent, chip: (r.querySelector('.ir-status') || {}).textContent, when: (r.querySelector('.ir-time') || {}).textContent, h: Math.round(r.getBoundingClientRect().height), nameH: Math.round((r.querySelector('.ir-name') || r).getBoundingClientRect().height), text: r.textContent }));
             const long = tb.querySelectorAll('.ir-row[data-task-id] .ir-name')[3]; const cs = long && getComputedStyle(long);
             return { heads: [...tb.querySelectorAll('.ir-head .ir-head-text')].map(h => h.textContent.trim()).filter(Boolean), rows, ellipsis: cs && cs.textOverflow + ' ' + cs.whiteSpace, goalLink: !!tb.querySelector('.ir-link[data-goal-link]') }; })()`);
         // the Tasks rows (task #22464, mock v4): the number is part of the row's name; one head per column
@@ -45,7 +45,8 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(!t.rows.some(r => /\b(High|Low)\b/.test(r.text)), 'no priority word in a row ' + JSON.stringify(t.rows.map(r => r.text)));
         assert.ok(t.rows.every(r => /ago|now|just now|today|yesterday|[A-Z][a-z]{2} \d/.test(r.when)), 'Updated says when ' + JSON.stringify(t.rows.map(r => r.when)));
         assert.equal(t.ellipsis, 'ellipsis nowrap', 'a long title is cut with an ellipsis');
-        assert.ok(t.rows.every(r => r.h <= 48), 'every row is one line, not wrapped (dense) ' + JSON.stringify(t.rows.map(r => r.h)));
+        // task #22901 round 2 (approved): at a mouse every item row keeps a fixed third line for its hover buttons, so a row is no longer 48 px; it must still be one height and its title one line
+        assert.ok(t.rows.every(r => r.h === t.rows[0].h && r.nameH <= 24), 'every row is one height and its title one line, not wrapped ' + JSON.stringify(t.rows.map(r => [r.h, r.nameH])));
         assert.ok(t.goalLink, 'the goal is a link');
         await shot('task-row-desktop');
         // the goal link keeps its own click; the rest of the row opens the task

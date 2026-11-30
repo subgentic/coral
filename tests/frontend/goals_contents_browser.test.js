@@ -37,7 +37,7 @@ assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-subject .gl-
 assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-time')).display`),'flex'); // the time ends the strip under the lines
 await ev(`document.querySelector('[data-subject-kind=question] .ir-more').click();true`);
 await waitFor(`document.querySelector('[data-subject-kind=question] [role=menu]:not([hidden])')`,'phone question menu');
-assert.deepEqual(await ev(`[...document.querySelectorAll('[data-subject-kind=question] [role=menuitem]')].map(b=>b.textContent)`),['Open','Answer','Dismiss']);
+assert.deepEqual(await ev(`[...document.querySelectorAll('[data-subject-kind=question] [role=menuitem]')].map(b=>b.textContent)`),['Open','Dismiss','Answer']); // Dismiss follows Open, before the rest (task #22946)
 await ev(`document.querySelector('[data-subject-kind=question] .ir-more').click();true`); /* closes the menu: its own toggle (Escape belongs to the shared row's menu suite) */
 } else {
 assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-hover')).visibility`),'hidden'); // the shared row swaps its actions in by visibility (task #22407)
