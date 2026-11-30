@@ -1706,6 +1706,7 @@ function agentWaitOf(s) {
     return {
         chip: kind === 'answered_ask' ? { text: 'Answered ask', tone: 'blue' } : kind === 'comment_sent' ? { text: 'Comment sent', tone: 'blue' } : { text: '↺ Sent back', tone: 'amber' },
         title: it ? WA.titleOf(it) : null, line, note: kind === 'answered_ask' ? 'No reply or task update yet' : '', wake, actions, more,
+        ask: it ? null : sentBackExcerpt(s.review, splitKey(s.review.team).server, splitKey(s.review.team).name), // a sent-back file says what you asked for, and the agent's reply, as its #19904 card did (inbox_file_header)
     };
 }
 /** Grouped by Agent (mock v3, #20147): one head per agent, in the order of its longest-waiting row, with its name, its state, Wake or Start agent once, Open agent and Nudge; the team once when its rows share one. */
