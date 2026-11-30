@@ -12,7 +12,7 @@ import (
 // column follows the newest index.
 func TestUpsertSessionIndexKeepsARecordedAgentName(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "idx.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "idx.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	ss := NewSessionStore(db)

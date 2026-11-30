@@ -13,7 +13,7 @@ import (
 // #15066: after Coral sends an agent /compact or /clear, the stored context reading is dropped until a newer model turn is recorded.
 func TestAContextResetDropsTheReadingUntilANewerTurnIsRecorded(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "s.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "s.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	s := NewTokenUsageStore(db)
