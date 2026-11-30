@@ -81,7 +81,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                 assert.equal(await ev(`!document.querySelector('.inbox-needs-results .dt-group')`), true, 'with no divider heading');
                 const rowsInfo = name => ev(`(() => { const r = ${row(name)}; const b = [...r.querySelectorAll('.inbox-review-actions button')].map(x => x.textContent.trim()); return { state: (r.querySelector('.inbox-wait-state') || {}).textContent || '', line: (r.querySelector('.inbox-wait-line') || {}).textContent || '', buttons: b, chip: !!r.querySelector('.inbox-sent-back') }; })()`);
                 const a1 = await rowsInfo('Awake file.txt'), a2 = await rowsInfo('Asleep file.txt'), a3 = await rowsInfo('Archived file.txt');
-                assert.equal(a1.state, 'Awake'); assert.equal(a2.state, 'Asleep'); assert.equal(a3.state, 'Archived');
+                assert.equal(a1.state, 'Awake'); assert.match(a2.state, /^Asleep( \d+[mhd])?$/, 'the asleep chip says how long it has slept, Asleep 2h (mock v3, task #23162)'); assert.equal(a3.state, 'Archived');
                 assert.match(a2.line, /Writer B is asleep .* won.t read your changes request until woken/); assert.match(a3.line, /Writer C is archived .* don.t wake automatically/);
                 assert.ok(a1.chip && !a1.line, 'an awake agent has the chip and no warning line: ' + JSON.stringify(a1));
                 assert.ok(!a1.buttons.includes('Wake') && !a1.buttons.includes('Start agent'), 'an awake agent has no Wake: ' + JSON.stringify(a1));

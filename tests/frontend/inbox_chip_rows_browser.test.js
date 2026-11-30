@@ -24,7 +24,7 @@ const BASE = require('./test_base').BASE;
             const pick = async (label, expected) => {
                 const kinds = await ev(`[...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].map(b=>b.textContent.trim())`);
                 const before = label === 'All' ? await ev(`document.querySelector('.nl-summary>strong').textContent`) : kinds.find(word=>word.startsWith(label+' '));
-                if (before !== (label === 'All' ? `${expected} items` : `${label} ${expected}`)) failures.push(`${width}: expected ${label} ${expected}, got ${before}`);
+                if (before !== (label === 'All' ? `${expected} ${expected === 1 ? 'item' : 'items'}` : `${label} ${expected}`)) failures.push(`${width}: expected ${label} ${expected}, got ${before}`);
                 await ev(`(()=>{const phone=document.querySelector('.nl-phone-count');const bar=document.querySelector('.needs-ledger-toolbar');if(phone&&bar&&!bar.getClientRects().length)phone.click();const b=[...document.querySelectorAll('.needs-ledger-toolbar .team-tb-pills button')].find(b=>b.textContent.trim()===${JSON.stringify(label==='Question'?'Questions':'All')});if(!b)throw Error('Missing visible quick filter');b.click();return true})()`);
                 await ev(framesJs(6));
                 const count = await ev(`document.querySelectorAll('#group-table-view :is(.nl-row,tr:not(.dt-group))').length`);
