@@ -1,5 +1,5 @@
 // #22094 moves goal context to its parent group; task #22474 puts the rows on the shared row library (mock v4). With Show tasks On (the default) a question sits under its task's row (#9), which sits
-// under the goal head (#4); with Show tasks Off the task is a real link on the row's context line ("task #9 Draft the notes") that opens the task in the Inbox. Choice collapsing is kept.
+// under the goal head (#4); with Show tasks Off the task is a real link on the row's first line ("task #9", full title on hover) that opens the task in the Inbox. Choice collapsing is kept.
 // #19247 N3: a row's goal and task are one grey line, its text two lines at most. Fixtures from #13144 (UI Accessibility's gap on the icon fix): the kind icon sets no row height on ANY kind of Needs you row, not only the agent's: a file for review (with a question and without) and an operator's question, on a
 // computer, at 100% text and at real 200% text (root 32 px). For each row, its height with the icon and with the icon hidden must be the same, and the icon must be inside its row, in front of the words, not over them.
 const { connect } = require('./agent_view_harness');
@@ -48,13 +48,13 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));
-            const r = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), meta = row.querySelector('.nl-meta'), task = [...meta.querySelectorAll('a')].find(a => /task #9/.test(a.textContent)), group = row.closest('.nl-group-body').previousElementSibling; return { goal: group.querySelector('.nl-title').textContent, task: task?.textContent, taskTitle: task?.title, taskHref: task?.getAttribute('href'), contained: meta.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
+            const r = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), meta = row.querySelector('.ir-title-meta'), task = [...meta.querySelectorAll('a')].find(a => /task #9/.test(a.textContent)), group = row.closest('.nl-group-body').previousElementSibling; return { goal: group.querySelector('.nl-title').textContent, task: task?.textContent, taskTitle: task?.title, taskHref: task?.getAttribute('href'), contained: meta.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
             check(/#4.*Ship the release notes/.test(r.goal), w + ': the parent group retains the goal number and title');
             check(/^task #9$/.test(r.task) && /Draft the notes/.test(r.taskTitle) && /tasks.*9/.test(r.taskHref), w + ': the task remains an actual task link: ' + JSON.stringify(r));
             check(r.contained, w + ': task metadata stays inside the row');
             const pk = await ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(t => t.textContent.includes('Agent 1')); return tr ? { btns: [...tr.querySelectorAll('button')].map(b => b.textContent.trim()), more: !!tr.querySelector('.inbox-more-choices') } : null; })()`);
             check(pk && pk.more && pk.btns.filter(x => ['Postgres', 'MySQL'].includes(x)).length === 2 && !pk.btns.includes('SQLite') && !pk.btns.includes('DuckDB'), `${w}: four choices show the first two and More choices (${JSON.stringify(pk)})`);
-            await ev(`[...document.querySelectorAll('${T} .nl-question .nl-meta a')].find(a => /task #9/.test(a.textContent)).click(); true`);
+            await ev(`[...document.querySelectorAll('${T} .nl-question .ir-refs a')].find(a => /task #9/.test(a.textContent)).click(); true`);
             check(await waitFor(`!!document.querySelector('#inbox-page .team-task-page') && document.querySelector('#inbox-page .team-task-page').textContent.includes('Draft the notes')`, 'the task page', 8000).then(() => true, () => false), `${w}: the task link leaves the list for the task in the Inbox`);
             await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs'))`); await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 4`, 'back to Needs you', 20000);
         }
