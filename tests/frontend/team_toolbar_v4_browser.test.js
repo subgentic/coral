@@ -39,21 +39,24 @@ const TEAM = `qa-tbv4-${Date.now() % 100000}`;
                 assert.ok(strip && field && Math.abs(strip.h - 32) < 0.5 && Math.abs(field.h - 32) < 0.5 && pill.h <= 32, `${at}the strip and the field are both 32 px: ${JSON.stringify({ strip, field, pill })}`);
                 assert.ok(Math.abs((strip.top + strip.bottom) - (field.top + field.bottom)) < 1, `${at}the strip and the field share a centre line`);
             } else {
-                const p = await ev(`(() => { const r = document.querySelector('${row}'), shown = e => !!e && e.getClientRects().length > 0, sel = r.querySelector(':scope > .team-tb-select'), pills = [...r.querySelectorAll(':scope > .team-tb-pills :is(.goals-chip, select)')].filter(shown);
-                    const p = { search: shown(r.querySelector('.list-bar-search-wrap')), select: shown(sel) ? sel.options[sel.selectedIndex].textContent : null, pills: pills.map(e => e.textContent.trim()),
-                        allFirst: shown(sel) && pills.length === 1 && sel.getBoundingClientRect().right <= pills[0].getBoundingClientRect().left + 1, add: getComputedStyle(document.getElementById('team-page-add-agent'), '::before').content, title: Math.round(document.getElementById('team-page-title').getBoundingClientRect().width),
-                        oneLine: shown(sel) && pills.length === 1 && Math.abs(sel.getBoundingClientRect().top - pills[0].getBoundingClientRect().top) < 8, fits: r.scrollWidth <= r.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth + 1,
-                        hs: [sel, ...pills].filter(shown).map(e => Math.round(e.getBoundingClientRect().height)), selW: shown(sel) ? Math.round(sel.getBoundingClientRect().width) : 0,
-                        marked: shown(sel) && getComputedStyle(sel).borderTopColor === getComputedStyle(pills[0]).borderTopColor ? 'same as Working' : (shown(sel) && getComputedStyle(sel).borderTopColor) }; p.tall = p.hs.length === 2 && p.hs.every(h => h >= 44); return p; })()`);
+                // team mock v4's sub-bar as the approved compact controls draw it (task #22605): [All 3 ▾] and [Working 2] are 28 px chips; the All chip's menu is the select laid over it, 44 px, and Working's hit area is 44
+                const p = await ev(`(() => { const r = document.querySelector('${row}'), shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', box = e => e.getBoundingClientRect(), sel = r.querySelector('.team-tb-select'),
+                    chips = [...r.querySelectorAll('.goals-chip')].filter(e => shown(e) && getComputedStyle(e).display !== 'none'), all = chips.find(c => c.dataset.filter === 'all'), wk = chips.find(c => c.dataset.filter === 'working');
+                    const hit = (e, dy) => { const b = box(e), x = b.left + b.width / 2, y = b.top + b.height / 2 + dy, t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t)); };
+                    const p = { search: shown(r.querySelector('.list-bar-search-wrap')), chips: chips.map(e => e.textContent.trim()), select: sel ? sel.options[sel.selectedIndex].textContent : null,
+                        allFirst: !!all && !!wk && box(all).right <= box(wk).left + 1, oneLine: !!all && !!wk && Math.abs(box(all).top - box(wk).top) < 2, fits: r.scrollWidth <= r.clientWidth + 1 && box(r).right <= innerWidth + 1,
+                        hs: chips.map(e => Math.round(box(e).height)), allW: all ? Math.round(box(all).width) : 0, marked: all ? getComputedStyle(all).borderTopColor : null,
+                        menu: !!sel && !!all && Math.round(box(sel).height) >= 44 && box(sel).left <= box(all).left + 1 && box(sel).right >= box(all).right - 1 && hit(sel, -21) && hit(sel, 21), wkHit: !!wk && hit(wk, -21) && hit(wk, 21),
+                        add: getComputedStyle(document.getElementById('team-page-add-agent'), '::before').content, title: Math.round(document.getElementById('team-page-title').getBoundingClientRect().width) }; return p; })()`);
                 assert.equal(p.search, false, `${at}no search field in the phone's sub-bar (mock v4): ${JSON.stringify(p)}`);
-                assert.equal(p.select, 'All 3', `${at}[All 3 ▾] is the compact select: ${JSON.stringify(p)}`);
-                assert.deepEqual(p.pills, ['Working 2'], `${at}[Working 2] is the one pill beside it: ${JSON.stringify(p)}`);
-                assert.ok(p.allFirst, `${at}[All 3 ▾] comes first, then [Working 2], as the mock: ${JSON.stringify(p)}`);
+                assert.deepEqual(p.chips, ['All 3', 'Working 2'], `${at}[All 3 ▾] and [Working 2] are the sub-bar's two chips: ${JSON.stringify(p)}`);
+                assert.equal(p.select, 'All 3', `${at}the All chip's menu shows All 3: ${JSON.stringify(p)}`);
+                assert.ok(p.allFirst && p.oneLine && p.fits, `${at}[All 3 ▾] first, then [Working 2], on one line inside the phone, as the mock: ${JSON.stringify(p)}`);
                 assert.ok(p.add === '"+ Agent"' && p.title >= 80, `${at}a 390 px phone's bar says + Agent in words and keeps the name (the compact + is for less room): ${JSON.stringify(p)}`);
-                assert.ok(p.selW > 0 && p.selW <= 120, `${at}[All 3 ▾] is a compact pill as wide as its words, not a wide box (mock v4): ${JSON.stringify(p)}`);
+                assert.ok(p.allW > 0 && p.allW <= 120 && p.hs.every(h => h <= 32), `${at}the chips are compact, as wide as their words (mock v4): ${JSON.stringify(p)}`);
+                assert.ok(p.menu && p.wkHit, `${at}44 px touch targets: the menu over [All 3 ▾] and round [Working 2]: ${JSON.stringify(p)}`);
                 const accent = await ev(`(() => { const d = document.createElement('i'); d.style.color = 'var(--accent)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
                 assert.equal(p.marked, accent, `${at}All is the view shown, so [All 3 ▾] is marked in the accent (Working is not pressed yet): ${JSON.stringify(p)}`);
-                assert.ok(p.oneLine && p.fits && p.tall, `${at}one line, inside the phone, 44 px touch targets: ${JSON.stringify(p)}`);
                 await ev(`document.querySelector('${row} > .team-tb-pills .goals-chip[data-filter="working"]').click(); true`);
                 await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 2`, `${at}Working shows the two working agents`, 5000);
                 assert.equal(await ev(`document.querySelector('${row} > .team-tb-pills .goals-chip[data-filter="working"]').getAttribute('aria-pressed')`), 'true', `${at}Working is pressed`);
