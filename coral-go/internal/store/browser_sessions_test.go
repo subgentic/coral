@@ -63,7 +63,7 @@ func TestBrowserSessions(t *testing.T) {
 // last_seen is in seconds, so many sessions share it: the sweep keeps the later sign-ins.
 func TestBrowserSessionsEvictTheEarliestOnATie(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "s.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "s.db"))
 	require.NoError(t, err)
 	defer db.Close()
 	b := NewBrowserSessions(db)

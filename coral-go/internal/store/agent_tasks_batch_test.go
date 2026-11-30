@@ -12,7 +12,7 @@ import (
 // #4154: ListAgentTasksForSessions gives each session the tasks ListAgentTasks gives it (with the
 // agent name filtered by the caller), in the same order and with the same workflow status.
 func TestListAgentTasksForSessionsMatchesListAgentTasks(t *testing.T) {
-	db, err := OpenWithKey(context.Background(), filepath.Join(t.TempDir(), "coral.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "coral.db"))
 	require.NoError(t, err)
 	defer db.Close()
 	s := NewTaskStore(db)

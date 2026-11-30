@@ -13,7 +13,7 @@ import (
 
 func openUIDB(t *testing.T) *DB {
 	t.Helper()
-	db, err := OpenWithKey(context.Background(), filepath.Join(t.TempDir(), "ui.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "ui.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return db

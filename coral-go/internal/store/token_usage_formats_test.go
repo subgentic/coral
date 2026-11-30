@@ -15,7 +15,7 @@ import (
 // and a re-read of an ISO-format row in that hour is no longer ignored by the trigger.
 func TestRollupKeepsEachHourInItsOwnBucketAcrossFormats(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "coral.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "coral.db"))
 	require.NoError(t, err)
 	defer db.Close()
 	ins := func(at string) {
@@ -41,7 +41,7 @@ func TestRollupKeepsEachHourInItsOwnBucketAcrossFormats(t *testing.T) {
 // its hour, and every row read again is ignored.
 func TestTokenUsageRollupAcrossTimestampFormats(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "coral.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "coral.db"))
 	require.NoError(t, err)
 	defer db.Close()
 	formats := []string{time.RFC3339, ISOFormat, "2006-01-02 15:04:05", "2006-01-02T15:04:05.000Z"}

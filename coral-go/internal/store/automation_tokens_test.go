@@ -12,7 +12,7 @@ import (
 
 func TestAnAutomationTokenIsBoundToItsRunAndEndsWithIt(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "a.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "a.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	now := time.Now()
@@ -52,7 +52,7 @@ func TestAnAutomationTokenIsBoundToItsRunAndEndsWithIt(t *testing.T) {
 
 func TestAnAutomationMayPostTwentyTimesARunAndSixtyAnHour(t *testing.T) {
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "a.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "a.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	now := time.Now()

@@ -11,7 +11,7 @@ import (
 
 func openPruneDB(t *testing.T) *DB {
 	t.Helper()
-	db, err := OpenWithKey(context.Background(), filepath.Join(t.TempDir(), "p.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "p.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return db

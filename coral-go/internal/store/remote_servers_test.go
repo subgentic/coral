@@ -23,7 +23,7 @@ func newRemoteStore(t *testing.T) (*RemoteServerStore, *DB, string, string) {
 	t.Setenv(secretbox.EnvKey, "")
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "sessions.db")
-	db, err := OpenWithKey(context.Background(), dbPath, "")
+	db, err := openCopyOfTemplate(t, dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return NewRemoteServerStore(db, dir), db, dir, dbPath

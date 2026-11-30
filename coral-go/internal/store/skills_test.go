@@ -16,7 +16,7 @@ import (
 func skillStore(t *testing.T) (context.Context, *SessionStore, *DB) {
 	t.Helper()
 	ctx := context.Background()
-	db, err := OpenWithKey(ctx, filepath.Join(t.TempDir(), "skills.db"), "")
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "skills.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return ctx, NewSessionStore(db), db

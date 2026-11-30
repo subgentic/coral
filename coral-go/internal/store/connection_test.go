@@ -14,7 +14,8 @@ func openTestDB(t *testing.T) *DB {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	require.NoError(t, os.WriteFile(dbPath, migratedTemplate(t), 0o644))
-	db, err := OpenWithKey(context.Background(), dbPath, "")
+	// A copy of a database this build already migrated: the schema step is not run again (it was 337 times, about 8 s each under -race, which put the package over its 30 minute timeout, #22680).
+	db, err := OpenPrepared(context.Background(), dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return db
