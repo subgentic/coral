@@ -48,7 +48,7 @@ function note(host, state, lines, action) {
     if (state === 'loading') box.setAttribute('role', 'status');
     box.append(mk('p', 'team-links-state-h', lines[0]));
     for (const t of lines.slice(1)) box.append(mk('p', 'team-links-state-p', t));
-    if (action) { const b = mk('button', 'btn btn-secondary', action.label); b.type = 'button'; b.addEventListener('click', action.run); box.append(b); }
+    if (action) { const b = mk('button', 'btn', action.label); b.type = 'button'; b.addEventListener('click', action.run); box.append(b); }
     host.replaceChildren(box); host.hidden = false;
 }
 
@@ -66,9 +66,9 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
         hub = await hubLinked();
         if (!hub) return stop('nohub', ['This computer is not linked to a Coral Hub yet.', WHAT, 'Connect this computer to Coral Hub to start; then add the link to another team in Coral Hub.'], { label: 'Connect to Coral Hub', run: () => importOnce('./editions.js').then(m => m.showHubSetup('connect')).catch(() => {}) });
         const r = await boardFetch(team, '/cross-team-state');
-        if (!r.ok) why = r.status === 403 ? 'only the team owner can read its links (403)' : 'the server answered ' + r.status;
+        if (!r.ok) why = r.status === 403 ? 'only the team owner can read its links (403)' : 'Coral answered ' + r.status;
         else state = await r.json();
-    } catch { why = 'the server did not answer'; }
+    } catch { why = 'Coral did not answer'; }
     if (!isCurrent() || mine !== seq) return;
     if (why || !state || typeof state !== 'object') return stop('error', ['Linked teams could not be read.', 'Why: ' + (why || 'the answer was not understood') + '.'], { label: 'Try again', run: retry });
     if (state.linkable === false) return stop('other', ['This team cannot be linked to teams on other computers.', WHAT]);
