@@ -82,7 +82,7 @@ const OTHER = 'e'.repeat(64);
     assert.deepEqual([info.label, info.title, info.text], ['Full screen', 'Full screen', '\u2922'], at + 'an icon with its label and title');
     assert.ok(info.inHeader && !info.overlapsMore, at + 'inside the header, beside the ⋯ menu: ' + JSON.stringify(info));
     assert.ok(info.w >= (mobile ? 36 : 28) && info.h >= (mobile ? 44 : 28), at + 'a real target: ' + JSON.stringify(info));
-    if (mobile) assert.ok(info.titleRight <= info.left + 0.5 && info.titleW >= 250, at + 'the name keeps its own full row and stops short of the icons (#21777): ' + JSON.stringify(info));
+    if (mobile) assert.ok(info.titleRight <= info.left + 0.5 && info.titleW >= 150, at + 'the name stops short of the icons and keeps its width beside Comments, the viewer\'s phone header (#21777, task #23425): ' + JSON.stringify(info));
     // not a second copy in the ⋯ menu
     await ev(`document.querySelector('.artifact-viewer-more').click(); true`); await ev(framesJs(3));
     assert.equal(await ev(`[...document.querySelectorAll('#artifact-viewer .artifact-viewer-menu .menu-item')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()).filter(t => /full screen/i.test(t)).length`), 0, at + 'the ⋯ menu has no Full screen item');
