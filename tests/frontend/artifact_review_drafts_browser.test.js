@@ -12,7 +12,8 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
     const { Input } = client;
     // A person's hands, not the page's own methods (#21425: the comment box was visible and dead, and this suite clicked the hidden toggle in code and set .value, so it never saw it): the pointer goes to the middle of the element, and what is under it must BE the element.
     const realClick = async selector => {
-        const at = await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return { missing: true }; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: hit === e || e.contains(hit), covered: hit && (hit.id || hit.className || hit.tagName), rect: [r.left, r.top, r.width, r.height].map(Math.round).join(','), view: innerWidth + 'x' + innerHeight }; })()`);
+        await ev(`(() => { document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' }); return true; })()`); await ev(framesJs(8)); // the sheet and its scroll have settled
+        const at = await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return { missing: true }; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y); return { x, y, ok: hit === e || e.contains(hit), covered: hit && ((hit.id || hit.className || hit.tagName) + ' ' + JSON.stringify(hit.getBoundingClientRect()) + ' pos=' + getComputedStyle(hit).position), rect: [r.left, r.top, r.width, r.height].map(Math.round).join(','), view: innerWidth + 'x' + innerHeight }; })()`);
         assert.ok(!at.missing, `${selector} is on the page`);
         assert.ok(at.ok, `${selector} can be pressed: under the pointer is ${at.covered}; box ${at.rect} in ${at.view}`);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: at.x, y: at.y });
@@ -81,6 +82,7 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
         await ev(`(async () => { const m = await import(${S} + 'artifact_viewer.js'); m.openArtifactViewer('${hex}', { filename: 'Release plan', board: ${JSON.stringify(board)}, ...${navigation ? `{ fileIndex: 2, fileList: ['a', 'b', 'd'].map(c => ({ hex: c.repeat(64), filename: 'Release plan', board: 'draft-test' })) }` : '{}'} }); return true; })()`);
         await waitFor(`!!document.querySelector('.ac-composer textarea')`, 'document comments ready', 8000);
         if (hex === HEX && board === 'draft-test') await waitFor(`document.querySelector('#artifact-viewer').hasAttribute('data-document-review')`, 'Needs you review context');
+        if (await ev(`innerWidth < 768`)) { await ev(`(() => { const p = document.querySelector('#artifact-viewer .ac-panel'); if (p.inert || !p.getBoundingClientRect().width) document.querySelector('#artifact-viewer .ac-toggle')?.click(); return true; })()`); await waitFor(`(() => { const p = document.querySelector('#artifact-viewer .ac-panel'), r = p.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !p.inert; })()`, 'the phone opens its Comments pane from the Comments entry (the viewer\'s phone layout, task #23425)', 8000); await ev(framesJs(12)); } // the sheet has slid in
         const state = await ev(`(() => { const p = document.querySelector('#artifact-viewer .ac-panel'), r = p.getBoundingClientRect(); return { inert: p.inert, hidden: p.hidden, shown: r.width > 0 && r.height > 0, toggleShown: !!document.querySelector('#artifact-viewer .ac-toggle')?.getClientRects().length }; })()`);
         assert.deepEqual({ inert: state.inert, hidden: state.hidden, shown: state.shown }, { inert: false, hidden: false, shown: true }, 'the comments column is usable from the first paint: nothing opens it');
         await ev(framesJs(4));
@@ -114,7 +116,8 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             console.log('review header', width, JSON.stringify(layout));
             if (layout.pager.length && (layout.pager[0].border !== layout.pager[1].border || layout.pager[0].style !== layout.pager[1].style || layout.gap < 8)) headerProblems.push(width + ': pager boxes or spacing differ');
             if (!layout.titleVisible || layout.title !== 'Release plan') headerProblems.push(width + ': document title missing');
-            if (Math.max(...layout.controls.map(b => b.height)) - Math.min(...layout.controls.map(b => b.height)) > 1) headerProblems.push(width + ': unequal button heights');
+            const shown = layout.controls.filter(b => b.height > 0); // a phone's Close is the bottom bar's (the viewer's phone layout, task #23425)
+            if (Math.max(...shown.map(b => b.height)) - Math.min(...shown.map(b => b.height)) > 1) headerProblems.push(width + ': unequal button heights');
             for (const b of layout.controls) if (b.offset > 2) headerProblems.push(width + ': ' + b.text + ' label off-centre by ' + b.offset);
             await click('.artifact-viewer-close');
         }
