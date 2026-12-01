@@ -162,6 +162,8 @@ func TestArtifactOpenInNewTabRunsScriptsOnlyWhenTrusted(t *testing.T) {
 	require.NotContains(t, csp, "allow-same-origin")
 	require.Contains(t, csp, "connect-src 'none'")
 	require.Contains(t, csp, "form-action 'none'")
+	require.Contains(t, csp, "frame-ancestors 'self'", "the trusted page can be framed by the dashboard only, as the untrusted one (PreviewCSP)")
+	require.Contains(t, hubproxy.PreviewCSP, "frame-ancestors 'self'")
 	require.Equal(t, "text/html", strings.SplitN(resp.Header.Get("Content-Type"), ";", 2)[0])
 	// a page that is not valid text is its source as before, never drawn
 	badURL, _ := upload("bad.html", "<p>\xff\xfe</p>")

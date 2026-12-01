@@ -63,8 +63,8 @@ func artifactURL(digest string) string { return "/api/artifacts/" + digest + "?v
 const maxRenderedHTML = 64 << 20
 
 // htmlScriptsCSP is the policy of the page's frame in the dialog once the person has turned its scripts on (artifact_host.html CHILD_CSP) with the sandbox as a header: scripts and styles inline,
-// pictures and fonts only as data, no request of any kind, no form, no base, an opaque origin (no allow-same-origin: the page can read nothing of the dashboard). Weakening one is a decision for Security.
-const htmlScriptsCSP = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+// pictures and fonts only as data, no request of any kind, no form, no base, framed only by the dashboard (frame-ancestors, as PreviewCSP), an opaque origin (no allow-same-origin: the page can read nothing of the dashboard). Weakening one is a decision for Security.
+const htmlScriptsCSP = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
 func isHTMLName(name string) bool {
 	n := strings.ToLower(name)
