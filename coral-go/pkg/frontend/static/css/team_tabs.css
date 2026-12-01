@@ -1,7 +1,7 @@
-/* A late count must not shift the next tab under a pointer (#23299). Empty
-   badges keep their slot without painting; full counts stay in tab names. */
-.team-tabs .team-tab-count:empty { display: inline-block; visibility: hidden; }
-.team-tabs .team-tab-count { display: inline-block; font-variant-numeric: tabular-nums; box-sizing: border-box; width: 3em; min-width: 3em; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+/* Reserve a late number only while it is pending; known-empty tabs take no room. */
+.team-tabs .team-tab-count:empty { display: none; }
+.team-tabs .team-tab-count[data-pending]:empty { display: inline-block; visibility: hidden; }
+.team-tabs .team-tab-count { font-variant-numeric: tabular-nums; box-sizing: border-box; width: 2.1em; min-width: 2.1em; text-align: center; }
 
 .team-tabs .tab { padding-inline: 8px; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; } /* not 'all': a tab's weight, and so its width, does not animate, so the strip is scrolled to the pressed tab's final place, not to where it started (#15494) */
 

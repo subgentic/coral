@@ -50,7 +50,9 @@ const TEAM = `walk-three-${Date.now() % 100000}`;
    await shot(`header-${width}-${theme}`);
   }
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
-  check(await ev(`(()=>{const c=document.querySelector('#team-tab-artifacts .team-tab-count'),next=document.getElementById('team-tab-knowledge');c.textContent='';const x=next.getBoundingClientRect().left;c.textContent='12';const y=next.getBoundingClientRect().left;return Math.abs(x-y)<1;})()`),'a late count does not move its neighbouring tab');
+  check(await ev(`(()=>{const c=document.querySelector('#team-tab-artifacts .team-tab-count'),next=document.getElementById('team-tab-knowledge');c.textContent='';c.setAttribute('data-pending','');const x=next.getBoundingClientRect().left;c.textContent='12';const y=next.getBoundingClientRect().left;c.textContent='';c.removeAttribute('data-pending');return Math.abs(x-y)<1;})()`),'a late count does not move its neighbouring tab');
+  await settle(150);
+  check(await ev(`(()=>{const strip=document.getElementById('team-tabs'),last=document.getElementById('team-tab-linked'),r=last.getBoundingClientRect(),s=strip.getBoundingClientRect();return r.right<=s.right+1&&strip.scrollWidth<=strip.clientWidth+1&&!strip.dataset.more;})()`),'1280: last tab fits without a scroll arrow');
   await ev(`(()=>{window.__walkArchived=true; T.state.liveSessions=T.state.liveSessions.map(a=>({...a,team_archived:true,working_directory:'/Users/example/Projects/harbor-lights'})); __LIVE=__LIVE.map(a=>({...a,team_archived:true})); __walk.nav.go({view:'team',id:'${TEAM}',inbox:true,sub:'goals'});return true;})()`);
   await ev(`__walk.nav.go({view:'team',id:'${TEAM}',inbox:true,sub:'agents'});true`);
   await waitFor(`document.querySelector('#team-panel-agents .goals-chip')`, 'archived team Agents filter', 8000);
