@@ -20,7 +20,8 @@ const { expandGoals } = require('./helpers/needs_ledger');
         if(label==='Mark unread') {
             await ev(`window.openTeamPage(${JSON.stringify(team)},{tab:'needs'})`);
             await waitFor(`document.querySelector('#team-panel-needs .nl-row')?.getClientRects().length>0`,'supported team-scoped read actions');
-            await waitFor(`(()=>{const r=${row(name)};if(!r)return false;const b=[...r.querySelectorAll('button'),...document.querySelectorAll('.ir-menu button,[role=menuitem],.menu-item')].find(b=>(b.getAttribute('aria-label')||b.textContent||'').trim().startsWith('Mark unread'));if(b?.getClientRects().length||b&&b.closest('[role=menu],.menu'))return true;const m=[...r.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'').startsWith('More actions'));if(m&&m.getAttribute('aria-expanded')!=='true')m.click();return false})()`,'the Mark unread action (at 390 it is in the row\'s More actions menu, whose handler may not be ready at once)');
+            await ev(`(()=>{const r=${row(name)};if(![...r.querySelectorAll('button')].some(b=>(b.getAttribute('aria-label')||b.textContent||'').trim().startsWith('Mark unread')))r.querySelector('button[aria-label^="More actions"]').click();return true})()`);
+            await waitFor(`!![...document.querySelectorAll('button,[role=menuitem]')].find(b=>(b.getAttribute('aria-label')||b.textContent||'').trim().startsWith('Mark unread'))`,'the Mark unread action (at 390 it is in the row\'s More actions menu)');
             await ev(`[...(${row(name)}).querySelectorAll('button'),...document.querySelectorAll('.ir-menu button,[role=menuitem],.menu-item')].find(b=>(b.getAttribute('aria-label')||b.textContent||'').trim().startsWith('Mark unread')).click();true`);
             await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs'));true`);
             await expandGoals(ev,waitFor);return;

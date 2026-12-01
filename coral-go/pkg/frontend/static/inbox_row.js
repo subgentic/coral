@@ -297,14 +297,15 @@ export function menuItems(m, x) {
     return [...items.filter(a => /^Open\b/.test(a.label)), ...items.filter(a => a.label === 'Dismiss'), ...items.filter(a => a.label !== 'Dismiss' && !/^Open\b/.test(a.label))]; // every offered Dismiss follows Open, before destructive items
 }
 async function openMenu(toggle, items, x) {
+    toggle.dataset.irOpening = '1'; // a second redraw path (menu_button's) does not press it again while this opens
     if (!toggle.getAttribute('aria-controls')) {
         const id = `ir-m-${++menuSeq}`, menu = (x.moreMenu || moreMenu)(`${id}-t`, items.map(a => ({ label: a.label, title: a.title, danger: a.danger, separatorBefore: a.separatorBefore, description: a.description, run: () => a.run(toggle) })), { label: toggle.getAttribute('aria-label') || 'More actions' }).querySelector('[role=menu]');
         menu.id = id; toggle.setAttribute('aria-controls', id); toggle.after(menu);
     }
     const key = toggle.closest('.ir-row')?.dataset.rowKey, ctl = toggle.dataset.irCtl, kind = [...(toggle.closest('.ir-list')?.classList || [])].filter(c => !c.startsWith('ir-')), menus = await importOnce('./menu_button.js');
     // a redraw that lands while the menu code loads replaces this row: the press opens the ⋯ of the row that is there now, found by its key in a list of the same kind (task #23134; data_table.js does the same, #14757)
-    if (!toggle.isConnected) { if (key != null) [...document.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === key && r.getClientRects().length && kind.every(c => r.closest('.ir-list')?.classList.contains(c)))?.querySelector(`[data-ir-ctl="${ctl}"]`)?.click(); return; }
-    menus.toggleMenu(toggle);
+    if (!toggle.isConnected) { delete toggle.dataset.irOpening; if (key != null) [...document.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === key && r.getClientRects().length && kind.every(c => r.closest('.ir-list')?.classList.contains(c)))?.querySelector(`[data-ir-ctl="${ctl}"]`)?.click(); return; }
+    menus.toggleMenu(toggle); delete toggle.dataset.irOpening;
     if (toggle.getAttribute('aria-expanded') === 'true') (await importOnce('./menu_above_bar.js')).aboveTabBar(document.getElementById(toggle.getAttribute('aria-controls')), toggle);
 }
 function listChange(e) {
