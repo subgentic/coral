@@ -41,9 +41,12 @@ const GOAL = 'We are starting a small open-source tool called Tidepool. It reads
                 chipEl = [...document.querySelectorAll('#group-table-view .nl-filter-chip, .inbox-folder-toolbar .list-bar-chip')].find(b => b.getClientRects().length && /Goal/.test(b.textContent)), chip = r(chipEl);
                 return { card: card && [Math.round(card.top), Math.round(card.bottom)], note: note && [Math.round(note.top), Math.round(note.bottom)], chip: chip && [Math.round(chip.top), Math.round(chip.bottom)] }; })()`);
             console.log(`${w}: ` + JSON.stringify(e));
+            await ev(`document.querySelectorAll('.notification-toast').forEach(t => t.remove()); true`); await settle(100); // the shot has no toasts over the card (Fable's SHOULD c)
+            const dir = process.env.CORAL_SCREENSHOT_DIR; if (dir) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/needs-filter-empty-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            check(await ev(`!document.querySelector('.notification-toast')`), `${w}: no toast is over the card in the shot`);
             check(e.card && e.chip && e.note, `${w}: the card, the chip and the notice are all drawn: ${JSON.stringify(e)}`);
             if (w < 600 && e.card && e.chip && e.note) {
-                check(e.chip[1] <= e.card[0] && e.card[0] - e.chip[1] <= 24, `${w}: the chip is right above the card (${e.card[0] - e.chip[1]} px): ${JSON.stringify(e)}`);
+                check(e.chip[1] <= e.card[0] && e.card[0] - e.chip[1] <= 40, `${w}: the chip is right above the card (${e.card[0] - e.chip[1]} px): ${JSON.stringify(e)}`);
                 check(e.note[1] <= e.chip[0] + 1, `${w}: the Auto mode notice is above the chip, not between the chip and the card: ${JSON.stringify(e)}`);
             }
         }

@@ -73,6 +73,8 @@ export function placeNotice() {
     if (!banner) return;
     const inbox = isPhoneLayout() && document.body.getAttribute('data-nav-tab') === 'hub-inbox';
     const bar = inbox ? document.querySelector('#group-table-view > .inbox-folder-toolbar') : null;
+    const chips = bar?.querySelector('.nl-filter-chips'); // a filtered result with nothing in it keeps its filter chip next to the card: the notice goes above the chip (task #23496)
+    if (chips) { if (chips.previousElementSibling !== banner) chips.before(banner); return; }
     if (bar) { if (bar.nextElementSibling !== banner) bar.after(banner); return; }
     if (inbox && banner.parentElement?.id === 'group-table-view') return; // the pane is between redraws: it stays where it is until the heading is back
     const after = document.getElementById('local-auth-banner') || document.querySelector('header.top-bar');
