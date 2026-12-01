@@ -161,6 +161,8 @@ export function inboxRow(o) {
     put(o.time || make('span'), 'ir-time'); side.lastChild.classList.add('ir-passive');
     if (o.actions) side.append(o.actions); // rowOf's hover bar (parts.hoverBar)
     else if (o.hover?.length || o.more) { const a = make('span', 'ir-actions ir-hover'); a.append(...(o.hover || [])); if (o.more) { o.more.classList.add('ir-more'); a.append(o.more); } side.append(a); }
+    const choices = main.querySelector(':scope > .ir-choices'), actions = side.querySelector('.ir-actions');
+    if (choices && actions) choices.append(actions); // one action line, including view-owned choices
     put(o.fold || make('span'), 'ir-fold');
     row.append(side);
     return { row, main, side };
@@ -238,7 +240,7 @@ export function rowOf(m, x = {}) {
     return r;
 }
 function choicesOf(c) {
-    if (c instanceof Node) return own(c, 'ir-own ir-choices');
+    if (c instanceof Node) { const w = make('div', 'ir-own ir-choices'); w.append(own(c, '')); return w; } // ownership covers only the view's controls, not the shared More bar
     const w = make('div', `ir-choices ir-choices-${c.show || 'always'}`);
     c.actions.forEach((a, i) => { const b = btn(`btn btn-small${a.primary ? ' btn-primary' : ''}${a.danger ? ' btn-danger' : ''}`, a.label, `choice:${i}`); if (a.title) b.title = a.title; w.append(b); });
     return w;
