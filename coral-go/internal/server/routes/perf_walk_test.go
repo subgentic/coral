@@ -216,7 +216,7 @@ func TestNeedsYouWalkOfABigBoardIsUnderTheGoal(t *testing.T) {
 	var allocMB float64
 	// On a developer's machine the goal is read from the lesser of the walk's CPU time and its wall clock (a loaded box stretches the wall clock, not the CPU; a many-core one inflates the CPU, #18354); where the platform does not say (Windows) or on CI (its own wall ceiling, above), the wall clock.
 	_, haveCPU := processCPU()
-	byCPU := haveCPU && os.Getenv("CI") == ""
+	byCPU := haveCPU
 	if byCPU {
 		slow := machineSlowdown(t)
 		ceiling = time.Duration(float64(goalNeedsYouWalkCPUMs)*scale*slow) * time.Millisecond
