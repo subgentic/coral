@@ -42,13 +42,12 @@ function liftTableMenu(toggle, menu) {
         menu.style.top = `${Math.max(8, Math.min(t.bottom + r.height + 4 <= innerHeight - 8 ? t.bottom + 4 : t.top - r.height - 4, innerHeight - r.height - 8))}px`;
         aboveTabBar(menu, toggle);
     };
-    place();
-    // Text zoom and late font loading can resize an already open menu.
-    const sizeObserver = new ResizeObserver(place);
-    sizeObserver.observe(menu);
-    sizeObserver.observe(toggle);
+    // Each frame: text zoom or a late font resizes the open menu, or the list moves under it with no scroll (a row drawn above, task #23619): it is placed again.
+    let was = '', frame = 0;
+    const follow = () => { const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect(), now = [t.left, t.top, t.bottom, r.width, r.height, innerWidth, innerHeight].join(); if (now !== was) { was = now; place(); } frame = requestAnimationFrame(follow); };
+    follow();
     return () => {
-        sizeObserver.disconnect();
+        cancelAnimationFrame(frame);
         if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
         if (marker) marker.replaceWith(menu);
         if (popover === null) menu.removeAttribute('popover'); else menu.setAttribute('popover', popover);
