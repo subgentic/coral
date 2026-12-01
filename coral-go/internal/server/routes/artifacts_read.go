@@ -84,7 +84,10 @@ func (h *SessionsHandler) getAgentArtifact(w http.ResponseWriter, r *http.Reques
 	defer f.Close()
 	// An agent chose these bytes and their type: an HTML or SVG upload must not
 	// run on the dashboard's origin when someone opens its link.
-	if r.URL.Query().Get("open") == "1" && serveArtifactToRead(w, r, f, meta.MediaType, meta.Name, info.Size()) { // the viewer's Open in new tab (#11836): a readable tab, never a download
+	if r.URL.Query().Get("open") == "1" && serveArtifactToRead(w, r, f, meta.MediaType, meta.Name, info.Size(), func() bool {
+		var n int
+		return h.db.GetContext(r.Context(), &n, "SELECT COUNT(*) FROM artifact_preview_trust WHERE hex = ?", id) == nil && n > 0
+	}) { // the viewer's Open in new tab (#11836): a readable tab, never a download
 		return
 	}
 	setUntrustedContentHeaders(w.Header(), meta.MediaType, meta.Name)
