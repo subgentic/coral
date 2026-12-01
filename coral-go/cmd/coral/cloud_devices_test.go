@@ -123,3 +123,14 @@ func TestConnectTranscriptIsShortAndKeepsWhatMatters(t *testing.T) {
 		assert.Contains(t, o, want)
 	}
 }
+
+// task #23373 (Security SHOULD 4): the connect flow points to 'coral cloud devices --help', so it answers with real help and exit 0, saying how to lower what a paired browser can do.
+func TestCloudDevicesHelpExitsZeroAndSaysHowToLowerIt(t *testing.T) {
+	for _, flagWord := range []string{"--help", "-h"} {
+		var out, errb bytes.Buffer
+		code := runCloud([]string{"devices", flagWord}, strings.NewReader(""), &out, &errb)
+		assert.Equal(t, 0, code, flagWord+": "+errb.String())
+		assert.Contains(t, out.String(), "coral cloud devices web-mode view", flagWord)
+		assert.Empty(t, errb.String(), flagWord)
+	}
+}

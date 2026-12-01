@@ -77,8 +77,15 @@ func runCloud(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	home := fs.String("home", "", "Coral's data folder, if the server was started with --home (default: CORAL_DATA_DIR or ~/.coral)")
 	var words []string // `coral cloud devices` takes words; flags may come before, between or after them
 	rest := args[1:]
+	if cmd == "devices" {
+		fs.Usage = func() {} // --help prints devicesHelp below, not the flag list
+	}
 	for {
 		if err := fs.Parse(rest); err != nil {
+			if cmd == "devices" && errors.Is(err, flag.ErrHelp) {
+				fmt.Fprint(stdout, devicesHelp)
+				return 0
+			}
 			return usage()
 		}
 		if (cmd != "devices" && cmd != "links" && cmd != "keys") || fs.NArg() == 0 {

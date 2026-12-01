@@ -47,6 +47,15 @@ type deviceListReply struct {
 
 func validModeWord(m string) bool { return m == "view" || m == "interact" || m == "launch" }
 
+// devicesHelp is `coral cloud devices --help` (exit 0): the browsers paired with this computer, and in one line how to lower what a paired browser can do (the connect flow points here).
+const devicesHelp = `coral cloud devices: the browsers paired with this computer.
+To lower what a browser paired from now on can do:  coral cloud devices web-mode view   (or interact, launch)
+  coral cloud devices                         list the paired browsers
+  coral cloud devices mode <kid> <view|interact|launch>   lower or change one already paired
+  coral cloud devices remove <kid>            remove one
+  coral cloud devices clear-clock             reset the clock mark
+`
+
 // devices is `coral cloud devices`: list, remove, mode, web-mode and clear-clock, all through this computer's own server (never the Hub).
 func (c *cloudClient) devices(ctx context.Context, words []string, out, errw io.Writer) int {
 	if len(words) == 0 {
