@@ -3,7 +3,6 @@ package routes
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -60,13 +59,18 @@ func TestShellRiskNestedLaunchersAreBounded(t *testing.T) {
 	for name, wrap := range wraps {
 		// Past the depth: answered, in a time that does not depend on the clock of the machine beyond a loose bound.
 		c := nest(wrap, 15) // each level doubles the text: 15 levels is about 100 KB
-		start := time.Now()
 		why := shellRisk(c, dir)
+		// No clock here (task #23644, the flake class of #23509 and #23410): the work is counted. A run judges each distinct command once and never more than maxWrapperDepth of them however deep the
+		// quoting goes (find and xargs 24 here, eval and watch 16: the reading stops at the depth and says so); a hang is caught by the product's own deadline, whose answer is checked below.
+		assert.NotEqual(t, whyTookTooLong, why, name+": 15 deep was answered before the deadline")
+		run := newRiskRun()
+		run.from(c, dir, dir)
+		assert.Equal(t, len(run.memo), run.evals, name+": each command judged once")
+		assert.LessOrEqual(t, run.evals, maxWrapperDepth, name+": 15 deep is judged to a fixed depth, not further")
 		assert.NotEmpty(t, why, name+": 15 deep asks")
 		if strings.HasPrefix(name, "find") || strings.HasPrefix(name, "xargs") { // two levels each: past the depth the reading stops and says so
 			assert.Contains(t, why, "nested too deeply", name)
 		}
-		assert.Less(t, time.Since(start), 2*time.Second*raceSlowdown(), name+": 15 deep is answered at once")
 		// Shallow nesting around a risky command is still read through to it.
 		assert.Contains(t, shellRisk(nest(wrap, 6), dir), "outside the working directory", name+": 6 deep reaches the rm")
 		assert.Empty(t, shellRisk(strings.Replace(nest(wrap, 6), "rm -rf /etc", "echo x", 1), dir), name+": 6 deep around an echo is clear")

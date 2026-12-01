@@ -3,7 +3,6 @@ package routes
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -17,9 +16,8 @@ func TestShellRiskNestedShellWrappersAreBoundedInTime(t *testing.T) {
 	for d := 0; d < 13; d++ {
 		cmd = "bash -c \"" + dq.Replace(cmd) + "\""
 	}
-	start := time.Now()
-	_ = shellRisk(cmd, wd)
-	assert.Less(t, time.Since(start), 1*time.Second*raceSlowdown(), "bash -c nested 13 deep (%d bytes) took %s", len(cmd), time.Since(start))
-	// And the work itself, counted: 48 commands judged at this depth, each once; the exponential reading judged thousands.
+	// No clock here (it fails under load, task #23644, as #23509 and #23410): a hang is caught by the product's own deadline, whose answer is checked, and the work is counted: 48 commands
+	// judged at this depth, each once; the exponential reading judged thousands.
+	assert.NotEqual(t, whyTookTooLong, shellRisk(cmd, wd), "bash -c nested 13 deep (%d bytes) was answered before the deadline", len(cmd))
 	assertWrapperWork(t, cmd, wd, 13, 13*13)
 }
