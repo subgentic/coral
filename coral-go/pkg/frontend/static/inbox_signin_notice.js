@@ -9,6 +9,8 @@ import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 
 const KEY = 'coral-inbox-signin-dismissed', DAY = 24 * 60 * 60 * 1000;
+// A sign-in can redraw and detach the notice before its mount listener runs.
+onSigninChange(v => { if (v === true) browserLocal.remove(KEY); });
 const dismissed = () => { const at = Number(browserLocal.get(KEY)); return Number.isFinite(at) && at > 0 && Date.now() - at < DAY; };
 /** The Claude agent to open: one that has not started (waiting for the sign-in) first, else the first on this computer; null when there is none. */
 export const claudeAgent = () => { const rows = (state.liveSessions || []).filter(isLocalClaude); return rows.find(s => s.waiting_kind) || rows[0] || null; };
@@ -49,6 +51,6 @@ export function mountInboxSigninNotice(slot) {
         browserLocal.set(KEY, String(Date.now())); sync();
         const next = [document.querySelector('#group-table-view .gt-toolbar input, #group-table-view .gt-toolbar button')].find(e => e && e.getClientRects().length); next?.focus();
     });
-    const stop = onSigninChange(v => { if (!box.isConnected) { stop(); return; } if (v === true) browserLocal.remove(KEY); sync(); });
+    const stop = onSigninChange(() => { if (!box.isConnected) { stop(); return; } sync(); });
     sync();
 }
