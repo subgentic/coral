@@ -336,7 +336,14 @@ func (h *SystemHandler) SavedAdd(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not save the message")
 		return
 	}
-	noteActivity(r, board.ActSavedAdd, "message", strconv.FormatInt(out.ID, 10), "", "", "") // the row names the bookmark that now exists, so it can be opened (#13621)
+	// The row names the bookmark that now exists, so it can be opened (#13621), and says what was saved (task #23300, beta walk 1: it said only "a message"): the words as kept (already redacted),
+	// the team, and who wrote them (a board message's author as the board says, an agent chat's agent).
+	noteActivity(r, board.ActSavedAdd, "message", strconv.FormatInt(out.ID, 10), m.Team, m.Snippet, "")
+	who := m.Title
+	if m.Kind == "board" {
+		who = m.Author
+	}
+	noteActivityAsker(r, who)
 	writeJSON(w, http.StatusOK, out)
 }
 

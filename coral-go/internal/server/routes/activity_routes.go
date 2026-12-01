@@ -110,6 +110,7 @@ func ActivityRecorder(bs *board.Store, nameOf func(id string) string) func(http.
 				if humanInputCaller(r) {
 					meta := activityMetaFor(r, pend.title, pend.note)
 					meta.TaskID = pend.task
+					meta.Asker = pend.asker
 					if pend.command != "" { // redacted before it is stored and hashed; nothing is kept when the redactor refuses it (#22144, Security's design call)
 						if red, ok := redactComment(pend.command); ok {
 							meta.Command = red
@@ -170,12 +171,13 @@ type activityPending struct {
 	action, kind, item, team, title, note string
 	task                                  int64  // the task a file's upload is linked to, when the handler knows it (#14421)
 	command                               string // the request an answered permission prompt drew, as its card showed it (#22144); redacted by the recorder
+	asker                                 string // who wrote what the row is about, when the handler knows it (a saved message's writer, task #23300); cleaned and cut by the store
 }
 
 // noteActivity asks the recorder for a row for this request's click; the last call wins. Outside the recorder (a handler called on its own in a test) it does nothing.
 func noteActivity(r *http.Request, action, kind, item, team, title, note string) {
 	if p, _ := r.Context().Value(activityPendingKey{}).(*activityPending); p != nil {
-		*p = activityPending{true, action, kind, item, team, title, note, 0, ""}
+		*p = activityPending{true, action, kind, item, team, title, note, 0, "", ""}
 	}
 }
 
@@ -183,6 +185,13 @@ func noteActivity(r *http.Request, action, kind, item, team, title, note string)
 func noteActivityCommand(r *http.Request, command string) {
 	if p, _ := r.Context().Value(activityPendingKey{}).(*activityPending); p != nil && p.set {
 		p.command = command
+	}
+}
+
+// noteActivityAsker adds to the row noteActivity asked for who wrote what it is about (task #23300: a saved message's row names its writer, as an answered ask's names its asker). Call it after noteActivity.
+func noteActivityAsker(r *http.Request, who string) {
+	if p, _ := r.Context().Value(activityPendingKey{}).(*activityPending); p != nil && p.set {
+		p.asker = who
 	}
 }
 

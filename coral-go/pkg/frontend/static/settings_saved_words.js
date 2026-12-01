@@ -25,6 +25,8 @@ const ROWS = {
     artifact_retention_days: ['Automatic cleanup'], artifact_retention_kinds: ['Automatic cleanup'],
 };
 const on = v => v === true || String(v).toLowerCase() === 'true';
+/** The dialog's names of these keys, each once and in order (a CLI path's six keys are one row): what Activity's "Changed settings" row names (task #23300). A key this table does not know is left out. */
+export const settingNames = keys => [...new Set((keys || []).map(k => ROWS[String(k).trim()]?.[0]).filter(Boolean))];
 
 /** The toast's text for a saved payload. opts.extra names rows that were saved apart (custom models, update choices); opts.restart says a saved row applies only when Coral restarts. */
 export function savedWords(payload, { extra = [], restart = false } = {}) {

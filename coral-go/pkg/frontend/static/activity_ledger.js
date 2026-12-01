@@ -41,6 +41,7 @@ function versionsAction(r, x) {
 /** Which glyph an item gets: a file by what it is, a message or a chat by the chat bubble. */
 const fileGlyph = r => { const k = tileKind(r); if (k === 'message' || k === 'chat') return 'message'; const fk = fileKindOf(r.title || ''); return fk?.kind === 'html' ? 'html' : fk?.kind === 'image' || k === 'image' ? 'image' : fk?.kind === 'table' ? 'table' : fk?.kind === 'code' ? 'code' : 'doc'; };
 const KIND = { question: 'question', permission: 'permission', goal: 'goal', task: 'task' };
+const AGENT_DID = { file_review: 'Asked to review', file_reply: 'Replied on file', file_version: 'New version' };
 /** The status pill: the verdict with its mark (spec section 12), else what was done, quiet. */
 function statusOf(r, p) {
     const a = r.action, v = verdictOf(r);
@@ -51,6 +52,7 @@ function statusOf(r, p) {
     if (v === 'changes') return { text: '↺ Sent back', tone: 'amber' };
     if (v === 'deny') return { text: `× ${a === 'skill_reject' ? 'Rejected' : 'Denied'}`, tone: 'red' };
     if (v === 'answer') return { text: 'Replied', tone: 'blue' };
+    if (AGENT_DID[a]) return { text: AGENT_DID[a], tone: 'neutral' }; // an agent's own action: the avatar beside it names the agent, so the pill does not ("Quill asked you to re", cut at 1280: task #23300)
     return { text: p.did, tone: v === 'purple' ? 'purple' : 'neutral' };
 }
 const goalSeg = (r, x) => ({ goal: { id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });

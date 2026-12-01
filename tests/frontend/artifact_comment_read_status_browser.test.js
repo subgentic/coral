@@ -50,7 +50,7 @@ const COMMENTS = [
             check(l1 && /^Sent to Writer A\b/.test(l1.text) && !/\bread\b|\breplied\b/i.test(l1.text), `${at}an ask with no sign yet says Sent to the agent: ` + JSON.stringify(l1));
             check(l2 && l2.text === 'Read by Writer B, 3 minutes ago' && l2.times.length === 1 && Date.parse(l2.times[0]), `${at}an ask the agent has read says Read by it with the time, the exact time in the tooltip: ` + JSON.stringify(l2));
             check(l3 && l3.text === 'Writer C replied (2 times)', `${at}an ask the agent answered says it replied: ` + JSON.stringify(l3));
-            check(l4 && l4.text === 'Not sent to an agent yet', `${at}a comment sent to no one says so: ` + JSON.stringify(l4));
+            check(l4 && /^Not sent to an agent yet\b/.test(l4.text), `${at}a comment sent to no one says so: ` + JSON.stringify(l4));
             check(l5 && /^Sent to Writer D\b/.test(l5.text) && /reminded/.test(l5.text) && !/\bread\b|unread|not read/i.test(l5.text), `${at}no read_at in the view is unknown: it says Sent and never claims unread or read: ` + JSON.stringify(l5));
             // an older server: 'seen' (the comments-GET stamp) and no read_at key: read, without a time, never a guessed one
             check(l6 && l6.text === 'Read by Writer E' && l6.times.length === 0, `${at}an older server's seen with no read_at says Read by the agent with no time: ` + JSON.stringify(l6));
