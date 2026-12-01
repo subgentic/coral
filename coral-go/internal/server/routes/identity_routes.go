@@ -41,6 +41,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/live/links/{id}/stop":                "stop a Coral Live link",
 	"GET /api/filesystem/trust-probe":               "check project configuration names before choosing folder trust",
 	"GET /api/artifacts/{id}/thumbnail":             "read an artifact thumbnail",
+	"GET /api/artifacts/{id}/docx-text":             "read the text of a Word document",
 	"GET /api/chief/checks":                         "read scheduled checks",
 	"POST /api/chief/checks":                        "create scheduled checks",
 	"GET /api/chief/checks/{checkID}":               "read a scheduled check",
