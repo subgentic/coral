@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(filled, { head: 'Edit goal', title: 'Habit tracker', desc: 'A small app', done: 'It runs', save: 'Save changes' }, 'the goal\'s own words are in it');
         // nothing changed: said, nothing sent
         await ev(`document.querySelector('dialog.goal-editor form').requestSubmit(); true`);
-        await waitFor(`/Nothing has changed/.test(document.querySelector('dialog.goal-editor .goals-field-error').textContent)`, 'an unchanged form says so', 8000);
+        await waitFor(`[...document.querySelectorAll('dialog.goal-editor .goals-field-error')].some(e => /Nothing has changed/.test(e.textContent))`, 'an unchanged form says so', 8000);
         // change the title and the done-when
         await ev(`{ const t = document.getElementById('goal-new-title'); t.value = 'Habit tracker v2'; t.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('goal-new-done'); d.value = 'It runs and saves'; d.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('dialog.goal-editor form').requestSubmit(); } true`);
         await waitFor(`!document.querySelector('dialog.goal-editor')`, 'the editor closes after Save', 10000);
