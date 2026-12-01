@@ -17,8 +17,11 @@ const BASE = require('./test_base').BASE;
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'persona-x'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/x'; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
         await waitFor(`getComputedStyle(document.getElementById('team-agents-list')).display !== 'none' && document.querySelectorAll('#team-agents-list > *').length > 0`, 'the default members', 8000);
         const persona = () => ev(`(() => { const s = document.getElementById('launch-persona-select'); return s ? { text: s.options[s.selectedIndex].textContent.trim(), value: s.value } : null; })()`);
-        await ev(`(() => { const e = document.getElementById('team-agent-type'); if (e) { e.value = 'codex'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`); // the tester's team ran Codex
-        await settle(300);
+        // the tester's team: both Run settings rows switched from Claude to Codex, then Apply changes (walk 8)
+        const pick = id => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === 'codex')) return false; m.value = 'codex'; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await pick('team-set-orch-provider'); await pick('team-set-workers-provider'); await settle(300);
+        await ev(`(() => { const b = document.getElementById('team-runs-apply-btn'); if (b && !b.closest('[hidden]')) b.click(); return true; })()`);
+        await waitFor(`document.getElementById('team-runs-apply')?.hidden === true`, 'the picks applied', 8000).catch(() => {}); await settle(500);
         await ev(`(() => { const rows = [...document.querySelectorAll('#team-agents-list > *')]; const r = rows.find(x => /QA/i.test(x.textContent)) || rows[rows.length - 1]; window.showTeamAgentModal(r); return true; })()`);
         await waitFor(`document.getElementById('launch-modal').getAttribute('data-member') === 'edit'`, 'Edit member', 6000);
         await settle(300);
