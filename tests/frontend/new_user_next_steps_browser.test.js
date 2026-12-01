@@ -85,8 +85,20 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
         check(/^On: a first task/.test(gs.empty || ''), `the switch starts on and says so before a task is written: ${JSON.stringify(gs.empty)}`);
         check(gs.described === 'team-goal-state', `the switch is described by that line: ${gs.described}`);
         check(/^On: the first task will also be the team's goal/.test(gs.withTask || ''), `with a task written: ${JSON.stringify(gs.withTask)}`);
-        check(/^Off: the first task will not be saved as a goal/.test(gs.off || '') && gs.read === false, `clicked once it says Off and sends no goal: ${JSON.stringify([gs.off, gs.read])}`);
+        // a new team starts with Workflow > Require a goal on, which makes the first task a goal anyway: Off says so (task #23419, walk 7 S10)
+        check(/^Off, but this team requires a goal for every task \(Workflow > Require a goal\)/.test(gs.off || '') && gs.read === false, `clicked once it says Off (the goal Require a goal still makes) and sends no goal: ${JSON.stringify([gs.off, gs.read])}`);
         check(/^On: the first task will also/.test(gs.backOn || '') && gs.readOn === true, `clicked again it says On: ${JSON.stringify([gs.backOn, gs.readOn])}`);
+        // (5a) with Require a goal turned off, Off says plainly that the first task is not saved as a goal
+        await ev(`import(${S} + 'team_launch_settings.js').then(m => { const h = document.createElement('div'); h.id = 'team-start-host'; document.body.append(h); m.mountTeamLaunchSettings(); return true; })`);
+        await waitFor(`!!document.getElementById('team-goal-state')`, 'the goal state line again', 8000);
+        const gs2 = await ev(`(() => { const host = document.getElementById('team-start-host');
+            const req = [...host.querySelectorAll('input[type=checkbox], [role=switch]')].find(e => /^Require a goal/.test(((e.closest('.sv-row') || e.parentNode).textContent || '').trim()));
+            if (!req || req.disabled) { host.remove(); return { req: !!req, disabled: !!req?.disabled }; }
+            if (req.checked ?? req.getAttribute('aria-checked') === 'true') req.click();
+            const sw = document.getElementById('team-save-goal'); sw.click();
+            const out = { req: true, off: document.getElementById('team-goal-state')?.textContent || null, read: window.__tls.readTeamLaunchSettings() };
+            host.remove(); return { req: out.req, off: out.off, saveGoal: out.read.save_goal, requireGoal: !!out.read.board?.require_goal }; })()`);
+        check(gs2.req && /^Off: the first task will not be saved as a goal/.test(gs2.off || '') && gs2.saveGoal === false && !gs2.requireGoal, `with Require a goal off, Off says the first task is not saved as a goal: ${JSON.stringify(gs2)}`);
         // (5b) #17339 F12: the team dialog mounts this step every time it opens, on a host that stays: the goal line is still one line after the dialog was opened twice and a field was typed in
         await ev(`import(${S} + 'team_launch_settings.js').then(m => { const h = document.createElement('div'); h.id = 'team-start-host'; document.body.append(h); m.mountTeamLaunchSettings(); m.mountTeamLaunchSettings(); return true; })`);
         await waitFor(`!!document.getElementById('team-goal-state')`, 'the goal state line after two mounts', 8000);
