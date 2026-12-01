@@ -224,13 +224,25 @@ func assertOnePass(t *testing.T, cmd, wd, format string, args ...any) {
 	}
 }
 
+// shellRiskWork runs shellRisk and returns the time its work took: the lesser of the wall clock and the process CPU time, as the walk's goal reads it (walkTime, #18354). A loaded box
+// stretches the wall clock and not the CPU (2.14 s of wall for a 2 s guard on epoch, task #23484); where the platform gives no CPU time (Windows) it is the wall clock. The work itself
+// is asserted by counting (assertOnePass), so this clock only catches a slow evaluation, and it still fails a pass that is quadratic whatever the load.
+func shellRiskWork(cmd, wd string) (string, time.Duration) {
+	c0, haveCPU := processCPU()
+	start := time.Now()
+	why := shellRisk(cmd, wd)
+	wall := time.Since(start)
+	if c1, ok := processCPU(); ok && haveCPU {
+		return why, walkTime(wall, c1-c0)
+	}
+	return why, wall
+}
+
 func TestShellRiskDeepNestingIsAnsweredInOnePass(t *testing.T) {
 	wd := t.TempDir()
 	for _, n := range []int{50, 500, 4000, 20000} {
 		cmd := strings.Repeat("echo $(", n) + "echo hi" + strings.Repeat(")", n)
-		start := time.Now()
-		why := shellRisk(cmd, wd)
-		took := time.Since(start)
+		why, took := shellRiskWork(cmd, wd)
 		assert.Less(t, took, 2*time.Second*raceSlowdown(), "%d nested $( ) took %s", n, took)
 		assertOnePass(t, cmd, wd, "%d nested $( )", n)
 		if n >= 4000 {
@@ -250,9 +262,8 @@ func TestShellRiskDeepNestingIsAnsweredInOnePass(t *testing.T) {
 		"parameters": "echo " + strings.Repeat("${a:-", 2000) + "x" + strings.Repeat("}", 2000),
 		"backticks":  strings.Repeat("echo hi; echo `echo hi`; ", 5000),
 	} {
-		start := time.Now()
-		_ = shellRisk(cmd, wd)
-		assert.Less(t, time.Since(start), 2*time.Second*raceSlowdown(), name)
+		_, took := shellRiskWork(cmd, wd)
+		assert.Less(t, took, 2*time.Second*raceSlowdown(), name)
 		assertOnePass(t, cmd, wd, "%s", name)
 	}
 }
