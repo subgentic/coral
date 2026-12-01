@@ -62,9 +62,16 @@ export function refreshArtifactCount(done) {
 // A slow safety read of the count, while the page is shown: the revision feed does not always carry a file an agent just shared (#15176: 'Artifacts 0' with a README in review); one /status per computer when nothing moved.
 pollEvery(() => { if (count === null) return; countAt = 0; refreshArtifactCount(); }, 20000);
 
+/** How many files match a search, every team's (Needs you's empty result says where its words are, task #23300): one row read, the server's total; null when it could not be read. */
+export async function artifactMatches(q) {
+    const d = await readInboxArtifacts(new URLSearchParams({ limit: '1', versions: 'newest', q: String(q || '').trim() }));
+    return d.waiting || !Number.isSafeInteger(d.total) ? null : d.total;
+}
+
+let pendingQuery = null; // a search given before the page was drawn (Needs you's "2 in Artifacts"): the page takes it when it is
 /** The search of the sidebar's box: it is the folder's search too (the page's own search box shows the same text). */
 export function setArtifactSearch(text) {
-    if (!pageHost || !pageHost.isConnected) return;
+    if (!pageHost || !pageHost.isConnected || !list) { pendingQuery = String(text || '').trim(); return; }
     const f = list.filters(), q = String(text || '').trim();
     if (f.q !== q) list.setFilters({ ...f, q });
 }
@@ -122,6 +129,7 @@ export function artifactsSpec() {
         };
         requestAnimationFrame(() => { fit(); const view = row.closest('.group-table-view'); if (view && typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(view); ro.observe(pane); } });
         list.showArtifacts(body, KEY, hooks());
+        if (pendingQuery !== null) { const q = pendingQuery; pendingQuery = null; const f = list.filters(); if (f.q !== q) list.setFilters({ ...f, q }); }
         return row;
     } };
 }

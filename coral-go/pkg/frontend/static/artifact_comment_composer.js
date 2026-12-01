@@ -50,7 +50,7 @@ export function createComposer({ st, render, run, ownHex }) {
         if (hintEl) { hintEl.id = `ac-hint-${++hintSeq}`; const on = !!st.hintOn?.(); hintEl.hidden = !on; if (on) ta.setAttribute('aria-describedby', `${hintEl.id} ${how.id}`); } // a screen reader hears it where the person types
         const elsewhereNote = elsewhere && st.reviewDrafts ? el('p', 'ac-note ac-old-reply-note', 'Reply posts to that thread now; it is not kept with your drafts.') : null;
         if (elsewhereNote) { elsewhereNote.id = `ac-old-reply-${++hintSeq}`; ta.setAttribute('aria-describedby', `${elsewhereNote.id} ${how.id}`); }
-        const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this private. Send comments or Send delivers it to the agent.') : null;
+        const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this comment private until you send it. Send delivers it to the agent now.') : null;
         if (draftHint) { draftHint.id = `ac-draft-hint-${++hintSeq}`; ta.setAttribute('aria-describedby', `${draftHint.id} ${how.id}`); }
         box.append(ta, ...(elsewhereNote ? [elsewhereNote] : []), ...(draftHint ? [draftHint] : []), ...(hintEl ? [hintEl] : []), how, ...(tray ? editOf ? [tray.node] : [tray.node, tray.hint()] : []), err, row);
         const sendWhy = el('p', 'ac-note ac-composer-send-reason'); sendWhy.id = `ac-send-reason-${++hintSeq}`; sendWhy.hidden = true;

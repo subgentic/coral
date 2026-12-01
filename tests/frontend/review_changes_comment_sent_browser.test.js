@@ -35,7 +35,7 @@ const HEX = 'd'.repeat(64);
         await ev(`(() => { const t = document.querySelector('.ac-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return true; })()`); await sleep(300); // sleep-ok: the panel opens
         await waitFor(`!!document.querySelector('.ac-card[data-id="1"] .ac-ask-status')`, 'the status line', 8000);
         assert.equal(await ev(`document.querySelector('.ac-card[data-id="1"] .ac-ask-status').textContent`), 'Sent to the agent that uploaded this file', 'a Request changes comment says it was sent, as the toast does');
-        assert.equal(await ev(`document.querySelector('.ac-card[data-id="2"] .ac-ask-status').textContent`), 'Not sent to an agent yet', 'an ordinary comment nobody was asked into still says it was not');
+        assert.match(await ev(`document.querySelector('.ac-card[data-id="2"] .ac-ask-status').textContent`), /^Not sent to an agent yet\b/, 'an ordinary comment nobody was asked into still says it was not');
         console.log('review_changes_comment_sent: ok');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

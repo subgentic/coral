@@ -3,6 +3,7 @@ import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
 const { taskPhrase } = await importOnce('./task_label.js');
 const { ACTION_LABEL } = await importOnce('./operator_activity_filters.js');
+const { settingNames } = await importOnce('./settings_saved_words.js'); // a settings row's names, as the dialog shows them
 /** New job-run records carry the parent job and run id; older bare ids have no safe parent. */
 export function jobRunParts(value) {
     const match = /^([1-9]\d*):([1-9]\d*)$/.exec(String(value || ''));
@@ -45,6 +46,8 @@ export function activityParts(row, itemWords) {
     if (row.action === 'file_edit_send') return mk('Sent your edit', `${row.title || 'a file'}`, [note, 'to agents'].filter(Boolean).join(' · '));
     if (row.action === 'file_edit') return mk('Saved a new version', `${row.title || 'a file'}`, note);
     if (row.action === 'worktree_kept') return mk('Kept a worktree', row.title || who, note); // an archive asked for the worker's own worktree to go and it was kept (#21468): the title says which worker, the note why
+    if (row.action === 'saved_add' && row.title) return mk('Saved', `\u201c${row.title}\u201d`, note); // the words saved, quoted; who wrote them is the row's avatar and the team its team (task #23300: it said only "a message")
+    if (row.action === 'setting_change' && !row.title) { const names = settingNames(note.split(',')); return mk('Changed settings', names.length ? names.join(', ') : 'Settings'); } // the settings by the dialog's names ("CLI paths"), never their keys (cli_path_claude) or 'a row in Needs you' (task #23300)
     if (row.action === 'wait_dismiss') return mk('Dismissed', `${who}’s waiting card`);
     if (row.action === 'wait_send') return mk('Sent held words to', who);
     let did = ACTION_LABEL[row.action] || row.action;
