@@ -10,7 +10,7 @@
 .tl-row.tl-muted { --ir-tone: var(--text-muted); }
 .tl-row .ir-kind-team path { fill: currentColor; }
 .tl-stack { display: inline-flex; align-items: center; min-width: 0; }
-.tl-stack > .ir-agent-dot + .ir-agent-dot { margin-left: -6px; }
+.tl-stack > .ir-agent-dot + .ir-agent-dot { margin-left: 2px; }
 .tl-stack > .ir-agent-dot { box-shadow: 0 0 0 2px var(--ir-surface, var(--bg-secondary)); }
 .tl-more { margin-left: 4px; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; }
 .tl-section { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 -6px 2px; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-secondary); min-width: 0; }

@@ -37,7 +37,7 @@ const BASE = require('./test_base').BASE;
         // Needs you: the label in each row's team slot (the row library's R1, .ir-team: "team · computer")
         const needs = await ev(`(async () => { const { build, keyRoute } = await import(${S} + 'routes.js');
             return { links: [...document.querySelectorAll('#group-table-view .nl-row .ir-team a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('.ir-team').textContent.trim(), route: a.hasAttribute('data-route') })),
-                local: build(keyRoute('team', 'alpha', 'messages')), remote: build(keyRoute('team', '@box-2/alpha', 'messages')) }; })()`);
+                local: build({ ...keyRoute('team', 'alpha'), inbox: true }), remote: build({ ...keyRoute('team', '@box-2/alpha'), inbox: true }) }; })()`);
         assert.equal(needs.links.length, 2, 'each waiting agent row has its team name as a link: ' + JSON.stringify(needs));
         assert.ok(needs.links.every(l => l.text === 'alpha' && l.route && / · /.test(l.cell)), 'the link is the team name, the computer stays words after it: ' + JSON.stringify(needs.links));
         assert.deepEqual(needs.links.map(l => l.href).sort(), [needs.local, needs.remote].sort(), 'one link per computer, each on its own computer route: ' + JSON.stringify(needs));
@@ -49,9 +49,9 @@ const BASE = require('./test_base').BASE;
         assert.equal(await ev(`document.activeElement.classList.contains('team-label-link')`), true, 'the link takes keyboard focus');
         const before = await ev(`location.pathname`);
         await ev(`document.querySelector('#group-table-view .nl-row .ir-team a.team-label-link').click(); true`);
-        await waitFor(`location.pathname.startsWith('/team/')`, 'a click on the label opens the team page', 8000);
+        await waitFor(`location.pathname.startsWith('/inbox/teams/')`, 'a click on the label opens the team page', 8000);
         const path = await ev(`location.pathname`);
-        assert.ok(path.startsWith('/team/') && !/\/inbox/.test(path) && path !== before, 'the click opened the team, not the card: ' + path);
+        assert.ok(path.startsWith('/inbox/teams/') && path !== before, 'the click opened the team, not the card: ' + path);
 
         // Activity: the label on a row
         await ev(`window.history.back(); true`); await settle(400);
@@ -67,7 +67,7 @@ const BASE = require('./test_base').BASE;
         }
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         const row = await ev(`(() => { const a = document.querySelector('#group-table-view .al-row .ir-team a.team-label-link'); const before = location.pathname; a.click(); return before; })()`);
-        await waitFor(`location.pathname.startsWith('/team/')`, 'a click on the Activity label opens the team', 8000);
+        await waitFor(`location.pathname.startsWith('/inbox/teams/')`, 'a click on the Activity label opens the team', 8000);
         console.log('PASS the team name in the Inbox label links to the team page (Needs you and Activity), keyboard reachable, click opens the team (was ' + row + ')');
     } finally { await require('./helpers/board_cleanup').removeBoards(ev, ['alpha']); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
