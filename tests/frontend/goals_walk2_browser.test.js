@@ -30,6 +30,7 @@ const team = 'walk2-' + Date.now().toString(36);
                 G = {};
                 for (const [k, title] of [['a', 'Light the east pier'], ['b', 'Chart the empty harbour']]) { const r = await post('/goals', { subscriber_id: 'Operator', title, outcome: 'x', done_when: `${title} is done`, driver: 'Orchestrator' }); assert.ok(r.body.id > 0, JSON.stringify(r)); G[k] = r.body.id; }
                 G.title = 'Light the east pier';
+                { const r = await post('/goals', { subscriber_id: 'Operator', title: 'Mask the driver', outcome: 'x', done_when: 'it is masked', driver: 'Zed\u202Efoo' }); assert.ok(r.body.id > 0, 'a goal with a hidden character in its driver: ' + JSON.stringify(r)); G.c = r.body.id; }
             }
             // the tasks of goal A are stubbed (one of each state, a cancelled one among them); goal B has none
             await ev(`(() => { const ago = m => new Date(Date.now() - m * 60000).toISOString(), R = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -38,6 +39,10 @@ const team = 'walk2-' + Date.now().toString(36);
                     return R(url, opts); }; return true; })()`);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const m = await import(${S} + 'inbox_tab.js'); await m.selectInboxTab('goals'); return true; })()`);
             await waitFor(`document.querySelectorAll('#group-table-view .ir-goal').length >= 2`, `${at}the goals`, 20000);
+
+            // task #23346: a driver name with a hidden character is written out in a goal row (Nested), never drawn
+            const drv = `[...document.querySelectorAll('#group-table-view .ir-goal .ir-agent')].map(n => n.title)`;
+            assert.ok((await ev(drv)).some(t => t === 'Zed<U+202E>foo') && !(await ev(drv)).some(t => /\u202e/.test(t)), `${at}Nested goal row masks the driver: ` + JSON.stringify(await ev(drv)));
 
             // 11: the View menu marks the chosen view
             await ev(`document.getElementById('inbox-goals-view').click(); true`);
@@ -64,6 +69,9 @@ const team = 'walk2-' + Date.now().toString(36);
             await pickGoalView(ev, waitFor, 'flat');
             await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-flat .ir-task').length >= 5`, `${at}Flat tasks lists the stubbed tasks`, 15000); await ev(framesJs(4));
             await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-flat .gl-goal-only').length >= 1`, `${at}a goal with no task is a row of Flat tasks`, 15000);
+
+            const fdrv = await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-flat .gl-goal-only .ir-agent')].map(n => n.title)`);
+            assert.ok(fdrv.includes('Zed<U+202E>foo') && !fdrv.some(t => /\u202e/.test(t)), `${at}the goal-only row in Flat masks the driver: ` + JSON.stringify(fdrv));
 
             // 12: grouped by state: open ones, then Done, then Cancelled; the word is Cancelled
             const order = await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-flat .ir-task:not(.gl-goal-only)')].map(r => r.querySelector('.ir-status')?.textContent.trim())`);
