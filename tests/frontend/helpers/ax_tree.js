@@ -21,14 +21,23 @@ async function axNodes(Accessibility, { from } = {}) {
 async function axName(client, selector) {
     const { DOM, Accessibility } = client;
     await DOM.enable(); await Accessibility.enable();
-    const { root } = await DOM.getDocument({ depth: 0 });
-    const { nodeId } = await DOM.querySelector({ nodeId: root.nodeId, selector });
-    if (!nodeId) return null;
-    const { node } = await DOM.describeNode({ nodeId });
-    const { nodes } = await Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false });
-    const self = nodes.find(n => n.backendDOMNodeId === node.backendNodeId);
-    if (!self || self.ignored) return null;
-    return { name: (self.name && self.name.value) || '', role: (self.role && self.role.value) || '', description: (self.description && self.description.value) || '' }; // description: aria-describedby or aria-description, what a screen reader says after the name
+    // A page that repaints (a poll, an event) replaces the node between the match and the read: its nodeId is gone ("Could not find node") or the selector no longer matches. Look again, up to 8 times, as long as a node was seen under this selector;
+    // a selector that never matched is null at once (#23361: windows-tests lost a goal row this way).
+    let seen = false;
+    for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+            const { root } = await DOM.getDocument({ depth: 0 });
+            const { nodeId } = await DOM.querySelector({ nodeId: root.nodeId, selector });
+            if (!nodeId) { if (seen) continue; return null; }
+            seen = true;
+            const { node } = await DOM.describeNode({ nodeId });
+            const { nodes } = await Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false });
+            const self = nodes.find(n => n.backendDOMNodeId === node.backendNodeId);
+            if (!self || self.ignored) { if (attempt < 7) continue; return null; }
+            return { name: (self.name && self.name.value) || '', role: (self.role && self.role.value) || '', description: (self.description && self.description.value) || '' }; // description: aria-describedby or aria-description, what a screen reader says after the name
+        } catch (e) { if (!seen || attempt === 7 || !/Could not find|No node|not found/i.test(String(e && e.message))) throw e; }
+    }
+    return null;
 }
 
 module.exports = { axNodes, axName };
