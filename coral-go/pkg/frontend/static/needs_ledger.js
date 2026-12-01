@@ -289,7 +289,7 @@ export function needsLedger(cfg) {
                 m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), label: progress.label, menu: false };
                 m.more = [{ label: 'Hide Getting started', run: cfg.hideGettingStarted }];
             } else if (!g.head) m.icon = el('span', 'nl-direct-icon');
-            const head = rowOf(m).row; if (getting) head.setAttribute('aria-label', progress.label); checks.push({ input: alias(head, m, false), items: g.rows });
+            const head = rowOf(m).row; if (getting) head.setAttribute('aria-label', progress.label); const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
             const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
