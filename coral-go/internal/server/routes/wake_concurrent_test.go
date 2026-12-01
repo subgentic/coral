@@ -87,11 +87,35 @@ func TestAnAutoWakeAndAPersonsWakeStartAnAgentOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() { defer wg.Done(); r.h.WakeIdleForDelivery(r.ctx, r.sid) }() // the delivery's wake
-	<-reached
+	select {
+	case <-reached:
+	case <-time.After(30 * time.Second): // a wake that was refused never reaches the terminal: fail with that, not hang to the package's timeout
+		t.Fatal("the delivery's wake never reached CreateSession (refused before the terminal was made)")
+	}
 	wg.Add(1)
 	go func() { defer wg.Done(); _ = r.h.wakeExistingSession(r.ctx, row) }() // the person's Wake, from a row read while it was asleep
 	time.Sleep(150 * time.Millisecond)
 	close(release)
 	wg.Wait()
 	assert.EqualValues(t, 1, minted.Load(), "one launch line, one token")
+}
+
+// Task #23485: the board's hourly wake cap is process-wide and every sleep rig uses one board name, so ten wakes by earlier tests used to leave a later test's wake refused, and a test that waits for the
+// wake to reach the terminal waited for good. A rig starts with the board's count empty.
+func TestARigWakesEvenWhenEarlierTestsUsedTheBoardsHourlyCap(t *testing.T) {
+	autoWakeSlots.Lock()
+	if autoWakeSlots.m == nil {
+		autoWakeSlots.m = map[string][]time.Time{}
+	}
+	for i := 0; i < autoWakeBoardCap; i++ {
+		autoWakeSlots.m["autosleep"] = append(autoWakeSlots.m["autosleep"], time.Now())
+	}
+	autoWakeSlots.Unlock()
+	r := newSleepRig(t)
+	require.NoError(t, r.ss.SetSessionAutoSleeping(r.ctx, r.sid, time.Now()))
+	autoWakeSlots.Lock()
+	used := len(autoWakeSlots.m["autosleep"])
+	autoWakeSlots.Unlock()
+	assert.Zero(t, used, "the rig cleared the board's count")
+	assert.True(t, r.h.WakeIdleForDelivery(r.ctx, r.sid), "the wake was not refused for the cap")
 }
