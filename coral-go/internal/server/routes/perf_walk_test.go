@@ -214,7 +214,7 @@ func TestNeedsYouWalkOfABigBoardIsUnderTheGoal(t *testing.T) {
 	// The fastest of up to three cold walks (each on a fresh rig, so none is warmed by the one before): one wall-clock sample that a loaded machine stalls is not a slow walk, three over the goal are (#15480).
 	var files, pages int
 	var allocMB float64
-	// On a developer's machine the goal is read from the lesser of the walk's CPU time and its wall clock (a loaded box stretches the wall clock, not the CPU; a many-core one inflates the CPU, #18354); where the platform does not say (Windows) or on CI (its own wall ceiling, above), the wall clock.
+	// On a developer's machine the goal is read from the lesser of the walk's CPU time and its wall clock (a loaded box stretches the wall clock, not the CPU; a many-core one inflates the CPU, #18354); where the platform does not say (Windows), the wall clock. CI reads it the same way (task #23484: epoch sets CI, and its 8 s wall ceiling failed a walk of 10.9 s that a loaded box stretched).
 	_, haveCPU := processCPU()
 	byCPU := haveCPU
 	if byCPU {
