@@ -50,7 +50,8 @@ const (
 	// tree to 8,496,280 bytes; plus 64 KiB rounded to KiB under the standing policy.
 	// Startup JS/CSS caps and page-weight baselines are unchanged.
 	// task #23241: the Reef page (reef_view.js and its styles) brings the measured tree to 8,572,754 bytes; plus 64 KiB rounded to KiB under the standing policy.
-	staticBudget = 8_638_464
+	// v2.1.24 batch: the approved stage brings the measured tree to 8,667,717 bytes (29,253 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps (start CSS 106343) are unchanged.
+	staticBudget = 8_733_696
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
