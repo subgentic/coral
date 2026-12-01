@@ -1,10 +1,10 @@
 /* #22094: the approved Needs you list. Existing owners supply every action;
  * this view only groups, lays out and selects the rows already read by Inbox. Its rows are the shared row (inbox_row.js, goal #347, task #22404). */
 import { el } from './dom_el.js';
-import { reviewFileSummary } from './review_file_summary.js';
 import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
+const { reviewFileSummary } = await importOnce('./review_file_summary.js');
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
 const [{ rowOf, rowList, groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);

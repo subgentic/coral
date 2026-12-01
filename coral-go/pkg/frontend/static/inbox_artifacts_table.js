@@ -1,7 +1,7 @@
 /* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
  * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
-import { reviewFileSummary } from './review_file_summary.js';
 import { importOnce } from './import_once.js';
+const { reviewFileSummary } = await importOnce('./review_file_summary.js');
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
