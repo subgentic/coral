@@ -10,7 +10,7 @@ const EXPR = `(() => {
     const links = [...c.querySelectorAll('a, button')].filter(a => /^(#\\d+|task #\\d+)(\\s|$)/i.test(a.textContent.trim()));
     if (!links.length) continue;
     seen.lines++;
-    for (const a of links) { seen.links++; const t = a.textContent.trim(); if (/^task /i.test(t)) seen.tasks++; if (!/^(#\\d+|task #\\d+)$/i.test(t)) out.push('link says "' + t.slice(0, 60) + '"'); }
+    for (const a of links) { seen.links++; const t = a.textContent.trim(); if (/^task /i.test(t)) seen.tasks++; const flatGoal = c.closest('.goal-decision-flat') && /^#\\d+ \\S/.test(t); if (!flatGoal && !/^(#\\d+|task #\\d+)$/i.test(t)) out.push('link says "' + t.slice(0, 60) + '"'); } /* Flat tasks names the goal after its number (walk 2, item 4: number and title) */
     const lh = parseFloat(getComputedStyle(c).lineHeight) || 18;
     if (c.getBoundingClientRect().height > lh * 1.5) out.push('context takes ' + Math.round(c.getBoundingClientRect().height / lh * 10) / 10 + ' lines: ' + c.textContent.trim().slice(0, 80));
   }
