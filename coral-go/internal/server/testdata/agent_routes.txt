@@ -685,6 +685,7 @@ a POST /api/chief/triggers/{triggerID}/state
 a GET /api/reminders
 a POST /api/reminders
 a GET /api/reminders/{reminderID}
+a PATCH /api/reminders/{reminderID}
 a DELETE /api/reminders/{reminderID}
 a POST /api/reminders/{reminderID}/done
 b GET /api/reminders/agents

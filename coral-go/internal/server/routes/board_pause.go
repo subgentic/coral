@@ -136,6 +136,13 @@ func (h *BoardHandler) IsPaused(project string) bool {
 	return h.isPaused(project)
 }
 
+// PausedByPerson is whether a board is paused by a person's Pause. A pause that sleep (a team's Sleep, or Coral's restart with agents left sleeping) put there is not: it lifts when an agent wakes (#286), and a reminder due then is decided by its own wake setting (task #23336).
+func (h *BoardHandler) PausedByPerson(project string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.paused[project] && !h.sleepPaused[project]
+}
+
 // PauseBoard pauses reads for a board.
 // POST /api/board/{project}/pause
 func (h *BoardHandler) PauseBoard(w http.ResponseWriter, r *http.Request) {

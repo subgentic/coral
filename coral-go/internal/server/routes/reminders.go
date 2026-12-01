@@ -32,6 +32,7 @@ func (h *ChiefChecksHandler) registerReminders(r chi.Router) {
 	r.Get("/api/reminders", h.remindersList)
 	r.Post("/api/reminders", h.remindersAdd)
 	r.Get("/api/reminders/{reminderID}", h.remindersGet)
+	r.Patch("/api/reminders/{reminderID}", h.remindersEdit)
 	r.Delete("/api/reminders/{reminderID}", h.remindersCancel)
 	r.Post("/api/reminders/{reminderID}/done", h.remindersDone)
 	r.Get("/api/reminders/agents", h.reminderAgents)
@@ -282,44 +283,7 @@ func (h *ChiefChecksHandler) remindersAdd(w http.ResponseWriter, r *http.Request
 	}
 	check := store.ChiefCheck{Name: name, Instruction: b.Text, TargetBoard: boardName, TargetSession: sessionID, NotifyMode: "every_time",
 		WakeIfAsleep: !b.NoWake, Enabled: true, Timezone: strings.TrimSpace(b.Timezone), Origin: origin, CreatedBy: by}
-	now := h.now()
-	switch b.Kind {
-	case "once":
-		check.ScheduleKind, check.At = "once", b.At
-	case "every":
-		check.ScheduleKind, check.EveryMinutes = "interval", b.EveryMinutes
-	case "daily", "weekdays", "weekly", "cron":
-		check.ScheduleKind, check.At = b.Kind, b.At
-	default:
-		errBadRequest(w, "kind must be once, every, daily, weekdays, weekly or cron")
-		return
-	}
-	line, err := store.ChiefCron(check)
-	if err != nil {
-		errBadRequest(w, err.Error())
-		return
-	}
-	if check.ScheduleKind == "cron" {
-		check.At = line // kept as the scheduler has it: one space between the fields
-	}
-	if check.ScheduleKind == "once" {
-		loc, _ := time.LoadLocation(check.Timezone)
-		at, _ := time.ParseInLocation("2006-01-02T15:04", check.At, loc)
-		if at.Before(now.Truncate(time.Minute)) {
-			errBadRequest(w, "that time has passed")
-			return
-		}
-		if at.After(now.AddDate(0, 0, maxReminderHorizonDays)) {
-			errBadRequest(w, "a reminder can be at most 364 days ahead")
-			return
-		}
-	}
-	if origin != "operator" && check.ScheduleKind == "interval" && check.EveryMinutes < minSelfReminderMinutes {
-		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
-		return
-	}
-	if origin != "operator" && check.ScheduleKind == "cron" && store.CronLeastGap(line) < minSelfReminderMinutes*time.Minute {
-		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
+	if !h.applyReminderSchedule(w, &check, b.Kind, b.At, b.EveryMinutes, origin) {
 		return
 	}
 	h.mu.Lock() // the limit check and the save are one step, so two requests at once cannot both pass the cap (#19245)
@@ -334,6 +298,52 @@ func (h *ChiefChecksHandler) remindersAdd(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 201, h.viewOf(r.Context(), *saved))
+}
+
+// applyReminderSchedule sets the schedule a reminder asks for on check and checks it the same way for a new reminder and an edited one: a refusal is written and ok is false.
+func (h *ChiefChecksHandler) applyReminderSchedule(w http.ResponseWriter, check *store.ChiefCheck, kind, at string, everyMinutes int, origin string) bool {
+	now := h.now()
+	check.ScheduleKind, check.At, check.EveryMinutes = "", "", 0
+	switch kind {
+	case "once":
+		check.ScheduleKind, check.At = "once", at
+	case "every":
+		check.ScheduleKind, check.EveryMinutes = "interval", everyMinutes
+	case "daily", "weekdays", "weekly", "cron":
+		check.ScheduleKind, check.At = kind, at
+	default:
+		errBadRequest(w, "kind must be once, every, daily, weekdays, weekly or cron")
+		return false
+	}
+	line, err := store.ChiefCron(*check)
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return false
+	}
+	if check.ScheduleKind == "cron" {
+		check.At = line // kept as the scheduler has it: one space between the fields
+	}
+	if check.ScheduleKind == "once" {
+		loc, _ := time.LoadLocation(check.Timezone)
+		when, _ := time.ParseInLocation("2006-01-02T15:04", check.At, loc)
+		if when.Before(now.Truncate(time.Minute)) {
+			errBadRequest(w, "that time has passed")
+			return false
+		}
+		if when.After(now.AddDate(0, 0, maxReminderHorizonDays)) {
+			errBadRequest(w, "a reminder can be at most 364 days ahead")
+			return false
+		}
+	}
+	if origin != "operator" && check.ScheduleKind == "interval" && check.EveryMinutes < minSelfReminderMinutes {
+		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
+		return false
+	}
+	if origin != "operator" && check.ScheduleKind == "cron" && store.CronLeastGap(line) < minSelfReminderMinutes*time.Minute {
+		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
+		return false
+	}
+	return true
 }
 
 // overLimit says why one more reminder is refused ("" when it is not): an agent's own are capped, and so are an Orchestrator's on one team.
@@ -361,6 +371,102 @@ func (h *ChiefChecksHandler) overLimit(ctx context.Context, origin, boardName, s
 		return "this team already has 50 active reminders set by its Orchestrator; cancel one first"
 	}
 	return ""
+}
+
+// reminderEdit is what PATCH /api/reminders/{id} changes: only the fields sent. A new time is sent whole (kind with its at or every_minutes), and the target is not editable: cancel and set a new one for someone else.
+type reminderEdit struct {
+	Text         *string `json:"text"`
+	Name         *string `json:"name"`
+	Kind         string  `json:"kind"`
+	At           string  `json:"at"`
+	EveryMinutes int     `json:"every_minutes"`
+	Timezone     *string `json:"timezone"`
+	NoWake       *bool   `json:"no_wake"`
+}
+
+// remindersEdit changes a reminder's text, name, schedule or wake setting in place: its id and history stay, and it is checked as a new one is. Who may edit is who may cancel it.
+func (h *ChiefChecksHandler) remindersEdit(w http.ResponseWriter, r *http.Request) {
+	c, ok := h.reminderCaller(w, r)
+	if !ok {
+		return
+	}
+	id, ok := chiefID(w, r, "reminderID")
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 14<<10)
+	var b reminderEdit
+	if err := decodeJSONStrict(r, &b); err != nil {
+		errBadRequest(w, "send the changes as JSON: text, name, kind with at or every_minutes, timezone, no_wake")
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cur, err := h.sched.ChiefCheck(r.Context(), id)
+	if err != nil || cur.Deleted || !cur.IsReminder() || !h.mayManage(r.Context(), c, cur) {
+		errNotFound(w, "reminder not found")
+		return
+	}
+	if !h.mayCancel(r.Context(), c, cur) {
+		commentRefuse(w, 403, "not_yours_to_edit", "this reminder was set by the Operator or the team's Orchestrator: they edit it")
+		return
+	}
+	check := *cur
+	if b.Text != nil {
+		check.Instruction = strings.TrimSpace(clitext.Clean(*b.Text))
+		if check.Instruction == "" {
+			errBadRequest(w, "text is required")
+			return
+		}
+	}
+	if b.Name != nil {
+		check.Name = strings.TrimSpace(clitext.Clean(*b.Name))
+	}
+	if b.Text != nil || b.Name != nil {
+		if check.Name == "" || (b.Text != nil && b.Name == nil) { // the name follows the text unless it was named
+			check.Name = strings.Join(strings.Fields(check.Instruction), " ")
+			if utf8.RuneCountInString(check.Name) > 60 {
+				check.Name = string([]rune(check.Name)[:60])
+			}
+		}
+		if hasSignInLink(check.Instruction + "\n" + check.Name) {
+			writeError(w, 400, "sign_in_link", signInLinkRefusal)
+			return
+		}
+		safe, ok := redactChiefText(check.Instruction + "\n" + check.Name)
+		if !ok {
+			commentRefuse(w, 503, "secret_check_unavailable", "the text could not be checked; nothing was saved")
+			return
+		}
+		if safe != check.Instruction+"\n"+check.Name {
+			commentRefuse(w, 400, "secret_not_saved", "remove the secret from the reminder; it was not saved")
+			return
+		}
+	}
+	if b.NoWake != nil {
+		check.WakeIfAsleep = !*b.NoWake
+	}
+	if b.Timezone != nil {
+		check.Timezone = strings.TrimSpace(*b.Timezone)
+	}
+	if b.Kind != "" {
+		if !h.applyReminderSchedule(w, &check, b.Kind, b.At, b.EveryMinutes, cur.Origin) {
+			return
+		}
+	} else if b.At != "" || b.EveryMinutes != 0 || b.Timezone != nil {
+		errBadRequest(w, "send the new time with its kind: once, every, daily, weekdays, weekly or cron")
+		return
+	}
+	if !cur.Enabled {
+		commentRefuse(w, 409, "reminder_finished", "this reminder has already fired or is switched off; set a new one")
+		return
+	}
+	saved, err := h.sched.SaveChiefCheck(r.Context(), check)
+	if err != nil {
+		chiefError(w, err)
+		return
+	}
+	writeJSON(w, 200, h.viewOf(r.Context(), *saved))
 }
 
 func (h *ChiefChecksHandler) remindersCancel(w http.ResponseWriter, r *http.Request) {
