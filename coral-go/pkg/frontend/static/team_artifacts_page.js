@@ -336,13 +336,18 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         return null;
     }
     let drawnRows = 0; // the rows of the last drawing: the first new row is the one after them
+    const bulkWaiters = []; // review changes waiting for the running bulk action (task #23510)
+    const bulkIdle = () => new Promise(resolve => bulkWaiters.push(resolve));
+    function bulkDone() { model.bulkBusy = false; for (const resolve of bulkWaiters.splice(0)) resolve(); }
     /** Send for review / Remove from review (#13152) on files [{ project, hex, key }]: the optional question first (sending only), then each file through the review route; the rows say so at once.
      *  Resolves to { ok: [keys], failed, why }, or null when the question was cancelled. */
     async function changeReview(files, remove, name = '') {
-        if (model.bulkBusy || !files.length) return null;
+        if (!files.length) return null;
         const m = await importOnce('./artifact_send_review.js');
         let question = '';
         if (!remove) { question = await m.askReviewQuestion({ count: files.length, name }); if (question === null) return null; }
+        // a press made while another change is finishing waits for it: the rows can show the server's tags before the page has the last answer, and the press was dropped (task #23510)
+        while (model.bulkBusy) await bulkIdle();
         model.bulkBusy = true; const key = model.key;
         try {
             const r = await m.changeMany(files, { question, remove });
@@ -350,7 +355,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (key === model.key) { for (const [k, tags] of r.ok) { const [project, hex] = JSON.parse(k); for (const it of model.items) if (managedHex(it) === hex && (inbox ? it.board_id : model.project) === project) it.tags = tags.length ? tags : undefined; } loadArtifacts({ keep: true }); }
             const keyOf = new Map(files.map(f => [m.reviewKey(f.project, f.hex), f.key]));
             return { ok: [...r.ok.keys()].map(k => keyOf.get(k)), failed: r.failed, why: r.why };
-        } finally { model.bulkBusy = false; }
+        } finally { bulkDone(); }
     }
     const reviewFiles = items => items.filter(it => managedHex(it)).map(it => ({ project: inbox ? it.board_id : model.project, hex: managedHex(it), key: artifactKey(it) }));
     /** A phone's selection bar is one line: Cancel, the count and the three dots (#13396, found by #13387: five text actions made a strip with Send for review off the screen's edge). Every action is in the menu, the review ones first. */
@@ -391,7 +396,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                         else { const a = document.createElement('a'); a.href = link.url; a.download = dl.sanitizeDownloadName(readableName(item)); document.body.append(a); a.click(); a.remove(); }
                         ok.push(itemKey(item));
                     } catch { failed++; } }
-                } catch { failed = items.length; } finally { model.bulkBusy = false; finish(key, ok, failed, 'Downloaded'); }
+                } catch { failed = items.length; } finally { bulkDone(); finish(key, ok, failed, 'Downloaded'); }
             } },
             ...(local() ? ['Tag', 'Untag'].map(label => ({ label, disabled: rows => rows.every(item => !managedHex(item)),
                 choose: { label: `${label} with`, options: () => [...new Set([...(label === 'Tag' ? STARTER : []), ...teamTags().map(([t]) => t)])].map(t => ({ value: t, label: t })) },
@@ -402,7 +407,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 for (const it of rows.filter(r => managedHex(r))) { const p = inbox ? it.board_id : model.project; if (!byTeam.has(p)) byTeam.set(p, []); byTeam.get(p).push({ hex: managedHex(it), tags: it.tags }); }
                 const ok = new Map(); let failed = 0;
                 for (const [p, list] of byTeam) { const r = await Tags.bulkTag(p, list, tag, label === 'Tag'); for (const [h, t] of r.ok) ok.set(h, t); failed += r.failed; }
-                    model.bulkBusy = false;
+                    bulkDone();
                     if (key !== model.key) return;
                     for (const [hex, tags] of ok) for (const it of model.items) if (managedHex(it) === hex) it.tags = tags.length ? tags : undefined;
                     loadArtifacts({ keep: true });
@@ -421,7 +426,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                         ok.push(itemKey(item)); deletions?.postMessage({ hex, server: origin });
                         if (key === model.key) { model.items = model.items.filter(it => managedHex(it) !== hex || (inbox && serverOf(it) !== LOCAL_SERVER)); if (detailKey() === hex) closeDetailPane(); }
                     } catch { failed++; } }
-                    model.bulkBusy = false; finish(key, ok, failed, 'Deleted');
+                    bulkDone(); finish(key, ok, failed, 'Deleted');
                     if (key === model.key) loadArtifacts({ keep: true });
                 } }] : []),
         ];
