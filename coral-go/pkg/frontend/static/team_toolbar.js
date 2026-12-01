@@ -7,6 +7,7 @@
  *   build({ label, placeholder, value, onSearch, pills, action })  -> the row element (a search field, the pills, the action)
  *   adopt(row, { pills, chips, action })                           -> puts the pills, the chips of the filters that are on and the action into a list bar's `.list-bar-search-row`
  *   pills: { label, items: [{ key, label, count }], more?: [{ key, label, count }], current, onPick(key) }                                       */
+import { markHidden } from './visible_marks.js';
 import { revealSideways } from './reveal_sideways.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 
@@ -49,7 +50,8 @@ function pillElements(p) {
 
 /** A filter that is on, as a removable chip ("No goal ×"): pressing it takes the filter off. */
 function chipButton(c) {
-    const b = el('button', 'goals-chip team-tb-chip', `${c.label} \u00d7`); b.type = 'button'; b.setAttribute('aria-label', c.aria || `Remove the ${c.label} filter`); b.title = c.aria || `Remove the ${c.label} filter`; b.setAttribute('aria-pressed', 'true');
+    const label = markHidden(c.label, { strict: true }), aria = markHidden(c.aria || `Remove the ${c.label} filter`, { strict: true });
+    const b = el('button', 'goals-chip team-tb-chip', `${label} \u00d7`); b.type = 'button'; b.setAttribute('aria-label', aria); b.title = aria; b.setAttribute('aria-pressed', 'true');
     b.addEventListener('click', c.onRemove);
     return b;
 }
