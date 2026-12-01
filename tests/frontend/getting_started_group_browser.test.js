@@ -14,6 +14,7 @@ for(const width of [1280,390])for(const theme of ['light','dark']){
  assert.match(await ev(`${h}.textContent`),/Getting started.*5 steps.*From Coral/);
  assert.equal(await ev(`${body}.querySelectorAll('.nl-row').length`),5);
  assert.equal(await ev(`${body}.hidden`),false,'starts open');
+ assert.ok(await ev(`${h}.getBoundingClientRect().height<=75`),'onboarding head stays two compact lines');
  assert.equal(await ev(`!!${h}.querySelector('.ir-id,.ir-team:not(:empty),.ir-status:not(:empty)')||${h}.textContent.includes('Open goal')`),false,'not a real goal');
  assert.equal(await ev(`[...document.querySelectorAll('.nl-group-head')].at(-1)===${h}`),true,'sorted after goals and untied items');
  await ev(`${h}.querySelector('.ir-name').click();true`);assert.equal(await ev(`${body}.hidden`),true,'title folds');
@@ -48,6 +49,9 @@ await waitFor(`!!document.querySelector('.nl-visible-group > button')`,'group co
 await ev(`document.querySelector('.nl-visible-group > button').click();true`);await waitFor(`!document.getElementById('needs-group-by-menu').hidden`,'group menu returns');
 await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b=>b.textContent==='Goal').click();true`);
 await waitFor(`document.querySelector('.nl-getting-started')?.textContent.includes('6 steps')`,'optional setup step makes six total');
+await ev(`T.state.settings.inbox_welcome_done='guide,agent,welcome,team,asks';import((window.__coralStatic||'/static/')+'welcome_items.js').then(m=>{m.syncWelcome();document.dispatchEvent(new CustomEvent('coral:welcome-changed'));return true})`);
+await waitFor(`document.querySelector('.nl-getting-started')?.textContent.includes('1 left')&&document.querySelector('.nl-getting-started')?.textContent.includes('5 of 6 done')`,'setup alone keeps the group open');
+await ev(`T.state.settings.inbox_welcome_done='';import((window.__coralStatic||'/static/')+'welcome_items.js').then(m=>{m.syncWelcome();document.dispatchEvent(new CustomEvent('coral:welcome-changed'));return true})`);
 await ev(`window.__cliReady=true;import((window.__coralStatic||'/static/')+'setup_agent.js').then(m=>m.readyProviders(true)).then(()=>import((window.__coralStatic||'/static/')+'welcome_items.js')).then(m=>{m.syncWelcome();return true})`);
 await waitFor(`document.querySelector('.nl-getting-started')?.textContent.includes('5 left')&&document.querySelector('.nl-getting-started')?.textContent.includes('1 of 6 done')`,'completing setup keeps the six-step total');
 assert.ok(await ev(`T.state.settings.inbox_welcome_done.split(',').includes('setup')`),'setup completion is remembered in the existing completion list');
