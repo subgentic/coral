@@ -29,5 +29,5 @@ export function reviewFileSummary(names) {
     const files = el('span', 'review-file-names');
     names.forEach((name, i) => files.append(el('span', 'review-file-name', `${i ? ', ' : ''}${name}`)));
     const more = el('span', 'review-file-more'); more.hidden = true;
-    root.append(files, more); return root;
+    root.append(' ', files, ' ', more); return root;
 }

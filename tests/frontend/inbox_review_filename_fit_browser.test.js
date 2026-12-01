@@ -1,4 +1,5 @@
 // #23437: review counts and complete filenames share one bounded line, adapting to real width.
+const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
@@ -16,8 +17,14 @@ const BASE=require('./test_base').BASE;
 
  await waitFor(`!!document.querySelector('.needs-ledger .nl-goal')`,'review goal');
  await waitFor(`!!document.querySelector('.review-file-summary')?.textContent.includes('+')`,'bounded names and more count');
- const result=await ev(`(()=>{const n=document.querySelector('.review-file-summary'),r=n.getBoundingClientRect(),prefix=n.querySelector('.review-file-count'),names=[...n.querySelectorAll('.review-file-name:not([hidden])')],more=n.querySelector('.review-file-more');return {text:n.textContent,width:r.width,height:r.height,line:parseFloat(getComputedStyle(n).lineHeight),overflow:n.scrollWidth>n.clientWidth+1,count:prefix.textContent,shown:names.length,more:more.textContent,full:n.title,pageOverflow:document.documentElement.scrollWidth>innerWidth};})()`);
- assert.equal(result.count,'12 to review:');assert.ok(result.shown<12);assert.equal(result.more,'+'+(12-result.shown)+' more');assert.equal(result.overflow,false);assert.equal(result.pageOverflow,false);assert.ok(result.height<=result.line+2);assert.ok(result.full.includes('review-document-12.md'));
+ const result=await ev(`(()=>{const n=document.querySelector('.review-file-summary'),r=n.getBoundingClientRect(),prefix=n.querySelector('.review-file-count'),names=[...n.querySelectorAll('.review-file-name:not([hidden])')],more=n.querySelector('.review-file-more');return {text:n.textContent,width:r.width,height:r.height,line:parseFloat(getComputedStyle(n).lineHeight),overflow:n.scrollWidth>n.clientWidth+1,count:prefix.textContent,shown:names.length,more:more.textContent,full:n.title,maximal:(()=>{const next=n.querySelector('.review-file-name[hidden]');if(!next)return true;next.hidden=false;const overflow=n.scrollWidth>n.clientWidth+1;next.hidden=true;return overflow;})(),pageOverflow:document.documentElement.scrollWidth>innerWidth};})()`);
+ assert.equal(result.count,'12 to review:');assert.ok(result.shown<12);assert.equal(result.more,'+'+(12-result.shown)+' more');assert.equal(result.overflow,false);assert.equal(result.pageOverflow,false);assert.ok(result.height<=result.line+2);assert.ok(result.full.includes('review-document-12.md'));assert.equal(result.maximal,true,'the next complete filename would overflow');
+ if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/filename-fit-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+ await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('artifacts')).then(()=>true)`);
+ await waitFor(`!!document.querySelector('.artifact-table-controls button')`,'Inbox artifacts');
+ await ev(`(()=>{const b=[...document.querySelectorAll('.artifact-table-controls button')].find(b=>/^Group/.test(b.textContent));if(!b.textContent.includes('Goal'))b.click();return true})()`);
+ await waitFor(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].some(n=>n.clientWidth>0&&n.querySelector('.review-file-more').textContent.includes('+'))`,'same bounded helper in grouped Artifacts');
+ assert.equal(await ev(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].filter(n=>n.clientWidth>0).every(n=>n.scrollWidth<=n.clientWidth+1&&n.querySelector('.review-file-count').textContent==='12 to review:')`),true,'Artifacts preserves count and fits complete names too');
  }
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
