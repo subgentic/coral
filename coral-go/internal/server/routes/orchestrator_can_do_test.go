@@ -38,6 +38,8 @@ func TestTheCanDoSectionForEachSetting(t *testing.T) {
 	require.Len(t, lines, 3, "launch, stop (its off text: ask the Operator), then sleep and start")
 	assert.Contains(t, lines[0], `run coral-agent launch /work/team --name "<Role>" --type claude --model haiku --prompt "<its job>" --board b-123.`)
 	assert.Contains(t, lines[0], "Keep the type and model shown")
+	// Its permissions (task #23378): the options, in one short sentence, and that more than the Orchestrator's own is refused.
+	assert.Contains(t, lines[0], "Keep the type and model shown: they are the team's own. It starts with the team's permissions; to give it fewer, add --permission-mode and --allow or --deny, with the mode and capability names of a team file (more than your own is refused). If the name")
 	assert.NotContains(t, lines[0], "has not allowed you to launch", "launch on: the off text is not said")
 
 	// A model the seat does not name is not made up; a folder with a space or a quote is one word.

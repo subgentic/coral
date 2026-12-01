@@ -42,8 +42,14 @@ func cmdLaunch(args []string) {
 	boardID := fs.String("board", "", "Join this board: its id (coral-board's state, or GET /api/board/projects). An agent seated on a team whose Orchestrator access is on joins its own team when this is not given")
 	worktree := fs.Bool("worktree", false, "Start the agent in its own git worktree task-N (needs --task N); remove it later with: coral-board stop NAME --remove-worktree")
 	task := fs.Int64("task", 0, "The task number the agent is started for; with --worktree it names the worktree: task-N")
+	// Its permissions (task #23378): the same mode names and capability strings as a team file (agent_docs/team-config.md), translated per CLI by the server as a team's are. An agent's launch is held
+	// to its own mode and capabilities: a wider ask is refused with the reason.
+	permissionMode := fs.String("permission-mode", "", "Permission mode: default, plan, acceptEdits, auto, dontAsk or bypassPermissions (default: your Coral setting; an agent's launch never above its own)")
+	var allow, deny repeatedFlag
+	fs.Var(&allow, "allow", "A capability it may use, as in a team file's capabilities (file_read, file_write, shell, shell:<pattern>, web_access, git_write, agent_spawn, notebook); repeat for more")
+	fs.Var(&deny, "deny", "A capability it may not use; repeat for more")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, `Usage: coral-agent launch [dir] [--type T] [--name N] [--model M] [--prompt P] [--board ID] [--worktree --task N]`)
+		fmt.Fprintln(os.Stderr, `Usage: coral-agent launch [dir] [--type T] [--name N] [--model M] [--prompt P] [--board ID] [--permission-mode M] [--allow CAP]... [--deny CAP]... [--worktree --task N]`)
 		fs.PrintDefaults()
 	}
 	clihelp.ParseFlags(fs, flagArgs, func() string { return commandUsage(os.Args[1], os.Args[2:]) })
@@ -64,11 +70,15 @@ func cmdLaunch(args []string) {
 	body := map[string]any{"working_dir": absDir}
 	for key, val := range map[string]string{
 		"agent_type": *agentType, "display_name": *name, "model": *model, "prompt": *prompt,
-		"board_id": *boardID, // joins that existing board (#3536); never starts one
+		"board_id":        *boardID, // joins that existing board (#3536); never starts one
+		"permission_mode": *permissionMode,
 	} {
 		if val != "" {
 			body[key] = val
 		}
+	}
+	if len(allow) > 0 || len(deny) > 0 {
+		body["capabilities"] = map[string][]string{"allow": allow, "deny": deny}
 	}
 
 	if *worktree {
@@ -141,4 +151,16 @@ func printLaunchNotice(w io.Writer, result map[string]any) {
 			fmt.Fprintf(w, "  Notice: %s\n", text)
 		}
 	}
+}
+
+// repeatedFlag is a flag given more than once (--allow file_read --allow shell): each value in order, blanks dropped.
+type repeatedFlag []string
+
+func (r *repeatedFlag) String() string { return strings.Join(*r, ",") }
+
+func (r *repeatedFlag) Set(v string) error {
+	if v = strings.TrimSpace(v); v != "" {
+		*r = append(*r, v)
+	}
+	return nil
 }

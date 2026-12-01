@@ -28,9 +28,11 @@ var agentAreas = []clihelp.Area{
 		Examples: []string{
 			`coral-agent launch ~/code/app --type claude --name "Helper" --prompt "Fix the tests"`,
 			`coral-agent launch . --board my-team                # join it to that board (its id)`,
+			`coral-agent launch . --permission-mode plan --allow file_read --deny git_write   # fewer permissions`,
 		},
-		Rules: []string{"An agent starts agents only in its team's folder or below it when the team's grant is on."},
-		More:  []string{"sessions", "teams"},
+		Rules: []string{"An agent starts agents only in its team's folder or below it when the team's grant is on.",
+			"--permission-mode, --allow and --deny take a team file's mode and capability names (coral-agent docs team-config); an agent never starts an agent that can do more than itself."},
+		More: []string{"sessions", "teams"},
 	},
 	{
 		Name: "artifacts", Summary: "Store a report, log, screenshot or page and share it as a link.",

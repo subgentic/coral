@@ -51,7 +51,8 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		Tools           []string               `json:"tools"`
 		MCPServers      json.RawMessage        `json:"mcpServers"` // refused: not supported (#3644)
 		Hooks           map[string]interface{} `json:"hooks"`
-		// PermissionMode names Default and nothing else (#10362): the form sends no flag for Default, which is the same request as "nothing chosen", and nothing chosen starts in the saved default or Auto.
+		// PermissionMode: the form names Default and nothing else (#10362): it sends no flag for Default, which is the same request as "nothing chosen", and nothing chosen starts in the saved default or Auto.
+		// coral-agent launch --permission-mode names any built-in mode (task #23378): it is translated to the type's own flags as a team's mode is (agent.PermissionFlagsForAgent), and an agent's is capped.
 		PermissionMode string `json:"permission_mode"`
 		// ConfirmHomeFolder: the person was asked about starting in the home folder itself and said Launch anyway (#13425).
 		HomeFolderAsk     bool `json:"home_folder_ask"` // the page can answer the home-folder question (#13425); a page that cannot never gets it, so no launch is stopped for it
@@ -77,9 +78,18 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "an agent cannot start another agent in a custom permission mode")
 		return
 	}
-	if body.PermissionMode != "" && body.PermissionMode != "default" && !customPick {
-		errBadRequest(w, `permission_mode can only be "default" or a custom mode's "custom:<id>"; any other mode is sent as the CLI's own flags`)
+	if body.PermissionMode != "" && !agent.ValidPermissionMode(body.PermissionMode) {
+		errBadRequest(w, `permission_mode is "default", "plan", "acceptEdits", "auto", "dontAsk", "bypassPermissions" or a custom mode's "custom:<id>"`)
 		return
+	}
+	// A built-in mode by name (coral-agent launch --permission-mode, task #23378). It is the mode; permission flags beside it would be a second answer, so they are refused, not merged.
+	namedMode := ""
+	if m := body.PermissionMode; m != "" && m != "default" && !customPick {
+		if own, _ := agent.SplitPermissionFlags(body.Flags); len(own) > 0 {
+			errBadRequest(w, "name the permission mode or give the CLI's own permission flags, not both")
+			return
+		}
+		namedMode = m
 	}
 	if mcpGiven(body.MCPServers) {
 		errBadRequest(w, errMCPNotSupported)
@@ -153,15 +163,25 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, err.Error())
 		return
 	}
+	// A mode named by the Operator's own launch becomes the type's flags here, as the form and a team's mode do (agent.PermissionFlagsForAgent; task #23378). An agent's stays the mode by name: the cap
+	// below holds it to the caller's own and grants it (capAgentLaunchFor), and the gates see its flags.
+	var namedFlags []string
+	if namedMode != "" {
+		namedFlags = agent.PermissionFlagsForAgent(body.AgentType, namedMode)
+		if !agentCaller(r) {
+			body.Flags = append(append([]string{}, body.Flags...), namedFlags...)
+			body.PermissionMode, namedFlags = "", nil
+		}
+	}
 	// The gates below see what the launch will run: a custom mode's flags are added to the ones the form sent (launchSession adds them again from the stored mode, for the argv alone).
-	gateFlags := body.Flags
+	gateFlags := append(append([]string{}, body.Flags...), namedFlags...)
 	if customPick {
 		if extra, _ := h.customModeFlags(r.Context(), body.AgentType, body.PermissionMode); extra != nil {
 			gateFlags = append(append([]string{}, body.Flags...), extra...)
 		}
 	}
 	// A launch from the dashboard's own dialog that would use the new default waits for the owner's acknowledgement of the notice first (#14353); nothing is started.
-	if body.ResumeSessionID == "" && !body.KeepFullAccess && !customPick { // a custom mode is a mode the person named: no notice about the default
+	if body.ResumeSessionID == "" && !body.KeepFullAccess && !customPick && namedMode == "" { // a custom or named mode is a mode the person named: no notice about the default
 		settings, _ := h.ss.GetSettings(r.Context())
 		if h.refuseUnseenDisclosure(w, r, launchDefaultSkips(body.AgentType, gateFlags, body.PermissionMode, settings)) {
 			attempt.Finish(tracking.OutcomeFailure, tracking.FailDisclosureAsked, 0, 1)

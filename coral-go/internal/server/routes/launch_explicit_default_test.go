@@ -20,7 +20,7 @@ import (
 )
 
 // #10362 (critical): a person who picks Default in New agent, or presses Keep Default in "Default mode waits for you", gets a Default agent, never the saved default (Auto) or Claude's own Auto. The launch says
-// so with permission_mode "default" (the form sends no flag for Default, which the server could not tell from "nothing chosen"); no other mode can be named this way.
+// so with permission_mode "default" (the form sends no flag for Default, which the server could not tell from "nothing chosen"). The form names no other mode this way; coral-agent launch may (task #23378).
 func TestAnExplicitDefaultModeIsNeverWidenedToTheSavedDefaultOrAuto(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake CLI is a shell script")
@@ -72,8 +72,8 @@ func TestAnExplicitDefaultModeIsNeverWidenedToTheSavedDefaultOrAuto(t *testing.T
 		assert.Equal(t, "default", stored, "saved default %q: what is recorded for a restart", saved)
 	}
 
-	// the field names Default and nothing else: any other mode is refused, with nothing launched
-	for _, mode := range []string{"auto", "bypassPermissions", "plan", "acceptEdits", "dontAsk", "nonsense"} {
+	// a value that is not a mode is refused, with nothing launched (a built-in mode by name is coral-agent launch --permission-mode's: launch_named_mode_23378_test.go)
+	for _, mode := range []string{"nonsense", "Auto", "bypass"} {
 		rec := post(map[string]any{"agent_type": at.Claude, "permission_mode": mode})
 		assert.Equal(t, http.StatusBadRequest, rec.Code, "%s: %s", mode, rec.Body.String())
 	}
