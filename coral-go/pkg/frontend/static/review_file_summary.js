@@ -20,7 +20,7 @@ class ReviewFileSummary extends HTMLElement {
     }
     disconnectedCallback() { this.observer?.disconnect(); }
 }
-customElements.define('coral-review-file-summary', ReviewFileSummary);
+if (!customElements.get('coral-review-file-summary')) customElements.define('coral-review-file-summary', ReviewFileSummary);
 export function reviewFileSummary(names) {
     const root = el('coral-review-file-summary', 'review-file-summary');
     const label = `${names.length} to review: ${names.join(', ')}`;
