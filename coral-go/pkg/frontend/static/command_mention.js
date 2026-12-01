@@ -72,8 +72,9 @@ function selectItem(index) {
     const cursor = input.selectionStart;
 
     if (cmd.reminders) {
+        const start = list.start;
         list.hide();
-        importOnce('./command_mention_match.js').then(m => m.openReminderCommand(input, list.start, cursor));
+        importOnce('./command_mention_match.js').then(m => m.openReminderCommand(input, start, cursor));
         return;
     }
     // Replace /query with the full command
