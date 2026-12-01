@@ -327,6 +327,7 @@ func TestRestartOfALivePTYSessionWhoseOldTerminalCantBeEnded(t *testing.T) {
 // #4842: restarting or resuming a live pty agent whose process ignores SIGTERM no longer waits for Kill's 5 s: the old terminal is given
 // restartKillGrace and then force-killed. (The tester measured a restart of a real agy at 5.42 s on pty against 0.40 s on tmux; a resume,
 // with no live terminal to end, took 0.46 s.) The old terminal here is a real pty process that ignores SIGTERM.
+// shard: alone (it tells 0.3 s from 5 s on the clock: tools/test_pkg_sharded.sh runs it with nothing else running, task #23485)
 func TestRestartAndResumeOfAPTYAgentThatIgnoresSIGTERMAreNotHeldForFiveSeconds(t *testing.T) {
 	dataDir, db, ss, pty := livePTYFixture(t)
 	h := NewSessionsHandler(db, config.Load(dataDir), pty, ptymanager.NewPTYSessionTerminal(pty), nil)

@@ -2,7 +2,6 @@ package routes
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -197,16 +196,6 @@ func raceSlowdown() time.Duration {
 	return 1
 }
 
-// memoBound is the clock bound of the 65 KB nested-wrapper test (1 s). On Windows shellRisk also reads the command a second time as PowerShell and cmd do (winVerbRisk), so one
-// pass is about twice the work: measured alone, on a quiet process, on main, the test takes 1.0 s to 1.4 s there (QA 1.10 s, 1.11 s, 1.38 s), a red run that caches nothing (#350).
-// It is 3 s there. That is the only bound widened: the work itself is asserted by counting (assertWrapperWork), and every other bound keeps its value.
-func memoBound() time.Duration {
-	if runtime.GOOS == "windows" {
-		return 3 * time.Second * raceSlowdown()
-	}
-	return time.Second * raceSlowdown()
-}
-
 // assertOnePass asserts, by counting and not by the clock, that a command is judged in one evaluation (no inner command is judged again) and that what the parser
 // printed of it stays inside the budget of four times its own length: "one pass" is the work done, which a loaded machine does not change (#350).
 func assertOnePass(t *testing.T, cmd, wd, format string, args ...any) {
@@ -284,10 +273,9 @@ func TestShellRiskWrapperRecursionIsMemoizedPerRun(t *testing.T) {
 		for d := 0; d < depth; d++ {
 			cmd = "bash -c \"" + dq.Replace(cmd) + "\""
 		}
-		start := time.Now()
+		// No clock bound (task #23485: it failed on a loaded machine): the work is asserted by counting below (assertWrapperWork), and a pass that ran out of its own deadline answers whyTookTooLong, which is not empty.
 		why := shellRisk(cmd, wd)
-		assert.Less(t, time.Since(start), memoBound(), "bash -c nested %d deep (%d bytes)", depth, len(cmd))
-		assert.Empty(t, why, "an ordinary command in wrappers is not risky")
+		assert.Empty(t, why, "an ordinary command in wrappers is not risky: bash -c nested %d deep (%d bytes)", depth, len(cmd))
 		assertWrapperWork(t, cmd, wd, depth, depth*depth)
 		// A risky command at the bottom of the same wrappers is still found.
 		deep := "rm -rf /etc"
