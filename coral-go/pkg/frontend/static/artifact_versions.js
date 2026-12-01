@@ -4,7 +4,7 @@ const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbn
  * every version (a listbox, newest first), and "Compare with v2". Compare draws the text's lines that were added and removed since the version before (Changes) or the two versions side by side. All
  * text is set with textContent. The server's list is GET /api/artifacts/{digest}/versions (an artifact in no series is a 404: no bar). A switch and a compare are said once in a polite line. */
 import { serverUrl, artifactPath } from './server_base.js';
-import { safeVersionRows } from './version_safety.js';
+const { safeVersionRows } = await importOnce('./version_safety.js');
 const { readVersions } = await importOnce('./versions_read.js');
 import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
