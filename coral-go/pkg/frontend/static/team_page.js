@@ -354,6 +354,7 @@ function drawCounts() {
     for (const t of TEAM_TABS) {
         const c = document.querySelector(`#team-tab-${t} .team-tab-count`); if (!c) continue;
         const n = S.counts[t];
+        c.toggleAttribute('data-pending', n === undefined && ['goals', 'needs', 'agents', 'tasks', 'knowledge'].includes(t));
         const text = n ? String(n) : ''; // no badge at zero or unknown: one rule for every tab
         if (c.textContent !== text) c.textContent = text;
         // Empty counts take no room on desktop; phone counts live in accessible names and More, so the primary labels never move.
@@ -397,7 +398,7 @@ async function readCounts() {
         S.counts.agents = teamArchived() ? avail.value.agents.length : live.length || avail.value.agents.filter(a => !['archived', 'offline'].includes(a.availability)).length; // the sidebar's live count; ended members stay in the Agents table (#16360)
     }
     const k = kn.value;
-    if (k && k.exists) S.counts.knowledge = ((k.index ? 1 : 0) + (Array.isArray(k.agents) ? k.agents.length : 0)) || null;
+    if (k) S.counts.knowledge = k.exists ? ((k.index ? 1 : 0) + (Array.isArray(k.agents) ? k.agents.length : 0)) : 0;
     drawStatus(avail.value);
     drawCounts();
 }
