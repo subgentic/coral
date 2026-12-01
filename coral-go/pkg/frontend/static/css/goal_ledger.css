@@ -28,6 +28,7 @@
 #group-table-view[data-group='hub-inbox:goals'] .list-bar-toggle{order:4;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .goals-fold-all{order:5;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .team-tb-action{order:6;margin-left:auto;flex:none}
+#group-table-view[data-group='hub-inbox:goals'] :is(.goals-view-switch,.goals-fold-all,.goals-new){padding-inline:6px} /* keep the worded Expand all control beside View, New goal and Filters in the shared phone row (#23466) */
 }
 #group-table-view[data-group='hub-inbox:goals'] .session-group-count{display:none}
 #group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .material-icons{display:none}
