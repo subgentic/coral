@@ -182,9 +182,13 @@ func (h *SessionsHandler) listReviewDrafts(w http.ResponseWriter, r *http.Reques
 		for _, t := range ts {
 			targets = append(targets, t.title)
 		}
-		canSend = why == "" && canWrite && h.operatorComment(r, caller)
+		sendWhy := h.operatorCommentWhy(r, caller)
+		canSend = why == "" && canWrite && sendWhy == ""
 		if reason == "" {
 			reason = why
+		}
+		if reason == "" {
+			reason = sendWhy // a Send that is off always says why (task #23678: the panel had only 'not available here yet')
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"drafts": views, "revision": rev, "count": len(views), "limit": store.MaxReviewDrafts, "drafts_supported": true,

@@ -318,6 +318,13 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             assert.equal(await ev('window.__drafts.length'), 1);
             await shot(`draft-review-no-team-${reason}`);
         }
+        // Task #23678: a Send that is off says why in words, for the Hub's reasons too; an unknown reason is named, never the bare "not available here yet".
+        for (const [reason, words] of [['team_machine', "This is a team's computer, so a review cannot be sent to an agent from here."], ['hub_unverified', 'Coral could not confirm you are this computer\'s owner through the Hub. Link this computer to the Hub again.'], ['not_operator', 'Only the person at this computer can send a review.'], ['something_new', 'Sending is not available here (something_new).'], ['', 'Sending is not available here.']]) {
+            await ev(`window.__reason = '${reason}'; window.__sendAllowed = false; true`); await open(HEX, '~no-team');
+            assert.equal(await ev(`document.querySelector('.ac-draft-bar button').disabled`), true, 'Send is off: ' + reason);
+            const said = await ev(`document.querySelector('.ac-draft-bar p').textContent`);
+            assert.equal(said, words + ' Your drafts stay saved.', 'the panel says why for reason ' + JSON.stringify(reason));
+        }
         await ev(`window.__reason = ''; window.__sendAllowed = true; true`); await open(HEX, '~no-team');
         await button('Send comments'); await waitFor(`window.__batches.length === 1 && !document.querySelector('.ac-draft-card')`, 'no-team batch confirmed');
         assert.equal(await ev(`window.__writes.find(write => write.url.endsWith('/send')).body.board`), '~no-team', 'no-team batch retains reserved board');

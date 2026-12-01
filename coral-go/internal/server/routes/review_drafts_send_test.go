@@ -277,3 +277,30 @@ func TestASendOnALockedDocumentIsRefusedAndKeepsTheDrafts(t *testing.T) {
 	_, got := rig.do(http.MethodGet, draftsPath(cmtDoc)+"?board=team-a", cmtAsOwner, nil)
 	assert.EqualValues(t, 1, got["count"])
 }
+
+// Task #23678: a Send that is off never says nothing. The Hub's linked owner on a personal machine can send; on a team's machine the panel says team_machine (and a press says why in words); a Hub viewer is refused before the panel.
+func TestAReviewSendThatIsOffAlwaysSaysWhy(t *testing.T) {
+	rig := newCmtRig(t)
+	withLabel(t, cmtHubUser, nil)
+	rig.agent(1, "Dev", false)
+	rig.uploadedBy(1, "team-a")
+	rig.hubOn()
+	listed := func(h map[string]string) map[string]any {
+		code, out := rig.do(http.MethodGet, draftsPath(cmtDoc)+"?board=team-a", h, nil)
+		require.Equal(t, http.StatusOK, code, "%v", out)
+		return out
+	}
+	out := listed(cmtAsHubOwner)
+	assert.Equal(t, true, out["can_send"], "the linked owner through the Hub can send")
+	assert.Empty(t, out["reason"])
+
+	withRecord(t, "team", teamOrgA, nil)
+	team := cmtAsTeam(teamOrgA, "admin", teamUIDA, teamUser)
+	out = listed(team)
+	assert.Equal(t, false, out["can_send"])
+	assert.Equal(t, "team_machine", out["reason"], "off for a reason that is named, not the bare 'not available here yet'")
+	code, got := rig.do(http.MethodPost, draftsPath(cmtDoc)+"/send", team, map[string]any{"board": "team-a", "request_id": "press-team-1", "revision": out["revision"]})
+	assert.Equal(t, http.StatusForbidden, code)
+	assert.Contains(t, got["error"], "team's computer", "the refusal says why in words")
+	assert.Empty(t, rig.operatorMessages())
+}
