@@ -210,3 +210,19 @@ func TestServeKillsTheCommandWhenTheConnectionEndsEvenIfItIsSilent(t *testing.T)
 	assert.NotEqual(t, 0, code)
 	assert.Contains(t, errw.String(), Trailer+"killed: connection dropped")
 }
+
+// Task #23659: a command that ends by itself leaves nothing running: its backgrounded child (a flake-load busy loop) is gone when the run is over.
+func TestServeKillsWhatTheCommandLeftInTheBackgroundWhenItEndsOnItsOwn(t *testing.T) {
+	cfg := cfgFor(t)
+	pid := filepath.Join(t.TempDir(), "pid")
+	h := base()
+	h.Command = "sh -c 'echo $$ > " + pid + "; while :; do :; done' & while [ ! -s " + pid + " ]; do sleep 0.05; done; echo finished"
+	var out, errw bytes.Buffer
+	assert.Equal(t, 0, Serve(t.Context(), stream(t, h, nil), &out, &errw, cfg), errw.String())
+	assert.Contains(t, out.String(), "finished")
+	b, err := os.ReadFile(pid)
+	require.NoError(t, err)
+	p, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	require.Greater(t, p, 1)
+	assert.Eventually(t, func() bool { return syscall.Kill(p, 0) != nil }, 5*time.Second, 50*time.Millisecond, "the busy loop the command left in the background is gone")
+}

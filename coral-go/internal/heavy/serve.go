@@ -181,6 +181,8 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		_, _ = io.Copy(&guarded{w: out, drop: func() { kill("connection dropped") }}, outR)
 	}()
 	werr := cmd.Wait() // the command itself has ended (or been killed)
+	// The command's shell has ended, however it ended: whatever it left running in its group (a backgrounded busy loop, a server) ends now, never to run on with nobody to stop it (task #23659: ~80 orphaned loops).
+	_ = procguard.KillGroupOrPid(cmd.Process.Pid, cmd.Process.Pid, syscall.SIGKILL)
 	drained := make(chan struct{})
 	go func() { defer safego.Recover("heavy/drain"); copiers.Wait(); close(drained) }()
 	select {
