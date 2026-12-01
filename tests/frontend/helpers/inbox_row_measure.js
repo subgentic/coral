@@ -44,7 +44,7 @@ async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone })
     const actions = [...row.hover.map(b => b.box), ...(row.more ? [row.more] : [])];
     assert.ok(actions.length >= 1 && row.pill === was.pill && row.time === was.time && actions.every(b => b[1] >= row.titleB - 1), `${at}${what}: actions stay below the title; status and time remain visible (#23568 replaces the reserved third line) ` + JSON.stringify(row));
     const right = Math.max(...actions.map(b => b[2])), left = Math.min(...actions.map(b => b[0]));
-    assert.ok(right <= row.rowR && (row.choices.length || left >= was.time - zone - 1 && right <= was.time + 1), `${at}${what}: standalone actions stay inside R3 + R4; choices share their full row line ` + JSON.stringify([was.status, was.time, actions]));
+    assert.ok(right <= row.rowR && (row.choices.length || left >= row.rowR - 14 - zone - 1 && Math.abs(right - (row.rowR - 14)) <= 1), `${at}${what}: standalone and choice actions end at the same shared row inset ` + JSON.stringify([was.status, was.time, actions]));
     if (row.choices.length && row.more) assert.ok(row.choices.some(b => Math.abs(b[1]-row.more[1])<=1 && Math.abs(b[3]-row.more[3])<=1), `${at}${what}: More shares the choice buttons' top and bottom ` + JSON.stringify([row.choices,row.more]));
     assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
     for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);

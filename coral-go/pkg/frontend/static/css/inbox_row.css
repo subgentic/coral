@@ -1,7 +1,7 @@
 /* The shared Inbox row (goal #347, spec v5): layout only; height, hover and focus stay on the view's row class. */
 .ir-list {
     --ir-sel-w: 30px; --ir-step: 30px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: max(24px, calc(var(--fs-sm) * 1.8 + 2px)); --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
-    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: 28px; --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
+    --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: var(--ir-ctl); --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
     --chip-tag-height: 1.3125rem; --chip-tag-radius: 5px;
     --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent);
@@ -103,7 +103,7 @@
 .chip[class*=ir-tone-] { color: var(--ir-tone); background: color-mix(in srgb, var(--ir-tone) 14%, transparent); }
 .chip.ir-tone-neutral { color: var(--text-secondary); background: var(--bg-tertiary); }
 
-.ir-side > .ir-actions { min-height: var(--ir-btn); grid-column: status / fold; max-width: calc(var(--ir-status-w) + var(--ir-gap) + var(--ir-time-w)); gap: 5px; visibility: hidden; } /* not clipped: a 28 px button on the 22 px line shows whole */
+.ir-side > .ir-actions { min-height: var(--ir-btn); grid-column: status / end; max-width: calc(var(--ir-status-w) + var(--ir-gap) + var(--ir-time-w)); gap: 6px; visibility: hidden; } /* one control height and right edge for every row kind */
 .ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: none; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
 .ir-actions > .btn:first-child { flex: 0 1 auto; }
 .ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
@@ -121,7 +121,7 @@
     .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
     .ir-trow:has(> .ir-side > .ir-actions) { grid-template-rows: auto 22px; padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
-    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / var(--ir-t); justify-content: flex-end; }
+    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
 
@@ -261,13 +261,19 @@
 /* #23568: choices and More form one line in every view, including view-owned choices. */
 .ir-main > .ir-choices { display: flex; align-items: center; gap: 6px; max-width: none; }
 .ir-choices > :not(.ir-actions, .btn) { min-width: 0; flex: 1; }
-.ir-choices > .ir-actions { visibility: hidden; display: flex; align-items: center; margin-left: auto; flex: none; gap: 5px; }
-.ir-choices .ir-actions .btn { height: var(--needs-control-height, var(--ir-ctl)); min-height: var(--needs-control-height, var(--ir-ctl)); margin: 0; }
+.ir-choices > .ir-actions { visibility: hidden; display: flex; align-items: center; margin-left: auto; flex: none; gap: 6px; }
 @media (max-width: 767px), (pointer: coarse) {
     .ir-choices .ir-actions .ir-more { position: static; width: 44px; height: 44px; min-height: 44px; }
 }
 
-.ir-choices > [data-ir-own] > :only-child { margin-block: 0; flex-wrap: nowrap; }
+.ir-choices > [data-ir-own] > :only-child { margin-block: 0; flex-wrap: nowrap; gap: 6px; }
 :root .ir-choices > [data-ir-own] .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ir-side > .ir-actions .btn { margin: 0; }
+
+/* One shared action family: view-owned choices cannot substitute another size. */
+:root .ir-row :is(.ir-actions, .ir-choices) .btn { height: var(--ir-btn); min-height: var(--ir-btn); padding: 0 9px; margin: 0; font-size: var(--fs-base); border-radius: var(--radius-md); }
+:root .ir-row .ir-actions .btn-icon { width: var(--ir-btn); min-width: var(--ir-btn); padding: 0; }
+@media (max-width: 767px), (pointer: coarse) {
+    .ir-list { --ir-btn: var(--control-touch-height); }
+}

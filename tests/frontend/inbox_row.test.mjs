@@ -108,8 +108,8 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     f = fitActions([A('Terminal'), A('Dismiss')], [A('x')]); assert.deepEqual([f.drawn.length, f.moved.length], [1, 1], 'Terminal stays on hover; Dismiss moves to More');
     f = fitActions([A('View thread'), A('Dismiss')], [A('x')]); assert.deepEqual([f.drawn.map(a => a.label), f.moved.map(a => a.label)], [['View thread'], ['Dismiss']], '18 characters with a ⋯: one worded action, the other in the menu');
     f = fitActions([A('Open goal')], []); assert.deepEqual([f.drawn.length, f.moved.length], [1, 0], 'one action, no ⋯');
-    f = fitActions([A('Save for later'), A('Mark unread'), A('Dismiss')], []); assert.deepEqual(f.drawn.map(a => a.label), ['Save for later'], 'a move needs the ⋯, which takes its 28 px');
-    f = fitActions([{ label: 'Save for later', icon: 'bookmark', run() {} }, A('Mark unread')], [A('x')]); assert.deepEqual(f.drawn.length, 2, 'an icon action is 28 px');
+    f = fitActions([A('Save for later'), A('Mark unread'), A('Dismiss')], []); assert.deepEqual(f.drawn.map(a => a.label), ['Save for later'], 'a move needs the ⋯, which takes its 32 px');
+    f = fitActions([{ label: 'Save for later', icon: 'bookmark', run() {} }, A('Mark unread')], [A('x')]); assert.deepEqual(f.drawn.length, 2, 'an icon action is 32 px');
     f = fitActions([A('A very long action label that cannot fit')], [A('x')]); assert.deepEqual(f.drawn.length, 1, 'the first action is always drawn (clipped by CSS)');
     // the menu holds the moved actions, then the row's more; the table zone is 185
     const m = { kind: 'item', key: 'k', title: 't', actions: [A('View thread'), A('Dismiss')], more: [A('Copy link')] }, { row } = rowOf(m, { phone: false });
