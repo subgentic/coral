@@ -52,11 +52,19 @@ func TestAClaimWithRunRefusesAThisMachineCommandOnARemoteResourceAndRunsHereWhen
 	}
 }
 
+// runResourceBoth is runResource with what the CLI printed to stderr as well: a refusal goes to stderr (as every error of this CLI does), so a test of one reads both.
+func runResourceBoth(t *testing.T, s *resStub, args ...string) (out string, exited bool) {
+	t.Helper()
+	var so string
+	se := captureStderr(t, func() { so, exited = runResource(t, s, args...) })
+	return so + se, exited
+}
+
 // #23223: a Windows resource refuses --run before the claim, so no slot is held and nothing is sent; a plain claim works, and --run on a Linux resource is unchanged.
 func TestAClaimWithRunIsRefusedOnAWindowsResourceAndHoldsNoSlot(t *testing.T) {
 	inTempRepo(t)
 	s := &resStub{grantAt: 1, how: `{"name":"frontier","slots":4,"machine":"frontier","where":"remote","facts":{"os":"windows"}}`}
-	out, exited := runResource(t, s, "claim", "frontier", "--run", "--", "echo should-not-run")
+	out, exited := runResourceBoth(t, s, "claim", "frontier", "--run", "--", "echo should-not-run")
 	if !exited || !strings.Contains(out, "takes no --run") || !strings.Contains(out, "frontier.md") || strings.Contains(out, "should-not-run") {
 		t.Fatalf("refused with the way to use it: exited=%v %q", exited, out)
 	}
@@ -90,7 +98,7 @@ func TestAClaimWithRunStillRunsOnALocalWindowsResource(t *testing.T) {
 func TestAClaimWithRunRefusesARemoteWindowsResourceWhereALocalOneRuns(t *testing.T) {
 	inTempRepo(t)
 	r := &resStub{grantAt: 1, how: `{"name":"win-remote","slots":2,"where":"remote","facts":{"os":"windows"}}`}
-	out, exited := runResource(t, r, "claim", "win-remote", "--run", "--", "echo should-not-run")
+	out, exited := runResourceBoth(t, r, "claim", "win-remote", "--run", "--", "echo should-not-run")
 	if !exited || !strings.Contains(out, "takes no --run") || strings.Contains(out, "should-not-run") {
 		t.Fatalf("a remote Windows resource refuses: exited=%v %q", exited, out)
 	}
