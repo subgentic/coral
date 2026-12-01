@@ -70,7 +70,6 @@ registerActions({
     'team-template-filter': el => teamDialogs._renderTeamTemplateSelector(textOf(el.value, 200) || ''), // textOf('') is null: an emptied search lists every template again (#6411)
     'team-template-select': el => teamDialogs._pickTeamTemplate(textOf(el.value, 200) || ''), // textOf('') is null: Blank team
     'team-runs': el => teamDialogs._runsChange(el),
-    'team-runs-models': () => teamDialogs._fillRunsModels(),
     'team-runs-apply': () => teamDialogs._applyRunSettings(),
     'team-runs-discard': () => teamDialogs._discardRunSettings(),
     'team-add-orchestrator': () => teamDialogs._addOrchestrator(),
