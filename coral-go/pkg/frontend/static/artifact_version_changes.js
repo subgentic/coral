@@ -7,7 +7,7 @@ import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 import { serverUrl, artifactPath } from './server_base.js';
-import { safeVersionRows, readTextBounded, COMPARE_MAX_BYTES } from './version_safety.js';
+const { safeVersionRows, readTextBounded, COMPARE_MAX_BYTES } = await importOnce('./version_safety.js');
 const { diffLines, whenOf } = await importOnce('./artifact_versions.js');
 await loadStyles('artifact_version_changes.css');
 
