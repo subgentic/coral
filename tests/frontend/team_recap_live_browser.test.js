@@ -34,12 +34,12 @@ const { coralReady } = require('./helpers/wait');
             // (3) a real change still writes it: a name and a folder, then step 2's recap names the team
             await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'first-run'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = ${JSON.stringify(teamDir('first-run'))}; d.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('launch-team-next').click(); } true`);
             await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, `${w}: step 2`, 8000);
-            await waitFor(`/first-run: \\d+ members?, /.test(document.getElementById('team-recap').textContent) && document.getElementById('team-recap').textContent.includes(${JSON.stringify(teamDir('first-run'))})`, `${w}: the recap names the team and its folder`, 5000);
+            await waitFor(`/first-run \u00b7 \\d+ members?/.test(document.getElementById('team-recap').textContent)`, `${w}: the recap names the team and its members (the folder is on step 1, task #23237)`, 5000);
             await watch();
             await ev(`document.dispatchEvent(new Event('team-step-shown', { bubbles: true })); true`);
             if ((await writes()) !== 0) problems.push(`${w}: step 2's recap is written again when nothing changed`);
             await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'second-run'; n.dispatchEvent(new Event('input', { bubbles: true })); } true`);
-            await waitFor(`/second-run: /.test(document.getElementById('team-recap').textContent)`, `${w}: a changed name changes the recap`, 5000);
+            await waitFor(`/second-run \u00b7 /.test(document.getElementById('team-recap').textContent)`, `${w}: a changed name changes the recap`, 5000);
             await ev(`window.hideLaunchModal(); true`);
         }
     } finally { await client.close(); }
