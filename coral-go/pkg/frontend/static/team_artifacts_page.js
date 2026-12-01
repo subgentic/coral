@@ -463,7 +463,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             const phoneTeam = !inbox && !model.scope && matchMedia('(max-width: 760px)').matches; // a team's own list on a phone: the shared phone form (#12230)
             if (phoneTeam) toolbarRow?.classList.add('phone-list-bar');
             const table = (rowsFor() || artifactTable)({
-                ...(rowsFor() ? { group: model.filters.group, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group, ...(group ? { sort: F.EMPTY.sort } : {}) }), /* a grouped list keeps its groups, not a sort: the sort a header left is dropped, so the Filters badge does not count one (task #23301) */ starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
+                ...(rowsFor() ? { group: model.filters.group, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by) || (approvedCopy(item) ? 'Not approved' : ''), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group, ...(group ? { sort: F.EMPTY.sort } : {}) }), /* a grouped list keeps its groups, not a sort: the sort a header left is dropped, so the Filters badge does not count one (task #23301) */ starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
                 label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
@@ -474,7 +474,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 details: model.scope ? detailsLink : null,
                 star: item => { const hex = managedHex(item); return hex ? starControl(item, { hex, name: readableName(item) }) : null; },
                 nameBadge: item => {
-                    const origin = originBadge(item), n = Math.max(item.earlier_versions || 0, (item.version || 1) - 1), newest = supersededBy(item), badge = newest ? `Superseded by v${item.versions}` : item.new_comments > 0 ? 'New comments' : origin || (n > 0 ? `v${item.version || n + 1}, ${n} earlier version${n > 1 ? 's' : ''}` : ''); if (!badge) return null; // agents replied in the Operator's thread on this file and it is not opened (#12026)
+                    const origin = originBadge(item), n = Math.max(item.earlier_versions || 0, (item.version || 1) - 1), sup = supersededBy(item), newest = sup, badge = sup ? `Superseded by v${item.versions}` : item.new_comments > 0 ? 'New comments' : origin || (n > 0 ? `v${item.version || n + 1}, ${n} earlier version${n > 1 ? 's' : ''}` : ''); if (!badge) return null; // agents replied in the Operator's thread on this file and it is not opened (#12026)
                     const note = DT.tag(badge); note.classList.add('dt-note', 'team-artifact-badge');
                     if (item.new_comments > 0) note.classList.add('team-artifact-badge-news'); // a short fixed word: it is not cut to 'New comme...' (#17454)
                     if (newest) { // an older version says what replaced it, and the badge opens that version when the list has it (#17454)
@@ -564,6 +564,12 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
     function supersededBy(item) {
         if (!(item.versions > item.version)) return false; // an older version of a file says so with or without the settled tag: a list of two rows per document shows which one is the latest (task #23420, walk 7 S8)
         return model.items.find(o => o.file_id && o.file_id === item.file_id && o.version === item.versions) || true;
+    }
+
+    /** A file that was not approved, when another file of the same name, team and goal was (a different upload, not a version of it): the approved one's row, so the list says which of the two is the reviewed copy (task #23420, walk 7 S8). */
+    function approvedCopy(item) {
+        if (item.tags?.includes('approved') || !item.name) return false;
+        return model.items.find(o => o !== item && o.name === item.name && o.board_id === item.board_id && (o.goal_id || 0) === (item.goal_id || 0) && o.tags?.includes('approved') && (o.file_id !== item.file_id || !o.file_id)) || false;
     }
 
     function viewerOptions(item) {
