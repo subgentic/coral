@@ -34,7 +34,7 @@ export function forgetStore(hex) {
 function touchStore(hex) {
     const idx = readIndex().filter(h => h !== hex); idx.push(hex);
     while (idx.length > STORE_MAX_FILES) browserLocal.remove(STORE_PREFIX + idx.shift());
-    const size = h => (browserLocal.get(STORE_PREFIX + h) || '').length;
+    const size = h => new TextEncoder().encode(browserLocal.get(STORE_PREFIX + h) || '').byteLength; // bytes as stored, as the per-file cap counts them: non-ASCII data is not undercounted
     let total = idx.reduce((n, h) => n + size(h), 0);
     while (total > STORE_TOTAL_BYTES && idx.length > 1) { const old = idx.shift(); total -= size(old); browserLocal.remove(STORE_PREFIX + old); }
     return browserLocal.set(STORE_INDEX, JSON.stringify(idx)); // false: the browser refused it
