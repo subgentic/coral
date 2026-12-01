@@ -23,10 +23,26 @@ function _sizeLabel(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// A file we do not preview says what it is in words (task #23280: a .docx's media type is 70 characters of vnd.openxmlformats).
+const KIND_BY_EXT = { doc: 'Word document', docx: 'Word document', xls: 'Excel spreadsheet', xlsx: 'Excel spreadsheet', ppt: 'PowerPoint presentation', pptx: 'PowerPoint presentation', odt: 'Document', ods: 'Spreadsheet', odp: 'Presentation', zip: 'ZIP archive', pdf: 'PDF' };
+const KIND_BY_TYPE = { msword: 'doc', 'vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'vnd.ms-excel': 'xls', 'vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'vnd.ms-powerpoint': 'ppt', 'vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx', zip: 'zip', pdf: 'pdf' };
+function _kindLabel(type, filename) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(filename || '') || [])[1]?.toLowerCase();
+    return KIND_BY_EXT[ext] || KIND_BY_EXT[KIND_BY_TYPE[(type || '').replace(/^application\//, '')]] || (type && type !== 'application/octet-stream' ? type : 'File');
+}
+// Binary is never drawn as text (task #23280): a NUL byte or invalid UTF-8 in the first KB, whatever the type or the name says.
+const BINARY_TEXT = 'This file is not previewed here. Download it to open it.';
+function _looksBinary(bytes) {
+    const head = bytes.subarray(0, 1024);
+    if (head.includes(0)) return true;
+    try { new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: true }); return false; } catch { return true; }
+}
+const _binaryError = () => Object.assign(new Error(BINARY_TEXT), { binary: true });
+
 function _renderFallback(container, { filename, type, size, url, reason }) {
     container.innerHTML = `<div class="inline-preview-artifact-fallback">
         <strong>${escapeHtml(filename || 'artifact')}</strong>
-        <span>${escapeHtml(type || 'application/octet-stream')} · ${escapeHtml(_sizeLabel(size))}</span>
+        <span>${escapeHtml(_kindLabel(type, filename))} · ${escapeHtml(_sizeLabel(size))}</span>
         <p>${escapeHtml(reason)}</p>
         <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" download data-artifact-download="${escapeAttr(url)}" data-artifact-name="${escapeAttr(filename || '')}">Download artifact</a>
     </div>`;
@@ -35,9 +51,10 @@ function _renderFallback(container, { filename, type, size, url, reason }) {
 
 async function _readText(response, maxBytes, signal) {
     if (!response.body || !response.body.getReader) {
-        const text = await response.text();
-        if (new TextEncoder().encode(text).byteLength > maxBytes) throw new Error(artifactPreviewLimitText());
-        return text;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.byteLength > maxBytes) throw new Error(artifactPreviewLimitText());
+        if (_looksBinary(bytes)) throw _binaryError();
+        return new TextDecoder().decode(bytes);
     }
     const reader = response.body.getReader();
     const chunks = [];
@@ -60,6 +77,7 @@ async function _readText(response, maxBytes, signal) {
     const bytes = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    if (_looksBinary(bytes)) throw _binaryError();
     return new TextDecoder().decode(bytes);
 }
 
@@ -265,12 +283,13 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             body.replaceChildren(media);
         } else if (type.startsWith('image/')) {
             renderImagePanes(body, [{ url: bytesURL, missing: 'Artifact unavailable' }]);
-        } else if (!isHTML && !isMarkdown && !isJSON && !type.startsWith('text/') && !type.includes('json') && !type.includes('xml') && !filenameHints.some(name => /\.(?:md|markdown|txt|log|json|xml|csv|ya?ml|toml|ini|conf|sh|js|ts|go|py|rs|css|html?)$/i.test(name))) {
-            _renderFallback(body, { filename, type, size, url: bytesURL, reason: 'This binary artifact is not rendered inline.' });
+        } else if (!isHTML && !isMarkdown && !isJSON && !type.startsWith('text/') && !type.includes('json') && type !== 'application/xml' && !type.endsWith('+xml') && !filenameHints.some(name => /\.(?:md|markdown|txt|log|json|xml|csv|ya?ml|toml|ini|conf|sh|js|ts|go|py|rs|css|html?)$/i.test(name))) {
+            _renderFallback(body, { filename, type, size, url: bytesURL, reason: BINARY_TEXT });
         } else if (size > artifactPreviewBytes()) {
             _renderFallback(body, { filename, type, size, url: bytesURL, reason: artifactPreviewLimitText() });
         } else {
-            const content = await _readText(resp, artifactPreviewBytes(), ctx.signal);
+            let content;
+            try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); return; }
             if (ctx.isStale()) return;
             if (isHTML) {
                 _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
