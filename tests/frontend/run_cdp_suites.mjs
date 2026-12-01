@@ -935,13 +935,21 @@ async function runAttempt(t, shard) {
 // healthy asks the shard's Chrome and Coral themselves, not just whether the processes exist: a Chrome that
 // a suite closed (Browser.close) can still be shutting down when the next suite starts.
 async function healthy(sh) {
-  const ok = async url => { try { return (await fetch(url, { signal: AbortSignal.timeout(3000) })).status < 500; } catch { return false; } };
+  // What a probe saw, so "gone" says whether the server exited (with its code and the end of its log) or only did not answer in time (#23442).
+  const probe = async url => { try { const r = await fetch(url, { signal: AbortSignal.timeout(3000) }); return r.status < 500 ? '' : `HTTP ${r.status}`; } catch (e) { return e.name === 'TimeoutError' ? 'no answer in 3 s' : e.message; } };
   const h0 = Date.now();
-  const chromeOk = alive(sh.chrome) && await ok(`http://127.0.0.1:${sh.env.CDP_PORT}/json/version`);
+  const chromeBad = !alive(sh.chrome) ? 'it exited' : await probe(`http://127.0.0.1:${sh.env.CDP_PORT}/json/version`);
   const h1 = Date.now();
-  const coralOk = alive(sh.coral) && await ok(`${sh.env.CORAL_TEST_URL}/api/health`);
+  let coralBad = '';
+  if (!chromeBad) {
+    if (!alive(sh.coral)) {
+      let tail = '';
+      try { tail = fs.readFileSync(sh.log, 'utf8').trim().split('\n').slice(-15).join('\n    '); } catch { /* no log to read */ }
+      coralBad = `it exited (exit code ${sh.coral.exitCode} signal ${sh.coral.signalCode}); the end of its log ${sh.log}:\n    ${tail}`;
+    } else coralBad = await probe(`${sh.env.CORAL_TEST_URL}/api/health`);
+  }
   sh._healthSteps = { chrome: h1 - h0, coral: Date.now() - h1 }; // CDP_STEP_TIMES
-  return chromeOk && coralOk ? '' : !chromeOk ? 'its Chrome is gone' : 'its Coral server is gone';
+  return chromeBad ? `its Chrome is gone: ${chromeBad}` : coralBad ? `its Coral server is gone: ${coralBad}` : '';
 }
 
 // ensureShard replaces a shard whose Chrome or server is gone, or always when given a reason (force):
