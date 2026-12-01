@@ -241,6 +241,15 @@ finish_linux() {
     esac
     say ""
     say "Coral is installed. Start it with:  $target/coral"
+    say "The dashboard opens at http://127.0.0.1:8420. On a computer with no screen, start it with:  $target/coral --no-browser"
+    say ""
+    say "To reach this Coral from any browser through Coral Hub (optional):"
+    say "    1. Start Coral and leave it running."
+    say "    2. In a second terminal run:  $target/coral cloud connect"
+    say "    3. It prints a link and a code. Open the link on any computer, sign in, and approve the code."
+    say "    4. Choose what the Hub may do here: view, interact or launch."
+    say "    Check it any time with:  $target/coral cloud status"
+    say "Your own Hub? Start Coral with:  $target/coral --cloud-url https://<your hub>   (it uses app.coralhub.dev otherwise)"
     say "Install and sign in to an agent CLI (Claude Code, Codex, Antigravity or Pi) first: Coral runs them, it does not install them."
 }
 
