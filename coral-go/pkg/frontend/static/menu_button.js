@@ -66,6 +66,7 @@ function place(toggle, menu) {
 
 // A refresh may replace a row and all its action closures. Reopen only on the
 // same row in the same folder, using the newly rendered menu and current data.
+let reopen = null; // a redraw's reopen of a row-list menu: where the keyboard was (the same action or the toggle; nothing when it was elsewhere), applied when the new toggle's menu opens
 function restoreRowMenu(previous, anchor, irAnchor) {
     if (current !== previous) return;
     const active = document.activeElement;
@@ -77,7 +78,7 @@ function restoreRowMenu(previous, anchor, irAnchor) {
         t.className === anchor.toggleClass && t.getAttribute('aria-label') === anchor.label);
     const focus = previous.focus;
     closeMenus();
-    if (irAnchor && !toggle) { const again = [...document.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === irAnchor.key && r.getClientRects().length && irAnchor.kinds.every(c => r.closest('.ir-list')?.classList.contains(c)))?.querySelector(`[data-ir-ctl="${irAnchor.ctl}"]`); if (again && !again.getAttribute('aria-controls') && !again.dataset.irOpening) again.click(); return; } // the list's own redraw (swapRows) has already pressed it when it kept the list: once is enough
+    if (irAnchor && !toggle) { const again = [...document.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === irAnchor.key && r.getClientRects().length && irAnchor.kinds.every(c => r.closest('.ir-list')?.classList.contains(c)))?.querySelector(`[data-ir-ctl="${irAnchor.ctl}"]`); if (again && !again.getAttribute('aria-controls') && !again.dataset.irOpening) { reopen = { el: again, focus, restoreFocus, until: Date.now() + 5000 }; again.click(); } return; } // the list's own redraw (swapRows) has already pressed it when it kept the list: once is enough
     if (!toggle || toggle.disabled || !toggle.getClientRects().length) return;
     const menu = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!menu || !items(menu).length) return;
@@ -92,6 +93,7 @@ function restoreRowMenu(previous, anchor, irAnchor) {
 export function openMenu(toggle, { focusFirst = true } = {}) {
     const menu = document.getElementById(toggle.getAttribute('aria-controls') || '');
     if (!menu || !toggle.isConnected) return;
+    const again = reopen && reopen.el === toggle && Date.now() < reopen.until ? reopen : null; reopen = null; if (again) focusFirst = false;
     closeMenus();
     menu.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
@@ -113,6 +115,7 @@ export function openMenu(toggle, { focusFirst = true } = {}) {
         current.observer.observe(document.body, { childList: true, subtree: true });
     } else place(toggle, menu);
     if (focusFirst) items(menu)[0]?.focus({ preventScroll: true }); // the placed menu is already on screen: taking focus must not scroll the dialog (that scroll would close the menu, #12909)
+    if (again?.restoreFocus) { const action = again.focus?.action && items(menu).find(b => (b.getAttribute('aria-label') || b.textContent.trim()) === again.focus.action); (action || toggle).focus({ preventScroll: true }); } // a vanished action must not turn the next Enter into a different command
     current.scrolled = scrollPositions(toggle); // the baseline for 'moved since open' is taken after the open's own focus and placement: only a LATER scroll closes it
 }
 
