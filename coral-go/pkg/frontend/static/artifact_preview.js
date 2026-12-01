@@ -11,6 +11,7 @@ import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
 import { visibleName } from './artifact_names.js';
+const { kindWord } = await importOnce('./artifact_kinds.js');
 const { responseFilename: contentDispositionName } = await importOnce('./content_disposition.js'); // Content-Disposition describes the stored file; the artifact label may be extensionless or entirely different. Keep it independent of the UI title.
 
 const { artifactPreviewBytes, artifactPreviewLimitText } = await importOnce('./artifact_preview_limit.js');
@@ -23,13 +24,8 @@ function _sizeLabel(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// A file we do not preview says what it is in words (task #23280: a .docx's media type is 70 characters of vnd.openxmlformats).
-const KIND_BY_EXT = { doc: 'Word document', docx: 'Word document', xls: 'Excel spreadsheet', xlsx: 'Excel spreadsheet', ppt: 'PowerPoint presentation', pptx: 'PowerPoint presentation', odt: 'Document', ods: 'Spreadsheet', odp: 'Presentation', zip: 'ZIP archive', pdf: 'PDF' };
-const KIND_BY_TYPE = { msword: 'doc', 'vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'vnd.ms-excel': 'xls', 'vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'vnd.ms-powerpoint': 'ppt', 'vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx', zip: 'zip', pdf: 'pdf' };
-function _kindLabel(type, filename) {
-    const ext = (/\.([a-z0-9]+)$/i.exec(filename || '') || [])[1]?.toLowerCase();
-    return KIND_BY_EXT[ext] || KIND_BY_EXT[KIND_BY_TYPE[(type || '').replace(/^application\//, '')]] || (type && type !== 'application/octet-stream' ? type : 'File');
-}
+// A file we do not preview says what it is in words (task #23280): the list's Type column uses the same table (artifact_kinds.js, task #23301).
+const _kindLabel = (type, filename) => kindWord(type, filename) || (type && type !== 'application/octet-stream' ? type : 'File');
 // Binary is never drawn as text (task #23280): a NUL byte or invalid UTF-8 in the first KB, whatever the type or the name says.
 const BINARY_TEXT = 'This file is not previewed here. Download it to open it.';
 function _looksBinary(bytes) {

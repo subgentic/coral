@@ -51,8 +51,9 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
             await ev(`document.querySelector('.detail-grip').focus(); true`); await key('End', 'End', 35);
             const max = await ev(`Math.round(document.getElementById('team-page-row').getBoundingClientRect().width) - 380`);
             assert.ok(Math.abs((await width()) - max) <= 1, `End is the page's room less 380 (${await width()} / ${max})`); assert.ok(max > 800, 'and that is wide: ' + max);
-            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts .ia-table'); return { w: Math.round(t.getBoundingClientRect().width), th: [...t.querySelectorAll('.ir-head .ir-hcell')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/[\\u2195\\u2191\\u2193]/g, '')) }; })()`);
-            assert.ok(list.th.some(h => /^Name/i.test(h)) && list.th.some(h => /^Updated/i.test(h)), `the list keeps its Name and Updated at the widest: ${JSON.stringify(list)}`);
+            // task #23301: the list beside the pane is narrower than 600 px, so it reads as phone rows (no columns to drop): the row keeps its name and its time
+            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts .ia-table'), r = t.querySelector('.ir-row'); const seen = s => { const e = r && r.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0; }; return { w: Math.round(t.getBoundingClientRect().width), narrow: t.classList.contains('ir-narrow'), head: t.querySelectorAll('.ir-head .ir-hcell').length, name: seen('.ir-name'), time: seen('.ir-time') }; })()`);
+            assert.ok(list.narrow && list.head === 0 && list.name && list.time, `the narrow list is phone rows that keep Name and Updated at the widest: ${JSON.stringify(list)}`);
             await shot('team-artifacts-preview-maximised');
             await key('Home', 'Home', 36); assert.equal(await width(), 280, 'Home is the narrowest');
             await ev(`document.querySelector('.detail-grip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); true`);

@@ -186,3 +186,26 @@ func TestEveryFirstWordTheClientRouterParsesIsServed(t *testing.T) {
 		assert.False(t, words[w], "the router does not parse /%s", w)
 	}
 }
+
+// Task #23301: a person who types an Inbox folder's own word (/artifacts) lands on that folder, not on "Page not found"; the query is kept, a script or an API call gets no redirect, and a word that names nothing stays a 404.
+func TestTypedInboxFolderWordsRedirect(t *testing.T) {
+	_, ts, _ := strictServer(t, false)
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get := func(path, accept string) *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+path, nil)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		resp, err := c.Do(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		return resp
+	}
+	for from, to := range map[string]string{"/artifacts": "/inbox/artifacts", "/artifacts/": "/inbox/artifacts", "/needs": "/inbox/needs", "/saved": "/inbox/saved", "/activity": "/inbox/activity", "/goals": "/inbox/goals", "/tasks": "/inbox/tasks", "/boards": "/inbox/boards", "/artifacts?q=lamp": "/inbox/artifacts?q=lamp"} {
+		resp := get(from, "text/html")
+		assert.Equal(t, 302, resp.StatusCode, from)
+		assert.Equal(t, to, resp.Header.Get("Location"), from)
+	}
+	assert.Equal(t, 404, get("/artifacts", "application/json").StatusCode, "a non-browser call keeps the plain 404")
+	assert.Equal(t, 404, get("/artifactsx", "text/html").StatusCode, "a word that names nothing stays a 404")
+}

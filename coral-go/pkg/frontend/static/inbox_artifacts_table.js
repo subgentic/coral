@@ -22,19 +22,23 @@ const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cl
 const status = (words, review = 'To review') => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:review,tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
 const sizeWords = n => { const b = Number(n); return n == null || !Number.isFinite(b) ? '' : b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`; }; // inbox mock v4: 48 KB, 1.2 MB (task #22620)
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
+// A list narrower than this (the side panel is open beside it) reads in the phone row layout: the facts (type, size, goal) under the name, not columns that drop away until nothing is left (task #23301).
+const NARROW_PX = 600;
+const narrowList = () => { const h = document.querySelector('.inbox-artifacts-table'); return !!h && h.clientWidth > 0 && h.clientWidth < NARROW_PX; }; // the list's own box (its width is what the columns have)
 export function artifactsTable(cfg) {
-    const st = cfg.state, phone = isPhoneLayout(), keyOf = cfg.rowKey || Item.itemKey;
+    const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey;
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
     cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',phone);
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
     if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
+    if (!v.watched && typeof ResizeObserver === 'function') { v.watched = true; v.narrow = !!phone; new ResizeObserver(() => { const n = isPhoneLayout() || narrowList(); if (n !== v.narrow) { v.narrow = n; v.signature = null; cfg.redraw?.(); } }).observe(v.el); } // the panel opening or closing narrows or widens the list: draw it again in the layout that fits
     const signature=JSON.stringify([cfg.rows,phone,st.sort,cfg.group,cfg.current,[...st.selected],st.select,cfg.footer?.text,cfg.footer?.more?.busy]);
     if(v.signature===signature)return v.result;
     v.signature=signature;
     const {list} = v;
     if(v.context!==cfg.selectable.contextKey){v.context=cfg.selectable.contextKey;v.goals=new Map();}
-    list.classList.toggle('ir-table', !phone);list.classList.toggle('ia-noteam',!!cfg.noTeam);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
+    list.classList.toggle('ir-table', !phone);list.classList.toggle('ir-narrow', phone && !isPhoneLayout());list.classList.toggle('ia-noteam',!!cfg.noTeam);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
     list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
     let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
     st.sort ||= saved && SORT_WORDS[saved.key] && ['asc','desc'].includes(saved.dir) ? saved : {key:'updated',dir:'desc'};

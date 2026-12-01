@@ -14,6 +14,12 @@ const notFoundPageHTML = `<!DOCTYPE html>
 </html>
 `
 
+// inboxFolderWords: the short address a person types for an Inbox folder (the tab's own word), and the page it is.
+var inboxFolderWords = map[string]string{
+	"/artifacts": "/inbox/artifacts", "/needs": "/inbox/needs", "/saved": "/inbox/saved", "/activity": "/inbox/activity",
+	"/goals": "/inbox/goals", "/tasks": "/inbox/tasks", "/boards": "/inbox/boards",
+}
+
 // notFoundPage answers a miss. A browser asking for a page (GET, accepting HTML, outside the API, the sockets, auth and the static files) gets the page above with its 404; everything else keeps the plain 404 that is not HTML.
 func (s *Server) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
@@ -25,6 +31,13 @@ func (s *Server) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != http.MethodGet || machine || !strings.Contains(r.Header.Get("Accept"), "text/html") {
 		http.NotFound(w, r)
+		return
+	}
+	if to, ok := inboxFolderWords[strings.TrimRight(p, "/")]; ok { // a typed /artifacts is the Inbox's Artifacts folder, not a dead end (task #23301)
+		if r.URL.RawQuery != "" {
+			to += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, to, http.StatusFound)
 		return
 	}
 	h := w.Header()

@@ -132,3 +132,45 @@
 #team-panel-artifacts .team-artifacts-body { row-gap: 4px; }
 #team-panel-artifacts .team-artifacts-body > .list-bar-bar { padding-bottom: 0; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #team-panel-artifacts .team-artifacts-body { row-gap: 11px; } #team-panel-artifacts .goals-bleed { margin-inline: -5px; } #team-panel-artifacts .ia-table .ir-row > .ir-side { margin-top: 3px; } } /* mock v4: the phone table is 368 px wide (x 11 to 379) and a row about 86 px tall; the shared tag chip is 21 px (task #22719), so the status line sits 3 px under the context, not 6 */
+/* A list narrower than 600 px (the side panel is open beside it, task #23301) reads as the phone rows do: inbox_row.css's phone block, scoped to the narrow list. */
+.ir-list.ia-table.ir-narrow[class] { --ir-sel-cw: 0px; --ir-step: 14px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
+.ia-table.ir-narrow .ir-head { display: none; }
+.ia-table.ir-narrow .ir-row > .ir-rail { background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
+.ir-list.ia-table.ir-narrow:not(.ir-selecting) .ir-sel { display: none; }
+.ir-list.ia-table.ir-narrow.ir-selecting { --ir-sel-cw: 22px; }
+.ia-table.ir-narrow .ir-row { padding: 10px 12px; }
+.ia-table.ir-narrow .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 44px; }
+.ia-table.ir-narrow .ir-main > .ir-title { display: block; white-space: normal; overflow-wrap: anywhere; position: relative; z-index: 2; }
+.ia-table.ir-narrow .ir-main > .ir-title > .ir-name { white-space: normal; overflow: visible; }
+.ia-table.ir-narrow .ir-context :is(a[href], button.ir-link, a.ir-link) { display: inline-block; max-width: 100%; padding-block: 14px; margin-block: -14px; vertical-align: top; }
+.ia-table.ir-narrow .ir-context { position: relative; z-index: 1; }
+.ia-table.ir-narrow .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; }
+.ia-table.ir-narrow .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 72px; }
+.ia-table.ir-narrow .ir-main > * { max-width: none; }
+.ia-table.ir-narrow .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
+.ia-table.ir-narrow .ir-choices-phone { display: flex !important; }
+.ia-table.ir-narrow .ir-choices-hover { visibility: visible; }
+.ia-table.ir-narrow .ir-row > .ir-side { grid-column: main / end; grid-row: auto; display: flex; align-items: center; gap: 5px; margin-top: 10px; min-width: 0; }
+.ia-table.ir-narrow .ir-side > * { min-height: 20px; font-size: var(--fs-sm); }
+.ia-table.ir-narrow .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: 0; }
+.ia-table.ir-narrow .ir-side > .ir-status { order: -2; justify-content: flex-start; }
+.ia-table.ir-narrow .ir-side > :is(.ir-status, .ir-star, .ir-fold):empty { display: none; }
+.ia-table.ir-narrow .ir-side > .ir-star { order: -3; color: var(--warning); width: auto; min-width: 0; height: auto; min-height: 20px; margin: 0; padding: 0; }
+.ia-table.ir-narrow .ir-side > .ir-team { position: relative; z-index: 3; flex: 0 100 max-content; min-width: 36px; max-width: none; margin-right: 7px; overflow: visible; display: inline-flex; align-items: center; line-height: 20px; }
+.ia-table.ir-narrow .ir-team .team-label { display: contents; }
+.ia-table.ir-narrow .ir-team > * { min-width: 0; max-width: 100%; }
+.ia-table.ir-narrow .ir-team :is(.team-label-link, button) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; padding-block: 12px; margin-block: -12px; }
+.ia-table.ir-narrow .ir-side > .ir-agent { padding: 12px; margin: -12px; flex: none; }
+.ia-table.ir-narrow .ir-row:not(.ir-goal) > .ir-side > .ir-agent { order: -4; margin-right: -5px; }
+.ia-table.ir-narrow .ir-agent-dot { width: max(20px, calc(var(--fs-sm) * 1.65)); height: max(20px, calc(var(--fs-sm) * 1.65)); }
+.ia-table.ir-narrow .ir-side > .ir-time { margin-left: auto; flex: none; }
+.ia-table.ir-narrow .ir-ver { margin-left: 0; }
+.ia-table.ir-narrow .ir-prog:not(.ir-cols)::before { width: 18px; }
+.ia-table.ir-narrow .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
+.ia-table.ir-narrow .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
+.ia-table.ir-narrow .ir-side > .ir-actions { display: contents; }
+.ia-table.ir-narrow .ir-actions > .btn:not(.ir-more) { display: none; }
+.ia-table.ir-narrow .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; }
+.ia-table.ir-narrow .ir-side > .ir-fold { grid-column: auto; grid-row: auto; }
+.ia-table.ir-narrow .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
+.ia-table.ir-narrow .ir-row:has(.ir-more) > .ir-main { min-height: 34px; }
