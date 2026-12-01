@@ -272,8 +272,8 @@ const askOpen = new Set(); // the questions opened in their rows (#14617): the w
 // A waiting agent's own question (#14637): the row's line is the server's 200-character summary; when that was cut ("Wants to know: ..." ending in an ellipsis), Show all reads the whole question from the agent's chat state (the same one the answer buttons read), once and only on the click, and the row says it in place.
 const agentAskText = new Map(); // key -> the whole question once read; not kept
 const agentAskKey = s => `agent-ask:${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}`;
-const agentAskIsLong = s => /^Wants to know:/.test(askOf(s)) && askOf(s).endsWith('\u2026');
-const agentAskWords = s => (askOpen.has(agentAskKey(s)) && agentAskText.get(agentAskKey(s))) ? `Wants to know: ${agentAskText.get(agentAskKey(s))}` : askOf(s);
+const agentAskIsLong = s => /^Wants to know:/.test(askOf(s)) ? askOf(s).endsWith('\u2026') : !isItem(s) && String(s.waiting_summary || '').endsWith('\u2026'); // a terminal dialog cut at the server's 200 characters (a Codex folder trust, walk 5 item 3, task #23400) is read whole the same way
+const agentAskWords = s => (askOpen.has(agentAskKey(s)) && agentAskText.get(agentAskKey(s))) ? `${askOf(s) ? 'Wants to know: ' : ''}${agentAskText.get(agentAskKey(s))}` : askOf(s);
 const agentAskFailed = new Set(); // the questions whose read gave nothing (refused, empty, or the agent moved on): the row says so and offers Try again; nothing is opened
 const agentAskToggle = s => {
     const key = agentAskKey(s), opened = askOpen.has(key), failed = agentAskFailed.has(key), who = resolveSessionIdentity(s);
@@ -297,7 +297,7 @@ const agentAskToggle = s => {
 };
 const agentAskControls = s => { const note = agentAskFailed.has(agentAskKey(s)) ? DT.el('span', 'inbox-ask-note', 'Could not read the whole question. The agent may have moved on.') : null; if (note) note.setAttribute('role', 'status'); return [note, agentAskToggle(s)].filter(Boolean); };
 const pruneAgentAsks = rows => { const live = new Set(rows.filter(s => !isItem(s)).map(agentAskKey)); for (const k of [...askOpen]) if (k.startsWith('agent-ask:') && !live.has(k)) askOpen.delete(k); for (const k of [...agentAskFailed]) if (!live.has(k)) agentAskFailed.delete(k); for (const k of [...agentAskText.keys()]) if (!live.has(k)) agentAskText.delete(k); }; // an agent that stopped waiting, or asked something else (the key has its waiting_since), takes its opened, failed and read entries with it (#14697): they were never dropped
-const agentAskExtra = s => { if (isItem(s) || !agentAskIsLong(s)) return null; const wrap = DT.el('span', 'inbox-agent-ask'), key = agentAskKey(s); if (askOpen.has(key) && agentAskText.has(key)) wrap.append(NF.openQuestion(DT.el('span', 'inbox-ask-whole'), agentAskText.get(key), `Wants to know: ${agentAskText.get(key)}`)); wrap.append(...agentAskControls(s)); return wrap; }; // a row of only waiting agents (a one-line mail row): its opened words and the toggle under the line (#14637)
+const agentAskExtra = s => { if (isItem(s) || !agentAskIsLong(s)) return null; const wrap = DT.el('span', 'inbox-agent-ask'), key = agentAskKey(s); if (askOpen.has(key) && agentAskText.has(key)) wrap.append(NF.openQuestion(DT.el('span', 'inbox-ask-whole'), agentAskText.get(key), `${askOf(s) ? 'Wants to know: ' : ''}${agentAskText.get(key)}`)); wrap.append(...agentAskControls(s)); return wrap; }; // a row of only waiting agents (a one-line mail row): its opened words and the toggle under the line (#14637)
 const ARTIFACT_REF = /(coral:\/\/artifacts\/[a-f0-9]{64})/i;
 /** A coral://artifacts link in a review's question is a link, not text (#15338, walk 23): it opens that file in the viewer. */
 const linkQuestion = (s, tr) => {
@@ -394,6 +394,8 @@ const needsKinds = ['review', 'permission', 'question', 'goal_done', ...NF.KINDS
 // The two tabs of Needs you (#19904, the approved two-tab mock): Waiting on you (default) and Waiting on an agent (files the Operator sent back). Kept in this browser; a team's own page shows both together, as before.
 const NEEDS_TAB_KEY = 'coral-inbox-needs-tab';
 let needsTab = browserLocal.get(NEEDS_TAB_KEY) === 'agent' ? 'agent' : 'you';
+let tabPicked = false; // walk 5 item 4 (task #23400): the remembered tab opens unless it is empty and the other has items, once per page, before the person picks a tab; the remembered choice is kept
+const reviewsIn = () => reviewPages().every(x => x.ownerOnly || x.loaded || x.error); // no page yet (no team) is nothing to wait for
 const tabKinds = { you: '', agent: '' }; // the kind pill of each tab, kept apart
 const isAgentRow = s => !!(s.waitItem || (s.review && stillWaitingOnAgent(s.review)));
 const refOf = s => s.review || s.agentRef; // what the agent-state reader takes: a file's own fields, or the item's agent and team // a reply from the agent brings the file back to Waiting on you
@@ -412,7 +414,7 @@ const agentFields = () => {
     const field = (cls, label, value, options, onChange) => { const l = DT.el('label', `list-bar-field ${cls}`), sel = DT.el('select', 'field list-bar-select'); for (const [v, t] of options) { const o = DT.el('option', null, t); o.value = v; sel.append(o); } sel.value = value; sel.addEventListener('change', () => onChange(sel.value)); l.append(DT.el('span', 'list-bar-field-label', label), sel); return l; };
     return [field('inbox-agent-state-field', 'Agent state', agentState, [['', 'All'], ['awake', 'Awake'], ['asleep', 'Asleep'], ['archived', 'Archived']], setAgentState)];
 };
-const setNeedsTab = tab => { if (tab === needsTab) return; tabKinds[needsTab] = needsFilters.kind; needsTab = tab; browserLocal.set(NEEDS_TAB_KEY, tab); needsFilters = { ...needsFilters, kind: tabKinds[tab] || '' }; persistNeedsFilters(); needsOrder = null; needsState.shown = null; liveGoals(); renderInboxNav(true); };
+const setNeedsTab = tab => { tabPicked = true; if (tab === needsTab) return; tabKinds[needsTab] = needsFilters.kind; needsTab = tab; browserLocal.set(NEEDS_TAB_KEY, tab); needsFilters = { ...needsFilters, kind: tabKinds[tab] || '' }; persistNeedsFilters(); needsOrder = null; needsState.shown = null; liveGoals(); renderInboxNav(true); };
 const GROUP_REVIEW_KEY = 'coral-inbox-group-review-goal';
 const GROUP_MODE_KEY = 'coral-inbox-group-mode';
 const GROUP_MODES = ['none', 'goal', 'task'], GROUP_MODE_LABEL = { none: 'None', goal: 'Goal', task: 'Goal and task' };
@@ -495,6 +497,10 @@ function inboxNeedsToolbar() {
  names = [...new Set([...all.map(needsAgentName).filter(Boolean), ...facets.agents])].sort();
     const goalNames = [...new Set([...all.filter(s => s.review || s.goal).map(goalLabel).filter(title => !facets.goals.some(g => g.title === title)), ...facets.goals.map(g => g.value)])].sort((a, b) => (a === NO_GOAL) - (b === NO_GOAL) || a.localeCompare(b)); // review rows and rows with a goal: "No goal" last
     if (!NF.isFiltered(needsFilters) && !agentState) { const theirs = all.filter(isAgentRow).length; tabTotals.agent = theirs; tabTotals.you = all.length - theirs + (activeNeedsTeam ? 0 : HJ.joinCount()); }
+    if (!tabPicked && !activeNeedsTeam && reviewsIn() && (NF.isFiltered(needsFilters) || agentState || tabTotals.you || tabTotals.agent)) { // settles on the first list with something in it
+        tabPicked = true; const other = needsTab === 'agent' ? 'you' : 'agent';
+        if (!NF.isFiltered(needsFilters) && !agentState && !tabTotals[needsTab] && tabTotals[other]) { tabKinds[needsTab] = needsFilters.kind; needsTab = other; needsFilters = { ...needsFilters, kind: tabKinds[other] || '' }; }
+    }
     const rows = all.filter(s => inTab(s) && matchesNeeds(s, { ...needsFilters, kind: '' }));
     // Kind chips describe the rows selected, including read items.
     // Unread attention remains in the folder and Inbox notification badges.
@@ -577,6 +583,7 @@ export async function openReview(row, extra = {}) {
     const opener = document.activeElement?.closest('tr') || (teamNeedsMount?.host || $('group-table-view'))?.querySelector(`tr[data-key="${CSS.escape(current ? needsKey(current) : '')}"]`);
     const files = current ? fileContext(reviews, current, { key: needsKey, opener, options: s => ({ hex: s.review.hex, ...reviewViewerOptions(s.review) }) }) : {};
 
+    if (document.body.getAttribute('data-nav-tab') !== 'hub-inbox' && !teamNeedsMount?.host?.isConnected) { window.switchNavTab?.('hub-inbox'); await openInboxGroup('needs'); } // the dialog says Inbox › Needs you: it opens over the Inbox, not over the page a link or a notice was on (walk 5, task #23400)
     const { openArtifactViewer } = await importOnce('./artifact_viewer.js', 'the file viewer').catch(() => ({})); // a failed load is said (importOnce's toast) and the next click tries again: a page left open across an update must not have rows that do nothing (#11963)
     if (!openArtifactViewer) return;
     openArtifactViewer(row.hex, { ...reviewViewerOptions(row), server: splitKey(row.team).server, ...files, ...extra }); // the newest version itself: a diff only when Compare is pressed (#11628)

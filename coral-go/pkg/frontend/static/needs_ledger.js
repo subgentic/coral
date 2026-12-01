@@ -162,7 +162,7 @@ export function needsLedger(cfg) {
         if (file) { const draft = cfg.fileDraft?.(row); if (draft) extra.append(el('div', 'nl-meta nl-draft', draft)); const said = cfg.fileCommented?.(row); if (said) for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); extra.append(line); } } // comments not sent, and a file you commented on that its agent has not answered (#20735, #22262)
         if (!file && !isQuestion && !isPermission && words) { const text = el('div', 'nl-other-text', words); text.addEventListener('click', e => { if (e.target.closest('a, button') || String(globalThis.getSelection?.() || '') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; open(row); }); extra.append(text); } /* the body box is the row's own region, which the row library leaves alone: a click on its words opens the row, as before (proposals) */
         if (isQuestion && lines.length > 1) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
-        if (isQuestion) { const more = cfg.questionExtra?.(row); if (more) extra.append(more); }
+        if (!file) { const more = cfg.questionExtra?.(row); if (more) extra.append(more); } // a question's, or a terminal dialog's line the server cut (walk 5, task #23400): Show all reads it whole
         let actionNode = file ? null : actions(row), answerOnly = null;
         const extras = [{ label: file ? 'Open file' : isPermission ? 'Open terminal' : isQuestion ? 'Open question' : 'Open', run: () => isPermission ? cfg.openTerminal(row) : open(row) }];
         if (actionNode instanceof Node) {

@@ -193,8 +193,16 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
 }
 
 /** Draw the file with its scripts running, under a bar OUTSIDE the frame that says so and holds Turn off. `turnOff()` is called when the person turns it off (after the record is deleted). */
+const ON_WORDS = 'Scripts are on for this version of the file. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Preview only: styles and scripts from the folder are not loaded.';
+// Allow scripts does not move the page under the pointer (walk 5 item 6, task #23400): the press records where the file's frame was; the bar that says scripts are on keeps it there. Where the plain
+// notice was folded away on a desktop (a file seen before) only the question stood above the frame, so the bar is one short line too, its full words in its hover and its description. A phone keeps the
+// whole words (its notice is always folded; the question there is as tall as they are).
+let hold = null;
+const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
 export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
-    const strip = bar('artifact-scripts-bar', 'Scripts are on for this version of the file. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Preview only: styles and scripts from the folder are not loaded. ');
+    const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
+    const strip = bar('artifact-scripts-bar', h?.folded ? SHORT_WORDS : `${ON_WORDS} `);
+    if (h?.folded) { strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); }
     strip.setAttribute('role', 'status');
     const off = button('Turn off', 'artifact-scripts-off', () => { off.disabled = true; turnOff(); });
     strip.append(off);
@@ -208,15 +216,17 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
     wrapper.append(frame);
+    if (h && h.top != null) { const gap = h.top - (frame.getBoundingClientRect().top - wrapper.getBoundingClientRect().top); if (gap > 0) strip.style.minHeight = `${Math.round(strip.getBoundingClientRect().height + gap)}px`; } // a shorter bar is held to the height the question had
     return frame;
 }
 
-/** The offer under the plain preview's notice: "Run this page's scripts" opens a confirmation in place; Allow scripts trusts THIS version, then `onTrusted()` redraws. */
+/** The offer under the plain preview's notice: "Allow scripts" opens a confirmation in place; Allow scripts trusts THIS version, then `onTrusted()` redraws. */
 export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFetch }) {
     const row = document.createElement('div');
     row.className = 'artifact-scripts-offer';
-    const ask = button("Run this page's scripts", 'btn-small artifact-scripts-ask', () => {
+    const ask = button('Allow scripts', 'btn-small artifact-scripts-ask', () => { // one control, one name: the button, the confirmation and the ⋯ menu all say Allow scripts (walk 5 item 6, task #23400)
         ask.hidden = true;
+        let grow = 0; // how much taller the dialog's header gets when its Scripts on chip shows (a phone: the chip opens a second row)
         const notice = wrapper.querySelector('.artifact-linked-notice'); // while the question is open the banner no longer says scripts are disabled above it (#15324, walk 21 M2)
         if (notice && notice.firstChild && notice.firstChild.nodeType === 3) { notice.dataset.was = notice.firstChild.nodeValue; notice.firstChild.nodeValue = 'Scripts are off for this file.'; }
         const box = document.createElement('div');
@@ -226,15 +236,32 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
         const msg = document.createElement('p'); msg.className = 'artifact-scripts-msg'; msg.setAttribute('role', 'status');
         const go = button('Allow scripts', 'btn-primary artifact-scripts-go', async () => {
             go.disabled = true;
+            const fr = wrapper.querySelector('iframe'), n = wrapper.querySelector('.artifact-linked-notice');
+            hold = { at: Date.now(), folded: !isPhoneLayout() && (!n || n.hidden || !n.getClientRects().length), top: fr ? fr.getBoundingClientRect().top - wrapper.getBoundingClientRect().top - grow : null };
             const on = await writeTrust(hex, server, true, fetchFn);
             if (on === true) onTrusted();
-            else { go.disabled = false; msg.textContent = 'Could not turn scripts on. Nothing was changed.'; }
+            else { hold = null; go.disabled = false; msg.textContent = 'Could not turn scripts on. Nothing was changed.'; }
         });
         const cancel = button('Cancel', 'artifact-scripts-cancel', () => { if (notice && notice.dataset.was) notice.firstChild.nodeValue = notice.dataset.was; box.remove(); if (!row.contains(ask)) row.remove(); ask.hidden = false; ask.focus(); });
         const actions = document.createElement('div'); actions.className = 'artifact-scripts-actions'; actions.append(go, cancel);
         box.append(words, actions, msg);
         if (!row.isConnected) (wrapper.querySelector('.artifact-linked-notice') || wrapper).after(row); // the row exists only while the confirmation is open (#14916)
         row.append(box);
+        const n = wrapper.querySelector('.artifact-linked-notice');
+        if (!n || n.hidden || !n.getClientRects().length) { // folded notice: the question stands alone above the frame and is as tall as the bar that will take its place (task #23400), so Allow scripts moves nothing
+            const probe = bar(isPhoneLayout() ? 'artifact-scripts-bar' : 'artifact-scripts-bar artifact-scripts-bar-short', isPhoneLayout() ? `${ON_WORDS} ` : SHORT_WORDS);
+            probe.append(button('Turn off', 'artifact-scripts-off', () => {}), button('View source', 'inline-preview-mode-btn', () => {}));
+            const fr = wrapper.querySelector('iframe');
+            if (fr) { // measured in the row's own place, so its width, wrapping and margins are the bar's
+                probe.style.visibility = 'hidden'; probe.setAttribute('aria-hidden', 'true');
+                const chip = wrapper.closest('.artifact-viewer')?.querySelector('.artifact-viewer-scriptson[hidden]'), wrapTop = wrapper.getBoundingClientRect().top;
+                if (chip) chip.hidden = false; // the header as it will be with scripts on
+                row.hidden = true; row.after(probe); const withBar = fr.getBoundingClientRect().top; grow = Math.max(0, wrapper.getBoundingClientRect().top - wrapTop);
+                if (chip) chip.hidden = true;
+                probe.remove(); row.hidden = false; const withRow = fr.getBoundingClientRect().top;
+                if (withBar > withRow) row.style.minHeight = `${Math.ceil(row.getBoundingClientRect().height + withBar - withRow)}px`;
+            }
+        }
         go.focus();
     });
     // The offer is a button on the notice's own line, not a row of its own: a row above the frame took 60 px of an HTML file's preview (artifact_viewer_slim_footer: the frame fell under 75% of the dialog, #14916).
