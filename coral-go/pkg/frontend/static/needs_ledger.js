@@ -49,7 +49,7 @@ export function needsTasksButton(on, change) {
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); b.classList.toggle('is-active', !!on); return box; // tinted while On (mock v4)
 }
 /** A phone's chip for one active filter of Needs you: its words, cut once, and an x that takes the filter off (task #23413). The ledger's chip row and the filtered result's card both draw it. */
-export function needsFilterChip(f) { const b = button('', 'btn btn-small nl-filter-chip', f.clear); b.append(el('span', 'nl-filter-chip-text', f.label), icon('close')); b.setAttribute('aria-label', `Remove filter ${f.label}`); return b; }
+export function needsFilterChip(f) { const label = safe(f.label), b = button('', 'btn btn-small nl-filter-chip', f.clear); b.append(el('span', 'nl-filter-chip-text', label), icon('close')); b.setAttribute('aria-label', `Remove filter ${label}`); return b; }
 const OPEN = '[data-ir-ctl=open]'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
 /** Needs you was left for another folder: its next drawing is a fresh open, and no row it had the keyboard on takes it back (#12319, needs_opener_spent; task #22535). */
 export function forgetNeedsFocus() { held = null; }
