@@ -1,7 +1,7 @@
 // The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
 //   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
 //   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
-//   assertHover(o)               desktop: a hover on sel shows its actions inside R3 + R4 only, on the final content line below the title (#23568), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
+//   assertHover(o)               desktop: a hover on sel shows its worded actions at the shared right inset below the title, More at the first-line top-right (#23568 14:00Z), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertSameHeight(rows, at)  desktop: every item row of words alone (no body, at most 2 lines under the title, none wrapped) is one height, borders aside, list and table rows apart; rows with equal content have equal height. Goal group heads (a fold, no bar) are exempt (task #22901)
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
@@ -18,10 +18,10 @@ function readRowsJs(scope = 'body') {
             const choices = r.querySelector(':scope > .ir-main > .ir-choices'), choiceBoxes = choices ? [...choices.querySelectorAll('.btn')].filter(seen).map(box) : [];
             const body = [...r.querySelectorAll(':scope > .ir-main > :is(.ir-body, .ir-own):not(.ir-choices)')].filter(seen).map(box);
             return { key: r.dataset.rowKey || '', cls: r.className, title: (r.querySelector('.ir-name') || title)?.textContent.trim().slice(0, 40) || '', depth: Number(r.dataset.depth || 0), top: Math.round(R(r).top), h: Math.round(R(r).height), rowR: Math.round(R(r).right), aria: r.getAttribute('aria-label') || '', kindLabel: kind?.getAttribute('aria-label') || '',
-                kind: seen(kind) ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, titleB: title ? Math.round(R(title).bottom) : null, words: r.querySelectorAll(':scope > .ir-main > :is(.ir-context, .ir-quote-line)').length, wraps: [...r.querySelectorAll(':scope > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line)')].some(n => R(n).height > 1.5 * (parseFloat(getComputedStyle(n).lineHeight) || 99)), trow: r.classList.contains('ir-trow'), statusTexts: [...r.querySelectorAll(':scope > .ir-side > .ir-status > .chip')].map(c => c.textContent.trim()).filter(Boolean), unread: r.classList.contains('ir-unread'), timeText: seen(time) ? time.textContent.trim() : '',
+                kind: seen(kind) ? Math.round(R(kind).left) : null, titleL: title ? Math.round(R(title).left) : null, titleR: title ? Math.round(R(title).right) : null, titleT: title ? Math.round(R(title).top) : null, titleB: title ? Math.round(R(title).bottom) : null, words: r.querySelectorAll(':scope > .ir-main > :is(.ir-context, .ir-quote-line)').length, wraps: [...r.querySelectorAll(':scope > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line)')].some(n => R(n).height > 1.5 * (parseFloat(getComputedStyle(n).lineHeight) || 99)), trow: r.classList.contains('ir-trow'), statusTexts: [...r.querySelectorAll(':scope > .ir-side > .ir-status > .chip')].map(c => c.textContent.trim()).filter(Boolean), unread: r.classList.contains('ir-unread'), timeText: seen(time) ? time.textContent.trim() : '',
                 pill: seen(pill) ? Math.round(R(pill).right) : null, status: status ? [Math.round(R(status).left), Math.round(R(status).right)] : null, inlineTeam: !!r.querySelector('.ir-title-meta > .ir-team'), team: seen(team) ? Math.round(R(team).right) : null, teamL: seen(team) ? Math.round(R(team).left) : null, teamH: seen(link) ? Math.round(R(link).height) : 0,
                 agent: seen(agent) ? Math.round(R(agent).left + R(agent).width / 2) : null, agentH: seen(agent) ? Math.round(Math.min(R(agent).width, R(agent).height)) : 0, time: seen(time) ? Math.round(R(time).right) : null, timeTop: seen(time) ? Math.round(R(time).top) : null,
-                choices: choiceBoxes, more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, hasBar: !!r.querySelector(':scope > .ir-side > .ir-actions'), hx: Math.round(10 * (R(r).height - parseFloat(getComputedStyle(r).borderTopWidth) - parseFloat(getComputedStyle(r).borderBottomWidth))) / 10, LH: [...r.querySelectorAll(':scope > .ir-main > *, :scope > .ir-side > *')].filter(seen).map(n => n.className.split(' ')[0] + ':' + Math.round(R(n).top - R(r).top) + '+' + Math.round(R(n).height)).join(','), body, strip }; }); })()`;
+                choices: choiceBoxes, more: seen(more) ? box(more) : null, fold: seen(fold) ? box(fold) : null, star: seen(star) ? box(star) : null, hover: hov, hasBar: !!r.querySelector(':scope > .ir-side > .ir-actions'), wordBar: !!r.querySelector('.ir-actions > .btn:not(.ir-more)'), hx: Math.round(10 * (R(r).height - parseFloat(getComputedStyle(r).borderTopWidth) - parseFloat(getComputedStyle(r).borderBottomWidth))) / 10, LH: [...r.querySelectorAll(':scope > .ir-main > *, :scope > .ir-side > *')].filter(seen).map(n => n.className.split(' ')[0] + ':' + Math.round(R(n).top - R(r).top) + '+' + Math.round(R(n).height)).join(','), body, strip }; }); })()`;
 }
 
 function assertLinedUp(rows, at = '', { statusW = 114 } = {}) {
@@ -41,11 +41,13 @@ async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone })
     const place = (r, k) => [r.top, r.h, r.kind, r.titleL, r.titleR, r.team, r.agent, r.fold?.[0], rest[k].star ? r.star?.[0] : null]; // an off star hidden at rest shows on hover: not a move
     assert.deepEqual(now.map(place), rest.map(place), `${at}${what}: no row and no slot moves`);
     if (!was.star && row.star) { const s = row.star, stop = Math.min(...[row.inlineTeam ? null : row.teamL, row.agent, ...row.hover.map(h => h.box[0])].filter(x => x != null)); assert.ok(s[0] >= row.titleR - 1 && s[2] <= stop + 1 && s[2] - s[0] <= 45, `${at}${what}: a star hidden at rest shows inside its own slot, after the title and before team, agent and actions ` + JSON.stringify([s, row.titleR, stop])); } // QA2's SHOULD on the amendment
-    const actions = [...row.hover.map(b => b.box), ...(row.more ? [row.more] : [])];
-    assert.ok(actions.length >= 1 && row.pill === was.pill && row.time === was.time && actions.every(b => b[1] >= row.titleB - 1), `${at}${what}: actions stay below the title; status and time remain visible (#23568 replaces the reserved third line) ` + JSON.stringify(row));
-    const right = Math.max(...actions.map(b => b[2])), left = Math.min(...actions.map(b => b[0]));
-    assert.ok(right <= row.rowR && (row.choices.length || left >= row.rowR - 14 - zone - 1 && Math.abs(right - (row.rowR - 14)) <= 1), `${at}${what}: standalone and choice actions end at the same shared row inset ` + JSON.stringify([was.status, was.time, actions]));
-    if (row.choices.length && row.more) assert.ok(row.choices.some(b => Math.abs(b[1]-row.more[1])<=1 && Math.abs(b[3]-row.more[3])<=1), `${at}${what}: More shares the choice buttons' top and bottom ` + JSON.stringify([row.choices,row.more]));
+    const actions = row.hover.map(b => b.box);
+    assert.ok((actions.length || row.more) && row.pill === was.pill && row.time === was.time && actions.every(b => b[1] >= row.titleB - 1), `${at}${what}: worded actions remain below the title; status and time stay visible ` + JSON.stringify(row));
+    if (row.more) assert.ok(Math.abs(row.more[1]+row.more[3]-row.titleT-row.titleB)<=2, `${at}${what}: desktop More centers on the first line (Operator #23568 14:00Z) ` + JSON.stringify(row.more));
+    if (actions.length) {
+        const right = Math.max(...actions.map(b => b[2])), left = Math.min(...actions.map(b => b[0]));
+        assert.ok(left >= row.rowR - 14 - zone - 1 && Math.abs(right - (row.rowR - 14)) <= 1, `${at}${what}: remaining actions retain the shared right inset ` + JSON.stringify(actions));
+    }
     assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
     for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);
 }
@@ -77,8 +79,8 @@ async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '',
 // #23568 replaces the reserved third line: compare rows with the same actual context line count.
 function assertSameHeight(rows, at = '') {
     const items = rows.filter(r => r.hasBar || !r.fold); // a goal group head (a fold, no bar) keeps its own height: the Orchestrator's round-2 scope
-    for (const trow of [false, true]) for (const words of [0, 1, 2]) {
-        const plain = items.filter(r => r.trow === trow && !r.body.length && !r.choices.length && r.words === words && !r.wraps); // a line that wraps is a longer row, not a jump
+    for (const trow of [false, true]) for (const words of [0, 1, 2]) for (const wordBar of [false, true]) {
+        const plain = items.filter(r => r.trow === trow && !r.body.length && !r.choices.length && r.words === words && r.wordBar === wordBar && !r.wraps); // a line that wraps is a longer row, not a jump
         if (plain.length > 1) assert.ok(Math.max(...plain.map(r => r.hx)) - Math.min(...plain.map(r => r.hx)) <= 1, `${at}every item row ${trow ? 'in a table ' : ''}has the same height (goal group heads exempt), equal content lines keep equal height (#23568) ` + JSON.stringify(plain.map(r => [r.title, r.hx, r.words, r.LH])));
     }
 }
