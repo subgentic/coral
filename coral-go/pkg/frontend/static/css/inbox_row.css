@@ -60,7 +60,6 @@
 .ir-body p + p { margin-top: 6px; }
 .ir-own { margin-top: 8px; }
 .ir-own:is(:empty, :has(> :empty:only-child)) { margin-top: 0; } /* an empty answer wrapper leaves no band */
-@media (min-width: 768px) and (pointer: fine) { .ir-own:has(> .nl-answer-only) { margin-top: 0; } .ir-own:has(> .nl-answer-only .inbox-review-error:not(:empty)) { margin-top: 8px; } } /* a mouse hides the lone Write an answer button (display none): its wrapper leaves no 8 px band either (needs_answer_only_rows) */
 .ir-choices .btn { margin: 0; }
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
 .ir-choices-hover { visibility: hidden; }
@@ -270,3 +269,6 @@
 
 .ir-choices > [data-ir-own] > :only-child { margin-block: 0; flex-wrap: nowrap; }
 :root .ir-choices > [data-ir-own] .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ir-side > .ir-actions { min-height: var(--ir-btn); }
+.ir-side > .ir-actions .btn { margin: 0; }
