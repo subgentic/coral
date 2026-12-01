@@ -1119,7 +1119,7 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
 /* A phone (#4081): the 44 px buttons (the toggle, Find, Open agent tab, side panel) need the width, so the name gives way first
    instead of pushing the last buttons off the screen at 320 to 414 px. */
 /* The view toggle moved into the actions (#9836), so at 200% text a header in a pane under 1000 px was wider than its pane (Find and Open agent tab ran off the right edge at 1024, #9899): the buttons go to a second row at any width, as on a phone below, only when even 3.5em of name cannot fit beside them. */
-body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap: 2px; }
+body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap: 2px; container-type: inline-size; container-name: agent-header; }
 @media (max-width: 480px) {
     /* #4327: at 200% text the buttons go to a second row instead of squeezing the name out (it was "al…", and gone with a branch beside it): the
        header grows to its rows, the name keeps about 6 characters of room (em: it grows with the text), the branch stays at normal text and goes where the header is narrow for its text (below). */
@@ -1129,7 +1129,6 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
     .terminal-header-left .terminal-identity { min-width: 0; }
     .terminal-header-actions { flex: 0 0 auto; margin-left: auto; }
     .terminal-header-actions > .terminal-branch { max-width: 4.5em; } /* kept on a phone at normal text, cut short: it is a hint, the name is what the header is for */
-    .terminal-header { container-type: inline-size; container-name: agent-header; }
 }
 /* (A header narrow for its text keeps the branch as squeezed as before, a few pixels: branch_expand.js then takes it out of the Tab order, data-narrow, #5142.) */
 /* The branch is dropped where the header is narrow for its text: under 22.25 rem of header content, which is 356 px at normal text: a phone up to 368 px wide, since the header has 6 px of padding each side and the
@@ -1810,3 +1809,6 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 .notice-pause-line.notice-pause-hold { border-color: transparent; background: none; color: var(--text-secondary); padding-block: 2px; } /* the auto-hold while typing is a quiet line, not a state the person set */
 .notice-pause-text { flex: 1 1 12rem; min-width: 0; }
 @media (pointer: coarse), (max-width: 767px) { .btn-icon.btn-xs.notice-pause-btn { width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); } .notice-pause-resume { min-height: var(--control-touch-height, 44px); } } /* .btn-icon.btn-xs is a 24 px square: this is the one touch-sized exception */
+
+/* Reminders uses its compact clock in a narrow pane as well as on a phone (#23505). */
+@container agent-header (max-width: 22.25rem) { #agent-reminders-open .agent-reminders-word { display: none; } }
