@@ -3,7 +3,7 @@
 # round-robin, and each shard runs its share in its own process (its own globals, its own private temp folder). internal/server/routes
 # takes 25 to 33 minutes run as one process, mostly one test after another on a machine that is a quarter used.
 #   tools/test_pkg_sharded.sh <package> <shards> [go test build flags, e.g. -tags fts5]
-# Run from coral-go. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout.
+# Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout.
 set -u
 pkg=$1
 n=$2
@@ -19,7 +19,7 @@ awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ]; then
-		( t0=$(date +%s); "$dir/t.test" -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
+		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
 	fi
 	i=$((i + 1))
 done
