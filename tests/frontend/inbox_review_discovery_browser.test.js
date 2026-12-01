@@ -40,9 +40,11 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.top-nav-tab.active')?.dataset.arg`),'hub-inbox','title stays in Inbox');
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='false'`,'goal title collapses group');
-   assert.ok(await ev(`${head}.textContent.includes('Open goal')||!!${head}.querySelector('[data-ir-ctl=menu]')`),'separate goal navigation is available');
+   assert.ok(await ev(`[...${head}.querySelectorAll('.ir-link')].some(b=>b.textContent==='Open goal'&&b.getClientRects().length)`),'separate Open goal link is visible');
    assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false,'no horizontal overflow');
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+   await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').click();true`);
+   await waitFor(`location.pathname==='/inbox/goals/${team}/1'`,'separate link opens the selected goal');
   }
  } finally {
   if(sid)await api('POST',`/api/sessions/live/${encodeURIComponent(name||'')}/kill`,{agent_type:'terminal',session_id:sid}).catch(()=>{});

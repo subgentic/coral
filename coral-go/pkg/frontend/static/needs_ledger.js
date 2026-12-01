@@ -20,7 +20,7 @@ const question = r => !!r.operatorAsk || r.waiting_kind === 'ask' || r.waiting_k
 const permission = r => r.waiting_kind === 'permission' && !question(r);
 // Keep the gesture outside individual ledger nodes: a refresh can replace them between press and lift.
 let goalPress = null, lastGoalTap = -Infinity, rejectedGoalTap = -Infinity;
-const goalControl = node => node?.closest?.('.nl-group-toggle[data-ledger-group]');
+const goalControl = node => node?.closest?.('[data-ledger-group]');
 document.addEventListener('pointerdown', e => {
     const b = goalControl(e.target);
     goalPress = b && e.button === 0 && e.isPrimary !== false ? { key: b.dataset.ledgerGroup, x: e.clientX, y: e.clientY } : null;
@@ -271,7 +271,7 @@ export function needsLedger(cfg) {
         for (const g of groups) {
             const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
             const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : goal ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'Items not tied to a goal';
-            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
+            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review: ${g.rows.filter(r => r.review && waitKind(r) !== 'review').map(r => safe(r.review.name || 'File')).join(', ')}`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
             const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', key: `goal:${g.key}`, id: goal ? g.a.goalId : undefined, title: goal ? safe(g.a.goalTitle || 'Goal') : 'Not tied to a goal', cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
                 select: selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), context: [{ strong: counts }],
@@ -281,9 +281,10 @@ export function needsLedger(cfg) {
                 const h = g.head, phone = isPhoneLayout(); Object.assign(m, { kind: 'agent', kindLabel: 'Agent', icon: 'person', title: h.title, cls: 'nl-group-head nl-agent-head', select: selectOf(g.rows, `Select ${h.title}`), context: [...(h.line ? [{ node: h.line }] : []), { strong: counts }], status: undefined });
                 m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
-            else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run }; if (!isPhoneLayout()) m.actions = [{ label: 'Open goal', run }]; /* at a mouse a hover button; a phone's head has only its ▾ and a tap on its title opens the goal (mock v4: "▾ on Goal, ⋯ on leaf") */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
+            else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.context.push({ node: button('Open goal', 'ir-link', run) }); const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
             else if (!g.head) m.icon = el('span', 'nl-direct-icon');
             const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
+            const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
             const ctx = { team: goal ? g.a.team : g.head?.teamKey, flat: false, goal: !!g.head }; // under an agent's head a row names its own goal (review #23215) // a row says its team unless its goal head says it: "Not tied to a goal" has no team of its own
