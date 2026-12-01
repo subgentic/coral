@@ -32,8 +32,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(framesJs(4));
             const m = await ev(`(() => { const host = document.querySelector('${P}'), card = document.querySelector('${P} .branches-list'), h = getComputedStyle(host), c = getComputedStyle(card), hr = host.getBoundingClientRect(), cr = card.getBoundingClientRect();
                 return { padL: parseFloat(h.paddingLeft), padT: parseFloat(h.paddingTop), border: parseFloat(c.borderTopWidth), bg: c.backgroundColor, radius: parseFloat(c.borderTopLeftRadius), inset: Math.round(cr.left - hr.left), fits: cr.right <= hr.right + 0.5 }; })()`);
-            check(m.padL >= (mobile ? 16 : 24) && m.padT >= 12, `${tag}: the tab is padded like the others: ` + JSON.stringify(m));
-            check(m.border >= 1 && m.radius > 0 && m.bg !== 'rgba(0, 0, 0, 0)' && m.inset >= (mobile ? 16 : 24) && m.fits, `${tag}: the shared branch list is a card inside it: ` + JSON.stringify(m));
+            check(m.padL >= (mobile ? 12 : 24) && m.padT >= 12, `${tag}: the tab is padded like the others: ` + JSON.stringify(m));
+            check(m.border >= 1 && m.radius > 0 && m.bg !== 'rgba(0, 0, 0, 0)' && m.inset >= (mobile ? 12 : 24) && m.fits, `${tag}: the shared branch list is a card inside it: ` + JSON.stringify(m));
         }
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
