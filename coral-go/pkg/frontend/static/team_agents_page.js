@@ -17,6 +17,7 @@ const { taskLabel, taskText } = await importOnce('./task_label.js');
 import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
+const { isArchived: archivedTeam } = await importOnce('./archived_teams.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js');
 const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
@@ -44,6 +45,7 @@ const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type 
 // One status per agent (#10603, the Beta tester): an agent that is idle with a task already in progress is working on it, not "Task assigned, idle" beside "#1 in progress".
 const startedTask = (a) => (a.tasks || []).find(t => t.status === 'in_progress'); const doingTask = (a) => startedTask(a) || (a.tasks || [])[0]; // the task in progress, else the first queued: the Doing column never shows a queued task while another is under way (walk 3 M2)
 // Archived (#19674): ended, out of the list; the server's offline + ended_session is one too
+const includeArchived = () => archivedTeam(model.team) || (state.liveSessions || []).some(a => inTeam(a, model.team) && a.team_archived);
 const isArchived = (a) => a.availability === 'archived' || (a.availability === 'offline' && !!a.ended_session);
 const bucket = (a) => { if (isArchived(a)) return 'archived'; const v = a.availability === 'waiting' && !(a.tasks || []).length ? 'available' : a.availability || 'unknown'; return v === 'busy' || (v === 'task_idle' && startedTask(a)) ? 'working' : v === 'task_idle' ? 'has_task' : v; }; // exclusive: every agent is in one, so the counts add up
 const statusWord = (a) => BUCKET_WORD[bucket(a)] || 'Not reported';
@@ -85,7 +87,7 @@ function chipCounts(agents) {
     for (const a of agents) count[bucket(a)] = (count[bucket(a)] || 0) + 1;
     const row = k => ({ key: k, label: BUCKET_WORD[k] || k, count: count[k] || 0 });
     const extra = Object.keys(count).filter(k => !STRIP.includes(k) && !MORE.includes(k)); // a state this page does not know yet still has a place
-    return { strip: [{ key: 'all', label: 'All', count: agents.filter(a => !isArchived(a)).length }, ...STRIP.map(row)], more: [...MORE, ...extra].filter(k => count[k] || k === 'available').map(row) };
+    return { strip: [{ key: 'all', label: 'All', count: agents.filter(a => includeArchived() || !isArchived(a)).length }, ...STRIP.map(row)], more: [...MORE, ...extra].filter(k => count[k] || k === 'available').map(row) };
 }
 
 // ── the tab ──────────────────────────────────────────────────────────────
@@ -100,7 +102,7 @@ async function load() {
         if (!data || !Array.isArray(data.agents)) throw new Error('no answer');
         model.data = data; model.failed = '';
         model.levels = await readSearchLevels(team);
-        hooks.onCount?.(data.agents.filter(a => !isArchived(a)).length); // the sidebar group lists a team's live agents and keeps an archived one in its own section: the tab says the same number (#10164); the Archived chip still finds it
+        hooks.onCount?.(data.agents.filter(a => includeArchived() || !isArchived(a)).length); // the sidebar group lists a team's live agents and keeps an archived one in its own section: the tab says the same number (#10164); the Archived chip still finds it
     } catch (e) {
         if (team !== model.team) return;
         model.failed = 'The agents could not be read.';
@@ -196,7 +198,7 @@ function sidebarIndex(a) {
 }
 function visibleAgents() {
     const all = (model.data && model.data.agents) || [];
-    const byState = model.filter === 'all' ? all.filter(a => !isArchived(a)) : all.filter(a => bucket(a) === model.filter);
+    const byState = model.filter === 'all' ? all.filter(a => includeArchived() || !isArchived(a)) : all.filter(a => bucket(a) === model.filter);
     const q = model.search.trim().toLowerCase();
     const shown = q ? byState.filter(a => `${a.name || ''} ${a.role || ''}`.toLowerCase().includes(q)) : byState;
     return [...shown].sort((x, y) => (isOrchestrator(y) - isOrchestrator(x)) || (rank(x) - rank(y)) || (sidebarIndex(x) - sidebarIndex(y)));

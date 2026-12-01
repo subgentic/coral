@@ -279,7 +279,7 @@ function draw() {
             const after = () => { st.selected.clear(); st.anchor = null; loadTasks(); };
             const tb = TR.taskBar(st, { contextKey: model.project, actions: TB.taskBulkActions(model.project, after), ...(phone ? { iconBar: true, clearLabel: 'Cancel' } : {}) }, () => { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; draw(); });
             const mount = () => { tb.draw(); Toolbar.mountSelection(row, st.selected.size ? tb.bar : null); };
-            const list = TR.taskRows(TR.sortTasks(shown, sortNow, ctx), { phone, st, ctx, sort: sortNow, onSort: (key, dir) => { st.sort = { key, dir }; st.userSort = true; draw(); }, onSelect: mount, open: task => hooks.openTask?.(task),
+            const list = TR.taskRows(TR.sortTasks(shown, sortNow, ctx), { project: model.project, phone, st, ctx, sort: sortNow, onSort: (key, dir) => { st.sort = { key, dir }; st.userSort = true; draw(); }, onSelect: mount, open: task => hooks.openTask?.(task),
                 openFiles: task => { hooks.openTask?.(task); importOnce('./task_artifacts_scroll.js', 'task files').then(m => m.scrollToTaskArtifacts(task.id)).catch(() => {}); },
                 ...(grouped ? { group: task => ({ key: goalKey(task), id: task.goal_id || 0, label: task.goal_id ? goalTitle(model.project, task.goal_id) || `Goal ${task.goal_id}` : noGoalLabel }), collapsed: model.collapsed, onToggle: (key, open) => { open ? model.collapsed.delete(key) : model.collapsed.add(key); },
                     goalCount: key => { const mine = shown.filter(t => goalKey(t) === key); return { done: mine.filter(t => bucket(t) === 'done').length, total: mine.length }; } } : {}) });

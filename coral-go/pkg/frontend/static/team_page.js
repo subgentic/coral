@@ -394,7 +394,7 @@ async function readCounts() {
     if (t && Number.isFinite(t.total_open)) S.counts.tasks = (state.teamTasksOpen && state.teamTasksOpen.team === String(team) && Number.isFinite(state.teamTasksOpen.n) ? state.teamTasksOpen.n : t.total_open); // the list's own Open count when it has been read, so the tab and the list agree (#12248)
     if (avail.value && Array.isArray(avail.value.agents)) {
         const live = (state.liveSessions || []).filter(s => inTeam(s, team) && !s.archived);
-        S.counts.agents = live.length || avail.value.agents.filter(a => !['archived', 'offline'].includes(a.availability)).length; // the sidebar's live count; ended members stay in the Agents table (#16360)
+        S.counts.agents = teamArchived() ? avail.value.agents.length : live.length || avail.value.agents.filter(a => !['archived', 'offline'].includes(a.availability)).length; // the sidebar's live count; ended members stay in the Agents table (#16360)
     }
     const k = kn.value;
     if (k && k.exists) S.counts.knowledge = ((k.index ? 1 : 0) + (Array.isArray(k.agents) ? k.agents.length : 0)) || null;
@@ -513,7 +513,7 @@ async function fillTab(tab, item = 0) {
         } else if (tab === 'artifacts') {
             const m = await importOnce('./team_artifacts_page.js');
             if (stale()) return;
-            m.showArtifacts(host, team, { onCount: (n, more) => { S.counts.artifacts = more ? `${n}+` : n; drawCounts(); }, emptyText: () => (teamDir() ? `Files you add or agents share appear here. Agents read them from here; they are not copied into ${teamDir()}.` : '') });
+            m.showArtifacts(host, team, { onCount: (n, more) => { S.counts.artifacts = more ? `${n}+` : n; drawCounts(); }, emptyText: () => (teamDir() ? `Files you add or agents share appear here. Agents read them from here; they are not copied into ${teamDir().split(/[\\/]/).filter(Boolean).at(-1)}.` : '') });
         } else if (tab === 'messages') {
             const m = await importOnce('./message_board.js');
             if (stale()) return;
