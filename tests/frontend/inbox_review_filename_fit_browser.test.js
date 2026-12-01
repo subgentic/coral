@@ -4,7 +4,7 @@ const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
 (async()=>{
- const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const team='filename-fit';
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const team='filename-fit',theme='light';
  try{
  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
  await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.setItem('coral-inbox-group-mode','goal');"});
