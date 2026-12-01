@@ -181,7 +181,6 @@ function confirmDeleteEndedLogs() {
             }
             loadTerminalLogs();
         }, undefined, { label: 'Delete logs', danger: true });
-    requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus());
 }
 
 // ── Free space and automatic cleanup (#3554) ──────────────────────────
@@ -360,7 +359,6 @@ export function wireStorageActions() {
                 }
                 loadStorageDetail();
             }, undefined, { label: 'Start cleanup', danger: true });
-        requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus());
     });
 }
 
@@ -432,7 +430,6 @@ function confirmDeleteUnlisted() {
             showToast(`Deleted ${Number(d.deleted || 0).toLocaleString()} received file${d.deleted === 1 ? '' : 's'}, ${_gib(d.bytes)} freed.${left ? ` ${left} left alone: something lists or links ${left === 1 ? 'it' : 'them'}.` : ''}`, false, 8000);
             loadArtifactStoreSize();
         }, undefined, { label: 'Delete files', danger: true });
-    requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus());
 }
 
 /** The received-files limit to save, in bytes ({} when the field isn't on this page or was never read). */

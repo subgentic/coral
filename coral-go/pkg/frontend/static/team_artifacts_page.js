@@ -173,7 +173,6 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                     } else { const d = await r.json().catch(() => ({})); showToast(`Couldn't delete ${name}: ${d.error || `HTTP ${r.status}`}`, true); }
                 } catch { showToast(`Couldn't delete ${name}: Coral didn't answer.`, true); }
             }, null, { label: 'Delete', danger: true });
-        requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus()); // no default: the focus starts on Cancel
     }
 
     // ── reading the list ─────────────────────────────────────────────────────
