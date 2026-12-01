@@ -169,8 +169,13 @@ func TestAnAgentCannotStartAnotherInACustomMode(t *testing.T) {
 	rig.save(t, store.CustomMode{ID: "ffffffffffffffff", AgentType: at.Claude, Name: "wide", Flags: []string{"--dangerously-skip-permissions"}})
 	code, _ := rig.launch(t, at.Claude, "custom:ffffffffffffffff", true)
 	assert.Equal(t, http.StatusBadRequest, code)
+	// A built-in mode by name (task #23378, coral-agent launch --permission-mode): the Operator's goes on as the type's own flags; an agent's is held to its own mode
+	// (TestANamedPermissionModeIsTranslatedPerTypeAndAnAgentsIsCapped), and this rig's caller has no stored row, so nothing above it is started.
 	code, _ = rig.launch(t, at.Claude, "bypassPermissions", false)
-	assert.Equal(t, http.StatusBadRequest, code, "no other mode name is taken: the form sends flags")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Contains(t, lastSentCommand(rig.term), "--permission-mode bypassPermissions")
+	code, _ = rig.launch(t, at.Claude, "bypassPermissions", true)
+	assert.NotEqual(t, http.StatusOK, code, "an agent never starts one in Bypass unless it is in Bypass itself")
 }
 
 func TestARestartKeepsTheCustomMode(t *testing.T) {

@@ -92,6 +92,14 @@ The field name is `capabilities` (an object with `allow` and `deny` lists). An u
 
 Coral grants no permission on its own. The dashboard's presets that use the message board list `shell:coral-board *`, which only Claude enforces (see below).
 
+**One member from the command line.** `coral-agent launch` takes the same names: `--permission-mode` with a mode (`default`, `plan`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`), and `--allow` and `--deny` with a capability each, repeated for more:
+
+```bash
+coral-agent launch . --name "Reviewer" --board <board id> --permission-mode acceptEdits --allow file_read --allow "shell:npm *" --deny git_write
+```
+
+The mode is translated to the CLI's own flags at launch, as a team's mode is (Plan is `--sandbox read-only` for Codex and `--mode plan` for agy). A mode and the CLI's own permission flags together are refused. When an agent launches (an Orchestrator adding a member), the new agent can never do more than the launching agent: its mode at most as open as the agent's own, its `allow` entries only ones the agent has (a bare `shell` covers `shell:<pattern>`), and the agent's `deny` entries carried over. A wider ask is refused with the reason and nothing starts, so `bypassPermissions` works only when the launching agent runs in it itself. With no options the member gets the default mode, held to the launching agent's, and the launching agent's capabilities.
+
 ### What each CLI enforces
 
 Capabilities are translated to each CLI's own permissions at launch, and that is all the enforcement there is: Coral adds no permission layer. What each CLI keeps:
