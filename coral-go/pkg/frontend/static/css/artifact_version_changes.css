@@ -1,0 +1,51 @@
+/* The review dialog's version changes view (task #23425, the approved mock of task #23417): the Version picker, File / Changes, the older-version notice, the baseline and counts, and the numbered source-line changes.
+ * Under the viewer's header; on a phone the controls are 44 px and the lines wrap. Loaded with the viewer (artifact_version_changes.js), not at start. */
+.vc-toolbar { flex: none; border-bottom: 1px solid var(--border); background: var(--bg-secondary); }
+.vc-toolbar[hidden], .vc-older[hidden], .vc-baseline[hidden] { display: none; }
+.vc-main, .vc-baseline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 24px; }
+.vc-baseline { border-top: 1px solid var(--border); font-size: var(--fs-sm); padding-block: 8px; }
+.vc-field { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.vc-label { color: var(--text-secondary); }
+.vc-toolbar select { min-height: 34px; max-width: 100%; padding: 4px 10px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.vc-switch { display: inline-flex; margin-left: auto; }
+.vc-switch .btn { border-radius: 0; margin: 0; min-height: 34px; padding-block: 0; }
+.vc-switch .btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.vc-switch .btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
+.vc-switch .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent); }
+.vc-toolbar select:focus-visible, .vc-toolbar .btn:focus-visible, .vc-state .btn:focus-visible, .vc-changehead:focus-visible, .vc-state h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vc-older { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 24px; border-top: 1px solid var(--border); background: var(--bg-tertiary); font-size: var(--fs-sm); }
+.vc-stats { display: inline-flex; gap: 12px; margin-left: auto; }
+.vc-plus { color: var(--success); }
+.vc-minus { color: var(--error); }
+.vc-count { color: var(--text-secondary); }
+.vc-host { padding: 16px 24px; }
+.vc-changehead { margin: 0 0 10px; font: var(--fs-sm)/1.6 var(--font-mono, monospace); color: var(--text-secondary); overflow-wrap: anywhere; }
+.vc-note { color: var(--text-secondary); font-size: var(--fs-sm); }
+.vc-loading { color: var(--text-secondary); }
+.vc-diff { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; font: 13px/1.7 var(--font-mono, monospace); }
+.vc-hunk { padding: 6px 12px; background: var(--bg-tertiary); color: var(--text-secondary); }
+.vc-line { display: grid; grid-template-columns: 3.4ch 3.4ch 2ch minmax(0, 1fr); padding: 1px 8px; }
+.vc-num { color: var(--text-secondary); text-align: right; padding-right: 8px; user-select: none; }
+.vc-sign { text-align: center; user-select: none; }
+.vc-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vc-added { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--text-primary); }
+.vc-added .vc-sign { color: var(--success); }
+.vc-removed { background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--text-primary); }
+.vc-removed .vc-sign { color: var(--error); }
+.vc-state { max-width: 440px; margin: 32px auto; text-align: center; }
+.vc-state h2 { font-size: var(--fs-lg); margin: 0 0 8px; }
+.vc-state p { color: var(--text-secondary); }
+.vc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.vc-on .av-bar, .vc-on .artifact-newer-banner { display: none; } /* the picker below the header replaces the version bar and its older-version banner */
+@media (max-width: 768px) {
+    .vc-main, .vc-baseline, .vc-older { padding: 8px 12px; gap: 6px; }
+    .vc-main .vc-field, .vc-baseline .vc-field { width: 100%; justify-content: space-between; }
+    .vc-main .vc-field select, .vc-baseline .vc-field select { flex: 1; min-width: 0; }
+    .vc-switch { margin: 0; width: 100%; }
+    .vc-switch .btn { flex: 1; }
+    .vc-toolbar select, .vc-toolbar .btn, .vc-state .btn { min-height: 44px; }
+    .vc-stats { margin: 0; }
+    .vc-host { padding: 12px; }
+    .vc-line { grid-template-columns: 3ch 3ch 1.6ch minmax(0, 1fr); padding: 1px 4px; }
+    .vc-diff { font-size: 12px; }
+}
