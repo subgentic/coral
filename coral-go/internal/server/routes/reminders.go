@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/naming"
@@ -115,10 +116,38 @@ type reminderBody struct {
 // reminderView is a reminder as the API says it: the check and where its latest trigger stands.
 type reminderView struct {
 	store.ChiefCheck
-	TargetName string `json:"target_name"`
-	State      string `json:"state"` // "open" (delivered or waiting to be, not yet resolved), "done", "none" (no trigger yet) or "off" (a one-time reminder that has fired and was resolved, or a cancelled one)
-	TriggerID  int64  `json:"trigger_id,omitempty"`
-	Delivery   string `json:"delivery,omitempty"`
+	TargetName string  `json:"target_name"`
+	State      string  `json:"state"` // "open" (delivered or waiting to be, not yet resolved), "done", "none" (no trigger yet) or "off" (a one-time reminder that has fired and was resolved, or a cancelled one)
+	TriggerID  int64   `json:"trigger_id,omitempty"`
+	Delivery   string  `json:"delivery,omitempty"`
+	NextAt     *string `json:"next_at"` // when it is next due (UTC, RFC 3339); null when it is off, cancelled, paused or has already fired
+}
+
+// nextDue is when the reminder next comes due, nil when nothing is coming: a cancelled, switched-off, paused or fired reminder has no next time.
+func nextDue(ch store.ChiefCheck, state string, now time.Time) *string {
+	if ch.Deleted || !ch.Enabled || ch.Paused || state == "off" || state == "done" {
+		return nil
+	}
+	cron, err := store.ChiefCron(ch)
+	if err != nil {
+		return nil
+	}
+	var next time.Time
+	if ch.ScheduleKind == "once" {
+		loc, lerr := time.LoadLocation(ch.Timezone)
+		if lerr != nil {
+			return nil
+		}
+		at, perr := time.ParseInLocation("2006-01-02T15:04", ch.At, loc)
+		if perr != nil {
+			return nil
+		}
+		next = at.UTC()
+	} else if next, err = background.NextFireTime(cron, ch.Timezone, now); err != nil {
+		return nil
+	}
+	out := next.UTC().Format(time.RFC3339)
+	return &out
 }
 
 func (h *ChiefChecksHandler) viewOf(ctx context.Context, ch store.ChiefCheck) reminderView {
@@ -132,6 +161,7 @@ func (h *ChiefChecksHandler) viewOf(ctx context.Context, ch store.ChiefCheck) re
 			v.State = "open"
 		}
 	}
+	v.NextAt = nextDue(ch, v.State, time.Now())
 	return v
 }
 

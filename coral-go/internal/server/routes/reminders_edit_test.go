@@ -35,7 +35,7 @@ func TestAReminderIsEditedInPlaceKeepingItsId(t *testing.T) {
 	assert.Equal(t, true, out["wake_if_asleep"])
 	check, err := rr.ch.sched.ChiefCheck(ctx, rid)
 	require.NoError(t, err)
-	assert.EqualValues(t, 3, check.Revision-0, "three edits made three revisions on top of the first")
+	assert.EqualValues(t, 4, check.Revision, "the create and three edits made four revisions")
 }
 
 func TestAReminderEditIsCheckedLikeANewOne(t *testing.T) {
@@ -83,4 +83,28 @@ func TestAnAgentsEditCannotRepeatMoreOftenThanItsOwnReminderMay(t *testing.T) {
 	_, own := rr.call("POST", "/api/reminders", "agent:1", map[string]any{"text": "Poll", "kind": "every", "every_minutes": 15, "timezone": "UTC"})
 	code, out := rr.call("PATCH", fmt.Sprintf("/api/reminders/%d", id64(own)), "agent:1", map[string]any{"kind": "every", "every_minutes": 5, "timezone": "UTC"})
 	assert.Equal(t, 400, code, out)
+}
+
+// Task #23336: each reminder says when it is next due (UTC), so the page can show it; null once it is cancelled.
+func TestAReminderSaysWhenItIsNextDue(t *testing.T) {
+	rr := newRemRig(t)
+	code, out := rr.once("person", "Dev", "Check the pier lamps", 2*time.Hour)
+	require.Equal(t, 201, code, out)
+	path := fmt.Sprintf("/api/reminders/%d", id64(out))
+	_, one := rr.call("GET", path, "person", nil)
+	assert.Equal(t, rr.now.Add(2*time.Hour).UTC().Format("2006-01-02T15:04")+":00Z", one["next_at"], "a one-time reminder is due at its time")
+
+	code, out = rr.call("PATCH", path, "person", map[string]any{"kind": "daily", "at": "09:30", "timezone": "UTC"})
+	require.Equal(t, 200, code, out)
+	next, ok := out["next_at"].(string)
+	require.True(t, ok, "a daily reminder has a next time: %v", out)
+	at, err := time.Parse(time.RFC3339, next)
+	require.NoError(t, err)
+	assert.Equal(t, "09:30", at.UTC().Format("15:04"))
+	assert.True(t, at.After(time.Now()), "and it is ahead")
+
+	code, _ = rr.call("DELETE", path, "person", nil)
+	require.Equal(t, 200, code)
+	_, out = rr.call("GET", path, "person", nil)
+	assert.Nil(t, out["next_at"], "a cancelled reminder has no next time")
 }
