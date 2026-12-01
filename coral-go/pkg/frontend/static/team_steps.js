@@ -16,6 +16,8 @@ function folderButton(dir) {
     return b;
 }
 
+const NAV_NAMES = { team: 'Name & folder', members: 'Members', start: 'Launch options' };
+
 export function showTeamStep(step, { focus = false } = {}) {
     const i = TEAM_STEPS.indexOf(step);
     if (i < 0) return;
@@ -45,6 +47,18 @@ export function showTeamStep(step, { focus = false } = {}) {
             if (dir) sub.append(folderButton(dir));
         }
     }
+    const nav = document.getElementById('team-step-nav'); // the step line of the mock (v5, task #23238): done steps ticked, the open one bold, the rest numbered
+    if (nav) {
+        nav.textContent = '';
+        TEAM_STEPS.forEach((n, k) => {
+            const item = document.createElement(k === i ? 'strong' : 'span');
+            item.textContent = `${k < i ? '\u2713' : k + 1} ${NAV_NAMES[n]}`;
+            if (k === i) item.setAttribute('aria-current', 'step');
+            nav.append(item);
+        });
+    }
+    const tn = document.getElementById('team-title-name');
+    if (tn) tn.textContent = step !== 'team' && name ? ` / ${name}` : '';
     const live = document.getElementById('team-step-live');
     if (live) live.textContent = `Step ${i + 1} of ${TEAM_STEPS.length}: ${STEP_NAMES[step]}`;
     document.dispatchEvent(new CustomEvent('team-step-shown', { detail: { step } }));

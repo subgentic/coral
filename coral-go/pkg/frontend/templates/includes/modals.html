@@ -236,7 +236,9 @@
                     <div class="sd-step-title-row">
                         <button class="launch-back-btn" data-on-click="m-select-launch-type" data-arg="back" title="Back" aria-label="Back to the choices">&larr;</button>
                         <h3 id="launch-team-title"><span id="launch-team-title-text">New team</span></h3>
+                        <span class="team-title-name" id="team-title-name" aria-hidden="true"></span>
                     </div>
+                    <nav class="team-step-nav" id="team-step-nav" aria-label="Wizard progress"></nav>
                     <p id="team-stage-sub" class="sd-sub launch-stage-sub">Step 1 of 3: Your team</p>
                 </div>
                 <p class="sr-only" id="team-step-live" role="status">Step 1 of 3</p>
@@ -307,15 +309,17 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">Change the defaults, then apply them to the members below. Hand-set overrides are kept.</p></div>
+                        <section class="team-runs-panel" id="team-runs-panel" aria-label="Run settings"><div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">Change the defaults, then apply them to the members below. Hand-set overrides are kept.</p></div>
                         <div class="team-allworkers team-runs-as" id="team-allworkers">
                             <div class="team-ra-row" id="team-runs-orch" role="group" aria-label="Orchestrators run as">
+                                <h4 class="team-ra-name">Orchestrator</h4>
                                 <label class="team-ra-field"><span class="team-ra-cap">Provider</span><select id="team-set-orch-provider" aria-label="Orchestrators' provider" data-kind="orch" data-what="provider" data-on-change="team-runs"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-orch-model" aria-label="Orchestrators' model" data-kind="orch" data-what="model" data-on-change="team-runs"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Thinking</span><select id="team-set-orch-thinking" aria-label="Orchestrators' thinking" data-kind="orch" data-what="thinking" data-on-change="team-runs"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Permission mode</span><select id="team-set-orch-mode" aria-label="Orchestrators' permission mode" data-kind="orch" data-what="mode" data-on-change="team-runs"></select></label>
                             </div>
                             <div class="team-ra-row" id="team-runs-workers" role="group" aria-label="Workers run as">
+                                <h4 class="team-ra-name">Workers</h4>
                                 <label class="team-ra-field"><span class="team-ra-cap">Provider</span><select id="team-set-workers-provider" aria-label="Workers' provider" data-kind="worker" data-what="provider" data-on-change="team-runs"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-workers-model" aria-label="Workers' model" data-kind="worker" data-what="model" data-on-change="team-runs"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Thinking</span><select id="team-set-workers-thinking" aria-label="Workers' thinking" data-kind="worker" data-what="thinking" data-on-change="team-runs"></select></label>
@@ -332,6 +336,7 @@
                             </div>
                             <p class="settings-hint team-ra-orch" id="team-runs-summary" aria-live="polite"></p>
                         </div>
+                        </section>
                         <p class="team-agents-count" id="team-agents-count" aria-live="polite"></p>
                         <p class="sr-only" id="team-agents-live" role="status"></p>
                         <div class="team-agents-container">
