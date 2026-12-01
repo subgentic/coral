@@ -63,7 +63,7 @@ const base = require('./test_base').BASE;
     await ev(`(async () => {
         const m = await import((window.__coralStatic||'/static/')+'artifact_scripts.js');
         window.as = m; window.runs = []; window.stray = [];
-        window.addEventListener('message', e => { const r = window.runs.find(x => x.frame.contentWindow === e.source); if (r) (r.msgs = r.msgs || []).push(JSON.parse(JSON.stringify(e.data === undefined ? null : e.data))); if (!r) { window.stray.push(e.data && e.data.type); return; } if (e.data && e.data.type === 'coral-artifact-navigated') r.navigated = true; else if (!e.data || !['coral-artifact-host-ready', 'coral-artifact-height'].includes(e.data.type)) r.unexpected = e.data && e.data.type; });
+        window.addEventListener('message', e => { const r = window.runs.find(x => x.frame.contentWindow === e.source); if (r) (r.msgs = r.msgs || []).push(JSON.parse(JSON.stringify(e.data === undefined ? null : e.data))); if (!r) { window.stray.push(e.data && e.data.type); return; } if (e.data && e.data.type === 'coral-artifact-navigated') r.navigated = true; else if (!e.data || !['coral-artifact-host-ready', 'coral-artifact-height', 'coral-artifact-storage', 'coral-artifact-blocked-form'].includes(e.data.type)) r.unexpected = e.data && e.data.type; });
         window.runFile = (name, html, hostUrl, outerSandbox) => {
             const wrapper = document.createElement('div'); document.body.appendChild(wrapper);
             const frame = m.drawScripted(wrapper, { html, name, turnOff() {} });
