@@ -71,3 +71,22 @@ func CodexFullAccessConfirmOnScreen(screen string) bool {
 	}
 	return false
 }
+
+// CodexHooksBrowserHold is the reason PromptOnScreen gives while Codex's hooks browser is open.
+const CodexHooksBrowserHold = "Codex's hooks browser is open"
+
+// CodexHooksBrowserOnScreen reports whether Codex's hooks browser is open: the screen "Review hooks" opens on the hook-review dialog (task #23578). It is two screens deep: the event list ("Hooks / Lifecycle hooks
+// from config and enabled plugins ... esc close") and, on Enter, one event's hooks ("SessionStart hooks / 1 hook needs review before it can run ... esc back", or "No hooks installed for this event"). It is a
+// terminal screen of its own, not a question with answers: keys typed into it are read as its keys, so nothing Coral sends may reach it, and only a person at the terminal leaves it (Esc). Found by its footer and its
+// stable words (read from Codex 0.172.0), not by the count of hooks or an event's name.
+func CodexHooksBrowserOnScreen(screen string) bool {
+	text := strings.ToLower(strings.Join(strings.Fields(strings.Join(tailLines(screenText(screen), 25), " ")), " "))
+	switch {
+	case strings.Contains(text, "lifecycle hooks from config") && strings.Contains(text, "esc close"):
+		return true // the event list
+	case strings.Contains(text, "esc back") && (strings.Contains(text, "needs review before it can run") || strings.Contains(text, "need review before they can run") ||
+		strings.Contains(text, "no hooks installed for this event") || (strings.Contains(text, "event ") && strings.Contains(text, "command ") && strings.Contains(text, "trust "))):
+		return true // one event's hooks
+	}
+	return false
+}

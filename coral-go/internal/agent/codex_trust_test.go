@@ -77,3 +77,25 @@ func TestCodexHookTrustFollowsTheSwitchOnEveryOS(t *testing.T) {
 	assert.False(t, trusted, "unwired is off: a launch nobody told the person's choice never trusts (#16128)")
 	assert.NotContains(t, strings.Join(codexHookArgs("sid"), " "), "hooks.state={", "and passes no trust")
 }
+
+// Task #23578: Codex 0.172.0 accepts this hash and key. Coral's real LaunchCommand for 0.172.0 (all six hooks and this trust, the command in double quotes as macOS gives it) was run in a clean CODEX_HOME and
+// opened on the input box with no "Hooks need review" (the capture is routes/testdata/codex_hook_trust/pty172_coral_launch_trusted.raw); the same launch with one more hook asked about that one only. These are
+// the values that run was given, so a change to the hash or the key format that 0.172 would not accept fails here before it reaches a person.
+func TestCodexTrustMatchesWhat0172Accepted(t *testing.T) {
+	command := `"/Volumes/Coral 7/Coral.app/Contents/MacOS/coral-hook-agentic-state"`
+	accepted := map[string]string{
+		"SessionStart":      "sha256:5581f3f24c747d992d76ed671aac2919c6149fb0e1b4c4db972f9d4346d72a52",
+		"UserPromptSubmit":  "sha256:e8d5fbc7ea945fdd8e4f434d724231768c86dcd5b6cdc5b9a047f15bc2b1efdf",
+		"PreToolUse":        "sha256:50690869ba8f23a12e50feaaf74e7300cd946aedb5958b2571bc1524ce7ddfbb",
+		"PostToolUse":       "sha256:e65601bc209ba5c00abb11907009ac3db593559164c23964e37f4485d4b67d45",
+		"Stop":              "sha256:88ed814ef922460643b8ce2fabecd6ecd071caee27ccfc1988f9015cc5328025",
+		"PermissionRequest": "sha256:ad4a35f4ecbfc876287fded115e28f4880f0d6bf8300613fe7471b631c2bc0ae",
+	}
+	events := codexHookEventsFor("0.172.0")
+	require.Len(t, events, len(accepted), "0.172 gets the six hooks")
+	flag := codexHookTrustArgsFor("darwin", command, events)[1]
+	for _, event := range events {
+		assert.Equal(t, accepted[event], codexHookTrustHash(event, command), event)
+		assert.Contains(t, flag, "'"+codexHookStateKey("darwin", event)+"'={trusted_hash=\""+accepted[event]+"\"}", event)
+	}
+}

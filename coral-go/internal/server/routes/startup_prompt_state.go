@@ -94,6 +94,8 @@ func (h *SessionsHandler) rateLimitNoticeState(name, agentType, sessionID string
 			return true, rateLimitNoticeSummary
 		case ptymanager.CodexHooksReviewOnScreen(screen): // a restart that changed a hook: the agent has events, so the no-event startup read never looks (#21427)
 			return true, hooksReviewSummary
+		case ptymanager.CodexHooksBrowserOnScreen(screen): // "Review hooks" was taken in the terminal: the browser holds the agent until Esc (task #23578)
+			return true, hooksBrowserSummary
 		case ptymanager.CodexFullAccessConfirmOnScreen(screen): // the second dialog of Codex's own /permissions: Full Access (#21677)
 			return true, fullAccessConfirmSummary
 		}
@@ -108,6 +110,7 @@ func (h *SessionsHandler) rateLimitNoticeState(name, agentType, sessionID string
 const (
 	rateLimitReadSuffix      = "|ratelimit"
 	rateLimitNoticeSummary   = "Approaching rate limits: Codex asks whether to switch to a cheaper model"
+	hooksBrowserSummary      = "Codex's hooks browser is open: press Esc in the agent's terminal to go back to its question"
 	hooksReviewSummary       = "Hooks need review: Codex asks whether to trust a new or changed hook"
 	fullAccessConfirmSummary = "Enable full access?: Codex asks you to confirm Full Access (no sandbox, no approvals). 1. Yes, continue anyway (full access for this session) 2. Cancel. Answer it in the agent's terminal, or send 1 or 2 from here"
 )

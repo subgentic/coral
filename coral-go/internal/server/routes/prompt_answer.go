@@ -1064,6 +1064,10 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "browser_choice", "Only Not now can be answered from here. Answer the rest in the agent's own chat.")
 		return
 	}
+	if codexHookReview(screen) && strings.HasPrefix(normalizeLabel(opt.Label), "review hooks") { // Codex's hooks browser is a screen of its own that only a person at the terminal can drive and leave: pressed from here the dialog went, the item read Answered and the pane stayed in the browser (task #23578)
+		writeError(w, http.StatusConflict, "hooks_review_in_terminal", "Reviewing the hooks is done in the agent's terminal: open the agent. Nothing was pressed.")
+		return
+	}
 	if body.RateLimitModel != "" && (body.AgentType != at.Codex || screen.rateLimitModel != body.RateLimitModel || !trustFolderCaller(r)) { // the row's lasting choice: only for the notice and model it showed, from the person's own dashboard (#14774); a changed screen types nothing
 		writeError(w, http.StatusConflict, "rate_limit_changed", "The rate-limit notice changed or cannot be answered from here. Answer it in the agent's own chat.")
 		return
