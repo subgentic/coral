@@ -73,6 +73,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         const click = sel => ev(`document.querySelector('#artifact-viewer ${sel}').click(); true`);
         const ready = async () => { for (let i = 0; i < 200; i++) { if ((await childFrame(`document.body && document.body.getAttribute('data-ready')`)) === 'true') return true; await sleep(50); } return false; };
         const rows = () => childFrame(`[...document.querySelectorAll('#list li')].map(li => li.textContent)`);
+        const rowsReach = async n => { for (let i = 0; i < 100; i++) { const r = await rows(); if (r && r.length >= n) return r; await sleep(20); } return rows(); }; // polls the page's list until it has n rows
         await ev(`localStorage.removeItem('coral-test-forms-items'); true`);
 
         console.log('1. the plain preview says forms are off');
@@ -86,11 +87,9 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar', 10000);
         assert.ok(await ready(), 'the page loaded and ran its script');
         await childFrame(`(() => { document.getElementById('inp').value = 'Buy milk'; document.getElementById('add').click(); return true; })()`);
-        await sleep(150);
-        assert.deepEqual(await rows(), ['Buy milk'], 'Add task put a row in the list');
+        assert.deepEqual(await rowsReach(1), ['Buy milk'], 'Add task put a row in the list');
         await childFrame(`(() => { document.getElementById('inp').value = 'Call Ana'; document.getElementById('add-form').requestSubmit(); return true; })()`);
-        await sleep(150);
-        assert.deepEqual(await rows(), ['Buy milk', 'Call Ana'], 'Enter (a submit of the form) added a second row');
+        assert.deepEqual(await rowsReach(2), ['Buy milk', 'Call Ana'], 'Enter (a submit of the form) added a second row');
         await shot('forms-running');
 
         console.log('3. a reload of the preview keeps the rows; the dashboard\'s own storage is not touched');
