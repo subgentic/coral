@@ -4,6 +4,7 @@
 import { boardFetch, identityKey, decisionNeedsPerson, isCloud, commentWritesOn, serverFetch, splitKey } from './server_base.js';
 import { showToast, announceNotice } from './notifications.js';
 import { markHidden } from './visible_marks.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 import { storeKey } from './local_store.js';
@@ -299,7 +300,7 @@ export function attachReview(d, { reload }) {
     const decisionPictures = field => { const p = tray.payload?.() || {}; return p.images ? { ...p, images: { [field]: p.images.text } } : p; };
     const paintApprove = () => {
         const n = d.dataset.shownVersion, newer = d.dataset.newerVersion;
-        if (d.dataset.vcOlder && matchMedia('(max-width: 767px)').matches) { approve.textContent = 'Approve'; return; } // an older version: the short word fits the 44 px control; the notice above says why it is off (task #23425)
+        if (d.dataset.vcOlder && isPhoneLayout()) { approve.textContent = 'Approve'; return; } // an older version: the short word fits the 44 px control; the notice above says why it is off (task #23425)
         approve.textContent = cur && cur.newer ? 'Approve this older version' : `${newer && n ? `Approve v${n}` : 'Approve'}${cur && cur.state === 'changes' ? ' anyway' : ''}${newer ? ` (v${newer} is newer)` : ''}`;
         approve.title = '';
     };

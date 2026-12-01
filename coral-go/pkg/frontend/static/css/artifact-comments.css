@@ -263,14 +263,13 @@
     .av-draft-document[data-document-review] .artifact-viewer-foot { display: none; }
     .av-draft-document[data-document-review] .artifact-viewer-main { overflow-y: auto; }
     .av-draft-document[data-document-review] .ac-panel { padding: 24px; }
-    .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel { display: block; }
+    .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel { display: block; flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); }
 
     .av-draft-document[data-document-review] .artifact-viewer-header > .ac-toggle,
     .av-draft-document[data-document-review] .artifact-viewer-actions > .ac-toggle,
     .av-draft-document[data-document-review] .artifact-viewer-fullscreen,
     .av-draft-document[data-document-review] .artifact-viewer-chips { display: none; }
 
-    .av-draft-document[data-document-review] .artifact-viewer-main > .ac-panel { flex: 0 0 var(--ac-w, 44%); width: var(--ac-w, 44%); }
 
     .av-draft-document[data-document-review] .artifact-review-refuse { display: none; }
 
