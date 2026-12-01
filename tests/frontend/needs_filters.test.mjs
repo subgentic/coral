@@ -51,10 +51,14 @@ const goals = { 1: 'Ship the installer', 2: 'No goal', 3: 'Ship the installer', 
 const gctx = { ...ctx, goalOf: s => goals[s.id] };
 const gids = f => agents.filter(s => NF.matches(s, { ...NF.EMPTY, ...f }, gctx, NOW)).map(s => s.id).join();
 assert.equal(gids({ goal: 'Ship the installer' }), '1,3', 'the Goal filter keeps the rows of that goal');
+{ const long = 'We are starting a small open-source tool called Tidepool. ' + 'It reads tide tables and draws the week. '.repeat(6); // past the filter's 200 characters (task #23413)
+  const lctx = { ...ctx, goalOf: s => (s.id === 1 ? long : 'No goal') };
+  assert.equal(agents.filter(s => NF.matches(s, { ...NF.EMPTY, goal: long }, lctx, NOW)).map(s => s.id).join(), '1', 'a goal whose title is longer than the filter keeps still keeps its rows'); }
 assert.equal(gids({ goal: 'No goal' }), '2,4', 'and "No goal" keeps the rows with none');
 assert.equal(gids({ goal: 'Ship the installer', team: 'team-b' }), '3', 'it narrows with the others');
 assert.equal(ids({ goal: 'Ship the installer' }), '1,2,3,4', 'a caller with no goalOf is not narrowed by it');
 assert.deepEqual(NF.chips({ ...NF.EMPTY, goal: 'No goal' }).map(c => c.label), ['Goal: No goal']);
+assert.deepEqual(NF.chips({ ...NF.EMPTY, goal: 'We are starting a small open-source tool called Tidepool. It reads tide tables from a CSV file and draws the next week.' }).map(c => c.label), ['Goal: We are starting a small open-source tool called Tidepool'], 'a goal is named by its short title, not the whole first request (task #23413)');
 assert.deepEqual(NF.without({ ...NF.EMPTY, goal: 'No goal', team: 'team-a' }, 'goal'), { ...NF.EMPTY, team: 'team-a' });
 assert.equal(NF.isFiltered({ ...NF.EMPTY, goal: 'No goal' }), true);
 console.log('needs_filters: ok');
@@ -62,3 +66,11 @@ console.log('needs_filters: ok');
 assert.equal(NF.kindOf({ waiting_kind: 'ask' }), 'question', 'board asks belong to the Question chip');
 assert.equal(NF.matches({ waiting_kind: 'ask' }, { kind: 'question' }, ctx, NOW), true);
 assert.equal(NF.matches({ waiting_kind: 'ask' }, { kind: 'other' }, ctx, NOW), false);
+
+// Task #23413 (QA2's SHOULD): the empty card ends its filter names with one full stop, and adds none after a name the short title already cut with an ellipsis.
+assert.equal(NF.sentence('Goal: Ship Tidepool'), 'Goal: Ship Tidepool.');
+assert.equal(NF.sentence('Goal: We are starting a small open-source tool.'), 'Goal: We are starting a small open-source tool.');
+assert.equal(NF.sentence('Goal: We are starting a small open-source tool called…'), 'Goal: We are starting a small open-source tool called…');
+assert.ok(!NF.sentence('Goal: x…').endsWith('….'));
+console.log('needs_filters sentence: ok');
+
