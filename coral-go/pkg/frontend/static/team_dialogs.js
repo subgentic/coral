@@ -809,7 +809,7 @@ function _applyOrchMode(rows = _kindRows('orch')) {
 }
 /** Run settings (mock v5, task #23238): per Orchestrator and for the Workers a Provider, Model, Thinking and Permission mode. A change is staged in the select; Apply changes puts the staged values on the members that follow these defaults (a member set by hand keeps its own), Discard changes puts the applied values back, and Next waits while changes are pending. */
 const _FIELDS = ['provider', 'model', 'thinking', 'mode'], _KINDS = ['orch', 'worker'];
-let _rsFilled = false, _rsBusy = 0, _rsTouched = false; // _rsTouched: the person staged a change (the selects otherwise follow what the members hold)
+let _rsFilled = false, _rsBusy = 0, _rsTouched = false, _rsApplying = 0; // _rsTouched: the person staged a change (the selects otherwise follow what the members hold)
 const _lists = new Map(); // a provider's models and thinking levels, as the server lists them (the same list the member form shows)
 async function _listFor(provider) {
     if (_lists.has(provider)) return _lists.get(provider);
@@ -828,8 +828,8 @@ function _runsApplied() {
 const _runsPending = () => Object.fromEntries(_KINDS.map(k => [k, Object.fromEntries(_FIELDS.map(f => [f, _eo(_RUNS[k][f])?.value || '']))]));
 const _runsDirty = () => { if (_rsBusy || !_rsTouched) return false; const a = _runsApplied(), p = _runsPending(); return _KINDS.some(k => _FIELDS.some(f => p[k][f] !== '__own' && p[k][f] !== (a[k][f] || ''))); };
 /** A kind's Model and Thinking choices for a provider, with a value chosen where it is on the list. */
-async function _fillRunLists(kind, provider, want) {
-    _rsBusy++;
+async function _fillRunLists(kind, provider, want, staged = false) {
+    if (!staged) _rsBusy++; // a refill from the members is not a change; a Provider the person staged is one, and stays pending while its lists load
     const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking);
     try {
         if (!_lists.has(provider)) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
@@ -839,7 +839,7 @@ async function _fillRunLists(kind, provider, want) {
         m.replaceChildren(new Option('Default model', ''), ...models.map(x => new Option(x.display_name || x.value, x.value)));
         t.replaceChildren(new Option('Provider default', ''), ...levels.map(l => new Option(levelName(l), l)));
         m.value = [...m.options].some(o => o.value === want.model) ? want.model : ''; t.value = [...t.options].some(o => o.value === want.thinking) ? want.thinking : '';
-    } finally { _rsBusy--; }
+    } finally { if (!staged) _rsBusy--; }
 }
 /** The eight selects show what the members hold (called as members change; staged edits stay until applied or discarded). */
 function _fillRuns(force = false) {
@@ -858,13 +858,13 @@ function _fillRuns(force = false) {
 function _syncRunsPending() {
     const dirty = _runsDirty(), apply = _eo('team-runs-apply'), next = _eo('launch-team-next'), note = _eo('team-runs-note');
     if (apply) apply.hidden = !dirty;
-    if (next) { next.disabled = dirty && currentTeamStep() === 'members'; if (dirty) next.title = 'Apply or discard the run-setting changes first'; else next.removeAttribute('title'); }
+    if (next) { next.disabled = (dirty || _rsApplying > 0) && currentTeamStep() === 'members'; if (dirty || _rsApplying > 0) next.title = 'Apply or discard the run-setting changes first'; else next.removeAttribute('title'); }
     if (note) note.hidden = !_KINDS.some(k => _eo(_RUNS[k].mode)?.value === 'bypassPermissions');
     if (dirty) { const st = _eo('team-runs-applied'); if (st) st.hidden = true; }
 }
 const _runsChange = el => {
     _rsTouched = true;
-    if (el.dataset.what === 'provider') { const kind = el.dataset.kind; _fillRunLists(kind, el.value, { model: '', thinking: '' }).then(_syncRunsPending); } // the new provider's own lists, on their defaults
+    if (el.dataset.what === 'provider') { const kind = el.dataset.kind; _fillRunLists(kind, el.value, { model: '', thinking: '' }, true).then(_syncRunsPending); } // the new provider's own lists, on their defaults
     _syncRunsPending();
 };
 /** Wait for a member form to list the value in its Model choices (a provider's list arrives after the provider changes), at most a few seconds. */
@@ -887,7 +887,7 @@ function _setOrchProvider(provider, was) {
 }
 async function _applyRunSettings() {
     const want = _runsPending(), had = _runsApplied(), typeSel = _eo('team-agent-type'), { setThinking } = await importOnce('./model_picker.js');
-    _rsBusy++;
+    _rsBusy++; _rsApplying++; _syncRunsPending(); // Next waits while the values go onto the members
     try {
         if (typeSel && want.worker.provider !== had.worker.provider) { typeSel.value = want.worker.provider; typeSel.dispatchEvent(new Event('change', { bubbles: true })); } // the workers with no provider of their own follow the team's
         if (want.orch.provider !== (typeSel?.value || '') || _orch.provider !== (want.orch.provider === (typeSel?.value || '') ? '' : want.orch.provider)) _setOrchProvider(want.orch.provider, had.orch.provider);
@@ -900,7 +900,7 @@ async function _applyRunSettings() {
             }
             if (w.mode !== h.mode && !(await _setRunsMode(kind, w.mode))) { const sel = _eo(_RUNS[kind].mode); if (sel) sel.value = _runsApplied()[kind].mode; } // a Mode that was not confirmed stays as it was
         }
-    } finally { _rsBusy--; }
+    } finally { _rsBusy--; _rsApplying--; }
     _syncTeamMembers(); _fillRuns(true);
     const st = _eo('team-runs-applied'); if (st) { st.textContent = 'Settings applied to members following these defaults.'; st.hidden = false; }
     _eo(_RUNS.orch.provider)?.focus();
