@@ -96,7 +96,9 @@ func openWithDriver(ctx context.Context, dbPath, key string, schemaDone bool) (*
 	}
 
 	driver := "sqlite"
-	dsn := dbPath + "?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)" + journalSizeLimitParam
+	// wal_autocheckpoint (128 pages, about 0.5 MiB; SQLite's default is 1000, about 4 MB): the log is held under a megabyte by the write that fills it, whoever is late. A prune checkpoints after each batch, but when it is
+	// not scheduled for a moment (a loaded or slow-disk machine) the writes go on, and the log reached exactly the default's 4128272 bytes before one write copied it all out (#23362, #22119).
+	dsn := dbPath + "?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)&_pragma=wal_autocheckpoint(128)" + journalSizeLimitParam
 	if key != "" {
 		// The SQLCipher driver's own DSN keys: it ignores _pragma_ ones (#3454).
 		driver = dbcrypt.EncryptedDriver
