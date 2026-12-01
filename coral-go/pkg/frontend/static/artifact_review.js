@@ -321,7 +321,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const decisionPictures = field => { const p = tray.payload?.() || {}; return p.images ? { ...p, images: { [field]: p.images.text } } : p; };
     const paintApprove = () => {
         const n = d.dataset.shownVersion, newer = d.dataset.newerVersion;
-        if (d.dataset.vcOlder) { approve.textContent = 'Approve'; return; } // an older version: the short word fits the 44 px control; the notice above says why it is off (task #23425)
+        if (d.dataset.vcOlder && matchMedia('(max-width: 767px)').matches) { approve.textContent = 'Approve'; return; } // an older version: the short word fits the 44 px control; the notice above says why it is off (task #23425)
         approve.textContent = cur && cur.newer ? 'Approve this older version' : `${newer && n ? `Approve v${n}` : 'Approve'}${cur && cur.state === 'changes' ? ' anyway' : ''}${newer ? ` (v${newer} is newer)` : ''}`;
         if (approveLabel && cur && !cur.newer && cur.state === 'pending') approve.textContent = approveLabel;
         approve.title = '';

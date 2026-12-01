@@ -63,6 +63,7 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
   await Emulation.setTouchEmulationEnabled({enabled:w===390});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(fixture);
   await ev(`import(${S}+'artifact_viewer.js').then(m=>m.openArtifactViewer('${HEX}',{filename:'Release plan',board:'draft-test'}))`);
+  if(await ev(`innerWidth<768`)){await waitFor(`!!document.querySelector('#artifact-viewer .ac-toggle')`,'Comments entry');await ev(`document.querySelector('#artifact-viewer .ac-toggle').click();true`);}
   await waitFor(`!!document.querySelector('.artifact-viewer[data-document-review] .ac-panel.ac-sheet-open')`,'review comments open');await frames();
  };
  const key=async k=>{for(const type of ['keyDown','keyUp'])await Input.dispatchKeyEvent({type,key:k,code:k,windowsVirtualKeyCode:{ArrowLeft:37,ArrowRight:39,Home:36,End:35}[k]});await frames();};

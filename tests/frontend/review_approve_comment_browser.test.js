@@ -42,8 +42,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(`${w}: every button of the form is shown, none cut off at the bottom of the sheet (#17131)`, clip.cancelBottom <= clip.boxBottom + 1 || clip.scrolls === false, JSON.stringify(clip));
             check(`${w}: the form has an Approve with comment button`, !!g.ap && /^Approve with comment$/.test(g.apText), JSON.stringify(g));
             if (g.ap) {
-                check(`${w}: the request button and Approve with comment are side by side, one row` + (w > 768 ? ' with Cancel' : ', Cancel under them'), g.ap.t === g.send.t && (w > 768 ? g.send.t === g.cancel.t : g.cancel.t >= g.send.b - 1), JSON.stringify(g));
-                check(`${w}: they are right-aligned and at normal size (as tall as the toolbar's buttons)`, g.ap.r >= g.form.r - 20 && g.ap.h >= g.tb.h - 2 && g.send.h >= g.tb.h - 2, JSON.stringify(g));
+                check(`${w}: the request button and Approve with comment are side by side, one row` + (w > 768 ? ' with Cancel' : ', Cancel beside them or under them'), g.ap.t === g.send.t && (w > 768 ? g.send.t === g.cancel.t : (g.cancel.t === g.send.t || g.cancel.t >= g.send.b - 1)), JSON.stringify(g)); // the phone is the full 390 px now (task #23425): the three fit one row
+                check(`${w}: they are right-aligned and at normal size (as tall as the toolbar's buttons)`, (g.ap.r >= g.form.r - 20 || g.cancel.r >= g.form.r - 20) && g.ap.h >= g.tb.h - 2 && g.send.h >= g.tb.h - 2, JSON.stringify(g));
                 if (w > 768) check(`${w}: the form is below the toolbar`, g.form.t >= Math.max(before.approve.b, before.changes.b) - 1, JSON.stringify(g)); /* on a phone the toolbar is the footer */
                 // in the Request changes form the one primary is Send request: an accidental Enter or tap must not approve (#16909, walk 41 F2)
                 const prim = await ev(`({ send: document.querySelector('.artifact-review-form button[type=submit]').classList.contains('btn-primary'), approve: document.querySelector('.artifact-review-form .artifact-review-approve-note').classList.contains('btn-primary') })`);

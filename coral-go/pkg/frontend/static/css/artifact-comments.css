@@ -278,6 +278,9 @@
     .av-draft-document[data-document-review] .artifact-review-breadcrumb:not([hidden]) { display: block; }
 }
 @media (max-width: 767px) {
+    .av-draft-document[data-document-review] .artifact-review-breadcrumb:not([hidden]) { display: block; padding: 10px 12px 0; font-size: var(--fs-sm); } /* the approved mock's phone crumb */
+}
+@media (max-width: 767px) {
     .ac-draft-bar > .btn { width: 100%; }
     .av-draft-document[data-document-review] .ac-panel:not([hidden]) { display: block; overflow-y: auto; } /* the pane's draft composer and Send bar flow and scroll together inside the sheet */
     .av-draft-document[data-document-review] .ac-panel > .ac-composer { position: static; margin: 0; padding: 0; } /* the draft composer sits in the pane's flow, above the Send bar, not over it */

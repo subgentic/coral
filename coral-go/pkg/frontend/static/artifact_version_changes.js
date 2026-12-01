@@ -74,7 +74,8 @@ export function attachVersionChanges(dialog, hooks) {
     stats.append(plus, minus, count); baseline.append(compareLabel, stats);
     const live = el('div', 'sr-only vc-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
     const main = el('div', 'vc-main'); main.append(versionLabel, seg);
-    toolbar.append(main, older, baseline, live);
+    toolbar.append(main, older, baseline);
+    dialog.append(live); // at the dialog's end, as the version bar's own: the comments' live region stays the first one in the dialog
     (dialog.querySelector('.artifact-review') || dialog.querySelector('.artifact-viewer-header')).after(toolbar);
     let flip = false;
     const say = msg => { flip = !flip; live.textContent = msg + (flip ? '' : ' '); };
