@@ -304,7 +304,8 @@ export function attachReview(d, { reload }) {
     };
     d.addEventListener('av-version', () => { if (cur) { paintApprove(); paintBanner(); } }); // another version shown: update its approval wording
     let deciding = false;
-    const syncHold = () => { approve.disabled = approveNote.disabled = deciding || !!d.dataset.contentPending; }; // the new version's content has not rendered: the old text must not sit under 'Approve v2' (#15636)
+    const syncHold = () => { const older = !!d.dataset.vcOlder; approve.disabled = approveNote.disabled = deciding || !!d.dataset.contentPending || older; changes.disabled = refuse.disabled = older; changes.title = refuse.title = older ? 'Review decisions apply to the latest version.' : ''; if (older) approve.title = 'Review decisions apply to the latest version.'; }; // the new version's content has not rendered: the old text must not sit under 'Approve v2' (#15636)
+    d.addEventListener('av-hold', () => { syncHold(); paintApprove(); }); // an older version is shown in the version picker: its decisions are off (task #23425)
     d.addEventListener('av-content', () => { syncHold(); syncSend(); }); // the form's own Approve (approveWith, #15545) waits for the new content too
     const breadcrumb = document.createElement('nav'); breadcrumb.className = 'artifact-review-breadcrumb'; breadcrumb.hidden = true;
     d.querySelector('.artifact-viewer-header')?.before(breadcrumb);
@@ -473,17 +474,18 @@ export function attachReview(d, { reload }) {
         async open(hex, opts = {}) {
             legacyDecision = null; legacyComment = null;
             const g = ++gen; tray.clear(); clearProgress(); sending = false; text.readOnly = false; syncSend(); show(null); sendCtx = null; syncSendItem(); if (!opts.switched) done = false;
-            if (!opts.board || opts.sourceNamed === false) return;
+            const settled = () => d.dispatchEvent(new CustomEvent('av-review')); // the review's state is known: the version picker follows a review that waits on the person (task #23425); not on the quiet clear above, which would hide it on each version switch
+            if (!opts.board || opts.sourceNamed === false) { settled(); return; }
             const team = identityKey(opts.server, opts.board);
             let s = null;
             try { s = await reviewStateOf(team, hex); } catch { s = null; }
             if (g !== gen) return;
             sendCtx = { team, hex, server: opts.server, filename: opts.filename || '', inReview: !!s && (s.state === 'pending' || s.state === 'changes') }; syncSendItem();
-            if (!s) return;
+            if (!s) { settled(); return; }
             tray.destroy();
             tray = createFieldPictures({ project: team, field: 'text', onChange: syncSend });
             pictureHost.replaceChildren(tray.node); tray.attach(pictureHost.parentElement, text);
-            show({ ...s, team, hex, server: opts.server, name: opts.board });
+            show({ ...s, team, hex, server: opts.server, name: opts.board }); settled();
             if (opts.requestChanges && !opts.switched && !done && (s.state === 'pending' || s.state === 'changes')) openForm(true); // not on the reload after a send: the form stays closed
         },
         close() { legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
