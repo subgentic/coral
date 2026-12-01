@@ -52,10 +52,10 @@ const GOAL = 'We are starting a small open-source tool called Tidepool. It reads
         }
         const ASK = 'What private contact should the code of conduct give for reporting incidents?';
 
-        for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
-            const at = `${w} Review them: `;
+        for (const [w, h, mobile, mode] of [[1280, 800, false, 'goal'], [390, 844, true, 'goal'], [390, 844, true, 'task'], [390, 844, true, 'none']]) { // the grouping is the person's: by goal (the default), by task, or none; a head row is not an item
+            const at = `${w} ${mode} Review them: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coral-inbox-group-mode', ${JSON.stringify(mode)}); true`);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await ev(`(() => { window.__asks = [{ board: 'tide-team', board_label: 'tide-team', kind: 'ask', id: 51, asker: 'Orchestrator', goal_id: 1, goal_title: ${JSON.stringify(GOAL)}, task_id: 1, task_title: ${JSON.stringify(GOAL)}, text: ${JSON.stringify('@Operator ' + ASK)}, at: new Date(Date.now() - 60000).toISOString() }, { board: 'tide-team', board_label: 'tide-team', kind: 'ask', id: 52, asker: 'Dev', text: '@Operator may I delete the old table?', at: new Date(Date.now() - 120000).toISOString() }];
                 const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(window.__asks), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
@@ -64,7 +64,8 @@ const GOAL = 'We are starting a small open-source tool called Tidepool. It reads
             await ev(`import(${S} + 'inbox_sidebar.js').then(m => { m.showNeedsForGoal(${JSON.stringify(GOAL)}); return true; })`); // what the goal page's Review them does (goal_view.js showNeeds)
             await settle(400);
             const hdr = await ev(`(() => { const c = document.querySelector('#top-phone-bar .nl-phone-count'); return { count: c && c.getClientRects().length ? c.textContent.trim() : null, listed: [...document.querySelectorAll('#group-table-view .nl-row')].filter(x => x.getClientRects().length).length }; })()`);
-            console.log(`${w}: ` + JSON.stringify(hdr));
+            console.log(`${w} ${mode}: ` + JSON.stringify(hdr) ); const heads = await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head')].filter(x => x.getClientRects().length).length`); // task #23556: a goal's head row is drawn but is not an item: the header counts the question rows only
+            if (mode === 'goal') check(heads >= 1, `${at}a goal head row is drawn above the listed item (so the count has one to wrongly include): ${heads}`);
             if (mobile) { const m = /^(\d+) of (\d+) \u00b7 (\d+) new$/.exec(hdr.count || ''); check(m && Number(m[1]) === hdr.listed && Number(m[1]) < Number(m[2]), `${at}the header says how many of the items are listed ('1 of 2 · 2 new'): ${JSON.stringify(hdr)}`); }
             else check(hdr.count === null, `${at}a computer has no phone header: ${JSON.stringify(hdr)}`);
         }
