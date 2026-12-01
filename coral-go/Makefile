@@ -63,7 +63,7 @@ TEST_TIMEOUT ?= 60m
 # Run all tests
 .PHONY: test
 # internal/server/routes (5000+ tests) takes 25 to 33 minutes as one process: it runs as SHARDS processes (tools/test_pkg_sharded.sh, task #23485), once per build, and every other package as usual.
-SHARDS ?= 12
+SHARDS ?= 18
 OTHER_PKGS = $(shell go list ./... | grep -v '/internal/server/routes$$')
 test: sync-docs
 	$(TEST_ENV) go test -timeout $(TEST_TIMEOUT) $(OTHER_PKGS)
