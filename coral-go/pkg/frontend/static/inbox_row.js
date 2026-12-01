@@ -9,6 +9,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
 const { taskLabel, taskText } = await importOnce('./task_label.js');
+const { shortTitle } = await importOnce('./goal_short.js');
 const [{ teamLabelLink }, { agentLink }, { moreMenu }] = await Promise.all([importOnce('./team_label_link.js'), importOnce('./agent_link.js'), importOnce('./more_menu.js'), loadStyles('inbox_row.css')]); // the app loads these through importOnce: one instance each
 
 const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -178,6 +179,10 @@ function takeReferences(context) {
 }
 const review = m => m.kind === 'task' && m.id != null && taskLabel(m.id, m.title).review; // a review task is drawn once, as the task it reviews (task #22677)
 const rowTitle = m => txt(review(m) ? taskText(m.id, m.title) : m.title);
+/* The words a Needs you goal head or task row shows (task #23491, Fable on task #23445): a goal's title is often the team's whole first request, and its first task's title is the same five
+ * lines. A model with shortTitle set (needs_ledger.js only) shows a title past 60 characters in its short form (goal_short.js, as the Goal filter chip does); the Goals ledger and Activity keep
+ * the whole title (goals_phone_title). The whole title stays the row's name for its controls and its tooltip. */
+const shownTitle = (m, name) => m.shortTitle && name.length > 60 ? shortTitle(name) : name;
 const rowName = m => `${kindWord(m)}${m.id != null && !review(m) ? ` ${m.id}` : ''}: ${rowTitle(m)}${m.version ? ` ${txt(m.version)}` : ''}`; // the version is a word of the name, as the title shows it
 function rowLabel(m, team = '') {
     return [...(m.unread ? ['Unread'] : []), rowName(m), ...(m.badges || []).map(b => b?.text && txt(b.text)), m.unread && m.status?.text === 'New' ? '' : m.status?.text, team, m.agent ? txt(m.agent.name) : '', m.time ? (m.time.label != null ? txt(m.time.label) : timeSaid(m.time.at)) : '', m.fold ? (m.fold.open ? 'Expanded' : 'Collapsed') : ''].filter(Boolean).join('. ');
@@ -190,7 +195,7 @@ export function rowOf(m, x = {}) {
     let sel = null;
     if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${act}`); }
     const title = make('div', 'ir-title');
-    const nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', name, 'open') : make('span', 'ir-name', name); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); title.append(nm);
+    const shown = shownTitle(m, name), nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', shown, 'open') : make('span', 'ir-name', shown); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); if (shown !== name) nm.title = name; title.append(nm);
     if (m.id != null && !review(m)) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
     if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
     for (const b of m.badges || []) if (b?.text) title.append(make('span', `chip ir-badge ir-tone-${b.tone || 'neutral'}`, txt(b.text))); // generic bordered badges beside the title ('PR #418', a host): text + tone
