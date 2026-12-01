@@ -21,12 +21,12 @@ func serveArtifactHost(staticFS fs.FS) http.HandlerFunc {
 }
 
 // artifactHostCSP is the response policy of /static/artifact_host.html, the document that runs an HTML file the person chose to trust
-// (#14730, design v3). The dashboard frames it with sandbox="allow-scripts" (an opaque origin); the policy lets it run inline script, draw
+// (#14730, design v3). The dashboard frames it with sandbox="allow-scripts allow-forms" (an opaque origin); the policy lets it run inline script, draw
 // with data: and blob: images and fonts, and open ONE about: child frame (the file's own); it makes no request of any kind
 // (connect-src 'none', no form, no base, no object) and cannot be framed by another site. The same words are the header on the child
 // frame, except frame-src 'none'. The test pins every directive; weakening one is a decision for Security.
 const artifactHostCSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; " +
-	"connect-src 'none'; frame-src about:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+	"connect-src 'none'; frame-src about:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-forms"
 
 // artifactHostPermissions turns off every device and feature the browser would otherwise offer a page.
 const artifactHostPermissions = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), encrypted-media=(), " +

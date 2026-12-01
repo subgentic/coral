@@ -102,7 +102,7 @@ const OTHER = 'cd'.repeat(32);
             const f = await ev(`(() => { const fr = document.querySelector('#artifact-viewer .artifact-linked-preview iframe'), bar = document.querySelector('#artifact-viewer .artifact-scripts-bar');
                 return { sandbox: fr.getAttribute('sandbox'), allow: fr.getAttribute('allow'), ref: fr.getAttribute('referrerpolicy'), src: fr.getAttribute('src'), barOutside: !fr.contains(bar) && bar.parentElement === fr.parentElement, bar: bar.textContent,
                     off: !!bar.querySelector('.artifact-scripts-off'), plainBanner: !!document.querySelector('#artifact-viewer .artifact-linked-notice'), chipHidden: document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden }; })()`);
-            assert.equal(f.sandbox, 'allow-scripts', `${w}: the frame is sandboxed with allow-scripts and nothing else`);
+            assert.equal(f.sandbox, 'allow-scripts allow-forms', `${w}: the frame is sandboxed with allow-scripts and allow-forms (a page's own submit handler runs, task #23398) and nothing else`);
             assert.equal(f.allow, '', `${w}: no device or feature is allowed`);
             assert.equal(f.ref, 'no-referrer'); assert.equal(f.src, '/static/artifact_host.html');
             assert.ok(f.barOutside && /Scripts are on/.test(f.bar) && /no web requests, no cookies, no files/.test(f.bar) && /nothing it stores is kept/.test(f.bar) && !/blocks them/.test(f.bar) && f.off, `${w}: the bar is outside the frame, says Scripts are on and holds Turn off: ` + JSON.stringify(f));
