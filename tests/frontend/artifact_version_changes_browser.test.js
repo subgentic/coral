@@ -1,0 +1,141 @@
+// Task #23425 (the Operator-approved mock of task #23417): the shared review dialog shows a Version picker, File / Changes, the source-line changes of a text or Markdown file against an earlier version
+// (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Back to latest), and the no-text, first-version and unavailable states.
+// Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the second upload names the first with X-Artifact-New-Version-Of); the real versions route; the real review
+// route. 1280 and 390, light and dark.
+const os = require('node:os');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { removeBoards, killSessions } = require('./helpers/board_cleanup');
+const BASE = require('./test_base').BASE;
+const { coralReady } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const B = 'vchg-' + Date.now().toString(36), failures = [], check = (ok, what) => { if (!ok) failures.push(what); };
+    const api = (method, path, body, headers) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: ${JSON.stringify(headers || { 'Content-Type': 'application/json' })}, body: ${body === undefined ? 'undefined' : JSON.stringify(typeof body === 'string' ? body : JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+    const S = `(window.__coralStatic || '/static/')`;
+    const hexOf = up => String((up.body && (up.body.digest || up.body.id || up.body.hex)) || '').replace(/^sha256:/, '').replace(/^coral:\/\/artifacts\//, '');
+    const shots = process.env.CORAL_SCREENSHOT_DIR;
+    const shoot = async name => { if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(`${shots}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
+    let sid = null, sname = null;
+    const V1 = ['# Tidepool', '', 'A tool for tidying files.', '', '## Status', 'Tidepool is in early development.', '', '## License', 'Tidepool is licensed under the MIT License.', ''].join('\n');
+    const V2 = ['# Tidepool', '', 'Tidepool is an open-source tool for tidying your downloads folder.', '', '## Status', 'Tidepool is in early development.', '', '## Install', 'Homebrew and pip installation are planned.', '', '## Usage', 'Example of the planned command-line interface:', '    tidepool ~/Downloads --dry-run', '', '## License', 'Tidepool is licensed under the MIT License.', ''].join('\n');
+    const q = sel => `document.querySelector('#artifact-viewer:not([hidden]) ${sel}')`;
+    const upload = (name, body, type, prev) => api('POST', `/api/agent/artifacts?session_id=${sid}&tag=for+review&question=Approve+this%3F`, body, { 'X-Artifact-Name': name, 'X-Artifact-Media-Type': type, ...(prev ? { 'X-Artifact-New-Version-Of': prev } : {}) });
+    const open = async (hex, name, w) => {
+        await ev(`import(${S} + 'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(hex)}, { board: ${JSON.stringify(B)}, filename: ${JSON.stringify(name)} })).then(() => true)`);
+        await waitFor(`!!${q('.artifact-viewer-body')}`, w + 'the viewer opened', 15000);
+    };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
+            for (const theme of ['dark', 'light']) {
+                const at = `${w} ${theme}: `, name = `README-${w}-${theme}.md`;
+                await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+                await Emulation.setEmulatedMedia({ media: '', features: [{ name: 'prefers-color-scheme', value: theme }] });
+                await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+                if (!sid) {
+                    const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Version Writer' });
+                    sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name;
+                    if (!sid) throw new Error('no session: ' + JSON.stringify(launch));
+                    check((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Version Writer', job_title: 'Writer', session_name: sname })).status < 300, 'subscribed');
+                }
+                // one version: the first-version explanation, File open
+                const one = await upload(`first-${w}-${theme}.md`, V1 + `\n<!-- ${Date.now()} -->`, 'text/markdown');
+                const hexOne = hexOf(one);
+                await ev(`window.switchNavTab('hub-inbox'); true`);
+                await open(hexOne, `first-${w}-${theme}.md`, at);
+                await waitFor(`!!${q('.vc-toolbar')}`, at + 'a first version has the version toolbar', 10000);
+                check(await ev(`${q('.vc-file')}.getAttribute('aria-pressed') === 'true' && ${q('.vc-changes')}.getAttribute('aria-pressed') === 'false'`), at + 'a first version opens on File');
+                check(await ev(`${q('.vc-version')}.options.length === 1`), at + 'a single-version file has one option');
+                await ev(`${q('.vc-changes')}.click(); true`);
+                check(await waitFor(`/This is the first version/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'Changes on a first version explains there is none before it', 8000).then(() => true, () => false), at + 'the first-version explanation');
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
+
+                // two versions: opens on Changes against the previous version
+                const up1 = await upload(name, V1, 'text/markdown'), hex1 = hexOf(up1);
+                check((await api('POST', `/api/board/${B}/artifacts/${hex1}/review`, { decision: 'changes', comment: 'Add Install and Usage.' })).status < 300, at + 'changes were asked for on v1');
+                const up2 = await upload(name, V2, 'text/markdown', hex1), hex2 = hexOf(up2);
+                check(up2.status < 300 && hex2 && hex2 !== hex1, at + 'uploaded v2: ' + JSON.stringify(up2.body).slice(0, 160));
+                await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
+                await open(hex2, name, at);
+                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'a resubmission opens on the changes', 15000);
+                const diff = await ev(`(() => { const d = ${q('.vc-diff')}; const rows = [...d.querySelectorAll('.vc-line')].map(l => ({ add: l.classList.contains('vc-added'), del: l.classList.contains('vc-removed'), nums: [...l.querySelectorAll('.vc-num')].map(n => n.textContent), sign: l.querySelector('.vc-sign')?.textContent, code: l.querySelector('.vc-code')?.textContent })); return { rows, stats: ${q('.vc-stats')}.textContent, pressed: ${q('.vc-changes')}.getAttribute('aria-pressed'), options: [...${q('.vc-version')}.options].map(o => o.textContent), base: [...${q('.vc-compare')}.options].map(o => o.textContent), live: document.querySelector('#artifact-viewer .vc-live')?.textContent || '' }; })()`);
+                check(diff.pressed === 'true', at + 'a resubmission opens on Changes');
+                const removed = diff.rows.filter(r => r.del), added = diff.rows.filter(r => r.add);
+                check(removed.length === 1 && removed[0].code === 'A tool for tidying files.' && removed[0].sign === '−' && removed[0].nums[0] === '3' && removed[0].nums[1] === '', at + 'the removed line carries its old number and a minus: ' + JSON.stringify(removed));
+                check(added.length === 9 && added[0].sign === '+' && added[0].nums[0] === '' && added[0].nums[1] === '3', at + 'the added lines carry their new numbers and a plus: ' + added.length + ' ' + JSON.stringify(added[0]));
+                check(/\+9 added/.test(diff.stats) && /−1 removed/.test(diff.stats) && /\d+ changes?/.test(diff.stats), at + 'the counts are computed from the diff: ' + diff.stats);
+                check(diff.options.length === 2 && /^v2 · Latest/.test(diff.options[0]) && /^v1/.test(diff.options[1]), at + 'the version picker lists v2 (latest) and v1: ' + JSON.stringify(diff.options));
+                check(diff.base.length === 1 && /^v1/.test(diff.base[0]), at + 'the baseline is v1: ' + JSON.stringify(diff.base));
+                check(/Changes since v1: \+9 added, −1 removed|Changes since v1/.test(diff.live) && /9 added/.test(diff.live), at + 'the counts are announced once: ' + diff.live);
+                check(await ev(`!!document.querySelector('#artifact-viewer .artifact-review-approve:not([hidden])') && !document.querySelector('#artifact-viewer .artifact-review-approve').disabled`), at + 'Approve is live on the latest version');
+                if (mobile) {
+                    const m = await ev(`(() => { const t = ${q('.vc-toolbar')}; const ctl = [...t.querySelectorAll('select,button')].filter(e => e.getClientRects().length); return { over: document.documentElement.scrollWidth > innerWidth, dialog: ${q('.vc-diff')}.scrollWidth > ${q('.vc-diff')}.clientWidth + 1, small: ctl.filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.className + ':' + e.getBoundingClientRect().height) }; })()`);
+                    check(!m.over && !m.dialog && m.small.length === 0, at + 'a phone has no sideways scroll and 44 px controls: ' + JSON.stringify(m));
+                }
+                await shoot(`vchg-changes-${w}-${theme}`);
+
+                // File: the rendered document
+                await ev(`${q('.vc-file')}.click(); true`);
+                await waitFor(`!${q('.vc-diff')} && /Homebrew and pip/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'File shows the rendered document', 12000);
+                check(await ev(`document.activeElement === ${q('.vc-file')}`), at + 'focus stays on File');
+                await shoot(`vchg-file-${w}-${theme}`);
+                await ev(`${q('.vc-changes')}.click(); true`);
+                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes again', 12000);
+
+                // the older version: decisions off, Back to latest
+                await ev(`(() => { const s = ${q('.vc-version')}; s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+                await waitFor(`!!${q('.vc-older')} && !${q('.vc-older')}.hidden`, at + 'an older version says so', 12000);
+                const old = await ev(`(() => { const v = document.querySelector('#artifact-viewer'); const a = v.querySelector('.artifact-review-approve'), r = v.querySelector('.artifact-review-changes'); return { note: v.querySelector('.vc-older').textContent, approve: a ? (a.disabled || a.hidden) : true, request: r ? (r.disabled || r.hidden) : true, focus: document.activeElement === v.querySelector('.vc-version'), back: !!v.querySelector('.vc-latest') }; })()`);
+                check(/Viewing v1/.test(old.note) && /Review decisions apply to the latest version/.test(old.note), at + 'the older notice: ' + old.note);
+                check(old.approve && old.request && old.back, at + 'an older version has decisions off and a Back to latest: ' + JSON.stringify(old));
+                check(old.focus, at + 'focus stays on the version picker');
+                await shoot(`vchg-older-${w}-${theme}`);
+                await ev(`${q('.vc-latest')}.click(); true`);
+                await waitFor(`!${q('.vc-older')} || ${q('.vc-older')}.hidden`, at + 'Back to latest', 12000);
+                check(await waitFor(`!!${q('.artifact-review-approve')} && !${q('.artifact-review-approve')}.disabled`, at + 'Approve is back on the latest version', 8000).then(() => true, () => false), at + 'Approve is live again on the latest version');
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
+
+                // equal text: No text changes
+                const same = await upload(`same-${w}-${theme}.md`, V1, 'text/markdown'), hexS1 = hexOf(same);
+                const same2 = await upload(`same-${w}-${theme}.md`, V1 + '\n', 'text/markdown', hexS1);
+                const hexS2 = hexOf(same2);
+                await open(hexS2, `same-${w}-${theme}.md`, at);
+                await waitFor(`!!${q('.vc-toolbar')}`, at + 'the toolbar for the equal-text pair', 10000);
+                await ev(`${q('.vc-changes')}.click(); true`);
+                await waitFor(`/No text changes/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'equal text says No text changes', 12000);
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
+
+                // no text: an image
+                const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+                const i1 = await upload(`mark-${w}-${theme}.png`, Buffer.from(png, 'base64').toString('binary'), 'image/png'), hexI1 = hexOf(i1);
+                const i2 = await upload(`mark-${w}-${theme}.png`, Buffer.from(png, 'base64').toString('binary') + 'x', 'image/png', hexI1);
+                await open(hexOf(i2), `mark-${w}-${theme}.png`, at);
+                await waitFor(`!!${q('.vc-toolbar')}`, at + 'the toolbar for an image', 10000);
+                await ev(`${q('.vc-changes')}.click(); true`);
+                await waitFor(`/No text comparison for this file/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'an image has the no-text fallback', 12000);
+                check(await ev(`!!${q('.vc-view-selected')}`), at + 'the fallback offers View selected version');
+                await shoot(`vchg-notext-${w}-${theme}`);
+                await ev(`${q('.vc-view-selected')}.click(); true`);
+                check(await waitFor(`${q('.vc-file')}.getAttribute('aria-pressed') === 'true'`, at + 'View selected version goes to File', 8000).then(() => true, () => false), at + 'File is pressed after View selected version');
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
+
+                // the earlier version cannot be loaded: Retry and View file
+                const u1 = await upload(`gone-${w}-${theme}.md`, V1 + `\n<!-- g${Date.now()} -->`, 'text/markdown'), hexU1 = hexOf(u1);
+                const u2 = await upload(`gone-${w}-${theme}.md`, V2 + `\n<!-- g${Date.now()} -->`, 'text/markdown', hexU1);
+                await ev(`(() => { window.__vchgBlock = ${JSON.stringify(hexU1)}; const f = window.fetch; window.__vchgFetch = f; window.fetch = function (u, ...r) { return window.__vchgBlock && String(u).includes(window.__vchgBlock) ? Promise.resolve(new Response('no', { status: 404 })) : f.call(this, u, ...r); }; return true; })()`);
+                await open(hexOf(u2), `gone-${w}-${theme}.md`, at);
+                await waitFor(`/Earlier version could not be loaded/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'a missing earlier version says so', 15000);
+                check(await ev(`!!${q('.vc-retry')} && !!${q('.vc-keep-file')}`), at + 'the unavailable state offers Try again and View file');
+                await shoot(`vchg-unavailable-${w}-${theme}`);
+                await ev(`window.__vchgBlock = ''; true`);
+                await ev(`${q('.vc-retry')}.click(); true`);
+                check(await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Try again loads the changes', 12000).then(() => true, () => false), at + 'Try again draws the changes once the file is back');
+                await ev(`window.fetch = window.__vchgFetch; document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
+            }
+        }
+    } finally { await killSessions(ev, [{ id: sid, name: sname, type: 'terminal' }]); await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
+    if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
+    console.log('artifact_version_changes_browser: ok');
+})().catch(e => { console.error(e); process.exit(1); });
