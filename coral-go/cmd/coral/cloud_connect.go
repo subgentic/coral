@@ -337,7 +337,7 @@ func (c *cloudClient) connectFlow(ctx context.Context, ui connectUI) int {
 		fmt.Fprintf(ui.out, "Forgot this server's enrollment%s. Its old entry stays in Coral Hub until you revoke it there.\n", labelSuffix(st.Label))
 	}
 	if ui.ask {
-		fmt.Fprintf(ui.out, "\nConnect to Coral Hub (%s)\n", st.HubURL)
+		fmt.Fprintf(ui.out, "Connect to Coral Hub (%s)\n", st.HubURL)
 	}
 	for {
 		// The pairing secret (wire format section 3): made here, put in the link's fragment (which a browser never sends to the Hub) and handed to this Coral in this one local call. Not in an argument, a file or the status.
@@ -359,11 +359,11 @@ func (c *cloudClient) connectFlow(ctx context.Context, ui connectUI) int {
 		}
 		if ui.ask {
 			fmt.Fprint(ui.out, pairingPrompt(st.DeviceWebMode))
-			fmt.Fprintf(ui.out, "\nOpen %s\nYour code %s should already be filled in. Approve it there (from any computer).\n", st.VerificationURL+frag, st.UserCode)
+			fmt.Fprintf(ui.out, "Open %s\nCode %s is filled in. Approve it there, from any computer.\n", st.VerificationURL+frag, st.UserCode)
 			if st.ComputerFingerprint != "" {
 				fmt.Fprintf(ui.out, "%s\n", fingerprintLine(st.ComputerFingerprint))
 			}
-			fmt.Fprintln(ui.out, "\nWaiting for you to approve… (Ctrl-C to cancel)")
+			fmt.Fprintln(ui.out, "Waiting for you to approve… (Ctrl-C to cancel)")
 		} else {
 			// One line, for a log or a script (#3285).
 			fmt.Fprintf(ui.out, "To connect this server to Coral Hub, open %s and enter code %s\n", st.VerificationURL+frag, st.UserCode)
@@ -393,7 +393,7 @@ func (c *cloudClient) connectFlow(ctx context.Context, ui connectUI) int {
 			return 4
 		}
 	}
-	fmt.Fprintf(ui.out, "Connected to Coral Hub as %s.\n", firstNonEmpty(st.Label, "this server"))
+	fmt.Fprintf(ui.out, "\nConnected to Coral Hub as %s.\n", firstNonEmpty(st.Label, "this server"))
 	if ui.ask {
 		if code := c.askAccess(ctx, ui); code >= 0 {
 			return code
@@ -444,11 +444,8 @@ func (c *cloudClient) askAccess(ctx context.Context, ui connectUI) int {
 		ui.flush()
 		ui.in.Discard(ui.in.Buffered())
 	}
-	fmt.Fprint(ui.out, `
-The most Coral Hub may do on this server:
-  1) View      read everything: terminals, chats, all board chat (default)
-  2) Interact  also type into agents and answer their prompts
-  3) Launch    also start, restart and stop agents
+	fmt.Fprint(ui.out, `What may Coral Hub do on this computer?
+  1) View (default): look at terminals and chats    2) Interact: also type into agents    3) Launch: also start and stop agents
 `)
 	ans, ok := ui.prompt("Choose 1, 2 or 3 [1]: ")
 	mode := map[string]string{"": "view", "1": "view", "2": "interact", "3": "launch", "view": "view", "interact": "interact", "launch": "launch"}[strings.ToLower(ans)]
@@ -471,7 +468,7 @@ The most Coral Hub may do on this server:
 			return code
 		}
 	}
-	fmt.Fprintf(ui.out, "Coral Hub access: %s. Change it any time in Settings > Coral Hub and remote access on this computer.\n", mode)
+	fmt.Fprintf(ui.out, "Coral Hub access: %s. Change it in Settings > Coral Hub and remote access.\n", mode)
 	return -1
 }
 

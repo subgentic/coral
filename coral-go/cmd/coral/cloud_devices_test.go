@@ -19,9 +19,9 @@ func withWebMode(mode string) string {
 // coral-hub condition (b): before the person confirms, the computer says in plain words what the paired browser will be able to do and how to lower it here; the words follow the setting; the text comes before the link.
 func TestConnectPromptSaysWhatThePairedBrowserCanDoBeforeTheLink(t *testing.T) {
 	want := map[string]string{
-		"launch":   "This browser will be able to start sessions on this computer",
+		"launch":   "A browser paired now can: start sessions on this computer",
 		"interact": "but not start new ones",
-		"view":     "look at your sessions on this computer, and nothing more",
+		"view":     "A browser paired now can: look at your sessions (more:",
 	}
 	for mode, phrase := range want {
 		fastPoll(t)
@@ -35,9 +35,8 @@ func TestConnectPromptSaysWhatThePairedBrowserCanDoBeforeTheLink(t *testing.T) {
 		require.Equal(t, 0, c.connectFlow(context.Background(), ui), out.String())
 		o := out.String()
 		assert.Contains(t, o, phrase, mode)
-		assert.Contains(t, o, "(access: "+mode+")")
-		assert.Contains(t, o, "read again when the browser pairs", "QA INFO: the mode is read at pairing time, not now")
-		assert.Contains(t, o, "coral cloud devices web-mode view", "how to lower it here")
+		assert.Contains(t, o, "coral cloud devices --help", "where to read more or lower it")
+		assert.Equal(t, 1, strings.Count(o, "A browser paired now can"), "one line, one place")
 		assert.Less(t, strings.Index(o, phrase), strings.Index(o, "Open https://"), "before the link: the person reads it before confirming")
 	}
 }
@@ -49,7 +48,7 @@ func TestConnectPromptIsOnlyForAPersonAndFailsSafeForAnUnknownMode(t *testing.T)
 		p := pairingPrompt(bad)
 		assert.Contains(t, p, "could not be read", bad)
 		assert.Contains(t, p, "start sessions on this computer", "names launch, the most it could be: "+bad)
-		assert.Contains(t, p, "coral cloud devices web-mode view", bad)
+		assert.Contains(t, p, "coral cloud devices --help", bad)
 	}
 	fastPoll(t)
 	f := newFakeCoral(t, ready, enrolled)
@@ -99,5 +98,28 @@ func TestCloudDevicesCommands(t *testing.T) {
 func TestFingerprintLineNamesTheKeyAndSaysWhenNotToApprove(t *testing.T) {
 	l := fingerprintLine("ABCD-EFGH-JKLM-NPQR")
 	assert.Contains(t, l, "ABCD-EFGH-JKLM-NPQR")
-	assert.Contains(t, l, "if the two differ, do not approve")
+	assert.Contains(t, l, "if they differ, do not approve")
+}
+
+// task #23373: the whole connect transcript for a person at a terminal is short (the Operator's 12-line draft), and still has the link, the code, the computer key with its warning and the access question.
+func TestConnectTranscriptIsShortAndKeepsWhatMatters(t *testing.T) {
+	fastPoll(t)
+	f := newFakeCoral(t, ready, enrolled)
+	f.statuses = []string{idle, enrolling, connected}
+	f.connectReply = withWebMode("view")
+	c, _ := newCloudClient(f.srv.URL, "", "connect", io.Discard)
+	var out bytes.Buffer
+	ui := connectUI{out: &out, in: bufio.NewReader(strings.NewReader("3\ny\n")), ask: true, how: "coral cloud connect"}
+	require.Equal(t, 0, c.connectFlow(context.Background(), ui), out.String())
+	o := out.String()
+	n := 0
+	for _, l := range strings.Split(o, "\n") {
+		if strings.TrimSpace(l) != "" {
+			n++
+		}
+	}
+	assert.LessOrEqual(t, n, 13, "short: "+o)
+	for _, want := range []string{"Open https://", "Code ABCD-EFGH is filled in", "do not approve", "Ctrl-C to cancel", "Choose 1, 2 or 3", "Coral Hub access: launch."} {
+		assert.Contains(t, o, want)
+	}
 }
