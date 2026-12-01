@@ -3,7 +3,7 @@
 # round-robin, and each shard runs its share in its own process (its own globals, its own private temp folder). internal/server/routes
 # takes 25 to 33 minutes run as one process, mostly one test after another on a machine that is a quarter used.
 #   tools/test_pkg_sharded.sh <package> <shards> [go test build flags, e.g. -tags fts5]
-# Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout.
+# Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout. SHARD_ONLY=<n> runs only shard n (not the alone phase), to look at one failing shard again.
 set -u
 pkg=$1
 n=$2
@@ -22,13 +22,13 @@ total=$(wc -l < "$dir/all.txt")
 awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[k]++ ? "|" : ""), $0 > f }' "$dir/rest.txt"
 i=0
 while [ "$i" -lt "$n" ]; do
-	if [ -s "$dir/shard$i" ]; then
+	if [ -s "$dir/shard$i" ] && { [ -z "${SHARD_ONLY:-}" ] || [ "$SHARD_ONLY" = "$i" ]; }; then
 		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
 	fi
 	i=$((i + 1))
 done
 wait
-if [ -s "$dir/alone.txt" ]; then
+if [ -s "$dir/alone.txt" ] && [ -z "${SHARD_ONLY:-}" ]; then
 	t0=$(date +%s)
 	"$dir/t.test" -test.paniconexit0 -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
 	ca=$?
@@ -39,12 +39,15 @@ rc=0
 [ "${ca:-0}" = 0 ] || rc=1
 i=0
 while [ "$i" -lt "$n" ]; do
-	if [ -s "$dir/shard$i" ]; then
+	if [ -s "$dir/shard$i" ] && { [ -z "${SHARD_ONLY:-}" ] || [ "$SHARD_ONLY" = "$i" ]; }; then
 		c=$(cat "$dir/code$i")
 		echo "shard $i: exit $c after $(cat "$dir/secs$i") s: $(tail -n 3 "$dir/out$i.txt" | tr '\n' ' ')"
 		if [ "$c" != 0 ]; then
 			rc=1
 			grep -B30 -E '^--- FAIL' "$dir/out$i.txt" | cut -c1-300 | head -150
+			# a timeout or a crash prints no FAIL line: show the panic, the tests that were running, and the stacks that are in test code
+			grep -E -A6 '^(panic:|fatal error:)|^\s+running tests:' "$dir/out$i.txt" | cut -c1-300 | head -40
+			grep -E -B4 '_test\.go:[0-9]+' "$dir/out$i.txt" | cut -c1-300 | head -120
 		fi
 	fi
 	i=$((i + 1))
