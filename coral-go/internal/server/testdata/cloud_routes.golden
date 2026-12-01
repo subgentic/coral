@@ -86,6 +86,7 @@ GET /api/artifacts/series/{series_id} view
 GET /api/artifacts/series/{series_id}/versions view
 GET /api/artifacts/{id} view
 GET /api/artifacts/{id}/comments view
+GET /api/artifacts/{id}/docx-text never
 GET /api/artifacts/{id}/meta view
 GET /api/artifacts/{id}/private view
 GET /api/artifacts/{id}/readers view

@@ -42,6 +42,7 @@ GET /api/artifacts/series/{series_id} | token-session
 GET /api/artifacts/series/{series_id}/versions | token-session
 GET /api/artifacts/{id} | token-session
 GET /api/artifacts/{id}/comments | token-session
+GET /api/artifacts/{id}/docx-text | token-session | operator-only
 GET /api/artifacts/{id}/meta | token-session
 GET /api/artifacts/{id}/review-drafts | token-session
 GET /api/artifacts/{id}/thumbnail | token-session | operator-only

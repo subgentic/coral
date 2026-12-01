@@ -90,6 +90,7 @@ a GET /api/artifacts/{id}/comments
 a GET /api/artifacts/{id}/meta
 b GET /api/artifacts/{id}/private
 b GET /api/artifacts/{id}/thumbnail
+b GET /api/artifacts/{id}/docx-text
 a GET /api/artifacts/{id}/versions
 b GET /api/artifacts/{id}/readers
 b GET /api/auth/hub-origins
