@@ -353,6 +353,9 @@ function saveTeamAgentFromModal() {
         if (config.model && config.model !== _baseModel(added)) added.dataset.modelHand = '1';
         if (isOrchestrator(config.name)) { added.dataset.runsApplied = '1'; if (modalMode && modalMode !== _baseMode(added)) added.dataset.modeHand = '1'; }
         added.dataset.permissionExplicit = modalMode === 'default' || modalMode !== document.getElementById('team-permission-mode')?.value ? '1' : '';
+        // A member added with the Mode the team runs is not one with its own: its form's select was set by setAgentConfig, which counts as a pick, so the launch named Default for it and it ignored
+        // "Workers run as" (task #23419, walk 7 S3: "Not in auto mode: Writer (Default), Editor (Default)"). As an edited member's is, the mark is taken away.
+        if (!added.dataset.permissionExplicit) delete document.getElementById(added.dataset.acfId)?.querySelector('.acf-permission-mode')?.dataset.pickedByPerson;
     }
     _leaveMember();
     _syncTeamMembers(); // a rename can make or lose the Orchestrator
