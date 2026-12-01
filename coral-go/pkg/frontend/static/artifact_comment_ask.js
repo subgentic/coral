@@ -158,7 +158,8 @@ export function createAsk({ st, panel, render, announce, refresh, ownHex, upload
             if (res.results.some(r => r.state === 'queued') && !isSignedOut()) refresh(); // the thread says "Queued for <agent>" at once (#14860)
             if (n) for (const ms of [10000, 30000, 90000]) setTimeout(() => { if (current(k) && !isSignedOut()) refresh(); }, ms); // the agents' replies are replies in the thread: fetched a few times while they work
         } else { k.error = res.error || 'The comment was not sent.'; }
-        redrawAsk(); for (const c of k.queue) redrawStatus(c.id);
+        if (st.bulkSent) render(); else redrawAsk(); // the panel says 'Sent N open comments' now, not at the next poll (which waits out a busy machine: task #23526)
+        for (const c of k.queue) redrawStatus(c.id);
         panel.querySelector('.ac-ask .ac-cancel')?.focus();
     }
     return { resetAsk, canAsk, askSetup, openAsk, openMany: list => { const queue = list.filter(c => canAsk(c) && unsent(c)); if (queue.length) return openAsk(queue[0], queue); }, askBlock, askedNow, unsent, statusWords, fillStatus };
