@@ -157,7 +157,13 @@ func codexPluginHookReview(home string) codexPluginHooks {
 	flush()
 	var out codexPluginHooks
 	for _, p := range plugins {
-		files, _ := filepath.Glob(filepath.Join(codexHome, "plugins", "cache", p.market, p.name, "*", "hooks", "codex-hooks.json"))
+		// Codex 0.172 reads hooks/hooks.json (its state key names that file); hooks/codex-hooks.json is what older Codex and the plugin's own tooling used: the first that exists is read (task #23610).
+		hookFile := "hooks.json"
+		files, _ := filepath.Glob(filepath.Join(codexHome, "plugins", "cache", p.market, p.name, "*", "hooks", hookFile))
+		if len(files) == 0 {
+			hookFile = "codex-hooks.json"
+			files, _ = filepath.Glob(filepath.Join(codexHome, "plugins", "cache", p.market, p.name, "*", "hooks", hookFile))
+		}
 		if len(files) == 0 {
 			continue
 		}
@@ -183,7 +189,7 @@ func codexPluginHookReview(home string) codexPluginHooks {
 						unsure = true
 						continue
 					}
-					key := fmt.Sprintf("%s@%s:hooks/codex-hooks.json:%s:%d:%d", p.name, p.market, codexSnake(event), gi, hi)
+					key := fmt.Sprintf("%s@%s:hooks/%s:%s:%d:%d", p.name, p.market, hookFile, codexSnake(event), gi, hi)
 					if trusted[key] != want {
 						changed = true
 					}

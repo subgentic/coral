@@ -165,3 +165,28 @@ func TestCodexReadIsGuarded(t *testing.T) {
 	_, err = codexReadSmall(dir, 100)
 	assert.Error(t, err, "a directory is refused")
 }
+
+// Task #23610: Codex 0.172.0 reads a plugin's hooks/hooks.json (not hooks/codex-hooks.json) and keeps its trust under "<plugin>@<market>:hooks/hooks.json:<event>:<group>:<handler>". This is what a clean
+// CODEX_HOME with an enabled posthog@posthog plugin (one SessionStart hook, `echo hi`) asked about, and what its config held after "Trust all and continue" (recorded on 0.172.0).
+func TestCodexPluginHookReviewReadsWhatCodex0172Reads(t *testing.T) {
+	const hookFile = `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo hi"}]}]}}`
+	const recordedHash = "sha256:a245b9b8493f2be82aea06c373ef42709b417c1b701a54e5ab76ab728777f4ad"
+	build := func(trust string) string {
+		home := t.TempDir()
+		t.Setenv("CODEX_HOME", "")
+		codex := filepath.Join(home, ".codex")
+		d := filepath.Join(codex, "plugins", "cache", "posthog", "posthog", "1.3.10", "hooks")
+		require.NoError(t, os.MkdirAll(d, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(d, "hooks.json"), []byte(hookFile), 0o644))
+		cfg := "[plugins.\"posthog@posthog\"]\nenabled = true\n\n[tui]\nscreen_reader_detection_done = true\n" + trust
+		require.NoError(t, os.WriteFile(filepath.Join(codex, "config.toml"), []byte(cfg), 0o644))
+		return home
+	}
+	// not trusted yet: the card names the plugin
+	r := codexPluginHookReview(build(""))
+	assert.Equal(t, []string{"posthog"}, r.Changed)
+	assert.Contains(t, codexHookReviewNote(r), "posthog")
+	// trusted as Codex 0.172 wrote it after "Trust all and continue": nothing to name
+	trusted := "\n[hooks.state]\n\n[hooks.state.\"posthog@posthog:hooks/hooks.json:session_start:0:0\"]\ntrusted_hash = \"" + recordedHash + "\"\ntrusted_content_hash = \"sha256:d89960731e4b249886ceecb21b0ad7b96e57b7c9a2b6298d86fa42a7e4227ad0\"\n"
+	assert.Empty(t, codexPluginHookReview(build(trusted)).Changed, "the hash this code computes is the one Codex 0.172 stored")
+}
