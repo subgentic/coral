@@ -1123,7 +1123,7 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
 @media (max-width: 480px) {
     /* #4327: at 200% text the buttons go to a second row instead of squeezing the name out (it was "al…", and gone with a branch beside it): the
        header grows to its rows, the name keeps about 6 characters of room (em: it grows with the text), the branch stays at normal text and goes where the header is narrow for its text (below). */
-    body .terminal-header { padding: 0 6px; flex-wrap: wrap; height: auto; min-height: 36px; row-gap: 2px; } /* body: output.css sets height: 36px and loads after this file */
+    body .terminal-header { padding: 0 6px; } /* body: output.css sets height: 36px and loads after this file */
     .terminal-header-left { flex: 1 1 0; min-width: 3.5em; } /* basis 0: the row wraps only when even 5em of name cannot fit beside the buttons */
     .terminal-header-left .terminal-session-label,
     .terminal-header-left .terminal-identity { min-width: 0; }
