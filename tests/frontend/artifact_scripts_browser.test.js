@@ -182,11 +182,17 @@ const OTHER = 'cd'.repeat(32);
             await ev(`window.__body = ${JSON.stringify(HTML)}`);
 
             await ev(`import(${S}+'state.js').then(m => { m.state.settings.artifact_preview_max_mb='2'; return true; })`);
-            // 8. a file whose bytes decode to more than 2 MiB (the preview allows 2 MiB of bytes; invalid bytes become 3-byte characters): no offer, no frame (kills: the 2 MiB limit off)
-            await ev(`window.__trust.clear(); window.__bodyBytes = new Uint8Array(1536 * 1024).fill(0xff)`);
+            // 8. a file whose bytes decode to more than 2 MiB (the preview allows 2 MiB of bytes; invalid bytes become 3-byte characters): no offer, no frame (kills: the 2 MiB limit off).
+            // Its first KB is HTML: a file whose first KB is not text is a file card, not a preview (task #23280), and never reaches this check (task #23326).
+            await ev(`window.__trust.clear(); window.__bodyBytes = (() => { const b = new Uint8Array(1536 * 1024).fill(0xff), head = new TextEncoder().encode('<!doctype html><p>' + 'x'.repeat(2048) + '</p>'); b.set(head); return b; })()`);
             await open(HEX, false);
             await waitFor(`/Preview is limited to 2 MB/.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, `${w}: the over-limit line for bytes that decode past 2 MiB`, 15000);
             assert.ok(!(await q('.artifact-scripts-ask')) && !(await q('.artifact-scripts-bar')), `${w}: no offer and no scripts for a file past the limit`);
+            // and bytes that are not text from the start are the file card (task #23280): no frame, no offer
+            await ev(`window.__trust.clear(); window.__bodyBytes = new Uint8Array(1536 * 1024).fill(0xff)`);
+            await open(HEX, false);
+            await waitFor(`!!document.querySelector('#artifact-viewer .inline-preview-artifact-fallback')`, `${w}: bytes that are not text are a file card`, 15000);
+            assert.ok(!(await q('.artifact-scripts-ask')) && !(await q('.artifact-scripts-bar')) && !(await q('.artifact-linked-preview iframe')), `${w}: no offer, no scripts and no frame for a file that is not text`);
             await ev(`window.__bodyBytes = null`);
             // 8. over 2 MiB (the preview's own limit, the same number): no frame and no offer
             await ev(`window.__trust.clear(); window.__body = '<p>' + 'x'.repeat(2 * 1024 * 1024 + 10) + '</p>'`);
