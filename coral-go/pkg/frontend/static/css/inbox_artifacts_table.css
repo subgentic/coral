@@ -61,7 +61,7 @@
 /* The Operator's comment on task #22620 (over mock v4): the star right after the checkbox, before the file's icon and name, in the head row and grouped too (a goal head keeps its own tracks, which have no star). */
 .ia-table.ir-table :is(.ir-trow, .ir-head) :is(.ir-sel, [data-col=sel]) { order: -2; }
 .ia-table.ir-table :is(.ir-trow, .ir-head) [data-col=star] { order: -1; }
-.ia-table.ir-table .ir-trow .ir-team { justify-self: start; } /* the team link starts under its header (the mock), not at the track's end */
+.ia-table.ir-table .ir-trow .ir-team { justify-self: start; max-width: 100%; } /* starts under its header; ends in its track, not over the uploader (#23675) */
 /* A computer: the title, the search, Group by, then Filters at the far right, on one line (inbox mock v4 and the Operator's comment, task #22620); page_header.css puts the search on a row of its own. */
 @media (min-width: 768px) {
  #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { flex-wrap: nowrap; }
