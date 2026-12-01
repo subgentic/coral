@@ -96,7 +96,8 @@ const D = 'a'.repeat(64), D2 = 'b'.repeat(64), V1 = 'c'.repeat(64), V2 = 'd'.rep
      await shot(`activity-filters-${width}-${theme}`);
      assert.equal(await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .al-preset')].map(b => b.textContent).join('|')`), 'Today|Last 7 days|Last 30 days', `${at}: the Since field has its quick dates`);
      await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await ev(framesJs(2));
-     await ev(`[...document.querySelectorAll('.al-row[data-kind="file"] button.ir-name')].find(b => /promo-cut-1/.test(b.textContent)).click(); true`); await ev(framesJs(3));
+     await ev(`[...document.querySelectorAll('.al-row[data-kind="file"] button.ir-name')].find(b => /promo-cut-1/.test(b.textContent)).click(); true`);
+     await waitFor(`!!document.querySelector('.activity-file-dialog')`, 'the file dialog', 8000).catch(() => {}); await ev(framesJs(3)); // the dialog's module loads on the click: a slower runner (epoch, frontier) had not drawn it after 3 frames (task #23481)
      assert.ok(await ev(`!!document.querySelector('.activity-file-dialog .activity-file-series')`), `${at}: the file dialog lists the file's versions`);
      await shot(`activity-file-${width}-${theme}`);
      await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.querySelector('.activity-file-dialog')?.closest('dialog, .modal, .coral-dialog')?.remove(); true`);
