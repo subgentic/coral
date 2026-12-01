@@ -56,6 +56,8 @@ const { coralReady } = require('./helpers/wait');
                 const tag = `\n<!-- ${w}-${theme}-${Date.now()} -->`; // each pass has bytes of its own: the store keeps one file per set of bytes
                 const up1 = await upload(name, V1 + tag, 'text/markdown'), hex1 = hexOf(up1);
                 check((await api('POST', `/api/board/${B}/artifacts/${hex1}/review`, { decision: 'changes', comment: 'Add Install and Usage.' })).status < 300, at + 'changes were asked for on v1');
+                const cm = await api('POST', `/api/artifacts/${hex1}/comments?board=${B}`, { body: 'Thread on v1 stays with v1.', anchor: { whole: true } });
+                check(cm.status < 300, at + 'a comment was left on v1: ' + cm.status);
                 const up2 = await upload(name, V2 + tag, 'text/markdown', hex1), hex2 = hexOf(up2);
                 check(up2.status < 300 && hex2 && hex2 !== hex1, at + 'uploaded v2: ' + JSON.stringify(up2.body).slice(0, 160));
                 await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
@@ -71,6 +73,15 @@ const { coralReady } = require('./helpers/wait');
                 check(diff.base.length === 1 && /^v1/.test(diff.base[0]), at + 'the baseline is v1: ' + JSON.stringify(diff.base));
                 check(/Changes since v1: \+8 added, −1 removed|Changes since v1/.test(diff.live) && /8 added/.test(diff.live), at + 'the counts are announced once: ' + diff.live);
                 check(await ev(`!!document.querySelector('#artifact-viewer .artifact-review-approve:not([hidden])') && !document.querySelector('#artifact-viewer .artifact-review-approve').disabled`), at + 'Approve is live on the latest version');
+                const geo = () => ev(`(() => { const v = document.querySelector('#artifact-viewer'), c = v.querySelector('.artifact-viewer-content').getBoundingClientRect(), a = v.querySelector('.artifact-review-approve'), r = v.querySelector('.artifact-review-changes'), foot = v.querySelector('.artifact-viewer-foot').getBoundingClientRect(), main = v.querySelector('.vc-main'), base = v.querySelector('.vc-baseline'), vis = e => !!e && e.getClientRects().length > 0, t = v.querySelector('.ac-toggle'); return { left: Math.round(c.left), width: Math.round(c.width), vw: innerWidth, vh: innerHeight, approveInFoot: !!a && v.querySelector('.artifact-viewer-foot').contains(a), changesInFoot: !!r && v.querySelector('.artifact-viewer-foot').contains(r), approveShown: vis(a), changesShown: vis(r), approveOff: !!a && a.disabled, changesOff: !!r && r.disabled, footBottom: Math.round(foot.bottom), mainH: Math.round(main.getBoundingClientRect().height), baseH: vis(base) ? Math.round(base.getBoundingClientRect().height) : 0, toggle: vis(t), text: v.textContent }; })()`);
+                const g2 = await geo();
+                check(g2.mainH <= 66 || mobile, at + 'the Version row is one inline row, about the mock\'s 59 px: ' + g2.mainH);
+                check(g2.baseH <= 56 || mobile, at + 'the Compare row is one inline row, about the mock\'s 51 px: ' + g2.baseH);
+                if (mobile) {
+                    check(g2.width === g2.vw && g2.left === 0, at + 'the phone dialog fills the width: ' + JSON.stringify([g2.left, g2.width, g2.vw]));
+                    check(g2.approveInFoot && g2.changesInFoot && g2.footBottom >= g2.vh - 1, at + 'Request changes and Approve are in the fixed bottom bar: ' + JSON.stringify(g2));
+                    check(g2.toggle, at + 'Comments has its entry on the phone');
+                }
                 if (mobile) {
                     const m = await ev(`(() => { const t = ${q('.vc-toolbar')}; const ctl = [...t.querySelectorAll('select,button')].filter(e => e.getClientRects().length); return { over: document.documentElement.scrollWidth > innerWidth, dialog: ${q('.vc-diff')}.scrollWidth > ${q('.vc-diff')}.clientWidth + 1, small: ctl.filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.className + ':' + e.getBoundingClientRect().height) }; })()`);
                     check(!m.over && !m.dialog && m.small.length === 0, at + 'a phone has no sideways scroll and 44 px controls: ' + JSON.stringify(m));
@@ -90,6 +101,11 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`!!${q('.vc-older')} && !${q('.vc-older')}.hidden`, at + 'an older version says so', 12000);
                 await waitFor(`!!${q('.artifact-review-state, .vc-older')} && document.querySelector('#artifact-viewer').dataset.contentPending === ''`, at + 'v1 has drawn', 12000);
                 await waitFor(`!!${q('.vc-older:not([hidden])')}`, at + 'the older notice stays once the review of v1 has answered', 12000);
+                const g3 = await geo();
+                check(g3.width === g2.width && g3.left === g2.left, at + 'an older version keeps the same dialog shell: ' + JSON.stringify([g2.left, g2.width, g3.left, g3.width]));
+                check(g3.approveShown && g3.changesShown && g3.approveOff && g3.changesOff, at + 'an older version keeps the decisions in place, off: ' + JSON.stringify(g3));
+                if (mobile) check(g3.approveInFoot && g3.footBottom >= g3.vh - 1, at + 'the phone keeps its bottom bar on an older version: ' + JSON.stringify(g3));
+                else check(/Thread on v1 stays with v1/.test(g3.text) && g3.toggle !== undefined, at + 'the thread left on v1 is still in the dialog on v1');
                 const old = await ev(`(() => { const v = document.querySelector('#artifact-viewer'); const a = v.querySelector('.artifact-review-approve'), r = v.querySelector('.artifact-review-changes'); return { note: v.querySelector('.vc-older').textContent, approve: a ? (a.disabled || a.hidden) : true, request: r ? (r.disabled || r.hidden) : true, focus: document.activeElement === v.querySelector('.vc-version'), back: !!v.querySelector('.vc-latest') }; })()`);
                 check(/Viewing v1/.test(old.note) && /Review decisions apply to the latest version/.test(old.note), at + 'the older notice: ' + old.note);
                 check(old.approve && old.request && old.back, at + 'an older version has decisions off and a Back to latest: ' + JSON.stringify(old));
