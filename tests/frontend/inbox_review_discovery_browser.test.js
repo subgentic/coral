@@ -29,11 +29,13 @@ const BASE = require('./test_base').BASE;
   for(const width of [1280,390]) for(const theme of ['light','dark']) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');
-   await ev(`(()=>{document.documentElement.dataset.theme=${JSON.stringify(theme)};const original=window.fetch.bind(window),json=b=>Promise.resolve(Response.json(b));const rows=[1,2].map(n=>({id:String(n).repeat(64),uri:'coral://artifacts/'+String(n).repeat(64),name:n===1?'plan.md':'QA report.md',produced_by:'Developer',session_id:'producer-'+n,available:true,tags:['for review'],created_at:new Date().toISOString(),goal_id:n,goal_title:n===1?'Build the app':'Check the app',series_id:'review-'+n,version:1}));window.fetch=(url,o)=>{const u=new URL(String(url),location.href);if(u.pathname==='/api/team-artifacts')return json(window.__reviewFixturePage(u,location.href,{'${team}':rows}));return original(url,o);};return true})()`);
+   await ev(`(()=>{document.documentElement.dataset.theme=${JSON.stringify(theme)};const original=window.fetch.bind(window),json=b=>Promise.resolve(Response.json(b));const rows=[1,2].map(n=>({id:String(n).repeat(64),uri:'coral://artifacts/'+String(n).repeat(64),name:n===1?'plan.md':'QA report.md',produced_by:'Developer',session_id:'producer-'+n,available:true,tags:n===1?['for review']:['for review','read'],created_at:new Date().toISOString(),goal_id:n,goal_title:n===1?'Build the app':'Check the app',series_id:'review-'+n,version:1}));window.__discoveryRows=rows;window.fetch=(url,o)=>{const u=new URL(String(url),location.href);if(u.pathname==='/api/team-artifacts')return json(window.__reviewFixturePage(u,location.href,{'${team}':rows}));return original(url,o);};return true})()`);
    await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
    await waitFor(`document.querySelectorAll('.needs-ledger .nl-goal').length===2`,'two review-only goal groups');
    const head=`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.textContent.includes('Build the app'))`;
    assert.match(await ev(`${head}.textContent`),/1 to review: plan\.md/,'collapsed goal names review file');
+   assert.match(await ev(`${head}.textContent`),/1 new/,'collapsed goal shows its unread count');
+   assert.equal(await ev(`[...document.querySelectorAll('.nl-goal')].find(h=>h.textContent.includes('Check the app')).textContent.includes('new')`),false,'read-only goal has no new indicator');
    assert.equal(await ev(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')`),'false');
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='true'`,'goal title expands group');
@@ -41,8 +43,13 @@ const BASE = require('./test_base').BASE;
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='false'`,'goal title collapses group');
    assert.ok(await ev(`[...${head}.querySelectorAll('.ir-link')].some(b=>b.textContent==='Open goal'&&b.getClientRects().length)`),'separate Open goal link is visible');
+   if(width===390)assert.ok(await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').getBoundingClientRect().height>=44`),'phone Open goal has a 44px target');
    assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false,'no horizontal overflow');
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+   await ev(`window.__discoveryRows[0].tags.push('read');import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
+   await waitFor(`!${head}.textContent.includes('new')`,'collapsed goal clears its new indicator when the review is read');
+   await ev(`window.__discoveryRows[0].new_comments=1;import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
+   await waitFor(`${head}.textContent.includes('1 new')`,'new comment restores collapsed goal attention');
    await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').click();true`);
    await waitFor(`location.pathname==='/inbox/goals/${team}/1'`,'separate link opens the selected goal');
   }
