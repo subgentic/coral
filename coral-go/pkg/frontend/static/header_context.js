@@ -1,3 +1,4 @@
+import { importOnce } from './import_once.js';
 /* The selected agent's team and server, under its name in the agent header (#3653: on a phone
  * the header was the only place that names the agent, and it said neither). The team shows when
  * the agent is on a board; the server only when this Coral is a hub with remotes, named as the
@@ -24,6 +25,7 @@ let _shown = null;
 
 export function updateHeaderContext(s) {
     _shown = s || null;
+    importOnce('./agent_reminders_entry.js').then(m => m.syncRemindersEntry(_shown)).catch(() => {});
     const box = document.getElementById('terminal-header-context');
     if (!box) return;
     const { team, server } = headerContext(s);

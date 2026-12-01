@@ -1,5 +1,7 @@
 /* /command mention autocomplete for the command input textarea */
 
+import { importOnce } from './import_once.js';
+import { isCloud, isLocalServer, sessionServer } from './server_base.js';
 import { state } from './state.js';
 import { isDropdownVisible as isFileMentionVisible } from './file_mention.js';
 import { createMentionList, findTriggerStart, highlightRuns } from './mention_list.js';
@@ -33,7 +35,10 @@ function onInput(e) {
     list.start = idx;
     const query = beforeCursor.slice(idx + 1); // text after '/'
 
-    const filtered = fuzzyFilter(state.currentCommands || [], query);
+    const commands = [...(state.currentCommands || [])];
+    const s = state.currentSession;
+    if (s?.type === 'live' && s.session_id && s.agent_type !== 'terminal' && !isCloud() && isLocalServer(sessionServer(s))) commands.push({ name: 'reminders', command: '/reminders', description: 'Reminders for this agent', reminders: true });
+    const filtered = fuzzyFilter(commands, query);
     list.results = filtered;
 
     if (list.results.length === 0) {
@@ -135,6 +140,12 @@ function selectItem(index) {
     const text = input.value;
     const cursor = input.selectionStart;
 
+    if (cmd.reminders) {
+        input.value = text.slice(0, list.start) + text.slice(cursor);
+        list.hide();
+        importOnce('./info_tab.js').then(m => m.openReminders());
+        return;
+    }
     // Replace /query with the full command
     const before = text.slice(0, list.start);
     const after = text.slice(cursor);

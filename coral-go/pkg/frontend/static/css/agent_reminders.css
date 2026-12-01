@@ -4,3 +4,5 @@
 .agent-rem p { margin: 0; }
 .agent-rem-list { display: grid; gap: 12px; }
 .agent-rem .chief-check-actions button { min-height: 44px; }
+.agent-rem-chip { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-primary); font-size: var(--fs-xs); font-weight: 600; }
+.agent-rem-chip-due { color: var(--warning-text); background: rgba(var(--warning-rgb), .1); }
