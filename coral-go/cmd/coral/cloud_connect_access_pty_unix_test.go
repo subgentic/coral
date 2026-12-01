@@ -32,7 +32,7 @@ func TestCloudConnectKeepsTheAccessTypedAfterAStrayEnter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(bin, "cloud", "connect", "--url", f.srv.URL, "--home", t.TempDir())
+	cmd := exec.Command(bin, "cloud", "connect", "--url", f.srv.URL) // the fake wrote its token under CORAL_DATA_DIR, which the child inherits
 	cmd.Env = append(os.Environ(), "CORAL_TELEMETRY_DISABLED=1")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}

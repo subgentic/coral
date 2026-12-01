@@ -39,7 +39,8 @@ type fakeCoral struct {
 	calls       []string // "METHOD path body"
 	// the enrollment, for status/connect/cancel: each status read pops statuses[0]
 	// (the last one stays).
-	statuses []string
+	statuses     []string
+	maxModeReply string // what the server says it saved for PUT /api/cloud/max-mode (empty: {})
 	// connectFail, if set, is the HTTP status /api/cloud/connect answers (with an error body).
 	connectFail       int
 	connectRetryAfter string
@@ -134,6 +135,12 @@ func (f *fakeCoral) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, enrolling)
 	case "/api/cloud/connect/cancel":
 		_, _ = io.WriteString(w, idle)
+	case "/api/cloud/max-mode":
+		if f.maxModeReply != "" {
+			_, _ = io.WriteString(w, f.maxModeReply)
+			return
+		}
+		_, _ = io.WriteString(w, `{}`)
 	default:
 		if f.keyReply != "" && strings.HasPrefix(r.URL.Path, "/api/cloud/link-keys") {
 			_, _ = io.WriteString(w, f.keyReply)
@@ -634,4 +641,19 @@ func TestCloudConnectFlowUncollectedCodeIsOfferedAgainWithoutTheBetaHint(t *test
 	assert.NotContains(t, o, "closed beta")
 	assert.NotContains(t, o, "request access")
 	assert.Equal(t, 2, f.connects, "a new code after it")
+}
+
+// Task #23356: when this computer keeps a lower access than the one chosen, the flow says so and never prints the chosen level as saved.
+func TestCloudConnectSaysWhenTheChosenAccessWasNotSaved(t *testing.T) {
+	fastPoll(t)
+	f := newFakeCoral(t, ready, enrolled)
+	f.statuses = []string{idle, enrolling, connected}
+	f.maxModeReply = `{"configured":true,"state":"connected","max_mode":"view"}`
+	c, _ := newCloudClient(f.srv.URL, "", "connect", io.Discard)
+	require.NotNil(t, c)
+	var out bytes.Buffer
+	ui := connectUI{out: &out, in: bufio.NewReader(strings.NewReader("3\ny\n")), ask: true, how: "coral cloud connect"}
+	assert.Equal(t, 1, c.connectFlow(context.Background(), ui), out.String())
+	assert.Contains(t, out.String(), "Coral Hub access was NOT set to launch: this computer keeps it at view.")
+	assert.NotContains(t, out.String(), "Coral Hub access: launch.")
 }

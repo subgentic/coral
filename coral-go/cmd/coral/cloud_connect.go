@@ -450,8 +450,14 @@ The most Coral Hub may do on this server:
 	if !ok || mode == "" {
 		mode = "view"
 	}
-	if code := c.call(ctx, http.MethodPut, "/api/cloud/max-mode", map[string]string{"mode": mode}, nil, 10*time.Second, nil); code >= 0 {
+	var saved cloudStatusReply
+	if code := c.call(ctx, http.MethodPut, "/api/cloud/max-mode", map[string]string{"mode": mode}, nil, 10*time.Second, &saved); code >= 0 {
 		return code
+	}
+	// What this computer kept, as it answers: never print a level lower than the one chosen as if it were saved (task #23356).
+	if saved.MaxMode != "" && saved.MaxMode != mode {
+		fmt.Fprintf(ui.out, "Coral Hub access was NOT set to %s: this computer keeps it at %s. Change it in Settings > Coral Hub and remote access on this computer.\n", mode, saved.MaxMode)
+		return 1
 	}
 	if mode == "launch" {
 		ans, ok = ui.prompt("Let Coral Hub turn on auto-accept for agents here? [y/N]: ")
