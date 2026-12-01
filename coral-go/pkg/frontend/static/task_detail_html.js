@@ -110,7 +110,7 @@ function _taskWorkflowHtml(task, onPage = false) {
                 ? `<a href="${escapeAttr(coralMatch ? '#' : escapeAttr(href))}" data-artifact-uri="${escapeAttr(uri)}" title="${escapeAttr(uri)}"${coralMatch ? ' data-on-click="task-artifact-open"' : ' target="_blank" rel="noopener noreferrer"'}><strong>${escapeHtml(visibleName(a.name) || uri)}</strong></a>`
                 : `<strong>${escapeHtml(visibleName(a.name))}</strong>`; // a worker's text (Security on #220)
             const uriDisplay = linked ? '' : escapeHtml(uri);
-            return `<div class="task-detail-body">${nameHtml}${a.revision ? ` · ${escapeHtml(a.revision)}` : ''}${uriDisplay ? `<div>${uriDisplay}</div>` : ''}${a.content ? `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(a.content)}</pre>` : ''}</div>`;
+            return `<div class="task-detail-body">${nameHtml}${a.revision ? ` · ${escapeHtml(a.revision)}` : ''}${!onPage && a.digest ? ` · ${escapeHtml(a.digest)}` : ''}${uriDisplay ? `<div>${uriDisplay}</div>` : ''}${a.content ? `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(a.content)}</pre>` : ''}</div>`;
         };
         html += `<details class="task-detail-section"><summary>${workflow.name || workflow.stage ? `Workflow${workflow.name ? `: ${escapeHtml(workflow.name)}` : ''}${workflow.stage ? ` · ${escapeHtml(workflow.stage)}` : ''}` : 'Instructions for the agent'}</summary>
             <div class="task-detail-body">${linked(workflow.instructions || '')}</div>
