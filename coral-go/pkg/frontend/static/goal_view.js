@@ -207,7 +207,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         row.append(h); if (g.title && shortTitle(g.title) !== g.title.trim()) { const full = el('p', 'goals-note', g.title); row.after(full); } // the heading is the short name; the whole title is the line under it (#15245)
         // the title is in the header row: a phone puts the back beside it and the link and actions under (team_page.css), as on the task page
         foldWayBack(main, '.goals-back', '.goals-detail-title');
-        const line = el('div', 'goals-detail-line'); line.append(stateChip(g));
+        const line = el('div', 'goals-detail-line'); line.append(stateChip(g), el('span', 'chip chip-tag goals-detail-team', keyLabel(model.project))); // the owning team beside the state (walk 2; the review desk's head already says it)
         const meta = W.driverLine(g.driver, whenText(g.updatedAt)); if (meta) { const m = el('span', 'goal-card-meta'); const d = String(g.driver || '').trim(); if (d) { m.append('Driver: ', agentLink(d, { board: model.project }), meta.slice(`Driver: ${d}`.length)); } else m.textContent = meta; line.append(m); } // the driver opens its chat (#12182)
         // A small robot button at the end of the detail line (#11004, #15063): copies a line to paste to an agent, which then runs `coral-board goal brief` to read the goal's open tasks and artifacts, and the docs section to read
         const copyBtn = agentCopyButton('goal', () => W.agentBriefLine(g), { className: 'goal-copy-agent' }); // the robot: copies the goal's line and where in the docs to read (#15063)
@@ -357,7 +357,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         for (const [name, rows] of groups) {
             if (!rows.length) continue;
             list.append(el('h3', 'goal-side-group', `${name} ${rows.length}`), TV.tasksTable('goal', rows.map(taskOf), { label: `${name} tasks of ${g.title}`, ctx: { goalTitleOf: (gid) => (goalById(gid) || {}).title || `Goal ${gid}` },
-                open: (task, tr) => openPreviewTask(task, tr.querySelector('.dt-primary')), fold: 'none', sortBar: false, bare: true, state: sideState(g.id, name) }).el);
+                open: (task, tr) => openPreviewTask(task, tr.querySelector('.dt-primary')), fold: 'none', sortBar: false, bare: true, layout: 'fixed', state: sideState(g.id, name) }).el); // Open and Done share one set of columns and one set of widths, so their cells line up (walk 2)
         }
         const total = taskTotal(g, tasks), left = Math.max(tasks.rows.length - tasks.shown, 0) || (tasks.cursor ? Math.max(total - tasks.shown, 1) : 0);
         if (left) list.append(btn('btn goals-more', W.showMoreText(left, PAGE), () => showMoreTasks(g.id)));
@@ -491,7 +491,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (!note) return;
         note.replaceChildren();
         if (!list.length) { note.hidden = true; return; }
-        note.append(document.createTextNode(`${W.waitingReviewsLine(list.length)} `), btn('btn btn-quiet btn-small goal-reviews-link', 'Review them', () => showNeeds(g)));
+        note.append(document.createTextNode(`${W.waitingReviewsLine(list.length)} `), btn('btn btn-small goal-reviews-link', 'Review them', () => showNeeds(g)));
         note.hidden = false;
     }
     function paintWaiting(g, note) {

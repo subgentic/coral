@@ -13,7 +13,7 @@ assert.equal(await ev(`document.querySelectorAll('.goal-decision-progress,.goal-
 assert.equal(await ev(`document.querySelectorAll('.goal-decision-task').length`),0);
 assert.equal(await ev(`document.querySelector('.goal-decision-body').textContent.includes('actlog.out')`),false);
 assert.equal(await ev(`document.querySelector('.goal-decision-body').textContent.includes('Unrelated question')`),false);
-assert.deepEqual(await ev(`Array.from(document.querySelectorAll('.goal-ledger-task-state')).map(n=>n.textContent).filter((v,i,a)=>a.indexOf(v)===i).sort()`),['Blocked','Done','In progress','In review','Parked','Queued','Skipped'].sort());
+assert.deepEqual(await ev(`Array.from(document.querySelectorAll('.goal-ledger-task-state')).map(n=>n.textContent).filter((v,i,a)=>a.indexOf(v)===i).sort()`),['Blocked','Done','In progress','In review','Parked','Queued','Cancelled'].sort());
 assert.equal(await ev(`(()=>{const rows=[...document.querySelectorAll('.gl-task')];let done=false;return rows.every(r=>{const d=r.classList.contains('gl-done');if(done&&!d)return false;done ||= d;return true})})()`),true,'open work before done work');
 assert.equal(await ev(`(()=>{const t=document.querySelector('.gl-task .gl-name[data-task-id="4180"]').closest('.ir-row'),n=t.nextElementSibling;return n?.classList.contains('gl-subject')&&n.dataset.depth==='2'?'4180':'no'})()`),'4180'); // a task's files and questions follow it, two levels in
 assert.equal(await ev(`[...document.querySelectorAll('.gl-subject.gl-done .gl-preview')].some(n=>n.textContent.includes('Use the short title'))`),true,'durable answer under its task');

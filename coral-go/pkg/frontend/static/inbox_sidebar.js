@@ -979,7 +979,7 @@ function newGoalAction() {
     b.addEventListener('click', async () => { // the same door as the home card: with no team it says so and offers Start a team (never a form that cannot create)
         const { startGoalFromHome } = await importOnce('./home_goal.js');
         const fallback = [...new Set(goals.map(g => g.board_id))].map(k => ({ key: k, label: goalTeam({ board_id: k }) })).sort((x, y) => x.label.localeCompare(y.label));
-        startGoalFromHome({ project: goalFilters.team, fallback, onCreated: () => refreshGoals() });
+        startGoalFromHome({ project: goalFilters.team, fallback, onCreated: () => refreshGoals(), openGoal: (team, id) => go({ view: 'inbox-goals', sub: 'goals', id: team, item: id }) });
     });
     return b;
 }

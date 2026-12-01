@@ -108,3 +108,5 @@
 .goals-facts dd .goal-md > :last-child { margin-bottom: 0; }
 
 .goals-detail-title[data-goal-id]::before { content: '#' attr(data-goal-id) ' '; color: var(--text-secondary); } /* the goal's number in front of its short name (#15245) */
+.goals-view-menu .menu-item::before { content: ''; display: inline-block; width: 1.2em; } /* the View menu marks the chosen view (walk 2): every row keeps the mark's room */
+.goals-view-menu .menu-item[aria-checked="true"]::before { content: '\2713'; font-weight: var(--fw-strong); }

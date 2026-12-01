@@ -96,7 +96,7 @@ function _messageWithFiles(message, artifacts) {
 }
 
 /** The task's workflow: its gates, inputs, completion candidate and artifacts. */
-function _taskWorkflowHtml(task) {
+function _taskWorkflowHtml(task, onPage = false) {
     let html = '';
     const workflow = task.workflow;
     if (workflow) {
@@ -110,7 +110,7 @@ function _taskWorkflowHtml(task) {
                 ? `<a href="${escapeAttr(coralMatch ? '#' : escapeAttr(href))}" data-artifact-uri="${escapeAttr(uri)}" title="${escapeAttr(uri)}"${coralMatch ? ' data-on-click="task-artifact-open"' : ' target="_blank" rel="noopener noreferrer"'}><strong>${escapeHtml(visibleName(a.name) || uri)}</strong></a>`
                 : `<strong>${escapeHtml(visibleName(a.name))}</strong>`; // a worker's text (Security on #220)
             const uriDisplay = linked ? '' : escapeHtml(uri);
-            return `<div class="task-detail-body">${nameHtml}${a.revision ? ` · ${escapeHtml(a.revision)}` : ''}${a.digest ? ` · ${escapeHtml(a.digest)}` : ''}${uriDisplay ? `<div>${uriDisplay}</div>` : ''}${a.content ? `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(a.content)}</pre>` : ''}</div>`;
+            return `<div class="task-detail-body">${nameHtml}${a.revision ? ` · ${escapeHtml(a.revision)}` : ''}${uriDisplay ? `<div>${uriDisplay}</div>` : ''}${a.content ? `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(a.content)}</pre>` : ''}</div>`;
         };
         html += `<details class="task-detail-section"><summary>${workflow.name || workflow.stage ? `Workflow${workflow.name ? `: ${escapeHtml(workflow.name)}` : ''}${workflow.stage ? ` · ${escapeHtml(workflow.stage)}` : ''}` : 'Instructions for the agent'}</summary>
             <div class="task-detail-body">${linked(workflow.instructions || '')}</div>
@@ -131,7 +131,8 @@ function _taskWorkflowHtml(task) {
                 ${(review.artifacts || []).map(artifactHtml).join('')}
                 ${pool ? `<div class="task-detail-body">${escapeHtml(pool.text)}<br>Review areas: ${escapeHtml(pool.areas.join(', ') || 'All areas')}</div>` : review.released_by ? `<div class="task-detail-body">Waiting for the Orchestrator to pick reviewers.<br>Released by ${escapeHtml(review.released_by)}, ${escapeHtml(whenWords(review.released_at))}${review.release_reason ? `: ${escapeHtml(review.release_reason)}` : ''}</div>` : '<div class="task-detail-body">The agent still holds this task. An orchestrator can release it with coral-board task release-review.</div>'}</div>`;
         }
-        if (workflow.artifacts?.length) html += `<div class="task-detail-section"><div class="task-detail-label">Completion artifacts</div>${workflow.artifacts.map(artifactHtml).join('')}</div>`;
+        const done = (workflow.artifacts || []).filter(a => !(onPage && /^coral:\/\/artifacts\//i.test(String(a.uri || '')))); // the page's own Artifacts section lists the stored files: each name once, and never a sha256 (walk 2)
+        if (done.length) html += `<div class="task-detail-section"><div class="task-detail-label">Completion artifacts</div>${done.map(artifactHtml).join('')}</div>`;
     }
     return html;
 }
@@ -309,7 +310,7 @@ function _taskLiveCostHtml(liveCost) {
 
 /** What a task's page shows beyond its own facts (#7644): the instruction revision, the workflow with its review and artifacts, the verification line, the tasks it waits for and the cost. The same escaped markup as the dialog's. */
 export function taskExtraHtml(task, liveCost) {
-    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task) + _taskBlockedByHtml(task) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
+    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task, true) + _taskBlockedByHtml(task) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
 }
 
 export function _taskDetailHtml(task, liveCost) {

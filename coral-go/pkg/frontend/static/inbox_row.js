@@ -36,7 +36,7 @@ function svg(name) {
 
 // ── words ──
 const STATES = { in_progress: ['In progress', 'blue', 'active'], review_pending: ['In review', 'purple', 'inreview'], blocked: ['Blocked', 'amber', 'blocked'], parked: ['Parked', 'amber', 'blocked'],
-    completed: ['Done', 'green', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Skipped', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
+    completed: ['Done', 'green', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Cancelled', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
 /** A task's status as every view says it: { text, tone, ring }, or null when it is not known (no pill, an empty ring box). */
 export function taskState(status) { const s = STATES[status]; return s ? { text: s[0], tone: s[1], ring: s[2] } : null; }
 const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'Document', html: 'Web page', image: 'Image', table: 'CSV table', code: 'Code', message: 'Saved message', book: 'Knowledge' };
@@ -118,7 +118,7 @@ function segNode(s, i) {
     if (s.quote != null) return make('span', 'ir-quote', `“${txt(s.quote)}”`);
     if (s.strong != null) return make('strong', '', txt(s.strong));
     if (s.agent) { if (!txt(s.agent.name).trim()) return null; const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
-    if (s.goal) { const n = numbered(linkOr(s.goal, 'ir-link', '', `ctx:${i}`), 'goal', s.goal.id, txt(s.goal.title)); n.prepend(parts.goalFlag()); return n; } // mock v4: the goal's flag, in its colour, before #ID
+    if (s.goal) { const n = numbered(linkOr(s.goal, 'ir-link', '', `ctx:${i}`), 'goal', s.goal.id, txt(s.goal.title)); n.prepend(parts.goalFlag()); if (s.goal.long && s.goal.title) n.append(` ${txt(s.goal.title)}`); return n; } // mock v4: the goal's flag, in its colour, before #ID; with no goal row above it (Flat tasks) the title follows the number
     if (s.task) { const n = numbered(linkOr(s.task, 'ir-link', '', `ctx:${i}`), 'task', s.task.id, txt(s.task.title)); if (!taskLabel(s.task.id, s.task.title).review) return n; const w = make('span'); w.append('Reviewing ', n); return w; } // mock v4: 'task #ID Title'; a review task reads 'Reviewing task #N' (task 22677)
     if (s.to) { const w = make('span', 'ir-reply'), st = make('strong'); st.append(agentLink(s.to.name, { board: s.to.board, session: s.to.session })); w.append('to ', st); return w; } // a reply's agent; its quote is the line above (contextNodes)
     if (s.reply) { const w = make('span', 'ir-reply'); const st = make('strong'); st.append(agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', st); return w; } // the agent is bold, as a context line's own agent is

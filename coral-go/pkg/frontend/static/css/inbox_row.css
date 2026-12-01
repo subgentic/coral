@@ -47,7 +47,8 @@
 :is(.ir-context, .ir-quote-line) { line-height: var(--ir-lh-ctx); overflow-wrap: anywhere; }
 .ir-context :is(.ir-link, a[data-route]) { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } /* a subject stays one line; the question and command still wrap */
 .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
-.ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; } /* inline-block: the hover underline is under the title's words, not its #id */
+.ir-id { font-weight: var(--fw-regular); color: var(--text-muted); margin-right: 6px; display: inline-block; }
+.ir-goal .ir-title .ir-id { color: var(--state-review); } /* a goal's number wears the flag's colour, so it does not read as a task's (walk 2) */ /* inline-block: the hover underline is under the title's words, not its #id */
 .ir-ver { font-weight: var(--fw-regular); color: var(--text-muted); margin-left: 6px; flex: none; white-space: nowrap; }
 .ir-badge { flex: none; margin-left: 8px; color: var(--ir-tone, var(--text-secondary)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); white-space: nowrap; vertical-align: middle; } /* mock v4's inline badge ('PR #418', a host): a .chip with a ring */
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

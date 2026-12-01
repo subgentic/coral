@@ -27,11 +27,10 @@
 #group-table-view[data-group='hub-inbox:goals'] .goals-view-menu{order:4;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .list-bar-toggle{order:4;flex:none}
 #group-table-view[data-group='hub-inbox:goals'] .goals-fold-all{order:5;flex:none}
-#group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .fold-all-label{display:none}
 #group-table-view[data-group='hub-inbox:goals'] .team-tb-action{order:6;margin-left:auto;flex:none}
 }
 #group-table-view[data-group='hub-inbox:goals'] .session-group-count{display:none}
-@media(min-width:761px){#group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .material-icons{display:none}}
+#group-table-view[data-group='hub-inbox:goals'] .goals-fold-all .material-icons{display:none}
 #group-table-view[data-group='hub-inbox:goals'] .group-table-node{margin-top:0}
 #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar{margin-bottom:0}
 /* Goals has no selection bar to reserve below its controls. */

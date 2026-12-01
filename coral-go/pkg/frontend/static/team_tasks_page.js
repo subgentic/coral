@@ -446,7 +446,7 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
     else if (task.status === 'pending' && task.assigned_to) { const w = el('span', 'text-muted-sm', ' Waiting for '); w.append(agentLink(task.assigned_to, { board: task.board_id || task.project || '' }), ' to pick it up.'); line.append(w); } // the assignee opens its chat (#12182)
     line.append(agentCopyButton('task', () => `Task #${task.id} (${String(task.title || '').replace(/\s+/g, ' ').trim().slice(0, 80)}): run coral-board task detail ${task.id}`));
     if (ctx.teamLink) {
-        const links = el('div', 'goal-back-row'), teamLink = el('a', 'goal-team-link inbox-team-link', 'Open on team page');
+        const links = el('div', 'goal-back-row'), teamLink = el('a', 'btn btn-small goal-team-link inbox-team-link', 'Open on team page');
         teamLink.href = ctx.teamLink; teamLink.setAttribute('data-route', '');
         teamLink.setAttribute('aria-label', `Open task ${task.id} on its team page`);
         links.append(back, teamLink, h); page.append(links, line); // the title is in the row: a phone puts the way back beside it (foldWayBack below), the team link on the line under (team_page.css)
