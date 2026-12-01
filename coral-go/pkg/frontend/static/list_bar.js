@@ -4,6 +4,7 @@
  * own *_filters.js, which is pure). The classes are list-bar-* (agentic.css, touch.css); the ids come from the spec so two bars never share one. */
 
 import { markHidden } from './visible_marks.js';
+import { MORE_DOTS_SVG } from './html_escape.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -32,10 +33,8 @@ export function buildMoreMenu(id, items, noun = '') {
     const btn = make('button', 'btn btn-quiet btn-icon sidebar-collapse-btn list-bar-more-btn'); btn.type = 'button'; btn.id = `${id}-more`;
     // named "More actions", not "More": a page's header has a More button too, and the team page's Board tab shows both at 390 px (#7713)
     btn.title = name; btn.setAttribute('aria-label', name); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', `${id}-more-menu`);
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    for (const [k, v] of [['width', '18'], ['height', '18'], ['viewBox', '0 0 24 24'], ['fill', 'currentColor'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
-    for (const x of [5, 12, 19]) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', String(x)); c.setAttribute('cy', '12'); c.setAttribute('r', '1.8'); svg.append(c); }
-    btn.append(svg);
+    // Fixed shared icon markup only; menu labels and chip names remain textContent.
+    btn.innerHTML = MORE_DOTS_SVG.replace('width="14" height="14"', 'width="18" height="18"');
     const menu = make('div', 'menu team-more-menu list-bar-more-menu'); menu.id = `${id}-more-menu`; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', name);
     // items may be a function: a menu whose words depend on state (Pause board / Resume board) is drawn again each time its button is pressed, before it opens
     const fill = () => {
@@ -201,12 +200,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
         if (!silent && hooks.onPanel) hooks.onPanel(open);
         if (open && focus) focusFirstField();
     };
-    const closeMenu = (focus) => {
-        if (menu.hidden || (!tog && inline)) return;
-        if (tog) setOpen(false, { silent: false });
-        else { menu.hidden = true; filterBtn.setAttribute('aria-expanded', 'false'); }
-        if (focus) (tog || filterBtn).focus();
-    };
+    const closeMenu = (focus) => { if (tog) { if (!menu.hidden) { setOpen(false, { silent: false }); if (focus) tog.focus(); } return; } if (inline || menu.hidden) return; menu.hidden = true; filterBtn.setAttribute('aria-expanded', 'false'); if (focus) filterBtn.focus(); };
 
     if (!noSearch) {
         q.addEventListener('input', () => { clearQ.hidden = !q.value; typed({ ...f, q: q.value }); });
