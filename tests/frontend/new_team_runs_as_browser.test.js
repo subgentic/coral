@@ -53,7 +53,7 @@ const BASE = require('./test_base').BASE;
         check(new RegExp(`${workers[0]}: [^.]*Big[^.]*, set by hand`, 'i').test(line), `the member edited by hand says so in the line: ${line}`);
         // a risky Mode asks first, naming the row's members; Cancel puts the choice back
         const before = await val('team-set-orch-mode');
-        await pick('team-set-orch-mode', 'bypassPermissions'); await settle(400);
+        await ev(`(() => { const m = document.getElementById('team-set-orch-mode'); m.value = 'bypassPermissions'; m.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('team-runs-apply-btn').click(); return true; })()`); await settle(400); // staged, then Apply changes asks (task #23238)
         let c = await confirmState();
         check(c.open && /Bypass permissions for the Orchestrators/.test(c.title), `Bypass on the Orchestrators row asks first: ${JSON.stringify(c)}`);
         check(await val('team-set-orch-mode') === before, 'the box is put back while the question is open');
