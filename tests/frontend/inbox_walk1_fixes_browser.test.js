@@ -74,6 +74,7 @@ const { guardSettings } = require('./helpers/settings_guard');
 
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) for (const theme of ['light', 'dark']) {
             const at = `${w} ${theme}`;
+            const shot = async name => { if (!process.env.CORAL_SCREENSHOT_DIR) return; await new Promise(r => setTimeout(r, 250)); require('fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('fs').writeFileSync(require('path').join(process.env.CORAL_SCREENSHOT_DIR, `walk1-${name}-${w}-${theme}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }; // sleep-ok: the repaint before a picture
             await load(w, h, mobile, theme);
 
             // ── 2: the Saved row names the team and the writer ──
@@ -83,6 +84,7 @@ const { guardSettings } = require('./helpers/settings_guard');
             const sv = await ev(`(() => { const r = ${row}; if (!r) return null; const t = r.querySelector('.ir-team'), a = r.querySelector('.ir-agent'); return { team: t ? t.textContent.trim() : '', agent: a ? a.getAttribute('aria-label') : '', text: r.textContent.replace(/\\s+/g, ' ') }; })()`);
             check(!!sv && sv.team === LABEL && !sv.text.includes(B), `2 ${at}: the saved row's team is the team's name (${LABEL}), not the board id (${B}): ${JSON.stringify(sv)}`);
             check(!!sv && sv.agent === `Open ${WHO}`, `2 ${at}: the saved row's avatar is who wrote it: ${JSON.stringify(sv)}`);
+            await shot('saved');
 
             // ── 4: Files, empty, says where a file is saved from ──
             const files = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view button, #group-table-view [role="radio"], #group-table-view label')].find(x => /^Files\\s*\\d+$/.test(x.textContent.trim())); return b ? Number(/\\d+/.exec(b.textContent)[0]) : -1; })()`);
@@ -110,6 +112,7 @@ const { guardSettings } = require('./helpers/settings_guard');
             check(elsewhere && !!em && em.buttons.some(b => /^1 in Activity$/.test(b.t)) && em.buttons.some(b => /^1 in Artifacts$/.test(b.t)), `5 ${at}: the empty result names the matches elsewhere: ${JSON.stringify(em)}`);
             check(!!em && !/Team, Goal, or Kind/.test(em.text + em.before) && em.text.includes(`“${Q}”`) && !/Filtered by/.test(em.text), `5 ${at}: it names the search, and no filter that is not set: ${JSON.stringify(em && { text: em.text, before: em.before })}`);
             check(!!em && em.buttons.length >= 2 && em.buttons.every(b => b.on && (!mobile || b.h >= 44)), `5 ${at}: the buttons are on screen${mobile ? ', 44 px tall' : ''}: ${JSON.stringify(em && em.buttons)}`);
+            await shot('search-elsewhere');
             if (em && em.buttons.some(b => /in Activity$/.test(b.t))) {
                 await ev(`[...document.querySelectorAll('#group-table-view .inbox-empty-elsewhere button')].find(b => /in Activity$/.test(b.textContent.trim())).click(); true`);
                 const went = await waitFor(`document.getElementById('group-table-view')?.dataset.group === 'hub-inbox:activity' && [...document.querySelectorAll('#group-table-view .al-row')].some(r => r.textContent.includes(${JSON.stringify(Q)}))`, 'Activity with the search', 15000).then(() => true, () => false);
@@ -123,10 +126,12 @@ const { guardSettings } = require('./helpers/settings_guard');
             await waitFor(`[...document.querySelectorAll('#group-table-view .al-row')].some(r => r.textContent.includes(${JSON.stringify(Q)}))`, `${at}: the save's row`, 15000).catch(e => failures.push(e.message));
             const ar = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].filter(r => r.textContent.includes(${JSON.stringify(Q)})).map(r => ({ text: r.textContent.replace(/\\s+/g, ' ').trim(), team: (r.querySelector('.ir-team') || {}).textContent || '', agent: (r.querySelector('.ir-agent') || { getAttribute: () => '' }).getAttribute('aria-label') }))`);
             check(ar.length === 1 && ar[0].team.trim() === LABEL && ar[0].agent === `Open ${WHO}` && /Saved/.test(ar[0].text), `3 ${at}: one Activity row for the save, with its words, ${LABEL} and ${WHO}: ${JSON.stringify(ar)}`);
+            await shot('activity-saved');
             await search('');
             await waitFor(`[...document.querySelectorAll('#group-table-view .al-row')].some(r => /Changed settings|CLI paths/.test(r.textContent))`, `${at}: the settings row`, 15000).catch(e => failures.push(e.message));
             const st = await ev(`[...document.querySelectorAll('#group-table-view .al-row')].filter(r => /Changed settings|CLI paths|cli_path/.test(r.textContent)).map(r => r.textContent.replace(/\\s+/g, ' ').trim()).slice(0, 4)`);
             check(st.some(t => /CLI paths/.test(t)) && !st.some(t => /cli_path_claude|a row in Needs you/.test(t)), `7 ${at}: the settings row names CLI paths, not the key or "a row in Needs you": ${JSON.stringify(st)}`);
+            await shot('activity-settings');
 
             // ── 10: Activity's status chips are whole, an agent's long ones included ──
             const fit = await ev(`(async () => {
