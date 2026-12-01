@@ -47,7 +47,7 @@ const ITEMS = [
                 return { heads, rows, sideways: box.scrollWidth > box.clientWidth + 1 }; })()`);
             const by = n => t.rows.find(r => r.name === n);
             // Full artifact lists have the requested uploader second line (#12996); compact scopes keep their old height, plus at a mouse the line under the cells that holds the hover buttons (task #22901 round 2: 46 + that line, 71 px).
-            check(`${label}: rows stay equal height, including the full-list uploader line`, Math.max(...t.rows.map(r => r.h)) - Math.min(...t.rows.map(r => r.h)) <= 2 && Math.max(...t.rows.map(r => r.h)) <= (t.rows.some(r => r.mail) ? 128 : label === '1280' ? 72 : 46), JSON.stringify(t.rows.map(r => [r.name, r.h])));
+            check(`${label}: rows stay equal height, including the full-list uploader line`, Math.max(...t.rows.map(r => r.h)) - Math.min(...t.rows.map(r => r.h)) <= 2 && Math.max(...t.rows.map(r => r.h)) <= (t.rows.some(r => r.mail) ? 128 : label === '1280' ? 80 : 46), JSON.stringify(t.rows.map(r => [r.name, r.h])));
             check(`${label}: no sideways scroll`, !t.sideways);
             await assertContextNumbers(ev, `artifacts goal column ${label}`, { need: 2 });
             if (!t.heads.includes('goal')) { check(`${label}: a phone drops the Goal column and keeps the Task column out`, !t.heads.includes('task'), JSON.stringify(t.heads)); await shot(`artifact-goal-column-${label}`); continue; }

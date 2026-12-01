@@ -112,7 +112,7 @@ const WORLD = `(() => {
     await ev(`document.querySelector('.ir-head [data-ir-ctl="sort:name"]').click();true`);await waitFor(`!document.querySelector('.ia-table > .ir-group')`,'sort leaves grouping',6000);
     await ev(`document.querySelector('.ia-table .ir-name').click();true`);await waitFor(`!!document.querySelector('.inbox-detail-pane:not([hidden])')`,'detail pane opens',6000);
     for(const grouped of [false,true]){
-     if(grouped){await ev(`document.querySelector('.artifact-table-controls button').click();true`);await waitFor(`!!document.querySelector('.ia-table > .ir-group')`,'narrow grouped table',6000);}
+     if(grouped){await ev(`[...document.querySelectorAll('.artifact-table-controls button')].find(b=>/^Group/.test(b.textContent)).click();true`);await waitFor(`!!document.querySelector('.ia-table > .ir-group')`,'narrow grouped table',6000);}
      for(const size of [1050,930,900,870,830,770,650,550,430]){
       await ev(`document.querySelector('.inbox-artifacts-table').style.width='${size}px';true`);await ev(framesJs(3));
       const bounds=await ev(`(()=>{const l=document.querySelector('.ia-table');return {w:l.clientWidth,s:l.scrollWidth}})()`);if(bounds.s>bounds.w+1)failures.push('container '+size+' grouped '+grouped+' overflow '+JSON.stringify(bounds));
