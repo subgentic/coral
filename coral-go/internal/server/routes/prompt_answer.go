@@ -1519,7 +1519,7 @@ func trustDialogOf(s promptScreen) bool {
 	}
 	for _, text := range []string{s.Title, s.Question} {
 		t := strings.ToLower(strings.TrimSpace(text))
-		if strings.HasPrefix(t, "hooks need review") || strings.HasPrefix(t, "do you trust the files") {
+		if strings.HasPrefix(t, "hooks need review") || strings.HasPrefix(t, "do you trust the files") || strings.HasPrefix(t, "trust this folder?") { // the last is Codex 0.172's (task #23459)
 			return true
 		}
 	}
