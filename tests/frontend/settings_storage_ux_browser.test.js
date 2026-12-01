@@ -143,6 +143,17 @@ const GIB = 1024 ** 3;
         await yesWithKeys();
         await waitFor(`/^Saved 1 MiB from 1 item\\.$/.test((document.getElementById('settings-storage-result')?.textContent ?? ''))`, 'the Shrink result', 8000);
         assert.equal(await ev(`document.activeElement.id`), 'settings-storage-shrink', 'the focus is back on Shrink');
+        console.log('6. A confirmation keeps the focus a key moved: a frame that comes later does not send it back to Cancel (task #23377)');
+        await ev(`window.__dry = { kinds: { diffs: { count: 1, bytes: 1048576 } }, freed: 1048576 }; true`);
+        await focusAsk('settings-storage-shrink');
+        await press('Enter', 'Enter', 13);
+        await waitFor(`getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, 'the Shrink confirmation again', 8000);
+        await waitFor(`document.activeElement && document.activeElement.closest('#confirm-modal') && document.activeElement.id !== 'confirm-modal-yes'`, 'focus on Cancel', 4000);
+        await press('Tab', 'Tab', 9);
+        assert.equal(await ev(`document.activeElement.id`), 'confirm-modal-yes', 'Tab moved to the confirming button');
+        await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))`);
+        assert.equal(await ev(`document.activeElement.id`), 'confirm-modal-yes', 'two frames later the focus is still where the key put it (it flew back to Cancel, so the next Enter cancelled: the gate\'s timed-out Shrink result)');
+        await press('Escape', 'Escape', 27);
         console.log('PASS');
     } catch (e) {
         console.error(e && e.stack || e);
