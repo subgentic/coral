@@ -66,7 +66,7 @@ function place(toggle, menu) {
 
 // A refresh may replace a row and all its action closures. Reopen only on the
 // same row in the same folder, using the newly rendered menu and current data.
-function restoreRowMenu(previous, anchor) {
+function restoreRowMenu(previous, anchor, irAnchor) {
     if (current !== previous) return;
     const active = document.activeElement;
     const restoreFocus = active === document.body || !active?.isConnected || previous.menu.contains(active) || active === previous.toggle;
@@ -77,6 +77,7 @@ function restoreRowMenu(previous, anchor) {
         t.className === anchor.toggleClass && t.getAttribute('aria-label') === anchor.label);
     const focus = previous.focus;
     closeMenus();
+    if (irAnchor && !toggle) { const again = [...document.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === irAnchor.key && r.getClientRects().length && irAnchor.kinds.every(c => r.closest('.ir-list')?.classList.contains(c)))?.querySelector(`[data-ir-ctl="${irAnchor.ctl}"]`); if (again && !again.getAttribute('aria-controls') && !again.dataset.irOpening) again.click(); return; } // the list's own redraw (swapRows) has already pressed it when it kept the list: once is enough
     if (!toggle || toggle.disabled || !toggle.getClientRects().length) return;
     const menu = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!menu || !items(menu).length) return;
@@ -107,7 +108,8 @@ export function openMenu(toggle, { focusFirst = true } = {}) {
         current.restore = liftTableMenu(toggle, menu);
         const row = toggle.closest('tr[data-key]'), scope = toggle.closest('#group-table-view');
         const anchor = row && scope ? { scope, group: scope.dataset.group, key: row.dataset.key, toggleClass: toggle.className, label: toggle.getAttribute('aria-label') } : null;
-        current.observer = new MutationObserver(() => { if (!toggle.isConnected || !menu.isConnected) restoreRowMenu(previous, anchor); });
+        const irRow = toggle.closest('.ir-row[data-row-key]'), irAnchor = irRow ? { key: irRow.dataset.rowKey, ctl: toggle.dataset.irCtl, kinds: [...(irRow.closest('.ir-list')?.classList || [])].filter(c => !c.startsWith('ir-')) } : null; // a row list's row has no tr[data-key]: when a redraw replaces the whole list (not its rows), the menu opens again on the row that is there now (task #23526)
+        current.observer = new MutationObserver(() => { if (!toggle.isConnected || !menu.isConnected) restoreRowMenu(previous, anchor, irAnchor); });
         current.observer.observe(document.body, { childList: true, subtree: true });
     } else place(toggle, menu);
     if (focusFirst) items(menu)[0]?.focus({ preventScroll: true }); // the placed menu is already on screen: taking focus must not scroll the dialog (that scroll would close the menu, #12909)
