@@ -28,6 +28,7 @@ const KEEP = [
     ['live_history.js', 'the reply from the server'],                 // this Coral's own answer
     ['saved_marks.js', 'the server sent a bookmark'],
     ['waiting.js', 'the server did not answer'],
+    ['waiting_send.js', 'the server did not answer'], // Send these now, moved out of waiting.js (task #23579)
     ['editions.js', 'multi-server-hub'],                              // the address of a docs page, not a word on screen
 ];
 const KEEP_TEMPLATE = ['MCP servers', 'Board Server', 'Lost connection to server', 'build server, test runner'];

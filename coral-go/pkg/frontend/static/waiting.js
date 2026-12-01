@@ -2,6 +2,7 @@
  * message stays on the board. The agent view says what is there (the row's board_unread and skipped_send), lists it on request (GET /waiting) and has Send now, the Operator's own action: the server
  * types the board nudge into the agent's input box whether or not it is in the middle of a turn, and never into a prompt that is open or over a draft. */
 import { registerActions } from './actions.js';
+import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
@@ -57,14 +58,8 @@ export function tokenProblemText(row) {
     return row.coral_token_problem.trim().slice(0, 200);
 }
 
-/** What is said after a Send now, from the server's answer. */
-export function sendNowToast(r) {
-    if (r && r.nothing_waiting) return 'No unread team messages wait for this agent.';
-    if (r && r.draft_in_box) return 'There is a draft in the agent\'s input box: nothing was sent. Send or clear it first.';
-    if (r && r.prompt_open) return 'A prompt is open in the agent\'s terminal: nothing was sent into it. Answer it first.';
-    if (r && r.sent) return 'Sent now.';
-    return 'Not sent' + (r && typeof r.why === 'string' && r.why ? ': ' + r.why : '.');
-}
+let _onRow = null; // waiting_send.js's watch over the open agent's rows after a Send now (lazy: Send these now loads it, task #23579)
+export const watchRows = fn => { _onRow = fn; };
 
 /** The agent view's one line and its Options link; Send these now, Show terminal and the list are in the panel Options opens. Written only on a change (#5010's budget). */
 export function syncWaitingNotice(row) {
@@ -89,6 +84,7 @@ export function syncWaitingNotice(row) {
     const help = document.getElementById('composer-waiting-record-help');
     if (help && help.hidden === paused) help.hidden = !paused;
     if (!on || token) closeList();
+    _onRow?.(row);
 }
 
 function closeList() {
@@ -192,23 +188,6 @@ async function dismissNow() {
         closeList();
     } catch (e) {
         showToast('Not dismissed: ' + (e && e.message ? e.message : 'the server did not answer.'));
-    } finally { busy = false; }
-}
-
-async function sendNow() {
-    const s = state.currentSession;
-    if (!s || busy) return;
-    busy = true;
-    try {
-        const resp = await serverFetch(currentServer(), url(s, '/send'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ agent_type: s.agent_type, session_id: s.session_id }),
-        });
-        if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `Not sent (HTTP ${resp.status}).`)); return; }
-        showToast(sendNowToast(await resp.json()));
-    } catch (e) {
-        showToast('Not sent: ' + (e && e.message ? e.message : 'the server did not answer.'));
     } finally { busy = false; }
 }
 
@@ -323,7 +302,7 @@ export async function recordAllAgents() {
 
 registerActions({
     'waiting-toggle': () => toggleList(),
-    'waiting-send-now': () => sendNow(),
+    'waiting-send-now': () => importOnce('./waiting_send.js').then(m => m.sendNow()),
     'waiting-dismiss': () => dismissNow(),
     'agent-record': () => recordAgent(),
     'agent-record-all': () => recordAllAgents(),
