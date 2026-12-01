@@ -419,3 +419,9 @@
 
 :root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 @media (max-width:767px), (pointer:coarse) { .needs-ledger .nl-question button { min-width: 44px; min-height: 44px; } }
+
+/* A plain Answer occupies line 3 under its agent, alongside the row actions. */
+@media (min-width:768px) and (pointer:fine) {
+    .needs-ledger .nl-question:not(:has(.ir-body)):has(.nl-answer-only) > .ir-main > .ir-own { grid-row: 3; margin-top: 4px; }
+    .needs-ledger .nl-question .nl-answer-only { margin-top: 0; }
+}
