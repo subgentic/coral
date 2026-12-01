@@ -20,10 +20,11 @@ const BASE = require('./test_base').BASE;
                 window.__ri = await import(root + 'info_tab.js');
                 window.__rh = await import(root + 'header_context.js');
                 window.__remRows = [
-                    {id:1,name:'API reminder',origin:'operator',state:'none',schedule_kind:'once',at:'2030-01-02T09:00'},
+                    {id:1,name:'API reminder',origin:'operator',state:'none',schedule_kind:'once',at:'2030-01-02T09:00',next_at:'2030-01-02T09:00:00Z'},
                     {id:2,name:'CLI reminder',origin:'agent',state:'open',delivery:'delivered',schedule_kind:'once',at:'2026-11-18T14:00'},
                     {id:3,name:'Held reminder',origin:'operator',state:'open',delivery:'held',schedule_kind:'once',at:'2026-11-18T14:00'},
-                    {id:4,name:'Off reminder',origin:'operator',state:'none',paused:true,schedule_kind:'interval',every_minutes:15}
+                    {id:4,name:'Off reminder',origin:'operator',state:'none',paused:true,schedule_kind:'interval',every_minutes:15,next_at:null},
+                    {id:8,name:'Repeating reminder',origin:'agent',state:'none',schedule_kind:'interval',every_minutes:30,next_at:'2031-03-04T12:15:00Z'}
                 ].map(r => ({...r,target_board:'rem-team',target_session:'rem-sid'}));
                 window.__remRows.push({id:5,name:'Other agent',target_board:'rem-team',target_session:'other'});
                 window.__remRows.push({id:6,name:'Other team',target_board:'other-team',target_session:'rem-sid'});
@@ -48,9 +49,13 @@ const BASE = require('./test_base').BASE;
                 window.__rh.updateHeaderContext(window.__rs.currentSession);
             })()`);
             assert.equal(await ev(`!!document.getElementById('agent-reminders-open')`), true, 'agent header exposes Reminders');
-            await waitFor(`document.getElementById('agent-reminders-count')?.textContent === '3'`, 'three reminders not off');
+            await waitFor(`document.getElementById('agent-reminders-count')?.textContent === '4'`, 'four reminders not off');
             assert.equal(await ev(`document.getElementById('agent-reminders-open').hidden`), false);
-            assert.deepEqual(await ev(`(() => {const b=document.getElementById('agent-reminders-open');return [b.getAttribute('aria-label'),b.title]})()`), ['Reminders for Dev, 3 set','Reminders for Dev, 3 set'], 'agent name and count match in accessible name and tooltip');
+            assert.deepEqual(await ev(`(() => {const b=document.getElementById('agent-reminders-open');return [b.getAttribute('aria-label'),b.title]})()`), ['Reminders for Dev, 4 set','Reminders for Dev, 4 set'], 'agent name and count match in accessible name and tooltip');
+            await ev(`window.__rh.updateHeaderContext({...window.__rs.currentSession,name:'De\\u202Ev\\u200B'});true`);
+            await waitFor(`document.getElementById('agent-reminders-open').getAttribute('aria-label')==='Reminders for De<U+202E>v<U+200B>, 4 set'`,'hidden characters written out in entry name');
+            assert.equal(await ev(`document.getElementById('agent-reminders-open').title`),'Reminders for De<U+202E>v<U+200B>, 4 set');
+            await ev(`window.__rh.updateHeaderContext(window.__rs.currentSession);true`);
             assert.equal(await ev(`document.querySelector('#agent-reminders-open svg')?.getBoundingClientRect().width > 0`), true, 'clock icon renders without a font glyph');
             const box = await ev(`(() => {const r=document.getElementById('agent-reminders-open').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,topmost:!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#agent-reminders-open')}})()`);
             assert.ok(box.w > 0 && box.right <= width, JSON.stringify(box));
@@ -64,13 +69,16 @@ const BASE = require('./test_base').BASE;
             await ev(`(() => {const customize=document.getElementById('agentic-tab-customize');customize.click();const files=document.querySelector('#tab-customize .tc-check[data-tab="files"]');if(files.checked) files.click();const info=document.querySelector('#tab-customize .tc-check[data-tab="info"]');if(info.checked) info.click();customize.click();})()`);
             assert.equal(await ev(`document.getElementById('agentic-tab-info').classList.contains('tab-hidden')`), true, 'precondition: Info hidden by a customized preference');
             await ev(`document.getElementById('agent-reminders-open').click(); true`);
-            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 4 && document.activeElement === document.querySelector('#info-reminders h3')`, 'shortcut opens shared reminders and focuses heading').catch(async e => { console.log('ENTRY DIAGNOSTIC',await ev(`JSON.stringify({active:document.activeElement?.tagName,cards:document.querySelectorAll('#info-reminders .chief-check-card').length,note:document.getElementById('info-tab-note')?.textContent,tab:document.getElementById('agentic-panel-info')?.className,html:document.getElementById('info-reminders')?.innerHTML})`));throw e; });
+            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.activeElement === document.querySelector('#info-reminders h3')`, 'shortcut opens shared reminders and focuses heading').catch(async e => { console.log('ENTRY DIAGNOSTIC',await ev(`JSON.stringify({active:document.activeElement?.tagName,cards:document.querySelectorAll('#info-reminders .chief-check-card').length,note:document.getElementById('info-tab-note')?.textContent,tab:document.getElementById('agentic-panel-info')?.className,html:document.getElementById('info-reminders')?.innerHTML})`));throw e; });
             assert.equal(await ev(`document.getElementById('info-reminders').compareDocumentPosition(document.getElementById('info-tab-grid')) & Node.DOCUMENT_POSITION_FOLLOWING`), 4);
             const words = await ev(`[...document.querySelectorAll('#info-reminders .agent-rem-status')].map(x=>x.textContent)`);
-            assert.match(words[0], /Waiting.*scheduled/);
+            assert.match(words[0], /Waiting.*Next:.*2030/,'scheduled reminder says its next fire time');
+            assert.match(words[4], /Waiting.*Next:.*2031/,'repeating reminder uses its own next_at');
+            assert.notEqual(words[0],words[4],'each reminder has its own next time');
             assert.match(words[1], /Fired.*Waiting for Dev to mark it done/);
             assert.match(words[2], /Due.*Waiting to reach/);
             assert.match(words[3], /Off/);
+            assert.ok(words.slice(1,4).every(w=>!w.includes('Next:')),'fired, due and off states do not claim another scheduled fire');
             assert.equal(await ev(`[...document.querySelectorAll('.send-btn-menu')].some(m=>m.textContent.includes('Artifacts > Add files'))`), false, 'no stray file heading between Send actions');
             if (process.env.CORAL_SCREENSHOT_DIR) {
                 fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});
@@ -83,10 +91,10 @@ const BASE = require('./test_base').BASE;
             await ev(`[...document.querySelectorAll('.command-mention-item')].find(x=>x.textContent.includes('Reminders for this agent')).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); true`);
             await waitFor(`document.activeElement === document.querySelector('#info-reminders h3') && document.getElementById('command-input').value === ''`, 'slash action opens reminders rather than sending a command');
             await ev(`(() => {document.querySelector('#info-reminders .agent-rem-new').click();const f=document.querySelector('dialog.chief-check-editor form');f.querySelector('textarea').value='Created from agent';f.querySelector('input').value='2030-01-02T09:30';f.querySelector('button[type=submit]').click();})()`);
-            await waitFor(`!document.querySelector('dialog.chief-check-editor') && document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.getElementById('agent-reminders-count').textContent === '4'`, 'new reminder appears and updates header count');
+            await waitFor(`!document.querySelector('dialog.chief-check-editor') && document.querySelectorAll('#info-reminders .chief-check-card').length === 6 && document.getElementById('agent-reminders-count').textContent === '5'`, 'new reminder appears and updates header count');
             assert.deepEqual(await ev(`({board:window.__remPost.board,to:window.__remPost.to})`), {board:'rem-team',to:'Dev-seat'}, 'creation uses the board subscriber identity');
             await ev(`window.__rs.currentSession={...window.__rs.currentSession,board_project:null};window.__remRows=window.__remRows.filter(r=>r.target_board==='rem-team').map(r=>({...r,target_board:''}));window.__rh.updateHeaderContext(window.__rs.currentSession);document.getElementById('agent-reminders-open').click();true`);
-            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.activeElement === document.querySelector('#info-reminders h3')`, 'standalone agent uses the same shared list');
+            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 6 && document.activeElement === document.querySelector('#info-reminders h3')`, 'standalone agent uses the same shared list');
             await ev(`window.__remRows=[];window.__ri.showInfoTab();true`);
             await waitFor(`document.querySelector('#info-reminders .agent-rem-list')?.textContent.includes('No reminders yet') && document.getElementById('agent-reminders-count').hidden && document.getElementById('agent-reminders-count').getClientRects().length === 0`, 'empty shared list and no zero badge');
             await ev(`window.__rs.currentSession={...window.__rs.currentSession,server:'remote-1'}; window.__rh.updateHeaderContext(window.__rs.currentSession); true`);
