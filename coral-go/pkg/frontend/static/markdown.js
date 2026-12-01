@@ -297,7 +297,7 @@ export function sanitizeHtml(html, config, opts) {
     unblockAsLinks(frag);
     const headings = opts && opts.headings !== undefined ? opts.headings : 3; // the level the first heading takes below (3: h4); 0 for a page that owns its h1 (Docs)
     if (headings > 0) demoteHeadings(frag, headings);
-    if (linkMode && LINK_MODES.has(linkMode)) applyLinkPolicy(frag, linkMode, knowledgeLinks);
+    if (LINK_MODES.has(linkMode)) applyLinkPolicy(frag, linkMode, knowledgeLinks);
     const box = document.createElement('div');
     box.appendChild(frag);
     return box.innerHTML;
@@ -384,20 +384,15 @@ export function _renderMarkdownUncached(content, options, links, headings) {
 // instance, so the dashboard's chat and board rendering keep their own options.
 let _strictMarked = null;
 
-function strictMarked() {
-    if (_strictMarked || typeof marked === 'undefined' || typeof marked.Marked !== 'function') return _strictMarked;
-    _strictMarked = new marked.Marked(noTilde);
-    _strictMarked.use({ renderer: { html({ text }) { return escapeHtml(text); } } });
-    return _strictMarked;
-}
-
 /** Markdown to sanitized HTML with raw HTML escaped; text when marked or DOMPurify is missing. */
 export function renderMarkdownStrict(md, links = 'file') {
-    const m = strictMarked();
     if (!md) return '';
-    if (!m) return escapeHtml(md);
     try {
-        return sanitizeHtml(m.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }); // a viewed file sits under its dialog's h2 (the file name): its h1 is level 3 (UI/UX, #9522)
+        if (!_strictMarked && typeof marked !== 'undefined' && typeof marked.Marked === 'function') {
+            _strictMarked = new marked.Marked(noTilde);
+            _strictMarked.use({ renderer: { html({ text }) { return escapeHtml(text); } } });
+        }
+        return _strictMarked ? sanitizeHtml(_strictMarked.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }) : escapeHtml(md); // the file's h1 sits below its dialog's h2
     } catch {
         return escapeHtml(md);
     }
