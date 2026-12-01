@@ -1299,7 +1299,7 @@ function addEmptyAgentsButton() {
 let elsewhere = { q: '', counts: null };
 async function countElsewhere(q) {
     const words = q.toLowerCase(), out = [];
-    try { if (!AC) { ensureActivity(); await activityLoading; } if (AC) { await new Promise(res => AC.refresh(res)); out.push({ key: 'activity', label: 'Activity', n: AC.total({ ...activityFilters, q: words }) }); /* the person's own Activity filters: the number is what the click shows */ } } catch { /* Activity could not be read: not offered */ }
+    try { if (!AC) { ensureActivity(); await activityLoading; } if (AC) { await AC.refresh(); out.push({ key: 'activity', label: 'Activity', n: AC.total({ ...activityFilters, q: words }) }); /* the person's own Activity filters: the number is what the click shows */ } } catch { /* Activity could not be read: not offered */ }
     try { const n = await IA.artifactMatches(q); if (Number.isFinite(n)) out.push({ key: 'artifacts', label: 'Artifacts', n }); } catch { /* not offered */ }
     return out;
 }

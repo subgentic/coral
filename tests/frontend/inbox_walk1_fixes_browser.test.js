@@ -134,7 +134,6 @@ const { guardSettings } = require('./helpers/settings_guard');
                 const x = { parts: A.partsOf, opens: () => false, openRow: () => {}, moreFor: () => [], fromWords: r => r.asker ? 'from ' + r.asker : '', keyOf: r => 'probe-' + r.id, agentName: r => r.asker };
                 const probes = [['file_review', 'asked you to review'], ['file_reply', 'replied on'], ['file_version', 'saved a new version of']].map(([action], i) => ({ id: 9e9 + i, action, item_kind: 'file', item_id: 'probe' + i, title: 'lamp-plan-v2-final.md', asker: 'Quill the Writer', team: '', at: new Date().toISOString() }));
                 for (const r of probes) { const row = I.rowOf(L.toRow(r, x)).row; row.classList.add('w1-probe'); list.prepend(row); }
-                await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
                 const chips = [...list.querySelectorAll('.ir-row .ir-status .chip, .ir-row .ir-status [class*="chip"]')].filter(c => c.getClientRects().length);
                 const cut = chips.filter(c => c.scrollWidth > c.clientWidth + 1 || [...c.children].some(k => k.scrollWidth > k.clientWidth + 1)).map(c => c.textContent.trim());
                 const probesText = [...list.querySelectorAll('.w1-probe .ir-status')].map(s => s.textContent.trim());
