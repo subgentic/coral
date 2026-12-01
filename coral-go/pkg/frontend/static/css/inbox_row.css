@@ -285,3 +285,7 @@
     .ir-trow, .ir-head { padding-right: calc(14px + var(--ir-more-w, 0px)); }
     .ir-trow .ir-more { top: 5px; }
 }
+
+@media (min-width: 768px) and (pointer: fine) {
+    .ir-row:not(.ir-trow) > .ir-side > .ir-actions:has(> .btn:not(.ir-more)) { margin-top: 6px; }
+}
