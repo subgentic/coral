@@ -940,6 +940,7 @@ window._validateTeamName = _validateTeamName;
 let teamLaunchPending = false;
 async function launchTeam() {
     if (teamLaunchPending) return;
+    const fromInbox = document.body.getAttribute('data-nav-tab') === 'hub-inbox'; // the page under the dialog: a launch begun in the Inbox stays there (task #23419, walk 7 L7)
     const boardName = document.getElementById("team-board-name").value.trim();
     if (!boardName) {
         showToast("Team name is required", true);
@@ -1073,7 +1074,7 @@ async function launchTeam() {
                 const boardId = result.board_id || boardName; // the id the server made (a repeated name gets its own, "Create another"), not the label that was typed
                 const seen = _refreshAfterLaunch(server, { boardName: boardId });
                 // The team opens the way a single agent does (#5989): its board with the Team view beside it, and the goal, if one was typed, as the Operator's first message to the lead. On a remote this waits for the hub to see the team.
-                if (launched.length - failed.length > 0) _openLaunchedTeam(server, boardId, goal, agents, seen, settings.board, settings.save_goal);
+                if (launched.length - failed.length > 0) _openLaunchedTeam(server, boardId, goal, agents, seen, settings.board, settings.save_goal, { fromInbox, label: boardName });
             }
         }
     } catch (e) {
@@ -1122,7 +1123,7 @@ async function addFirstTask(key, lead, goal, saveGoal = false) {
     } catch { showToast('The team started, but the first task was not added to its Tasks tab.', true); }
 }
 /** Open the launched team, and post the goal to its lead: the agent named Orchestrator, else the first member. The goal that could not be sent is left in the message box of the team page's Messages tab with a toast, to send again without launching the team twice. */
-async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false) {
+async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false, { fromInbox = false, label = '' } = {}) {
     const key = identityKey(server, boardName);
     const lead = (agents.find(a => isOrchestrator(a.name)) || agents[0]).name;
     const content = goal ? `@${lead} ${goal}` : '';
@@ -1141,6 +1142,11 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
             sent = r.ok;
         }
     } catch { sent = false; }
+    // Launched from the Inbox with its first task sent: the person stays where they started, and the team's questions and reviews arrive there; the team itself is one press away (task #23419, walk 7 L7).
+    if (fromInbox && sent) {
+        showToast(`${label || boardName} started. Its questions and reviews come here, to Needs you.`, false, undefined, { action: { label: 'Open team', onClick: () => importOnce('./team_page.js').then(m => m.openTeamPage(key, { tab: 'needs' })) } });
+        return;
+    }
     try {
         await loadLiveSessions();
         const { openTeamPage } = await importOnce('./team_page.js');
