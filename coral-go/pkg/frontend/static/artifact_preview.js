@@ -153,7 +153,7 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
     note.className = 'artifact-linked-notice notice notice-info notice-bar';
     note.textContent = url
         ? 'Linked preview: scripts and interactive features are disabled. Some sites block embedding; if the preview stays blank, use Open link.'
-        : 'HTML preview: scripts and external resources are disabled. Download the file for the original.';
+        : 'HTML preview: scripts, forms and external resources are disabled. Download the file for the original.';
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}`); // the frame's name for a screen reader; a title would show as a tooltip over the content (a ghost tooltip)
     lockFrame(frame); // empty sandbox + csp: no scripts, same-origin privilege, forms, popups, downloads or navigation
@@ -198,7 +198,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         if (ctx.isStale()) return;
         const redrawn = () => body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true })); // the viewer's "Sandboxed" chip follows the banner that is there now
         scripts.drawScripted(wrapper, {
-            html: content, name,
+            html: content, name, hex,
             turnOff: async () => {
                 const state = await scripts.writeTrust(hex, server, false);
                 if (ctx.isStale()) return;

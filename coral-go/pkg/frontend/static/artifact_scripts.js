@@ -1,16 +1,49 @@
 /* Run scripts in an HTML file's preview, only when the person says so (#14730, design v3). Loaded on demand (importOnce) by artifact_preview.js for the single-artifact viewer.
  *
  * Trust is one exact version of the file (its digest), kept on the computer that holds it (GET/PUT/DELETE /api/artifacts/{digest}/trust-preview, owner only). The page that
- * runs is artifact_host.html in a frame with sandbox="allow-scripts" and nothing else: no same-origin access, no cookies, no popups, no forms, no device (allow=""); an in-memory storage shim stands in for localStorage/sessionStorage (lost when the frame is removed).
+ * runs is artifact_host.html in a frame with sandbox="allow-scripts allow-forms" and nothing else: no same-origin access, no cookies, no popups, no top navigation, no device (allow=""). A form can run its own submit handler (a
+ * sandbox without allow-forms drops the submit before the handler, task #23398) but never send anything: form-action 'none' in every policy. An in-memory storage shim stands in for localStorage/sessionStorage; what the page puts in
+ * localStorage is also handed to Coral, which keeps it for this exact version of the file in the dashboard's own storage under a key of its own (the page never reads that storage, task #23398).
  * Its own policy (header and meta) blocks every request; the file's HTML is posted into it ONCE, after Coral has hashed the bytes it fetched and found them equal to the
  * digest that was trusted. Any other answer (a failed read of the trust, a different hash, a file over the preview budget, no way to hash) leaves scripts OFF, with the plain preview. */
 import { serverFetch } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { browserLocal } from './safe_storage.js';
 
 const HOST_URL = '/static/artifact_host.html';
 const MAX_HEIGHT = 20000;
 export const HEIGHT_GAP_MS = 250;
 const HEX_RE = /^[a-f0-9]{64}$/;
+const STORE_PREFIX = 'coral-artifact-data:';
+export const STORE_MAX_BYTES = 256 * 1024; // what one version of a file may keep, keys and values together
+export const STORE_MAX_KEYS = 200;
+
+/** What a file kept in localStorage last time: a plain object of text keys to text values; {} for anything else (a damaged record, no storage). */
+export function readStore(hex) {
+    if (!HEX_RE.test(hex)) return {};
+    try {
+        const o = JSON.parse(browserLocal.get(STORE_PREFIX + hex) || '{}');
+        if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+        const out = {};
+        for (const [k, v] of Object.entries(o)) if (typeof v === 'string') out[k] = v;
+        return out;
+    } catch { return {}; }
+}
+
+/** Apply one change the file made to its localStorage ({op: 'set'|'remove'|'clear', key, value}) to what is kept. false when the message is not one of those or the result would be over the limit (the change is then not kept). */
+export function applyStoreChange(hex, m) {
+    if (!HEX_RE.test(hex) || !m || typeof m !== 'object') return false;
+    const data = readStore(hex);
+    if (m.op === 'clear') { browserLocal.remove(STORE_PREFIX + hex); return true; }
+    if (typeof m.key !== 'string' || !m.key || m.key.length > 256) return false;
+    if (m.op === 'remove') delete data[m.key];
+    else if (m.op === 'set' && typeof m.value === 'string') data[m.key] = m.value;
+    else return false;
+    const text = JSON.stringify(data);
+    if (Object.keys(data).length > STORE_MAX_KEYS || new TextEncoder().encode(text).byteLength > STORE_MAX_BYTES) return false;
+    browserLocal.set(STORE_PREFIX + hex, text);
+    return true;
+}
 
 /** Is this digest trusted to run scripts? true only on a clean 200 `{trusted:true}`; anything else (an error, a refusal, a network failure, odd JSON) is false: it fails closed. */
 export async function readTrust(hex, server, fetchFn = serverFetch) {
@@ -85,10 +118,10 @@ function button(label, className, onClick) {
 }
 
 /** The running frame: the host document, scripts only, the HTML handed over once when both the host is ready and Coral's check passed. */
-function scriptFrame(html, name, { onNavigated }) {
+function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull }) {
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}, scripts on`);
-    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms');
     frame.setAttribute('allow', '');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     let ready = false, sent = false, lastHeightAt = -Infinity;
@@ -99,7 +132,7 @@ function scriptFrame(html, name, { onNavigated }) {
         if (m.type === 'coral-artifact-host-ready') {
             if (ready) sent = false; // the host frame was reloaded (a move, Expand): hand the HTML over again
             ready = true;
-            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html }, '*'); }
+            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html, storage: readStore(hex) }, '*'); }
         } else if (m.type === 'coral-artifact-height') {
             // the file's one message: a whole number, never taller than the window, and at most one every 250 ms (a file that asks over and over is ignored, not obeyed)
             const now = Date.now();
@@ -108,6 +141,8 @@ function scriptFrame(html, name, { onNavigated }) {
             const h = clampHeight(m.height);
             if (h !== null && h >= 120) frame.style.minHeight = `${Math.min(h, Math.max(240, window.innerHeight))}px`;
         } else if (m.type === 'coral-artifact-navigated') onNavigated();
+        else if (m.type === 'coral-artifact-blocked-form') onBlockedForm();
+        else if (m.type === 'coral-artifact-storage') { if (!applyStoreChange(hex, m)) onStoreFull(); }
     };
     window.addEventListener('message', handler);
     frame.src = HOST_URL;
@@ -116,12 +151,16 @@ function scriptFrame(html, name, { onNavigated }) {
 }
 
 /** Draw the file with its scripts running, under a bar OUTSIDE the frame that says so and holds Turn off. `turnOff()` is called when the person turns it off (after the record is deleted). */
-export function drawScripted(wrapper, { html, name, turnOff, line }) {
-    const strip = bar('artifact-scripts-bar', 'Scripts are on for this version of the file. Coral limits what they can reach: no web requests, no cookies, no files, and nothing it stores is kept after the preview closes. Preview only: styles and scripts from the folder are not loaded. ');
+export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
+    const strip = bar('artifact-scripts-bar', 'Scripts are on for this version of the file. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Preview only: styles and scripts from the folder are not loaded. ');
     strip.setAttribute('role', 'status');
     const off = button('Turn off', 'artifact-scripts-off', () => { off.disabled = true; turnOff(); });
     strip.append(off);
+    let said = false; const sayOnce = text => { if (said) return; said = true; wrapper.insertBefore(bar('artifact-scripts-line', text), frame); };
     const frame = scriptFrame(html, name, {
+        hex,
+        onBlockedForm: () => sayOnce('The file tried to send a form out of Coral. That is stopped: a form here can only add to the page itself.'),
+        onStoreFull: () => sayOnce('The file kept more in the browser than Coral keeps for one version of a file, so the newest part is not kept.'),
         onNavigated: () => { frame.coralDetach(); frame.remove(); wrapper.append(bar('artifact-scripts-line', 'The file tried to leave this page and was stopped. Scripts are off.')); },
     });
     wrapper.replaceChildren(strip);

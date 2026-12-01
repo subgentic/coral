@@ -14,7 +14,7 @@ const base = require('./test_base').BASE;
     const WSX = `ws://127.0.0.1:${counting.address().port}/ws`;
     const hostSrc = await (await fetch(base + '/static/artifact_host.html')).text();
     const mutants = {
-        'both frames get allow-same-origin': hostSrc.replace("f.setAttribute('sandbox', 'allow-scripts')", "f.setAttribute('sandbox', 'allow-scripts allow-same-origin')"),
+        'both frames get allow-same-origin': hostSrc.replace("f.setAttribute('sandbox', 'allow-scripts allow-forms')", "f.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin')"),
         'file loses its csp': hostSrc.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace("f.setAttribute('csp', CHILD_CSP);", '').replace("content=\"' + CHILD_CSP + '\">", "content=\"default-src * \\'unsafe-inline\\'\">"),
         'host loses frame-src about:': hostSrc.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/f\.addEventListener\('load'[^\n]*\n/, ''),
     };
@@ -143,7 +143,7 @@ const base = require('./test_base').BASE;
             // the file's frame carries its own csp attribute with the full policy (kills: the child's csp attribute removed; the srcdoc's meta alone would hide it)
             const attr = await until(() => inHost(`(document.querySelector('iframe') || {getAttribute(){return ''}}).getAttribute('csp')`), 'the file frame\'s csp attribute');
             for (const w of CHILD_CSP_WORDS) assert.ok(attr.includes(w), 'the file frame\'s csp attribute has ' + w + ': ' + attr);
-            assert.equal(await inHost(`document.querySelector('iframe').getAttribute('sandbox')`), 'allow-scripts', 'the file frame is sandboxed with allow-scripts and nothing else');
+            assert.equal(await inHost(`document.querySelector('iframe').getAttribute('sandbox')`), 'allow-scripts allow-forms', 'the file frame is sandboxed with allow-scripts and allow-forms (a page\'s own submit handler runs, task #23398) and nothing else');
             // a second load message is refused: the file is loaded ONCE (kills: !started removed)
             await ev(`window.runs[window.runs.length - 1].frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: '<p>second</p>' }, '*'); true`);
             await sleep(600); // sleep-ok: a negative: a second frame would have been added by now
