@@ -278,8 +278,8 @@ func TestASendOnALockedDocumentIsRefusedAndKeepsTheDrafts(t *testing.T) {
 	assert.EqualValues(t, 1, got["count"])
 }
 
-// Task #23678: a Send that is off never says nothing. The Hub's linked owner on a personal machine can send; on a team's machine the panel says team_machine (and a press says why in words); a Hub viewer is refused before the panel.
-func TestAReviewSendThatIsOffAlwaysSaysWhy(t *testing.T) {
+// Task #23678 and #23688: a Send that is off never says nothing, and on a team's machine the organisation's OWNER sends (no friction for the Operator's own reviews) while an admin, a member, a forged stamp and a Hub viewer do not.
+func TestAReviewSendThatIsOffAlwaysSaysWhyAndATeamOwnerCanSend(t *testing.T) {
 	rig := newCmtRig(t)
 	withLabel(t, cmtHubUser, nil)
 	rig.agent(1, "Dev", false)
@@ -295,12 +295,29 @@ func TestAReviewSendThatIsOffAlwaysSaysWhy(t *testing.T) {
 	assert.Empty(t, out["reason"])
 
 	withRecord(t, "team", teamOrgA, nil)
-	team := cmtAsTeam(teamOrgA, "admin", teamUIDA, teamUser)
-	out = listed(team)
+	admin := cmtAsTeam(teamOrgA, "admin", teamUIDB, teamUser)
+	out = listed(admin)
 	assert.Equal(t, false, out["can_send"])
 	assert.Equal(t, "team_machine", out["reason"], "off for a reason that is named, not the bare 'not available here yet'")
-	code, got := rig.do(http.MethodPost, draftsPath(cmtDoc)+"/send", team, map[string]any{"board": "team-a", "request_id": "press-team-1", "revision": out["revision"]})
+	code, got := rig.do(http.MethodPost, draftsPath(cmtDoc)+"/send", admin, map[string]any{"board": "team-a", "request_id": "press-admin-1", "revision": out["revision"]})
 	assert.Equal(t, http.StatusForbidden, code)
-	assert.Contains(t, got["error"], "team's computer", "the refusal says why in words")
+	assert.Contains(t, got["error"], "only the organisation's owner", "the refusal says why in words")
 	assert.Empty(t, rig.operatorMessages())
+
+	owner := cmtAsTeam(teamOrgA, "owner", teamUIDA, teamUser)
+	code, made := rig.do(http.MethodPost, draftsPath(cmtDoc), owner, map[string]any{"body": "from the team owner", "anchor": map[string]any{"whole": true}, "board": "team-a"})
+	require.Equal(t, http.StatusCreated, code, "%v", made)
+	out = listed(owner)
+	assert.Equal(t, true, out["can_send"], "the organisation's owner can send")
+	assert.Empty(t, out["reason"])
+	code, got = rig.do(http.MethodPost, draftsPath(cmtDoc)+"/send", owner, map[string]any{"board": "team-a", "request_id": "press-owner-1", "revision": out["revision"]})
+	require.Equal(t, http.StatusOK, code, "%v", got)
+	assert.Len(t, rig.operatorMessages(), 1)
+
+	// a forged stamp or a plain Hub viewer never reaches the reason: it is refused before the panel, so hub_unverified cannot be the Operator's own session's answer here
+	for name, h := range map[string]map[string]string{"a forged stamp": cmtAsForged, "a hub viewer": cmtAsHub} {
+		code, got := rig.do(http.MethodGet, draftsPath(cmtDoc)+"?board=team-a", h, nil)
+		assert.GreaterOrEqual(t, code, 400, name)
+		assert.NotEqual(t, "hub_unverified", got["reason"], name)
+	}
 }

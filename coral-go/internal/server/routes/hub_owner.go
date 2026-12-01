@@ -25,6 +25,7 @@ type callerIdentity struct {
 	team      bool
 	org       string
 	hubUserID string
+	teamOwner bool // the stamp's organisation role is "owner" (an admin is not): the person the organisation's machine is the Operator's own (task #23688)
 	// local is the owner at this computer's own dashboard or command line (a request that did not come through the Hub's tunnel): no Hub gate applies to it, its pseudonym is "local".
 	local bool
 }
@@ -472,6 +473,6 @@ func identifyTeamOwner(r *http.Request, id callerIdentity, recorded string) call
 	if !tunnel.ValidHubUserID(uids[0]) {
 		return id
 	}
-	id.owner, id.team, id.org, id.hubUserID = true, true, recorded, uids[0]
+	id.owner, id.team, id.org, id.hubUserID, id.teamOwner = true, true, recorded, uids[0], roles[0] == tunnel.HubTeamRoleOwner
 	return id
 }

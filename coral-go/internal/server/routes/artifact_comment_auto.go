@@ -234,6 +234,16 @@ const (
 	sendNotAtComputer = "not_at_computer" // a call at this computer that is not a person's press
 )
 
+// reviewSendWhy is the gate of the review Send (the panel's can_send and both Send POSTs): operatorCommentWhy, except that the owner of the organisation on a team's machine is the Operator too (task #23688: "don't put up friction for reviews").
+// An admin, a member, a forged stamp and a Hub viewer stay refused.
+func (h *SessionsHandler) reviewSendWhy(r *http.Request, caller commentCaller) string {
+	why := h.operatorCommentWhy(r, caller)
+	if why == sendTeamMachine && caller.TeamOwner {
+		return ""
+	}
+	return why
+}
+
 // operatorCommentWhy is operatorComment with the reason: "" when the press is the Operator's own, else one of the words above.
 func (h *SessionsHandler) operatorCommentWhy(r *http.Request, caller commentCaller) string {
 	if caller.Kind != commentCallerOwner {

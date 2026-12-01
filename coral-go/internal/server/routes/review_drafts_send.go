@@ -326,7 +326,7 @@ func (h *SessionsHandler) sendReviewDrafts(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if why := h.operatorCommentWhy(r, caller); why != "" { // the Operator's own press, by a person: the owner here, or the linked owner through the Hub
+	if why := h.reviewSendWhy(r, caller); why != "" { // the Operator's own press, by a person: the owner here, or the linked owner through the Hub
 		commentRefuse(w, http.StatusForbidden, "owner_only", sendRefusalText(why))
 		return
 	}
@@ -577,7 +577,7 @@ func (h *SessionsHandler) prepareDecisionBatch(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return nil, nil, false
 	}
-	if why := h.operatorCommentWhy(r, caller); why != "" {
+	if why := h.reviewSendWhy(r, caller); why != "" {
 		commentRefuse(w, http.StatusForbidden, "owner_only", sendRefusalText(why))
 		return nil, nil, false
 	}
@@ -612,7 +612,7 @@ func (h *SessionsHandler) reviewDocOf(id string) (string, bool, bool) {
 func sendRefusalText(why string) string {
 	switch why {
 	case sendTeamMachine:
-		return "this is a team's computer: a review sent from here is not the Operator's own word, so Coral does not send it to an agent; your drafts stay saved"
+		return "on a team's computer only the organisation's owner can send a review to an agent; your drafts stay saved"
 	case sendHubUnverified:
 		return "Coral could not confirm this is the Hub's linked owner, so it did not send; link this computer to the Hub again, then try once more"
 	}

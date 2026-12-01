@@ -319,7 +319,7 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             await shot(`draft-review-no-team-${reason}`);
         }
         // Task #23678: a Send that is off says why in words, for the Hub's reasons too; an unknown reason is named, never the bare "not available here yet".
-        for (const [reason, words] of [['team_machine', "This is a team's computer, so a review cannot be sent to an agent from here."], ['hub_unverified', 'Coral could not confirm you are this computer\'s owner through the Hub. Link this computer to the Hub again.'], ['not_operator', 'Only the person at this computer can send a review.'], ['something_new', 'Sending is not available here (something_new).'], ['', 'Sending is not available here.']]) {
+        for (const [reason, words] of [['team_machine', "On a team's computer only the organisation's owner can send a review to an agent."], ['hub_unverified', 'Coral could not confirm you are this computer\'s owner through the Hub. Link this computer to the Hub again.'], ['not_operator', 'Only the person at this computer can send a review.'], ['something_new', 'Sending is not available here (something_new).'], ['', 'Sending is not available here.']]) {
             await ev(`window.__reason = '${reason}'; window.__sendAllowed = false; true`); await open(HEX, '~no-team');
             assert.equal(await ev(`document.querySelector('.ac-draft-bar button').disabled`), true, 'Send is off: ' + reason);
             const said = await ev(`document.querySelector('.ac-draft-bar p').textContent`);

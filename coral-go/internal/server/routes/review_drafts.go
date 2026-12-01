@@ -75,7 +75,7 @@ func (h *SessionsHandler) reviewDraftOwner(w http.ResponseWriter, r *http.Reques
 			return "", caller, false
 		}
 		if id.team {
-			caller = commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.org), Subject: id.hubUserID, Name: cleanCommentName(id.pseudo), ViaHub: true}
+			caller = commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.org), Subject: id.hubUserID, Name: cleanCommentName(id.pseudo), ViaHub: true, TeamOwner: id.teamOwner}
 		} else {
 			issuer, subject, name := h.ownerIdentity(r)
 			caller = commentCaller{Kind: commentCallerOwner, Issuer: issuer, Subject: subject, Name: cleanCommentName(name), ViaHub: true}
@@ -182,7 +182,7 @@ func (h *SessionsHandler) listReviewDrafts(w http.ResponseWriter, r *http.Reques
 		for _, t := range ts {
 			targets = append(targets, t.title)
 		}
-		sendWhy := h.operatorCommentWhy(r, caller)
+		sendWhy := h.reviewSendWhy(r, caller)
 		canSend = why == "" && canWrite && sendWhy == ""
 		if reason == "" {
 			reason = why
