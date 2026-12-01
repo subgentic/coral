@@ -20,6 +20,8 @@ export const STORE_MAX_KEYS = 200;
 
 const STORE_INDEX = 'coral-artifact-data-index'; // the digests that have stored data, oldest first
 export const STORE_MAX_FILES = 20; // past this many files the oldest one's data is dropped (task #23407)
+export const STORE_TOTAL_BYTES = 1024 * 1024; // what every file keeps together: the dashboard's own settings share this origin's quota (task #23427)
+const rawGet = key => { try { return localStorage.getItem(key); } catch { return null; } }; // what is really stored, not the page-load fallback browserLocal keeps when a write is refused
 function readIndex() { try { const a = JSON.parse(browserLocal.get(STORE_INDEX) || '[]'); return Array.isArray(a) ? a.filter(h => typeof h === 'string' && HEX_RE.test(h)) : []; } catch { return []; } }
 
 /** Remove what one version of a file kept (the person turned its scripts off, a newer version took over, the store is full). */
@@ -29,11 +31,16 @@ export function forgetStore(hex) {
     browserLocal.set(STORE_INDEX, JSON.stringify(readIndex().filter(h => h !== hex)));
 }
 
-/** Mark this digest as the newest used and drop the oldest data past the cap. */
+/** Mark this digest as the newest used and drop the oldest data past the file cap and the total size cap (never this digest's own). false when the index could not be written. */
 function touchStore(hex) {
     const idx = readIndex().filter(h => h !== hex); idx.push(hex);
     while (idx.length > STORE_MAX_FILES) browserLocal.remove(STORE_PREFIX + idx.shift());
-    browserLocal.set(STORE_INDEX, JSON.stringify(idx));
+    const size = h => (browserLocal.get(STORE_PREFIX + h) || '').length;
+    let total = idx.reduce((n, h) => n + size(h), 0);
+    while (total > STORE_TOTAL_BYTES && idx.length > 1) { const old = idx.shift(); total -= size(old); browserLocal.remove(STORE_PREFIX + old); }
+    const text = JSON.stringify(idx);
+    browserLocal.set(STORE_INDEX, text);
+    return rawGet(STORE_INDEX) === text;
 }
 
 /** What a file kept in localStorage last time: a plain object of text keys to text values; {} for anything else (a damaged record, no storage). */
@@ -48,7 +55,7 @@ export function readStore(hex) {
     } catch { return {}; }
 }
 
-/** Apply one change the file made to its localStorage ({op: 'set'|'remove'|'clear', key, value}) to what is kept. false when the message is not one of those or the result would be over the limit (the change is then not kept). */
+/** Apply one change the file made to its localStorage ({op: 'set'|'remove'|'clear', key, value}). true when kept; false when the message is not one of those or the result would be over the limit; 'quota' when the browser refused the write (nothing of it stays, the index is as it was, and nothing is thrown into the dashboard). */
 export function applyStoreChange(hex, m) {
     if (!HEX_RE.test(hex) || !m || typeof m !== 'object') return false;
     const data = readStore(hex);
@@ -59,8 +66,14 @@ export function applyStoreChange(hex, m) {
     else return false;
     const text = JSON.stringify(data);
     if (Object.keys(data).length > STORE_MAX_KEYS || new TextEncoder().encode(text).byteLength > STORE_MAX_BYTES) return false;
+    const before = rawGet(STORE_PREFIX + hex), index = browserLocal.get(STORE_INDEX);
     browserLocal.set(STORE_PREFIX + hex, text);
-    touchStore(hex);
+    if (rawGet(STORE_PREFIX + hex) !== text || !touchStore(hex)) { // the browser is full: undo, so there is no half-written entry and no stale digest
+        if (before === null) browserLocal.remove(STORE_PREFIX + hex); else browserLocal.set(STORE_PREFIX + hex, before);
+        let was = []; try { was = JSON.parse(index || '[]').filter(h => typeof h === 'string' && HEX_RE.test(h) && rawGet(STORE_PREFIX + h) !== null); } catch { /* an unreadable index is an empty one */ }
+        browserLocal.set(STORE_INDEX, JSON.stringify(was)); // as it was, less the files the eviction already dropped
+        return 'quota';
+    }
     return true;
 }
 
@@ -175,7 +188,7 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
             if (h !== null && h >= 120) frame.style.minHeight = `${Math.min(h, Math.max(240, window.innerHeight))}px`;
         } else if (m.type === 'coral-artifact-navigated') onNavigated();
         else if (m.type === 'coral-artifact-blocked-form') onBlockedForm();
-        else if (m.type === 'coral-artifact-storage') { if (!applyStoreChange(hex, m)) onStoreFull(); }
+        else if (m.type === 'coral-artifact-storage') { const kept = applyStoreChange(hex, m); if (kept === 'quota') onStoreFull('quota'); else if (!kept) onStoreFull(); }
     };
     window.addEventListener('message', handler);
     frame.src = HOST_URL;
@@ -193,7 +206,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     const frame = scriptFrame(html, name, {
         hex,
         onBlockedForm: () => sayOnce('The file tried to send a form out of Coral. That is stopped: a form here can only add to the page itself.'),
-        onStoreFull: () => sayOnce('The file kept more in the browser than Coral keeps for one version of a file, so the newest part is not kept.'),
+        onStoreFull: why => sayOnce(why === 'quota' ? "This browser has no room to keep the file's data, so the newest part is not kept." : 'The file kept more in the browser than Coral keeps for one version of a file, so the newest part is not kept.'),
         onNavigated: () => { frame.coralDetach(); frame.remove(); wrapper.append(bar('artifact-scripts-line', 'The file tried to leave this page and was stopped. Scripts are off.')); },
     });
     wrapper.replaceChildren(strip);
