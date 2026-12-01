@@ -1300,7 +1300,7 @@ function addEmptyAgentsButton() {
 let elsewhere = { q: '', counts: null };
 async function countElsewhere(q) {
     const words = q.toLowerCase(), out = [];
-    try { if (!AC) { ensureActivity(); await activityLoading; } if (AC) { await AC.refresh(); out.push({ key: 'activity', label: 'Activity', n: AC.total({ ...activityFilters, q: words }) }); /* the person's own Activity filters: the number is what the click shows */ } } catch { /* Activity could not be read: not offered */ }
+    try { if (!AC) { ensureActivity(); await activityLoading; } if (AC) { await AC.refresh(); out.push({ key: 'activity', label: 'Activity', n: AC.filtered({ ...activityFilters, q: words }).length }); /* the person's own Activity filters: the number is what the click shows */ } } catch { /* Activity could not be read: not offered */ }
     try { const n = await IA.artifactMatches(q); if (Number.isFinite(n)) out.push({ key: 'artifacts', label: 'Artifacts', n }); } catch { /* not offered */ }
     return out;
 }
@@ -1482,7 +1482,7 @@ function savedLedgerRow(e) {
     const it = () => saved.findSavedItem(f.id);
     return { key: `msg:${f.id}`, kind: 'message', name: head, label: f.which, version: '', at: e.at ? new Date(e.at).toISOString() : '', open: () => openSavedPage(f.id),
         team: f.team ? { text: multipleServers() ? reviewSourceLabel(boardTeamKey(e.it.server, f.team)) : keyLabel(boardTeamKey(e.it.server, f.team)), open: () => go(keyRoute('team', boardTeamKey(e.it.server, f.team))) } : null, goal: e.it.goal?.id && f.team ? { text: `#${Number(e.it.goal.id)} ${markHidden(String(e.it.goal.title || ''), { strict: true })}`.trim(), open: () => go({ ...folderRoute, id: boardTeamKey(e.it.server, f.team), item: Number(e.it.goal.id) }) } : null, // a board message's task goal, read live (#22133) (#22206: with more than one computer a saved message's team names its computer as a saved file does, as the old Saved table's Team cell did)
-        agent: { text: (f.kind === 'board' ? f.author : f.title) || '' }, text: rest, // a board message's writer, not its board (task #23300: the team's name sat in the avatar); an agent's chat is that agent's starred: false, tag: f.gone ? { text: 'Gone', tone: 'grey' } : null, time: e.when,
+        agent: { text: (f.kind === 'board' ? f.author : f.title) || '' }, text: rest, /* a board message's writer, not its board (task #23300: the team's name sat in the avatar); an agent's chat is that agent's */ starred: false, tag: f.gone ? { text: 'Gone', tone: 'grey' } : null, time: e.when,
         remove: !f.gone && savedRouteOpen('remove') ? { label: 'Remove from Saved', run: async () => { const x = it(); if (x && await saved.savedRemove(x)) sayLive('Removed from saved'); } } : null, star: null,
         more: !f.gone && savedRouteOpen('done') ? [{ label: f.done ? 'Reopen' : 'Mark done', title: f.done ? 'Move it back to Open' : 'Move it to Done', run: async () => { const x = it(); if (!x) return; const d = !x.done_at; if (await saved.savedSetDone(x, d)) sayLive(d ? 'Marked done' : 'Moved back to Open'); } }] : [] };
 }
