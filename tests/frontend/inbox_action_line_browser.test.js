@@ -6,7 +6,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { setTheme } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 (async () => {
- const {client,Page,Emulation,ev,PRELOAD,install}=await connect(), failures=[];
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect(), failures=[];
  try {
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for(const width of [1280,390]) for(const theme of ['light','dark']) {
@@ -23,8 +23,8 @@ const BASE = require('./test_base').BASE;
    if(!choice||!more||Math.abs(choice.top-more.top)>1||Math.abs(choice.bottom-more.bottom)>1)failures.push(`${width} ${theme}: More and reply boxes differ ${JSON.stringify(q.actions)}`);
    await ev(`(()=>{const rows=document.querySelectorAll('#action-line-fixture .ir-question');rows[1].querySelector('.ir-choices .btn').click();rows[1].querySelector('.ir-more').click();})()`);
    assert.equal(await ev(`window.__ownedClicks`),1,'view-owned direct choice listener survives');
-   assert.equal(await ev(`!!document.querySelector('.menu [role=menuitem], [role=menu]')`),true,'shared More still delegates outside the owned control subtree');
-   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
+   await waitFor(`document.querySelectorAll('#action-line-fixture .ir-question')[1].querySelector('.ir-more').getAttribute('aria-expanded')==='true'`,'shared More still delegates outside the owned control subtree');
+   await ev(`import((window.__coralStatic||'/static/')+'menu_button.js').then(m=>m.closeMenus()).then(()=>document.activeElement?.blur())`);
    if(width===1280)for(const r of read.filter(r=>r.kind!=='question')){const a=r.actions[0];if(a&&a.top-r.meta.top>8)failures.push(`${width} ${theme}: ${r.kind} meta/action gap ${a.top-r.meta.top}>8`);}
    const owned=read.filter(r=>r.kind==='question')[1];if(owned){const bs=owned.actions;if(Math.abs(bs[0].top-bs.at(-1).top)>1||Math.abs(bs[0].bottom-bs.at(-1).bottom)>1)failures.push(`${width} ${theme}: owned choices differ ${JSON.stringify(bs)}`);}
    if(read.some(r=>r.row.left<0||r.row.right>width))failures.push(`${width} ${theme}: row outside viewport`);
