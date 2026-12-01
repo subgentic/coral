@@ -15,7 +15,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 )
 
-const remindUsageText = `Usage: coral-board remind <add|list|show|done|cancel> ...
+const remindUsageText = `Usage: coral-board remind <add|list|show|edit|done|cancel> ...
 
   remind add "<text>" (--in 2h | --at <time> | --every 30m | --daily 09:00 | --weekdays 09:00 | --weekly "Mon 09:00")
              [--to <member>] [--board <project>] [--tz <zone>] [--no-wake]
@@ -29,6 +29,9 @@ const remindUsageText = `Usage: coral-board remind <add|list|show|done|cancel> .
       Operator's grant is on). --no-wake: do not wake the agent if it is asleep. An agent keeps at most 20.
   remind list [--team] [--board <project>]    Your reminders (--team: the team's, the Orchestrator only)
   remind show <id>                            One reminder and where it stands
+  remind edit <id> ["<new text>"] [--in 2h | --at <time> | --every 30m | --daily 09:00 | --weekdays 09:00 | --weekly "Mon 09:00"] [--tz <zone>] [--wake | --no-wake]
+                                              Change a reminder in place (its number and history stay): only what you give changes.
+                                              Who may: whoever may cancel it.
   remind done <id>                            Say a reminder is done: it stays closed until its next time
   remind cancel <id>                          Remove a reminder`
 
@@ -45,6 +48,8 @@ func cmdRemind() {
 		remindList(args)
 	case "show":
 		remindShow(args)
+	case "edit":
+		remindEdit(args)
 	case "done":
 		remindIDCall(args, "POST", "/done", "finishing the reminder", func(out map[string]any, id string) {
 			if resolved, _ := out["resolved"].(bool); resolved {
@@ -281,4 +286,62 @@ func reminderLine(m map[string]any) string {
 		state = "off (switched off by the Operator)"
 	}
 	return fmt.Sprintf("#%v [%s] %s, for %s, set by %s: %s", m["id"], state, when, clitext.Clean(fmt.Sprint(m["target_name"])), clitext.Clean(fmt.Sprint(m["origin"])), clitext.Clean(fmt.Sprint(m["name"])))
+}
+
+// remindEdit changes a reminder in place: only the text, the time or the wake setting that is given.
+func remindEdit(args []string) {
+	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
+		fmt.Fprintln(os.Stderr, "Error: give the reminder's number.\n"+remindUsageText)
+		os.Exit(2)
+	}
+	id := strings.TrimPrefix(strings.TrimSpace(args[0]), "#")
+	if n, err := strconv.Atoi(id); err != nil || n < 1 {
+		fmt.Fprintf(os.Stderr, "Error: %q is not a reminder number.\n", args[0])
+		os.Exit(2)
+	}
+	text, rest := splitTitle(args[1:], map[string]bool{"in": true, "at": true, "every": true, "daily": true, "weekdays": true, "weekly": true, "tz": true})
+	fs := flag.NewFlagSet("remind edit", flag.ContinueOnError)
+	in := fs.String("in", "", "once, this long from now (30m, 2h, 3d)")
+	at := fs.String("at", "", "once, at this time")
+	every := fs.String("every", "", "repeat every 5, 15, 30 or 60 minutes")
+	daily := fs.String("daily", "", "every day at HH:mm")
+	weekdays := fs.String("weekdays", "", "Monday to Friday at HH:mm")
+	weekly := fs.String("weekly", "", "one day a week at \"Mon 09:00\" (Mon to Sun)")
+	tz := fs.String("tz", "", "the time zone for --daily, --weekdays and --weekly")
+	noWake := fs.Bool("no-wake", false, "do not wake the agent if it is asleep")
+	wake := fs.Bool("wake", false, "wake the agent if it is asleep")
+	clihelp.ParseFlags(fs, rest, func() string { return remindUsageText })
+	if *noWake && *wake {
+		fmt.Fprintln(os.Stderr, "Error: give --wake or --no-wake, not both.")
+		os.Exit(2)
+	}
+	body := map[string]any{}
+	if t := strings.TrimSpace(text); t != "" {
+		body["text"] = t
+	}
+	if *in != "" || *at != "" || *every != "" || *daily != "" || *weekdays != "" || *weekly != "" {
+		when, _, err := buildReminder("x", *in, *at, *every, *daily, *weekdays, *weekly, *tz, time.Now())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(2)
+		}
+		delete(when, "text")
+		for k, v := range when {
+			body[k] = v
+		}
+	} else if strings.TrimSpace(*tz) != "" {
+		fmt.Fprintln(os.Stderr, "Error: --tz goes with a new time (--daily, --weekdays or --weekly).")
+		os.Exit(2)
+	}
+	if *noWake {
+		body["no_wake"] = true
+	} else if *wake {
+		body["no_wake"] = false
+	}
+	if len(body) == 0 {
+		fmt.Fprintln(os.Stderr, "Error: say what to change: new text, a new time, or --wake / --no-wake.\n"+remindUsageText)
+		os.Exit(2)
+	}
+	remindCall("PATCH", "/reminders/"+id, body, "editing the reminder", 200)
+	fmt.Printf("Reminder %s is changed.\n", id)
 }

@@ -183,6 +183,7 @@ PATCH /api/board/{project} | board-claims | operator-only
 PATCH /api/board/{project}/goals/{goalID} | board-claims
 PATCH /api/board/{project}/tasks/{taskID} | board-claims
 PATCH /api/board/{project}/tasks/{taskID}/amend | board-claims +token-session
+PATCH /api/reminders/{reminderID} | token-session
 PATCH /api/sessions/history/{sessionID}/flags | unbound | operator-only
 PATCH /api/sessions/live/{name}/notes/{noteID} | token-bound
 PATCH /api/sessions/live/{name}/tasks/{taskID} | token-bound

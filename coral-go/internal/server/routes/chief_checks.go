@@ -527,7 +527,8 @@ func (h *ChiefChecksHandler) deliverTrigger(ctx context.Context, id int64, kind 
 	if cur, e := h.sched.ChiefCheck(ctx, t.CheckID); e == nil && cur.Paused {
 		return finish("held", "reminders_off", 0) // the Operator switched this agent's reminders off (#19288); it is told once they are on again
 	}
-	if h.sessions.boardHandler != nil && h.sessions.boardHandler.IsPaused(t.TargetBoard) {
+	// A pause that Sleep team put there is not a person's Pause: the sleeping agent is handled below by the reminder's own wake setting (walk 4, task #23336). A pause a person set holds as before.
+	if bh := h.sessions.boardHandler; bh != nil && bh.IsPaused(t.TargetBoard) && (bh.PausedByPerson(t.TargetBoard) || ls.IsSleeping == 0) {
 		return finish("held", "board_paused", 0)
 	}
 	if sub.ReceiveMode == "none" {
@@ -544,6 +545,9 @@ func (h *ChiefChecksHandler) deliverTrigger(ctx context.Context, id int64, kind 
 		ls, sub, err = h.target(ctx, t.TargetBoard, t.TargetSession)
 		if err != nil || ls.IsSleeping != 0 {
 			return finish("failed", "wake_failed", 0)
+		}
+		if h.sessions.boardHandler != nil {
+			h.sessions.boardHandler.LiftSleepPause(t.TargetBoard) // a wake resumes the board a sleep paused, as the dashboard's Wake does (#286): the woken agent reads its reminder
 		}
 	}
 	switch t.NotifyMode {

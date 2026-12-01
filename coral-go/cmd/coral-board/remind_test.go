@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -100,4 +101,33 @@ func TestBuildReminderWeekly(t *testing.T) {
 	assert.Contains(t, said, "Mon 09:00")
 	_, _, err = buildReminder("x", "", "", "", "08:00", "", "Mon 09:00", "UTC", now)
 	require.Error(t, err, "one schedule only")
+}
+
+// Task #23336: remind edit sends only what is given, to PATCH /api/reminders/{id}.
+func TestRemindEditSendsOnlyWhatChanged(t *testing.T) {
+	var method, path string
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		got = map[string]any{}
+		_ = json.Unmarshal(b, &got)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":7}`))
+	}))
+	defer srv.Close()
+	isolateBoardEnv(t)
+	serverURL = srv.URL
+	before := os.Args
+	defer func() { os.Args = before }()
+	os.Args = []string{"coral-board", "remind", "edit", "7", "New", "words", "--daily", "09:00", "--tz", "UTC", "--no-wake"}
+	out := captureStdout(t, cmdRemind)
+	assert.Equal(t, "PATCH", method)
+	assert.Equal(t, "/api/reminders/7", path)
+	assert.Equal(t, map[string]any{"text": "New words", "kind": "daily", "at": "09:00", "timezone": "UTC", "no_wake": true}, got)
+	assert.Contains(t, out, "Reminder 7 is changed")
+
+	os.Args = []string{"coral-board", "remind", "edit", "7", "--wake"}
+	captureStdout(t, cmdRemind)
+	assert.Equal(t, map[string]any{"no_wake": false}, got, "--wake alone changes only the wake setting")
 }
