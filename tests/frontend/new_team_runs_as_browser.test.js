@@ -12,7 +12,8 @@ const BASE = require('./test_base').BASE;
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const t = T(ev, waitFor);
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
-    const pick = (id, v) => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === ${JSON.stringify(v)})) return false; m.value = ${JSON.stringify(v)}; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    // the run settings are staged (task #23238): a pick is applied with Apply changes
+    const pick = async (id, v) => { const ok = await ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === ${JSON.stringify(v)})) return false; m.value = ${JSON.stringify(v)}; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); if (ok) { await ev(`(() => { const b = document.getElementById('team-runs-apply-btn'); if (b && !b.closest('[hidden]')) b.click(); return true; })()`); await waitFor(`document.getElementById('team-runs-apply').hidden === true`, 'the staged run settings applied', 8000); await settle(300); } return ok; };
     const val = id => ev(`document.getElementById(${JSON.stringify(id)}).value`);
     const summary = () => ev(`document.getElementById('team-runs-summary').textContent`);
     const confirmState = () => ev(`(() => { const c = document.getElementById('confirm-modal'); return { open: getComputedStyle(c).display !== 'none', title: document.getElementById('confirm-modal-title').textContent, text: document.getElementById('confirm-modal-message').textContent }; })()`);

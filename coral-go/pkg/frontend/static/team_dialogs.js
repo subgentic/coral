@@ -808,7 +808,7 @@ function _applyOrchMode(rows = _kindRows('orch')) {
 }
 /** Run settings (mock v5, task #23238): per Orchestrator and for the Workers a Provider, Model, Thinking and Permission mode. A change is staged in the select; Apply changes puts the staged values on the members that follow these defaults (a member set by hand keeps its own), Discard changes puts the applied values back, and Next waits while changes are pending. */
 const _FIELDS = ['provider', 'model', 'thinking', 'mode'], _KINDS = ['orch', 'worker'];
-let _rsFilled = false, _rsBusy = 0;
+let _rsFilled = false, _rsBusy = 0, _rsTouched = false; // _rsTouched: the person staged a change (the selects otherwise follow what the members hold)
 const _lists = new Map(); // a provider's models and thinking levels, as the server lists them (the same list the member form shows)
 async function _listFor(provider) {
     if (_lists.has(provider)) return _lists.get(provider);
@@ -825,7 +825,7 @@ function _runsApplied() {
     return { worker: { provider: type, model: _everyone.model, thinking: _everyone.thinking, mode }, orch: { provider: _orch.provider || type, model: _orch.model, thinking: _orch.thinking ?? _everyone.thinking, mode: _orch.mode || mode } };
 }
 const _runsPending = () => Object.fromEntries(_KINDS.map(k => [k, Object.fromEntries(_FIELDS.map(f => [f, _eo(_RUNS[k][f])?.value || '']))]));
-const _runsDirty = () => { if (_rsBusy) return false; const a = _runsApplied(), p = _runsPending(); return _KINDS.some(k => _FIELDS.some(f => p[k][f] !== '__own' && p[k][f] !== (a[k][f] || ''))); };
+const _runsDirty = () => { if (_rsBusy || !_rsTouched) return false; const a = _runsApplied(), p = _runsPending(); return _KINDS.some(k => _FIELDS.some(f => p[k][f] !== '__own' && p[k][f] !== (a[k][f] || ''))); };
 /** A kind's Model and Thinking choices for a provider, with a value chosen where it is on the list. */
 async function _fillRunLists(kind, provider, want) {
     _rsBusy++;
@@ -841,7 +841,7 @@ async function _fillRunLists(kind, provider, want) {
 function _fillRuns(force = false) {
     if (_rsFilled && !force && _runsDirty()) { _syncRunsPending(); return; }
     const a = _runsApplied(), types = _eo('team-agent-type'), modes = _eo('team-permission-mode'), typeLabel = o => o.textContent.replace(/ \(.*\)$/, '');
-    _rsFilled = true;
+    _rsFilled = true; _rsTouched = false;
     for (const kind of _KINDS) {
         const prov = _eo(_RUNS[kind].provider), mode = _eo(_RUNS[kind].mode);
         if (prov && types) { prov.replaceChildren(...[...types.options].map(o => new Option(typeLabel(o), o.value))); prov.value = a[kind].provider; }
@@ -860,6 +860,7 @@ function _syncRunsPending() {
     if (dirty) { const st = _eo('team-runs-applied'); if (st) st.hidden = true; }
 }
 const _runsChange = el => {
+    _rsTouched = true;
     if (el.dataset.what === 'provider') { const kind = el.dataset.kind; _fillRunLists(kind, el.value, { model: '', thinking: '' }).then(_syncRunsPending); } // the new provider's own lists, on their defaults
     _syncRunsPending();
 };
