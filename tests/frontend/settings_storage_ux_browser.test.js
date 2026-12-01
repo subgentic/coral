@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, nextFrame } = require('./helpers/wait');
 
 const GIB = 1024 ** 3;
 
@@ -151,7 +151,7 @@ const GIB = 1024 ** 3;
         await waitFor(`document.activeElement && document.activeElement.closest('#confirm-modal') && document.activeElement.id !== 'confirm-modal-yes'`, 'focus on Cancel', 4000);
         await press('Tab', 'Tab', 9);
         assert.equal(await ev(`document.activeElement.id`), 'confirm-modal-yes', 'Tab moved to the confirming button');
-        await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))`);
+        await nextFrame(ev); await nextFrame(ev); // two bounded frame waits (helpers/wait.js)
         assert.equal(await ev(`document.activeElement.id`), 'confirm-modal-yes', 'two frames later the focus is still where the key put it (it flew back to Cancel, so the next Enter cancelled: the gate\'s timed-out Shrink result)');
         await press('Escape', 'Escape', 27);
         console.log('PASS');
