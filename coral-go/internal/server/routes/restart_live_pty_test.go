@@ -327,10 +327,10 @@ func TestRestartOfALivePTYSessionWhoseOldTerminalCantBeEnded(t *testing.T) {
 // #4842: restarting or resuming a live pty agent whose process ignores SIGTERM no longer waits for Kill's 5 s: the old terminal is given
 // restartKillGrace and then force-killed. (The tester measured a restart of a real agy at 5.42 s on pty against 0.40 s on tmux; a resume,
 // with no live terminal to end, took 0.46 s.) The old terminal here is a real pty process that ignores SIGTERM.
-// shard: alone (it tells 0.3 s from 5 s on the clock: tools/test_pkg_sharded.sh runs it with nothing else running, task #23485)
 func TestRestartAndResumeOfAPTYAgentThatIgnoresSIGTERMAreNotHeldForFiveSeconds(t *testing.T) {
 	dataDir, db, ss, pty := livePTYFixture(t)
-	h := NewSessionsHandler(db, config.Load(dataDir), pty, ptymanager.NewPTYSessionTerminal(pty), nil)
+	spy := &killSpy{PTYBackend: pty}
+	h := NewSessionsHandler(db, config.Load(dataDir), spy, ptymanager.NewPTYSessionTerminal(pty), nil)
 	grace := 300 * time.Millisecond
 	h.killGrace = &grace
 	r := ptyLifecycleRouter(h)
@@ -348,11 +348,13 @@ func TestRestartAndResumeOfAPTYAgentThatIgnoresSIGTERMAreNotHeldForFiveSeconds(t
 			}
 			body, _ := json.Marshal(fields)
 			rec := httptest.NewRecorder()
-			start := time.Now()
 			r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/live/"+name+"/"+route, bytes.NewReader(body)))
-			took := time.Since(start)
 			assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-			assert.Less(t, took, 4500*time.Millisecond, "not held for Kill's 5 s (took %s)", took)
+			// Not held for Kill's 5 s, shown by counting and not by the clock (task #23485: a restart takes 2.7-3.1 s of its own work, so any
+			// clock bound is a race with the machine's load): the old terminal was ended only through KillWithin with the short grace, and
+			// Kill, the 5 s path, was never called for it.
+			assert.Equal(t, []string{name + " " + grace.String()}, spy.within(), "the old terminal was given the short grace")
+			assert.Zero(t, spy.plainKills(), "Kill's 5 s wait was not used")
 			assert.False(t, pty.IsRunning(name), "the old terminal that ignored SIGTERM was force-killed")
 			var out struct {
 				SessionName string `json:"session_name"`
@@ -361,4 +363,37 @@ func TestRestartAndResumeOfAPTYAgentThatIgnoresSIGTERMAreNotHeldForFiveSeconds(t
 			assert.True(t, pty.IsRunning(out.SessionName), "the new terminal runs")
 		})
 	}
+}
+
+// killSpy records how a handler ended a terminal: through KillWithin (with which grace) or through Kill's fixed 5 s.
+type killSpy struct {
+	*ptymanager.PTYBackend
+	mu     sync.Mutex
+	grace  []string
+	plainN int
+}
+
+func (k *killSpy) Kill(name string) error {
+	k.mu.Lock()
+	k.plainN++
+	k.mu.Unlock()
+	return k.PTYBackend.Kill(name)
+}
+
+func (k *killSpy) KillWithin(name string, grace time.Duration) error {
+	k.mu.Lock()
+	k.grace = append(k.grace, name+" "+grace.String())
+	k.mu.Unlock()
+	return k.PTYBackend.KillWithin(name, grace)
+}
+
+func (k *killSpy) plainKills() int { k.mu.Lock(); defer k.mu.Unlock(); return k.plainN }
+
+// within is the KillWithin calls so far, and clears them, so each subtest reads only its own.
+func (k *killSpy) within() []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	g := k.grace
+	k.grace = nil
+	return g
 }
