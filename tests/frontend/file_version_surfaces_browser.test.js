@@ -40,9 +40,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`document.querySelector('#group-table-view .inbox-review-name').click(); true`);
             await waitFor(`!!document.getElementById('artifact-viewer') && !document.getElementById('artifact-viewer').hidden && !!document.querySelector('#artifact-viewer .av-current')`, at + 'the viewer opens with its versions', 10000);
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(3))}`, at + 'the header says v3', 6000);
-            await ev(`document.querySelector('#artifact-viewer .av-current').click(); true`);
-            await waitFor(vis('#artifact-viewer .av-list'), at + 'the version list', 3000);
-            await ev(`document.querySelector('#artifact-viewer .av-option[data-version="2"]').click(); true`);
+            await ev(`(() => { const s = document.querySelector('#artifact-viewer .vc-version'); if (s && s.getClientRects().length) { s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; } document.querySelector('#artifact-viewer .av-current').click(); return false; })()`).then(async picked => { if (picked) return; await waitFor(vis('#artifact-viewer .av-list'), at + 'the version list', 3000); await ev(`document.querySelector('#artifact-viewer .av-option[data-version="2"]').click(); true`); }); // the review dialog's picker, or the bar's list elsewhere (task #23425)
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(2))}`, at + 'choosing v2 replaces the line', 8000);
             check(!(await head()).includes('version 3'), at + 'a v2 is never labelled v3');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
@@ -110,9 +108,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await waitFor(`!!document.getElementById('artifact-viewer') && !document.getElementById('artifact-viewer').hidden`, at + 'Open shows the viewer', 8000);
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(3))}`, at + 'the header says the line', 8000);
             await waitFor(`!!document.querySelector('#artifact-viewer .av-current')`, at + 'the version chip is drawn (the bar is drawn when the version list has come, after the header says the line; the Inbox path above waits for it too)', 8000);
-            await ev(`document.querySelector('#artifact-viewer .av-current').click(); true`);
-            await waitFor(vis('#artifact-viewer .av-list'), at + 'the version list', 4000);
-            await ev(`document.querySelector('#artifact-viewer .av-option[data-version="1"]').click(); true`);
+            await ev(`(() => { const s = document.querySelector('#artifact-viewer .vc-version'); if (s && s.getClientRects().length) { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; } document.querySelector('#artifact-viewer .av-current').click(); return false; })()`).then(async picked => { if (picked) return; await waitFor(vis('#artifact-viewer .av-list'), at + 'the version list', 3000); await ev(`document.querySelector('#artifact-viewer .av-option[data-version="1"]').click(); true`); }); // the review dialog's picker, or the bar's list elsewhere (task #23425)
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(1))}`, at + 'choosing v1 replaces the line', 8000);
             check(!(await head()).includes('version 3'), at + 'v1 is never labelled v3');
         }
