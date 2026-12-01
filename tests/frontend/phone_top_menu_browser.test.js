@@ -28,12 +28,14 @@ const { coralReady } = require('./helpers/wait');
             await open(390);
             await ev(`window.switchNavTab('hub-inbox'); true`); // the Agents page has the menu button in its own header (#11096): the top bar is the other pages'
             await waitFor(`!!document.getElementById('top-phone-menu') && document.getElementById('top-phone-menu').getClientRects().length > 0`, 'the top bar on the Inbox', 6000);
+            await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('saved')).then(() => true)`); // the shared bar on a plain Inbox page: Needs you draws its own phone header (its count, Select and the magnifier, no account: f97b0e93f0)
+            await waitFor(`(() => { const v = document.getElementById('group-table-view'), box = v && /^hub-inbox:/.test(v.dataset.group || '') && v.getClientRects().length ? v.querySelector('.list-bar-search-wrap .list-bar-search') : null, pill = document.querySelector('#top-phone-bar > .phone-bar-search'); return !!box && !!pill && pill.placeholder === (box.getAttribute('aria-label') || '').trim(); })()`, 'the Inbox page drawn and the bar mirroring its search (the bar is read after the page, not before it: task #23662)', 6000);
             const top = await ev(`${vis('.top-bar button, .top-bar a')}.map(b => ({ id: b.id, label: b.getAttribute('aria-label'), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) }))`);
             const role = b => b.id === 'top-phone-menu' ? 'menu' : /^Search /.test(b.label || '') ? 'search' : b.label === 'Settings and account' ? 'account' : b.label;
             assert.deepEqual(top.map(role), ['menu', 'search', 'account'], 'the top row is the shared bar (phone_bar.js, #11236): the ☰, the view\'s name in the pill, its magnifier (task #22717) and the account: ' + JSON.stringify(top));
             assert.ok(top.every(b => b.w >= 44 && b.h >= 44), 'every top-row button is a 44 px target: ' + JSON.stringify(top));
             assert.ok(top[0].w >= 44 && top[0].h >= 44, 'a 44 px target: ' + JSON.stringify(top[0]));
-            await waitFor(`document.querySelector('#top-phone-bar .phone-bar-title').textContent === (document.getElementById('group-table-title')?.textContent || 'Inbox')`, 'the header names the open Inbox folder', 6000); // it follows the switch: it said Agents only because the read came before the redraw
+            await waitFor(`document.querySelector('#top-phone-bar .phone-bar-title-text')?.textContent === (document.getElementById('group-table-title')?.textContent || 'Inbox')`, 'the header names the open Inbox folder', 6000); // the name, not the count pill beside it in the title (task #22711); it follows the switch: it said Agents only because the read came before the redraw
             assert.equal(await ev(`${vis('#nav-select')}.length`), 0, 'the view dropdown is inside it');
             await shot('top-menu-closed-390');
             // 2. its menu
