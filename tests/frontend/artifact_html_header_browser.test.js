@@ -21,6 +21,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(() => { const h = document.querySelector('.artifact-viewer-header'); h.querySelector('.artifact-review-state').textContent = 'Read, waiting for your decision'; for (const e of h.querySelectorAll('.artifact-review-state,.artifact-review-approve,.artifact-review-changes,.ac-toggle,.artifact-viewer-details')) e.hidden = false; document.querySelector('.artifact-viewer').dataset.reviewPending = '1'; const t = h.querySelector('.ac-toggle'); if (t) t.textContent = 'Comments (1)'; return true; })()`);
         await new Promise(r => setTimeout(r, 400)); // sleep-ok: layout settles
     };
+    // The review state is made by hand (data-review-pending), and the viewer takes it up on its next av-version / av-content event: it swaps the version bar for the review's version toolbar (.vc-on). When that event
+    // comes depends on how long the file's render took, so on a slow machine it landed between reading the Markdown header and the HTML one (task #23649). Say it, wait for the swap, then read the header.
+    const swapped = async name => { await ev(`document.querySelector('.artifact-viewer').dispatchEvent(new Event('av-version')); true`); await waitFor(`document.querySelector('.artifact-viewer').classList.contains('vc-on')`, name + ': the review toolbar has taken the version bar\'s place', 12000); await new Promise(r => setTimeout(r, 400)); }; // sleep-ok: layout settles
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [1024, 800, false], [390, 844, true]]) {
@@ -31,12 +34,12 @@ const { coralReady } = require('./helpers/wait');
             // the second file: HTML bytes for every digest the stub knows
             await ev(`(() => { const f = window.fetch; window.fetch = (u, o) => { if (/\\/api\\/artifacts\\/[0-9a-f]{64}(\\?v=\\d+)?$/.test(String(u)) && window.__asHtml) return Promise.resolve(new Response('<h1>Built usage-limit view</h1><p>Hello</p>', { status: 200, headers: { 'Content-Type': 'text/html' } })); return f(u, o); }; return true; })()`);
             await open('release-plan.md', 'text/markdown', H3);
-            const md = await ev(BAR); await shot(`header-md-${w}`);
+            await swapped('release-plan.md'); const md = await ev(BAR); await shot(`header-md-${w}`);
             await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
             await ev(`window.__asHtml = true`);
             await open('release-plan.html', 'text/html', H3);
             await waitFor(`!!document.querySelector('.artifact-linked-preview') && !document.querySelector('.artifact-viewer-sandbox').hidden`, at + 'the HTML file is the sandboxed preview, with its chip', 12000);
-            const html = await ev(BAR); await shot(`header-html-${w}`);
+            await swapped('release-plan.html'); const html = await ev(BAR); await shot(`header-html-${w}`);
             const rows = b => new Set(b.items.map(i => i.row)).size;
             if (!mobile) {
                 assert.equal(rows(md), 1, at + 'the Markdown header is one row ' + JSON.stringify(md));
