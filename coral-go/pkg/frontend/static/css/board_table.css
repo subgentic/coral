@@ -57,7 +57,7 @@
 .mb-row-status .is-answered { border: 0; color: var(--success-text); background: color-mix(in srgb, var(--success-text) 14%, transparent); }
 .mb-table .mb-message.mb-open > :not(.mb-row-toggle):not(.mb-message-header) { margin-inline: 3.0625rem 0.875rem; max-width: 80ch; }
 .mb-table .mb-message.mb-open > .mb-message-body { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); } /* the rest of the message in a box under its title (mock v4) */
-.mb-table .mb-message.mb-open > .mb-message-body > p:first-child:not(:only-child) { display: none; }
+.mb-table .mb-message.mb-open > .mb-message-body > p:first-child:not(:only-child):not(:has(a)) { display: none; }
 .mb-row-tags-open { display: none; } /* the head's context line says them (mock v4) */
 .mb-row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.625rem 0 0.875rem; }
 .mb-row-actions .btn { margin: 0; } /* the row's buttons are .btn-small: its margin is for a button on its own line (#9313) */
