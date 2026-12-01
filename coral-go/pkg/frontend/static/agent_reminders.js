@@ -42,12 +42,20 @@ export async function mountAgentReminders(host, team, agent) {
     tools.append(add);
     function draw() {
         cards.replaceChildren();
+        document.dispatchEvent(new CustomEvent('coral:reminders-changed', { detail: { session: agent.session_id, team: team || '', count: rows.filter(r => !r.paused && r.state !== 'off' && !(r.state === 'done' && r.schedule_kind === 'once')).length } }));
         if (!rows.length) cards.append(el('p', 'chief-check-hint', 'No reminders yet. Add one to start.'));
         for (const r of rows) {
             const card = el('section', 'chief-check-card'); card.append(el('h4', '', r.name));
             const when = el('p', 'chief-check-hint', `${whenWords(r)}${r.paused ? ' · Off' : ''} · ${who}`);
             if (r.schedule_kind === 'cron') when.title = `Cron line: ${r.at}`; // the line behind the words (#21330)
             card.append(when);
+            const off = r.paused || r.state === 'off' || (r.state === 'done' && r.schedule_kind === 'once');
+            const fired = r.state === 'open' && r.delivery === 'delivered';
+            const due = r.state === 'open' && !fired;
+            const status = el('p', `${r.delivery === 'failed' && !off ? 'chief-check-error' : 'chief-check-hint'} agent-rem-status`);
+            status.append(el('span', `agent-rem-chip${!off && (fired || due) ? ' agent-rem-chip-due' : ''}`, off ? 'Off' : fired ? 'Fired' : due ? 'Due' : 'Waiting'));
+            status.append(document.createTextNode(off ? 'This reminder is off.' : fired ? `Waiting for ${who} to mark it done.` : due ? (r.delivery === 'failed' ? 'Delivery failed; waiting to retry.' : 'Waiting to reach the agent.') : 'Waiting for its scheduled time.'));
+            card.append(status);
             const acts = el('div', 'chief-check-actions');
             const remove = button('Delete', async () => {
                 if (remove.dataset.confirm !== 'yes') { remove.dataset.confirm = 'yes'; remove.textContent = 'Confirm delete'; return; }

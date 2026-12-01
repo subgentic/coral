@@ -6,7 +6,7 @@ import { responseUpdateError } from './server_base.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
 import { setHidden, setText } from './dom_write.js';
-import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, normServer } from './server_base.js';
+import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { keepInfo, keepEventMatches } from './codex_mode.js';
 
@@ -21,7 +21,7 @@ export function mcpLines(result) {
 
 const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label', 'info-skills'], memory: ['info-memory-label', 'info-memory'] };
 const $ = id => document.getElementById(id);
-let tabGen = 0;
+let tabGen = 0, focusRemindersFor = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
 const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-commit', 'info-prompt'];
@@ -116,10 +116,17 @@ export async function showInfoTab() {
     if (!sid || isCloud() || !isLocalServer(server)) return; // the three sections are this computer's own agents' only
     const { loadAgentSections } = await importOnce('./agent_info_sections.js'); // a lazy module loads the others through importOnce, so a failed load is retried
     if (!current()) return;
-    if (!s.board_project && s.agent_type !== 'terminal') importOnce('./agent_reminders.js').then(async m => { // an agent on no team has no team page, so its Reminders are here (#19531)
+    if (s.agent_type !== 'terminal') await importOnce('./agent_reminders.js').then(async m => {
         const host = $('info-reminders'); if (!host || !current()) return;
-        const box = document.createElement('div'); await m.mountAgentReminders(box, '', s).catch(() => null);
-        if (current() && box.firstChild) host.replaceChildren(box.firstChild);
+        const box = document.createElement('div'); await m.mountAgentReminders(box, sessionTeamKey(s), { ...s, subscriber_id: s.board_subscriber_id || s.subscriber_id }).catch(() => null);
+        if (current() && box.firstChild) {
+            host.replaceChildren(box.firstChild);
+            if (focusRemindersFor === s) {
+                focusRemindersFor = null;
+                const title = host.querySelector('h3');
+                title.tabIndex = -1; title.scrollIntoView({ block: 'start' }); title.focus({ preventScroll: true });
+            }
+        }
     }).catch(() => {});
     await Promise.all([loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills, memory: ROWS.memory } })]);
 }
@@ -144,4 +151,12 @@ export function copyInfoCommand() {
     }).catch(() => {
         showToast('Failed to copy', true);
     });
+}
+
+/** The header and /reminders open the same shared section, including team agents. */
+export function openReminders() {
+    const s = state.currentSession;
+    if (!s?.session_id || s.agent_type === 'terminal' || isCloud() || !isLocalServer(sessionServer(s))) return;
+    focusRemindersFor = s;
+    openInfoTab();
 }
