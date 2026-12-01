@@ -11,3 +11,5 @@ windows|chocolatey|openssl|3.6|5|patched|https://www.openssl.org/news/vulnerabil
 windows|chocolatey|openssl|4.0|3|patched|https://openssl-library.org/news/vulnerabilities/
 # Ubuntu Noble's vendor backport for CVE-2026-35189 (USN-8847-1).
 linux|ubuntu|libssl3t64|3.0.13-0ubuntu3.16|-|vendor-backport|https://ubuntu.com/security/CVE-2026-35189
+# Ubuntu Noble's libssl3t64 3.0.13-0ubuntu3.17 (noble-updates, 2026-10-23) is built on top of -0ubuntu3.16, so it keeps the CVE-2026-35189 fix (USN-8847-1); its only change is a PKCS#11 engine use-after-free fix (LP: #2158304). The old entry stays.
+linux|ubuntu|libssl3t64|3.0.13-0ubuntu3.17|-|vendor-backport|https://ubuntu.com/security/CVE-2026-35189
