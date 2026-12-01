@@ -8,7 +8,7 @@ var reduced=matchMedia('(prefers-reduced-motion: reduce)'), timeline=[], baselin
 function text(v){return markHidden(String(v || ''),{strict:true});}
 function reset(){S={ag:{},tasks:{},order:[],landed:0,log:[],goalName:''};fx={bubbles:[],mentions:[],caps:{},flakes:[],bottles:[],arms:[],flash:{},feed:0};IDS.forEach(id=>{S.ag[id]={state:'idle',ctx:0,task:null,ask:null,slot:null,lastPost:'',compactUntil:-1,until:''};});}
 function health(){var waits=IDS.filter(id=>S.ag[id].state==='waiting');return {score:Math.min(1,waits.length*.15),why:waits.map(id=>DEF[id].name+' is waiting'),pile:S.order.filter(id=>S.tasks[id].status==='pile').length};}
-function hhmm(t){return new Date(windowFrom+t*60000).toISOString().slice(11,16);}
+function hhmm(t,zone=false){return new Date(windowFrom+t*60000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',...(zone?{timeZoneName:'short'}:{})});}
 // Aquarium artwork and keeper controls adapted from approved Reef prototype v3.
 var NS="http://www.w3.org/2000/svg";
 function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
@@ -242,7 +242,7 @@ function draw(real,dt){
  $("healthText").textContent="Water: "+(h.score<.15?"clear":h.score<.5?"getting cloudy":"cloudy");
  $("chestText").textContent="Landed: "+S.landed;
  $("pileText").textContent="Review line"+(h.pile?": "+h.pile:"");
- $("goalText").textContent=S.landed+" of "+S.order.length+" window tasks completed";
+ $("goalText").textContent=S.landed+" of "+S.order.length+" tasks landed in this window";
  $("hoodLight").setAttribute("opacity",(1-nightNow*1.8).toFixed(2));
  var sd="M130 92",sd2="M800 226",sx;
  for(sx=130;sx<=760;sx+=30)sd+=" L"+sx+" "+(96+Math.sin(sx/37+real/650)*1.8).toFixed(1);
@@ -267,14 +267,13 @@ function keeperLook(){var st=$("tank").style,sk=KO.skin[keeper.skin],sn=KO.style
   b.onclick=function(){keeper[k]=i;keeperLook();try{browserLocal.set("reefKeeper",JSON.stringify(keeper));}catch(e){}};row.appendChild(b);});});
 keeperLook();
 function panels(){
- $('clock').textContent=hhmm(tSim)+' UTC';$('seek').value=String(tSim);
+ $('clock').textContent=hhmm(tSim,true);$('seek').value=String(tSim);
  var a=S.ag[selected],d=DEF[selected];$('info').replaceChildren();
  if(d&&!d.placeholder)for(const [k,v] of [['Who',d.name],['Role',d.role],['State',a.state],['Context',a.known?Math.round(a.ctx)+'% full':'Unknown']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('info').append(dt,dd);}
  const h=health(),headline=document.createElement('p'),glass=document.createElement('p');
  headline.className=h.score<.15?'ok':'bad';headline.textContent=h.score<.15?'The water is clear.':h.score<.5?'The water is getting cloudy.':'The water is cloudy.';
- glass.className='glass';glass.textContent='At the glass for you: '+(h.why.length||'nobody');
- const reasons=document.createElement('ul');for(const why of h.why){const li=document.createElement('li');li.textContent=why;reasons.append(li);}
- $('health').replaceChildren(headline,reasons,glass);
+ glass.className='glass';glass.textContent='At the glass for you: '+(IDS.filter(id=>S.ag[id].state==='waiting').map(id=>DEF[id].name).join(', ')||'nobody');
+ $('health').replaceChildren(headline,glass);
  $('log').replaceChildren(...S.log.slice(-7).reverse().map(e=>{const li=document.createElement('li');li.textContent=hhmm(e.t)+' '+e.x;if(e.tone)li.className=e.tone;return li;}));
  [...$('chips').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===selected)));
 }
@@ -340,7 +339,7 @@ function windowRange(){windowTo=Date.now();windowFrom=$('reef-window').value==='
 async function history(from,to,version){let out=[],seen=new Set(),at=from;for(let page=0;page<20;page++){const data=await read('?'+new URLSearchParams({from:new Date(at).toISOString(),to:new Date(to).toISOString(),limit:'2000'}));if(version!==generation)return null;for(const e of data.events||[])if(!seen.has(e.id)&&Number.isFinite(Date.parse(e.t))){seen.add(e.id);out.push(e);}if(!data.truncated)return {...data,events:out};const next=Date.parse(data.next);if(!Number.isFinite(next)||next<=at)throw Error('Replay history could not advance.');at=next;}throw Error('This window has too many events. Choose the last hour.');}
 async function load(){const version=++generation;busy=true;playing=false;$('reef-status').textContent='Reading the Reef…';try{windowRange();if(mode==='live'){const data=await read('/now');if(version!==generation)return;baseline=data.members||[];roster(baseline);applyMembers(baseline);timeline=[];nextPoll=Date.parse(data.now)||Date.now();tSim=(nextPoll-windowFrom)/60000;draw(0,0);panels();}else{const data=await history(windowFrom,windowTo,version);if(!data)return;baseline=(data.members||[]).map(m=>({...m,...(m.state_at_from||{state:'unknown'}),context_pct:m.state_at_from?.context_pct}));timeline=data.events.sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));baseline=includeEventMembers(baseline,timeline);roster(baseline);seek(0);} $('reef-status').textContent=baseline.length?'Names and roles only. No message text.':'No members in this team.';}catch(e){if(version===generation)$('reef-status').textContent=e.message;}finally{if(version===generation)busy=false;}}
 var seenEvents=new Set();
-async function poll(){if(mode!=='live'||busy||document.hidden)return;const version=generation;busy=true;try{const to=Date.now(),data=await history(nextPoll,to,version);if(!data)return;tSim=(to-windowFrom)/60000;refreshRoster(data.members||[],data.events);for(const e of data.events)if(!seenEvents.has(e.id)){seenEvents.add(e.id);applyEvent(e,!reduced.matches);}nextPoll=Date.parse(data.to)||to;while(seenEvents.size>4000)seenEvents.delete(seenEvents.values().next().value);draw(reduced.matches?0:performance.now(),0);panels();$('reef-status').textContent='Live · updated '+new Date().toISOString().slice(11,19)+' UTC';}catch(e){$('reef-status').textContent=e.message+' Retrying.';}finally{if(version===generation)busy=false;}}
+async function poll(){if(mode!=='live'||busy||document.hidden)return;const version=generation;busy=true;try{const to=Date.now(),data=await history(nextPoll,to,version);if(!data)return;tSim=(to-windowFrom)/60000;refreshRoster(data.members||[],data.events);for(const e of data.events)if(!seenEvents.has(e.id)){seenEvents.add(e.id);applyEvent(e,!reduced.matches);}nextPoll=Date.parse(data.to)||to;while(seenEvents.size>4000)seenEvents.delete(seenEvents.values().next().value);draw(reduced.matches?0:performance.now(),0);panels();$('reef-status').textContent='Live · updated '+hhmm((Date.now()-windowFrom)/60000,true);}catch(e){$('reef-status').textContent=e.message+' Retrying.';}finally{if(version===generation)busy=false;}}
 function setMode(m){mode=m;seenEvents.clear();$('mReplay').setAttribute('aria-pressed',String(m==='replay'));$('mLive').setAttribute('aria-pressed',String(m==='live'));['play','window-control','speed-control'].forEach(id=>$(id).hidden=m==='live');$('seek').hidden=m==='live';$('restart').hidden=m==='live';$('livePill').hidden=m!=='live';$('play').disabled=m==='live'||reduced.matches;$('play').textContent='Play';load();}
 $('mReplay').onclick=()=>setMode('replay');$('mLive').onclick=()=>setMode('live');$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';};$('restart').onclick=()=>seek(0);$('seek').oninput=()=>{playing=false;$('play').textContent='Play';seek(Number($('seek').value));};$('reef-window').onchange=()=>load();$('reef-team').onchange=()=>load();
 document.querySelectorAll('.sp').forEach(b=>{b.onclick=()=>{speed=Number(b.dataset.s);document.querySelectorAll('.sp').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};});
