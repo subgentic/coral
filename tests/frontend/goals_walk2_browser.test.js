@@ -30,13 +30,12 @@ const team = 'walk2-' + Date.now().toString(36);
                 G = {};
                 for (const [k, title] of [['a', 'Light the east pier'], ['b', 'Chart the empty harbour']]) { const r = await post('/goals', { subscriber_id: 'Operator', title, outcome: 'x', done_when: `${title} is done`, driver: 'Orchestrator' }); assert.ok(r.body.id > 0, JSON.stringify(r)); G[k] = r.body.id; }
                 G.title = 'Light the east pier';
-                { const sr = await post('/subscribe', { subscriber_id: 'Zed\u202Efoo', job_title: 'Zed' }); assert.equal(sr.status, 200, 'a subscriber whose name hides a character: ' + JSON.stringify(sr)); }
-                { const r = await post('/goals', { subscriber_id: 'Operator', title: 'Mask the driver', outcome: 'x', done_when: 'it is masked', driver: 'Zed\u202Efoo' }); assert.ok(r.body.id > 0, 'a goal with a hidden character in its driver: ' + JSON.stringify(r)); G.c = r.body.id; }
             }
             // the tasks of goal A are stubbed (one of each state, a cancelled one among them); goal B has none
             await ev(`(() => { const ago = m => new Date(Date.now() - m * 60000).toISOString(), R = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.href), mk = (id, title, status, m) => ({ id, title, status, assigned_to: 'Orchestrator', updated_at: ago(m), created_at: ago(m + 60), goal_id: ${G.a} });
                     if (u.pathname === '/api/board/${team}/tasks' && u.searchParams.get('goal')) return json({ tasks: u.searchParams.get('goal') === '${G.a}' ? [mk(901, 'Order lamp glass', 'completed', 50), mk(902, 'Drop the survey', 'skipped', 5), mk(903, 'Wire the lamps', 'in_progress', 20), mk(904, 'Test the beam', 'pending', 10), mk(905, 'Paint the rail', 'completed', 8)] : [], next_cursor: '' });
+                    if (/\/goals(\?|$)/.test(u.pathname + u.search)) return R(url, opts).then(async r => { const t = await r.text(); try { const j = JSON.parse(t), fix = o => { if (Array.isArray(o)) o.forEach(fix); else if (o && typeof o === 'object') { if (o.id === ${G.b} && 'driver' in o) o.driver = 'Zed\u202Efoo'; Object.values(o).forEach(fix); } }; fix(j); return new Response(JSON.stringify(j), { status: r.status, headers: { 'Content-Type': 'application/json' } }); } catch (e) { return new Response(t, { status: r.status }); } }); // the server refuses a hidden character in a driver's name, so the page is handed one (task #23346)
                     return R(url, opts); }; return true; })()`);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const m = await import(${S} + 'inbox_tab.js'); await m.selectInboxTab('goals'); return true; })()`);
             await waitFor(`document.querySelectorAll('#group-table-view .ir-goal').length >= 2`, `${at}the goals`, 20000);
