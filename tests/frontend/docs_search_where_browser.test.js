@@ -19,6 +19,7 @@ const TOPICS = {
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const T = ${JSON.stringify(TOPICS)}; const inner = window.fetch;
             const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
             window.fetch = (u, o) => { const p = new URL(String(u && u.url || u), location.origin).pathname;
+                if (p === '/static/guide/getting-started.md') return Promise.resolve(new Response('# Getting started with Coral\\n\\nAn illustrated introduction.'));
                 if (p === '/api/agent-docs') return json(Object.entries(T).map(([name, t]) => ({ name, title: t.title, summary: 'A topic.' })));
                 const m = /^\\/api\\/agent-docs\\/([\\w-]+)$/.exec(p); if (m && T[m[1]]) return json({ name: m[1], title: T[m[1]].title, content: T[m[1]].content });
                 return inner(u, o); }; })();` });
@@ -26,7 +27,7 @@ const TOPICS = {
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`localStorage.setItem('coral-sidebar-groups-docs', '[]'); true`); // both groups open: a first-time reader has For developers folded (docs_first_look_browser, #11401)
         await ev(`window.switchNavTab('docs'); true`);
-        await waitFor(`document.querySelectorAll('#docs-nav-list [data-doc]').length === 4`, 'the four topics', 12000);
+        await waitFor(`document.querySelectorAll('#docs-nav-list [data-doc]').length === 5`, 'the four topics and built-in Coral guide', 12000);
         await ev(`(() => { const i = document.getElementById('docs-search'); i.value = 'sleep'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await waitFor(`!/Searching the topics/.test(document.getElementById('docs-nav-list').textContent) && document.querySelectorAll('#docs-nav-list .doc-snippet').length >= 3`, 'the search and its snippets', 20000);
         await sleep(300); // sleep-ok: the list is drawn again after the text arrives

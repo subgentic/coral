@@ -49,7 +49,7 @@ const BASE = require('./test_base').BASE;
             assert.ok(sub < 300, 'subscribe ' + sub);
             await layer();
             await open();
-            check(`${theme}: with none the panel says so and offers Add a worker`, /No approved workers yet/.test(await ev(`document.querySelector('#wk-host .workers-card').textContent`)) && !!(await ev(`!!document.querySelector('#wk-host .workers-add:not([disabled])')`)));
+            check(`${theme}: with none the panel says so and offers Add a worker`, /No workers saved yet\. Add one for the Orchestrator to launch\./.test(await ev(`document.querySelector('#wk-host .workers-card').textContent`)) && !!(await ev(`!!document.querySelector('#wk-host .workers-add:not([disabled])')`)));
 
             await put({ name: 'Worker', role: 'Developer', purpose: 'for code tasks', agent_type: 'claude', model: 'claude-sonnet-4-5', instructions: 'Be careful.' });
             await put({ name: '<img src=x onerror=window.__pwn=1>', agent_type: 'codex' });

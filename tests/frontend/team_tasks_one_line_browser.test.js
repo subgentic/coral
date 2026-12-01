@@ -35,7 +35,7 @@ const board = 'task-line-' + Date.now().toString(36);
                     assert.ok(r.chip && r.title && r.av, 'status, title and avatar are on the row: ' + JSON.stringify(r));
                     assert.ok(Math.abs(r.chip.mid - r.title.mid) < 6 && Math.abs(r.av.mid - r.title.mid) < 6, 'all three share one line: ' + JSON.stringify(r));
                     assert.ok(r.title.x < r.av.x && r.av.x < r.chip.x, 'title, agent, status, in that order');
-                    assert.ok(r.h <= (r.table ? 76 : 60), 'one line: the row is at most ' + (r.table ? 76 : 60) + ' px, not three lines (a table row holds its fixed hover-buttons line, task #22901): ' + r.h);
+                    assert.ok(r.h <= (r.table ? 80 : 60), 'one line: the row is at most ' + (r.table ? 80 : 60) + ' px, not three lines (a table row holds its fixed hover-buttons line, task #23568 lower 32px action track, shared trim and designer ruling #301438): ' + r.h);
                     assert.ok(r.scrolls <= 1, 'no sideways scroll');
                     assert.equal(r.ellipsis, 'ellipsis', 'the title is cut with an ellipsis'); assert.equal(r.nowrap, 'nowrap', 'and stays on one line'); assert.ok(r.cut, 'a long title is really cut, not wrapped (scrollWidth ' + JSON.stringify(r) + ')');
                 }

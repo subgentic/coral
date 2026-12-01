@@ -120,7 +120,7 @@ const STUB = `(() => {
         await type('/');
         await waitFor(`!!document.querySelector('.command-mention-dropdown') && getComputedStyle(document.querySelector('.command-mention-dropdown')).display !== 'none'`, 'the command list', 4000);
         l = await list('command-mention');
-        assert.deepEqual(l.items.map(i => i.text), ['/compact Compact the conversation', '/clear Clear the screen', '/review Review code'], 'every command, in order');
+        assert.deepEqual(l.items.map(i => i.text), ['/compact Compact the conversation', '/clear Clear the screen', '/review Review code', '/reminders Reminders for this agent'], 'every command, in order');
         await type('cl');
         await waitFor(shownWith('command-mention', `d.querySelector('.cmd-name').textContent === '/clear'`), '/clear to rank first for "cl"', 4000);
         l = await list('command-mention');

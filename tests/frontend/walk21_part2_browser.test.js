@@ -72,6 +72,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('#team-tabs [role=tab]').length >= 6`, 'the team tabs', 15000);
         const TABS = `[...document.querySelectorAll('#team-tabs [role=tab]')].filter(x => x.getClientRects().length)`;
         const tabs = () => ev(`${TABS}.map(x => [x.id, { w: Math.round(x.getBoundingClientRect().width), n: x.querySelector('.team-tab-count')?.textContent || '', pill: (c => { if (!c || !c.getClientRects().length) return 0; const cs = getComputedStyle(c); return Math.round(c.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0) + (parseFloat(getComputedStyle(x).columnGap) || 0)); })(x.querySelector('.team-tab-count')) }])`);
+        await waitFor(`!document.querySelector('#team-tabs .team-tab-count[data-pending]')`, 'initial counts have answered before known-empty badges are measured', 20000);
         const first = Object.fromEntries(await tabs());
         const roomless = Object.entries(first).filter(([, t]) => !t.n && t.pill).map(([k, t]) => `${k} ${t.pill} px`);
         assert.deepEqual(roomless, [], 'M4: an empty count takes no room (team mock v4)');

@@ -26,11 +26,11 @@ function paint(count) {
     currentCount = count;
     const button = document.getElementById('agent-reminders-open');
     const badge = document.getElementById('agent-reminders-count');
-    if (badge) { badge.textContent = String(count); badge.hidden = count === 0; }
+    if (badge) { const text = String(count), hidden = count === 0; if (badge.textContent !== text) badge.textContent = text; if (badge.hidden !== hidden) badge.hidden = hidden; }
     if (button) {
         const label = `Reminders for ${agentName}, ${count} set`;
-        button.setAttribute('aria-label', label);
-        button.title = label;
+        if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+        if (button.title !== label) button.title = label;
     }
 }
 document.addEventListener('coral:reminders-changed', e => {

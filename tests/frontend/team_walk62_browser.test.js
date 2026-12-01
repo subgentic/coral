@@ -31,7 +31,7 @@ const BASE = require('./test_base').BASE;
             await ev(`window.__walkBar.node.remove();true`);
             await ev(`import(${S}+'operator_ask_dialog.js').then(m=>m.openAskDialog({id:62,board:'walk62',asker:'Writer',kind:'ask',text:'Which neighbourhood?',at:new Date().toISOString()},()=>{}))`);
             await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open] textarea')`,'reply dialog');
-            check(await ev(`document.querySelector('dialog.inbox-ask-dialog').textContent.includes('Ctrl/Cmd+Enter sends')`),width+': reply dialog explains how to send');
+            check(await ev(`document.querySelector('#inbox-ask-shortcut').textContent === ${JSON.stringify(width===390 ? 'Tap Send reply to answer.' : 'Ctrl/Cmd+Enter sends. Enter adds a new line.')}`),width+': reply dialog explains how to send');
             await ev(`document.querySelector('dialog.inbox-ask-dialog .inbox-ask-buttons .btn:not(.btn-quiet)').click();true`);
             // An async trust card stays on Close; neither the redraw nor an arriving choice focuses Trust.
             await ev(`window.__cardFetch=window.fetch;window.fetch=(u,o)=>new URL(String(u),location.href).pathname==='/api/sessions/live/trust62/chat'?Promise.resolve(Response.json({prompt_options:{ask_id:'trust62',title:'Trust folder?',question:'Review this folder.',options:[{n:1,label:'No, exit'},{n:2,label:'Yes, I trust this folder'}]}})):window.__cardFetch(u,o);true`);
