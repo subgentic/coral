@@ -1,4 +1,0 @@
-.review-file-summary { display: inline-flex; contain: inline-size; inline-size: 100%; max-inline-size: 100%; gap: .25em; white-space: nowrap; overflow: hidden; vertical-align: top; }
-.review-file-summary > *, .review-file-name { flex: none; }
-.review-file-names { display: inline-flex; }
-.review-file-summary [hidden] { display: none; }

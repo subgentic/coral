@@ -5,7 +5,7 @@ const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
 (async()=>{
- const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const team='filename-fit',theme='light';
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const sheets=[];await client.Network.enable();client.Network.requestWillBeSent(p=>{if(p.request.url.includes('/css/review_file_summary.css'))sheets.push(p.request.url)});const team='filename-fit',theme='light';
  try{
  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
  await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.setItem('coral-inbox-group-mode','goal');"});
@@ -28,5 +28,12 @@ const BASE=require('./test_base').BASE;
  await waitFor(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].some(n=>n.clientWidth>0&&n.querySelector('.review-file-more').textContent.includes('+'))`,'same bounded helper in grouped Artifacts').catch(async e=>{console.log(await ev(`JSON.stringify([...document.querySelectorAll('.artifact-goal-head .review-file-summary')].map(n=>({width:n.clientWidth,scroll:n.scrollWidth,more:n.querySelector('.review-file-more')?.textContent,head:n.closest('.artifact-goal-head').clientWidth,style:getComputedStyle(n).cssText})))`));throw e;});
  assert.equal(await ev(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].filter(n=>n.clientWidth>0).every(n=>n.scrollWidth<=n.clientWidth+1&&n.querySelector('.review-file-count').textContent==='12 to review:')`),true,'Artifacts preserves count and fits complete names too');
  }
+ await ev(`(async()=>{const {reviewFileSummary}=await import((window.__coralStatic||'/static/')+'review_file_summary.js');const host=document.createElement('div');host.id='summary-resize-proof';host.style.width='200px';host.append(reviewFileSummary(['first-review.md','second-review.md']));document.body.append(host)})()`);
+ await waitFor(`document.querySelector('#summary-resize-proof .review-file-more')?.hidden===false`,'narrow summary has a remaining count');
+ await ev(`document.getElementById('summary-resize-proof').style.width='1000px';true`);
+ await waitFor(`document.querySelector('#summary-resize-proof .review-file-more')?.hidden===true`,'wide summary restores both filenames');
+ assert.equal(await ev(`document.querySelector('#summary-resize-proof .review-file-summary').textContent`),'2 to review: first-review.md, second-review.md','hidden More leaves no stale count or trailing space after resize');
+ assert.equal(sheets.length,0,'filename fitting adds no serial stylesheet request before the list can paint');
+ await ev(`document.getElementById('summary-resize-proof').remove();true`);
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

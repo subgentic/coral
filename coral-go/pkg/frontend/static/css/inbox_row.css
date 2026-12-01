@@ -258,3 +258,9 @@
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]){--ir-kind-w:0px}
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-kind,
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-main > .ir-name-cell > .ir-kind{display:none}
+
+/* Shared filename summaries use this already-awaited row sheet; no extra request. */
+.review-file-summary { display: inline-flex; contain: inline-size; inline-size: 100%; max-inline-size: 100%; gap: .25em; white-space: nowrap; overflow: hidden; vertical-align: top; }
+.review-file-summary > *, .review-file-name { flex: none; }
+.review-file-names { display: inline-flex; }
+.review-file-summary [hidden] { display: none; }
