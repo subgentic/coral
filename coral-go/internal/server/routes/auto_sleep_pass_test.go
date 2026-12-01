@@ -74,6 +74,11 @@ func newSleepRig(t *testing.T) *sleepRig {
 	require.NoError(t, err)
 	term := &autoSleepTerm{mockSessionTerminal: mock, screen: emptyBoxScreen}
 	h.terminal = term
+	// The board's hourly wake cap is process-wide and every rig uses this board's name: the wakes other tests made on it (up to ten in an hour) are not this test's. Without
+	// this a test that wakes an agent was refused for the cap when enough of them ran before it in one process, and waited for a wake that never came (task #23485).
+	autoWakeSlots.Lock()
+	delete(autoWakeSlots.m, team)
+	autoWakeSlots.Unlock()
 	return &sleepRig{h: h, term: term, ss: ss, sid: sid, name: name, ctx: ctx}
 }
 
