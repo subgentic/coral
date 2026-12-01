@@ -42,6 +42,7 @@ var pageSamples = map[string]string{
 	"/servers":        "/servers",
 	"/servers/*":      "/servers/m2",
 	"/queue":          "/queue",
+	"/reef":           "/reef",
 	"/skills":         "/skills",
 	"/skills/*":       "/skills/0123456789abcdef0123456789abcdef",
 }
