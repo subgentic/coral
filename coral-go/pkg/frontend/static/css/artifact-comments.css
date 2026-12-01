@@ -279,6 +279,8 @@
 }
 @media (max-width: 767px) {
     .ac-draft-bar > .btn { width: 100%; }
+    .av-draft-document[data-document-review] .ac-panel:not([hidden]) { display: block; overflow-y: auto; } /* the pane's draft composer and Send bar flow and scroll together inside the sheet */
+    .av-draft-document[data-document-review] .ac-panel > .ac-composer { position: static; margin: 0; padding: 0; } /* the draft composer sits in the pane's flow, above the Send bar, not over it */
 }
 .av-draft-document[data-document-review] .artifact-viewer-fullscreen-item { display: none; } /* #21851: the expand icon is in the top bar at every width (#21185 had hidden it; a phone had only the menu item), so no second copy in the ⋯ menu */
 
