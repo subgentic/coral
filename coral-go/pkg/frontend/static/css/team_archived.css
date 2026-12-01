@@ -53,3 +53,4 @@
    The magnifier and the phone's [All N ▾] [Working N] sub-bar are task #22605's (agentic.css, team_agents.css). */
 @media (min-width: 768px) and (pointer: fine) { .team-panel .team-toolbar-row .team-tb-pills { box-sizing: border-box; height: var(--toolbar-control-h); } .team-panel .team-toolbar-row .team-tb-pills > .goals-chips { box-sizing: border-box; height: 100%; } .team-panel .team-toolbar-row .team-tb-pills .goals-chip { min-height: 0; height: 100%; } } /* Agents' pills sit in a .goals-chips group beside its More select */
 @media (max-width: 767px) { .team-agents-body .team-tb-select:has(option[value="all"]:checked) { border-color: var(--accent); } }
+.team-archived #mb-pause-btn, .team-archived #mb-pause-note { display: none; } /* an archived team's one way back is Restore team: no Pause or Resume team in its More (task #23298) */

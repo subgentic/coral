@@ -1,5 +1,5 @@
 /* The board's pause, sleep, per-message delete and copy-link controls (moved out of message_board.js, #8399; no behaviour change). */
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { build, keyRoute } from './routes.js';
 import { showToast } from './utils.js';
 import { boardFetch, pathId, teamFetch } from './server_base.js';
@@ -89,7 +89,10 @@ export async function loadSleepState(project) {
     }
 }
 
+document.addEventListener('coral:team-archived-changed', () => updateSleepUI()); // Archive or Restore: the Board's notice and box say the way back at once (task #23298)
+
 function updateSleepUI() {
+    const archived = !!loadedModule('./archived_teams.js')?.isArchived?.(state.boardPageProject || bs.currentProject); // an archived team sleeps too, and its way back is Restore team (task #23298)
     const btn = document.getElementById('mb-sleep-btn');
     if (btn) {
         btn.textContent = isSleeping ? 'Wake team' : 'Sleep team';
@@ -99,14 +102,14 @@ function updateSleepUI() {
     if (banner) {
         banner.style.display = isSleeping ? '' : 'none';
         const text = banner.querySelector('.mb-sleep-text');
-        if (text) text.textContent = 'This team is sleeping. Messages are paused until you use Wake team (in More).';
+        if (text) text.textContent = archived ? 'This team is archived. Restore team (in More) brings it back; its agents come back asleep.' : 'This team is sleeping. Messages are paused until you use Wake team (in More).'; // the words of the item More has (task #23298)
     }
     updatePauseButton(false); // Repainting sleep controls is not a pause change.
     const input = document.getElementById('mb-post-input');
     const sendBtn = document.querySelector('#mb-board .btn-primary');
     if (input) {
         input.disabled = isSleeping;
-        input.placeholder = isSleeping ? 'Team is sleeping. Wake team to send messages' : 'Message the team (the Orchestrator reads every post)';
+        input.placeholder = isSleeping ? (archived ? 'Team is archived. Restore team to send messages' : 'Team is sleeping. Wake team to send messages') : 'Message the team (the Orchestrator reads every post)';
     }
     if (sendBtn) {
         sendBtn.disabled = isSleeping;

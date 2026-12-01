@@ -25,7 +25,8 @@ const clock = iso => { const d = new Date(iso); return Number.isNaN(d.getTime())
 /** What the page knows of the team's pause: { team, paused, since, bySleep } (the team page reads state.teamPause for its header). */
 function remember(team, data, say = false) {
     const wasSince = pausedSince.has(team) ? pausedSince.get(team) : null; // what the Board's rows were last drawn with
-    state.teamPause = { team, paused: !!data.paused && !data.by_sleep, since: typeof data.since === 'string' ? data.since : '', bySleep: !!data.by_sleep };
+    const archived = team === state.boardPageProject && !!document.querySelector('#team-page-view.team-archived'); // an archived team's pause is the archive's own (the server pauses on Archive, clears on Restore): the Archived notice and Restore team say it, not a second Paused line with a Resume that leaves it archived (task #23298)
+    state.teamPause = { team, paused: !!data.paused && !data.by_sleep && !archived, since: typeof data.since === 'string' ? data.since : '', bySleep: !!data.by_sleep };
     bs.isPaused = !!data.paused;
     if (state.teamPause.paused) pausedSince.set(team, state.teamPause.since); else pausedSince.delete(team); // messages since the pause are marked Queued
     window.__coral?._setBoardChatPaused?.(!!data.paused, say); // the Board dock's menu and banner
