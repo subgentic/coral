@@ -32,7 +32,7 @@ const S = `(window.__coralStatic || '/static/')`;
         await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
         await waitFor(`getComputedStyle(document.querySelector('.mobile-send-menu')).display !== 'none'`, 'the menu', 3000);
         // under 640 px the Model and thinking choice is the first item (#9021); Keys is the terminal view's
-        assert.deepEqual(await ev(`[...document.querySelectorAll('.mobile-send-menu .send-menu-item')].filter(b => b.getClientRects().length).map(b => b.textContent.trim())`), ['Model and thinking', 'Artifacts > Add files', 'Send and remind about team messages']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.mobile-send-menu .send-menu-item')].filter(b => b.getClientRects().length).map(b => b.textContent.trim())`), ['Model and thinking', 'Send and remind about team messages', 'Add files to team…']);
         assert.equal(await ev(`(() => { const m = document.querySelector('.mobile-send-menu').getBoundingClientRect(); return m.left >= 0 && m.right <= innerWidth && m.top >= 0; })()`), true, 'inside the screen');
         await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
         console.log('2b. at 200% text the menu stays on the screen and wraps');
@@ -44,7 +44,7 @@ const S = `(window.__coralStatic || '/static/')`;
         assert.ok(big.scrollW <= big.itemW + 1, 'its words wrap inside it: ' + JSON.stringify(big));
         assert.equal(big.text, 'Send and remind about team messages');
         const zoomItems = await ev(`[...document.querySelectorAll('.mobile-send-menu .send-menu-item')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),width:e.getBoundingClientRect().width,scroll:e.scrollWidth}))`);
-        assert.deepEqual(zoomItems.map(e=>e.text), ['Model and thinking', 'Artifacts > Add files', 'Send and remind about team messages'], 'all three choices remain at 200% text');
+        assert.deepEqual(zoomItems.map(e=>e.text), ['Model and thinking', 'Send and remind about team messages', 'Add files to team…'], 'all three choices remain at 200% text');
         assert.ok(zoomItems.every(e=>e.scroll<=e.width+1), 'every choice wraps inside the 200% text menu: '+JSON.stringify(zoomItems));
         await ev(`document.querySelector('.mobile-send-options-btn').click(); document.documentElement.style.fontSize = ''; true`);
         console.log('3. the chips say what they hold when it is a default');
