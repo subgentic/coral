@@ -223,13 +223,35 @@ func (h *SessionsHandler) commentTargets(ctx context.Context, subs []board.Subsc
 // carry; nothing is re-derived from a header in this file. Through the Hub the stamp must also be authentic. A team's machine (#7061), where the owner kind is several people under an organisation's issuer,
 // is not delivered to an agent on its own: the message says "the Operator", and a team's members are not one person.
 func (h *SessionsHandler) operatorComment(r *http.Request, caller commentCaller) bool {
+	return h.operatorCommentWhy(r, caller) == ""
+}
+
+// Why the Operator's own press is refused (task #23678): the closed words a screen says in plain language, never an empty reason.
+const (
+	sendNotOperator   = "not_operator"    // the caller is not this computer's owner (a viewer, a guest, an agent)
+	sendHubUnverified = "hub_unverified"  // the request says it came through a Hub but is not the connector's own, or is not the Hub's linked owner
+	sendTeamMachine   = "team_machine"    // a team's computer: its owner is several people under an organisation, so a press is not "the Operator" to an agent
+	sendNotAtComputer = "not_at_computer" // a call at this computer that is not a person's press
+)
+
+// operatorCommentWhy is operatorComment with the reason: "" when the press is the Operator's own, else one of the words above.
+func (h *SessionsHandler) operatorCommentWhy(r *http.Request, caller commentCaller) string {
 	if caller.Kind != commentCallerOwner {
-		return false
+		return sendNotOperator
 	}
 	if r.Header.Get(tunnel.ViaHeader) != "" || cloud.Tunneled(r) {
-		return caller.ViaHub && cloud.TunneledAuthentic(r) && !isCommentTeamIssuer(caller.Issuer)
+		switch {
+		case !caller.ViaHub || !cloud.TunneledAuthentic(r):
+			return sendHubUnverified
+		case isCommentTeamIssuer(caller.Issuer):
+			return sendTeamMachine
+		}
+		return ""
 	}
-	return !caller.ViaHub && humanInputCaller(r)
+	if caller.ViaHub || !humanInputCaller(r) {
+		return sendNotAtComputer
+	}
+	return ""
 }
 
 // postCommentMessage posts the automatic message that tells an agent about the Operator's comment, as Coral and not under the person's name (#15155: the board showed it as 'You'). The text was cleaned and defused by

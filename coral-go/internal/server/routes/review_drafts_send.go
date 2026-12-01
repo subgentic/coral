@@ -326,8 +326,8 @@ func (h *SessionsHandler) sendReviewDrafts(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if !h.operatorComment(r, caller) { // the Operator's own press, by a person: the owner here, or the linked owner through the Hub
-		commentRefuse(w, http.StatusForbidden, "owner_only", "only the person at this computer can send comments to an agent")
+	if why := h.operatorCommentWhy(r, caller); why != "" { // the Operator's own press, by a person: the owner here, or the linked owner through the Hub
+		commentRefuse(w, http.StatusForbidden, "owner_only", sendRefusalText(why))
 		return
 	}
 	id, _, ok := h.reviewDraftArtifact(w, r)
@@ -577,8 +577,8 @@ func (h *SessionsHandler) prepareDecisionBatch(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return nil, nil, false
 	}
-	if !h.operatorComment(r, caller) {
-		commentRefuse(w, http.StatusForbidden, "owner_only", "only the person at this computer can send comments to an agent")
+	if why := h.operatorCommentWhy(r, caller); why != "" {
+		commentRefuse(w, http.StatusForbidden, "owner_only", sendRefusalText(why))
 		return nil, nil, false
 	}
 	if _, _, isDoc := h.reviewDocOf(id); !isDoc {
@@ -606,4 +606,15 @@ func (h *SessionsHandler) reviewDocOf(id string) (string, bool, bool) {
 		return id, false, false
 	}
 	return id, true, !h.videoCommentArtifact(id)
+}
+
+// sendRefusalText says a refused Send in words (task #23678); the code stays owner_only for the callers that match it.
+func sendRefusalText(why string) string {
+	switch why {
+	case sendTeamMachine:
+		return "this is a team's computer: a review sent from here is not the Operator's own word, so Coral does not send it to an agent; your drafts stay saved"
+	case sendHubUnverified:
+		return "Coral could not confirm this is the Hub's linked owner, so it did not send; link this computer to the Hub again, then try once more"
+	}
+	return "only the person at this computer can send comments to an agent"
 }
