@@ -13,7 +13,10 @@ const shownTabs = () => [...document.querySelectorAll('.top-nav-tabs .top-nav-ta
 /** Cmd/Ctrl+N: the Nth tab of the bar, opened as a click on it opens it. */
 export function openTab(n) {
     const tab = shownTabs()[n - 1];
-    if (tab) tab.click();
+    if (!tab) return;
+    tab.click();
+    const a = document.activeElement; // from a field or the terminal (Cmd on a Mac, task #23277): one the new tab hides lets go of the focus, so the next key is not typed out of sight
+    if (a && a !== document.body && !a.getClientRects().length) a.blur();
 }
 
 /** Each of the first nine tabs names its key: in its tooltip ("Agents (Cmd+2)") and to a screen reader (aria-keyshortcuts). Done again when the pointer or the focus comes to the bar, so a tab shown

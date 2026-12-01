@@ -17,6 +17,14 @@ export function isTerminalToggleKey(ev) {
     return !!ev && ev.type === 'keydown' && ev.ctrlKey && !ev.shiftKey && !ev.altKey && !ev.metaKey && ev.code === 'Backquote';
 }
 
+/** Whether Cmd/Ctrl+1-9 open the top tabs here: the Coral app (coral-app sets __CORAL_APP__) or an installed app window. In a browser tab they are the browser's own tab keys (task #23249). */
+export const tabKeysOn = () => !!window.__CORAL_APP__ || matchMedia('(display-mode: standalone)').matches;
+
+/** Whether a keydown is Cmd+1-9 on a Mac where they open the top tabs: they work from a field and the terminal too (Cmd+digit types nothing, and Mac apps switch tabs with it), so the terminal does not send them on (task #23277). */
+export function isMacTabKey(ev) {
+    return !!ev && ev.type === 'keydown' && ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey && /^[1-9]$/.test(ev.key) && /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '') && tabKeysOn();
+}
+
 /** Whether a keydown is one of the leave keys. Escape is not one: the agent CLIs use it (Esc stops a turn, Esc Esc goes back to edit a message). */
 export function isLeaveKey(ev) {
     if (!ev || ev.type !== 'keydown') return false;

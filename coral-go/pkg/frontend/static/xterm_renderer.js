@@ -1,7 +1,7 @@
 /* xterm.js terminal renderer — streams raw ANSI output via WebSocket */
 
 import { terminalFontFor, DESKTOP_FONT, isPhoneViewer } from './terminal_font.js';
-import { isLeaveKey, isTerminalToggleKey, isWindows } from './terminal_leave_key.js';
+import { isLeaveKey, isMacTabKey, isTerminalToggleKey, isWindows } from './terminal_leave_key.js';
 import { setTerminalFocused, setTerminalSize, setTerminalState } from './terminal_statusbar.js';
 import { state } from './state.js';
 import { markRestarting, currentIsRestarting, showRestartingOverlay, hideSessionOverlay } from './session_overlay.js';
@@ -811,6 +811,7 @@ export function createTerminal(containerEl) {
             return false;
         }
         if (isTerminalToggleKey(ev)) return false; // Ctrl+` is the page's, from the terminal too: it is not typed to the agent, and the page's own handler takes it (shortcuts.js, #10749)
+        if (isMacTabKey(ev)) return false; // Cmd+1-9 on a Mac are the page's top tab keys, from the terminal too: not sent to the agent (task #23277)
         return windowsTerminalKey(ev);
     });
 

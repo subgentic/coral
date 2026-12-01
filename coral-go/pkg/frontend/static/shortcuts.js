@@ -2,7 +2,7 @@
  * a terminal has the focus, so they never take a key from the composer or the terminal (Option+N is the tilde dead key on a Mac). The list is the one place that names them. */
 import { importOnce } from './import_once.js';
 import './dom_el.js'; // shared by lazy dialogs; keep its startup stub available for retryable imports
-import { isTerminalToggleKey } from './terminal_leave_key.js';
+import { isMacTabKey, isTerminalToggleKey, tabKeysOn } from './terminal_leave_key.js';
 
 // The list is the one place that names the keys, in the person's own: a Mac shows Cmd and Option, any other computer Ctrl and Alt (#10579). Each row is [keys, what, group]; the group is the heading it sits under in the dialog (#11246).
 export const shortcutList = (mac = onMac()) => {
@@ -21,7 +21,6 @@ const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="d
 
 const navKeys = () => importOnce('./nav_keys.js'); // the keys that move about (tabs, agents, teams, Search all chats), loaded on first use: the start bundle does not carry them
 // Cmd+1 to 9 open the top tabs (task #23249) in the Coral app and an installed app window only: in a browser tab they are the browser's own tab keys, left to it.
-export const tabKeysOn = () => !!window.__CORAL_APP__ || matchMedia('(display-mode: standalone)').matches;
 
 export function showShortcuts() { return importOnce('./shortcut_dialog.js').then(m => m.showShortcuts()); }
 
@@ -61,7 +60,7 @@ export function wireShortcuts() {
             return;
         }
         if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing(e.target)) return to(() => navKeys().then(m => { const d = e.key === 'ArrowDown' ? 1 : -1; return e.shiftKey ? m.moveTeam(d) : m.moveAgent(d); }));
-        if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && !typing(e.target) && tabKeysOn()) return to(() => navKeys().then(m => m.openTab(+e.key)));
+        if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && tabKeysOn() && !(isMacTabKey(e) ? e.target.closest?.('[role="dialog"], .modal') : typing(e.target)) && !dialogOpen()) { e.preventDefault(); return navKeys().then(m => m.openTab(+e.key)); } // on a Mac from a field and the terminal too (task #23277); Ctrl+digit elsewhere not while typing, where a terminal program may want it
         if (e.altKey && (e.ctrlKey !== e.metaKey) && !e.shiftKey && e.code === 'KeyN' && onMac()) { // Cmd+Option+N (the key a Mac's list shows) and Ctrl+Option+N // Ctrl+Option+N: on a Mac the one way from the message box, since Option+N there is the tilde dead key (#10253); from a terminal or a dialog it does nothing, as Alt+N
             if (dialogOpen() || (typing(e.target) && !inMessageBox(e.target))) return;
             e.preventDefault(); newAgentShortcut(); return;
