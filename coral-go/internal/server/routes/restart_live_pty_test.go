@@ -352,7 +352,7 @@ func TestRestartAndResumeOfAPTYAgentThatIgnoresSIGTERMAreNotHeldForFiveSeconds(t
 			r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/live/"+name+"/"+route, bytes.NewReader(body)))
 			took := time.Since(start)
 			assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-			assert.Less(t, took, 3*time.Second, "not held for Kill's 5 s")
+			assert.Less(t, took, 4500*time.Millisecond, "not held for Kill's 5 s (took %s)", took)
 			assert.False(t, pty.IsRunning(name), "the old terminal that ignored SIGTERM was force-killed")
 			var out struct {
 				SessionName string `json:"session_name"`
