@@ -38,6 +38,12 @@ function _looksBinary(bytes) {
     try { new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: true }); return false; } catch { return true; }
 }
 const _binaryError = () => Object.assign(new Error(BINARY_TEXT), { binary: true });
+// A Word document's words show above its card (task #23285), from a stored copy on this computer: the Hub never forwards that read.
+const _isDocx = (types, names) => types.some(t => t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || t === 'application/vnd.ms-word.document.macroenabled.12') || names.some(n => /\.doc[xm]$/i.test(n));
+function _docxText(body, opened, types, names, source, ctx) {
+    if (!opened || !_isDocx(types, names)) return;
+    importOnce('./docx_text.js').then(m => m.showDocxText(body, { hex: opened[1], server: source.server, isStale: ctx.isStale, signal: ctx.signal })).catch(() => {});
+}
 
 function _renderFallback(container, { filename, type, size, url, reason }) {
     container.innerHTML = `<div class="inline-preview-artifact-fallback">
@@ -285,11 +291,12 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             renderImagePanes(body, [{ url: bytesURL, missing: 'Artifact unavailable' }]);
         } else if (!isHTML && !isMarkdown && !isJSON && !type.startsWith('text/') && !type.includes('json') && type !== 'application/xml' && !type.endsWith('+xml') && !filenameHints.some(name => /\.(?:md|markdown|txt|log|json|xml|csv|ya?ml|toml|ini|conf|sh|js|ts|go|py|rs|css|html?)$/i.test(name))) {
             _renderFallback(body, { filename, type, size, url: bytesURL, reason: BINARY_TEXT });
+            _docxText(body, opened, [type, declaredType], filenameHints, source, ctx);
         } else if (size > artifactPreviewBytes()) {
             _renderFallback(body, { filename, type, size, url: bytesURL, reason: artifactPreviewLimitText() });
         } else {
             let content;
-            try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); return; }
+            try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) { _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); _docxText(body, opened, [type, declaredType], filenameHints, source, ctx); } return; }
             if (ctx.isStale()) return;
             if (isHTML) {
                 _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });

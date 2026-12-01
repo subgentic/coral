@@ -1,0 +1,5 @@
+/* The words of a Word document above its file card (task #23285, docx_text.js). Plain text in the reading width of the card below it; blank paragraphs keep their line. */
+.docx-text { max-width: 560px; margin: 24px auto 0; padding: 0 18px; color: var(--text-primary); line-height: var(--lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.docx-text p { margin: 0 0 0.75em; min-height: 1lh; }
+.docx-text .docx-text-more { color: var(--text-secondary); font-style: italic; }
+.docx-text + .inline-preview-artifact-fallback { margin-top: 16px; }
