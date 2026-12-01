@@ -33,6 +33,7 @@ const { coralReady } = require('./helpers/wait');
             const n = await ev(`(() => { const b = [...${NOTICE}.querySelectorAll('button')]; return { names: b.map(x => x.textContent), tall: b.every(x => x.getBoundingClientRect().height >= (${mobile} ? 44 : 24)), role: ${NOTICE}.getAttribute('role'), over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             assert.deepEqual(n.names, ['Open terminal to sign in', 'Check again', 'Dismiss for a day'], at + JSON.stringify(n));
             assert.ok(n.tall && n.role === 'status' && !n.over, at + 'sized, a status, no sideways scroll: ' + JSON.stringify(n));
+            if(process.env.CORAL_SCREENSHOT_DIR){const fs=require('node:fs');fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(require('node:path').join(process.env.CORAL_SCREENSHOT_DIR,`signin-${w}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
 
             console.log(`${at}3. Check again asks the CLI, and the notice goes when it is signed in`);
             await ev(`window.__asked = []; const f = window.fetch.bind(window); window.fetch = (u, o) => { if (String(u).includes('/api/system/cli-check')) { window.__asked.push(String(u)); return Promise.resolve(new Response(JSON.stringify({ signed_in: window.__ans }), { status: 200, headers: { 'Content-Type': 'application/json' } })); } return f(u, o); }; window.__ans = false; true`);
