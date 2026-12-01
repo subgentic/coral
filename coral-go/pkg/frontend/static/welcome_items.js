@@ -21,7 +21,7 @@ export const WELCOME = {
 };
 
 export const welcomeOn = () => (state.settings || {}).inbox_welcome === 'on';
-const doneList = () => new Set(String((state.settings || {}).inbox_welcome_done || '').split(',').map(s => s.trim()).filter(id => WELCOME_IDS.includes(id)));
+const doneList = () => new Set(String((state.settings || {}).inbox_welcome_done || '').split(',').map(s => s.trim()).filter(id => WELCOME_IDS.includes(id) || id === 'setup'));
 
 let _teams = null, _teamsAt = 0; // the teams on this Coral (GET /api/board/projects): read while the team step is open, at most every 5 s
 function readTeams() {
@@ -33,13 +33,13 @@ function readTeams() {
     }).catch(() => {});
 }
 
-let _setupNone = null, _probing = false; // #18752: whether none of the three agents is installed (null until the first answer)
+let _setupNone = null, _probing = false, _setupShown = false; // #18752: whether none of the three agents is installed (null until the first answer)
 function probeSetup() {
     if (_probing || (state.settings || {}).inbox_welcome_setup !== 'on' || _setupNone === false) return;
     _probing = true;
     importOnce('./setup_agent.js').then(m => m.noneReady()).then(none => {
         const had = _setupNone; _setupNone = none; _probing = false;
-        if (!none) save({ inbox_welcome_setup: 'off' }, { auto: true }); // one is ready: the row never comes back
+        if (!none) save({ inbox_welcome_setup: 'off', ...(_setupShown ? { inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') } : {}) }, { auto: true }); // one is ready: the row never comes back
         if (_setupNone !== had) document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
     }).catch(() => { _probing = false; });
 }
@@ -59,7 +59,19 @@ export function welcomeRows() {
     if (!finished().has('team')) readTeams();
     probeSetup();
     const d = finished();
+    if (_setupNone && (state.settings || {}).inbox_welcome_setup === 'on') _setupShown = true;
     return [...(_setupNone && (state.settings || {}).inbox_welcome_setup === 'on' ? ['setup'] : []), ...WELCOME_IDS.filter(id => !d.has(id))].map(id => ({ welcome: { id, ...WELCOME[id] }, session_id: `welcome:${id}`, display_name: WELCOME[id].title, board_project: '', server: '', waiting_kind: 'welcome', waiting_summary: WELCOME[id].text, waiting_since: '' }));
+}
+
+/** Existing saved completion ids supply the counter; no new goal or migration is needed. */
+export function welcomeProgress() {
+    const done = finished(), total = WELCOME_IDS.length + Number(_setupShown || done.has('setup') || (_setupNone && (state.settings || {}).inbox_welcome_setup === 'on'));
+    const left = welcomeRows().length, completed = Math.max(0, total - left);
+    return { left, total, done: completed, summary: completed ? `${left} left · ${completed} of ${total} done` : `${total} steps · From Coral`, label: `Getting started, ${left} left, ${completed} of ${total} done` };
+}
+export function hideGettingStarted() {
+    save({ inbox_welcome: 'off' }); setWelcomeCount(0);
+    document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
 }
 
 let _saving = Promise.resolve();
@@ -69,13 +81,14 @@ export function save(values, { auto = false } = {}) { // auto: the page keeping 
 }
 
 /** Keep the setting in step: a step seen is remembered (deleting the agent later brings nothing back), and with all five done the items are off for good. Safe to call often. */
-export function syncWelcome() {
+export function syncWelcome({ quiet = false } = {}) {
+    const hadOpen = _shown > 0;
     setWelcomeCount(welcomeRows().length); // before anything else
     if (!welcomeOn()) return;
     if (!finished().has('team')) readTeams();
     const have = doneList(), now = finished();
+    if (WELCOME_IDS.every(id => now.has(id))) { save({ inbox_welcome_done: [...now].join(','), inbox_welcome: 'off' }, { auto: true }); if (hadOpen && !quiet) importOnce('./notifications.js').then(m => m.showToast('Getting started is done.')); return; }
     if (now.size === have.size && [...now].every(id => have.has(id))) return;
-    if (WELCOME_IDS.every(id => now.has(id))) { save({ inbox_welcome_done: [...now].join(','), inbox_welcome: 'off' }, { auto: true }); return; }
     save({ inbox_welcome_done: [...now].join(',') }, { auto: true });
 }
 
@@ -90,7 +103,7 @@ function mark(id) {
 /** An item's own action. */
 export async function runWelcome(id) {
     if (id === 'welcome') { mark('welcome'); return; }
-    if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off' }); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
+    if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off', inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') }); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
     if (id === 'agent' || id === 'team') { return importOnce('./welcome_launch.js').then(m => m.openWelcomeLaunch(id)); }
     if (id === 'guide') { importOnce('./artifact_viewer.js').then(m => m.openBundledDocument({ title: 'Getting started with Coral', name: 'getting-started.md', url: GUIDE_URL })); return; } // the guide (about 1.2 MB with its pictures, inside the binary: served from the embedded files, never from the network) is read when the row is opened, never at start (page_weight)
     if (id === 'asks') importOnce('./welcome_asks.js').then(m => m.readAsks(WELCOME.asks.title, () => mark('asks'))); // the long read arrives when it is opened, not at start (page_weight)
