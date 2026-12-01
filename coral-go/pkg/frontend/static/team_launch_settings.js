@@ -111,7 +111,8 @@ export function mountTeamLaunchSettings(saveGoal = true) {
         if (!sw || on.signal.aborted) return; // a replaced mount's late ready must not draw its line again
         if (!state.isConnected) (sw.closest('.sv-row') || sw.parentNode).after(state);
         sw.setAttribute('aria-describedby', state.id);
-        state.textContent = !sw.checked ? "Off: the first task will not be saved as a goal." : task && task.value.trim() ? "On: the first task will also be the team's goal." : "On: a first task, once you write one, will also be the team's goal.";
+        const needsGoal = !!_view?.values().require_goal; // Require a goal (Workflow) makes one for the first task anyway (team_dialogs.js addFirstTask, #20019): the Off line says so (task #23419, walk 7 S10)
+        state.textContent = !sw.checked ? (needsGoal ? "Off, but this team requires a goal for every task (Workflow > Require a goal), so the first task still gets one." : "Off: the first task will not be saved as a goal.") : task && task.value.trim() ? "On: the first task will also be the team's goal." : "On: a first task, once you write one, will also be the team's goal.";
     };
     host.addEventListener('input', syncGoalState, on); host.addEventListener('change', syncGoalState, on);
     // the first task gates Launch team (launch_dialog.js, team_dialogs.js listen); the link under the box writes the Getting started tutorial into it for a person who wants it
