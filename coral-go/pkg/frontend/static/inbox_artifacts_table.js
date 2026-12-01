@@ -1,5 +1,7 @@
 /* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
  * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
+import { markHidden } from './visible_marks.js';
+import { reviewFileSummary } from './review_file_summary.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
@@ -83,13 +85,13 @@ export function artifactsTable(cfg) {
         for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,body=groupBody(id,open,first.goal_title||'No goal',{table:!phone});
             const meta=v.goals.get(key);
             if(first.goal_id&&!v.goals.has(key)&&cfg.readGoal){const context=v.context;v.goals.set(key,null);readGoalLimited(()=>v.context===context?cfg.readGoal(first):null).then(g=>{if(v.context!==context||!g||Number(g.id)!==Number(first.goal_id))return;v.goals.set(key,g);v.signature=null;cfg.redraw?.();}).catch(()=>{});}
-            const n=items.length,reviews=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i))).length;
-            const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}${reviews?` · ${reviews} to review`:''}`;
+            const n=items.length,reviewItems=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i)));
+            const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}`;
             const words={proposed:'Proposed',active:'Active',blocked:'Blocked',done:'Done',dropped:'Dropped'},tones={proposed:'neutral',active:'blue',blocked:'amber',done:'green',dropped:'neutral'};
             const team={key:first.board_id,name:cfg.placeOf(first),full:cfg.placeOf(first)};
-            const head=rowOf({kind:first.goal_id?'goal':'collection',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary],team:cfg.noTeam?undefined:team,status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            const head=rowOf({kind:first.goal_id?'goal':'collection',kindLabel:first.goal_id?'Goal':'Artifacts without a goal',context:[summary,...(reviewItems.length?[{node:reviewFileSummary(reviewItems.map(i=>markHidden(i.name||'File',{strict:true})))}]:[])],team:cfg.noTeam?undefined:team,status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:first.goal_id||undefined,title:first.goal_title||'No goal',open:first.goal_id?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
             head.classList.add('artifact-goal-head');
-            if(!phone){const caption=parts.contextLine([summary]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
+            if(!phone){const caption=parts.contextLine([summary,...(reviewItems.length?[{node:reviewFileSummary(reviewItems.map(i=>markHidden(i.name||'File',{strict:true})))}]:[])]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}
     }else nodes.push(...cfg.rows.map(i=>makeRow(i)));
     swapRows(list,nodes);
