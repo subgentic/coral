@@ -410,3 +410,5 @@
     .needs-ledger .nl-getting-started > .ir-side { margin-top: 0; }
     .needs-ledger .nl-getting-started > .ir-side > .ir-time:empty { display: none; }
 }
+
+:root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
