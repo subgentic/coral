@@ -56,11 +56,15 @@ ifeq ($(OS),Windows_NT)
 TEST_ENV += CORAL_TEST_ROOT=$(USERPROFILE)\ct
 endif
 
+# go test stops a package after 10 minutes by default, and internal/server/routes (5200 tests) needs 25 to 32 minutes on a loaded 36-core box (task #23433): it looked like a hang, and the test it
+# stopped in changed from run to run. TEST_TIMEOUT is the one place to change that.
+TEST_TIMEOUT ?= 60m
+
 # Run all tests
 .PHONY: test
 test: sync-docs
-	$(TEST_ENV) go test ./...
-	$(TEST_ENV) $(CGO_OPENSSL_FLAGS) go test -tags fts5 ./...
+	$(TEST_ENV) go test -timeout $(TEST_TIMEOUT) ./...
+	$(TEST_ENV) $(CGO_OPENSSL_FLAGS) go test -timeout $(TEST_TIMEOUT) -tags fts5 ./...
 
 # Race detector on the packages with their own goroutines around process and PTY
 # lifetimes (#3320). Slower than `make test`: run before changing session code.
