@@ -121,7 +121,7 @@ export function attachVersionChanges(dialog, hooks) {
         const shown = shownRow(rows), latest = rows[rows.length - 1];
         const key = rows[0].digest;
         if (review) st.reviewSeries = key; // an older version of a file whose newest waits on the person has no review of its own (it was settled when the next came): the picker stays for the whole series
-        if (!shown || (!review && st.reviewSeries !== key)) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away
+        if (!shown || (!review && (st.reviewSeries !== key || shown === latest))) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away; the newest version with no review waiting is a settled one (approved), not an older version
         if (st.series !== key) { st.series = key; st.mode = rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
         toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
         if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
