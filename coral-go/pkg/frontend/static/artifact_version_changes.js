@@ -121,14 +121,20 @@ export function attachVersionChanges(dialog, hooks) {
         if (review) st.reviewSeries = key; // an older version of a file whose newest waits on the person has no review of its own (it was settled when the next came): the picker stays for the whole series
         if (!shown || (!review && st.reviewSeries !== key)) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away
         if (st.series !== key) { st.series = key; st.mode = rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
-        toolbar.hidden = false; dialog.classList.add('vc-on');
+        toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
+        if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
+            dialog.setAttribute('data-review-pending', '1');
+            if (!dialog.hasAttribute('data-document-review')) { dialog.setAttribute('data-document-review', ''); dialog.dispatchEvent(new Event('av-review-layout')); } // the comments column and the header's decisions are the review's, as on the latest version
+            for (const b of dialog.querySelectorAll('.artifact-review-approve, .artifact-review-changes')) b.hidden = false;
+            const chip = dialog.querySelector('.artifact-review-state'); if (chip) { chip.textContent = 'Older version'; chip.hidden = false; }
+        }
         paintStatic(rows, shown, latest);
         if (st.refocus) { toolbar.querySelector('.' + st.refocus)?.focus(); st.refocus = ''; }
         draw(rows, shown);
     }
     function off() {
         if (toolbar.hidden && !dialog.classList.contains('vc-on')) return;
-        st.gen++; st.abort?.abort(); toolbar.hidden = true; dialog.classList.remove('vc-on'); st.drawn = ''; // the series and its mode are kept: the review reopens (and clears) on each version switch
+        st.gen++; st.abort?.abort(); toolbar.hidden = true; dialog.classList.remove('vc-on', 'av-keep-wide'); st.drawn = ''; // the series and its mode are kept: the review reopens (and clears) on each version switch
         const was = dialog.dataset.vcOlder; delete dialog.dataset.vcOlder; if (was) dialog.dispatchEvent(new CustomEvent('av-hold'));
     }
 
