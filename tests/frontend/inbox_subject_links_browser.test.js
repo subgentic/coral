@@ -2,7 +2,7 @@
 // Ten themed local layouts plus source-scoped Hub walks take 110–123s at CPU x20 under eight load processes.
 // There are no fixed sleeps to remove; keep every assertion and use the runner's named per-suite budget rather than the 120s global cap.
 // #13818: real team targets from independent row links; never answer/open/read the question.
-// Needs you on the row library (#22245, task #22474): the goal is the row's group head (at a mouse its hover Open goal, on a phone layout a tap on its title, opens the goal in the Inbox); with
+// Needs you on the row library (#22245, task #22474): the goal is the row's group head (its separate Open goal link opens the goal in the Inbox; the title expands the group); with
 // Show tasks Off (set for this suite; On draws the task as its own row) the task is the "task #N Title" link on the row's context line (it opens the task in the Inbox).
 const assert=require('node:assert/strict');const fs=require('node:fs');
 const {connect}=require('./agent_view_harness');const {removeBoards}=require('./helpers/board_cleanup');
@@ -15,7 +15,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
  const board='subject-links-'+Date.now().toString(36),failures=[];let goal,task,remoteGoal,remoteTask;const remoteBoard='remote-'+board;
  const api=(method,path,body)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,data:await r.json()}))`);
  const shot=async name=>{const d=process.env.CORAL_SCREENSHOT_DIR;if(d){fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+'/'+name+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}};
- const TASK='#group-table-view .nl-row.nl-question .ir-refs a[href*="/tasks/"]',OPEN_GOAL=t=>`((h)=>h&&(h.querySelector('.nl-side button[aria-label^="Open goal"]')||h.querySelector('.nl-title [data-ir-ctl=open]')))([...document.querySelectorAll('#group-table-view .nl-group-head')].find(h=>h.textContent.includes(${JSON.stringify(t)})))`,ROW='#group-table-view .nl-row.nl-question';
+ const TASK='#group-table-view .nl-row.nl-question .ir-refs a[href*="/tasks/"]',OPEN_GOAL=t=>`((h)=>h&&([...h.querySelectorAll('.ir-context .ir-link')].find(n=>n.textContent==='Open goal')))([...document.querySelectorAll('#group-table-view .nl-group-head')].find(h=>h.textContent.includes(${JSON.stringify(t)})))`,ROW='#group-table-view .nl-row.nl-question';
  const load=async()=>{await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');};
  const question=async()=>{
   await ev(`(()=>{window.__subjectWrites=[];window.__goalCountReadDone=false;const orig=window.fetch.bind(window);window.fetch=(u,o={})=>{const p=new URL(String(u),location.href).pathname;if(p==='/api/operator-asks')return Promise.resolve(new Response(JSON.stringify([{board:${JSON.stringify(board)},board_label:'Subject team',kind:'ask',id:441,asker:'Orchestrator',goal_id:${goal},goal_title:'Actual subject goal',task_id:${task},task_title:${JSON.stringify(longTitle)},text:'@Operator Please check the goal and task before answering.',at:new Date().toISOString()}]),{headers:{'Content-Type':'application/json'}}));if(p==='/api/goals')return new Promise((resolve,reject)=>{window.__releaseGoalCountRead=()=>orig(u,o).then(r=>{window.__goalCountReadDone=true;resolve(r);},reject);});if(o.method&&o.method!=='GET'&&p!=='/api/tracking/event')window.__subjectWrites.push({path:p,method:o.method});return orig(u,o);};return true;})()`);
@@ -70,9 +70,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
      await ev(require('./helpers/wait').framesJs(2));
      assert.equal(await ev(`document.activeElement===document.querySelector(${JSON.stringify(TASK)})`),true,'a focused Task link survives the Inbox redraw before Enter');
      await Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-    }else if(await ev(`(${OPEN_GOAL('Actual subject goal')}).dataset.irCtl==='open'`)){ // a phone layout has no hover and its goal head shows only its ▾ (mock v4): a tap on the head's title opens the goal
-     await ev(`(${OPEN_GOAL('Actual subject goal')}).click();true`);
-    }else{ // the goal heading's Open goal shows while the pointer is on the heading (v19): the pointer goes to the heading, then onto the button
+    }else{ // #23399: the title expands; the separate context link opens the goal. Use a real pointer click.
      const h=await ev(`(()=>{const r=${OPEN_GOAL('Actual subject goal')}.closest('.nl-group-head').querySelector('.nl-title').getBoundingClientRect();return {x:r.left+8,y:r.top+r.height/2};})()`);await Input.dispatchMouseEvent({type:'mouseMoved',...h});await ev(require('./helpers/wait').framesJs(2));
      const p=await ev(`(()=>{const a=${OPEN_GOAL('Actual subject goal')},r=a.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);await Input.dispatchMouseEvent({type:'mouseMoved',...p});await ev(require('./helpers/wait').framesJs(2));await Input.dispatchMouseEvent({type:'mousePressed',...p,button:'left',clickCount:1});await Input.dispatchMouseEvent({type:'mouseReleased',...p,button:'left',clickCount:1});}
     await waitFor(`location.pathname===${JSON.stringify('/inbox/'+kind+'s/'+board+'/'+id)}`,'the '+kind+' in the Inbox URL');
