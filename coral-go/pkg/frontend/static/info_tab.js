@@ -9,6 +9,7 @@ import { setHidden, setText } from './dom_write.js';
 import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { keepInfo, keepEventMatches } from './codex_mode.js';
+import { revealTab } from './tab_customize.js';
 
 /** The lines the Info tab shows for an agent's MCP servers (#9769): one per server, "name: transport, scope"; [] when the CLI is not one Coral reads, and one line saying none when it reads it and finds none. */
 export function mcpLines(result) {
@@ -21,7 +22,7 @@ export function mcpLines(result) {
 
 const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label', 'info-skills'], memory: ['info-memory-label', 'info-memory'] };
 const $ = id => document.getElementById(id);
-let tabGen = 0, focusRemindersFor = null;
+let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
 const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-commit', 'info-prompt'];
@@ -133,6 +134,7 @@ export async function showInfoTab() {
 
 /** Another agent (or computer) was picked: what is on screen or still on its way belongs to the one before, so it is dropped now, and the tab, when it is the open one, reads the new agent. showInfoTab is not called only by switching to the tab (UI Reviewer, #13917). */
 export function onAgentSelected() {
+    remindersOpener = null; focusRemindersFor = null;
     tabGen++; clearRows(); clearFields(); say('');
     if ($('agentic-panel-info')?.classList.contains('active')) showInfoTab();
 }
@@ -157,6 +159,20 @@ export function copyInfoCommand() {
 export function openReminders() {
     const s = state.currentSession;
     if (!s?.session_id || s.agent_type === 'terminal' || isCloud() || !isLocalServer(sessionServer(s))) return;
+    revealTab('info'); // a direct shortcut works even when Info was hidden in Customize tabs
+    remindersOpener = document.getElementById('agent-reminders-open');
     focusRemindersFor = s;
     openInfoTab();
 }
+
+// This shortcut owns its return focus; other ways into Info keep their existing behavior.
+document.addEventListener('coral:dock-changed', () => {
+    if (remindersOpener && document.body.dataset.dockOpen === '0') {
+        const opener = remindersOpener; remindersOpener = null; focusRemindersFor = null;
+        if (opener.isConnected && !opener.hidden) opener.focus();
+    }
+}); // listener-ok: one lazy Info listener for the shortcut's close/return path
+document.addEventListener('keydown', e => {
+    if (!remindersOpener || e.key !== 'Escape' || e.defaultPrevented || !e.target.closest?.('#agentic-state') || e.target.closest('dialog')) return;
+    e.preventDefault(); window.toggleAgenticPanel?.(false);
+}); // listener-ok: one lazy Info listener; only the shortcut's own panel handles Escape

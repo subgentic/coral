@@ -4091,7 +4091,7 @@ dialog.team-link-dialog::backdrop { background: rgba(var(--black-rgb), 0.5); }
 /* Local agent's reminders shortcut (#23335); stays usable in the phone header. */
 #agent-reminders-open { display: inline-flex; align-items: center; gap: 4px; width: auto; }
 #agent-reminders-open[hidden] { display: none; }
-#agent-reminders-count { font-variant-numeric: tabular-nums; }
+#agent-reminders-count { font-variant-numeric: tabular-nums; background: var(--bg-hover); color: var(--text-primary); }
 @media (max-width: 639px) {
     #agent-reminders-open { min-width: 44px; min-height: 44px; padding: 4px; }
     #agent-reminders-open .agent-reminders-word { display: none; }

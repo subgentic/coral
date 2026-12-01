@@ -35,7 +35,7 @@ function onInput(e) {
     list.start = idx;
     const query = beforeCursor.slice(idx + 1); // text after '/'
 
-    const commands = [...(state.currentCommands || [])];
+    const commands = Array.isArray(state.currentCommands) ? [...state.currentCommands] : [];
     const s = state.currentSession;
     if (s?.type === 'live' && s.session_id && s.agent_type !== 'terminal' && !isCloud() && isLocalServer(sessionServer(s))) commands.push({ name: 'reminders', command: '/reminders', description: 'Reminders for this agent', reminders: true });
     const filtered = fuzzyFilter(commands, query);
@@ -142,7 +142,9 @@ function selectItem(index) {
 
     if (cmd.reminders) {
         input.value = text.slice(0, list.start) + text.slice(cursor);
+        input.selectionStart = input.selectionEnd = list.start;
         list.hide();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         importOnce('./info_tab.js').then(m => m.openReminders());
         return;
     }
