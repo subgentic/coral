@@ -795,7 +795,8 @@ const _RUNS = { worker: { provider: 'team-set-workers-provider', model: 'team-se
 const _modelBox = row => _eo(row.dataset.acfId)?.querySelector('.acf-model-select');
 /** Workers run as / Orchestrators run as (and the line under them) show only when the team has members of that kind. */
 function showTeamRuns(w, o) {
-    for (const [id, on] of [['team-set-workers-model', w], ['team-set-orch-model', o], ['team-runs-summary', w || o]]) { const r = _eo(id)?.closest('.sv-row'); if (r) r.hidden = !on; }
+    for (const [id, on] of [['team-set-workers-model', w], ['team-set-orch-model', o]]) { const r = _eo(id)?.closest('.team-ra-row'); if (r) r.hidden = !on; }
+    const panel = _eo('team-runs-panel'); if (panel) panel.hidden = !(w || o);
 }
 /** The Orchestrator rows that follow the Orchestrators row: the ones not set by hand. */
 function _applyOrchMode(rows = _kindRows('orch')) {

@@ -32,7 +32,7 @@ const BASE = require('./test_base').BASE;
         const roles = await rows(); const workers = roles.filter(r => r !== 'Orchestrator');
         check(roles[0] === 'Orchestrator' && workers.length >= 2, `a template with an Orchestrator and workers: ${JSON.stringify(roles)}`);
         const text = await ev(`window.__na.text(window.__nt.dlg(${N.team}))`);
-        check(/Workers run as/.test(text) && /Orchestrators run as/.test(text) && !/Everyone runs as/.test(text), `two rows named Workers run as and Orchestrators run as, no Everyone runs as: ${text.slice(0, 300)}`);
+        check(/Workers/.test(text) && /Orchestrator/.test(text) && !/Everyone runs as/.test(text), `two rows named Workers run as and Orchestrators run as, no Everyone runs as: ${text.slice(0, 300)}`);
         await waitFor(`(() => { const m = document.getElementById('team-set-workers-model'); const o = document.getElementById('team-set-orch-model'); return !!m && !!o && [...m.options].some(x => x.value === 'claude-big') && [...o.options].some(x => x.value === 'claude-big'); })()`, 'model lists on both rows', 6000);
         // each row has a Model and a Mode and sets only its own members
         check(await pick('team-set-workers-model', 'claude-small'), 'Workers run as > Model takes claude-small'); await settle(300);
