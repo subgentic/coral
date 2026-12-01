@@ -118,7 +118,7 @@ func runCloud(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	tty := isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	return c.connectFlow(ctx, connectUI{out: stdout, in: bufio.NewReader(stdin), ask: tty, how: "coral cloud connect", force: *force})
+	return c.connectFlow(ctx, connectUI{out: stdout, in: bufio.NewReader(stdin), ask: tty, how: "coral cloud connect", force: *force, flush: func() { flushTerminalInput(os.Stdin) }})
 }
 
 // cloudClient is the command line's view of this computer's Coral.
@@ -286,6 +286,7 @@ type connectUI struct {
 	ask   bool   // a person is at a terminal: offer a retry, ask for the access mode
 	how   string // how to do it later, for the messages
 	force bool   // --force: forget an existing enrollment here, then enroll again
+	flush func() // at a terminal: throw away what was typed and not read (an Enter pressed while waiting is not an answer)
 }
 
 func (u connectUI) prompt(q string) (string, bool) {
@@ -439,6 +440,10 @@ func (c *cloudClient) cancelled(ui connectUI) int {
 // askAccess asks the most Coral Hub may do on this server (default View) and,
 // for Launch, whether it may turn on auto-accept.
 func (c *cloudClient) askAccess(ctx context.Context, ui connectUI) int {
+	if ui.flush != nil { // a terminal: what was typed while waiting is not an answer
+		ui.flush()
+		ui.in.Discard(ui.in.Buffered())
+	}
 	fmt.Fprint(ui.out, `
 The most Coral Hub may do on this server:
   1) View      read everything: terminals, chats, all board chat (default)
