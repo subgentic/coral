@@ -62,7 +62,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             check(permission&&permission.icon==='Permission'&&permission.command?.includes(CMD.split('\n')[0])&&permission.commandClip==='hidden', at+'permission retains its command, lock glyph (the Permission icon) and safe clipping: '+JSON.stringify(permission));
             check(find('Which colour')?.actions.slice(0,3).join()==='Blue,Green,Red', at+'the explicit quick answers remain in order');
             check(find('delete the old build')?.actions.some(x=>/Yes|Approve/.test(x))&&find('delete the old build')?.actions.some(x=>/No|Deny/.test(x)), at+'binary answers remain available');
-            check(find('plan fine')?.actions.includes('Write an answer'), at+'a plain question offers the reply composer');
+            check(find('plan fine')?.actions.includes('Answer'), at+'a plain question offers the reply composer');
             check(rows.every(r=>r.left>=0&&r.right<=w+1), at+'rows remain within the viewport');
             check(rows.filter(r=>r.question||r.permission).every(r=>r.fresh), at+'unread records show New');
             await ev(`document.querySelector('#group-table-view .nl-permission')?.scrollIntoView({block:'center'});true`);

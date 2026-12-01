@@ -169,8 +169,8 @@ export function needsLedger(cfg) {
                 if (isQuestion && ['Answer', 'Custom answer'].includes(b.textContent.trim())) b.textContent = 'Write an answer';
             }
             const shown = [...actionNode.querySelectorAll('button')].filter(b => !b.hidden && !b.closest('.inbox-row-more'));
-            if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer' && !actionNode.classList.contains('inbox-yesno-actions')) { answerOnly = shown[0]; actionNode.classList.add('nl-answer-only'); } // a question with no choices (task #22359): at a mouse its one button is the hover's Answer, and the row keeps no empty line for it
-            if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.textContent.trim() === 'Write an answer') cfg.readQuestion(row); }, { capture: true });
+            if (isQuestion && shown.length === 1 && shown[0].textContent.trim() === 'Write an answer' && !actionNode.classList.contains('inbox-yesno-actions')) { answerOnly = shown[0]; answerOnly.textContent = 'Answer'; actionNode.classList.add('nl-answer-only'); } // A plain question offers Answer at rest, like onboarding.
+            if (isQuestion) actionNode.addEventListener('click', e => { const b = e.target.closest('button'); if (['Write an answer', 'Answer'].includes(b?.textContent.trim())) cfg.readQuestion(row); }, { capture: true });
         } else actionNode = null;
         if (file) { const dismiss = bulkActions.find(x => x.label === 'Dismiss'); if (dismiss && !dismiss.hidden?.([row]) && !dismiss.disabled?.([row])) extras.push({ label: 'Dismiss', run: () => dismiss.run([row]) }); }
         extras.push(...(cfg.secondaryActions?.(row) || []).map(entry => ({ ...entry, run: opener => entry.run(opener) })));
@@ -184,8 +184,7 @@ export function needsLedger(cfg) {
         } else {
             const SHORT = { 'Answered in chat': 'In chat', 'Open terminal': 'Terminal' }; // the mock's hover words; the ⋯ keeps the whole name
             const pickOf = isPermission ? ['Open terminal', 'Dismiss'] : isQuestion ? ['Answered in chat', 'Dismiss', 'Remove from Needs you'] : null;
-            hover = [...(answerOnly ? [{ label: 'Answer', title: answerOnly.getAttribute('aria-label') || 'Write an answer', run: () => answerOnly.click() }] : []),
-                ...all.filter(x => (!pickOf || pickOf.includes(x.label)) && !inBody.has(x.label)).sort((x, y) => (pickOf ? pickOf.indexOf(x.label) - pickOf.indexOf(y.label) : 0)).map(x => ({ ...x, label: SHORT[x.label] || x.label, title: x.label }))];
+            hover = [...all.filter(x => (!pickOf || pickOf.includes(x.label)) && !inBody.has(x.label)).sort((x, y) => (pickOf ? pickOf.indexOf(x.label) - pickOf.indexOf(y.label) : 0)).map(x => ({ ...x, label: SHORT[x.label] || x.label, title: x.label }))];
             if (isPhoneLayout()) hover = hover.filter(h => !all.some(x => x.label === h.title)); // a phone's ⋯ lists the hover actions too: there each step is listed once, by its whole name
             more = all; // at a mouse the ⋯ names each step in full beside the hover's short words
         }

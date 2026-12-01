@@ -166,7 +166,7 @@ function unblockAsLinks(frag) {
  * Everything else becomes text with its target shown: /api/..., ../x, a #fragment or hash
  * route on a board or in chat, file:, data:, javascript:, vbscript:, unsupported
  * coral: references, and any other scheme. */
-const LINK_MODES = new Set(['file', 'board', 'chat']);
+const LINK_MODES = new Set(['file', 'board', 'chat', 'artifact']);
 
 function linkAsText(a, href) {
     const span = document.createElement('span');
@@ -218,13 +218,13 @@ function applyLinkPolicy(frag, mode, keepKnowledgeLinks) {
             continue;
         }
         if (/^mailto:/i.test(href) || parseCoralRef(href)) continue;
-        if (mode === 'file') {
+        if (mode === 'file' || (mode === 'artifact' && href.startsWith('#'))) {
             // A #fragment stays a link inside the shown file; keepFragmentsInside scrolls to it there.
             if (/^#[^#\s]+$/.test(href)) { a.setAttribute('data-fragment', href.slice(1)); continue; }
             linkAsText(a, href);
             continue;
         }
-        const route = routeHref(href);
+        const route = mode === 'artifact' ? null : routeHref(href);
         if (route !== null) {
             a.setAttribute('href', route);
             a.setAttribute('data-route', '');
@@ -232,7 +232,7 @@ function applyLinkPolicy(frag, mode, keepKnowledgeLinks) {
             continue;
         }
         const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
-        if (mode === 'chat' && !href.startsWith('#') && (!scheme || scheme[1].toLowerCase() === 'file')) {
+        if ((mode === 'chat' || mode === 'artifact') && !href.startsWith('#') && (!scheme || scheme[1].toLowerCase() === 'file')) {
             // A file reference candidate: no href, so nothing can navigate to the raw path.
             a.removeAttribute('href');
             a.setAttribute('data-file-ref-raw', href);
@@ -392,12 +392,12 @@ function strictMarked() {
 }
 
 /** Markdown to sanitized HTML with raw HTML escaped; text when marked or DOMPurify is missing. */
-export function renderMarkdownStrict(md) {
+export function renderMarkdownStrict(md, links = 'file') {
     const m = strictMarked();
     if (!md) return '';
     if (!m) return escapeHtml(md);
     try {
-        return sanitizeHtml(m.parse(String(md)), DOMPURIFY_CONFIG, { links: 'file', headings: 2 }); // a viewed file sits under its dialog's h2 (the file name): its h1 is level 3 (UI/UX, #9522)
+        return sanitizeHtml(m.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }); // a viewed file sits under its dialog's h2 (the file name): its h1 is level 3 (UI/UX, #9522)
     } catch {
         return escapeHtml(md);
     }

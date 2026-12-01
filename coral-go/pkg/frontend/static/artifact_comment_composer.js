@@ -41,7 +41,7 @@ export function createComposer({ st, render, run, ownHex }) {
         if (saveSend) saveSend.type = 'submit';
         const err = el('p', 'ac-error', st.error); err.setAttribute('role', 'alert'); err.hidden = !st.error;
         const actionWord = !editOf && review ? 'save this draft' : 'send';
-        const how = el('p', 'ac-counter ac-sendhint', matchMedia('(pointer: coarse)').matches ? `Return starts a new line. Tap the button to ${actionWord}.` : `Enter starts a new line. Press ${sends} to ${actionWord}.`); how.id = `ac-sendhint-${Math.random().toString(36).slice(2, 8)}`; ta.setAttribute('aria-describedby', how.id); ta.dataset.sendhint = how.id; // Enter is a new line, so the way to send is said (#15231, walk 8 M3)
+        const how = el('p', 'ac-counter ac-sendhint', matchMedia('(pointer: coarse)').matches ? `Tap the button to ${actionWord}.` : `Enter starts a new line. Press ${sends} to ${actionWord}.`); how.id = `ac-sendhint-${Math.random().toString(36).slice(2, 8)}`; ta.setAttribute('aria-describedby', how.id); ta.dataset.sendhint = how.id; // Enter is a new line, so the way to send is said (#15231, walk 8 M3)
         const row = el('div', 'ac-composer-row');
         const actions = saveSend ? el('span', 'ac-draft-actions') : null;
         if (actions) actions.append(cancel, send, saveSend);

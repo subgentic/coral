@@ -156,7 +156,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     const focusComposer = () => { const ta = panel.querySelector('.ac-input'); if (!ta) return; ta.focus({ preventScroll: true }); (ta.closest('.ac-composer') || ta).scrollIntoView({ block: 'nearest' }); };
     // Text in the panel the person has selected (to copy it): a redraw replaces its nodes and drops the selection, so nothing redraws the panel under it (the Operator, native app: 'After I highlight it it immediately is unselected')
     const panelSelection = () => { const s = window.getSelection?.(); return !!s && !s.isCollapsed && s.rangeCount > 0 && panel.contains(s.anchorNode) && panel.contains(s.focusNode) && !panel.querySelector('textarea:focus, input:focus'); };
-    const openCount = () => threads().filter(t => !t.c.deleted && !t.c.resolved && groupOf(t.c) !== 'earlier').length;
+    const openCount = () => threads().filter(t => !t.c.deleted && !t.c.resolved && groupOf(t.c) !== 'earlier' && (t.c.fromVersion == null || ['found', 'ambiguous'].includes(t.c.carried))).length;
     async function refresh() {
         if (!st.hex || (!st.text && !st.whole)) return;
         const hex = st.hex, gen = ctxGen;
@@ -319,7 +319,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             d.addEventListener('toggle', () => { st.groupOpen[g] = d.open; });
             li.append(d); wrap.append(li);
         }
-        if (!shownAll.length && !opts.compact && !st.reviewDrafts?.snapshot().data?.count) wrap.append(el('p', 'empty-state empty-state-tight', !d.canComment ? 'No open comments.' : st.text ? 'No open comments. Select some text to add one, or Tab to the document and press Enter to choose a passage.' : opts.words?.empty || 'No open comments. Use the button below to comment on the whole document.'));
+        if (!shownAll.length && !opts.compact && !st.reviewDrafts?.snapshot().data?.count) wrap.append(el('p', 'empty-state empty-state-tight', !d.canComment ? 'No open comments.' : st.text ? (isPhoneLayout() ? 'No open comments. Select some text to add one.' : 'No open comments. Select some text to add one, or Tab to the document and press Enter to choose a passage.') : opts.words?.empty || 'No open comments. Use the button below to comment on the whole document.'));
         panel.append(wrap);
         if (draftDocument) panel.append(draftPanel({ review: st.reviewDrafts, run, refresh, server: st.server, composing: !!st.composing, bar: reviewBar }));
         if (draftDocument) {
@@ -636,6 +636,15 @@ export function attachComments(dialog, body, host, opts = {}) {
     return {
         /** The Comments button in either layout: the owner places it when toggleHost was given. */
         toggle,
+        /** Snapshot the resolvable threads before a review decision; resolve only after approval succeeds. */
+        approvalThreads() {
+            const hex = st.hex, server = st.server, gen = ctxGen;
+            const rows = threads().map(t => t.c).filter(c => !c.deleted && !c.resolved && c.can.resolve && (c.fromVersion == null || ['found', 'ambiguous'].includes(c.carried)));
+            return { count: rows.length, resolve: async () => {
+                for (const c of rows) await api.resolveComment(c.artifactId || hex, server, c.id);
+                if (hex === st.hex && gen === ctxGen) await refresh();
+            } };
+        },
         beforeLeave(leave) {
             const count = st.reviewDrafts?.snapshot().data?.count || 0;
             if (!count) return false;

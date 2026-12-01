@@ -1,6 +1,7 @@
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { startKeyboardWatch } from './keyboard_open.js'; // html.kb-open: with the keyboard up, Send reply is the sticky row (#16754)
 import { markHidden } from './visible_marks.js';
 import { renderMarkdownStrict } from './utils.js';
@@ -175,7 +176,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const compose = document.createElement('div'); compose.className = 'inbox-ask-compose';
     const addSlot = document.createElement('div'); addSlot.className = 'inbox-ask-attach'; pics.append(addSlot);
     const sendRow = document.createElement('div'); sendRow.className = 'inbox-ask-sendrow'; const pickSlot = document.createElement('span'); pickSlot.className = 'inbox-ask-pick'; sendRow.append(pickSlot, send); addSlot.append(sendRow); // Add image on the left, Send reply on the right, the pictures note under them (#13148)
-    const shortcut = document.createElement('p'); shortcut.className = 'inbox-ask-sub'; shortcut.id = 'inbox-ask-shortcut'; shortcut.textContent = 'Ctrl/Cmd+Enter sends. Enter adds a new line.';
+    const shortcut = document.createElement('p'); shortcut.className = 'inbox-ask-sub'; shortcut.id = 'inbox-ask-shortcut'; shortcut.textContent = isPhoneLayout() ? 'Tap Send reply to answer.' : 'Ctrl/Cmd+Enter sends. Enter adds a new line.';
     box.setAttribute('aria-describedby', shortcut.id);
     compose.append(label, pics, shortcut, err);
     if (missingCloudSource) dlg.setAttribute('aria-describedby', err.id);
