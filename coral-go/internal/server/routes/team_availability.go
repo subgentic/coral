@@ -308,7 +308,7 @@ func (h *SessionsHandler) liveAgentStatus(ctx context.Context, snap *boardStatus
 		}
 	}
 	if a.SubscriberID != "" {
-		a.Tasks = append(a.Tasks, boardTasksAssignedTo(snap.tasks, a.SubscriberID)...)
+		a.Tasks = inProgressFirst(append(a.Tasks, boardTasksAssignedTo(snap.tasks, a.SubscriberID)...))
 		a.OpenTasks, a.TaskSince = taskLoad(snap.tasks, a.SubscriberID)
 	}
 	if includeActivity && len(a.Tasks) > 0 && subscribed && sub.SessionName != "" && h.terminal != nil {
@@ -351,7 +351,7 @@ func (h *SessionsHandler) offlineSubscriberStatus(snap *boardStatusSnapshot, nam
 		a.Availability = "unknown"
 		a.Reason = "Remote agent availability is not observed locally"
 	}
-	a.Tasks = append(a.Tasks, boardTasksAssignedTo(snap.tasks, sub.SubscriberID)...)
+	a.Tasks = inProgressFirst(append(a.Tasks, boardTasksAssignedTo(snap.tasks, sub.SubscriberID)...))
 	a.OpenTasks, a.TaskSince = taskLoad(snap.tasks, sub.SubscriberID)
 	if wait := snap.waitsBySubscriber[sub.SubscriberID]; wait != nil && wait.SessionName == "" { // a wait made from a Coral session whose session is gone (Kill All, a crash) is not an agent that needs a person: it is offline (#12081); one made with no session of Coral's is an agent of its own, still waiting
 		a.WaitingOn = wait
@@ -359,6 +359,12 @@ func (h *SessionsHandler) offlineSubscriberStatus(snap *boardStatusSnapshot, nam
 		a.Reason = waitingReason(wait)
 	}
 	return a
+}
+
+// inProgressFirst puts the tasks in progress ahead of the queued ones, each group keeping its order: the Agents tab's Doing reads the first task, and the board lists tasks by number, so a queued task with a lower number than the one the agent is on was shown as what it was doing.
+func inProgressFirst(tasks []availabilityTask) []availabilityTask {
+	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].Status == "in_progress" && tasks[j].Status != "in_progress" })
+	return tasks
 }
 
 // boardTasksAssignedTo is the open board tasks assigned to subscriber ("": the unassigned ones).
