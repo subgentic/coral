@@ -572,7 +572,7 @@ async function _initTeamForm() {
     // The default team is in Members when the dialog opens (#9877, the Operator): the Orchestrator, the Lead and the Reviewer, each removable; a template still replaces them.
     // A team the AI generated fills the list itself (launch.skipDefaultTeamAgents). #5989 opened it empty after four agents nobody picked were launched; three a person can see and remove are not that.
     const defaultsOnOpen = !launch.skipDefaultTeamAgents;
-    if (defaultsOnOpen) { _addDefaultMembers(launch.welcomePrompt?.members); resetTeamTemplatePicker(); markTeamTemplate(DEFAULT_TEAM_KEY); if (launch.welcomePrompt?.kind === 'team' && launch.welcomePrompt.members) giveOrchestratorTheTour(); } // marked now, not after the board names load: a pick made meanwhile must not be overwritten
+    if (defaultsOnOpen) { _addDefaultMembers(launch.welcomePrompt?.members); resetTeamTemplatePicker(); if (!launch.welcomePrompt?.members) markTeamTemplate(DEFAULT_TEAM_KEY); /* the tour's own members (Lead Dev, QA) are not the Default team card's Orchestrator, Lead, Reviewer: no card is marked for them (task #23419, walk 7 L2) */ if (launch.welcomePrompt?.kind === 'team' && launch.welcomePrompt.members) giveOrchestratorTheTour(); } // marked now, not after the board names load: a pick made meanwhile must not be overwritten
 
     // Fetch existing boards for uniqueness validation
     await _loadExistingTeamBoards();
