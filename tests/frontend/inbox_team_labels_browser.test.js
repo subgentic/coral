@@ -31,8 +31,8 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
     const teamChoices = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar select[id$="-team"] option')].map(o => [o.value, o.textContent.trim()])`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await showTasksTab(Page);
-        for (const [label, w, h, mobile] of [['1280', 1280, 900, false], ['390', 390, 844, true]]) {
-            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+        for (const [label, w, h, mobile, touch] of [['1280', 1280, 900, false], ['1024 touch', 1024, 768, false, true], ['390', 390, 844, true]]) { // the tablet is a coarse pointer at desktop width (task #23683)
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile || !!touch });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady('startup', 'liveList', 'settings');
             await ev(`try { for (const k of Object.keys(localStorage)) if ((k.startsWith('coral-inbox-') || k.startsWith('coral-saved-filters'))) localStorage.removeItem(k); } catch {} true`);
@@ -122,6 +122,11 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
             if(!mobile){ // task #23675 (Codex Designer, 1280 light, first row): 'alpha · Box Two' ran ~33 px over the uploader's avatar; a team's text ends inside its own cell, before the uploader's
                 const teamOver=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].filter(r=>r.getClientRects().length).flatMap(r=>{const t=r.querySelector('[data-col=team]'),a=r.querySelector('[data-col=agent]');if(!t||!a||!t.getClientRects().length)return [];const cs=getComputedStyle(t),ar=a.querySelector('.ir-agent')?.getBoundingClientRect()||a.getBoundingClientRect(),cr=t.getBoundingClientRect(),shown=t.scrollWidth<=t.clientWidth+1||(cs.overflowX!=='visible'&&cs.textOverflow==='ellipsis');return cr.right>ar.left-4||!shown?[{name:r.querySelector('.ir-name')?.textContent,cellR:Math.round(cr.right),agentL:Math.round(ar.left),shown,overflow:cs.overflowX,textOverflow:cs.textOverflow}]:[]})`);
                 check(`${label}: the team text stays inside its own cell and ends (as an ellipsis if it is long) at least 4 px before the uploader avatar (task #23675)`,teamOver.length===0,JSON.stringify(teamOver));
+            }
+            if(touch){ // task #23683: on a coarse-pointer tablet the team cell keeps overflow:visible for its 44 px tap area, so a long name ran over the avatar
+                const coarse=await ev(`matchMedia('(pointer: coarse)').matches`);
+                const longOver=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].filter(r=>r.getClientRects().length).flatMap(r=>{const t=r.querySelector('[data-col=team]'),a=r.querySelector('[data-col=agent]');if(!t||!a)return [];const l=t.querySelector('.team-label-link,button')||t.querySelector('.team-label')||t;l.textContent='a-very-long-team-name-for-a-narrow-track · Box Two';const ar=a.querySelector('.ir-agent')?.getBoundingClientRect()||a.getBoundingClientRect(),tr=t.getBoundingClientRect(),lr=l.getBoundingClientRect(),end=Math.min(Math.max(lr.right,tr.right),t.scrollWidth>t.clientWidth+1&&getComputedStyle(l).overflowX==='visible'?tr.left+t.scrollWidth:1e9);return end>ar.left-4?[{cellR:Math.round(tr.right),textR:Math.round(lr.right),agentL:Math.round(ar.left),end:Math.round(end)}]:[]})`);
+                check(`${label}: a coarse pointer (${coarse}) still ends a long team name inside its track, before the uploader avatar, and its tap area stays 44 px (task #23683)`,coarse===true&&longOver.length===0&&await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key] [data-col=team]')].filter(t=>t.getClientRects().length).every(t=>{const e=t.querySelector('.team-label-link,button');return !e||e.getBoundingClientRect().height+2*11>=44})`),JSON.stringify({coarse,longOver}));
             }
             await panel();
             const alabels = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent.trim())`);
