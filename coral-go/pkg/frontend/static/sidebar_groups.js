@@ -207,7 +207,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
         let k = 0;
         for (const x of tables) if (x.node && (x.rows.length || !x.empty)) slots[k++]?.replaceWith(x.node());
         for (const x of tables) { const supplement = x.supplement?.(); if (supplement) (host.querySelector('.vl-panel') || host).append(supplement); }
-        for (const x of tables) { const b = x.banner?.(); if (b) (bar?.node || host.querySelector('.gt-toolbar'))?.after(b); }
+        for (const x of tables) { const b = x.banner?.(); if (b) host.querySelector('.gt-toolbar')?.after(b); }
         for (const x of tables) { const f = x.foot?.(); if (f) (host.querySelector('.vl-panel') || host).append(f); } // a line under the page that is not part of the table (Needs you's alerts offer, #11837); a phone's panel holds the page
     }
     // The draw above established the signature; update counts and status in place.
