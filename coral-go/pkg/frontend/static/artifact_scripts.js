@@ -201,6 +201,7 @@ const ON_WORDS = `Scripts are on for this version of the file. ${SCRIPT_LIMITS} 
 // notice was folded away on a desktop (a file seen before) only the question stood above the frame, so the bar is one short line too, its full words in its hover and its description. A phone keeps the
 // whole words (its notice is always folded; the question there is as tall as they are).
 let hold = null;
+const OFF_WORDS = 'Scripts are off for this file.'; // the plain preview's own words while the question is open (drawOffer)
 const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
 export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
@@ -214,7 +215,13 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
         hex,
         onBlockedForm: () => sayOnce('The file tried to send a form out of Coral. That is stopped: a form here can only add to the page itself.'),
         onStoreFull: why => sayOnce(why === 'quota' ? "This browser has no room to keep the file's data, so the newest part is not kept." : 'The file kept more in the browser than Coral keeps for one version of a file, so the newest part is not kept.'),
-        onNavigated: () => { frame.coralDetach(); frame.remove(); wrapper.append(bar('artifact-scripts-line', 'The file tried to leave this page and was stopped. Scripts are off.')); },
+        onNavigated: () => {
+            frame.coralDetach(); frame.remove();
+            // the bar says what is true now: its words, Turn off and the viewer's Scripts on chip all go (task #23628); trust is not touched, so a reopen offers the file as before
+            strip.className = 'artifact-scripts-stopped notice notice-info notice-bar'; strip.replaceChildren(OFF_WORDS); strip.removeAttribute('title'); strip.removeAttribute('aria-description');
+            wrapper.append(bar('artifact-scripts-line', 'The file tried to leave this page and was stopped. Scripts are off.'));
+            wrapper.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true }));
+        },
     });
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
@@ -231,7 +238,7 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
         ask.hidden = true;
         let grow = 0; // how much taller the dialog's header gets when its Scripts on chip shows (a phone: the chip opens a second row)
         const notice = wrapper.querySelector('.artifact-linked-notice'); // while the question is open the banner no longer says scripts are disabled above it (#15324, walk 21 M2)
-        if (notice && notice.firstChild && notice.firstChild.nodeType === 3) { notice.dataset.was = notice.firstChild.nodeValue; notice.firstChild.nodeValue = 'Scripts are off for this file.'; }
+        if (notice && notice.firstChild && notice.firstChild.nodeType === 3) { notice.dataset.was = notice.firstChild.nodeValue; notice.firstChild.nodeValue = OFF_WORDS; }
         const box = document.createElement('div');
         box.className = 'artifact-scripts-sure'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', "Allow this page's scripts");
         const words = document.createElement('p');

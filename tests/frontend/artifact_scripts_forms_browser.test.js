@@ -122,6 +122,22 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         const result = await outcome();
         assert.ok(result, 'after the blocked send the page is still there, or the frame was removed with the line that says the file tried to leave and scripts are off');
         console.log('   outcome: ' + result);
+        if (!/removed/.test(result)) assert.ok(await ev(`/Scripts are on/.test(document.querySelector('#artifact-viewer .artifact-scripts-bar').textContent)`), 'the page stayed, so the bar still says Scripts are on');
+        console.log('4b. the file leaves the page by itself: the frame goes, and the bar and chip say scripts are off (task #23628)');
+        if (!/removed/.test(result)) { // a blocked send left the page standing: make the second load of the frame happen on purpose
+            await childFrame(`(() => { setTimeout(() => location.replace('about:blank'), 0); return true; })()`);
+            await waitFor(`!document.querySelector('#artifact-viewer .artifact-linked-preview iframe') && /tried to leave this page and was stopped/.test(document.querySelector('#artifact-viewer').textContent)`, 'the frame removed with the line that says it was stopped', 10000);
+        }
+        for (const [what, js] of [
+            ['no Scripts are on bar', `!document.querySelector('#artifact-viewer .artifact-scripts-bar')`],
+            ['no Turn off button', `!document.querySelector('#artifact-viewer .artifact-scripts-off')`],
+            ['the Scripts on chip hidden', `document.querySelector('#artifact-viewer .artifact-viewer-scriptson').hidden`],
+            ['nothing on the preview says Scripts are on', `!/Scripts are on/.test(document.querySelector('#artifact-viewer .artifact-linked-preview').textContent)`],
+            ['the bar says Scripts are off for this file', `/Scripts are off for this file\\./.test(document.querySelector('#artifact-viewer .artifact-linked-preview').textContent)`],
+        ]) assert.equal(await ev(js), true, what);
+        await shot('forms-left-the-page');
+        await open(); // the trust is untouched: opening it again runs it, so the steps below see the running bar
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar after reopening', 10000);
         const KEY = `coral-artifact-data:${HEX}`;
         const stored = k => ev(`localStorage.getItem(${JSON.stringify(k)})`);
 
