@@ -247,18 +247,19 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
         box.append(words, actions, msg);
         if (!row.isConnected) (wrapper.querySelector('.artifact-linked-notice') || wrapper).after(row); // the row exists only while the confirmation is open (#14916)
         row.append(box);
-        const n = wrapper.querySelector('.artifact-linked-notice');
-        if (!n || n.hidden || !n.getClientRects().length) { // folded notice: the question stands alone above the frame and is as tall as the bar that will take its place (task #23400), so Allow scripts moves nothing
-            const probe = bar(isPhoneLayout() ? 'artifact-scripts-bar' : 'artifact-scripts-bar artifact-scripts-bar-short', isPhoneLayout() ? `${ON_WORDS} ` : SHORT_WORDS);
+        const n = wrapper.querySelector('.artifact-linked-notice'), folded = !n || n.hidden || !n.getClientRects().length;
+        { // the question (with the notice, when it shows) is as tall as the bar that will take their place (task #23400), so Allow scripts moves nothing: a folded notice's desktop bar is one short line; else the whole words
+            const short = folded && !isPhoneLayout(), probe = bar(short ? 'artifact-scripts-bar artifact-scripts-bar-short' : 'artifact-scripts-bar', short ? SHORT_WORDS : `${ON_WORDS} `);
             probe.append(button('Turn off', 'artifact-scripts-off', () => {}), button('View source', 'inline-preview-mode-btn', () => {}));
             const fr = wrapper.querySelector('iframe');
             if (fr) { // measured in the row's own place, so its width, wrapping and margins are the bar's
                 probe.style.visibility = 'hidden'; probe.setAttribute('aria-hidden', 'true');
                 const chip = wrapper.closest('.artifact-viewer')?.querySelector('.artifact-viewer-scriptson[hidden]'), wrapTop = wrapper.getBoundingClientRect().top;
                 if (chip) chip.hidden = false; // the header as it will be with scripts on
+                const shown = !folded && n; if (shown) n.hidden = true; // the bar replaces the notice too
                 row.hidden = true; row.after(probe); const withBar = fr.getBoundingClientRect().top; grow = Math.max(0, wrapper.getBoundingClientRect().top - wrapTop);
                 if (chip) chip.hidden = true;
-                probe.remove(); row.hidden = false; const withRow = fr.getBoundingClientRect().top;
+                probe.remove(); row.hidden = false; if (shown) n.hidden = false; const withRow = fr.getBoundingClientRect().top;
                 if (withBar > withRow) row.style.minHeight = `${Math.ceil(row.getBoundingClientRect().height + withBar - withRow)}px`;
             }
         }
