@@ -74,7 +74,9 @@ func cmdWaiting() {
 	case out.NothingWaiting:
 		fmt.Println("No unread board messages wait for the agent: nothing was sent.")
 	case out.Sent:
-		fmt.Println("Sent now (the agent may have been in the middle of a turn).")
+		// typed is not delivered: a screen over the agent's input can take the keys (beta walk 8); the dashboard says Sent only once the agent has read them (#23579, #23592)
+		fmt.Printf("Typed into the agent's terminal. It counts as sent once the agent reads them: coral-board waiting %q shows what is still unread.\n"+
+			"If they stay unread, something may be open over its input (a menu or another screen): look at its terminal, close it, then send again.\n", args[0])
 	case out.PromptOpen:
 		fmt.Println("A prompt or menu is open on the agent's terminal: nothing was typed into it. Answer it first.")
 	case out.DraftInBox:
