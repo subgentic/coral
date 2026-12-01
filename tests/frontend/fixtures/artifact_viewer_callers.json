@@ -15,7 +15,7 @@
     "note": "Call supplies the source computer, including local, from its own row/team"
   },
   "artifact_viewer.js": {
-    "calls": 10,
+    "calls": 11,
     "policy": "frozen",
     "note": "Frozen pair survives internal navigation; the review dialog's version picker opens a version with the same frozen options (task #23425)"
   },
