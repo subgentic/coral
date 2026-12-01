@@ -308,8 +308,7 @@ async function previewAndRun(body, verb) {
         }
         asker?.focus(); // Yes closed the confirmation: the focus goes back to the button that asked, not to the page (#4469, UX's #4456 SHOULD 10)
     }, undefined, { label: verb, danger: true }); // the button says what it does: Prune or Shrink, not Yes
-    // No default: focus starts on Cancel.
-    requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus());
+    // No default: focus starts on Cancel (showConfirmModal puts it there at once; a later frame must not take it back from a key that already moved it, task #23377).
 }
 
 /** What the two buttons do, in each one's tooltip (#10481, Beta): Shrink keeps every code change; Prune deletes what the two fields above say, and each asks first. */
