@@ -99,10 +99,10 @@ const { guardSettings } = require('./helpers/settings_guard');
             // ── 9: one row in Needs you is "1 item" ──
             await folder('needs');
             await search(R);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .ir-row')].filter(r => r.textContent.includes(${JSON.stringify(R)})).length === 1`, `${at}: the one file for review`, 15000).catch(e => failures.push(e.message));
-            const one = await ev(`(() => { const n = [...document.querySelectorAll('#group-table-view .ir-row')].filter(r => r.getClientRects().length && !r.closest('[hidden]')).length; const c = document.querySelector(${JSON.stringify(mobile ? '.nl-phone-count' : '#group-table-view .nl-summary strong')}); return { n, count: c ? c.textContent.trim() : '' }; })()`);
-            if (one.n === 1) check(mobile ? /^1 ·/.test(one.count) : one.count === '1 item', `9 ${at}: one row is counted "1 item": ${JSON.stringify(one)}`);
-            else console.log(`[SKIP] 9 ${at}: ${one.n} rows match`);
+            // Goal/group summaries repeat review filenames (#23399); only leaf rows are items.
+            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-file')].filter(r => r.getClientRects().length && !r.closest('[hidden]') && r.textContent.includes(${JSON.stringify(R)})).length === 1`, `${at}: the one file for review`, 15000).catch(e => failures.push(e.message));
+            const one = await ev(`(() => { const n = [...document.querySelectorAll('#group-table-view .nl-row')].filter(r => r.getClientRects().length && !r.closest('[hidden]')).length; const c = document.querySelector(${JSON.stringify(mobile ? '.nl-phone-count' : '#group-table-view .nl-summary strong')}); return { n, count: c ? c.textContent.trim() : '' }; })()`);
+            check(one.n === 1 && (mobile ? /^1 ·/.test(one.count) : one.count === '1 item'), `9 ${at}: one row is counted "1 item": ${JSON.stringify(one)}`);
 
             // ── 5: a search that finds nothing waiting says where the words are, and names only the search ──
             await search(Q);
