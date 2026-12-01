@@ -46,8 +46,9 @@ const S = `(window.__coralStatic || '/static/')`;
         await ev(`document.querySelector('#team-panel-goals .goals-new').click(); true`);
         await waitFor(`!!document.querySelector('dialog.goals-dialog[open]')`, 'the dialog', 3000);
         await ev(`document.getElementById('goal-new-title').value = 'x'.repeat(250); document.querySelector('.goals-dialog button[type=submit]').click(); true`);
-        await waitFor(`/was not created: /.test(document.querySelector('.goals-field-error').textContent)`, 'the refusal', 6000);
-        console.log('   a refusal says:', (await texts('.goals-field-error'))[0]);
+        // The title has its own inline error (#23302); the route refusal is a separate alert.
+        await waitFor(`[...document.querySelectorAll('.goals-dialog .goals-field-error')].some(e => /was not created: /.test(e.textContent))`, 'the refusal', 6000);
+        console.log('   a refusal says:', (await texts('.goals-dialog .goals-field-error')).find(t => /was not created: /.test(t)));
         await ev(`document.getElementById('goal-new-title').value = 'Made in the dialog'; document.getElementById('goal-new-done').value = 'it shows up'; document.querySelector('.goals-dialog button[type=submit]').click(); true`);
         await waitFor(`!document.querySelector('dialog.goals-dialog')`, 'the dialog to close', 6000);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 4`, 'the new goal in the All list', 6000);
