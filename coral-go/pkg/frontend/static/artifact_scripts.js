@@ -18,6 +18,24 @@ const STORE_PREFIX = 'coral-artifact-data:';
 export const STORE_MAX_BYTES = 256 * 1024; // what one version of a file may keep, keys and values together
 export const STORE_MAX_KEYS = 200;
 
+const STORE_INDEX = 'coral-artifact-data-index'; // the digests that have stored data, oldest first
+export const STORE_MAX_FILES = 20; // past this many files the oldest one's data is dropped (task #23407)
+function readIndex() { try { const a = JSON.parse(browserLocal.get(STORE_INDEX) || '[]'); return Array.isArray(a) ? a.filter(h => typeof h === 'string' && HEX_RE.test(h)) : []; } catch { return []; } }
+
+/** Remove what one version of a file kept (the person turned its scripts off, a newer version took over, the store is full). */
+export function forgetStore(hex) {
+    if (!HEX_RE.test(hex)) return;
+    browserLocal.remove(STORE_PREFIX + hex);
+    browserLocal.set(STORE_INDEX, JSON.stringify(readIndex().filter(h => h !== hex)));
+}
+
+/** Mark this digest as the newest used and drop the oldest data past the cap. */
+function touchStore(hex) {
+    const idx = readIndex().filter(h => h !== hex); idx.push(hex);
+    while (idx.length > STORE_MAX_FILES) browserLocal.remove(STORE_PREFIX + idx.shift());
+    browserLocal.set(STORE_INDEX, JSON.stringify(idx));
+}
+
 /** What a file kept in localStorage last time: a plain object of text keys to text values; {} for anything else (a damaged record, no storage). */
 export function readStore(hex) {
     if (!HEX_RE.test(hex)) return {};
@@ -34,7 +52,7 @@ export function readStore(hex) {
 export function applyStoreChange(hex, m) {
     if (!HEX_RE.test(hex) || !m || typeof m !== 'object') return false;
     const data = readStore(hex);
-    if (m.op === 'clear') { browserLocal.remove(STORE_PREFIX + hex); return true; }
+    if (m.op === 'clear') { forgetStore(hex); return true; }
     if (typeof m.key !== 'string' || !m.key || m.key.length > 256) return false;
     if (m.op === 'remove') delete data[m.key];
     else if (m.op === 'set' && typeof m.value === 'string') data[m.key] = m.value;
@@ -42,6 +60,7 @@ export function applyStoreChange(hex, m) {
     const text = JSON.stringify(data);
     if (Object.keys(data).length > STORE_MAX_KEYS || new TextEncoder().encode(text).byteLength > STORE_MAX_BYTES) return false;
     browserLocal.set(STORE_PREFIX + hex, text);
+    touchStore(hex);
     return true;
 }
 
@@ -87,6 +106,20 @@ export async function newerVersionExists(hex, server, board = '', fetchFn = serv
         const me = rows.find(r => r && r.digest === hex);
         return !!me && rows.some(r => r && Number(r.version) > Number(me.version));
     } catch { return false; }
+}
+
+/** This version is the one in use: what OLDER versions of the same file kept is no longer needed, so it is removed (task #23407). Nothing is removed when the list cannot be read or the file is in no series. */
+export async function forgetOlderVersions(hex, server, board = '', fetchFn = serverFetch) {
+    if (!HEX_RE.test(hex)) return;
+    try {
+        const resp = await fetchFn(server, `/api/artifacts/${hex}/versions${board ? `?board=${encodeURIComponent(board)}` : ''}`);
+        if (!resp.ok) return;
+        const rows = await resp.json();
+        if (!Array.isArray(rows)) return;
+        const me = rows.find(r => r && r.digest === hex);
+        if (!me) return;
+        for (const r of rows) if (r && typeof r.digest === 'string' && Number(r.version) < Number(me.version)) forgetStore(r.digest);
+    } catch { /* kept: a failed read removes nothing */ }
 }
 
 /** The clamped whole number a file may ask for as its height; null for anything else. */

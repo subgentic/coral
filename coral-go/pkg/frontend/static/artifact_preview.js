@@ -202,6 +202,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         scripts.drawScripted(wrapper, {
             html: content, name, hex,
             turnOff: async () => {
+                scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
                 const state = await scripts.writeTrust(hex, server, false);
                 if (ctx.isStale()) return;
                 const w = plain(state === false ? '' : 'Scripts are off here, but Coral could not save that. They may run again next time.');
@@ -210,6 +211,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
             },
         });
         redrawn();
+        scripts.forgetOlderVersions(hex, server, board);
         scripts.newerVersionExists(hex, server, board).then(newer => { if (newer && !ctx.isStale() && body.querySelector('.artifact-scripts-bar')) scripts.drawNote(body.querySelector('.artifact-linked-preview'), 'A newer version of this file exists. Scripts are off for it until you turn them on there.'); });
     } catch { /* the plain preview stays */ }
 }
