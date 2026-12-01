@@ -1,5 +1,6 @@
 // #22807: approved task/goal hover card and phone sheet; real delegated chat links.
 const assert = require('node:assert/strict');
+const approvedDesktop = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/chat_ref_approved_desktop.html'), 'utf8');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -26,11 +27,13 @@ const sceneShots = require('./helpers/scene_shots');
    assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-pill')).borderRadius`),'999px','approved mock pill radius');
    if(width===390){assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-sheet')).borderTopLeftRadius`),'16px','approved mock sheet radius');assert.equal(await ev(`getComputedStyle(document.querySelector('.ref-preview-grab')).borderRadius`),'2px','approved mock grab radius');}
 
+   const approved = width===1280 ? await ev(`(async()=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;width:1280px;height:900px';f.srcdoc=${JSON.stringify(approvedDesktop)};const loaded=new Promise(resolve=>f.onload=resolve);document.body.append(f);await loaded;const d=f.contentDocument,c=d.querySelector('.card'),r=c.getBoundingClientRect(),box=s=>{const b=c.querySelector(s).getBoundingClientRect();return{top:b.top-r.top,h:b.height}};const result={card:r.height,avatar:box('.av'),open:box('.btn:not(.sec)'),copy:box('.btn.sec')};f.remove();return result;})()`) : null;
+   if(approved)console.log('approved mock geometry',JSON.stringify(approved));
    for(const theme of ['dark','light']) {await ev(`document.documentElement.dataset.theme='${theme}';true`);
     const geometry=await ev(`(()=>{const c=document.querySelector('.ref-preview'),r=c.getBoundingClientRect(),p=s=>{const b=c.querySelector(s).getBoundingClientRect();return {top:b.top-r.top,h:b.height};};return {card:r.height,title:p('.ref-preview-title'),number:p('.ref-preview-number'),meta:p('.ref-preview-meta'),avatar:p('.ref-preview-avatar'),goal:p('.ref-preview-goal'),note:p('.ref-preview-note'),open:p('.ref-preview-open'),copy:p('.ref-preview-copy'),footer:c.querySelector('.ref-preview-footer').textContent};})()`);
     console.log('preview geometry',width,theme,JSON.stringify(geometry));
     const near=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<.05,`${width} ${theme} ${label}: ${actual} vs approved ${expected}`);
-    if(width===1280){near(geometry.goal.top,65.125,'goal top');near(geometry.note.top,90.515625,'note top');near(geometry.card,190.703125,'card height');near(geometry.avatar.top,40.578125,'avatar baseline');near(geometry.open.h,25,'primary height');near(geometry.copy.h,27,'secondary height');near(geometry.open.top-geometry.copy.top,1,'primary centered');}
+    if(width===1280){near(geometry.goal.top,65.125,'goal top');near(geometry.note.top,90.515625,'note top');near(geometry.card,approved.card,'card height');near(geometry.avatar.top,approved.avatar.top,'avatar baseline');near(geometry.open.h,approved.open.h,'primary height');near(geometry.copy.h,approved.copy.h,'secondary height');near(geometry.open.top-geometry.copy.top,1,'primary centered');}
     else{near(geometry.title.h,20.296875,'phone title');near(geometry.number.h,20.296875,'phone number');near(geometry.meta.top,51.296875,'phone meta top');assert.match(geometry.footer,/Changed .* · review 1 of 3 approved/,'phone review wording');}
     await shot(`chat-ref-preview-${width}-${theme}`);assert.ok(await ev(`(()=>{const r=document.querySelector('.ref-preview').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;})()`),'card fits '+width+' '+theme);}
    if(width===1280){for(const type of ['keyDown','keyUp'])await client.Input.dispatchKeyEvent({type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});assert.ok(await ev(`document.querySelector('.ref-preview').contains(document.activeElement)`),'Tab enters interactive preview controls');}

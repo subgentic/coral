@@ -1,0 +1,48 @@
+<!-- Unmodified desktop card/style excerpt: approved #22764 mock coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235. Measure system-ui on the same platform as the product. -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#111114;--bg2:#18181c;--bg3:#212126;--el:#1e1e24;--hov:#2a2a30;--bd:#2e2e36;--bd2:#3a3a42;--tx:#e8e8ec;--mu:#9a9aa6;--ac:#58a6ff;--ok:#3fb950;--okbg:#12361f;--warn:#e3b341;--warnbg:#3a2f0b;--pur:#c084fc;--sh:0 12px 32px rgba(0,0,0,.55)}
+[data-theme=light]{--bg:#f4f5f7;--bg2:#ecedf0;--bg3:#e2e4e8;--el:#fff;--hov:#d8dbe0;--bd:#c9cdd3;--bd2:#b0b6be;--tx:#1b1d21;--mu:#5c626b;--ac:#0969da;--ok:#1a7f37;--okbg:#dafbe1;--warn:#8a5a00;--warnbg:#fff1c2;--pur:#8250df;--sh:0 12px 32px rgba(0,0,0,.18)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,sans-serif}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--bd);align-items:center}
+.bar button{background:var(--bg3);color:var(--tx);border:1px solid var(--bd2);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+.bar button.on{background:#1f6feb;color:#fff;border-color:#1f6feb}
+h1{font-size:18px;margin:0 8px 0 0}
+main{padding:16px;max-width:1400px}
+h2{font-size:15px;margin:22px 0 4px}p.n{color:var(--mu);margin:0 0 10px;max-width:900px}
+.frames{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.fr{border:1px solid var(--bd);border-radius:12px;background:var(--bg);position:relative;overflow:hidden}
+.fr.d{width:760px;height:430px}.fr.p{width:390px;height:560px}
+.cap{font:11px monospace;color:var(--mu);margin:6px 0 4px}
+.chat{padding:18px 22px}.msg{margin:0 0 14px;max-width:560px}
+.who{font-weight:600;font-size:12px;color:var(--mu);margin-bottom:2px}
+a.ref{color:var(--ac);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+a.ref.hot{background:color-mix(in srgb,var(--ac) 16%,transparent);border-radius:3px}
+.card{position:absolute;width:360px;background:var(--el);border:1px solid var(--bd2);border-radius:12px;box-shadow:var(--sh);padding:12px 14px;z-index:5}
+.card .arrow{position:absolute;top:-6px;left:40px;width:10px;height:10px;background:var(--el);border-left:1px solid var(--bd2);border-top:1px solid var(--bd2);transform:rotate(45deg)}
+.card .hd{display:flex;gap:8px;align-items:flex-start}
+.card .num{font:12px monospace;color:var(--mu);white-space:nowrap}
+.card .ti{font-weight:700;font-size:14px;line-height:1.3;flex:1}
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;background:var(--bg3);color:var(--mu);border:1px solid var(--bd)}
+.pill.ok{background:var(--okbg);color:var(--ok);border-color:transparent}.pill.warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px 8px;margin:8px 0;align-items:center;font-size:12px;color:var(--mu)}
+.av{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#0f7665;color:#fff;font-size:10px;font-weight:700;align-items:center;justify-content:center;vertical-align:middle;margin-right:4px}
+.card .gl{font-size:12px;color:var(--pur)}
+.card .note{font-size:12.5px;color:var(--tx);border-left:2px solid var(--bd2);padding-left:8px;margin:8px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .note b{display:block;font-size:11px;color:var(--mu);font-weight:600}
+.card .ft{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.card .ft>span{font-size:11px;color:var(--mu)}
+.btn{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:5px 12px;font:600 12px system-ui;cursor:pointer}
+.btn.sec{background:var(--bg3);color:var(--tx);border:1px solid var(--bd2)}
+.focus{outline:2px solid var(--ac);outline-offset:2px;border-radius:3px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--el);border-top:1px solid var(--bd2);border-radius:16px 16px 0 0;padding:8px 16px 16px;box-shadow:var(--sh);z-index:5}
+.sheet .grab{width:36px;height:4px;background:var(--bd2);border-radius:2px;margin:0 auto 10px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:4}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;max-width:1100px}
+.rules div{background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:13px}
+.rules b{display:block;margin-bottom:4px}
+.loading{color:var(--mu);font-size:12px}
+</style></head><body><div class="card" style="left:150px;top:92px"><span class="arrow"></span>
+<div class="hd"><div class="ti">Mock: Saved page rows<br></div><span class="num">task #22678</span></div>
+<div class="meta"><span class="pill warn">In review</span><span class="pill">High</span><span><span class="av">U</span>UI/UX</span><span class="gl">⚑ goal #304 Spend by account</span></div>
+<div class="note"><b>Latest note · 12 min ago</b>Round 1 approved by Reviewer 2; waiting on UI/UX and the Operator’s Needs you item before this lands.</div>
+<div class="ft"><span>12 min ago · 1 of 3 approved</span><span style="white-space:nowrap"><button class="btn sec">Copy link</button> <button class="btn">Open task</button></span></div></div></body></html>
