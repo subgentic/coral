@@ -71,7 +71,7 @@ const OTHER = 'cd'.repeat(32);
             // 1. an untrusted file: the plain preview, the offer, nothing ran
             await open();
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the Run scripts… offer`, 5000);
-            assert.equal((await text('.artifact-scripts-ask')).trim(), "Run this page's scripts", `${w}: the choice explains what runs`);
+            assert.equal((await text('.artifact-scripts-ask')).trim(), 'Allow scripts', `${w}: the choice explains what runs`);
             assert.ok(await q('.artifact-scripts-ask'), `${w}: Run scripts… is shown`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame has the empty sandbox`);
             await sleep(400); // sleep-ok: a negative: a script that was going to run in the plain frame would have by now
@@ -140,7 +140,7 @@ const OTHER = 'cd'.repeat(32);
 
             // #14783: the same through the ⋯ menu: Run scripts… opens the one confirmation, and on, Turn off scripts turns them off
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
-            assert.equal((await text('.artifact-viewer-scripts-item')).trim(), "Run this page's scripts", `${w}: the menu offers Run scripts… while they are off`);
+            assert.equal((await text('.artifact-viewer-scripts-item')).trim(), 'Allow scripts', `${w}: the menu offers Run scripts… while they are off`);
             await click('.artifact-viewer-scripts-item');
             assert.ok(await q('.artifact-scripts-sure'), `${w}: the menu item opens the same confirmation`);
             await click('.artifact-scripts-go');
