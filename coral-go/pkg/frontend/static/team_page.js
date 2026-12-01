@@ -274,7 +274,7 @@ function drawHeader() {
     } else b?.remove();
 }
 matchMedia(PHONE_QUERY).addEventListener?.('change', () => { if (S.team && $('team-page-archived')) drawHeader(); }); // the notice follows the layout: under the name or under the tabs
-document.addEventListener('coral:team-archived-changed', () => { if (S.team && $('team-page-head')) { drawHeader(); syncStop(); } });
+document.addEventListener('coral:team-archived-changed', () => { if (S.team && $('team-page-head')) { drawHeader(); syncStop(); drawStatus(S.statusData); importOnce('./team_pause.js').then(m => m.readTeamPause(S.team)); } }); // Archive or Restore: the header, the status and the pause line follow at once, not on the next poll (task #23298)
 
 /** A phone's status is a compact badge beside the name (team mock v4, Gemini's MUST-12): the status line's words, shortened ("All well", "Asleep", "Starting 1/3"); the whole sentence stays in the live region for a
  *  screen reader, so the badge is hidden from it. A count that needs attention is not this badge: it is the team-health button itself, drawn as the count (team_archived.css), so it stays a named button. A computer's
@@ -325,7 +325,7 @@ function drawStatusLine(data) {
     if (!unknown) stopWaking(S.team);
         // every task done, none open, nobody working and nothing needs the person: not the same as "All well" while the team is still at it (walk 21 H2, #15304)
     const finished = !shown && !unknown && S.counts.tasks === 0 && S.tasksDone > 0 && data.agents.every(a => a.availability !== 'busy' && a.availability !== 'needs_input' && a.availability !== 'waiting');
-    const stopped = !live.length && !shown && data.agents.every(a => ['offline', 'archived'].includes(a.availability));
+    const stopped = teamArchived() || (!live.length && !shown && data.agents.every(a => ['offline', 'archived'].includes(a.availability))); // an archived team's state is its Archived chip, not Asleep beside it (task #23298)
     const feedGone = !!document.querySelector('#connection-bar.notice-warn'); // the "No connection, retrying" bar is up: an agent that cannot be read is not one that has not written (walk 53, #17169)
     const text = stopped ? '' : uncertainAttention ? 'Checking attention status' : asleep ? 'Asleep' : wakingNow ? `Waking the team: ${data.agents.length - unknown} of ${data.agents.length} agents have sent their first message.` : shown ? `${shown} ${shown === 1 ? 'needs' : 'need'} attention` : unknown ? (feedGone ? 'Reconnecting' : unknown === data.agents.length ? 'No agent has sent a first message yet' : `${unknown} of ${data.agents.length} agents have not sent a first message yet`) : finished ? 'Finished: your turn' : 'All well';
     // When agents need attention the visible status is a button to the Agents tab (beside the live region, which keeps saying it and is then only for a screen reader: the button's name is not announced twice); "All well" is plain text.
