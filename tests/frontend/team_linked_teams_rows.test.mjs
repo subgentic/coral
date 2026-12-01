@@ -44,5 +44,5 @@ assert.equal(rows().length, 50, 'at most 50 are drawn');
 state = { linkable: true, links: [] };
 await drawLinkedTeams(host, 'alpha');
 assert.equal(rows().length, 0); assert.match(host.textContent, /No linked teams yet/);
-let count=-1;hub={state:'disabled'};await drawLinkedTeams(host,'alpha',{onCount:n=>count=n});assert.equal(host.hidden,true);assert.equal(count,0,'a hidden/unlinked tab clears its count');
+let count=-1;hub={state:'disabled'};await drawLinkedTeams(host,'alpha',{onCount:n=>count=n});assert.equal(host.hidden,false,'an unlinked tab is not blank (#23296)');assert.equal(host.querySelector('.team-links-state').dataset.state,'nohub');assert.match(host.textContent,/not linked to a Coral Hub/);assert.equal(count,0,'an unlinked tab clears its count');
 console.log('team_linked_teams_rows: ok');
