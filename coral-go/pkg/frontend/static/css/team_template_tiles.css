@@ -3,8 +3,8 @@
 .team-pick-heading { font-size: var(--fs-xl); font-weight: var(--fw-strong); margin: 0 0 4px; }
 .team-pick-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 .team-template-picks { margin: 0; }
-.sv-row:has(> .sv-control > #team-template-picks), .sv-row:has(#team-template-picks) { padding-bottom: 0; } /* the panel sits 20 px under the cards (the approved mock): the rows around them add no more */
-.sv-row:has(#team-runs-panel) { border-top: 0; padding-top: 16px; padding-bottom: 20px; }
+.team-row-cards { padding-bottom: 0; } /* the panel sits 20 px under the cards (the approved mock): the rows around them add no more */
+.team-row-runs { border-top: 0; padding-top: 16px; padding-bottom: 20px; }
 @media (min-width: 601px) { .team-runs-panel .team-ra-row select { min-height: 36px; } }
 .team-runs-panel .team-ra-field { gap: 4px; margin: 0; }
 .team-template-tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
