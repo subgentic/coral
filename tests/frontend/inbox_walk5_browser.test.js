@@ -53,6 +53,8 @@ const CUT = QUESTION.slice(0, 199).trimEnd() + '…'; // the server's one line o
             assert.ok(row.more, `${tag}: the cut question offers Show all`);
             await ev(`document.querySelector('#group-table-view .inbox-ask-expand').click(); true`);
             await waitFor(`/the people who wrote its settings\\./.test(document.querySelector('#group-table-view .inbox-ask-whole')?.textContent || '')`, `${tag}: Show all shows the whole question`, 6000);
+            const opened = await ev(`(() => { const t = document.querySelector('#group-table-view .inbox-ask-whole').closest('tr, .nl-row, li, [role=row]') || document.querySelector('#group-table-view'); const all = t.textContent; return { times: all.split('Continue only if you trust').length - 1, asks: /Wants to know/.test(all) }; })()`);
+            assert.deepEqual(opened, { times: 1, asks: false }, `${tag}: opened, the dialog's question is said once, in its own words (not the cut line again, and not "Wants to know", which is an agent's question): ${JSON.stringify(opened)}`);
             await shot('trust-row');
             await ev(`[...document.querySelectorAll('#group-table-view .inbox-answer')].find(b => b.textContent.trim() === "Don't trust").click(); true`);
             await waitFor(`window.__answers.length === 1`, `${tag}: the answer is sent`, 6000);
