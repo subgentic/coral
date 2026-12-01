@@ -71,12 +71,12 @@ const items = Array.from({ length: N }, (_, i) => ({ name: `report-${String(i).p
         await ev(`window.__delay = 0; true`);
 
         console.log('3. a small list is drawn whole at once');
-        const previousCount = (await rowsNow()).length;
-        await ev(`window.__items = window.__items.slice(0, 12); true`); await ev(`${framesJs(2)}`);
-        await ev(`window.__counts = []; window.__mo && window.__mo.disconnect(); window.__mo = new MutationObserver(() => { const n = document.querySelectorAll('${ROWS}').length; if (!window.__counts.length || window.__counts[window.__counts.length - 1] !== n) window.__counts.push(n); }); window.__mo.observe(document.getElementById('agentic-panel-artifacts'), { childList: true, subtree: true }); true`); await ev(`import((window.__coralStatic || '/static/') + 'team_artifacts_page.js').then(m => m.loadArtifacts({ keep: true })); true`);
-        await waitFor(`document.querySelectorAll('${ROWS}').length === 12`, 'a short list', 6000);
+        // Arm observation and replace the fixture in one turn. A background refresh
+        // must not finish between changing the answer and starting the observer.
+        const previousCount = await ev(`(() => { const previous = document.querySelectorAll('${ROWS}').length; window.__counts = []; window.__mo && window.__mo.disconnect(); window.__mo = new MutationObserver(() => { const n = document.querySelectorAll('${ROWS}').length; if (!window.__counts.length || window.__counts.at(-1) !== n) window.__counts.push(n); }); window.__mo.observe(document.getElementById('agentic-panel-artifacts'), { childList: true, subtree: true }); window.__items = window.__items.slice(0, 12); window.__shortRefreshDone = false; import((window.__coralStatic || '/static/') + 'team_artifacts_page.js').then(m => m.loadArtifacts({ keep: true })).then(() => { window.__shortRefreshDone = true; }); return previous; })()`);
+        await waitFor(`window.__shortRefreshDone && document.querySelectorAll('${ROWS}').length === 12`, 'the explicit short-list refresh', 6000);
         await ev(`${framesJs(3)}`);
-        const small = (await ev(`window.__counts`)).filter(n => n > 0 && n !== previousCount); // (the page still on screen when the refresh was pressed is not part of it)
+        const small = (await ev(`window.__counts`)).filter(n => n > 0 && n !== previousCount);
         check(`12 rows are drawn whole, at once (${JSON.stringify(small)})`, small.length === 1 && small[0] === 12);
         const failed = results.filter(r => !r).length;
         console.log(`${results.length - failed} of ${results.length} checks passed`);
