@@ -228,10 +228,9 @@ func TestShellRiskDeepNestingIsAnsweredInOnePass(t *testing.T) {
 	wd := t.TempDir()
 	for _, n := range []int{50, 500, 4000, 20000} {
 		cmd := strings.Repeat("echo $(", n) + "echo hi" + strings.Repeat(")", n)
-		start := time.Now()
 		why := shellRisk(cmd, wd)
-		took := time.Since(start)
-		assert.Less(t, took, 2*time.Second*raceSlowdown(), "%d nested $( ) took %s", n, took)
+		// No clock here (it failed under load, 2026-10-28 and 2026-12-01, task #23410): "one pass" is asserted by counting in assertOnePass, and a hang is caught by the product's own deadline, whose answer is this one.
+		assert.NotEqual(t, whyTookTooLong, why, "%d nested $( ) was answered before the deadline", n)
 		assertOnePass(t, cmd, wd, "%d nested $( )", n)
 		if n >= 4000 {
 			assert.Equal(t, "it is nested too deeply to check", why, "%d deep is not read, and asks", n)
@@ -250,9 +249,7 @@ func TestShellRiskDeepNestingIsAnsweredInOnePass(t *testing.T) {
 		"parameters": "echo " + strings.Repeat("${a:-", 2000) + "x" + strings.Repeat("}", 2000),
 		"backticks":  strings.Repeat("echo hi; echo `echo hi`; ", 5000),
 	} {
-		start := time.Now()
-		_ = shellRisk(cmd, wd)
-		assert.Less(t, time.Since(start), 2*time.Second*raceSlowdown(), name)
+		assert.NotEqual(t, whyTookTooLong, shellRisk(cmd, wd), name+": answered before the deadline, not left to time out")
 		assertOnePass(t, cmd, wd, "%s", name)
 	}
 }
