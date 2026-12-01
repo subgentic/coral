@@ -115,12 +115,12 @@
 .ir-cell { display: flex; align-items: center; min-width: 0; }
 .ir-row .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility (.btn eases all): a control shown by its row's focus takes the keyboard at once (task #22460) */
 .ir-row:is(:hover, :focus-within, .ir-refocus) :is(.ir-choices-hover, .ir-star, .ir-actions) { visibility: visible; }
-/* At a mouse every item row always has a third line (a goal group head, a fold with no bar, keeps its own height: the Orchestrator, task #22901 round 2), and the bar sits on it at the right, never over the top line's meta (the Operator, task #22901): a row's last line when that is a line of words, else its own line under a body */
+/* At a mouse compact rows share their final metadata line with the bar. Body rows
+   keep the bar below their content; choices carry the bar in their own flex line. */
 @media (min-width: 768px) and (pointer: fine) {
-    .ir-row:not(.ir-trow):is(:has(> .ir-side > .ir-actions), :not(:has(> .ir-side > .ir-fold))) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto) minmax(22px, auto); }
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 3; }
-    .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(4), > .ir-main > :not(.ir-title, .ir-context, .ir-quote-line)) > .ir-side > .ir-actions { grid-row: auto; order: 99; } /* placed after the row's lines: beside the last line of words, or under a body box */
-    .ir-row:not(.ir-trow):has(> .ir-main > .ir-own > .nl-answer-only):not(:has(> .ir-main > :nth-child(4), > .ir-main > :not(.ir-title, .ir-context, .ir-quote-line, .ir-choices), .inbox-review-error:not(:empty))) > .ir-side > .ir-actions { grid-row: 3; order: 0; } /* a question with no choices: a mouse hides its lone Write an answer (needs_ledger.css), so its box is no body and the bar keeps line 3, not a 4th line under an empty one (task #22995) */
+    .ir-row:not(.ir-trow):is(:has(> .ir-side > .ir-actions), :not(:has(> .ir-side > .ir-fold))) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto); }
+    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
+    .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
     .ir-trow:has(> .ir-side > .ir-actions) { grid-template-rows: auto 22px; padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
     .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / var(--ir-t); justify-content: flex-end; }
 }
@@ -258,3 +258,15 @@
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]){--ir-kind-w:0px}
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-kind,
 :is(.ir-only-goal [data-ir-kind=goal], .ir-only-task [data-ir-kind=task]) > .ir-main > .ir-name-cell > .ir-kind{display:none}
+
+/* #23568: choices and More form one line in every view, including view-owned choices. */
+.ir-main > .ir-choices { display: flex; align-items: center; gap: 6px; max-width: none; }
+.ir-choices > :not(.ir-actions, .btn) { min-width: 0; flex: 1; }
+.ir-choices > .ir-actions { display: flex; align-items: center; margin-left: auto; flex: none; gap: 5px; }
+.ir-choices .ir-actions .btn { height: var(--needs-control-height, var(--ir-ctl)); min-height: var(--needs-control-height, var(--ir-ctl)); margin: 0; }
+@media (max-width: 767px), (pointer: coarse) {
+    .ir-choices .ir-actions .ir-more { position: static; width: 44px; height: 44px; min-height: 44px; }
+}
+
+.ir-choices > [data-ir-own] > :only-child { margin-block: 0; flex-wrap: nowrap; }
+:root .ir-choices > [data-ir-own] .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
