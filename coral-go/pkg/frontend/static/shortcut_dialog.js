@@ -1,6 +1,7 @@
 /* The shortcuts dialog is built only when opened (#17510). */
 import { el } from './dom_el.js';
-import { shortcutList, tabKeysOn } from './shortcuts.js';
+import { shortcutList } from './shortcuts.js';
+import { tabKeysOn } from './terminal_leave_key.js';
 const SHORTCUT_GROUPS = ['Navigation', 'Chat', 'Search', 'Dialogs'];
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 

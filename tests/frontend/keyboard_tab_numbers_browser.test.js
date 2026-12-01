@@ -1,5 +1,5 @@
 // Cmd+1 to 9 open the top tabs (task #23249, a user's ask relayed by the Operator 2026-11-30): in the Coral app (window.__CORAL_APP__, as coral-app sets it) Cmd+N on a Mac, Ctrl+N elsewhere,
-// opens the Nth tab of the bar as it shows (Inbox, Agents, Automations, ...): read from the bar, so a hidden tab shifts the numbers. Not while typing in a field or the terminal.
+// opens the Nth tab of the bar as it shows (Inbox, Agents, Automations, ...): read from the bar, so a hidden tab shifts the numbers. Not while typing in a field or the terminal, except Cmd on a Mac (task #23277).
 // Each of the first nine tabs names its key in its tooltip and aria-keyshortcuts, and the shortcut list names Cmd+1-9. In a browser tab (no app) the keys are the browser's own tab keys:
 // the page leaves them alone, labels nothing and lists nothing. 1280 px, isolated dev server. (The native menu's own check is the Operator's, in a preview app: never a webview test from here.)
 const assert = require('node:assert/strict');
@@ -56,20 +56,67 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.getElementById('nav-tab-automations').hidden = false; true`);
         }
 
-        // Not while typing: a field and the terminal keep the key.
-        await key(2, MOD); await sleep(400); // sleep-ok: the tab switch draws (Agents, where the search box is)
+        // Not while typing: a field and the terminal keep the key (Ctrl off a Mac; a Mac's Cmd works there too, task #23277).
         for (const [what, make] of [['the agent search box', `document.getElementById('agent-search-input')`], ['a text box', `(() => { const t = document.createElement('textarea'); t.id = 'tk-box'; document.body.append(t); return t; })()`],
             ['the terminal', `(() => { const x = document.createElement('div'); x.className = 'xterm'; x.id = 'tk-term'; const t = document.createElement('textarea'); t.className = 'xterm-helper-textarea'; x.append(t); document.body.append(x); return t; })()`]]) {
+            await ev(`document.activeElement && document.activeElement.blur(); true`); await key(2, MOD); await sleep(400); // sleep-ok: the tab switch draws (back on Agents, where the search box is)
             const focused = await ev(`(() => { const f = ${make}; if (!f) return false; f.focus(); return document.activeElement === f; })()`);
-            const before = await at();
+            const before = await at(), want = mac ? tabs[3].arg : before; // a Mac's Cmd works from a field and the terminal too (task #23277); Ctrl elsewhere does not
             await key(4, MOD); await sleep(400); // sleep-ok: a key that does nothing has no event to wait for
-            check(focused && await at() === before, `${word}+4 does nothing while typing in ${what}: ${JSON.stringify({ focused, before, now: await at() })}`);
+            check(focused && await at() === want, `${word}+4 ${mac ? 'opens the 4th tab' : 'does nothing'} while typing in ${what}: ${JSON.stringify({ focused, before, now: await at() })}`);
         }
         await ev(`document.getElementById('tk-box')?.remove(); document.getElementById('tk-term')?.remove(); true`);
 
         // The shortcut list names them.
         const row = await listRow();
         check(!!row && row.includes('1-9') && /top tabs/i.test(row), `the shortcut list names ${word}+1-9: ${row}`);
+
+        // On a Mac (task #23277) Cmd+N works from a text box and the terminal too: Cmd+digit types nothing, and Mac apps switch tabs with it. The terminal does not send the key to the agent, and a terminal the
+        // new tab hides lets go of the focus. On Windows and Linux Ctrl+N still does nothing in a text box: a terminal program may want it. The OS is the user agent's (Emulation), so both run on any test computer.
+        const ua = await ev(`navigator.userAgent`);
+        const asOS = async (mac) => { await Emulation.setUserAgentOverride({ userAgent: ua, platform: mac ? 'MacIntel' : 'Win32', userAgentMetadata: { brands: [], fullVersion: '', platform: mac ? 'macOS' : 'Windows', platformVersion: '', architecture: 'x86', model: '', mobile: false } }); await load(); };
+        await asOS(true);
+        check(await ev(`/Mac/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform)`), 'the Mac user agent took');
+        const box = await ev(`(() => { window.switchNavTab('hub-inbox'); const t = document.createElement('textarea'); t.id = 'tk-msg'; t.style.cssText = 'position:fixed;right:0;bottom:0;width:120px;height:30px;z-index:99999'; document.body.append(t); t.focus(); return document.activeElement === t; })()`);
+        await sleep(300); // sleep-ok: the tab switch draws
+        await key(2, META); await sleep(400); // sleep-ok: the tab switch draws
+        check(box && await at() === tabs[1].arg, `on a Mac Cmd+2 from a focused text box opens the 2nd tab (${tabs[1].arg}): ${JSON.stringify({ box, at: await at() })}`);
+        check(await ev(`document.getElementById('tk-msg').value`) === '', 'and types nothing into it');
+        await ev(`document.getElementById('tk-msg').remove(); true`);
+        // The real terminal (xterm on a fake socket, as terminal_toggle_key_browser sets it up), shown on the Automations tab only (a style keyed on the body's tab), so another tab hides it.
+        const setup = await ev(`(async () => { try {
+            const st = window.__coralStatic || '/static/', x = await import(st + 'xterm_renderer.js'), { state } = await import(st + 'state.js');
+            await (await import(st + 'vendor_loader.js')).loadXterm();
+            window.__sent = [];
+            class FakeWS { constructor(u) { this.url = String(u); this.readyState = 0; setTimeout(() => { if (this.readyState === 0) { this.readyState = 1; this.onopen && this.onopen({}); } }, 5); }
+                send(d) { window.__sent.push(String(d)); } close() { this.readyState = 3; } addEventListener() {} removeEventListener() {} }
+            FakeWS.CONNECTING = 0; FakeWS.OPEN = 1; FakeWS.CLOSING = 2; FakeWS.CLOSED = 3;
+            const RealWS = window.WebSocket; window.WebSocket = function (u, p) { return /\\/ws\\/terminal\\//.test(String(u)) ? new FakeWS(u) : (p === undefined ? new RealWS(u) : new RealWS(u, p)); };
+            Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 }); window.WebSocket.prototype = RealWS.prototype;
+            const css = document.createElement('style'); css.textContent = 'body:not([data-nav-tab="automations"]) #tk-term-host { display: none }'; document.head.append(css);
+            const host = document.createElement('div'); host.id = 'tk-term-host'; host.style.cssText = 'position:fixed;left:0;top:0;width:700px;height:400px;z-index:99999;background:#000'; document.body.append(host);
+            window.switchNavTab('automations');
+            state.currentSession = { name: 't1', type: 'live', session_id: 'sess-t1', agent_type: 'claude' };
+            window.__term = x.createTerminal(host); x.connectTerminalWs('t1', 'claude', 'sess-t1', 'local');
+            return true; } catch (e) { return String(e && e.stack || e); } })()`);
+        check(setup === true, `the terminal is set up: ${setup}`);
+        await waitFor(`document.body.getAttribute('data-nav-tab') === 'automations' && (document.getElementById('tk-term-host')?.getClientRects().length || 0) > 0 && !!document.querySelector('#tk-term-host .xterm')`, 'the terminal on the Automations tab', 10000).catch(async () => check(false, `the terminal shows on the Automations tab: ${JSON.stringify(await ev(`(() => { const h = document.getElementById('tk-term-host'); return { tab: document.body.getAttribute('data-nav-tab'), host: !!h, rects: h ? h.getClientRects().length : 0, xterm: !!(h && h.querySelector('.xterm')), kids: h ? h.innerHTML.slice(0, 120) : '' }; })()`))}`));
+        await sleep(300); // sleep-ok: the fake socket opens after a few ms
+        const inTerm = await ev(`(() => { window.__term.focus(); window.__sent.length = 0; const a = document.activeElement; return !!a && !!a.closest('.xterm') && document.body.getAttribute('data-nav-tab') === 'automations' || { active: a && (a.id || a.className || a.tagName), tab: document.body.getAttribute('data-nav-tab') }; })()`);
+        await key(2, META); await sleep(400); // sleep-ok: the tab switch draws
+        const sent = await ev(`window.__sent.map(m => { try { return JSON.parse(m).data || ''; } catch (e) { return ''; } }).join('')`);
+        check(inTerm === true && await at() === tabs[1].arg, `on a Mac Cmd+2 from the focused terminal opens the 2nd tab (${tabs[1].arg}): ${JSON.stringify({ inTerm, at: await at() })}`);
+        check(sent === '', `and the terminal does not send it to the agent: ${JSON.stringify(sent)}`);
+        check(await ev(`!(document.activeElement && document.activeElement.closest('.xterm'))`), 'and the terminal, hidden by the new tab, lets go of the focus (the next key is not typed out of sight)');
+        await asOS(false);
+        const winBox = await ev(`(() => { window.switchNavTab('hub-inbox'); const t = document.createElement('textarea'); t.id = 'tk-msg'; document.body.append(t); t.focus(); return document.activeElement === t; })()`);
+        await sleep(300); // sleep-ok: the tab switch draws
+        await key(2, CTRL); await sleep(400); // sleep-ok: a key that does nothing has no event to wait for
+        check(winBox && await at() === 'hub-inbox', `on Windows Ctrl+2 in a text box does nothing: ${JSON.stringify({ winBox, at: await at() })}`);
+        await ev(`document.getElementById('tk-msg').remove(); document.activeElement && document.activeElement.blur(); true`);
+        await key(2, CTRL); await sleep(400); // sleep-ok: the tab switch draws
+        check(await at() === tabs[1].arg, `and from the page it still opens the 2nd tab: at ${await at()}`);
+        await Emulation.setUserAgentOverride({ userAgent: ua });
 
         // A browser tab: the browser's keys, left alone.
         await Page.removeScriptToEvaluateOnNewDocument({ identifier: appScript }); appScript = null;
