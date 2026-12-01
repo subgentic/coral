@@ -307,14 +307,16 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">The model and permission mode for the Orchestrator and for the workers. A member set by hand keeps its own.</p></div>
+                        <div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">The model, thinking and permission mode for the Orchestrator and for the workers, from what each member's CLI offers. A member set by hand keeps its own.</p></div>
                         <div class="team-allworkers team-runs-as" id="team-allworkers">
                             <div class="team-ra-row" id="team-runs-workers" role="group" aria-label="Workers run as">
                                 <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-workers-model" aria-label="Workers' model" data-kind="worker" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
+                                <label class="team-ra-field" hidden><span class="team-ra-cap">Thinking</span><select id="team-set-workers-thinking" aria-label="Workers' thinking" data-kind="worker" data-what="thinking" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Mode</span><select id="team-set-workers-mode" aria-label="Workers' permission mode" data-kind="worker" data-what="mode" data-on-change="team-runs"></select></label>
                             </div>
                             <div class="team-ra-row" id="team-runs-orch" role="group" aria-label="Orchestrators run as">
                                 <label class="team-ra-field"><span class="team-ra-cap">Model</span><select id="team-set-orch-model" aria-label="Orchestrators' model" data-kind="orch" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
+                                <label class="team-ra-field" hidden><span class="team-ra-cap">Thinking</span><select id="team-set-orch-thinking" aria-label="Orchestrators' thinking" data-kind="orch" data-what="thinking" data-on-change="team-runs" data-on-mousedown="team-runs-models"></select></label>
                                 <label class="team-ra-field"><span class="team-ra-cap">Mode</span><select id="team-set-orch-mode" aria-label="Orchestrators' permission mode" data-kind="orch" data-what="mode" data-on-change="team-runs"></select></label>
                             </div>
                             <p class="settings-hint team-ra-orch" id="team-runs-summary" aria-live="polite"></p>

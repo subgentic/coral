@@ -14,7 +14,8 @@ import { serverFetch, boardFetch, identityKey, LOCAL_SERVER, isHub } from './ser
 const { launch } = await importOnce('./launch_state.js');
 const { goalWrite } = await importOnce('./goal_write.js');
 const { _acfServer, _effectiveServer, _settingsFor } = await importOnce('./launch_models.js');
-const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag } = await importOnce('./permission_flags.js');
+const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag, modeOffered, permissionDescription } = await importOnce('./permission_flags.js');
+const { setThinking } = await importOnce('./model_picker.js');
 const { _findPersona, _getSavedTeamTemplates, _upsertSavedTeamTemplates } = await importOnce('./persona_store.js');
 const { getAgentConfig, renderAgentConfigForm, setAgentConfig, resetProviderChoices } = await importOnce('./agent_config_form.js');
 const { markFieldInvalid, _launchBlocked, _launchOn, _onServerSuffix, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, hideLaunchModal, showTeamLaunchFailures } = await importOnce('./launch_core.js');
@@ -57,7 +58,7 @@ function _differsFromEveryone(row, config, type, mode) {
     const out = [];
     if (row.dataset.followsTeamType !== '1' && type !== (document.getElementById('team-agent-type')?.value || '')) out.push('provider');
     if (row.dataset.modelHand === '1' && (config.model || '') !== _everyone.model) out.push('model');
-    if (row.dataset.thinkingHand === '1' && (config.thinking || '') !== _everyone.thinking) out.push('thinking');
+    if (row.dataset.thinkingHand === '1' && (config.thinking || '') !== _baseThinking(row)) out.push('thinking');
     if (_ownMode(row) && mode !== (document.getElementById('team-permission-mode')?.value || 'default')) out.push('mode');
     return out;
 }
@@ -340,7 +341,7 @@ function saveTeamAgentFromModal() {
         const prevCfg = getAgentConfig(opener.dataset.acfId), prevMode = document.getElementById(opener.dataset.acfId)?.querySelector('.acf-permission-mode')?.value || '';
         if ((config.model || '') !== (prevCfg.model || '')) opener.dataset.modelHand = (config.model || '') !== _baseModel(opener) ? '1' : ''; // changed here: by hand unless it is what its row says
         if (isOrchestrator(config.name) && modalMode && modalMode !== prevMode) opener.dataset.modeHand = modalMode !== _baseMode(opener) ? '1' : '';
-        opener.dataset.thinkingHand = (config.thinking || '') !== _everyone.thinking ? '1' : '';
+        opener.dataset.thinkingHand = (config.thinking || '') !== _baseThinking(opener) ? '1' : ''; // what its row (Workers or Orchestrators run as) gives it is not by hand
         setAgentConfig(opener.dataset.acfId, config);
         setRowSkills(opener, skillIds);
         opener.dataset.permissionExplicit = modalMode === 'default' || modalMode !== document.getElementById('team-permission-mode')?.value ? '1' : '';
@@ -514,7 +515,7 @@ async function _initTeamForm() {
         const teamSettings = _settingsFor(_effectiveServer(launch.server));
         _applyTeamDefaultMode();
     }
-    _everyone.model = ''; _everyone.thinking = ''; _orch.model = ''; _orch.mode = '';
+    _everyone.model = ''; _everyone.thinking = ''; _orch.model = ''; _orch.mode = ''; _orch.thinking = '';
     launch.teamAgentCounter = 0;
     const list = document.getElementById("team-agents-list");
     list.innerHTML = "";
@@ -784,13 +785,17 @@ function _pickTeamTemplate(name) {
 }
 
 /** "Workers run as" and "Orchestrators run as" (task #22822): each row sets exactly the members it names, a Model and a Mode. A member set by hand in Edit member keeps its own. Workers follow the team's Mode field (members with none of their own already follow it); an Orchestrator row has its own Model and Mode. */
-const _orch = { model: '', mode: '' };
+const _orch = { model: '', mode: '', thinking: '' };
 const _eo = id => document.getElementById(id);
 const _kindOf = row => isOrchestrator(rowRole(row)) ? 'orch' : 'worker';
 const _kindRows = kind => teamRows().filter(r => _kindOf(r) === kind);
 const _baseModel = row => _kindOf(row) === 'orch' ? _orch.model : _everyone.model;
+const _baseThinking = row => _kindOf(row) === 'orch' ? _orch.thinking : _everyone.thinking;
 const _baseMode = row => (_kindOf(row) === 'orch' && _orch.mode) || _eo('team-permission-mode')?.value || 'default'; // an Orchestrators Mode nobody chose follows the team's
-const _RUNS = { worker: { model: 'team-set-workers-model', mode: 'team-set-workers-mode' }, orch: { model: 'team-set-orch-model', mode: 'team-set-orch-mode' } };
+const _RUNS = { worker: { model: 'team-set-workers-model', mode: 'team-set-workers-mode', thinking: 'team-set-workers-thinking' }, orch: { model: 'team-set-orch-model', mode: 'team-set-orch-mode', thinking: 'team-set-orch-thinking' } };
+/** The CLIs a row's members run (task #23401): its Mode and Thinking offer what those CLIs take, as New agent does for one. */
+const _rowTypes = kind => [...new Set(_kindRows(kind).map(r => getAgentConfig(r.dataset.acfId).agentType || _eo('team-agent-type')?.value || 'claude'))];
+const _thinkingBox = row => { const c = _eo(row.dataset.acfId), w = c?.querySelector('.acf-thinking-wrap'); return w && !w.hidden ? c.querySelector('.acf-thinking') : null; };
 const _modelBox = row => _eo(row.dataset.acfId)?.querySelector('.acf-model-select');
 /** Workers run as / Orchestrators run as (and the line under them) show only when the team has members of that kind. */
 function showTeamRuns(w, o) {
@@ -816,16 +821,49 @@ function _fillRunsModels() {
         sel.replaceChildren(...(mixed && !want ? [Object.assign(new Option("Each member's own", '__own'), { disabled: true })] : []), new Option('Default model', ''), ...opts);
         sel.value = mixed && !want ? '__own' : ([...sel.options].some(o => o.value === want) ? want : '');
     }
+    _fillRunsThinking();
+}
+// A member's Thinking list is drawn when its model list answers (model_picker.js syncThinking says so with acf-synced): the rows follow it, once per burst.
+let _runsThinkingQueued = false;
+if (typeof document !== 'undefined') document.addEventListener('acf-synced', e => { if (_runsThinkingQueued || !e.target?.closest?.('#team-agents-list')) return; _runsThinkingQueued = true; queueMicrotask(() => { _runsThinkingQueued = false; _fillRunsThinking(); }); });
+/** A row's Thinking: the levels every one of its members' CLI and model takes (each member's own Thinking list, as New agent draws it); hidden when they share none (task #23401). */
+function _fillRunsThinking() {
+    for (const kind of ['worker', 'orch']) {
+        const sel = _eo(_RUNS[kind].thinking); if (!sel) continue;
+        const rows = _kindRows(kind), boxes = rows.map(_thinkingBox);
+        const levels = boxes.every(Boolean) && boxes.length ? boxes.map(b => [...b.options].filter(o => o.value)).reduce((a, b) => a.filter(o => b.some(x => x.value === o.value))) : [];
+        const field = sel.closest('.team-ra-field');
+        if (field) field.hidden = !levels.length;
+        if (!levels.length) { sel.replaceChildren(); continue; }
+        const want = _baseThinking(rows[0]);
+        const mixed = new Set(rows.filter(r => r.dataset.thinkingHand !== '1').map(r => getAgentConfig(r.dataset.acfId).thinking || '')).size > 1;
+        sel.replaceChildren(...(mixed && !want ? [Object.assign(new Option("Each member's own", '__own'), { disabled: true })] : []), new Option('Default', ''), ...levels.map(o => new Option(o.textContent, o.value)));
+        sel.value = mixed && !want ? '__own' : ([...sel.options].some(o => o.value === want) ? want : '');
+    }
 }
 function _fillRuns() {
     const src = _eo('team-permission-mode');
     for (const kind of ['worker', 'orch']) {
         const mode = _eo(_RUNS[kind].mode);
-        if (mode && src) { mode.replaceChildren(...[...src.options].map(o => new Option(o.textContent, o.value))); mode.value = kind === 'orch' && _orch.mode ? _orch.mode : src.value; } // until the Orchestrators row is chosen, an Orchestrator follows the team's Mode and the row shows it
+        if (!mode || !src) continue;
+        // The modes every member's CLI of this row takes (task #23401: Codex has no Don't ask), each with that CLI's own words when the row is one CLI; the Mode it holds stays listed.
+        const types = _rowTypes(kind), held = kind === 'orch' && _orch.mode ? _orch.mode : src.value;
+        mode.replaceChildren(...[...src.options].filter(o => o.value === held || types.every(t => modeOffered(t, o.value))).map(o => Object.assign(new Option(o.textContent, o.value), { title: types.length === 1 ? permissionDescription(types[0], o.value) : '' })));
+        mode.value = held; // until the Orchestrators row is chosen, an Orchestrator follows the team's Mode and the row shows it
     }
     _fillRunsModels();
 }
-const _runsChange = el => (el.dataset.what === 'mode' ? _setRunsMode : _setRunsModel)(el.dataset.kind, el.value.slice(0, 120));
+const _runsChange = el => (el.dataset.what === 'mode' ? _setRunsMode : el.dataset.what === 'thinking' ? _setRunsThinking : _setRunsModel)(el.dataset.kind, el.value.slice(0, 120));
+function _setRunsThinking(kind, value) {
+    if (kind === 'orch') _orch.thinking = value || ''; else _everyone.thinking = value || '';
+    for (const row of _kindRows(kind)) {
+        if (row.dataset.thinkingHand === '1') continue; // set by hand: it keeps its own
+        const c = _eo(row.dataset.acfId), box = _thinkingBox(row);
+        if (!c || !box || (value && ![...box.options].some(o => o.value === value))) continue;
+        setThinking(c, value || ''); // Default is said as Default: the launch then sends no level
+    }
+    _syncTeamMembers();
+}
 function _setRunsModel(kind, value) {
     if (kind === 'orch') _orch.model = value || ''; else _everyone.model = value || '';
     for (const row of _kindRows(kind)) {
