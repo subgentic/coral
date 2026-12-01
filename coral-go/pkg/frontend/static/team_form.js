@@ -125,6 +125,7 @@ function mountMembers(modal) {
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
     _members = mountSettingsView(host, { mode: 'form', fields });
+    for (const [id, cls] of [['team-template-picks', 'team-row-cards'], ['team-runs-panel', 'team-row-runs']]) modal.querySelector('#' + id)?.closest('.sv-row')?.classList.add(cls); // the rows around the cards and the panel keep to the mock's spacing (team_template_tiles.css)
     showTeamDescribe(false);
 }
 
