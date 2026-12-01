@@ -73,7 +73,7 @@ const team = 'walk2-' + Date.now().toString(36);
 
             // 4: each flat task names its goal (number and title) and its team; a goal's number is drawn apart from a task's
             const flat = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .goal-decision-flat .ir-task:not(.gl-goal-only)')]; return rows.map(r => ({ refs: r.querySelector('.ir-refs')?.textContent || '', team: !!r.querySelector('.ir-team') || ${mobile} })); })()`);
-            assert.ok(flat.every(r => r.refs.includes('#${G.a}') && r.refs.includes('${G.title}') && r.team), `${at}every flat row names its goal by number and title: ` + JSON.stringify(flat));
+            assert.ok(flat.every(r => r.refs.includes('#' + G.a) && r.refs.includes(G.title) && r.team), `${at}every flat row names its goal by number and title: ` + JSON.stringify(flat));
             await framesJs(1);
             for (const theme of ['light', 'dark']) {
                 await swapTheme(ev, theme);
