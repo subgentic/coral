@@ -1,10 +1,9 @@
 /* /command mention autocomplete for the command input textarea */
 
 import { importOnce } from './import_once.js';
-import { isCloud, isLocalServer, sessionServer } from './server_base.js';
 import { state } from './state.js';
 import { isDropdownVisible as isFileMentionVisible } from './file_mention.js';
-import { createMentionList, findTriggerStart, highlightRuns } from './mention_list.js';
+import { createMentionList, findTriggerStart } from './mention_list.js';
 
 // results, selection and the position of the '/' live on the shared list (mention_list.js).
 const list = createMentionList({ dropdown: 'command-mention-dropdown', item: 'command-mention-item' }, { onInput: e => onInput(e), onPick: i => selectItem(i) });
@@ -15,7 +14,7 @@ export function initCommandMention() {
     list.mount(input);
 }
 
-function onInput(e) {
+async function onInput(e) {
     // Skip if file mention dropdown is active (mutual exclusion)
     if (isFileMentionVisible()) return;
 
@@ -32,13 +31,12 @@ function onInput(e) {
         return;
     }
 
+    const { fuzzyFilter, highlightParts, reminderCommands } = await importOnce('./command_mention_match.js');
+    if (input.value !== text || input.selectionStart !== cursor || isFileMentionVisible()) return;
     list.start = idx;
     const query = beforeCursor.slice(idx + 1); // text after '/'
 
-    const commands = Array.isArray(state.currentCommands) ? [...state.currentCommands] : [];
-    const s = state.currentSession;
-    if (s?.type === 'live' && s.session_id && s.agent_type !== 'terminal' && !isCloud() && isLocalServer(sessionServer(s))) commands.push({ name: 'reminders', command: '/reminders', description: 'Reminders for this agent', reminders: true });
-    const filtered = fuzzyFilter(commands, query);
+    const filtered = fuzzyFilter(reminderCommands(state.currentCommands, state.currentSession), query);
     list.results = filtered;
 
     if (list.results.length === 0) {
@@ -47,58 +45,10 @@ function onInput(e) {
     }
 
     list.selected = 0;
-    renderDropdown(query);
+    renderDropdown(query, highlightParts);
 }
 
-function fuzzyFilter(commands, query) {
-    if (!Array.isArray(commands)) return [];
-    if (!query) return commands.slice();
-
-    const qLower = query.toLowerCase();
-    const scored = [];
-
-    for (const cmd of commands) {
-        const searchText = (cmd.name + " " + (cmd.description || "")).toLowerCase();
-        const matchResult = fuzzyMatch(searchText, qLower);
-        if (matchResult !== null) {
-            scored.push({ cmd, score: matchResult });
-        }
-    }
-
-    // Sort by score (lower = better match)
-    scored.sort((a, b) => a.score - b.score);
-    return scored.map(s => s.cmd);
-}
-
-function fuzzyMatch(text, query) {
-    // Walk text left-to-right matching query chars in order
-    // Returns a score (lower is better) or null if no match
-    let qi = 0;
-    let score = 0;
-    let lastMatchPos = -1;
-
-    for (let ti = 0; ti < text.length && qi < query.length; ti++) {
-        if (text[ti] === query[qi]) {
-            // Bonus for consecutive matches
-            if (lastMatchPos === ti - 1) {
-                score -= 1;
-            }
-            // Bonus for matching at word boundaries
-            if (ti === 0 || text[ti - 1] === ' ' || text[ti - 1] === '-' || text[ti - 1] === '/') {
-                score -= 2;
-            }
-            lastMatchPos = ti;
-            score += ti; // Penalize matches later in the string
-            qi++;
-        }
-    }
-
-    // All query chars must match
-    if (qi < query.length) return null;
-    return score;
-}
-
-function renderDropdown(query) {
+function renderDropdown(query, highlightParts) {
     if (!list.el || list.results.length === 0) {
         list.hide();
         return;
@@ -113,25 +63,6 @@ function renderDropdown(query) {
     })));
 }
 
-function highlightParts(command, query) {
-    if (!query) return [command];
-    // The query is matched against name (without /), but we display the full /command
-    // Strip the leading / from command for matching purposes
-    const cmdBody = command.startsWith("/") ? command.slice(1) : command;
-    const lower = cmdBody.toLowerCase();
-    const qLower = query.toLowerCase();
-
-    const matched = new Set();
-    let qi = 0;
-    for (let fi = 0; fi < lower.length && qi < qLower.length; fi++) {
-        if (lower[fi] === qLower[qi]) {
-            matched.add(fi + 1); // +1 to account for the leading /
-            qi++;
-        }
-    }
-    return highlightRuns(command, matched);
-}
-
 function selectItem(index) {
     const input = document.getElementById("command-input");
     if (!input || index < 0 || index >= list.results.length) return;
@@ -141,11 +72,8 @@ function selectItem(index) {
     const cursor = input.selectionStart;
 
     if (cmd.reminders) {
-        input.value = text.slice(0, list.start) + text.slice(cursor);
-        input.selectionStart = input.selectionEnd = list.start;
         list.hide();
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        importOnce('./info_tab.js').then(m => m.openReminders());
+        importOnce('./command_mention_match.js').then(m => m.openReminderCommand(input, list.start, cursor));
         return;
     }
     // Replace /query with the full command
