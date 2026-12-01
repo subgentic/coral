@@ -85,6 +85,9 @@ export async function readTrust(hex, server, fetchFn = serverFetch) {
 }
 
 /** PUT (on) or DELETE (off) the trust of this digest; the answer is the stored state, or null when the call failed. */
+/** What a trusted page can and cannot do, said once: the question before scripts run and the bar while they do read the same words (task #23603; the saved data is task #23398's). */
+const SCRIPT_LIMITS = 'Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.';
+
 export async function writeTrust(hex, server, on, fetchFn = serverFetch) {
     if (!HEX_RE.test(hex)) return null;
     try {
@@ -193,7 +196,7 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
 }
 
 /** Draw the file with its scripts running, under a bar OUTSIDE the frame that says so and holds Turn off. `turnOff()` is called when the person turns it off (after the record is deleted). */
-const ON_WORDS = 'Scripts are on for this version of the file. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Preview only: styles and scripts from the folder are not loaded.';
+const ON_WORDS = `Scripts are on for this version of the file. ${SCRIPT_LIMITS} Preview only: styles and scripts from the folder are not loaded.`; // the question's own limits sentence (SCRIPT_LIMITS), so the question and the bar cannot drift apart (task #23603)
 // Allow scripts does not move the page under the pointer (walk 5 item 6, task #23400): the press records where the file's frame was; the bar that says scripts are on keeps it there. Where the plain
 // notice was folded away on a desktop (a file seen before) only the question stood above the frame, so the bar is one short line too, its full words in its hover and its description. A phone keeps the
 // whole words (its notice is always folded; the question there is as tall as they are).
@@ -232,7 +235,7 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
         const box = document.createElement('div');
         box.className = 'artifact-scripts-sure'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', "Allow this page's scripts");
         const words = document.createElement('p');
-        words.textContent = 'This file can run scripts. They can draw and animate. Coral limits what they can reach: no web requests, no cookies, no files, and nothing it stores is kept after the preview closes. Do not trust a file you would not open.';
+        words.textContent = `This file can run scripts. They can draw and animate. ${SCRIPT_LIMITS} Do not trust a file you would not open.`;
         const msg = document.createElement('p'); msg.className = 'artifact-scripts-msg'; msg.setAttribute('role', 'status');
         const go = button('Allow scripts', 'btn-primary artifact-scripts-go', async () => {
             go.disabled = true;
