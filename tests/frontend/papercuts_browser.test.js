@@ -70,15 +70,17 @@ const BASE = require('./test_base').BASE;
         await ev(`document.querySelector('#docs-content .docs-error button').click(); true`);
         await waitFor(`document.querySelectorAll('#docs-nav-list li').length > 0 && !document.querySelector('#docs-content .docs-error')`, 'the docs list after Retry', { timeout: 8000, diag: `({ li: document.querySelectorAll('#docs-nav-list li').length, content: document.getElementById('docs-content').textContent.slice(0, 120) })` });
         console.log('PASS (5) Docs: error + Retry, then the list loads');
-        // An empty list says so instead of spinning forever.
+        // An empty list does not spin forever: Docs lists the bundled guide alone, which opens (task #23424 adds it to every list; docs_empty_browser pins it, task #23643).
         emptyDocs = true;
         await ev(`switchNavTab('agents'); true`);
         await open(1280, 800, false);
         await ev(`switchNavTab('docs'); true`);
-        await waitFor(`/No documentation found/.test(document.getElementById('docs-content').textContent)`, 'the empty docs message', { timeout: 8000 });
+        await waitFor(`[...document.querySelectorAll('#docs-nav-list [data-doc]')].map(n => n.dataset.doc).join() === 'coral-guide' && !/Loading/.test(document.getElementById('docs-content').textContent)`, 'the empty docs list: the bundled guide alone, no spinner', { timeout: 8000, diag: `({ docs: [...document.querySelectorAll('#docs-nav-list [data-doc]')].map(n => n.dataset.doc), content: document.getElementById('docs-content').textContent.slice(0, 120) })` });
+        await ev(`document.querySelector('#docs-nav-list [data-doc="coral-guide"]').click(); true`);
+        await waitFor(`!!document.querySelector('#docs-content h1')?.textContent.includes('Getting started with Coral')`, 'the bundled guide opens from the empty docs list', { timeout: 8000 });
         emptyDocs = false;
         await open(1280, 800, false);
-        console.log('PASS (5) Docs: an empty list says No documentation found');
+        console.log('PASS (5) Docs: an empty list shows the bundled guide alone, which opens');
 
         // ── (7) Chats with nothing open: its own empty state, not the Agents home.
         await ev(`switchNavTab('history'); true`);
