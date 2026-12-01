@@ -850,7 +850,6 @@ function _fillRuns(force = false) {
     }
     _syncRunsPending();
 }
-function _fillRunsModels() { _fillRuns(); }
 /** Apply changes and Discard changes show only while something is staged; Next waits; the Bypass note shows while a Mode is Bypass. */
 function _syncRunsPending() {
     const dirty = _runsDirty(), apply = _eo('team-runs-apply'), next = _eo('launch-team-next'), note = _eo('team-runs-note');
@@ -1194,4 +1193,4 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
 }
 window.launchTeam = launchTeam;
 
-export { _applyRunSettings, _discardRunSettings, _fillRunsModels, _runsChange, _openLaunchedTeam, _addTeamAgent, _applyACFPresetFor, _checkTeamGitDir, _initTeamForm, _loadExistingTeamBoards, _moveTeamAgent, _removeMemberFromDialog, _moveMemberFromDialog, _renderTeamTemplateSelector, _syncTemplateMenu, _removeTeamAgent, _undoTeamAgentRemoval, _syncTeamMembers, _pickTeamTemplate, _addOrchestrator, teamStepMove };
+export { _applyRunSettings, _discardRunSettings, _runsChange, _openLaunchedTeam, _addTeamAgent, _applyACFPresetFor, _checkTeamGitDir, _initTeamForm, _loadExistingTeamBoards, _moveTeamAgent, _removeMemberFromDialog, _moveMemberFromDialog, _renderTeamTemplateSelector, _syncTemplateMenu, _removeTeamAgent, _undoTeamAgentRemoval, _syncTeamMembers, _pickTeamTemplate, _addOrchestrator, teamStepMove };
