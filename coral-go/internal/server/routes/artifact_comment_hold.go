@@ -2,7 +2,7 @@ package routes
 
 // Comments wait for a busy agent (#14860, the Operator's request): "Agents that have current tasks are getting messages through artifacts and it is disrupting work." A comment relayed to an agent is a board
 // message that tags it, which is typed into the agent at once, even mid-turn. A comment is held while the agent is in a turn (not for its open task: an idle agent waiting for the Operator's review has one, #19093) and
-// posted when the turn ends; several held for one agent arrive as one message, in order. The ask row holds the message (it survives a restart). A comment is never typed mid-turn.
+// posted when the turn ends, or after commentHoldMax if the turn goes on; several held for one agent arrive as one message, in order. The ask row holds the message (it survives a restart).
 
 import (
 	"context"
@@ -19,7 +19,11 @@ import (
 const (
 	commentHoldEvery = 5 * time.Second // how often the held comments are looked at
 	commentHoldBatch = 200
-	heldMessageCap   = 8 << 10 // bytes of one delivered message of held comments: more comments than fit are sent as the next message (#20240)
+	// commentHoldMax is the longest a comment waits for a busy agent (task #23596, the Operator: a comment for a Codex agent in one long test turn showed Queued for 8+ minutes and never arrived). After it, the comment
+	// is delivered although the turn goes on: a board post reaches an agent mid-turn anyway, so a long turn is no reason to hold for ever. 3 minutes: longer than the usual turn (a few tool calls) so a short turn is
+	// still left alone, short enough that the Operator is never left waiting past a coffee.
+	commentHoldMax = 3 * time.Minute
+	heldMessageCap = 8 << 10 // bytes of one delivered message of held comments: more comments than fit are sent as the next message (#20240)
 )
 
 // commentHeld says whether a comment for this agent waits: only while it is in a turn (#14860, #19093). An agent that has a task open but is idle (it waits for the Operator's review, the usual case) is not disturbed by a
@@ -30,6 +34,19 @@ func (h *SessionsHandler) commentHeld(ctx context.Context, ls *store.LiveSession
 	}
 	st := h.deriveSingleSessionState(ctx, ls.SessionID, 0)
 	return st.InTurn || st.Working
+}
+
+// heldPastMax says whether the oldest of these held comments has waited commentHoldMax by now: it goes out although the agent is still in its turn (task #23596). A hold time that cannot be read does not count.
+func heldPastMax(asks []store.ArtifactAsk, now time.Time) bool {
+	for _, a := range asks {
+		if a.QueuedAt == nil {
+			continue
+		}
+		if at, err := time.Parse(store.ISOFormat, *a.QueuedAt); err == nil && !now.Before(at.Add(commentHoldMax)) {
+			return true
+		}
+	}
+	return false
 }
 
 // waitingOnBoard says whether the agent has an active coral-board wait (for a reply, a task, a commit or the Operator): its turn and its task are both open, but it is idle until something wakes it.
@@ -116,7 +133,7 @@ func (h *SessionsHandler) flushHeldComments(ctx context.Context, now time.Time) 
 		if err != nil || sub == nil {
 			continue
 		}
-		if h.commentHeld(ctx, ls, first.Board, sub) {
+		if h.commentHeld(ctx, ls, first.Board, sub) && !heldPastMax(g.asks, now) {
 			continue
 		}
 		// The held comments of one agent go as ONE message, in the order they were held; only past the size cap is it more than one (#20240): each message holds whole comments, and says how many follow.
