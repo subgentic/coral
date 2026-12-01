@@ -59,10 +59,44 @@ func artifactURL(digest string) string { return "/api/artifacts/" + digest + "?v
 //   - Markdown is rendered by renderMarkdownSafe into a page of its own under a sandbox with no script; any other text, whatever its declared type (HTML and SVG included), is served as text/plain: its source, never rendered, under the sandbox;
 //   - a binary file gets a one-line note that says so (Download is the way to save it).
 //
+// maxRenderedHTML is the largest HTML file the new tab draws as a page (the dialog's own limit is 64 MiB, artifact_host.html); a bigger one is shown as its source.
+const maxRenderedHTML = 64 << 20
+
+// htmlScriptsCSP is the policy of the page's frame in the dialog once the person has turned its scripts on (artifact_host.html CHILD_CSP) with the sandbox as a header: scripts and styles inline,
+// pictures and fonts only as data, no request of any kind, no form, no base, an opaque origin (no allow-same-origin: the page can read nothing of the dashboard). Weakening one is a decision for Security.
+const htmlScriptsCSP = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+func isHTMLName(name string) bool {
+	n := strings.ToLower(name)
+	return strings.HasSuffix(n, ".html") || strings.HasSuffix(n, ".htm")
+}
+
+// serveHTMLPage draws an HTML file in the new tab as the dialog draws it: by default under hubproxy.PreviewCSP (sandboxed, no script, its inline styles apply); when the owner has trusted this exact version to run its scripts (the dialog's "Run this page's scripts", artifact_preview_trust),
+// under htmlScriptsCSP. Either way the document has an opaque origin and nothing it runs reaches the dashboard. It reports whether it answered.
+func serveHTMLPage(w http.ResponseWriter, f io.ReadSeeker, filename string, scripts bool) bool {
+	raw, err := io.ReadAll(io.LimitReader(f, maxRenderedHTML+1))
+	if err != nil || int64(len(raw)) > maxRenderedHTML || !utf8.Valid(raw) {
+		_, _ = f.Seek(0, io.SeekStart)
+		return false
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Disposition", hubproxy.Disposition("inline", filename))
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store") // the owner can trust or untrust the version at any time: this answer is not kept for a year like the file's other views
+	if scripts {
+		h.Set("Content-Security-Policy", htmlScriptsCSP)
+	} else {
+		h.Set("Content-Security-Policy", hubproxy.PreviewCSP)
+	}
+	_, _ = w.Write(raw)
+	return true
+}
+
 // maxRenderedMarkdown is the largest Markdown file the new tab renders (256 KiB); a bigger one is shown as its source.
 const maxRenderedMarkdown = 256 << 10
 
-func serveArtifactToRead(w http.ResponseWriter, r *http.Request, f io.ReadSeeker, contentType, filename string, size int64) bool {
+func serveArtifactToRead(w http.ResponseWriter, r *http.Request, f io.ReadSeeker, contentType, filename string, size int64, scriptsTrusted func() bool) bool {
 	mt, _, err := mime.ParseMediaType(contentType)
 	mt = strings.ToLower(mt)
 	if err == nil && mt != "" && hubproxy.InlineSafe(mt) {
@@ -90,6 +124,9 @@ func serveArtifactToRead(w http.ResponseWriter, r *http.Request, f io.ReadSeeker
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
 			return false
 		}
+	}
+	if mt == "text/html" && isHTMLName(filename) && size <= maxRenderedHTML && serveHTMLPage(w, f, filename, scriptsTrusted != nil && scriptsTrusted()) { // an HTML app is drawn as a page, under the preview's own policy (task #23582)
+		return true
 	}
 	h.Set("Content-Type", "text/plain; charset=utf-8")
 	h.Set("Content-Disposition", hubproxy.Disposition("inline", filename))

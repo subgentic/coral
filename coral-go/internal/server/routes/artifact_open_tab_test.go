@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/pkg/hubproxy"
 )
 
 // The viewer's Open in new tab (#11836, the operator: it downloaded the file) links the artifact with ?open=1: a tab that shows the file for every type, where the plain link (Download) saves
@@ -52,7 +53,8 @@ func TestArtifactOpenInNewTabIsReadableForEveryType(t *testing.T) {
 		wantType             string // what the new tab is served as
 		wantBody             string // "" = the bytes unchanged
 	}{
-		{"page.html", "", "<script>parent.pwned=1</script>", "text/plain", ""},
+		{"page.html", "", "<script>parent.pwned=1</script>", "text/html", ""},          // drawn as a page, under the preview's policy: no script (task #23582)
+		{"page.txt", "text/html", "<script>parent.pwned=2</script>", "text/plain", ""}, // declared HTML under a name that is not one: still its source
 		{"page.xhtml", "application/xhtml+xml", "<html xmlns='http://www.w3.org/1999/xhtml'><script>1</script></html>", "text/plain", ""},
 		{"logo.svg", "", "<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>", "text/plain", ""},
 		{"feed.xml", "text/xml", "<x/>", "text/plain", ""},
@@ -90,6 +92,10 @@ func TestArtifactOpenInNewTabIsReadableForEveryType(t *testing.T) {
 			} else {
 				require.Equal(t, want, string(data))
 			}
+			if c.name == "page.html" {
+				require.Equal(t, hubproxy.PreviewCSP, resp.Header.Get("Content-Security-Policy"), "an HTML page opens under the preview's own policy: sandboxed, no script")
+				require.Equal(t, "no-store", resp.Header.Get("Cache-Control"), "the owner can trust the file at any time")
+			}
 			require.Equal(t, "nosniff", resp.Header.Get("X-Content-Type-Options"))
 			require.NotEmpty(t, resp.Header.Get("Content-Security-Policy"), "never served without a policy")
 			if (c.wantType == "text/plain" && !strings.HasPrefix(c.name, "notes")) || c.wantBody == "RENDERED" {
@@ -108,4 +114,57 @@ func TestArtifactOpenInNewTabIsReadableForEveryType(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An HTML file the owner trusted (artifact_preview_trust, the dialog's "Run this page's scripts") opens in the new tab under the policy of the trusted preview's frame; an untrusted one, a page with a bad
+// encoding and a file over the limit never get a script (task #23582). Every one has an opaque origin: no allow-same-origin.
+func TestArtifactOpenInNewTabRunsScriptsOnlyWhenTrusted(t *testing.T) {
+	t.Parallel()
+	_, h, _, ss := setupSessionsTestServer(t)
+	require.NoError(t, ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: "artifact-session", AgentName: "artifact-agent", AgentType: "codex", WorkingDir: t.TempDir()}))
+	r := chi.NewRouter()
+	r.Use(testIdentity(h.db))
+	h.RegisterAgentArtifacts(r)
+	server := httptest.NewServer(r)
+	defer server.Close()
+	upload := func(name, body string) (url, digest string) {
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/agent/artifacts?session_id=artifact-session", strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("X-Artifact-Name", name)
+		req.Header.Set("X-Artifact-Media-Type", "text/html")
+		resp, err := agentClient.Do(req)
+		require.NoError(t, err)
+		data, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		require.Equal(t, http.StatusCreated, resp.StatusCode, string(data))
+		var out struct {
+			URL string `json:"url"`
+		}
+		require.NoError(t, json.Unmarshal(data, &out))
+		return out.URL, strings.TrimSuffix(strings.TrimPrefix(out.URL, "/api/artifacts/"), "?v=2")
+	}
+	open := func(url string) *http.Response {
+		resp, err := http.Get(server.URL + url + "&open=1")
+		require.NoError(t, err)
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		return resp
+	}
+	url, digest := upload("app.html", "<button>go</button><script>1</script>")
+	resp := open(url)
+	require.Equal(t, hubproxy.PreviewCSP, resp.Header.Get("Content-Security-Policy"))
+	_, err := h.db.Exec("INSERT INTO artifact_preview_trust (hex, trusted_at) VALUES (?, ?)", digest, "2026-12-01T00:00:00Z")
+	require.NoError(t, err)
+	resp = open(url)
+	csp := resp.Header.Get("Content-Security-Policy")
+	require.Equal(t, htmlScriptsCSP, csp)
+	require.Contains(t, csp, "sandbox allow-scripts;")
+	require.NotContains(t, csp, "allow-same-origin")
+	require.Contains(t, csp, "connect-src 'none'")
+	require.Contains(t, csp, "form-action 'none'")
+	require.Equal(t, "text/html", strings.SplitN(resp.Header.Get("Content-Type"), ";", 2)[0])
+	// a page that is not valid text is its source as before, never drawn
+	badURL, _ := upload("bad.html", "<p>\xff\xfe</p>")
+	bad := open(badURL)
+	require.Equal(t, "text/plain", strings.SplitN(bad.Header.Get("Content-Type"), ";", 2)[0])
 }
