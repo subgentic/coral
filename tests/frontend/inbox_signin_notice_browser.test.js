@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
 
             console.log(`${at}2. Signed out with a Claude agent: the notice, with its three buttons`);
             await agents([claudeRow]); await set(true); await set(false);
-            await waitFor(shown, `${at}the notice`, 8000);
+            await waitFor(shown, `${at}the notice`, 8000).catch(async error => { console.log('sign-in diagnostic', await ev(`(async () => { const m=await import(${S}+'inbox_signin_notice.js'), n=${NOTICE}; return { shows:m.shows(), agent:m.claudeAgent(), dismissed:localStorage.getItem('coral-inbox-signin-dismissed'), group:document.getElementById('group-table-view')?.dataset.group, notice:n?.outerHTML, ancestors:n?[...function*(e){for(;e;e=e.parentElement)yield e}(n)].map(e=>({tag:e.tagName,cls:e.className,hidden:e.hidden,display:getComputedStyle(e).display})):[] }; })()`)); throw error; });
             const n = await ev(`(() => { const b = [...${NOTICE}.querySelectorAll('button')]; return { names: b.map(x => x.textContent), tall: b.every(x => x.getBoundingClientRect().height >= (${mobile} ? 44 : 24)), role: ${NOTICE}.getAttribute('role'), over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             assert.deepEqual(n.names, ['Open terminal to sign in', 'Check again', 'Dismiss for a day'], at + JSON.stringify(n));
             assert.ok(n.tall && n.role === 'status' && !n.over, at + 'sized, a status, no sideways scroll: ' + JSON.stringify(n));
