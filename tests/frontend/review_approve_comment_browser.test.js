@@ -17,11 +17,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const failures = []; const check = (name, ok, extra) => { if (!ok) failures.push(name + ': ' + extra); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [w, h, mobile] of [[1280, 800, false], [390, 800, true]]) {
+        for (const [w, h, mobile, noThreads = false] of [[1280, 800, false], [390, 800, true], [1280, 800, false, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(STUB);
             await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => { const url = String(u);
+                if (${noThreads} && /comments(?:\\?|$)/.test(url) && (!o || !o.method || o.method === 'GET')) return Promise.resolve(new Response(JSON.stringify({ comments: [], locked: false, you: { kind: 'owner', can_comment: true }, limits: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/team-artifacts/.test(url)) return Promise.resolve(new Response(JSON.stringify(window.__reviewFixturePage(u, location.origin, { 'team-a': [{ id: '${H3}', name: 'release-plan.md', available:true,tags: ['for review'], produced_by: 'Writer A', media_type: 'text/markdown', size: 12000, created_at: new Date().toISOString() }] })), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/board\\/team-a\\/artifacts\\?tag=(approved|reviewed)/.test(url)) return Promise.resolve(new Response(JSON.stringify({ artifacts: [], has_more: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (/\\/api\\/board\\/team-a\\/artifacts\\/[0-9a-f]{64}\\/review/.test(url) && o && o.method === 'POST') { (window.__posts = window.__posts || []).push(JSON.parse(o.body)); } if (/\\/api\\/board\\/team-a\\/artifacts\\/[0-9a-f]{64}\\/review/.test(url) && o && o.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ state: 'approved', changed: true, tags: ['approved'], review: { state: 'approved', at: new Date().toISOString() }, delivered: true, to: 'Writer A' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -50,8 +51,15 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 check(`${w}: Send request is the form's primary and Approve with comment is not`, prim.send && !prim.approve, JSON.stringify(prim));
                 await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Almost: fix the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
                 await ev(`document.querySelector('.artifact-review-form .artifact-review-approve-note').click(); true`);
+                if (!noThreads) {
+                    // The fixture has three resolvable threads. Walk seven added an explicit
+                    // approval choice; keep these threads open while testing the decision itself.
+                    await waitFor(`!!document.querySelector('#confirm-modal-choice input')`, 'approval offers the open-thread choice', 4000);
+                    await ev(`(() => { const c = document.querySelector('#confirm-modal-choice input'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('confirm-modal-yes').click(); return true; })()`);
+                }
                 await waitFor(`(window.__posts || []).length > 0`, 'the approval is sent', 5000);
                 const posts = await ev(`window.__posts`);
+                if (noThreads) check(`${w}: without open threads approval goes straight through`, await ev(`getComputedStyle(document.getElementById('confirm-modal')).display === 'none'`), 'unexpected confirmation');
                 check(`${w}: Approve with comment approves and sends the comment as the note`, posts.length === 1 && posts[0].decision === 'approve' && posts[0].note === 'Almost: fix the date.', JSON.stringify(posts));
             }
         }
