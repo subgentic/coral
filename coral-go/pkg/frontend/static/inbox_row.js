@@ -127,11 +127,11 @@ function segNode(s, i) {
     return null;
 }
 
-/** The hover zone's fit, by a width budget (no measuring): the ⋯ 28 px, an icon action 28, a worded one 20 + 7 a character, 5 px between two. Dismiss always goes in More. The first other action is drawn; the first that does not fit and all after it go into the ⋯. */
+/** The hover zone's fit, by a width budget (no measuring): the ⋯ 32 px, an icon action 32, a worded one 20 + 7 a character, 6 px between two. Dismiss always goes in More. The first other action is drawn; the first that does not fit and all after it go into the ⋯. */
 export function fitActions(actions = [], more = [], zone = 186) {
     const dismiss = actions.filter(a => a.label === 'Dismiss'); actions = actions.filter(a => a.label !== 'Dismiss');
-    const w = a => a.icon ? 28 : 20 + 7 * a.label.length;
-    const fit = dots => { let sum = dots ? 28 : 0, n = 0; for (const a of actions) { const add = w(a) + (sum ? 5 : 0); if (n && sum + add > zone) break; sum += add; n++; } return n; };
+    const w = a => a.icon ? 32 : 20 + 7 * a.label.length;
+    const fit = dots => { let sum = dots ? 32 : 0, n = 0; for (const a of actions) { const add = w(a) + (sum ? 6 : 0); if (n && sum + add > zone) break; sum += add; n++; } return n; };
     let n = fit(more.length > 0 || dismiss.length > 0); if (n < actions.length && !more.length && !dismiss.length) n = fit(true);
     return { drawn: actions.slice(0, n), moved: [...actions.slice(n), ...dismiss] };
 }
