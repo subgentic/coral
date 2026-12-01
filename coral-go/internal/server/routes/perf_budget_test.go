@@ -35,6 +35,7 @@ type perfBudget struct {
 
 const goalAPIp95Ms = 500
 
+// shard: alone (a wall-clock budget: tools/test_pkg_sharded.sh runs it with nothing else running, task #23485)
 func TestBigBoardRoutesStayInsideTheirBudgets(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the big-board budgets seed 20,000 uploads: skipped with -short")

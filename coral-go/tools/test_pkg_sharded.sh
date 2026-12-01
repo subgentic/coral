@@ -14,8 +14,12 @@ go test -c "$@" -o "$dir/t.test" "$pkg" || exit 2
 pkgdir=$(go list -f '{{.Dir}}' "$@" "$pkg") || exit 2
 cd "$pkgdir" || exit 2 # a test binary runs in its package folder, as go test does, so testdata paths resolve
 "$dir/t.test" -test.list '^(Test|Example)' | grep -E '^(Test|Example)' > "$dir/all.txt"
+# A test whose comment line above it says "// shard: alone" tells time on the wall clock (a budget, a goal, a grace period): it runs last, in one process with nothing else running, so
+# the load of the other shards cannot fail it. It is not skipped and its bound is not widened.
+awk 'FNR == 1 { mark = 0 } /^\/\/ shard: alone/ { mark = 1; next } /^func (Test|Example)[A-Za-z0-9_]*\(/ { if (mark) { sub(/^func /, ""); sub(/\(.*/, ""); print }; mark = 0; next } { mark = 0 }' ./*_test.go | sort > "$dir/alone.txt"
+grep -v -x -F -f "$dir/alone.txt" "$dir/all.txt" > "$dir/rest.txt" || true
 total=$(wc -l < "$dir/all.txt")
-awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[k]++ ? "|" : ""), $0 > f }' "$dir/all.txt"
+awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[k]++ ? "|" : ""), $0 > f }' "$dir/rest.txt"
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ]; then
@@ -24,7 +28,15 @@ while [ "$i" -lt "$n" ]; do
 	i=$((i + 1))
 done
 wait
+if [ -s "$dir/alone.txt" ]; then
+	t0=$(date +%s)
+	"$dir/t.test" -test.paniconexit0 -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
+	ca=$?
+	echo "alone ($(wc -l < "$dir/alone.txt") tests): exit $ca after $(( $(date +%s) - t0 )) s: $(tail -n 3 "$dir/outA.txt" | tr '\n' ' ')"
+	if [ "$ca" != 0 ]; then grep -B30 -E '^--- FAIL' "$dir/outA.txt" | cut -c1-300 | head -100; fi
+fi
 rc=0
+[ "${ca:-0}" = 0 ] || rc=1
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ]; then
