@@ -10,6 +10,7 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/ptr"
+	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/terminalinput"
 )
 
@@ -196,7 +197,7 @@ func (h *SessionsHandler) dialogPass(ctx context.Context, now time.Time) {
 			return
 		}
 		a := awake[(start+i)%len(awake)]
-		screen, shown, err := h.readPromptScreen(ctx, a.name, a.agentType, a.sid)
+		screen, shown, text, err := h.readPromptScreenText(ctx, a.name, a.agentType, a.sid)
 		if err != nil { // a screen that cannot be read says nothing: not a dialog, and not a cleared one either
 			continue
 		}
@@ -210,6 +211,9 @@ func (h *SessionsHandler) dialogPass(ctx context.Context, now time.Time) {
 			h.dialogTimeout(ctx, a, timeout, now) // the team's dialog timeout (dialog_timeout.go): only for an agent on a team board that turned it on
 		}
 		h.autoRecommend.pass(ctx, a, screen, shown, now)
+		if open, _ := ptymanager.PromptOnScreen(text); !shown && !open { // a held board nudge goes by itself once the pane is back at its input box, however the person got there: Esc in the terminal sends no hook event and no answer (task #23578)
+			h.retrySkippedBoardNudge(ctx, a.sid, a.name, "request_resolved")
+		}
 	}
 }
 

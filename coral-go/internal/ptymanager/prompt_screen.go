@@ -205,6 +205,9 @@ func isPromptHold(why string) bool {
 func PromptOnScreen(screen string) (bool, string) {
 	lines := tailLines(screenText(screen), promptScreenLines)
 	all := lines
+	if CodexHooksBrowserOnScreen(screen) { // drawn over the start screen, whose input box may still show above it: the browser holds the agent (task #23578)
+		return true, CodexHooksBrowserHold
+	}
 	if choices := dialogAboveInputBox(all); choices != "" {
 		return true, dialogWhy + "a dialog is open above the input box (" + choices + ")"
 	}
