@@ -12,3 +12,7 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .team-links-list .ir-badge { display: none; }
 }
+.team-links-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 60ch; padding: 4px 0; color: var(--text-primary); }
+.team-links-state-h { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold, 600); }
+.team-links-state-p, .team-links-none + .team-links-state-p { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.team-links-state .btn { margin-top: 4px; min-height: var(--control-touch-height, 36px); }
