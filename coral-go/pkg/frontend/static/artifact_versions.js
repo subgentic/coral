@@ -319,5 +319,6 @@ export function attachVersions(dialog, hooks) {
         },
         close() { clearInterval(liveTimer); liveTimer = 0; st.gen++; st.abort?.abort(); st.rows = null; st.hex = null; st.comparing = false; st.listOpen = false; dialog.classList.remove('av-comparing', 'av-has-versions', 'av-keep-wide'); bar.hidden = true; bar.replaceChildren(); },
         comparing: () => st.comparing,
+        rows: () => st.rows, // the list the bar read, oldest first (null for one version): the review dialog's version picker draws from it (task #23425)
     };
 }

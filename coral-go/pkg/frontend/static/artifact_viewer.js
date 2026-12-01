@@ -36,6 +36,7 @@ const { attachComments, commentBoard } = await importOnce('./artifact_comments.j
 const { attachVersions } = await importOnce('./artifact_versions.js');
 const { attachFileNavigation } = await importOnce('./artifact_file_navigation.js');
 const { attachReview } = await importOnce('./artifact_review.js');
+const { attachVersionChanges } = await importOnce('./artifact_version_changes.js'); // the review dialog's Version picker and File / Changes (task #23425)
 const { dropboxConnected } = await importOnce('./dropbox_connected.js'); // Share via Dropbox's entries (#14944): a lazy module loads it through importOnce, so a failed load is retried
 
 const HEX_RE = /^[a-f0-9]{64}$/;
@@ -63,6 +64,7 @@ function paintSnapshot(dialog, at) {
 let _versions = null;    // the version bar of the viewer (#6472)
 let _fileNavigation = null;
 let _meta = null, _from = null, _lineEl = null; // the description and the version line live in Details with the file keys help (#19771): the header is one row
+let _vchg = null;        // the version picker and the changes view under the header (task #23425)
 let _review = null;      // Approve and Request changes of a for-review artifact (#136584)
 let _hex = '';           // the artifact on show and what it was opened with, for a version chosen from the bar
 let _lastOpts = {};
@@ -268,6 +270,7 @@ function _build() {
         sheetOpen: () => _comments.sheetOpen(),
         setSheet: (open) => _comments.setSheet(open),
     });
+    _vchg = attachVersionChanges(d, { rows: () => _versions.rows(), hex: () => _hex, server: () => _lastOpts.server, name: () => _lastOpts.filename, mediaType: () => _lastOpts.mediaType, body: () => d.querySelector('.artifact-viewer-body'), show: row => openArtifactViewer(row.digest, { ..._lastOpts, filename: row.name || _lastOpts.filename, mediaType: row.media_type, createdAt: row.at, switched: true }), reload: () => openArtifactViewer(_hex, { ..._lastOpts, switched: true }) });
     _review = attachReview(d, { reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
     // On a phone Approve and Request changes sit in the bottom bar with Close, and Comments sits by the ⋯ button (two thin rows above the file, #12226); on a computer they are on the header row
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
@@ -600,7 +603,7 @@ export async function openBundledDocument({ title, url, name, onOpened }) {
     const gen = ++_gen, signal = _abort.signal;
     _hex = ''; _lastOpts = {}; _line = null; _barLine = null; _layoutType = null;
     leaveTrail(); showTrail(d);
-    _versions?.close(); _review?.close(); _comments?.close(); _details.clear();
+    _versions?.close(); _vchg?.close(); _review?.close(); _comments?.close(); _details.clear();
     for (const sel of ['.artifact-edit-send-action', '.artifact-viewer-edit', '.artifact-viewer-edit-item', '.artifact-viewer-markup', '.artifact-viewer-markup-item', '.artifact-viewer-newtab', '.artifact-viewer-dropbox-share', '.artifact-viewer-gdoc-share', '.artifact-viewer-source', '.artifact-viewer-snapshot', '.artifact-viewer-from']) { const el = d.querySelector(sel); if (el) el.hidden = true; }
     d.querySelector('.artifact-edit-send-note').hidden = true;
     setContentPending(d, false);
@@ -650,6 +653,7 @@ export async function openBundledDocument({ title, url, name, onOpened }) {
     stopEditSend(); stopMarkdownEdit();
     leaveTrail(); showTrail(_dialog);
     _versions?.close();
+    _vchg?.close();
     _review?.close();
     _comments?.close(); // the sheet (above it) goes first, so Back's order and ours agree
     if (_overlay) { const id = _overlay; _overlay = 0; if (!opts || !opts.popped) popOverlay(id); }
