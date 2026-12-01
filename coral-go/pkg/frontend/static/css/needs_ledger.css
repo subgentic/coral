@@ -333,6 +333,7 @@
 @media (pointer:coarse) and (min-width:768px) {
     .needs-ledger .ir-main > .ir-title { padding-block: 11px; margin-block: -11px; }
     .needs-ledger .ir-title > .ir-name { padding-block: 11px; margin-block: -11px; }
+    .needs-ledger .nl-goal .ir-main > .ir-title { padding-block: 0; margin-block: 0; } /* its button already has a touch target: double padding covered Open goal in phone landscape */
     .needs-ledger .ir-side > .ir-agent { padding: 11px; margin: -11px; }
     .needs-ledger .ir-row .ir-more { position: relative; }
     .needs-ledger .ir-row .ir-more::after { content: ''; position: absolute; left: -8px; top: -8px; width: 44px; height: 44px; }
