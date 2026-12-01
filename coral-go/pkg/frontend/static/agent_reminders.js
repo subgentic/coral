@@ -53,7 +53,7 @@ export async function mountAgentReminders(host, team, agent) {
             const fired = r.state === 'open' && r.delivery === 'delivered';
             const due = r.state === 'open' && !fired;
             const status = el('p', `${r.delivery === 'failed' && !off ? 'chief-check-error' : 'chief-check-hint'} agent-rem-status`);
-            status.append(el('span', `agent-rem-chip${!off && (fired || due) ? ' agent-rem-chip-due' : ''}`, off ? 'Off' : fired ? 'Fired' : due ? 'Due' : 'Waiting'));
+            status.append(el('span', `chip agent-rem-chip${!off && (fired || due) ? ' agent-rem-chip-due' : ''}`, off ? 'Off' : fired ? 'Fired' : due ? 'Due' : 'Waiting'));
             status.append(document.createTextNode(off ? 'This reminder is off.' : fired ? `Waiting for ${who} to mark it done.` : due ? (r.delivery === 'failed' ? 'Delivery failed; waiting to retry.' : 'Waiting to reach the agent.') : 'Waiting for its scheduled time.'));
             card.append(status);
             const acts = el('div', 'chief-check-actions');

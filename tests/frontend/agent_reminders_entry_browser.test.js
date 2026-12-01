@@ -26,24 +26,42 @@ const BASE = require('./test_base').BASE;
                     {id:4,name:'Off reminder',origin:'operator',state:'none',paused:true,schedule_kind:'interval',every_minutes:15}
                 ].map(r => ({...r,target_board:'rem-team',target_session:'rem-sid'}));
                 window.__remRows.push({id:5,name:'Other agent',target_board:'rem-team',target_session:'other'});
+                window.__remRows.push({id:6,name:'Other team',target_board:'other-team',target_session:'rem-sid'});
                 const prev = window.fetch;
                 window.fetch = (u,o) => {
                     const p = new URL(String(u),location.origin).pathname;
-                    if (p === '/api/reminders') return Promise.resolve(new Response(JSON.stringify({reminders:window.__remRows})));
+                    if (p === '/api/reminders') {
+                        if (o?.method === 'POST') {
+                            window.__remPost=JSON.parse(o.body);
+                            window.__remRows.push({id:7,name:window.__remPost.text,schedule_kind:'once',at:window.__remPost.at,target_board:window.__remPost.board,target_session:'rem-sid',state:'none'});
+                            return Promise.resolve(new Response('{}',{status:201}));
+                        }
+                        return Promise.resolve(new Response(JSON.stringify({reminders:window.__remRows})));
+                    }
                     if (p.endsWith('/info')) return Promise.resolve(new Response(JSON.stringify({agent_name:'Dev',agent_type:'claude'})));
                     return prev(u,o);
                 };
                 const agent = window.__m.add('Dev','D',2,{session_id:'rem-sid',board_project:'rem-team',board_subscriber_id:'Dev-seat'});
                 window.__rs.liveSessions = [window.__m.entry(agent)];
                 await window.selectLiveSession('Dev','claude','rem-sid','local');
+                window.toggleAgenticPanel(false);
                 window.__rh.updateHeaderContext(window.__rs.currentSession);
             })()`);
             assert.equal(await ev(`!!document.getElementById('agent-reminders-open')`), true, 'agent header exposes Reminders');
             await waitFor(`document.getElementById('agent-reminders-count')?.textContent === '3'`, 'three reminders not off');
             assert.equal(await ev(`document.getElementById('agent-reminders-open').hidden`), false);
-            const box = await ev(`(() => {const r=document.getElementById('agent-reminders-open').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right}})()`);
+            assert.equal(await ev(`document.querySelector('#agent-reminders-open svg')?.getBoundingClientRect().width > 0`), true, 'clock icon renders without a font glyph');
+            const box = await ev(`(() => {const r=document.getElementById('agent-reminders-open').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,topmost:!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#agent-reminders-open')}})()`);
             assert.ok(box.w > 0 && box.right <= width, JSON.stringify(box));
+            assert.ok(box.topmost, 'header shortcut is reachable without opening More');
+            assert.equal(await ev(`(() => {const n=document.getElementById('agent-reminders-count');const bg=getComputedStyle(n).backgroundColor;return bg !== 'rgba(0, 0, 0, 0)' && bg !== getComputedStyle(n.closest('.terminal-header')).backgroundColor;})()`), true, 'count is a visible filled pill against the header');
             if (width === 390) assert.ok(box.w >= 44 && box.h >= 44, 'phone shortcut is a visible 44px target');
+            if (process.env.CORAL_SCREENSHOT_DIR) {
+                fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});
+                fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/reminders-header-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
+            }
+            await ev(`(() => {const customize=document.getElementById('agentic-tab-customize');customize.click();const files=document.querySelector('#tab-customize .tc-check[data-tab="files"]');if(files.checked) files.click();const info=document.querySelector('#tab-customize .tc-check[data-tab="info"]');if(info.checked) info.click();customize.click();})()`);
+            assert.equal(await ev(`document.getElementById('agentic-tab-info').classList.contains('tab-hidden')`), true, 'precondition: Info hidden by a customized preference');
             await ev(`document.getElementById('agent-reminders-open').click(); true`);
             await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 4 && document.activeElement === document.querySelector('#info-reminders h3')`, 'shortcut opens shared reminders and focuses heading').catch(async e => { console.log('ENTRY DIAGNOSTIC',await ev(`JSON.stringify({active:document.activeElement?.tagName,cards:document.querySelectorAll('#info-reminders .chief-check-card').length,note:document.getElementById('info-tab-note')?.textContent,tab:document.getElementById('agentic-panel-info')?.className,html:document.getElementById('info-reminders')?.innerHTML})`));throw e; });
             assert.equal(await ev(`document.getElementById('info-reminders').compareDocumentPosition(document.getElementById('info-tab-grid')) & Node.DOCUMENT_POSITION_FOLLOWING`), 4);
@@ -57,12 +75,19 @@ const BASE = require('./test_base').BASE;
                 fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});
                 fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/reminders-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
             }
+            await ev(`document.querySelector('#info-reminders h3').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));true`);
+            await waitFor(`document.activeElement === document.getElementById('agent-reminders-open') && document.body.dataset.dockOpen === '0'`, 'Escape closes and returns focus to the shortcut');
             await ev(`(() => {const input=document.getElementById('command-input');input.value='/reminders';input.selectionStart=input.selectionEnd=input.value.length;input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
             await waitFor(`!![...document.querySelectorAll('.command-mention-item')].find(x=>x.textContent.includes('Reminders for this agent'))`, 'slash list offers Reminders');
             await ev(`[...document.querySelectorAll('.command-mention-item')].find(x=>x.textContent.includes('Reminders for this agent')).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); true`);
             await waitFor(`document.activeElement === document.querySelector('#info-reminders h3') && document.getElementById('command-input').value === ''`, 'slash action opens reminders rather than sending a command');
-            await ev(`window.__rs.currentSession={...window.__rs.currentSession,board_project:null};window.__remRows=window.__remRows.map(r=>({...r,target_board:''}));window.__rh.updateHeaderContext(window.__rs.currentSession);document.getElementById('agent-reminders-open').click();true`);
-            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 4 && document.activeElement === document.querySelector('#info-reminders h3')`, 'standalone agent uses the same shared list');
+            await ev(`(() => {document.querySelector('#info-reminders .agent-rem-new').click();const f=document.querySelector('dialog.chief-check-editor form');f.querySelector('textarea').value='Created from agent';f.querySelector('input').value='2030-01-02T09:30';f.querySelector('button[type=submit]').click();})()`);
+            await waitFor(`!document.querySelector('dialog.chief-check-editor') && document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.getElementById('agent-reminders-count').textContent === '4'`, 'new reminder appears and updates header count');
+            assert.deepEqual(await ev(`({board:window.__remPost.board,to:window.__remPost.to})`), {board:'rem-team',to:'Dev-seat'}, 'creation uses the board subscriber identity');
+            await ev(`window.__rs.currentSession={...window.__rs.currentSession,board_project:null};window.__remRows=window.__remRows.filter(r=>r.target_board==='rem-team').map(r=>({...r,target_board:''}));window.__rh.updateHeaderContext(window.__rs.currentSession);document.getElementById('agent-reminders-open').click();true`);
+            await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.activeElement === document.querySelector('#info-reminders h3')`, 'standalone agent uses the same shared list');
+            await ev(`window.__remRows=[];window.__ri.showInfoTab();true`);
+            await waitFor(`document.querySelector('#info-reminders .agent-rem-list')?.textContent.includes('No reminders yet') && document.getElementById('agent-reminders-count').hidden && document.getElementById('agent-reminders-count').getClientRects().length === 0`, 'empty shared list and no zero badge');
             await ev(`window.__rs.currentSession={...window.__rs.currentSession,server:'remote-1'}; window.__rh.updateHeaderContext(window.__rs.currentSession); true`);
             await waitFor(`document.getElementById('agent-reminders-open').hidden`, 'no local reminders shortcut for a remote agent');
             console.log(`PASS ${width} ${theme}: entry, count, shared list, origins, states and local-only scope`);

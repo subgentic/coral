@@ -1,5 +1,5 @@
 // The local agent header's shortcut. Read once per selection; shared editor writes refresh the count.
-import { isCloud, isLocalServer, sessionServer, sessionTeamKey, splitKey } from './server_base.js';
+import { isCloud, isLocalServer, sessionServer, sessionTeamKey, splitKey, serverFetch } from './server_base.js';
 let selected = '', generation = 0;
 export async function syncRemindersEntry(s) {
     const button = document.getElementById('agent-reminders-open');
@@ -12,7 +12,7 @@ export async function syncRemindersEntry(s) {
     if (!eligible) return;
     paint(0);
     try {
-        const response = await fetch('/api/reminders');
+        const response = await serverFetch(sessionServer(s), '/api/reminders');
         if (!response.ok || current !== generation) return;
         const { reminders = [] } = await response.json();
         if (current !== generation) return;
@@ -23,7 +23,7 @@ export async function syncRemindersEntry(s) {
 function paint(count) {
     const button = document.getElementById('agent-reminders-open');
     const badge = document.getElementById('agent-reminders-count');
-    if (badge) badge.textContent = String(count);
+    if (badge) { badge.textContent = String(count); badge.hidden = count === 0; }
     if (button) button.setAttribute('aria-label', `Reminders for this agent, ${count} not off`);
 }
 document.addEventListener('coral:reminders-changed', e => {
