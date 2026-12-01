@@ -336,8 +336,8 @@
 .needs-ledger .nl-command { display: inline; margin: 0; padding: 1px 6px; vertical-align: baseline; white-space: pre-wrap; overflow-wrap: anywhere; } /* a long command wraps inside the row (a phone) */
 .nl-body-extra > :first-child { margin-top: 0; }
 @media (pointer:coarse), (hover:none), (max-width:767px) { .nl-question .nl-actions { visibility: visible; } }
-/* a question with no choices (task #22359): at a mouse its Write an answer is the hover's Answer, and the row keeps no empty line for it */
-@media (min-width:768px) and (pointer:fine) { .needs-ledger .nl-question .nl-actions.nl-answer-only:not(:has(.inbox-review-error:not(:empty))) { display: none; } }
+/* A question with no choices still offers Answer at rest. */
+.needs-ledger .nl-question .nl-actions.nl-answer-only { display: flex; visibility: visible; }
 :root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: var(--icon-size); min-width: 0; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
 /* a touch tablet (a coarse pointer at 768 px or wider) has no phone strip: each control on a row is still a 44 px target (touch_needs_tablet, #17694), with no row taller than at a mouse */
 @media (pointer:coarse) and (min-width:768px) {
@@ -418,3 +418,4 @@
 }
 
 :root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
+@media (max-width:767px), (pointer:coarse) { .needs-ledger .nl-question button { min-width: 44px; min-height: 44px; } }

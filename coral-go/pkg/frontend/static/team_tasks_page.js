@@ -101,6 +101,7 @@ export async function loadTasks() {
         if (depth > reread) model.extraPages = reread; // the pages beyond the cap are dropped (rows and cursor end at the last page read again): "Load more" fetches them again, and no stale row comes back (#9153)
         const wasOpen = new Set(model.rows.filter(t => bucket(t) !== 'done').map(t => t.id)); model.justDone = new Set(rows.filter(t => t.status === 'completed' && wasOpen.has(t.id)).map(t => t.id)); // a task that finished since the last read keeps its row in Open, marked Done, until the next read: Open's count leaves it out (#17692)
         model.rows = rows;
+        (await importOnce('./inbox_row_tasks.js')).rememberTaskFacts(splitKey(project).server, rows);
         model.cursor = cursor;
         model.totalOpen = Number.isFinite(json.total_open) ? json.total_open : null;
         model.totalDone = Number.isFinite(json.total_completed) ? json.total_completed : null;

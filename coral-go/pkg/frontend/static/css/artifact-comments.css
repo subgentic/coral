@@ -281,9 +281,9 @@
 }
 @media (max-width: 767px) {
     .ac-draft-bar > .btn { width: 100%; }
-    .av-draft-document[data-document-review] .artifact-viewer-fullscreen { display: inline-flex; order: 1; flex: none; min-width: 36px; width: 36px; padding-inline: 0; min-height: 44px; align-items: center; justify-content: center; } /* #21851: the expand icon stays in a review's top bar on a phone, beside the ⋯ in the name's row (the viewer's phone header hides it elsewhere) */
+    .av-draft-document[data-document-review] .artifact-viewer-fullscreen { display: inline-flex; order: 1; flex: none; min-width: 44px; width: 44px; padding-inline: 0; min-height: 44px; align-items: center; justify-content: center; } /* #21851: the expand icon stays in a review's top bar on a phone, beside the ⋯ in the name's row (the viewer's phone header hides it elsewhere) */
     .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .ac-toggle { order: 3; } /* Comments drops below the name, the expand icon and ⋯, which share the name's row */
-    .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .artifact-viewer-title:not(.is-open) { flex: 1 1 calc(100% - 100px); max-width: calc(100% - 100px); min-width: 0; } /* the expand icon (36 px) and ⋯ (44 px) with their gaps stay in the name's row */
+    .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .artifact-viewer-title:not(.is-open) { flex: 1 1 calc(100% - 108px); max-width: calc(100% - 108px); min-width: 0; } /* the expand icon (44 px) and ⋯ (44 px) with their gaps stay in the name's row */
     .av-draft-document[data-document-review] .ac-panel:not([hidden]) { display: block; overflow-y: auto; } /* the pane's draft composer and Send bar flow and scroll together inside the sheet */
     .av-draft-document[data-document-review] .ac-panel > .ac-composer { position: static; margin: 0; padding: 0; } /* the draft composer sits in the pane's flow, above the Send bar, not over it */
 }
@@ -307,3 +307,6 @@
 .artifact-file-keys { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--fs-sm); }
 .artifact-file-note { position: fixed; inset-inline: 16px; bottom: 76px; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated, var(--bg-secondary)); color: var(--text-primary); font-size: var(--fs-sm); z-index: 5; }
 .artifact-file-note:empty { display: none; }
+
+/* A change request has its own composer; saved inline drafts stay visible. */
+[data-review-form-open] .ac-panel :is(.ac-composer, .ac-draft-bar) { display: none; }

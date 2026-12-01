@@ -79,3 +79,5 @@
 
 /* Keep the decisions beside Send when the named image picker needs its own row. */
 @media (max-width: 360px) { .inbox-ask-sendrow:has(.inbox-ask-yes-no) .inbox-ask-pick { flex-basis: 100%; } }
+
+@media (max-width:767px), (pointer:coarse) { .inbox-ask-offer > .btn { min-width: 44px; min-height: 44px; } }

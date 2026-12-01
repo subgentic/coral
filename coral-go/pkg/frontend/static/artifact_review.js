@@ -81,6 +81,8 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
         body.text_kept = true;
         if (body.batch.status === 'queued') { body.delivered = false; body.queued = body.to || body.batch.results?.map(result => result.agent).filter(Boolean).join(', ') || 'the agent'; }
     }
+    const routed = body.batch?.results?.filter(r => ['sent', 'already_asked', 'queued'].includes(r.state)).map(r => r.agent).filter(Boolean);
+    if (routed?.length) { body.to = [...new Set(routed)].join(', '); if (body.batch.status === 'queued') body.queued = body.to; }
     return body;
 }
 
@@ -251,14 +253,14 @@ export function sayApproved(rawName, out) {
 }
 
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
-export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false }) {
+export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, approvalThreads = null }) {
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
     const find = selector => slots[selector] || d.querySelector(selector);
     const bar = document.createElement('div');
     bar.className = 'artifact-review'; bar.hidden = true;
     bar.innerHTML = `<form class="artifact-review-form" hidden>
             <label for="artifact-review-text">What should change?</label>
-            <textarea id="artifact-review-text" rows="3" maxlength="2000" placeholder="A change request, or a comment with your approval. It goes to the agent that uploaded it."></textarea>
+            <textarea id="artifact-review-text" rows="3" maxlength="2000" placeholder="A change request, or a comment with your approval."></textarea>
             <span class="artifact-review-error" role="alert"></span>
             <p class="artifact-review-pending" role="status" hidden></p>
             <button type="button" class="btn artifact-review-cancel">Cancel</button>
@@ -342,7 +344,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         breadcrumb.hidden = closeDocument.hidden = !s || inline;
         breadcrumb.textContent = s ? `Inbox › Needs you › ${shown(s.row.name || 'Document')}${s.row.version ? ` · version ${s.row.version}` : ''}` : '';
         d.toggleAttribute('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
-        form.querySelector('label').textContent = s && s.row.produced_by ? `What should change? ${shown(s.row.produced_by)}, who uploaded this file, will get it.` : 'What should change?'; // the box says who gets the request (walk 17 M13)
+        form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.
         const waiting = !!s && (s.state === 'pending' || s.state === 'changes');
         const pending = waiting && !decisionNeedsPerson(s.server); // a remote of a self-hosted hub: the decision is made on that machine's own dashboard (#11372)
         bar.hidden = !s;
@@ -386,6 +388,19 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
             if (next.state !== was.state || (next.newer?.hex || '') !== (was.newer?.hex || '')) show({ ...next, team: was.team, hex: was.hex, server: was.server, name: was.name });
         } catch { /* the viewer keeps what it shows; a decision the server refuses says so */ }
     }, { signal: lifetime.signal });
+    async function chooseThreads() {
+        const threads = approvalThreads?.();
+        if (!threads?.count) return false;
+        const choice = await new Promise(resolve => {
+            showConfirmModal('Approve this version?', 'Earlier comments stay in their original version. You can resolve the open threads with this approval.', (_, on) => resolve(on), () => resolve(null), { label: 'Approve and resolve', cancelLabel: 'Back to review', danger: false, choice: { label: `Resolve ${threads.count} open thread${threads.count === 1 ? '' : 's'}`, checked: true } });
+            document.querySelector('#confirm-modal-choice input')?.addEventListener('change', e => { document.getElementById('confirm-modal-yes').textContent = e.target.checked ? 'Approve and resolve' : 'Approve'; });
+        });
+        return choice === null ? null : choice ? threads : false;
+    }
+    async function resolveApprovedThreads(threads) {
+        if (!threads) return;
+        try { await threads.resolve(); } catch { showToast('Approved, but some comments could not be resolved. Check the open threads.', true); }
+    }
     approve.addEventListener('click', async () => {
         if (!cur || deciding || d.dataset.contentPending) return;
         const was = cur, generation = gen;
@@ -393,8 +408,10 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         if (unsent && d.querySelector('.ac-review-drafts')) { showToast('Save or cancel the comment you are writing before approving this review.', true); unsent.focus(); return; }
         if (unsent && !draftWarned) { draftWarned = true; showToast('Your comment is not sent yet. Send it first, or press Approve again to approve without it.', true); unsent.focus(); return; }
         draftWarned = false;
+        const threads = await chooseThreads();
+        if (threads === null || generation !== gen || cur?.hex !== was.hex) return;
         deciding = true; syncHold();
-        try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
+        try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); await resolveApprovedThreads(threads); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
     sendItem.addEventListener('click', async () => {
@@ -410,12 +427,16 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     approveNote.addEventListener('click', () => { if (cur) openForm(true); }); // the ⋯ item opens the same one place: the comment box with Approve beside Request changes (#15545)
     approveWith.addEventListener('click', async () => {
         if (!cur || sending || inProgress) return;
-        const note = text.value.replace(/\s+/g, ' ').trim(), was = cur;
+        const note = text.value.replace(/\s+/g, ' ').trim(), was = cur, generation = gen;
         if ([...note].length > NOTE_MAX) { error.textContent = `Keep the comment to ${NOTE_MAX} characters: it is ${[...note].length}. Your words are still here.`; return; }
         try { tray.assertReady?.(); } catch (e) { error.textContent = e.message; return; }
+        const threads = await chooseThreads();
+        if (threads === null || generation !== gen || cur?.hex !== was.hex) return;
         sending = true; syncSend(); error.textContent = '';
         try {
             const out = await approveRow(was.team, was.row, note, decisionPictures('note'));
+            await resolveApprovedThreads(threads);
+            if (generation !== gen || cur?.hex !== was.hex) return;
             sayApproved(was.row.name || 'the artifact', out); announceNotice(`Approved ${shown(was.row.name || 'the artifact')}.`);
             text.value = ''; tray.clear(); openForm(false); show({ ...was, state: 'approved', at: out.review?.at || new Date().toISOString() });
         } catch (e) { error.textContent = e.message || 'Not saved.'; } finally { sending = false; syncSend(); }
@@ -464,11 +485,11 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
                 const r = sent.results[0];
                 if (!sent.ok || !r || (r.state !== 'sent' && r.state !== 'already_asked')) throw Object.assign(new Error(r ? `${who}: ${resultWords(r)}. The request is in the comments.` : (sent.error || 'The agent could not be asked.')), { status: sent.status });
                 if (!decided) await decide(was.team, was.row, 'changes');
-                out = { delivered: true, to: who };
+                out = { delivered: true, to: r.agent || who };
             }
             if (!current()) return;
             importOnce('./inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); return m.refreshReviews(true); }).catch(() => {});
-            const recipient = shown(out.to || who || 'The agent');
+            const recipient = shown(out.to || 'The agent');
             const reason = { no_uploader: 'no agent is recorded for this artifact', board_paused: 'the board is paused', rate_limited: 'the sending limit was reached', not_owner: 'only the owner can send this', redaction_unavailable: 'the words could not be checked', failed: 'delivery failed' }[out.reason] || String(out.reason || 'delivery was not confirmed').replaceAll('_', ' ');
             const notice = out.delivered ? `${recipient} was asked.` : out.queued ? `Queued for ${shown(out.queued)}, delivers when it's free.` : out.reason === 'already_sent' ? `${recipient} was already told.` : `${recipient} was not told: ${reason}.`;
             showToast(hubNoComments ? (out.text_kept === true ? 'Changes requested. Your words are on the file.' : 'Changes requested. Your words were not added to the thread: this Hub does not carry comments yet, so the agent was not told.') : `Changes requested. ${!out.delivered && !out.queued && kept ? 'Your words are in the thread. ' : ''}${notice}`);

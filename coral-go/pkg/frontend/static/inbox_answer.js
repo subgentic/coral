@@ -36,6 +36,8 @@ const REJECT_FORM = /^(?:no|deny|reject|cancel)\b/i;
 const UNREAD_ROW = 'Coral could not read this request in full. Answer it in the agent\u2019s terminal.';
 const wholeLabel = label => label.trim().replace(KEY_HINT, '').replace(/[.!\s]+$/, '');
 const plainlyOneTime = (label, permission) => permission ? ONE_TIME.test(wholeLabel(label)) : !LASTING.test(label) && !SCOPE.test(label); // a question card's own choices (Red, Blue) pass the words that mark a lasting or wide one
+const answering = new Set(), answered = new Set(), changedWarnings = new Set();
+const changedQuestion = () => { for (const old of changedWarnings) old.remove(); changedWarnings.clear(); const toast = showToast('That question changed; look at it again.', true, 4000); changedWarnings.add(toast); };
 const read = new Map(); // server:session:waiting_since -> the choices, read once per ask
 const stepClean = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(); // the dialog's own words, as one clean line, uncut
 const stepCut = t => (t.length > 80 ? `${t.slice(0, 79)}…` : t); // what is drawn: a cut field says so
@@ -142,6 +144,9 @@ export async function readTrustAsk(s) {
 const askKey = s => `${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}`;
 
 async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitModel = '') { // step: the whole review text the row was drawn for ('' for a step with no review)
+    const answerKey = `${askKey(s)}:${ask}`;
+    if (answering.has(answerKey) || answered.has(answerKey)) return;
+    answering.add(answerKey);
     cell._sig = null; lastRead.delete(`${sessionServer(s)}:${s.session_id}`); // the choices drawn again after this click come from a new reading, never the old one
     const buttons = [...cell.querySelectorAll('button')];
     const had = cell.contains(document.activeElement); // the keyboard is on a choice: it must still be on something when the cell is drawn again or says Answered (#10560)
@@ -154,7 +159,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         if (!ask || now.ask !== ask || (step && now.stepFull !== step) || !now.picks.some(p => Number(p.n) === Number(o.n) && p.label === o.label) || (trustFolder && (!now.trust || now.trust.folder !== trustFolder)) || (rateLimitModel && (!now.rateLimit || now.rateLimit.model !== rateLimitModel))) { // a lasting rate-limit choice is sent only while the screen still offers that model // a Yes for a folder is sent only while the screen still names that folder // a Submit is sent only while the screen still shows the same review step with the same answers (#11981, Security)
             read.delete(askKey(s));
             fill(s, cell).then(keep);
-            showToast('That question changed; look at it again.', true);
+            changedQuestion();
             return;
         }
         const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/answer-prompt`, {
@@ -166,7 +171,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
             if (why.code === 'trust_changed') { read.delete(askKey(s)); fill(s, cell).then(keep); showToast('The folder to trust changed or cannot be trusted from here. Open the agent to answer it.', true); return; } // the server refused the Yes: nothing was sent
             if (why.code === 'rate_limit_changed') { read.delete(askKey(s)); fill(s, cell).then(keep); showToast('The rate-limit notice changed or cannot be answered from here. Open the agent to answer it.', true); return; } // the server refused: nothing was sent
             if (why.code === 'browser_choice') { read.delete(askKey(s)); fill(s, cell).then(keep); showToast('Only Not now can be answered from here. Open the agent to answer the rest.', true); return; } // the server takes only Not now for this prompt: nothing was sent
-            if (why.code === 'ask_changed') { read.delete(askKey(s)); fill(s, cell).then(keep); showToast('That question changed; look at it again.', true); return; } // the server saw another ask than the one drawn
+            if (why.code === 'ask_changed') { read.delete(askKey(s)); fill(s, cell).then(keep); changedQuestion(); return; } // the server saw another ask than the one drawn
             if (why.code === 'answer_sent_prompt_open') { // the key went and the prompt had not cleared: the agent may still be waiting, so the row stays in Needs you (the feed removes it when the agent stops waiting) and says so
                 read.delete(askKey(s));
                 const next = await readAsk(s).catch(() => null); // a multi-question dialog moves to its next question or to "Ready to submit": that screen's choices are drawn, so the dialog is answered from here to its end (#11981)
@@ -178,6 +183,8 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
             throw new Error(why.error || 'HTTP 409'); // nothing was sent (the selection did not move, Submit was not reached): the buttons stay, and the person is told
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        answered.add(answerKey); if (answered.size > 100) answered.delete(answered.values().next().value);
+        for (const toast of changedWarnings) toast.remove(); changedWarnings.clear();
         read.delete(askKey(s));
         cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${o.label}` }));
         if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
@@ -187,7 +194,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         buttons.forEach(b => { b.disabled = false; });
         // the way to answer it is a button, not a place to go looking for (#10399): Open agent shows that agent's own card
         showToast('Could not send the answer from here. Open the agent to answer it there.', true, 10000, { action: { label: 'Open agent', onClick: () => { window.switchNavTab?.('agents'); Promise.resolve(window.selectLiveSession?.(s.name, s.agent_type, s.session_id, sessionServer(s))).then(() => window.showChatView?.()); } } });
-    }
+    } finally { answering.delete(answerKey); }
 }
 
 /** Yes for a folder asks once more on the row, with the folder as plain text (#14110): a lasting grant is never one click. Cancel draws the choices again; nothing is sent until the second press. */
