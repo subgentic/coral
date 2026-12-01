@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // The Inbox Goals folder opens its shared goal view in place (#8571); its quiet team link opens the same goal on the team page.
 // Other goal links retain their team-page destination (#8048): Needs you, the Inbox task page, and task-goal-open.
 // Real board and goal on the isolated dev server (removed again); the waiting agent is stood in on the page's live list.
@@ -62,9 +63,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(async () => { const { state } = await import(${S} + 'state.js'), m = await import(${S} + 'inbox_tab.js'); state.liveSessions = [{ name: 'gl-agent', session_id: '00000001-0000-4000-8000-0000000000aa', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Goal Agent', working_directory: '/repo/a', waiting_for_input: true, waiting_kind: 'permission', waiting_since: new Date(Date.now() - 300000).toISOString(), board_project: ${JSON.stringify(B)}, goal: { id: ${G}, title: ${JSON.stringify(TITLE)} }, sleeping: false }]; m.updateInboxTab(); return true; })()`);
         await inboxFolder('needs', '#group-table-view .needs-ledger .nl-row');
         // The approved Needs ledger exposes per-row goal links in Group by: None.
-        await ev(`document.querySelector('.nl-visible-group > button').click(); true`);
-        await waitFor(`document.querySelector('.nl-visible-group [role=menu]:not([hidden])')`, 'Needs you Group by menu');
-        await ev(`[...document.querySelectorAll('.nl-visible-group [role=menuitemcheckbox]')].find(b => b.textContent.trim() === 'None').click(); true`);
+        await setNeedsToggle(ev, waitFor, false);
         await waitFor(`[...document.querySelectorAll('#group-table-view .nl-permission .ir-refs a.ir-numbered')].some(a => a.textContent === ${JSON.stringify('#' + G)} && a.title === ${JSON.stringify('#' + G + ' ' + TITLE)})`, 'the Needs row has its goal link');
         await ev(`[...document.querySelectorAll('#group-table-view .nl-permission .ir-refs a.ir-numbered')].find(a => a.textContent === ${JSON.stringify('#' + G)}).click(); true`);
         await waitFor(`location.pathname === ${JSON.stringify(`/inbox/goals/${B}/${G}`)} && document.querySelector('#inbox-page #goals-detail-title')?.textContent === ${JSON.stringify(TITLE)}`, 'Needs you: the goal opens in the Inbox (#8861)', 15000);

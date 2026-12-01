@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // #22094 approved v19, on the shared row library since task #22474 (mock v4): real Inbox mounts; invented sources, asks and files. One list with no sections or subheads: goal heads newest first
 // (items not tied to a goal last), each folding its rows; the permission prompts sit under their goal, with a task's items under its row (Show tasks On). Kind icons, New, source links, bulk read,
 // fold all, Group by None (flat, newest first), the library's ⋯ menu on a phone, both themes and 200% text.
@@ -70,9 +71,7 @@ for(const width of [1280,390]){
  await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>n.hidden)`),'fold-all collapses new goal groups');
  await ev(`document.querySelector('.inbox-fold-all').click();true`);
  if(width===390) await ev(`document.querySelector('.nl-phone-count').click();true`);
- await ev(`document.querySelector('.nl-visible-group > button').click();true`);
- await waitFor(`document.querySelector('#needs-group-by-menu')&&!document.querySelector('#needs-group-by-menu').hidden`,'Group by menu opens');
- await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b=>b.textContent==='None').click();true`);
+ await setNeedsToggle(ev, waitFor, false);
  await waitFor(`document.querySelector('.needs-ledger')&&!document.querySelector('.nl-group-toggle')`,'None uses flat newest-first rows');
  assert.ok(await ev(`(()=>{const at=[...document.querySelectorAll('.nl-row .nl-when')].map(t=>Date.parse(t.dateTime));return at.every((n,i)=>!i||at[i-1]>=n)})()`),'flat rows keep strict time order');
  assert.equal(await ev(`document.querySelectorAll('.nl-row').length`),9,'flat mode retains every underlying record');

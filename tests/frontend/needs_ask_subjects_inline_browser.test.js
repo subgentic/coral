@@ -41,8 +41,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
         check(on.length === 2 && on.every(x => x.depth === '2' && /#38.*Databricks pipeline/.test(x.goal)) && on.map(x => (/#(\d+)/.exec(x.task || '') || [])[1]).sort().join() === '294,296', 'Show tasks On: each question under its own task row, under goal #38: ' + JSON.stringify(on));
         // Show tasks Off: the task is named on the question's own line, as a numbered link beside the title (#22746); its full title is its hover/accessibility name
         await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
-        await waitFor(`[...document.querySelectorAll('[role=menuitem], .menu-item')].some(b => b.textContent.trim() === 'Off' && b.getClientRects().length)`, 'the Show tasks menu', 5000);
-        await ev(`[...document.querySelectorAll('[role=menuitem], .menu-item')].find(b => b.textContent.trim() === 'Off' && b.getClientRects().length).click(); true`);
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 1300, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));

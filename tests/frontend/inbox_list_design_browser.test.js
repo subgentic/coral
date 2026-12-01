@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // #22192: approved v19 Needs you anatomy replaces old tiles, rails and inline decisions.
 // Preserve file/question presence, compact glyphs, linked metadata, New marks, viewer entry and viewport bounds in both themes.
 const { expandGoals } = require('./helpers/needs_ledger');
@@ -46,8 +47,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         check(!d.inlineDecisions, 'file decisions are in the viewer');
         const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
         // the shared row shows a team only on a flat row, or under a goal of another team (spec 3); these rows sit under their own team's goal, so the right column is checked with Group by None
-        await waitFor(`(() => { if (document.querySelector('.nl-visible-group [role=menu]:not([hidden])')) return true; document.querySelector('.nl-visible-group > button')?.click(); return false; })()`, 'the Group by menu opens', 10000);
-        await ev(`[...document.querySelectorAll('.nl-visible-group [role=menuitemcheckbox]')].find(b => b.textContent.trim().toLowerCase() === 'none').click(); true`);
+        await setNeedsToggle(ev, waitFor, false);
         await waitFor(`!document.querySelector('${T} .nl-group-head')`, 'a flat list');
         for (const w of [1280, 390]) for (const theme of ['dark', 'light']) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: w === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: w === 390 });

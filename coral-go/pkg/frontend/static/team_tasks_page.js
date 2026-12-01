@@ -15,6 +15,7 @@ const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the r
 const TV = await importOnce('./tasks_view.js'); // the one Tasks view: the other lists are drawn by tasksTable
 const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: rows of the shared library
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
+const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_tasks.css'); // the Tasks rows' few rules (task #22534); not at start (page_weight)
@@ -292,8 +293,8 @@ function draw() {
                 pick.addEventListener('change', () => { const [key, dir] = pick.value.split(':'); st.sort = { key, dir }; st.userSort = true; draw(); });
                 newTask.before(pick);
             } else {
-            groupBtn = groupBtn || btn('btn team-tb-group', '', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); });
-            groupBtn.replaceChildren('Group by: ', el('b', null, model.group === 'goal' ? 'Goal' : 'None')); groupBtn.setAttribute('aria-pressed', String(model.group === 'goal')); newTask.before(groupBtn); }
+            groupBtn = groupBtn || toolbarToggle('Group by goal', model.group === 'goal', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); }, 'team-tb-group');
+            groupBtn.classList.toggle('is-active', model.group === 'goal'); groupBtn.setAttribute('aria-pressed', String(model.group === 'goal')); newTask.before(groupBtn); }
             body.append(list, tb.live); // mock v4: phone cards keep the toolbar's side gutter
         }
         const openLeft = !query && !!model.cursor && model.totalOpen != null && model.rows.filter(t => bucket(t) !== 'done').length < model.totalOpen; // more open tasks than the pages loaded (#9121)

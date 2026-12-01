@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // #23424: the existing welcome steps get one Inbox-only group, with saved progress and no data migration.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
@@ -26,8 +27,7 @@ for(const width of [1280,390])for(const theme of ['light','dark']){
  await ev(`T.state.settings.inbox_welcome_done='guide,agent,team';import((window.__coralStatic||'/static/')+'welcome_items.js').then(m=>{m.syncWelcome();document.dispatchEvent(new CustomEvent('coral:welcome-changed'));return true})`);
  await waitFor(`${h}.textContent.includes('2 left')&&${h}.textContent.includes('3 of 5 done')`,'saved upgrade progress');
  assert.equal(await ev(`${body}.querySelectorAll('.nl-row').length`),2,'done steps stay gone');assert.equal(await ev(`[...document.querySelectorAll('.nl-group-head')].at(-1)===${h}`),true,'welcome group remains after real goals and untied items');await ev(`${h}.scrollIntoView({block:'start'});true`);await snap('partial');
- await ev(`document.querySelector('.nl-visible-group > button').click();true`);await waitFor(`!document.getElementById('needs-group-by-menu').hidden`,'group menu');
- await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b=>b.textContent==='None').click();true`);
+ await setNeedsToggle(ev, waitFor, false);
  await waitFor(`!document.querySelector('.nl-getting-started')&&document.querySelectorAll('.nl-row[data-needs-key*="welcome:"]').length===2`,'flat rows');
  assert.equal(await ev(`[...document.querySelectorAll('.nl-row[data-needs-key*="welcome:"]')].every(r=>r.querySelector('.ir-context').textContent.includes('Getting started'))`),true,'flat rows name their group');await snap('flat');
  await ev(`T.state.settings.inbox_welcome_done='guide,agent,team,asks';import((window.__coralStatic||'/static/')+'welcome_items.js').then(m=>{m.syncWelcome();document.dispatchEvent(new CustomEvent('coral:welcome-changed'));return true})`);
@@ -46,8 +46,7 @@ await ev(`(()=>{const f=window.fetch;window.__cliReady=false;window.fetch=(u,o)=
 await ev(`import((window.__coralStatic||'/static/')+'setup_agent.js').then(m=>m.readyProviders(true)).then(()=>true)`);
 await ev(`T.state.settings={...T.state.settings,inbox_welcome:'on',inbox_welcome_done:'',inbox_welcome_setup:'on'};window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
 await waitFor(`!!document.querySelector('.nl-visible-group > button')`,'group control returns');
-await ev(`document.querySelector('.nl-visible-group > button').click();true`);await waitFor(`!document.getElementById('needs-group-by-menu').hidden`,'group menu returns');
-await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b=>b.textContent==='Goal').click();true`);
+await setNeedsToggle(ev, waitFor, true);
 await waitFor(`document.querySelector('.nl-getting-started')?.textContent.includes('6 steps')`,'optional setup step makes six total');
 await ev(`T.state.settings.inbox_welcome_done='guide,agent,welcome,team,asks';import((window.__coralStatic||'/static/')+'welcome_items.js').then(m=>{m.syncWelcome();document.dispatchEvent(new CustomEvent('coral:welcome-changed'));return true})`);
 await waitFor(`document.querySelector('.nl-getting-started')?.textContent.includes('1 left')&&document.querySelector('.nl-getting-started')?.textContent.includes('5 of 6 done')`,'setup alone keeps the group open');

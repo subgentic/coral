@@ -4,6 +4,7 @@ import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
+const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
 const [{ rowOf, rowList, groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
@@ -38,6 +39,9 @@ document.addEventListener('click', e => {
     if (goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group', tintWhenGrouped = false } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
+    if (modes.length === 2) {
+        const box = el('span', `task-more ${cls}`), b = toolbarToggle('Group by goal', value === 'goal', on => change(on ? 'goal' : 'none'), 'task-more-btn'); b.id = id; box.append(b); return box;
+    }
     const box = sharedMenu(id, modes.map(([mode, label]) => ({ label, pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: `task-more ${cls}` });
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', (modes.find(m => m[0] === value) || modes[modes.length - 1])[1]), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim());
     if (tintWhenGrouped) b.classList.toggle('is-active', value !== 'none'); // Needs you only: tinted while grouped, as mock v4's Group by: Goal (Gemini NEEDS-MUST-6); Activity's stays plain, as its mock draws
@@ -45,8 +49,7 @@ export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['n
 }
 /** Show tasks: On or Off, beside Group by when grouped (goal #347, task #22404; the mock v4's "Show tasks: On"). */
 export function needsTasksButton(on, change) {
-    const box = sharedMenu('needs-show-tasks', [true, false].map(v => ({ label: v ? 'On' : 'Off', pressed: on === v, run: () => change(v) })), { label: 'Show tasks', wrapClass: 'task-more nl-visible-group nl-show-tasks' });
-    const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); b.classList.toggle('is-active', !!on); return box; // tinted while On (mock v4)
+    const box = el('span', 'task-more nl-visible-group nl-show-tasks'), b = toolbarToggle('Show tasks', on, change, 'task-more-btn'); b.id = 'needs-show-tasks'; box.append(b); return box;
 }
 /** A phone's chip for one active filter of Needs you: its words, cut once, and an x that takes the filter off (task #23413). The ledger's chip row and the filtered result's card both draw it. */
 export function needsFilterChip(f) { const label = safe(f.label), b = button('', 'btn btn-small nl-filter-chip', f.clear); b.append(el('span', 'nl-filter-chip-text', label), icon('close')); b.setAttribute('aria-label', `Remove filter ${label}`); return b; }

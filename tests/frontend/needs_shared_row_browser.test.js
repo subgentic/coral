@@ -113,11 +113,9 @@ const team = 'row-' + Date.now().toString(36);
                 const before = await ev(`window.__taskReads.length`);
                 assert.equal(await ev(`document.querySelectorAll('.nl-show-tasks').length + ':' + document.querySelectorAll('.nl-visible-group:not(.nl-show-tasks)').length`), '1:1', `${at}one Group by and one Show tasks after many draws`);
                 await ev(`(() => { const b = document.querySelector('.nl-show-tasks > button'); b.click(); return true; })()`);
-                await waitFor(`[...document.querySelectorAll('[role=menuitem], .menu-item')].some(b => b.textContent.trim() === 'Off' && b.getClientRects().length)`, `${at}the Show tasks menu`, 5000);
-                await ev(`[...document.querySelectorAll('[role=menuitem], .menu-item')].find(b => b.textContent.trim() === 'Off' && b.getClientRects().length).click(); true`);
                 await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length === 7`, `${at}Off: no task rows`, 8000);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row')].every(r => r.dataset.depth === '1' && /task #\\d+/.test(r.textContent))`), `${at}Off: each item one level in, its task on its line`);
-                assert.equal(await ev(`window.__taskReads.length`), before, `${at}Off asks nothing`); assert.equal(await ev(`[...document.querySelectorAll('.nl-show-tasks > button')].map(b => b.getAttribute('aria-label')).join()`), 'Show tasks: Off', `${at}the button says Off`);
+                assert.equal(await ev(`window.__taskReads.length`), before, `${at}Off asks nothing`); assert.equal(await ev(`[...document.querySelectorAll('.nl-show-tasks > button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false', `${at}the button says Off`);
                 await ev(`localStorage.removeItem('coral-inbox-needs-show-tasks'); true`);
             }
             console.log(`ok ${w}`);

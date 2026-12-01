@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // Group by is a choice per page (#22043, the Operator): changing it in Needs you no longer changes it in Activity, and the other way round. Each page reads and saves its own key
 // (Needs you: coral-inbox-group-mode, Activity: coral-inbox-activity-group-mode). A choice stored under the old shared key carries over to both pages once, on the first load after the split.
 // 1280 and 390 px. Activity's records are the fixture of activity_group_mode_browser.
@@ -30,8 +31,8 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
     if(!(await ev(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`)))await ev(`document.querySelector('.nl-phone-count')?.click();true`); // the phone keeps the tools behind the count line
     await waitFor(`document.querySelector('.nl-visible-group button')?.getClientRects().length>0`,at+"Needs you's Group by");}; // v19 Needs you: Group by is the Goal / None menu button beside the search
    const N='.nl-visible-group';
-   const value=cls=>cls===N?ev(`document.querySelector('.nl-visible-group button b').textContent.toLowerCase()`):ev(`({Day:'none',Goal:'goal','Goal & task':'task'})[document.querySelector('.al-visible-group button b').textContent]`);
-   const setNeeds=async v=>{await waitFor(`(() => { if (document.querySelector('.nl-visible-group [role=menu]:not([hidden])')) return true; document.querySelector('.nl-visible-group > button')?.click(); return false; })()`,at+'the Group by menu opens',10000);await ev(`[...document.querySelectorAll('.nl-visible-group [role=menuitemcheckbox]')].find(b=>b.textContent.trim().toLowerCase()==='${v}').click();true`);}; // opened until it is open: a late re-render closes the first one
+   const value=cls=>cls===N?ev(`document.querySelector('#needs-group-by').getAttribute('aria-pressed') === 'true' ? 'goal' : 'none'`):ev(`({Day:'none',Goal:'goal','Goal & task':'task'})[document.querySelector('.al-visible-group button b').textContent]`);
+   const setNeeds=v=>setNeedsToggle(ev,waitFor,v==='goal');
    const set=(cls,v)=>cls===N?setNeeds(v):ev(`(async()=>{const L={none:'Day',goal:'Goal',task:'Goal & task'};const t0=Date.now();while(!document.querySelector('.al-visible-group [role=menu]:not([hidden])')){document.querySelector('.al-visible-group > button')?.click();if(Date.now()-t0>10000)throw new Error('the Group by menu did not open');await new Promise(r=>setTimeout(r,50));}[...document.querySelectorAll('.al-visible-group [role=menuitemcheckbox]')].find(b=>b.textContent.trim()===L['${v}']).click();return true})()`);
    const stored=k=>ev(`localStorage.getItem('${k}')`);
    const A='.al-visible-group';

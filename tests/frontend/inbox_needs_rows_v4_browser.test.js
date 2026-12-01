@@ -43,8 +43,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
         check(on.depth === '2' && /#4.*Ship the release notes/.test(on.goal) && /#9.*Draft the notes/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
         // Show tasks Off: the task is named on the row's own line, as a link
         await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
-        await waitFor(`[...document.querySelectorAll('[role=menuitem], .menu-item')].some(b => b.textContent.trim() === 'Off' && b.getClientRects().length)`, 'the Show tasks menu', 5000);
-        await ev(`[...document.querySelectorAll('[role=menuitem], .menu-item')].find(b => b.textContent.trim() === 'Off' && b.getClientRects().length).click(); true`);
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));

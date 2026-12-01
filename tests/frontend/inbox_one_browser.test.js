@@ -1,3 +1,4 @@
+const { setNeedsToggle } = require('./helpers/needs_toggle');
 // The dashboard's own Inbox on the shared sidebar (#7472, part 2 of one sidebar, UI/UX's audit c2596330 and its answers on the board): three groups (Needs you, Tasks, Saved) with counts, Needs you and Tasks listing
 // their rows and Saved its header; one search box that names the group on screen and searches it, Display options (Saved's Filters and Sort) for Saved only; a group's name opens a table at 20/700 with its count
 // (Needs you: Item, Team, When, and Folder, Asks and Goal columns when a row has one; Tasks: the one task row, State, Task, Priority, Team, Updated; Saved: Message, Saved, State, Action, with Open and Done as chips with counts and one Done or Reopen
@@ -122,9 +123,7 @@ const AGENTS = (waiting) => waiting ? [
             await shot(`inbox-one-needs-${w}`);
             // Goal context formerly occupied a column. In the ledger's flat view it
             // stays an actual link inline before the team (#22746), with the title in its hover/accessible name.
-            await ev(`document.querySelector('#group-table-view .nl-visible-group > button').click(); true`);
-            await waitFor(`!!document.querySelector('#needs-group-by-menu button')`, at + 'Group by choices');
-            await ev(`[...document.querySelectorAll('#needs-group-by-menu button')].find(b => b.textContent.trim() === 'None').click(); true`);
+            await setNeedsToggle(ev, waitFor, false);
             const goalRef = `document.querySelector('#group-table-view .nl-permission .ir-title-meta .ir-refs a.ir-numbered[title="#5 Ship 169"]')`;
             await waitFor(`${goalRef}`, at + 'the flat row retains its inline goal link');
             assert.deepEqual(await ev(`(() => { const a = ${goalRef}; return [a.textContent, a.getAttribute('aria-label'), a.closest('.ir-row').querySelector('.ir-side > .ir-team .team-label-link')?.textContent.trim()]; })()`), ['#5', '#5 Ship 169', 'team-a'], at + 'number only, full accessible name, and the team in the team column');

@@ -1,8 +1,8 @@
 /* Activity's top line (inbox mock v4, task #22621): search, Group by, one Important toggle, then the shared Filters icon at the right end; the kinds are a section of the Filters panel. Lazy: loaded by activity_kind_menu.js, not at start. */
 .team-tb-pills.al-tabs-gone { display: none !important; }
 .al-bar .list-bar-search-row > .al-important { flex: none; margin: 0; white-space: nowrap; min-height: var(--toolbar-control-h, 32px); background: transparent; border: 1px solid var(--control-border); color: var(--text-primary); font-weight: var(--fw-regular); }
-.al-bar .list-bar-search-row > .al-important[aria-pressed="true"] { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent); }
-[data-theme="light"] .al-bar .list-bar-search-row > .al-important[aria-pressed="true"] { color: var(--accent-dim); }
+:is(.al-bar .list-bar-search-row > .al-important, .toolbar-toggle)[aria-pressed="true"] { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent); }
+[data-theme="light"] :is(.al-bar .list-bar-search-row > .al-important, .toolbar-toggle)[aria-pressed="true"] { color: var(--accent-dim); }
 .al-bar .list-bar-search-row > .al-important:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* the mock: a search of its own size, Group by after it, then Important at the right; the Filters icon (the ruling's one difference) after Important at the end */
 #group-table-view .al-bar .list-bar-search-row > .list-bar-search-wrap { flex: 0 1 12rem; max-width: 12rem; }

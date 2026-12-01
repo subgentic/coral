@@ -1,4 +1,5 @@
-// Group by (#14729, then v19 and the row library, task #22474): Needs you's toolbar menu has Goal (the default: one goal head per goal folding its rows, one list with no Questions / To review subheads,
+const { setNeedsToggle } = require('./helpers/needs_toggle');
+// Group by (#14729, then v19 and the row library, task #22474): Needs you's toolbar toggle has Goal (the default: one goal head per goal folding its rows, one list with no Questions / To review subheads,
 // and with Show tasks On a task's row over its items) and None (flat rows); the choice is kept in this browser (it survives a reload) and the old keys map to it. A phone draws no menu but says
 // "Group: Goal" and "Tasks: On" as chips above the list. 1280 and 390 px. Derived from inbox_task_threads_browser (its goal/task fixture).
 const assert = require('node:assert/strict');
@@ -35,15 +36,15 @@ const BASE = require('./test_base').BASE;
                     : s.session_id === 'stray-dev' ? { ...s, ...waiting, waiting_kind: 'permission', waiting_summary: 'Allow a stray command?' } : s); return true; })`);
             await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 10`, `${at}the ten items`, 20000);
-            // v19: Needs you's Group by is a visible two-choice menu in the toolbar line, "Group by: Goal" or "None" (the Filters field and "Goal and task" are not drawn there; task headings are gone, ruling #287703)
+            // v19: Needs you's Group by is a native Group by goal toggle in the toolbar line (the Filters field and "Goal and task" are not drawn there; task headings are gone, ruling #287703)
             const menuBtn = `document.querySelector('#group-table-view .nl-visible-group button')`;
             const word = () => ev(`(${menuBtn} || {}).textContent`);
-            const pick = async label => { await ev(`${menuBtn}.click(); true`); await waitFor(`!![...document.querySelectorAll('.nl-visible-group .menu-item, .nl-visible-group [role=menuitem]')].find(i => i.textContent.trim() === '${label}')`, `${at}the ${label} choice`, 4000); await ev(`[...document.querySelectorAll('.nl-visible-group .menu-item, .nl-visible-group [role=menuitem]')].find(i => i.textContent.trim() === '${label}').click(); true`); };
+            const pick = label => setNeedsToggle(ev, waitFor, label === 'Goal');
             const counts = () => ev(`({ goals: document.querySelectorAll('#group-table-view .nl-group-head.nl-goal').length, tasks: document.querySelectorAll('.dt-group-task').length, rows: document.querySelectorAll('#group-table-view .nl-row').length })`);
             if (!mobile) {
             await waitFor(`!!${menuBtn}`, `${at}the Group by menu`, 8000);
-            check(/^Group by: Goal/.test(await word()), `${at}Group by reads Goal by default (a fresh browser groups by goal): ` + await word());
-            check(await ev(`(() => { const b = ${menuBtn}, r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && b.getAttribute('aria-label') === 'Group by: Goal'; })()`), `${at}the menu is on screen and named`);
+            check((await word()) === 'Group by goal', `${at}Group by reads Goal by default (a fresh browser groups by goal): ` + await word());
+            check(await ev(`(() => { const b = ${menuBtn}, r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && b.textContent === 'Group by goal' && b.getAttribute('aria-pressed') === 'true'; })()`), `${at}the toggle is on screen and named`);
             } else check(await ev(`!${menuBtn} || ${menuBtn}.getClientRects().length === 0`), `${at}the phone's Needs you draws no Group by menu (the v19 phone header has the count and Select only)`);
             let c = await counts();
             check(c.goals >= 1 && c.tasks === 0, `${at}Goal: a heading per goal and no task headings: ` + JSON.stringify(c));
@@ -57,7 +58,7 @@ const BASE = require('./test_base').BASE;
             if (!mobile) {
             await pick('None'); await waitFor(`document.querySelectorAll('#group-table-view .nl-group-head').length === 0`, `${at}None: the headings are gone`, 8000);
             c = await counts();
-            check(c.goals === 0 && c.tasks === 0 && c.rows >= 10 && /^Group by: None/.test(await word()), `${at}None: no headings, every item a plain row, the menu says None: ` + JSON.stringify(c));
+            check(c.goals === 0 && c.tasks === 0 && c.rows >= 10 && await ev(`${menuBtn}.getAttribute('aria-pressed') === 'false'`), `${at}None: no headings, every item a plain row, the toggle is off: ` + JSON.stringify(c));
             check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'none', `${at}None is kept in this browser`);
             await pick('Goal'); await waitFor(`document.querySelectorAll('#group-table-view .nl-group-head.nl-goal').length >= 1`, `${at}Goal again: the headings are back`, 8000);
             check(await ev(`localStorage.getItem('coral-inbox-group-mode')`) === 'goal', `${at}Goal is kept too`);
@@ -69,7 +70,7 @@ const BASE = require('./test_base').BASE;
                 await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
                 let v;
                 if (mobile) { await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length >= 10`, `${at}the rows after the reload`, 15000); v = (await ev(`document.querySelectorAll('#group-table-view .nl-group-head').length`)) > 0 ? 'Goal' : 'None'; }
-                else { await waitFor(`!!${menuBtn}`, `${at}the Group by menu after the reload`, 15000); v = (await word()).replace(/^Group by:\s*/, '').replace('expand_more', '').trim(); }
+                else { await waitFor(`!!${menuBtn}`, `${at}the Group by menu after the reload`, 15000); v = await ev(`${menuBtn}.getAttribute('aria-pressed') === 'true' ? 'Goal' : 'None'`); }
                 await ev(`sessionStorage.removeItem('keep-group-keys'); true`);
                 return v;
             };
@@ -85,5 +86,5 @@ const BASE = require('./test_base').BASE;
         }
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
-    console.log('PASS Group by: Goal and None in the toolbar menu, kept, at 1280 and 390');
+    console.log('PASS Group by: Goal and None in the toolbar toggle, kept, at 1280 and 390');
 })().catch(e => { console.error(e); process.exit(1); });
