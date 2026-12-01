@@ -38,6 +38,7 @@ const EXTERNAL = /^(cm-|xterm|hljs|material-icons|ͼ)/;
 const builtFrom = (c, pre) => [...pre].some(p => c.startsWith(p));
 // Built some other way, each with the reason (a class whose name comes from a value the page gets, not from a literal).
 const DYNAMIC = [
+    [/^ir-(goal)$/, 'inbox_row.js rowOf builds ir-${kind} from the row model kind (a goal row is kind goal)'],
     [/^server-(online|unauthorized|unknown|unreachable|stale)$/, 'server_status.js builds server-${status} from the machine state (one-word prefix)'],
     [/^availability-(waiting|task_idle|available)$/, 'team_availability.js builds availability-${key} from the summary keys (one-word prefix)'],
     [/^md-(h[1-6]?|partial)$/, 'vendor/safe-markdown.js (the renderer shared with Coral Hub, byte for byte; vendor/ is not scanned) builds the md-h heading (and its level, md-h1 to md-h6) and the md-partial "shown in part" note'],
