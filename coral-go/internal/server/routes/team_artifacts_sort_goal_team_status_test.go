@@ -39,11 +39,11 @@ func sortWordIDs(rows []teamArtifact) string {
 }
 
 func TestGoalTeamAndStatusSortWordsOrderTheWholeList(t *testing.T) {
-	// Ties fall back to the plain list's order (newest first); a row with no text is last in both directions.
+	// Ties fall back to the plain list's order (newest first); a row with no goal, team or uploader is last in both directions.
 	want := map[string]string{
 		"goal": "ecdab", "goal_desc": "adecb",
 		"team": "ceadb", "team_desc": "deacb",
-		"status": "cdeab", "status_desc": "eadcb",
+		"status": "bcdea", "status_desc": "eadcb", // status: a file not in review is the first word A to Z and the last Z to A, so the two directions differ (task #23301)
 	}
 	for w, ids := range want {
 		require.True(t, validTeamArtifactSort(w), w)
@@ -91,4 +91,27 @@ func TestGoalTeamAndStatusSortsPageByACursor(t *testing.T) {
 		}
 		require.Equal(t, wantIDs, got, w+": the pages walk the whole list in its order, each file once")
 	}
+}
+
+// Task #23301: the Type sorts order by the word the list shows (Word document, Markdown, PNG), not by the media type behind it.
+func TestTypeSortsOrderByTheWordTheListShows(t *testing.T) {
+	mk := func(id, name, media string) teamArtifact {
+		return teamArtifact{ID: id, Name: name, MediaType: media, CreatedAt: "2026-11-01T00:00:00Z", Source: "upload", Available: true}
+	}
+	rows := []teamArtifact{
+		mk("a", "x.bin", "application/octet-stream"), // File
+		mk("b", "pic.png", "image/png"),              // PNG
+		mk("c", "page.html", "text/html"),            // HTML
+		mk("d", "notes.md", "text/markdown"),         // Markdown
+		mk("e", "plan.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), // Word document
+	}
+	for i := range rows {
+		rows[i].index = i
+	}
+	require.Equal(t, "File", artifactTypeWord("application/octet-stream", "x.bin"))
+	require.Equal(t, "Word document", artifactTypeWord("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "plan.docx"))
+	require.Equal(t, "Word document", artifactTypeWord("application/octet-stream", "Plan.DOCX"), "the extension is read first")
+	// A to Z by label: File, HTML, Markdown, PNG, Word document (the media types would say image/png, text/html, ... another order).
+	require.Equal(t, "acdbe", sortWordIDs(sortedByKey(rows, "type")))
+	require.Equal(t, "ebdca", sortWordIDs(sortedByKey(rows, "type_desc")))
 }

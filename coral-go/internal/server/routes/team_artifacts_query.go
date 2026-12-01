@@ -656,7 +656,7 @@ type artifactSortKey struct {
 	At       string
 	Name     string
 	Size     int64
-	Type     string // the media type, lowercase (the type sorts); a cursor carries it only for them
+	Type     string // the type's word as the list shows it (artifactTypeWord, lowercase): the type sorts order by what a person reads (task #23301); a cursor carries it only for them
 	Tags     string // the tags joined, the first words (the tags sorts)
 	Uploader string
 	Goal     string // the goal's title, lowercase (the goal sorts, #22417)
@@ -682,7 +682,7 @@ func keyOfP(it *teamArtifact) artifactSortKey {
 		tie = it.BoardID + "\x00" + it.ID // the cross-team list: one digest in two teams is two rows, in a total order
 	}
 	sum := sha256.Sum256([]byte(tie))
-	return artifactSortKey{Goal: clipKey(strings.ToLower(strings.TrimSpace(it.GoalTitle)), cursorTextRunes), Team: clipKey(strings.ToLower(strings.TrimSpace(it.Team)), cursorTextRunes), Status: artifactStatusWord(it), Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: it.CreatedAt, Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(strings.TrimSpace(it.MediaType)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
+	return artifactSortKey{Goal: clipKey(strings.ToLower(strings.TrimSpace(it.GoalTitle)), cursorTextRunes), Team: clipKey(strings.ToLower(strings.TrimSpace(it.Team)), cursorTextRunes), Status: artifactStatusWord(it), Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: it.CreatedAt, Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(artifactTypeWord(it.MediaType, it.Name)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
 }
 
 // sortedByKey is set in the order of sortName with each row's key made once: the comparison made two keys (a hash, a lower-casing, a copy of two large rows) for every pair, 20,000 rows' worth of them for every
@@ -761,8 +761,11 @@ func artifactAfter(sortName string, a, b artifactSortKey) bool {
 			return wordAfter(sortName == "team_desc", a.Team, b.Team)
 		}
 	case "status", "status_desc":
-		if a.Status != b.Status {
-			return wordAfter(sortName == "status_desc", a.Status, b.Status)
+		if a.Status != b.Status { // "" (not in review) is a state like the others, first when A to Z and last when Z to A: a list of one waiting file and three others reads differently each way (task #23301)
+			if sortName == "status_desc" {
+				return a.Status < b.Status
+			}
+			return a.Status > b.Status
 		}
 	case "tags", "tags_desc":
 		if a.Tags != b.Tags {
@@ -1345,4 +1348,38 @@ func sortedDigestKeys(m map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// artifactTypeWord is the word the list's Type column shows for a file (the dashboard's typeText in artifact_item.js, with its kind table in artifact_kinds.js): the type sorts order by it, not by the media type behind it (task #23301).
+func artifactTypeWord(mediaType, name string) string {
+	mime := strings.ToLower(strings.TrimSpace(strings.SplitN(mediaType, ";", 2)[0]))
+	named := map[string]string{"text/markdown": "Markdown", "text/x-markdown": "Markdown", "text/html": "HTML", "application/xhtml+xml": "HTML", "application/json": "JSON", "application/pdf": "PDF", "text/plain": "Text", "text/csv": "CSV", "image/png": "PNG"}
+	if w, ok := named[mime]; ok {
+		return w
+	}
+	for prefix, w := range map[string]string{"image/": "Image", "audio/": "Audio", "video/": "Video"} {
+		if strings.HasPrefix(mime, prefix) {
+			return w
+		}
+	}
+	ln := strings.ToLower(name)
+	for _, ext := range []string{".md", ".markdown", ".mdown"} {
+		if strings.HasSuffix(ln, ext) {
+			return "Markdown"
+		}
+	}
+	kindByExt := map[string]string{"doc": "Word document", "docx": "Word document", "xls": "Excel spreadsheet", "xlsx": "Excel spreadsheet", "ppt": "PowerPoint presentation", "pptx": "PowerPoint presentation", "odt": "Document", "ods": "Spreadsheet", "odp": "Presentation", "zip": "ZIP archive", "pdf": "PDF"}
+	kindByType := map[string]string{"msword": "doc", "vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "vnd.ms-excel": "xls", "vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx", "vnd.ms-powerpoint": "ppt", "vnd.openxmlformats-officedocument.presentationml.presentation": "pptx", "zip": "zip", "pdf": "pdf"}
+	if i := strings.LastIndex(ln, "."); i >= 0 && i < len(ln)-1 {
+		if w, ok := kindByExt[ln[i+1:]]; ok {
+			return w
+		}
+	}
+	if w, ok := kindByExt[kindByType[strings.TrimPrefix(mime, "application/")]]; ok {
+		return w
+	}
+	if strings.HasPrefix(mime, "text/") {
+		return "Text"
+	}
+	return "File"
 }
