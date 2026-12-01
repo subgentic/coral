@@ -1,4 +1,5 @@
 import { importOnce } from './import_once.js';
+const { shortTitle } = await importOnce('./goal_short.js');
 export const { openQuestion } = await importOnce('./needs_open_text.js');
 import { serverUrl } from './server_base.js';
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
@@ -6,7 +7,7 @@ import { serverFilter } from './inbox_servers.js';
 /* The Inbox Needs you folder's search, pills and Filters (#8604, UI/UX #8589 section 9): what they are, how they are kept in the browser, and how a waiting agent is matched against them. Pure (no DOM; it
  * imports the model and the browser store) so it is tested on its own; inbox_toolbar.js draws the controls on the shared list bar. Every field is one the rows already carry (the agent, its team, the kind of
  * what it waits on, since when): no server field. */
-import { defineFilters } from './filter_model.js';
+import { defineFilters, text } from './filter_model.js';
 import { browserLocal } from './safe_storage.js';
 
 /** What an agent waits on, as the pills say it: its permission, its question, or anything else (an input request, a plan, a prompt only the screen showed). */
@@ -25,13 +26,15 @@ const model = defineFilters({
     kind: { type: 'choice', values: KINDS }, // the pills of the toolbar: a shortcut of this field, so it has no chip of its own
     team: { type: 'custom', empty: '', clean: v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) : ''), filtered: v => !!v, chip: v => `Team: ${v}`, clear: f => ({ ...f, team: '' }) },
     agent: { type: 'text', max: 80, chip: v => `Agent: ${v}` },
-    goal: { type: 'text', max: 200, chip: v => `Goal: ${v}` }, // the goal a row's task serves, or "No goal" (#8917)
+    goal: { type: 'text', max: 200, chip: v => `Goal: ${shortTitle(v)}` }, // the goal a row's task serves, or "No goal" (#8917); named by its short title, cut once (a goal's title is the team's whole first request, task #23413)
     longer: { type: 'choice', values: LONGER, chip: v => `Waiting longer than ${LONGER_LABEL[v]}` },
     sort: { type: 'order', values: SORTS, default: 'newest' }, // newest first (#11552, the operator); Blocking first is one pick away and, once picked, kept
 });
 export const { EMPTY, clean, isFiltered, isQuery, chips, without } = model;
 
 export const storageKey = () => 'coral-inbox-needs-filters';
+/** The empty card's filter names as a sentence: one full stop, none after a name already cut with an ellipsis, so never "…." (task #23413). */
+export const sentence = names => /[.…]$/.test(names) ? names : `${names}.`;
 const kept = model.persist(storageKey);
 /** The filters kept in this browser for the folder (the search words are not kept), or the empty ones. */
 export const loadFilters = () => ({ ...kept.load('inbox-needs', browserLocal), q: '' });
@@ -99,7 +102,7 @@ export function matches(s, f, ctx, now = Date.now()) {
     if (c.kind && kindOf(s) !== c.kind) return false;
     if (c.team && ctx.teamOf(s) !== c.team) return false;
     if (c.agent && ctx.nameOf(s) !== c.agent) return false;
-    if (c.goal && ctx.goalOf && ctx.goalOf(s) !== c.goal) return false;
+    if (c.goal && ctx.goalOf && text(ctx.goalOf(s), 200) !== c.goal) return false; // the row's goal as the filter keeps it: a goal's title is the team's whole first request, often past the filter's 200 characters (task #23413, beta walk 6 M1: its own question hidden)
     if (c.longer) {
         const since = Date.parse(s.waiting_since || '');
         if (!Number.isFinite(since) || now - since < Number(c.longer) * 60000) return false; // no time to go by is not "longer than"

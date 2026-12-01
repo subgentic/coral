@@ -48,6 +48,8 @@ export function needsTasksButton(on, change) {
     const box = sharedMenu('needs-show-tasks', [true, false].map(v => ({ label: v ? 'On' : 'Off', pressed: on === v, run: () => change(v) })), { label: 'Show tasks', wrapClass: 'task-more nl-visible-group nl-show-tasks' });
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Show tasks: '), el('b', '', on ? 'On' : 'Off'), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim()); b.classList.toggle('is-active', !!on); return box; // tinted while On (mock v4)
 }
+/** A phone's chip for one active filter of Needs you: its words, cut once, and an x that takes the filter off (task #23413). The ledger's chip row and the filtered result's card both draw it. */
+export function needsFilterChip(f) { const b = button('', 'btn btn-small nl-filter-chip', f.clear); b.append(el('span', 'nl-filter-chip-text', f.label), icon('close')); b.setAttribute('aria-label', `Remove filter ${f.label}`); return b; }
 const OPEN = '[data-ir-ctl=open]'; let held = null; // a ledger row's Open: its agent's name, or its file (#22291, QA2's SHOULD on task #22238: never the row's first button, which may be Select)
 /** Needs you was left for another folder: its next drawing is a fresh open, and no row it had the keyboard on takes it back (#12319, needs_opener_spent; task #22535). */
 export function forgetNeedsFocus() { held = null; }
@@ -57,7 +59,9 @@ export function needsLedger(cfg) {
     const summary = el('div', 'nl-summary'), lists = el('div', 'nl-lists'); root.append(summary, phoneChips(), lists);
     function phoneChips() { // a phone's Group by and Show tasks, said under its header as mock v4 draws them (task #22459): read-only, a tap opens the toolbar at that control
         const box = el('div', 'nl-phone-chips'), chip = (word, value, sel) => { const b = button('', 'btn btn-small nl-phone-chip', () => { if (!root.classList.contains('nl-tools-open')) document.getElementById('top-phone-bar')?.querySelector('.nl-phone-summary')?._toggleTools?.(); requestAnimationFrame(() => document.querySelector(`${sel} button`)?.focus()); }); b.append(el('span', 'nl-phone-chip-key', `${word}: `), value); b.setAttribute('aria-label', `${word}: ${value}. Show the search and filters`); return b; };
-        box.append(chip('Group', cfg.groupLabel || (cfg.grouped ? 'Goal' : 'None'), '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped && !cfg.groupHeads) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks')); return box;
+        box.append(chip('Group', cfg.groupLabel || (cfg.grouped ? 'Goal' : 'None'), '.nl-visible-group:not(.nl-show-tasks)')); if (cfg.grouped && !cfg.groupHeads) box.append(chip('Tasks', cfg.showTasks ? 'On' : 'Off', '.nl-show-tasks'));
+        for (const f of cfg.filterChips || []) box.append(needsFilterChip(f)); // an active filter always shows, with its own way off (task #23413: a goal page's Review them left one on, unseen)
+        return box;
     }
     new ResizeObserver(() => { for (const sep of root.querySelectorAll('.nl-sep')) { const next = sep.nextElementSibling; sep.classList.toggle('nl-sep-end', !!next && next.getBoundingClientRect().top >= sep.getBoundingClientRect().bottom - 1); } }).observe(root); // a part that drops to the next line (a 44 px task link at 390) leaves no dot at the end of the line above (task #22344, 'Pilot Lead ·'); hidden, not removed, so the line never reflows
     { const was = held; // the keyboard was on a row when the list is drawn again (an agent stopped waiting, a question changed): if the redraw left it on the page, it goes back to that control of the row, its Open, or the row that took its place (#10560, the table's rule, kept on the ledger: #22291)
@@ -99,7 +103,7 @@ export function needsLedger(cfg) {
         const phoneTitle = phoneSummary.querySelector('.nl-phone-title') || el('strong', 'nl-phone-title', 'Needs you');
         const phoneCount = phoneSummary.querySelector('.nl-phone-count') || button('', 'btn btn-quiet nl-phone-count', () => phoneSummary._toggleTools());
         const phoneSelect = phoneSummary.querySelector('.nl-phone-select') || button('', 'btn btn-quiet nl-phone-select', () => phoneSummary._select());
-        phoneCount.textContent = cfg.phoneCount?.() ?? `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`; // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162) // '+' while files for review are still to read: a lower bound (#16619)
+        phoneCount.textContent = cfg.phoneCount?.() ?? (cfg.counts ? `${cfg.counts.all}${cfg.more ? '+' : ''} · ${cfg.counts.unread} new` : `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`); // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162); filtered: the counts of every item, as the badge says (task #23413) // '+' while files for review are still to read: a lower bound (#16619)
         phoneSelect.textContent = selecting || selected.length ? 'Cancel' : 'Select';
         if (!phoneTitle.isConnected || !phoneCount.isConnected || !phoneSelect.isConnected) phoneSummary.replaceChildren(phoneTitle, phoneCount, phoneSelect);
         phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-label', 'Show Needs you search and filters');
