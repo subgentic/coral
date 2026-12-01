@@ -1,4 +1,4 @@
-// Docs with no documentation in the build says so on the screen a person is looking at (#10266 point 1): a wide screen's content pane and a phone's list, which is the phone's page and was left blank.
+// #23424: the bundled illustrated guide stays available in Docs even if the agent-docs API has no topics.
 // 390 and 1280 px; /api/agent-docs is stubbed to answer an empty list. Isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -15,12 +15,11 @@ const { coralReady } = require('./helpers/wait');
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`(() => { const R = window.fetch; window.fetch = (u, o) => /\\/api\\/agent-docs(\\?|$)/.test(String(u && u.url || u)) ? Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } })) : R(u, o); return true; })()`);
             await ev(`window.switchNavTab('docs'); true`);
-            await waitFor(`document.getElementById('docs-view') && document.getElementById('docs-view').getClientRects().length > 0 && !/Loading/.test(document.getElementById('docs-content').textContent)`, `${w}: the docs tab loaded`, 8000);
-            const seen = await ev(`(() => { const shown = e => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-                const els = [...document.querySelectorAll('#docs-view .empty-state, #docs-view [id^="docs-"]')].filter(shown);
-                return els.map(e => e.textContent.trim()).filter(t => /No documentation/.test(t)); })()`);
-            assert.ok(seen.length > 0, `${w}: a visible line says there is no documentation (${w < 500 ? 'a phone shows the list' : 'the content pane'})`);
+            await waitFor(`!!document.querySelector('#docs-nav-list [data-doc="coral-guide"]')`, `${w}: bundled guide remains available`, 8000);
+            assert.equal(await ev(`document.querySelectorAll('#docs-nav-list [data-doc]').length`), 1, 'only the bundled guide is listed');
+            await ev(`document.querySelector('#docs-nav-list [data-doc="coral-guide"]').click();true`);
+            await waitFor(`document.querySelector('#docs-content h1')?.textContent.includes('Getting started with Coral')`, `${w}: bundled guide opens`, 10000);
         }
-        console.log('PASS Docs with none: the page says so at 1280 and 390');
+        console.log('PASS Docs with no API topics retains the bundled guide at 1280 and 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -30,7 +30,7 @@ let docsQuery = '';   // the sidebar search's text, lower case
 
 // ── Groups (#7443, #10093): Getting started, Guides and Developer docs ────────────────
 // The list the server sends has no groups; these topics are the ones a new reader starts with, in this order ("How do I...?" first, then Quickstart); every other topic, the API reference included, is for developers.
-const GETTING_STARTED_ORDER = ['coral-guide', 'how-do-i', 'quickstart', 'key-concepts', 'using-the-dashboard', 'skills', 'worked-demos', 'workflow-quickstart', 'troubleshooting'];
+const GETTING_STARTED_ORDER = ['how-do-i', 'quickstart', 'key-concepts', 'using-the-dashboard', 'skills', 'worked-demos', 'workflow-quickstart', 'troubleshooting', 'coral-guide'];
 const GETTING_STARTED = new Set(GETTING_STARTED_ORDER);
 // The pages about Coral's own API, files and hooks: a newcomer's search lists the guides first and these after them, under their own name, not hidden (walk 79, #19273).
 const DEVELOPER = new Set(['README', 'sessions', 'session-history', 'websockets', 'ui-hooks', 'agent-ui', 'agent-tasks', 'task-workflows', 'merge-queue', 'resource-queue', 'board', 'cross-team', 'hooks', 'team-config', 'auth', 'redaction', 'hub', 'settings-system', 'jobs', 'workflows']);
@@ -43,7 +43,7 @@ const titleOf = d => d.title || d.name;
 // The search reads the topics' text too (#9965: "add a member" found nothing because only titles were searched): each topic's text is read once, on the first search, and kept lower case.
 const docText = new Map(), docRaw = new Map(); let docTextLoad = null, docTextReady = false; // docRaw: the text as written, for the snippet under a hit (#10093)
 function loadDocText() {
-    if (!docTextLoad) docTextLoad = Promise.all(docsList.map(async d => { const c = await fetchDocContent(d.name); if (c && c.content) { docRaw.set(d.name, String(c.content)); docText.set(d.name, String(c.content).toLowerCase()); } })).then(() => { docTextReady = true; });
+    if (!docTextLoad) docTextLoad = Promise.all(docsList.filter(d => d.name !== 'coral-guide').map(async d => { const c = await fetchDocContent(d.name); if (c && c.content) { docRaw.set(d.name, String(c.content)); docText.set(d.name, String(c.content).toLowerCase()); } })).then(() => { docTextReady = true; });
     return docTextLoad;
 }
 // The search (#10093, #10484): small words are dropped (how, do, I, to, the, on, my, use ... say nothing about which topic), the words may come in any order, a topic with ANY of the remaining words is a hit, and the
