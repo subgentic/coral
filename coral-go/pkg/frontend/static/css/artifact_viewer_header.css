@@ -20,7 +20,7 @@
 .artifact-viewer-header { position: relative; } /* the version list hangs from the header row, so it is as wide as the dialog allows and never past its edge (#12223 review) */
 .artifact-viewer-chips .av-pop { left: 0; right: auto; max-width: 100%; }
 @media (max-width: 768px) {
-    .artifact-viewer-menu { max-width: calc(100% - 16px); right: 8px; } /* the full-width phone dialog keeps 8 px beside the menu (task #23425) */
+    .artifact-viewer-menu { min-width: min(13rem, calc(100% - 16px)); max-width: calc(100% - 16px); right: 8px; } /* the full-width phone dialog keeps 8 px beside the menu (task #23425) */
     .artifact-viewer-chips .av-bar { flex-wrap: wrap; max-width: 100%; order: -1; } /* at 200% text the version buttons wrap instead of running off the screen */
     .artifact-viewer-chips .av-pop { left: 8px; right: 8px; min-width: 0; max-width: none; }
     /* two thin rows: the name and the ⋯ button, then the chips (version, status, Comments); Approve and Request changes are in the bar at the bottom (#12226) */
