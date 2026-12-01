@@ -1096,12 +1096,12 @@ function firstTaskTitle(text) {
 /** The first task as a task of the team, assigned to its lead (titled by its first sentence, the whole text the body), and, when asked, the team's goal with the task under it. A refusal is said in a toast and the board line still goes (#10007, #10279). */
 async function addFirstTask(key, lead, goal, saveGoal = false) {
     const title = firstTaskTitle(goal);
-    const makeGoal = async () => { // the first task is also the team's goal, and the task is listed under it (#10279)
+    const makeGoal = async (required = false) => { // the first task is also the team's goal, and the task is listed under it (#10279)
         try {
             const g = await goalWrite(key, 'goal_create', 0, '/goals', 'POST', { title, ...(goal !== title ? { outcome: goal } : {}), subscriber_id: OPERATOR_ID }); // previewed first when the Hub asks for it (#13503)
             if (!g.ok) throw new Error(String(g.status));
             const id = Number((await g.json()).id) || null;
-            if (id) showToast("Your first task is saved as the team's goal: it is on the Goals tab."); // the Goals 1 that appears says where it came from (#10532)
+            if (id) showToast(required ? "This team requires a goal for every task, so your first task was saved as its goal: it is on the Goals tab." : "Your first task is saved as the team's goal: it is on the Goals tab."); // the Goals 1 that appears says where it came from (#10532); made though the switch was off, it says why (task #23419)
             return id;
         } catch { showToast('The team started, but its goal was not saved. Add it on the Goals tab.', true); return null; }
     };
@@ -1115,7 +1115,7 @@ async function addFirstTask(key, lead, goal, saveGoal = false) {
         let r = await send();
         if (r.status === 400 && !goalId && await r.clone().json().then(j => j && j.code === 'goal_required', () => false)) {
             // The team requires a goal for every task (a planning-approval choice sets that) and the person did not ask to save this one as the goal: the goal is made after all, so the task is accepted (#20019)
-            goalId = await makeGoal();
+            goalId = await makeGoal(true);
             if (goalId) r = await send();
         }
         if (!r.ok) throw new Error(String(r.status));
