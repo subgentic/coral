@@ -2,7 +2,7 @@
 import { serverFetch } from './server_base.js';
 export async function linkSiblings(root, { server, board, filename, open }) {
     const refs = [...root.querySelectorAll('a[data-file-ref-raw]')];
-    const plain = a => { const path = a.getAttribute('data-file-ref-raw'), span = document.createElement('span'); span.textContent = a.textContent === path ? path : `${a.textContent} (${path})`; a.replaceWith(span); };
+    const plain = a => { const path = a.getAttribute('data-file-ref-raw'), span = document.createElement('span'); span.className = 'blocked-link'; span.title = `Link not opened: ${path}`; span.textContent = a.textContent === path ? path : `${a.textContent} (${path})`; a.replaceWith(span); };
     if (!refs.length) return;
     if (!board) { refs.forEach(plain); return; }
     let rows = [], cursor = '';
