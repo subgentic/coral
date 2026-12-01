@@ -350,3 +350,55 @@ func TestALeftoverWaitOfAnEarlierSessionDoesNotMakeAnAgentFree(t *testing.T) {
 	_, out := rig.send(cid, "Dev")
 	assert.Equal(t, map[string]string{"Dev": "queued"}, states(out), "the wait row names another session: the agent is mid-turn, so the comment is held")
 }
+
+// Task #23596: a long turn does not hold a comment for ever. After commentHoldMax it is delivered mid-turn (a fake clock: flushHeldComments takes the time).
+func TestAHeldCommentIsDeliveredOnceTheTurnHasLastedPastTheCap(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.turn(1, "Dev", "prompt_submit") // a long turn that never ends in this test
+	cid := rig.ownerComment("LONG-TURN-COMMENT")
+	code, out := rig.send(cid, "Dev")
+	require.Equal(t, http.StatusOK, code, fmt.Sprint(out))
+	require.Equal(t, map[string]string{"Dev": "queued"}, states(out))
+	start := time.Now()
+	rig.h.flushHeldComments(context.Background(), start.Add(commentHoldMax-time.Second))
+	assert.Empty(t, rig.operatorMessages(), "just under the cap: still held")
+	assert.True(t, rig.askQueued(cid, 1))
+	rig.h.flushHeldComments(context.Background(), start.Add(commentHoldMax+time.Minute))
+	msgs := rig.operatorMessages()
+	require.Len(t, msgs, 1, "past the cap it is delivered although the turn goes on")
+	assert.Contains(t, msgs[0].Content, "LONG-TURN-COMMENT")
+	assert.False(t, rig.askQueued(cid, 1), "no longer held: the thread no longer says Queued")
+	rig.h.flushHeldComments(context.Background(), start.Add(2*commentHoldMax))
+	assert.Len(t, rig.operatorMessages(), 1, "delivered once")
+}
+
+func TestAnAgentThatFreesBeforeTheCapGetsTheCommentAtOnce(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.turn(1, "Dev", "prompt_submit")
+	cid := rig.ownerComment("SHORT-TURN-COMMENT")
+	_, out := rig.send(cid, "Dev")
+	require.Equal(t, map[string]string{"Dev": "queued"}, states(out))
+	rig.turn(1, "Dev", "stop")
+	rig.h.flushHeldComments(context.Background(), time.Now()) // far under the cap
+	require.Len(t, rig.operatorMessages(), 1)
+	assert.False(t, rig.askQueued(cid, 1))
+}
+
+func TestSeveralCommentsHeldPastTheCapArriveAsOneMessageInOrder(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.agent(1, "Dev", false)
+	rig.turn(1, "Dev", "prompt_submit")
+	first := rig.ownerComment("CAP-FIRST")
+	second := rig.ownerComment("CAP-SECOND")
+	for _, c := range []int64{first, second} {
+		_, out := rig.send(c, "Dev")
+		require.Equal(t, map[string]string{"Dev": "queued"}, states(out))
+	}
+	rig.h.flushHeldComments(context.Background(), time.Now().Add(commentHoldMax+time.Minute))
+	msgs := rig.operatorMessages()
+	require.Len(t, msgs, 1, "one message, not one each")
+	i, j := strings.Index(msgs[0].Content, "CAP-FIRST"), strings.Index(msgs[0].Content, "CAP-SECOND")
+	assert.True(t, i >= 0 && j > i, "in the order they came: %q", msgs[0].Content)
+}
