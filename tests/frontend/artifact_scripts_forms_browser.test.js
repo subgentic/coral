@@ -131,6 +131,28 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar for the newer version', 10000);
         await waitFor(`localStorage.getItem('coral-artifact-data:${OLD}') === null`, 'the older version\'s data removed', 5000);
         await ev(`localStorage.removeItem('coral-test-forms-items'); Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data:')).forEach(k => localStorage.removeItem(k)); true`);
+
+        console.log('8. the kept data of all files together is capped at 1 MB: the oldest goes first (task #23427)');
+        await ev(`import(${S} + 'artifact_scripts.js').then(m => { const big = 'x'.repeat(200000); for (let i = 1; i <= 7; i++) m.applyStoreChange((${hexN.toString()})(i), { op: 'set', key: 'k', value: big }); return true; })`);
+        const kept = await ev(`Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data:')).sort().map(k => [k, localStorage.getItem(k).length])`);
+        const total = kept.reduce((n, [, len]) => n + len, 0);
+        assert.ok(total <= 1048576, 'all kept data together stays within 1 MB: ' + total);
+        assert.equal(await stored('coral-artifact-data:' + hexN(1)), null, 'the oldest file was dropped to make room');
+        assert.notEqual(await stored('coral-artifact-data:' + hexN(7)), null, 'the newest file is kept');
+        const idx = await ev(`JSON.parse(localStorage.getItem('coral-artifact-data-index') || '[]')`);
+        assert.ok(idx.every(h => kept.some(([k]) => k.endsWith(h))), 'the index names only files that are kept: ' + JSON.stringify(idx));
+        await ev(`Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data')).forEach(k => localStorage.removeItem(k)); true`);
+
+        console.log('9. a full browser store is answered, not thrown: the index stays true and the dashboard\'s own keys stay (task #23427)');
+        await ev(`localStorage.setItem('coral-own-setting', 'kept'); import(${S} + 'artifact_scripts.js').then(m => m.applyStoreChange('${hexN(1)}', { op: 'set', key: 'k', value: 'one' })); true`);
+        const out = await ev(`import(${S} + 'artifact_scripts.js').then(m => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('coral-artifact-data')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; try { return { result: m.applyStoreChange('${hexN(2)}', { op: 'set', key: 'k', value: 'two' }) }; } catch (e) { return { threw: String(e) }; } finally { Storage.prototype.setItem = real; } })`);
+        assert.ok(!out.threw, 'a quota error does not throw into the dashboard: ' + JSON.stringify(out));
+        assert.equal(out.result, 'quota', 'the write says the browser is full: ' + JSON.stringify(out));
+        assert.equal(await stored('coral-artifact-data:' + hexN(2)), null, 'no data of the refused write is left');
+        const idx2 = await ev(`JSON.parse(localStorage.getItem('coral-artifact-data-index') || '[]')`);
+        assert.ok(!idx2.includes(hexN(2)) && idx2.includes(hexN(1)), 'the index has no stale digest and keeps the earlier one: ' + JSON.stringify(idx2));
+        assert.equal(await stored('coral-own-setting'), 'kept', "the dashboard's own key is intact");
+        await ev(`localStorage.removeItem('coral-own-setting'); Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data')).forEach(k => localStorage.removeItem(k)); true`);
     } finally { await client.close(); }
     console.log('artifact_scripts_forms_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });
