@@ -62,6 +62,11 @@ const BASE = require('./test_base').BASE;
             assert.ok(box.topmost, 'header shortcut is reachable without opening More');
             assert.equal(await ev(`(() => {const n=document.getElementById('agent-reminders-count');const bg=getComputedStyle(n).backgroundColor;return bg !== 'rgba(0, 0, 0, 0)' && bg !== getComputedStyle(n.closest('.terminal-header')).backgroundColor;})()`), true, 'count is a visible filled pill against the header');
             if (width === 390) assert.ok(box.w >= 44 && box.h >= 44, 'phone shortcut is a visible 44px target');
+            const spacing = await ev(`(() => {const b=document.getElementById('agent-reminders-open'), word=b.querySelector('.agent-reminders-word'), icon=b.querySelector('svg'), count=document.getElementById('agent-reminders-count');const gap=getComputedStyle(b).columnGap; const before=b.getBoundingClientRect().width;b.style.gap='4px';const restored=b.getBoundingClientRect().width;b.style.removeProperty('gap');return {gap,before,restored,wordVisible:!!word.getClientRects().length,iconRight:icon.getBoundingClientRect().right,countLeft:count.getBoundingClientRect().left}})()`);
+            assert.equal(spacing.gap, '4px', 'shared header rule preserves the previous Reminders gap');
+            assert.equal(spacing.before, spacing.restored, 'restoring the removed 4px declaration changes no button width');
+            if (width === 390) assert.equal(spacing.countLeft-spacing.iconRight,4,'phone clock and count retain a 4px gap');
+            console.log('REMINDERS SPACING',width,theme,JSON.stringify(spacing));
             if (process.env.CORAL_SCREENSHOT_DIR) {
                 fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});
                 fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/reminders-header-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
