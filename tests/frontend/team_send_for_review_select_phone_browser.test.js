@@ -80,6 +80,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`${bar('Send for review')}[0].click(); true`);
         await waitFor(`!!document.querySelector('dialog.send-review-dialog[open] .send-review-go')`, 'the question dialog', 8000);
         assert.ok(/2 files/.test(await ev(`document.querySelector('dialog.send-review-dialog[open] h2').textContent`)), 'the dialog says two files');
+        // task #23510: the server can hold both tags before the page has the answer for the second file (a loaded computer). The page's answer for draft.txt is held until Remove has been pressed,
+        // so the press lands while the send is still finishing: it must not be dropped.
+        await ev(`(() => { const real = window.fetch; window.fetch = (u, o) => { const p = real(u, o); if (!(o && o.method === 'PUT' && String(u).includes('${files[1]}/review'))) return p; window.fetch = real; return new Promise((res, rej) => { window.__releaseSend = () => p.then(res, rej); }); }; return true; })()`);
         await ev(`document.querySelector('dialog.send-review-dialog[open] .send-review-go').click(); true`);
         await until(files[0], true, 'plan.txt is for review'); await until(files[1], true, 'draft.txt is for review');
         const needs = names => ev(`(async () => { const r = await fetch('/api/board/${B}/artifacts?tag=for%20review&limit=50'); const j = await r.json(); return (j.artifacts || []).filter(a => a.tags && a.tags.includes('for review')).map(a => a.name).sort(); })()`);
@@ -92,10 +95,13 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#team-panel-artifacts .dt-bar-clear, #team-panel-artifacts .dt-bar-close')?.click(); true`);
         const sel = await ev(`document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]').length`);
         if (sel < 2) for (const [k, n] of ['plan.txt', 'draft.txt'].entries()) assert.equal(await pick(n, k === 0), 'ok', n); // a long press starts the selection again, a tap adds the second
+        await ev(`window.dispatchEvent(new Event('focus')); true`); // the page reads the list again (as on a return to the window): the rows show the server's tags while the send's last answer is still on its way
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]')].filter(r => /For review/.test(r.textContent)).length === 2`, 'the two selected rows show the server\'s For review', 8000);
         await openMore();
         await waitFor(`${bar('Remove from review')}.length === 1`, 'Remove from review in the selection bar', 8000);
         assert.equal(await ev(`${bar('Send for review')}.length`), 0, 'files that are for review do not offer Send (it is disabled)');
         await ev(`${bar('Remove from review')}[0].click(); true`);
+        assert.equal(await ev(`typeof window.__releaseSend === 'function' && (window.__releaseSend(), true)`), true, 'the send of draft.txt was still finishing when Remove was pressed');
         await until(files[0], false, 'plan.txt is out of review'); await until(files[1], false, 'draft.txt is out of review');
         assert.deepEqual(await needs(), [], 'both files left the for-review list');
         await shot('select_review_phone_removed');
