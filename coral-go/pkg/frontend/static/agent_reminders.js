@@ -2,6 +2,7 @@
 // repeating one (every day, Monday to Friday, or every few minutes), built on Chief's checks screen: the same cards, schedule words, editor and buttons (#19528, the Operator). It uses the person's /api/reminders routes, which the Hub does not serve:
 // then the section is not drawn. A reminder wakes the agent and stays open until it marks it done.
 import { serverUrl, splitKey, isCloud } from './server_base.js';
+import { markHidden } from './visible_marks.js';
 import { el } from './dom_el.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
@@ -31,7 +32,7 @@ export async function mountAgentReminders(host, team, agent) {
     };
     let rows = await read();
     if (!rows) return null; // not served here (the Hub), or the read failed: no section
-    const who = agent.display_name || agent.name || 'This agent';
+    const who = markHidden(agent.display_name || agent.name || 'This agent', { strict: true });
     const section = el('section', 'agent-rem');
     const title = el('h3', '', 'Reminders'); title.id = `agent-rem-title-${String(agent.session_id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
     section.setAttribute('aria-labelledby', title.id);

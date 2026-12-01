@@ -3,6 +3,7 @@
  * set(). The server does the work: the bar only collects what to ask for. Each panel gives a spec (its fields, sorts and words) and a model (its filters: EMPTY, clean, chips, isFiltered, without; the panel's
  * own *_filters.js, which is pure). The classes are list-bar-* (agentic.css, touch.css); the ids come from the spec so two bars never share one. */
 
+import { markHidden } from './visible_marks.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -248,9 +249,10 @@ export function buildListBar(spec, onChange, hooks = {}) {
             const list = chips(f);
             const inRow = chipList.classList.contains('list-bar-chips-inrow'); // the row shows ONE chip (readable, 8 rem at least) and "+N" for the rest, which opens the Filters panel, where all of them are listed (#9078)
             chipList.replaceChildren(...list.map(c => { // every chip stays in the list; css shows the first in the row (the others are in the Filters panel)
+                const label = markHidden(c.label, { strict: true });
                 const li = make('li'); const b = make('button', 'list-bar-chip'); b.type = 'button';
-                b.append(make('span', 'list-bar-chip-text', c.label), make('span', 'list-bar-chip-x', '×'));
-                b.setAttribute('aria-label', `Remove filter: ${c.label}`);
+                b.append(make('span', 'list-bar-chip-text', label), make('span', 'list-bar-chip-x', '×'));
+                b.setAttribute('aria-label', `Remove filter: ${label}`);
                 b.addEventListener('click', () => { apply(without(f, c.key)); focusSearch(); });
                 li.append(b); return li;
             }));
