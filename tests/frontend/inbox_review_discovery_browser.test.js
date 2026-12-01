@@ -35,6 +35,8 @@ const BASE = require('./test_base').BASE;
    const head=`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.textContent.includes('Build the app'))`;
    assert.match(await ev(`${head}.textContent`),/1 to review: plan\.md/,'collapsed goal names review file');
    assert.match(await ev(`${head}.textContent`),/1 new/,'collapsed goal shows its unread count');
+   assert.match(await ev(`${head}.getAttribute('aria-label')`),/^Unread\./,'unread goal accessible name starts with Unread');
+   assert.equal(await ev(`[...${head}.querySelectorAll('.ir-status .chip')].some(n=>n.textContent==='New'&&n.getClientRects().length)`),true,'shared New status chip is visible on the unread goal');
    assert.equal(await ev(`[...document.querySelectorAll('.nl-goal')].find(h=>h.textContent.includes('Check the app')).textContent.includes('new')`),false,'read-only goal has no new indicator');
    assert.equal(await ev(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')`),'false');
    await ev(`${head}.querySelector('.ir-name').click();true`);
@@ -48,8 +50,10 @@ const BASE = require('./test_base').BASE;
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
    await ev(`window.__discoveryRows[0].tags.push('read');import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
    await waitFor(`!${head}.textContent.includes('new')`,'collapsed goal clears its new indicator when the review is read');
+   assert.equal(await ev(`${head}.getAttribute('aria-label').startsWith('Unread')||[...${head}.querySelectorAll('.ir-status .chip')].some(n=>n.textContent==='New')`),false,'read clears both shared chip and accessible unread mark');
    await ev(`window.__discoveryRows[0].new_comments=1;import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
    await waitFor(`${head}.textContent.includes('1 new')`,'new comment restores collapsed goal attention');
+   assert.match(await ev(`${head}.getAttribute('aria-label')`),/^Unread\./,'new comment restores accessible unread mark');
    await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').click();true`);
    await waitFor(`location.pathname==='/inbox/goals/${team}/1'`,'separate link opens the selected goal');
   }
