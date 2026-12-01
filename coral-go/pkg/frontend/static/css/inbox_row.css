@@ -23,7 +23,7 @@
 .ir-row {
     display: grid; position: relative; min-width: 0; padding: 11px 14px; align-items: start;
     grid-template-columns: [sel] var(--ir-sel-cw) [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
-        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [end];
+        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [more] var(--ir-more-w, 0px) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
 .ir-row > .ir-sel { grid-column: sel; display: flex; align-items: center; height: 22px; }
@@ -116,10 +116,10 @@
 /* At a mouse compact rows share their final metadata line with the bar. Body rows
    keep the bar below their content; choices carry the bar in their own flex line. */
 @media (min-width: 768px) and (pointer: fine) {
-    .ir-row:not(.ir-trow):is(:has(> .ir-side > .ir-actions), :not(:has(> .ir-side > .ir-fold))) { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto); }
+    .ir-row:not(.ir-trow) { grid-template-rows: auto; }
     .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
-    .ir-trow:has(> .ir-side > .ir-actions) { grid-template-rows: auto 22px; padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
+    .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
     .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
@@ -275,4 +275,14 @@
 @media (max-width: 767px), (pointer: coarse) {
     .ir-list { --ir-btn: var(--control-touch-height); }
     :root .ir-row .ir-choices .btn { min-width: var(--ir-btn); }
+}
+
+/* Operator #23568, 14:00Z: desktop More belongs to the first line, not the action line. */
+@media (min-width: 768px) and (pointer: fine) {
+    .ir-list:has(.ir-more) { --ir-more-w: 38px; }
+    .ir-row .ir-more { position: absolute; top: 6px; right: 14px; }
+    .ir-side > .ir-actions:not(:has(> .btn:not(.ir-more))) { min-height: 0; }
+    .ir-trow, .ir-head { padding-right: calc(14px + var(--ir-more-w, 0px)); }
+    .ir-trow .ir-more { top: 5px; }
+    .ir-trow > .ir-side > .ir-actions { margin-right: calc(-1 * var(--ir-more-w, 0px)); }
 }
