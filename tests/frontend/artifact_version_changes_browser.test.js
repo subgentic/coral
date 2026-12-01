@@ -85,7 +85,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                     check(!m.over && !m.dialog && m.small.length === 0, at + 'a phone has no sideways scroll and 44 px controls: ' + JSON.stringify(m));
                 }
                 if (mobile) {
-                    check(g2.width === g2.vw && g2.left === 0, at + 'the phone dialog fills the width: ' + JSON.stringify([g2.left, g2.width, g2.vw]));
+                    check(g2.width === g2.vw && g2.left === 0, at + 'the phone dialog fills the width: ' + JSON.stringify([g2.left, g2.width, g2.vw]) + await ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-content'), p = c.parentElement, a = getComputedStyle(c), b = getComputedStyle(p); return JSON.stringify({ w: a.width, mw: a.maxWidth, m: a.margin, pad: b.padding, pw: p.getBoundingClientRect().width, cls: p.className, tr: a.transform, bs: a.boxSizing, cw: document.documentElement.clientWidth }); })()`));
                     check(g2.approveInFoot && g2.changesInFoot && g2.footBottom >= g2.vh - 1, at + 'Request changes and Approve are in the fixed bottom bar: ' + JSON.stringify({ ...g2, text: '' }));
                     check(g2.toggle, at + 'Comments has its entry on the phone');
                     check(await ev(`(() => { const v = document.querySelector('#artifact-viewer'), t = v.querySelector('.ac-toggle'); t.click(); return true; })()`), at + 'the Comments entry opens');
