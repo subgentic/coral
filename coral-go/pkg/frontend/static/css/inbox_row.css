@@ -158,7 +158,7 @@
 /* a narrow list at large text (1280 px at 200%): the list's own width decides, in rem so it grows with the text; progress goes first, then team, then status, so a title keeps its room (task #22527) */
 .ir-list:not(.ir-table) { container-type: inline-size; }
 @media (min-width: 768px) {
-    @container (max-width: 36rem) {
+    @container (max-width: 42rem) {
         .ir-row > .ir-side > .ir-prog { display: none; }
     }
     @container (max-width: 28rem) {
