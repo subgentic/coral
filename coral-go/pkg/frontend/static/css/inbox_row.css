@@ -104,8 +104,7 @@
 .chip.ir-tone-neutral { color: var(--text-secondary); background: var(--bg-tertiary); }
 
 .ir-side > .ir-actions { min-height: var(--ir-btn); grid-column: status / end; max-width: calc(var(--ir-status-w) + var(--ir-gap) + var(--ir-time-w)); gap: 6px; visibility: hidden; } /* one control height and right edge for every row kind */
-.ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: none; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
-.ir-actions > .btn:first-child { flex: 0 1 auto; }
+.ir-actions .btn { padding: 0 9px; font-size: var(--fs-base); border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-tertiary); flex: 0 1 auto; height: var(--ir-btn); min-height: var(--ir-btn); margin: -3px 0; }
 .ir-row :is(.ir-star, .ir-fold) { height: var(--ir-ctl); min-height: var(--ir-ctl); margin: -5px 0; }
 .ir-actions .btn.btn-primary { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); } /* a primary hover action (Wake, Start) reads as the primary one */
 .ir-actions .btn-icon, .ir-row :is(.ir-star, .ir-fold) { width: 28px; min-width: 28px; padding: 0; }
