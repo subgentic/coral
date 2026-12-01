@@ -84,6 +84,14 @@ const { guardSettings } = require('./helpers/settings_guard');
                     const m = await ev(`(() => { const t = ${q('.vc-toolbar')}; const ctl = [...t.querySelectorAll('select,button')].filter(e => e.getClientRects().length); return { over: document.documentElement.scrollWidth > innerWidth, dialog: ${q('.vc-diff')}.scrollWidth > ${q('.vc-diff')}.clientWidth + 1, small: ctl.filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.className + ':' + e.getBoundingClientRect().height) }; })()`);
                     check(!m.over && !m.dialog && m.small.length === 0, at + 'a phone has no sideways scroll and 44 px controls: ' + JSON.stringify(m));
                 }
+                if (mobile) {
+                    check(g2.width === g2.vw && g2.left === 0, at + 'the phone dialog fills the width: ' + JSON.stringify([g2.left, g2.width, g2.vw]));
+                    check(g2.approveInFoot && g2.changesInFoot && g2.footBottom >= g2.vh - 1, at + 'Request changes and Approve are in the fixed bottom bar: ' + JSON.stringify({ ...g2, text: '' }));
+                    check(g2.toggle, at + 'Comments has its entry on the phone');
+                    check(await ev(`(() => { const v = document.querySelector('#artifact-viewer'), t = v.querySelector('.ac-toggle'); t.click(); return true; })()`), at + 'the Comments entry opens');
+                    check(await waitFor(`${q('.ac-panel')}.getClientRects().length > 0 && /Thread on v1 stays with v1/.test(${q('.ac-panel')}.innerText)`, at + 'the comments pane shows the thread', 8000).then(() => true, () => false), at + 'the pane has the thread on a phone');
+                    await ev(`(document.querySelector('#artifact-viewer .ac-sheet-close, #artifact-viewer .ac-toggle') || {}).click?.(); true`);
+                }
                 await shoot(`vchg-changes-${w}-${theme}`);
 
                 // File: the rendered document
@@ -102,7 +110,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 const g3 = await geo();
                 check(g3.width === g2.width && g3.left === g2.left, at + 'an older version keeps the same dialog shell: ' + JSON.stringify([g2.left, g2.width, g3.left, g3.width]));
                 check(g3.approveShown && g3.changesShown && g3.approveOff && g3.changesOff, at + 'an older version keeps the decisions in place, off: ' + JSON.stringify(g3));
-                if (mobile) check(g3.width === g2.width && g3.approveShown, at + 'the phone keeps its shell and decisions on an older version');
+                if (mobile) { check(g3.width === g2.width && g3.approveShown && g3.approveInFoot, at + 'the phone keeps its shell and bottom decisions on an older version'); check(await ev(`(() => { const a = document.querySelector('#artifact-viewer .artifact-review-approve'); return a.scrollWidth <= a.clientWidth + 1 && a.textContent.trim().length <= 12; })()`), at + 'the older-version Approve is short and fits its 44 px control'); }
                 await waitFor(`/Thread on v1 stays with v1/.test(${q('.artifact-viewer-main')}.innerText)`, at + 'the thread left on v1 is in the dialog on v1', 12000).catch(async e => { throw new Error(e.message + ' :: ' + await ev(`JSON.stringify({ main: ${q('.artifact-viewer-main')}.innerText.slice(0, 200), panel: [...document.querySelectorAll('#artifact-viewer .ac-panel')].map(p => p.className + '|hidden=' + p.hidden + '|disp=' + getComputedStyle(p).display + '|par=' + p.parentElement.className + '|w=' + p.getBoundingClientRect().width), cls: document.querySelector('#artifact-viewer').className, rp: document.querySelector('#artifact-viewer').hasAttribute('data-review-pending'), dd: document.querySelector('#artifact-viewer').hasAttribute('data-document-review') })`)); });
                 const old = await ev(`(() => { const v = document.querySelector('#artifact-viewer'); const a = v.querySelector('.artifact-review-approve'), r = v.querySelector('.artifact-review-changes'); return { note: v.querySelector('.vc-older').textContent, approve: a ? (a.disabled || a.hidden) : true, request: r ? (r.disabled || r.hidden) : true, focus: document.activeElement === v.querySelector('.vc-version'), back: !!v.querySelector('.vc-latest') }; })()`);
                 check(/Viewing v1/.test(old.note) && /Review decisions apply to the latest version/.test(old.note), at + 'the older notice: ' + old.note);
