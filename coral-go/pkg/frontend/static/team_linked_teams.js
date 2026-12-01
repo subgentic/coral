@@ -41,21 +41,37 @@ const TONE = { both: 'green', out: 'purple', in: 'blue' };
 const CAPABILITY = { both: 'Can message and share review files both ways', out: 'Send messages and review files to this team', in: 'This team can send messages and review files' };
 const linkIcon = () => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); p.setAttribute('d', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'); s.classList.add('team-peer-icon'); s.append(p); return s; };
 
-/** Draws the section into host (the team page's slot) for team; empties and hides it whenever there is nothing to say. */
+const WHAT = 'Linked teams connect this team to teams on your other computers through Coral Hub, so they can message each other and share review files.';
+/** The tab is never blank (#23296): a line of text that says what is happening or what to do next. data-state: loading | nohub | error | other | none. */
+function note(host, state, lines, action) {
+    const box = mk('div', 'team-links-state'); box.dataset.state = state;
+    if (state === 'loading') box.setAttribute('role', 'status');
+    box.append(mk('p', 'team-links-state-h', lines[0]));
+    for (const t of lines.slice(1)) box.append(mk('p', 'team-links-state-p', t));
+    if (action) { const b = mk('button', 'btn btn-secondary', action.label); b.type = 'button'; b.addEventListener('click', action.run); box.append(b); }
+    host.replaceChildren(box); host.hidden = false;
+}
+
+/** Draws the section into host (the team page's slot) for team: a loading line first, then the links, or an explanation of why there are none. */
 export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCount = () => {} } = {}) {
     if (!host) return;
     const mine = ++seq;
-    const hide = () => { if (mine === seq && isCurrent()) { host.hidden = true; host.replaceChildren(); onCount(0); } };
+    const stop = (state, lines, action) => { if (mine === seq && isCurrent()) { note(host, state, lines, action); onCount(0); } };
+    const retry = () => drawLinkedTeams(host, team, { isCurrent, onCount });
+    note(host, 'loading', ['Loading linked teams…']);
     const server = splitKey(team).server;
-    if (isCloud() || (server && server !== 'local')) return hide();
-    let state = null, hub = null;
+    if (isCloud() || (server && server !== 'local')) return stop('other', ['Linked teams are set up on the computer this team runs on.', WHAT]);
+    let state = null, hub = null, why = '';
     try {
-        hub = await hubLinked(); if (!hub) return hide();
+        hub = await hubLinked();
+        if (!hub) return stop('nohub', ['This computer is not linked to a Coral Hub yet.', WHAT, 'Connect this computer to Coral Hub to start; then add the link to another team in Coral Hub.'], { label: 'Connect to Coral Hub', run: () => importOnce('./editions.js').then(m => m.showHubSetup('connect')).catch(() => {}) });
         const r = await boardFetch(team, '/cross-team-state');
-        if (!r.ok) return hide();
-        state = await r.json();
-    } catch { return hide(); }
-    if (!isCurrent() || mine !== seq || !state || typeof state !== 'object' || state.linkable === false) return hide();
+        if (!r.ok) why = r.status === 403 ? 'only the team owner can read its links (403)' : 'the server answered ' + r.status;
+        else state = await r.json();
+    } catch { why = 'the server did not answer'; }
+    if (!isCurrent() || mine !== seq) return;
+    if (why || !state || typeof state !== 'object') return stop('error', ['Linked teams could not be read.', 'Why: ' + (why || 'the answer was not understood') + '.'], { label: 'Try again', run: retry });
+    if (state.linkable === false) return stop('other', ['This team cannot be linked to teams on other computers.', WHAT]);
     const rows = rowsOf(state, hub);
     const head = mk('div', 'team-links-head');
     const summary = mk('p', 'team-links-h team-links-summary', `${rows.length} linked team${rows.length === 1 ? '' : 's'}`);
@@ -69,7 +85,7 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
         head.append(a);
     }
     host.replaceChildren(head);
-    if (!rows.length) host.append(mk('p', 'team-links-none', 'No linked teams yet.'));
+    if (!rows.length) host.append(mk('p', 'team-links-none', 'No linked teams yet.'), mk('p', 'team-links-state-p', WHAT + (hub.url ? ' Add one in Coral Hub.' : '')));
     else {
         const { rowList, rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
         if (!isCurrent() || mine !== seq) return;

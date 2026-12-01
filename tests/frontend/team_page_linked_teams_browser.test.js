@@ -1,6 +1,6 @@
 // The team page's "Linked teams" tab (#16011, the Operator via coral-hub: "having the team link outside of the main workflow is not ideal"): only inside its own tab, when this Coral is linked to
 // a Coral Hub, the team's links in both directions (from GET /api/board/{team}/cross-team-state: links = teams that can message this one, links_out = teams this one can message) and a link out to Coral Hub's Team links
-// page to add one. Hidden when no Hub is linked and when the state cannot be read. Labels are text, never markup. Isolated dev server; the cloud status and the state are stubbed in the page.
+// page to add one. The tab is never blank (#23296): it shows a loading line, then the links, or what linking is and how to start (no Hub, no links) or why the state could not be read. Labels are text, never markup. Isolated dev server; the cloud status and the state are stubbed in the page.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam, goTab, scenarios } = require('./helpers/team_page');
@@ -21,11 +21,12 @@ const STATE = {
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     // hub: the /api/cloud/status state; stateAnswer: {status, body} for the team's cross-team-state
-    const stub = (hub, stateAnswer, hubUrl) => ev(`(() => { window.__hub = ${JSON.stringify(hub)}; window.__hubUrl = ${JSON.stringify(hubUrl === undefined ? HUB : hubUrl)}; window.__xt = ${JSON.stringify(stateAnswer)}; if (window.__linkStub) return true; window.__linkStub = true; const R = window.fetch.bind(window);
+    let delay = 0; // ms the state answer is held, to see the loading line
+    const stub = (hub, stateAnswer, hubUrl) => ev(`(() => { window.__hub = ${JSON.stringify(hub)}; window.__hubUrl = ${JSON.stringify(hubUrl === undefined ? HUB : hubUrl)}; window.__xt = ${JSON.stringify(stateAnswer)}; window.__xtDelay = ${delay}; if (window.__linkStub) return true; window.__linkStub = true; const R = window.fetch.bind(window);
         const j = (b, s = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } }));
         window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const get = String((o && o.method) || 'GET').toUpperCase() === 'GET';
             if (get && url.pathname === '/api/cloud/status') return j({ state: window.__hub, server_id: ${JSON.stringify(SID)}, hub_url: window.__hubUrl });
-            if (get && url.pathname === ${JSON.stringify(`/api/board/${TEAM}/cross-team-state`)}) return j(window.__xt.body, window.__xt.status);
+            if (get && url.pathname === ${JSON.stringify(`/api/board/${TEAM}/cross-team-state`)}) return new Promise(r => setTimeout(() => r(j(window.__xt.body, window.__xt.status)), window.__xtDelay || 0));
             return R(u, o); }; return true; })()`);
     const section = () => ev(`(() => { const s = [...document.querySelectorAll('#team-page-links')].find(e => window.__na.vis(e)); if (!s) return null;
         const a = [...s.querySelectorAll('a')].map(x => ({ text: x.textContent.replace(/\\s+/g, ' ').trim(), href: x.getAttribute('href'), target: x.getAttribute('target'), rel: x.getAttribute('rel') }));
@@ -92,13 +93,29 @@ const STATE = {
                 await waitFor(`!!document.querySelector('#team-page-view [aria-label="Linked teams"] .ir-row')`, 'the section lists the links', 8000);
                 const s = await section(); assert.equal(s.rows.length, 2); assert.equal(s.links.length, 0, JSON.stringify(s.links));
             });
+            const shown = () => ev(`(() => { const s = [...document.querySelectorAll('#team-page-links')].find(e => window.__na.vis(e)); if (!s) return null; const t = s.querySelector('.team-links-state'); const cs = t ? getComputedStyle(t) : null;
+                return { text: s.textContent.replace(/\\s+/g, ' ').trim(), h: s.getBoundingClientRect().height, state: t ? t.dataset.state : '', color: cs && cs.color, buttons: [...s.querySelectorAll('button')].map(b => b.textContent.trim()), sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+            const themes = async (name, fn) => { const { setTheme } = require('./helpers/contrast'); for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await S.run(`${label}: ${name} (${theme})`, () => fn(theme)); if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/linked-${name.replace(/\W+/g, '-')}-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } } await setTheme(ev, 'dark'); };
+            const bg = () => ev(`getComputedStyle(document.body).backgroundColor`);
+            delay = 0;
             await open('disabled', { status: 200, body: STATE });
-            await S.run(`${label}: no Hub linked: nothing is drawn`, async () => {
-                assert.equal(await section(), null, 'no section, no heading, no text');
-                assert.equal(await ev(`document.querySelector('#team-page-links') ? document.querySelector('#team-page-links').hidden : true`), true);
+            await themes('no Hub linked: says what linking is and how to start', async () => {
+                await waitFor(`!!document.querySelector('#team-page-links .team-links-state[data-state="nohub"]')`, 'the no-Hub state', 8000);
+                const s = await shown(); assert.ok(s.h > 40, 'not blank: ' + s.h); assert.match(s.text, /Linked teams connect/i); assert.match(s.text, /Coral Hub/); assert.ok(s.buttons.some(b => /Connect to Coral Hub/i.test(b)), 'a way to start: ' + JSON.stringify(s.buttons));
+                assert.notEqual(s.color, await bg(), 'the text is readable against the page'); assert.equal(s.sideways, false);
             });
             await open('connected', { status: 403, body: { error: 'owner_only' } });
-            await S.run(`${label}: the state cannot be read: nothing is drawn`, async () => { assert.equal(await section(), null); });
+            await themes('the state cannot be read: says so, with Try again', async () => {
+                await waitFor(`!!document.querySelector('#team-page-links .team-links-state[data-state="error"]')`, 'the error state', 8000);
+                const s = await shown(); assert.match(s.text, /could not be read/i); assert.match(s.text, /403|owner/i, 'the reason: ' + s.text); assert.ok(s.buttons.some(b => /Try again/i.test(b)), JSON.stringify(s.buttons)); assert.equal(s.sideways, false);
+            });
+            delay = 1500;
+            await open('connected', { status: 200, body: STATE });
+            await themes('while it loads: a loading line, not a blank page', async () => {
+                const s = await shown(); assert.ok(s && s.state === 'loading' && /Loading linked teams/i.test(s.text), 'loading first: ' + JSON.stringify(s));
+            });
+            await waitFor(`!!document.querySelector('#team-page-links .ir-row')`, 'then the links', 8000);
+            delay = 0;
         }
         await removeBoards(ev, [TEAM]); S.finish(); // finish() exits the process, so the board goes first
     } finally { await removeBoards(ev, [TEAM]); await client.close(); }
