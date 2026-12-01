@@ -391,7 +391,7 @@
 .nl-getting-started-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--bg-primary); font-size: var(--fs-sm); }
 :root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-title > .ir-name { color: var(--text-primary); font-weight: var(--fw-strong); }
 @media (min-width: 768px) and (pointer: fine) {
-    .needs-ledger .ir-row.nl-getting-started { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto); }
+    :root .needs-ledger .ir-row.nl-getting-started { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto); }
     .needs-ledger .nl-getting-started > .ir-side > .ir-actions { grid-row: 1; }
 }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
