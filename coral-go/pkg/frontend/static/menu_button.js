@@ -44,7 +44,8 @@ function liftTableMenu(toggle, menu) {
     };
     // Each frame: text zoom or a late font resizes the open menu, or the list moves under it with no scroll (a row drawn above, task #23619): it is placed again.
     let was = '', frame = 0;
-    const follow = () => { const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect(), now = [t.left, t.top, t.bottom, r.width, r.height, innerWidth, innerHeight].join(); if (now !== was) { was = now; place(); } frame = requestAnimationFrame(follow); };
+    // Dots a redraw took away close it (task #23663); hidden dots measure zero: it stays put, not pinned in the corner.
+    const follow = () => { if (!toggle.isConnected) return current?.toggle === toggle && closeMenus(); const t = toggle.getBoundingClientRect(), r = menu.getBoundingClientRect(), now = [t.left, t.top, t.bottom, r.width, r.height, innerWidth, innerHeight].join(); if (now !== was && toggle.getClientRects().length) { was = now; place(); } frame = requestAnimationFrame(follow); };
     follow();
     return () => {
         cancelAnimationFrame(frame);
