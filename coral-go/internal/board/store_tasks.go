@@ -347,7 +347,7 @@ func (s *Store) ListOpenTasks(ctx context.Context, project string) ([]Task, erro
 func (s *Store) ListOpenTaskStates(ctx context.Context, project string) ([]Task, error) {
 	rows, err := s.reader().QueryContext(ctx,
 		`SELECT id, revision, board_id, title, status, priority, created_by, assigned_to, created_at, claimed_at, parked_reason, parked_until, remind_at, goal_id, `+updatedAtSQL+` AS updated_at FROM board_tasks
-		 WHERE board_id = ? AND status IN ('pending', 'in_progress', 'blocked', 'draft')`,
+		 WHERE board_id = ? AND status IN ('pending', 'in_progress', 'blocked', 'draft') ORDER BY id`,
 		project)
 	if err != nil {
 		return nil, err

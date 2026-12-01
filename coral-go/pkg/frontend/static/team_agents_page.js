@@ -42,7 +42,7 @@ const say = (t) => { const s = itemStatus && itemStatus.isConnected && !itemStat
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 // One status per agent (#10603, the Beta tester): an agent that is idle with a task already in progress is working on it, not "Task assigned, idle" beside "#1 in progress".
-const startedTask = (a) => (a.tasks || []).find(t => t.status === 'in_progress');
+const startedTask = (a) => (a.tasks || []).find(t => t.status === 'in_progress'); const doingTask = (a) => startedTask(a) || (a.tasks || [])[0]; // the task in progress, else the first queued: the Doing column never shows a queued task while another is under way (walk 3 M2)
 // Archived (#19674): ended, out of the list; the server's offline + ended_session is one too
 const isArchived = (a) => a.availability === 'archived' || (a.availability === 'offline' && !!a.ended_session);
 const bucket = (a) => { if (isArchived(a)) return 'archived'; const v = a.availability === 'waiting' && !(a.tasks || []).length ? 'available' : a.availability || 'unknown'; return v === 'busy' || (v === 'task_idle' && startedTask(a)) ? 'working' : v === 'task_idle' ? 'has_task' : v; }; // exclusive: every agent is in one, so the counts add up
@@ -76,8 +76,8 @@ const taskLine = (t, a) => { const l = taskLabel(t.id, t.title), phrase = `${t.s
 /** What the agent is doing: its first task as one line, else the reason its status gives. */
 const joinedWords = (a) => (a.join_notice === 'told' ? 'Team told' : a.join_notice === 'not_told' ? 'Team not told yet' : ''); // an agent added to the team with no task yet: whether its Orchestrator was told (#17343)
 const startupOf = a => { const row = (state.liveSessions || []).find(s => inTeam(s, model.team) && (a.session_id ? s.session_id === a.session_id : s.name === a.name)); return row && row.waiting_for_input && row.waiting_kind === 'startup' ? row.waiting_summary : ''; };
-const shortDoing = (a, doing) => { const t = (a.tasks || [])[0]; if (t && !startupOf(a)) return taskText(t.id, t.title); return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
-const doingOf = (a) => startupOf(a) || (a.tasks && a.tasks.length ? taskLine(a.tasks[0], a) + (a.tasks.length > 1 ? ` (+${a.tasks.length - 1} more)` : '') : [a.reason || '', joinedWords(a)].filter(Boolean).join(' · '));
+const shortDoing = (a, doing) => { const t = doingTask(a); if (t && !startupOf(a)) return taskText(t.id, t.title); return doing === statusWord(a) || doing === BUCKET_WORD[bucket(a)] ? '' : doing; }; // the task's title alone; a reason that only repeats the status chip is dropped (R2-MUST-6)
+const doingOf = (a) => startupOf(a) || (a.tasks && a.tasks.length ? taskLine(doingTask(a), a) + (a.tasks.length > 1 ? ` (+${a.tasks.length - 1} more)` : '') : [a.reason || '', joinedWords(a)].filter(Boolean).join(' · '));
 
 /** The statuses with at least one agent, in the order of the chips, with their counts. */
 function chipCounts(agents) {
@@ -250,7 +250,7 @@ function agentModel(ag, table, searchShown) {
     const resume = resumeButton(ag, 'btn btn-small btn-quiet', null);
     const actions = [chat && { label: 'Open chat', ariaLabel: `Open chat with ${ag.name}`, run: () => openChat(chat) }, wakeAct(ag), resume && { label: 'Start', primary: true, run: () => resume.click() }, canRemind(ag) && ag.agent_type !== 'terminal' && { label: 'Remind', title: `Remind ${ag.name}`, run: b => askRemind(ag, b) }].filter(Boolean);
     const modelChip = prov ? Object.assign(el('span', 'agent-model', table ? provFull : prov), { title: provFull }) : null;
-    const t0 = (ag.tasks || [])[0], doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', taskLabel(t0.id, t0.title).target))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
+    const t0 = doingTask(ag), doingNode = !shortDoing(ag, doing) ? el('span', null, '\u2014') : t0 && !startupOf(ag) ? Object.assign(quietLink(shortDoing(ag, doing), () => importOnce('./nav.js').then(nav => importOnce('./routes.js').then(r => nav.go(r.keyRoute('team', model.team, 'tasks', taskLabel(t0.id, t0.title).target))))), { title: doing }) : Object.assign(el('span', null, shortDoing(ag, doing)), { title: doing }); // the task it is on opens that task (mock v4)
     const cols = table ? [
         { key: 'doing', node: doingNode },
         { key: 'open', align: 'end', node: open || el('span', null, '0') },
