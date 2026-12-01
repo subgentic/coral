@@ -4,6 +4,7 @@ import { serverUrl, artifactPath, splitKey } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { renderMarkdownStrict, highlightCodeIn, escapeHtml } from './utils.js';
 import { visibleName } from './artifact_names.js';
+const { kindWord } = await importOnce('./artifact_kinds.js');
 import { loadStyles } from './lazy_styles.js';
 const { taskPhrase } = await importOnce('./task_label.js');
 const { inlineArtifactPath } = await importOnce('./artifact_paths.js');
@@ -48,7 +49,7 @@ export function typeText(item) {
     if (named[mime]) return named[mime];
     for (const [prefix, label] of [['image/', 'Image'], ['audio/', 'Audio'], ['video/', 'Video']]) if (mime.startsWith(prefix)) return label;
     if (/\.(md|markdown|mdown)$/i.test(item.name || '')) return 'Markdown';
-    return mime.startsWith('text/') ? 'Text' : 'File';
+    return kindWord(mime, item.name) || (mime.startsWith('text/') ? 'Text' : 'File'); // the preview card's table: a .docx is a Word document, not a File (task #23301)
 }
 export const createdText = (item) => { const d = item.created_at ? new Date(item.created_at) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleString() : ''; };
 export const taskText = (item) => { const title = visibleName(item.task_title); return item.task_id ? taskPhrase(item.task_id, title, '') : 'No task'; }; // a task's title is a person's text (Security on #220)
