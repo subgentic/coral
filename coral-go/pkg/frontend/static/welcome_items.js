@@ -87,7 +87,7 @@ export function syncWelcome({ quiet = false } = {}) {
     if (!welcomeOn()) return;
     if (!finished().has('team')) readTeams();
     const have = doneList(), now = finished();
-    if (WELCOME_IDS.every(id => now.has(id))) { save({ inbox_welcome_done: [...now].join(','), inbox_welcome: 'off' }, { auto: true }); if (hadOpen && !quiet) importOnce('./notifications.js').then(m => m.showToast('Getting started is done.')); return; }
+    if (WELCOME_IDS.every(id => now.has(id)) && ((state.settings || {}).inbox_welcome_setup !== 'on' || _setupNone === false)) { save({ inbox_welcome_done: [...now].join(','), inbox_welcome: 'off' }, { auto: true }); if (hadOpen && !quiet) importOnce('./notifications.js').then(m => m.showToast('Getting started is done.')); return; }
     if (now.size === have.size && [...now].every(id => have.has(id))) return;
     save({ inbox_welcome_done: [...now].join(',') }, { auto: true });
 }
@@ -103,7 +103,7 @@ function mark(id) {
 /** An item's own action. */
 export async function runWelcome(id) {
     if (id === 'welcome') { mark('welcome'); return; }
-    if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off', inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') }); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
+    if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off', inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') }); syncWelcome(); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
     if (id === 'agent' || id === 'team') { return importOnce('./welcome_launch.js').then(m => m.openWelcomeLaunch(id)); }
     if (id === 'guide') { importOnce('./artifact_viewer.js').then(m => m.openBundledDocument({ title: 'Getting started with Coral', name: 'getting-started.md', url: GUIDE_URL })); return; } // the guide (about 1.2 MB with its pictures, inside the binary: served from the embedded files, never from the network) is read when the row is opened, never at start (page_weight)
     if (id === 'asks') importOnce('./welcome_asks.js').then(m => m.readAsks(WELCOME.asks.title, () => mark('asks'))); // the long read arrives when it is opened, not at start (page_weight)
