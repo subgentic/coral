@@ -14,7 +14,7 @@ import { serverFetch, boardFetch, identityKey, LOCAL_SERVER, isHub } from './ser
 const { launch } = await importOnce('./launch_state.js');
 const { goalWrite } = await importOnce('./goal_write.js');
 const { _acfServer, _effectiveServer, _settingsFor } = await importOnce('./launch_models.js');
-const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag } = await importOnce('./permission_flags.js');
+const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag, modeOffered, permissionDescription } = await importOnce('./permission_flags.js');
 const { _findPersona, _getSavedTeamTemplates, _upsertSavedTeamTemplates } = await importOnce('./persona_store.js');
 const { getAgentConfig, renderAgentConfigForm, setAgentConfig, resetProviderChoices } = await importOnce('./agent_config_form.js');
 const { markFieldInvalid, _launchBlocked, _launchOn, _onServerSuffix, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, hideLaunchModal, showTeamLaunchFailures } = await importOnce('./launch_core.js');
@@ -57,7 +57,7 @@ function _differsFromEveryone(row, config, type, mode) {
     const out = [];
     if (row.dataset.followsTeamType !== '1' && type !== (document.getElementById('team-agent-type')?.value || '')) out.push('provider');
     if (row.dataset.modelHand === '1' && (config.model || '') !== _everyone.model) out.push('model');
-    if (row.dataset.thinkingHand === '1' && (config.thinking || '') !== _everyone.thinking) out.push('thinking');
+    if (row.dataset.thinkingHand === '1' && (config.thinking || '') !== _baseThinking(row)) out.push('thinking');
     if (_ownMode(row) && mode !== (document.getElementById('team-permission-mode')?.value || 'default')) out.push('mode');
     return out;
 }
@@ -341,7 +341,7 @@ function saveTeamAgentFromModal() {
         const prevCfg = getAgentConfig(opener.dataset.acfId), prevMode = document.getElementById(opener.dataset.acfId)?.querySelector('.acf-permission-mode')?.value || '';
         if ((config.model || '') !== (prevCfg.model || '')) opener.dataset.modelHand = (config.model || '') !== _baseModel(opener) ? '1' : ''; // changed here: by hand unless it is what its row says
         if (isOrchestrator(config.name) && modalMode && modalMode !== prevMode) opener.dataset.modeHand = modalMode !== _baseMode(opener) ? '1' : '';
-        opener.dataset.thinkingHand = (config.thinking || '') !== _everyone.thinking ? '1' : '';
+        opener.dataset.thinkingHand = (config.thinking || '') !== _baseThinking(opener) ? '1' : ''; // what its row (Orchestrator or Workers) gives it is not by hand
         setAgentConfig(opener.dataset.acfId, config);
         setRowSkills(opener, skillIds);
         opener.dataset.permissionExplicit = modalMode === 'default' || modalMode !== document.getElementById('team-permission-mode')?.value ? '1' : '';
@@ -790,6 +790,7 @@ const _eo = id => document.getElementById(id);
 const _kindOf = row => isOrchestrator(rowRole(row)) ? 'orch' : 'worker';
 const _kindRows = kind => teamRows().filter(r => _kindOf(r) === kind);
 const _baseModel = row => _kindOf(row) === 'orch' ? _orch.model : _everyone.model;
+const _baseThinking = row => (_kindOf(row) === 'orch' ? _orch.thinking ?? _everyone.thinking : _everyone.thinking) || '';
 const _baseMode = row => (_kindOf(row) === 'orch' && _orch.mode) || _eo('team-permission-mode')?.value || 'default'; // an Orchestrators Mode nobody chose follows the team's
 const _RUNS = { worker: { provider: 'team-set-workers-provider', model: 'team-set-workers-model', thinking: 'team-set-workers-thinking', mode: 'team-set-workers-mode' }, orch: { provider: 'team-set-orch-provider', model: 'team-set-orch-model', thinking: 'team-set-orch-thinking', mode: 'team-set-orch-mode' } };
 const _modelBox = row => _eo(row.dataset.acfId)?.querySelector('.acf-model-select');
@@ -827,13 +828,29 @@ function _runsApplied() {
 }
 const _runsPending = () => Object.fromEntries(_KINDS.map(k => [k, Object.fromEntries(_FIELDS.map(f => [f, _eo(_RUNS[k][f])?.value || '']))]));
 const _runsDirty = () => { if (_rsBusy || !_rsTouched) return false; const a = _runsApplied(), p = _runsPending(); return _KINDS.some(k => _FIELDS.some(f => p[k][f] !== '__own' && p[k][f] !== (a[k][f] || ''))); };
-/** A kind's Model and Thinking choices for a provider, with a value chosen where it is on the list. */
+/** The CLIs a row's members will run (task #23401): a member on the row's provider follows it (the staged one while a Provider is staged); one set to another provider in Edit member keeps its own. */
+function _rowTypes(kind, provider) {
+    const applied = _runsApplied()[kind].provider, to = provider || applied;
+    const ts = _kindRows(kind).map(r => { const t = getAgentConfig(r.dataset.acfId).agentType || applied; return t === applied || r.dataset.followsTeamType === '1' ? to : t; });
+    return [...new Set(ts.length ? ts : [to])];
+}
+/** A row's Permission mode offers the modes every one of its CLIs takes (Codex has no Don't ask), in that CLI's own words when it is one CLI. A refill from the members keeps the Mode they hold listed; a staged Provider that lacks it falls to Default. */
+function _fillRunModes(kind, types, held, staged) {
+    const mode = _eo(_RUNS[kind].mode), src = _eo('team-permission-mode');
+    if (!mode || !src) return;
+    const opts = [...src.options].filter(o => (!staged && o.value === held) || types.every(t => modeOffered(t, o.value)));
+    mode.replaceChildren(...opts.map(o => Object.assign(new Option(o.textContent, o.value), { title: types.length === 1 ? permissionDescription(types[0], o.value) : '' })));
+    mode.value = opts.some(o => o.value === held) ? held : 'default';
+}
+/** A kind's Model and Thinking choices, with a value chosen where it is on the list: the models of the one CLI its members run (else the row's provider), and the thinking levels all its CLIs share. */
 async function _fillRunLists(kind, provider, want, staged = false) {
     if (!staged) _rsBusy++; // a refill from the members is not a change; a Provider the person staged is one, and stays pending while its lists load
-    const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking);
+    const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking), types = _rowTypes(kind, provider), from = types.length === 1 ? types[0] : provider;
+    _fillRunModes(kind, types, want.mode ?? _eo(_RUNS[kind].mode)?.value ?? '', staged);
     try {
-        if (!_lists.has(provider)) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
-        const { models, levels } = await _listFor(provider);
+        if (![from, ...types].every(p => _lists.has(p))) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
+        const [{ models }, ...each] = await Promise.all([from, ...types].map(_listFor));
+        const levels = each.map(x => x.levels).reduce((a, b) => a.filter(l => b.includes(l)));
         for (const sel of [m, t]) if (sel) { sel.disabled = false; sel.removeAttribute('aria-busy'); }
         if (!m || !t) return;
         m.replaceChildren(new Option('Default model', ''), ...models.map(x => new Option(x.display_name || x.value, x.value)));
@@ -844,12 +861,11 @@ async function _fillRunLists(kind, provider, want, staged = false) {
 /** The eight selects show what the members hold (called as members change; staged edits stay until applied or discarded). */
 function _fillRuns(force = false) {
     if (_rsFilled && !force && _runsDirty()) { _syncRunsPending(); return; }
-    const a = _runsApplied(), types = _eo('team-agent-type'), modes = _eo('team-permission-mode'), typeLabel = o => o.textContent.replace(/ \(.*\)$/, '');
+    const a = _runsApplied(), types = _eo('team-agent-type'), typeLabel = o => o.textContent.replace(/ \(.*\)$/, '');
     _rsFilled = true; _rsTouched = false;
     for (const kind of _KINDS) {
-        const prov = _eo(_RUNS[kind].provider), mode = _eo(_RUNS[kind].mode);
+        const prov = _eo(_RUNS[kind].provider);
         if (prov && types) { prov.replaceChildren(...[...types.options].map(o => new Option(typeLabel(o), o.value))); prov.value = a[kind].provider; }
-        if (mode && modes) { mode.replaceChildren(...[...modes.options].map(o => new Option(o.textContent, o.value))); mode.value = a[kind].mode; }
         _fillRunLists(kind, a[kind].provider, a[kind]).then(_syncRunsPending);
     }
     _syncRunsPending();
