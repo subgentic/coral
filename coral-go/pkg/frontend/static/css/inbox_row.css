@@ -119,7 +119,7 @@
     .ir-row:not(.ir-trow) { grid-template-rows: auto; }
     .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
-    .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 6px; } /* a table row too: its bar on its own line under the cells, never over status and time */
+    .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 4px; } /* a table row too: its bar on its own line under the cells, never over status and time */
     .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; margin-right: calc(-1 * var(--ir-more-w, 0px)); }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
