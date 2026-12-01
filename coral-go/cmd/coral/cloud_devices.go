@@ -12,24 +12,24 @@ import (
 
 // fingerprintLine tells the person which key to compare: the browser shows this computer's key at pairing (#19969).
 func fingerprintLine(fp string) string {
-	return "This computer's key is " + fp + ". The browser shows it too: if the two differ, do not approve."
+	return "This computer's key is " + fp + ". The browser shows it too: if they differ, do not approve."
 }
 
-// pairingPrompt is what the computer says, in plain words, before the person confirms a browser pairing: what that browser will be able to do, and how to lower it here first (coral-hub condition b). The words follow the mode the next pairing will get.
+// pairingPrompt is the one line the computer says before the person confirms a browser pairing: what a browser paired now can do (coral-hub condition b), and where to read more or lower it. The words follow the mode the next pairing will get. The browser's mode is read again when it pairs: 'coral cloud devices --help' says how to change it.
 func pairingPrompt(mode string) string {
 	var can string
 	switch mode {
 	case "launch":
-		can = "start sessions on this computer, and send to and answer your agents"
+		can = "start sessions on this computer, type into them and look at them"
 	case "interact":
-		can = "send to and answer your agents' sessions on this computer, but not start new ones"
+		can = "look at your sessions and type into them, but not start new ones"
 	case "view":
-		can = "look at your sessions on this computer, and nothing more"
+		can = "look at your sessions"
 	default:
 		// Fail safe: say what the most could be, never nothing.
-		return "\nThis computer's setting for what a paired browser may do could not be read, so assume the most: this browser may be able to start sessions on this computer.\nTo give it less, press Ctrl-C and run first: coral cloud devices web-mode view\nYou can lower or remove any paired device later, here: coral cloud devices\n"
+		return "A browser paired now can: start sessions on this computer (this computer's setting could not be read, so assume the most; coral cloud devices --help)\n"
 	}
-	return fmt.Sprintf("\nThis browser will be able to %s (access: %s). This is the setting now: it is read again when the browser pairs, so what it gets is whatever the setting is then.\nTo give it less, press Ctrl-C and run first: coral cloud devices web-mode view\nYou can lower or remove any paired device later, here: coral cloud devices\n", can, mode)
+	return fmt.Sprintf("A browser paired now can: %s (more: coral cloud devices --help)\n", can)
 }
 
 type deviceListReply struct {

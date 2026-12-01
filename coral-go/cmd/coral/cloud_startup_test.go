@@ -144,7 +144,7 @@ func TestCloudStartupStepPrompt(t *testing.T) {
 	runCloudStartupStep(context.Background(), cfg, cloudConnectPrompt, ir, strings.NewReader("yes\n2\n"), &out)
 	o := out.String()
 	assert.Contains(t, o, "Connect this server to Coral Hub (https://app.coralhub.dev)? Type yes to connect, or press Enter to skip:")
-	assert.Contains(t, o, "Your code ABCD-EFGH should already be filled in")
+	assert.Contains(t, o, "Code ABCD-EFGH is filled in")
 	assert.Contains(t, o, "Connected to Coral Hub as build-box.")
 	assert.Contains(t, o, "Coral Hub access: interact.")
 	assert.Equal(t, 1, f.connects)
