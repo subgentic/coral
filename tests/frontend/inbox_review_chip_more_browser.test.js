@@ -8,7 +8,7 @@ const BOARD = 'qa-review-chip-more';
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     // v19 (the approved Needs you mock): the counts are the list's "N items" line (a phone's "N · M new" count) and the Waiting on you tab; while files for review are still to read they are a lower bound, "N+" (#16619, #22206)
-    const counts = `(() => { const sum = document.querySelector('#group-table-view .needs-ledger .nl-summary strong'), ph = document.querySelector('.nl-phone-count'), tab = document.querySelector('#group-table-view .inbox-needs-tab[data-needs-tab="you"] .inbox-needs-tab-count'); const vis = e => !!e && e.getClientRects().length > 0; return { items: vis(sum) ? sum.textContent.replace(/ items$/, '') : vis(ph) ? ph.textContent.split(' · ')[0] : null, tab: tab ? tab.textContent.trim() : null }; })()`;
+    const counts = `(() => { const sum = document.querySelector('#group-table-view .needs-ledger .nl-summary strong'), ph = document.querySelector('.nl-phone-count'), tab = document.querySelector('#group-table-view .inbox-needs-tab[data-needs-tab="you"] .inbox-needs-tab-count'); const vis = e => !!e && e.getClientRects().length > 0; return { items: vis(sum) ? sum.textContent.replace(/ items?$/, '') : vis(ph) ? ph.textContent.split(' · ')[0] : null, tab: tab ? tab.textContent.trim() : null }; })()`;
     const expect = async (n, label) => {
         await waitFor(`(() => { const c = ${counts}; return c.items === '${n}'; })()`,label,8000,counts);
     };
