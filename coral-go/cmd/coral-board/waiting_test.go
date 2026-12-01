@@ -56,7 +56,10 @@ func TestWaitingListsAndSendsNow(t *testing.T) {
 
 	run = runBoard(t, s.URL, dir, "waiting", "send", "Backend Dev")
 	require.Zero(t, run.code, run.stderr)
-	assert.Contains(t, run.stdout, "Sent now")
+	assert.NotContains(t, run.stdout, "Sent", "typed is not sent: a screen over the agent's input can take the keys (task #23592)")
+	assert.Contains(t, run.stdout, "Typed into the agent's terminal. It counts as sent once the agent reads them")
+	assert.Contains(t, run.stdout, `coral-board waiting "Backend Dev"`, "how to see whether they were read")
+	assert.Contains(t, run.stdout, "open over its input", "and why they may still be held")
 	mu.Lock()
 	require.Len(t, posted, 1)
 	assert.Equal(t, map[string]string{"agent_type": "claude", "session_id": sid}, posted[0])
