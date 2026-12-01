@@ -50,6 +50,7 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`!!document.getElementById('agent-reminders-open')`), true, 'agent header exposes Reminders');
             await waitFor(`document.getElementById('agent-reminders-count')?.textContent === '3'`, 'three reminders not off');
             assert.equal(await ev(`document.getElementById('agent-reminders-open').hidden`), false);
+            assert.deepEqual(await ev(`(() => {const b=document.getElementById('agent-reminders-open');return [b.getAttribute('aria-label'),b.title]})()`), ['Reminders for Dev, 3 set','Reminders for Dev, 3 set'], 'agent name and count match in accessible name and tooltip');
             assert.equal(await ev(`document.querySelector('#agent-reminders-open svg')?.getBoundingClientRect().width > 0`), true, 'clock icon renders without a font glyph');
             const box = await ev(`(() => {const r=document.getElementById('agent-reminders-open').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,topmost:!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#agent-reminders-open')}})()`);
             assert.ok(box.w > 0 && box.right <= width, JSON.stringify(box));
