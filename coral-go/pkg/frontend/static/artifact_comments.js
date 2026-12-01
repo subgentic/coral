@@ -117,9 +117,9 @@ export function attachComments(dialog, body, host, opts = {}) {
     // The document is a region a keyboard reaches; ] and [ step through the comments from it. (While an artifact is on show: the docked pane's body also draws files and images.)
     const region = (on) => { if (on) { body.tabIndex = 0; body.setAttribute('role', 'region'); body.setAttribute('aria-label', 'Document'); body.setAttribute('aria-keyshortcuts', '] ['); } else { for (const a of ['tabindex', 'role', 'aria-label', 'aria-keyshortcuts']) body.removeAttribute(a); } };
     const phone = window.matchMedia(PHONE_QUERY);
-    const sheet = opts.sheet || (() => phone.matches && !dialog.hasAttribute('data-document-review')); // the panel is a bottom sheet over the document
+    const sheet = opts.sheet || (() => phone.matches); // the panel is a bottom sheet over the document
     const isOpen = () => panel.classList.contains('ac-sheet-open');
-    const draftMode = () => dialog.hasAttribute('data-document-review') && !!st.reviewDrafts?.snapshot().data?.drafts_supported; // the Needs-you document review, which holds comments as drafts (the same pair the CSS keys on): the comments are the page's column at every width, never a sheet to open, and no remembered "closed" shuts it (#21425: the column showed, dead, with its only opener hidden)
+    const draftMode = () => !phone.matches && dialog.hasAttribute('data-document-review') && !!st.reviewDrafts?.snapshot().data?.drafts_supported; // the Needs-you document review, which holds comments as drafts (the same pair the CSS keys on): the comments are the page's column at every width, never a sheet to open, and no remembered "closed" shuts it (#21425: the column showed, dead, with its only opener hidden)
     const focusInput = () => { const i = panel.querySelector('.ac-input'); i?.focus(); i?.scrollIntoView({ block: 'nearest' }); }; // the box that opened is where the person looks: a long thread no longer leaves it below the fold (#15119)
     const preferenceKey = () => opts.preferenceKey ? opts.preferenceKey() : OPEN_KEY;
     const remember = (open) => { const key = preferenceKey(); if (key) browserLocal.set(key, open ? 'open' : 'closed'); };

@@ -96,7 +96,7 @@
 .artifact-viewer.av-comparing .artifact-viewer-edit-item, .artifact-viewer.av-comparing .artifact-viewer-edit { display: none !important; }
 .artifact-viewer.av-keep-wide .artifact-viewer-content { width: min(1240px, 96vw); }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .artifact-viewer.av-keep-wide .artifact-viewer-content { width: 100vw; max-height: 100%; height: 100%; border-radius: 0; }
+    .artifact-viewer.av-keep-wide .artifact-viewer-content { --dlg-max: 100vw; width: 100vw; max-height: 100%; height: 100%; border-radius: 0; }
     .av-bar .btn, .av-icon { min-height: var(--control-touch-height, 44px); }
     .av-icon { min-width: var(--control-touch-height, 44px); }
     .av-pop { min-width: 0; left: 8px; right: 8px; }

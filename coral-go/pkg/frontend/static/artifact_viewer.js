@@ -278,7 +278,7 @@ function _build() {
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
         const approve = q('.artifact-review-approve'), changes = q('.artifact-review-changes'), toggle = q('.ac-toggle');
-        if (phone.matches && !(d.hasAttribute('data-document-review') && d.classList.contains('av-draft-document'))) { foot.prepend(...[approve, changes].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-morewrap')); }
+        if (phone.matches) { foot.prepend(...[approve, changes].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-morewrap')); }
         else { if (toggle) actions.prepend(toggle); actions.append(...[approve, changes].filter(Boolean)); }
     };
     dock(); phone.addEventListener('change', dock); d.addEventListener('av-review-layout', dock);
