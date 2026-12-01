@@ -42,7 +42,7 @@ const { guardSettings } = require('./helpers/settings_guard');
         const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: WHO });
         sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name;
         if (!sid) throw new Error('no session: ' + JSON.stringify(launch));
-        await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: WHO, job_title: 'Writer', session_name: sname });
+        await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: WHO, job_title: WHO, session_name: sname });
         const said = `${Q} check: warm light on the east pier, please.`;
         const msg = await api('POST', `/api/board/${B}/messages`, { subscriber_id: WHO, content: said });
         if (!msg.body?.id) throw new Error('message: ' + JSON.stringify(msg));
@@ -92,6 +92,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 const words = await ev(`(document.querySelector('#group-table-view .empty-state')?.textContent || document.querySelector('#group-table-view')?.textContent || '').replace(/\\s+/g, ' ')`);
                 check(/Save for later/.test(words) && /Needs you/.test(words), `4 ${at}: an empty Files view says a file is saved with Save for later in Needs you: ${words.slice(0, 300)}`);
             } else console.log(`[SKIP] 4 ${at}: this server holds ${files} saved files, so Files is not empty`);
+            await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view button, #group-table-view [role="radio"], #group-table-view label')].find(x => /^All\\s*\\d+$/.test(x.textContent.trim())); if (b) b.click(); return true; })()`); // the kind chip is remembered: the next theme starts on All
 
             // ── 9: one row in Needs you is "1 item" ──
             await folder('needs');
@@ -132,15 +133,15 @@ const { guardSettings } = require('./helpers/settings_guard');
                 const L = await import(${S} + 'activity_ledger.js'), A = await import(${S} + 'inbox_activity.js'), I = await import(${S} + 'inbox_row.js');
                 const list = document.querySelector('#group-table-view .ir-list'); if (!list) return { error: 'no list' };
                 const x = { parts: A.partsOf, opens: () => false, openRow: () => {}, moreFor: () => [], fromWords: r => r.asker ? 'from ' + r.asker : '', keyOf: r => 'probe-' + r.id, agentName: r => r.asker };
-                const probes = [['file_review', 'asked you to review'], ['file_reply', 'replied on'], ['file_version', 'saved a new version of']].map(([action], i) => ({ id: 9e9 + i, action, item_kind: 'file', item_id: 'probe' + i, title: 'lamp-plan-v2-final.md', asker: 'Quill the Writer', team: '', at: new Date().toISOString() }));
+                const probes = [['file_review'], ['file_reply'], ['file_version'], ['saved_add', 'message'], ['saved_remove', 'message'], ['saved_update', 'message']].map(([action, kind], i) => ({ id: 9e9 + i, action, item_kind: kind || 'file', item_id: 'probe' + i, title: 'lamp-plan-v2-final.md', asker: 'Quill the Writer', team: '', at: new Date().toISOString() }));
                 for (const r of probes) { const row = I.rowOf(L.toRow(r, x)).row; row.classList.add('w1-probe'); list.prepend(row); }
-                const chips = [...list.querySelectorAll('.ir-row .ir-status .chip, .ir-row .ir-status [class*="chip"]')].filter(c => c.getClientRects().length);
+                const chips = [...list.querySelectorAll('.w1-probe .ir-status .chip, .w1-probe .ir-status [class*="chip"]')].filter(c => c.getClientRects().length);
                 const cut = chips.filter(c => c.scrollWidth > c.clientWidth + 1 || [...c.children].some(k => k.scrollWidth > k.clientWidth + 1)).map(c => c.textContent.trim());
                 const probesText = [...list.querySelectorAll('.w1-probe .ir-status')].map(s => s.textContent.trim());
                 list.querySelectorAll('.w1-probe').forEach(n => n.remove());
                 return { n: chips.length, cut, probes: probesText };
             })()`);
-            check(!fit.error && fit.n > 0 && fit.cut.length === 0, `10 ${at}: every status chip in Activity is whole, an agent's file rows too: ${JSON.stringify(fit)}`);
+            check(!fit.error && fit.n === 6 && fit.cut.length === 0, `10 ${at}: the status chips of an agent's file rows and of saved messages are whole: ${JSON.stringify(fit)}`);
         }
     } finally {
         if (savedId) await api('DELETE', `/api/saved/${savedId}`).catch(() => {});
