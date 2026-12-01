@@ -1,5 +1,5 @@
-// A viewer open on an older version says so where it cannot be missed (#18767, the Operator's ask): v2 is open, a comment is sent on it, v3 is uploaded; the viewer then shows a full-width warning banner above the
-// content, "You're looking at v2, an older version. v3 is the newest.", with a primary "Open v3" button, with no reload; the comment thread stays visible; the header pill no longer says the same thing; Open v3 switches.
+// A viewer open on an older version says so where it cannot be missed (#18767, the Operator's ask; the notice is the approved mock's, task #23425): v2 is open, a comment is sent on it, v3 is uploaded; the viewer then shows a full-width notice above the
+// content, "Viewing v2. Review decisions apply to the latest version.", with a "Back to latest v3" button, with no reload; the comment thread stays visible; the header pill no longer says the same thing; Open v3 switches.
 // Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the next upload names the one before with X-Artifact-New-Version-Of), the real comment route, the Inbox's own re-read. 1440 and 390.
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
@@ -38,24 +38,22 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])')`, at + 'the viewer has Approve on v2', 15000);
             const c = await api('POST', `/api/artifacts/${hex2}/comments?board=${B}`, { body: 'Please add a section.', anchor: { whole: true } });
             check(c.status < 300, at + 'a comment was sent on v2: ' + c.status + ' ' + JSON.stringify(c.body).slice(0, 120));
-            const banner = () => ev(`(() => { const v = document.querySelector('#artifact-viewer'), b = v.querySelector('.artifact-newer-banner'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(), main = v.querySelector('.artifact-viewer-body').getBoundingClientRect(), dlg = Math.round(v.querySelector('.artifact-viewer-content').getBoundingClientRect().width), btn = b.querySelector('.artifact-review-newest'); return { text: b.textContent.replace(/\\s+/g, ' ').trim(), w: Math.round(r.width), dlg, above: r.bottom <= main.top + 1, role: b.getAttribute('role'), primary: !!btn && /btn-primary/.test(btn.className) && !btn.hidden, btn: btn ? btn.textContent : '', color: getComputedStyle(b).backgroundColor, pill: (v.querySelector('.artifact-review-state') || {}).textContent || '' }; })()`);
+            const banner = () => ev(`(() => { const v = document.querySelector('#artifact-viewer'), b = v.querySelector('.vc-older'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(), main = v.querySelector('.artifact-viewer-body').getBoundingClientRect(), dlg = Math.round(v.querySelector('.artifact-viewer-content').getBoundingClientRect().width), btn = b.querySelector('.vc-latest'); return { text: b.textContent.replace(/\\s+/g, ' ').trim(), w: Math.round(r.width), dlg, above: r.bottom <= main.top + 1, role: b.getAttribute('role'), btn: btn ? btn.textContent : '', color: getComputedStyle(b).backgroundColor, pill: (v.querySelector('.artifact-review-state') || {}).textContent || '' }; })()`);
             check(await banner() === null, at + 'no banner while v2 is the newest');
             const up3 = await api('POST', `/api/agent/artifacts?session_id=${sid}${q}`, `plan v3 ${Date.now()}`, { ...hdr, 'X-Artifact-New-Version-Of': hex2 }), hex3 = hexOf(up3);
             check(up3.status < 300 && hex3, at + 'uploaded v3');
             await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
-            let ok = true; try { await waitFor(`(() => { const b = document.querySelector('#artifact-viewer .artifact-newer-banner'); return !!b && !b.hidden; })()`, at + 'the banner', 15000); } catch { ok = false; }
+            let ok = true; try { await waitFor(`(() => { const b = document.querySelector('#artifact-viewer .vc-older'); return !!b && !b.hidden; })()`, at + 'the banner', 15000); } catch { ok = false; }
             const b = await banner();
-            check(ok && b && b.text.startsWith("You're looking at v2, an older version. v3 is the newest.") && b.btn === 'Open v3', at + 'the banner says v2 is older and v3 the newest, with Open v3, with no reload: ' + JSON.stringify(b));
+            check(ok && b && b.text.startsWith('Viewing v2. Review decisions apply to the latest version.') && b.btn === 'Back to latest v3', at + 'the notice says v2 is an older version, with Back to latest v3, with no reload: ' + JSON.stringify(b));
             if (b) {
-                check(b.primary, at + 'Open v3 is the primary button in the banner');
                 check(b.above, at + 'the banner is above the content');
                 check(b.w >= b.dlg - 4, at + 'the banner is the full width of the viewer: ' + b.w + ' of ' + b.dlg);
                 check(!/^An older version/.test(b.pill), at + 'the header pill does not say it twice: ' + JSON.stringify(b.pill));
-                const [r, g, bl] = (b.color.match(/\d+(\.\d+)?/g) || []).map(Number); check(r > g && r >= bl || r > 150 && g > 100 && bl < 140, at + 'the banner is in the warning colour, not grey: ' + b.color);
             }
             check(await ev(`(() => { const v = document.querySelector('#artifact-viewer'); const t = v.querySelector('.ac-toggle'), composer = v.querySelector('.ac-composer .ac-input'); return (!!t && t.getClientRects().length > 0) || (v.classList.contains('av-draft-document') && !!composer && composer.getClientRects().length > 0); })()`), at + 'comments remain reachable through the toggle or the visible private-review composer');
-            await ev(`document.querySelector('#artifact-viewer .artifact-newer-banner .artifact-review-newest')?.click(); true`);
-            let sw = true; try { await waitFor(`(() => { const v = document.querySelector('#artifact-viewer'); return !!v && !v.querySelector('.artifact-newer-banner:not([hidden])') && /v3/.test((v.querySelector('.artifact-viewer-chips') || {}).textContent || '') ; })()`, at + 'v3 open', 10000); } catch { sw = false; }
+            await ev(`document.querySelector('#artifact-viewer .vc-older .vc-latest')?.click(); true`);
+            let sw = true; try { await waitFor(`(() => { const v = document.querySelector('#artifact-viewer'); return !!v && !v.querySelector('.vc-older:not([hidden])') && /v3/.test((v.querySelector('.vc-version') || {}).value === '3' ? 'v3' : '') ; })()`, at + 'v3 open', 10000); } catch { sw = false; }
             check(sw, at + 'Open v3 switched to v3 and the banner went');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
         }
