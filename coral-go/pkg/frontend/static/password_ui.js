@@ -185,8 +185,8 @@ export function showSetPasswordModal({ required = false } = {}) {
         catch { res = { ok: false, status: 0, data: { error: 'Could not reach Coral. Try again.' } }; }
         if (res.ok || res.status === 409) {
             close();
-            showToast(res.ok ? 'Password set. Other computers can sign in.' : 'Already set: change it in Settings.'); // one line on a phone, where a toast is cut at the first (#10720)
             document.dispatchEvent(new CustomEvent('coral:password-changed'));
+            showToast((await importOnce('./password_set_text.js')).passwordSetText(res.ok)); // one line on a phone, where a toast is cut at the first (#10720)
             return;
         }
         err.hidden = false; err.textContent = errorText(res, 'Could not set the password.');

@@ -192,6 +192,11 @@
 @media (max-width: 768px) { :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-answers:has(.inbox-cmd-block) > .inbox-yes-note { position: absolute; width: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } } /* nor the helper sentence on a phone's card */
 :root .inbox-folder-toolbar .list-bar-menu .list-bar-field:not(.list-bar-kept) { row-gap: 4px; }
 :root .inbox-folder-toolbar .list-bar-menu-grid { row-gap: 10px; } /* mock v3: a label sits 4 px over its select and 10 px under the control above (the final walk: tight under it) */
+@media (max-width: 767px) { /* the filtered result on a phone is compact (task #23413, the Operator: it took most of the screen): no icon tile, the line at body size, tight padding */
+  :root #group-table-view[data-group="hub-inbox:needs"] .empty-state:has(> .empty-state-hint > .btn) { padding: 16px; gap: 4px; margin-top: 8px; }
+  :root #group-table-view[data-group="hub-inbox:needs"] .empty-state:has(> .empty-state-hint > .btn)::before, :root #group-table-view[data-group="hub-inbox:needs"] .empty-state:has(> .empty-state-hint > .btn)::after { display: none; }
+  :root #group-table-view[data-group="hub-inbox:needs"] .empty-state:has(> .empty-state-hint > .btn) > .empty-state-line { font-size: var(--fs-md); }
+}
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results tr.inbox-card-tr > td[data-key="cli"] > .inbox-meta-dir::before { content: '·'; margin-inline: 6px; } /* "Claude · folder": the dot has its space on both sides, in a flex cell too (#19941) */
 /* Needs you's two tabs (#19904): Waiting on you, Waiting on an agent: underline tabs over the search row; only the first counts toward the badges. */
 :root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > .inbox-needs-tabs { display: flex; gap: 20px; order: 0; flex: 1 1 calc(100% - 5rem); min-width: 0; margin: 0; border-bottom: 1px solid var(--border); }
