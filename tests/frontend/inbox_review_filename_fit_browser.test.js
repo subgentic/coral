@@ -23,7 +23,7 @@ const BASE=require('./test_base').BASE;
  await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('artifacts')).then(()=>true)`);
  await waitFor(`!!document.querySelector('.artifact-table-controls button')`,'Inbox artifacts');
  await ev(`(()=>{const b=[...document.querySelectorAll('.artifact-table-controls button')].find(b=>/^Group/.test(b.textContent));if(!b.textContent.includes('Goal'))b.click();return true})()`);
- await waitFor(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].some(n=>n.clientWidth>0&&n.querySelector('.review-file-more').textContent.includes('+'))`,'same bounded helper in grouped Artifacts').catch(async e=>{console.log(await ev(`document.querySelector('.inbox-artifacts-table')?.outerHTML.slice(0,18000)`));throw e;});
+ await waitFor(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].some(n=>n.clientWidth>0&&n.querySelector('.review-file-more').textContent.includes('+'))`,'same bounded helper in grouped Artifacts').catch(async e=>{console.log(await ev(`JSON.stringify([...document.querySelectorAll('.artifact-goal-head .review-file-summary')].map(n=>({width:n.clientWidth,scroll:n.scrollWidth,more:n.querySelector('.review-file-more')?.textContent,head:n.closest('.artifact-goal-head').clientWidth,style:getComputedStyle(n).cssText})))`));throw e;});
  assert.equal(await ev(`[...document.querySelectorAll('.artifact-goal-head .review-file-summary')].filter(n=>n.clientWidth>0).every(n=>n.scrollWidth<=n.clientWidth+1&&n.querySelector('.review-file-count').textContent==='12 to review:')`),true,'Artifacts preserves count and fits complete names too');
  }
  }finally{await client.close();}
