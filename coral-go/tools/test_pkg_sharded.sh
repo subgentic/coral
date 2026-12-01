@@ -23,14 +23,14 @@ awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ] && { [ -z "${SHARD_ONLY:-}" ] || [ "$SHARD_ONLY" = "$i" ]; }; then
-		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
+		( t0=$(date +%s); "$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
 	fi
 	i=$((i + 1))
 done
 wait
 if [ -s "$dir/alone.txt" ] && [ -z "${SHARD_ONLY:-}" ]; then
 	t0=$(date +%s)
-	"$dir/t.test" -test.paniconexit0 -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
+	"$dir/t.test" -test.paniconexit0 ${SHARD_TIMES:+-test.v} -test.run "^($(paste -s -d'|' "$dir/alone.txt"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/outA.txt" 2>&1
 	ca=$?
 	echo "alone ($(wc -l < "$dir/alone.txt") tests): exit $ca after $(( $(date +%s) - t0 )) s: $(tail -n 3 "$dir/outA.txt" | tr '\n' ' ')"
 	if [ "$ca" != 0 ]; then grep -B30 -E '^--- FAIL' "$dir/outA.txt" | cut -c1-300 | head -100; fi
@@ -52,5 +52,9 @@ while [ "$i" -lt "$n" ]; do
 	fi
 	i=$((i + 1))
 done
+# SHARD_TIMES=<n>: also print the n slowest tests (-test.v), to see what to cut
+if [ -n "${SHARD_TIMES:-}" ]; then
+	cat "$dir"/out*.txt | grep -E '^--- (PASS|FAIL): ' | sed -E 's/^--- (PASS|FAIL): ([^ ]+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -n "$SHARD_TIMES"
+fi
 echo "$total tests in $n shards: exit $rc"
 exit $rc
