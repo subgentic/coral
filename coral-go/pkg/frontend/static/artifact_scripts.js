@@ -21,7 +21,6 @@ export const STORE_MAX_KEYS = 200;
 const STORE_INDEX = 'coral-artifact-data-index'; // the digests that have stored data, oldest first
 export const STORE_MAX_FILES = 20; // past this many files the oldest one's data is dropped (task #23407)
 export const STORE_TOTAL_BYTES = 1024 * 1024; // what every file keeps together: the dashboard's own settings share this origin's quota (task #23427)
-const rawGet = key => { try { return localStorage.getItem(key); } catch { return null; } }; // what is really stored, not the page-load fallback browserLocal keeps when a write is refused
 function readIndex() { try { const a = JSON.parse(browserLocal.get(STORE_INDEX) || '[]'); return Array.isArray(a) ? a.filter(h => typeof h === 'string' && HEX_RE.test(h)) : []; } catch { return []; } }
 
 /** Remove what one version of a file kept (the person turned its scripts off, a newer version took over, the store is full). */
@@ -38,9 +37,7 @@ function touchStore(hex) {
     const size = h => (browserLocal.get(STORE_PREFIX + h) || '').length;
     let total = idx.reduce((n, h) => n + size(h), 0);
     while (total > STORE_TOTAL_BYTES && idx.length > 1) { const old = idx.shift(); total -= size(old); browserLocal.remove(STORE_PREFIX + old); }
-    const text = JSON.stringify(idx);
-    browserLocal.set(STORE_INDEX, text);
-    return rawGet(STORE_INDEX) === text;
+    return browserLocal.set(STORE_INDEX, JSON.stringify(idx)); // false: the browser refused it
 }
 
 /** What a file kept in localStorage last time: a plain object of text keys to text values; {} for anything else (a damaged record, no storage). */
@@ -66,11 +63,10 @@ export function applyStoreChange(hex, m) {
     else return false;
     const text = JSON.stringify(data);
     if (Object.keys(data).length > STORE_MAX_KEYS || new TextEncoder().encode(text).byteLength > STORE_MAX_BYTES) return false;
-    const before = rawGet(STORE_PREFIX + hex), index = browserLocal.get(STORE_INDEX);
-    browserLocal.set(STORE_PREFIX + hex, text);
-    if (rawGet(STORE_PREFIX + hex) !== text || !touchStore(hex)) { // the browser is full: undo, so there is no half-written entry and no stale digest
+    const before = browserLocal.get(STORE_PREFIX + hex), index = browserLocal.get(STORE_INDEX);
+    if (!browserLocal.set(STORE_PREFIX + hex, text) || !touchStore(hex)) { // the browser is full: undo, so there is no half-written entry and no stale digest
         if (before === null) browserLocal.remove(STORE_PREFIX + hex); else browserLocal.set(STORE_PREFIX + hex, before);
-        let was = []; try { was = JSON.parse(index || '[]').filter(h => typeof h === 'string' && HEX_RE.test(h) && rawGet(STORE_PREFIX + h) !== null); } catch { /* an unreadable index is an empty one */ }
+        let was = []; try { was = JSON.parse(index || '[]').filter(h => typeof h === 'string' && HEX_RE.test(h) && browserLocal.get(STORE_PREFIX + h) !== null); } catch { /* an unreadable index is an empty one */ }
         browserLocal.set(STORE_INDEX, JSON.stringify(was)); // as it was, less the files the eviction already dropped
         return 'quota';
     }

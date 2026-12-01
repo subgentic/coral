@@ -3,7 +3,7 @@
  * window.localStorage or sessionStorage, and a module-level read (utils.js, tasks.js) then took the whole dashboard down at start.
  *
  *   import { browserLocal, browserSession } from './safe_storage.js';
- *   browserLocal.get(key) -> string | null   .set(key, value)   .remove(key)   .keys() -> string[]   (browserSession the same)
+ *   browserLocal.get(key) -> string | null   .set(key, value) -> stored?   .remove(key)   .keys() -> string[]   (browserSession the same)
  *
  * Each call is in a try/catch. When the storage can't be reached, or a write fails (blocked, full), the value is kept in memory for
  * this page load instead, so the dashboard behaves for the session and starts from its defaults at the next load. A value that
@@ -21,15 +21,12 @@ function makeStore(kind) {
     return {
         get(key) {
             if (mem.has(key)) return mem.get(key);
-            try { const s = area(kind); return s ? s.getItem(key) : null; } catch { return null; }
+            try { return area(kind)?.getItem(key) ?? null; } catch { return null; }
         },
         set(key, value) {
             const v = String(value);
-            try {
-                const s = area(kind);
-                if (s) { s.setItem(key, v); mem.delete(key); return; }
-            } catch { /* blocked or full: keep it for this page load */ }
-            mem.set(key, v);
+            try { area(kind).setItem(key, v); mem.delete(key); return true; } // a blocked area is null: the TypeError lands below too
+            catch { return !mem.set(key, v); } // blocked or full: kept in memory for this page load; false says so
         },
         remove(key) {
             mem.delete(key);
