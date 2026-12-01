@@ -386,3 +386,7 @@
 .nl-story .thread-story { padding-inline-start: calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
 .nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }
 @media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); } }
+
+/* Coral’s own onboarding items form an Inbox-only group. */
+.nl-getting-started-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--bg-primary); font-size: var(--fs-sm); }
+:root .needs-ledger .nl-getting-started > .ir-main > .ir-title > .ir-name { color: var(--text-primary); font-weight: var(--fw-strong); }

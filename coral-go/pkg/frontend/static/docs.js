@@ -30,7 +30,7 @@ let docsQuery = '';   // the sidebar search's text, lower case
 
 // ── Groups (#7443, #10093): Getting started, Guides and Developer docs ────────────────
 // The list the server sends has no groups; these topics are the ones a new reader starts with, in this order ("How do I...?" first, then Quickstart); every other topic, the API reference included, is for developers.
-const GETTING_STARTED_ORDER = ['how-do-i', 'quickstart', 'key-concepts', 'using-the-dashboard', 'skills', 'worked-demos', 'workflow-quickstart', 'troubleshooting'];
+const GETTING_STARTED_ORDER = ['coral-guide', 'how-do-i', 'quickstart', 'key-concepts', 'using-the-dashboard', 'skills', 'worked-demos', 'workflow-quickstart', 'troubleshooting'];
 const GETTING_STARTED = new Set(GETTING_STARTED_ORDER);
 // The pages about Coral's own API, files and hooks: a newcomer's search lists the guides first and these after them, under their own name, not hidden (walk 79, #19273).
 const DEVELOPER = new Set(['README', 'sessions', 'session-history', 'websockets', 'ui-hooks', 'agent-ui', 'agent-tasks', 'task-workflows', 'merge-queue', 'resource-queue', 'board', 'cross-team', 'hooks', 'team-config', 'auth', 'redaction', 'hub', 'settings-system', 'jobs', 'workflows']);
@@ -229,7 +229,7 @@ function showDocsError(message, retry) {
 async function fetchDocsList() {
     try {
         const list = await apiFetch('/api/agent-docs');
-        docsList = Array.isArray(list) ? list : [];
+        docsList = Array.isArray(list) ? [{ name: 'coral-guide', title: 'Getting started with Coral', description: 'The illustrated guide to the Inbox, agents and teams.' }, ...list] : [];
         docsLoaded = Array.isArray(list);
         return Array.isArray(list);
     } catch (e) {
@@ -241,6 +241,7 @@ async function fetchDocsList() {
 
 async function fetchDocContent(name) {
     try {
+        if (name === 'coral-guide') { const r = await fetch('/static/guide/getting-started.md'); return r.ok ? { content: await r.text() } : null; }
         return await apiFetch(`/api/agent-docs/${encodeURIComponent(name)}`);
     } catch (e) {
         console.error('Failed to fetch doc:', e);
@@ -328,7 +329,7 @@ export async function selectDoc(name, { noteRoute = true, focusHeading = false }
         wrapTables(content);
         focusableCode(content);
         titleRow(content);
-        importOnce('./docs_agent_copy.js').then(m => m.addDocRobots(content, name)).catch(() => {}); // the robot beside each heading (#15063)
+        if (name !== 'coral-guide') importOnce('./docs_agent_copy.js').then(m => m.addDocRobots(content, name)).catch(() => {}); // the robot beside each heading (#15063)
     } else {
         // Fallback: pre-formatted text
         content.innerHTML = '<pre style="white-space:pre-wrap">' + esc(doc.content) + '</pre>';

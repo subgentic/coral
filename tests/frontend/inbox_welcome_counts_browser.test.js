@@ -46,7 +46,7 @@ const { coralReady } = require('./helpers/wait');
             const badge = () => ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim()`);
             check(await badge() === '5', `${tag}: the badge counts them: ` + await badge());
             const head = () => ev(`[...document.querySelectorAll('#group-table-view .nl-group-head')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
-            check((await head()).some(h => /5 other items/.test(h)), `${tag}: they sit in one group of '5 other items' (the ledger names no Getting started heading): ` + JSON.stringify(await head()));
+            check((await head()).some(h => /5 steps.*From Coral/.test(h)), `${tag}: they sit in Getting started group with five steps: ` + JSON.stringify(await head()));
             // task #22535: on the shared row a desktop title is one line whose name ends in an ellipsis when it runs out of room (inbox_row.css, task #22450), so nothing cut is read on the title AND on its name (.ir-name, where the ellipsis lives); a phone title still wraps
             const names = await ev(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].map(e => { const n = e.querySelector('.ir-name') || e; return { t: e.textContent.trim(), ws: getComputedStyle(n).whiteSpace, cut: e.scrollWidth > e.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || 20)) }; })`);
             check(names.length === 5 && names.every(n => !n.cut && (!mobile || n.ws === 'normal')), `${tag}: no welcome title is cut: ` + JSON.stringify(names));
@@ -60,7 +60,7 @@ const { coralReady } = require('./helpers/wait');
                 // The All/Unread/Questions quick views carry no counts in the v19 ledger (needs_ledger_retired_checks.md); the 6 is proved by the folder, the badge and the drawer.
                 const pill = await ev(`[...document.querySelectorAll('button.goals-chip')].map(e => e.textContent.trim().replace(/\\s+/g, ' '))`);
                 check(!pill.some(t => /^Welcome/.test(t) || /^All\s*[1-9]/.test(t)), `${tag}: no Welcome pill and no count on All: ` + JSON.stringify(pill));
-                check((await head()).some(h => /4 other items/.test(h)), `${tag}: the four items are still in one group of '4 other items': ` + JSON.stringify(await head()));
+                check((await head()).some(h => /4 left.*1 of 5 done/.test(h)), `${tag}: the four items are still in Getting started with four steps left: ` + JSON.stringify(await head()));
             }
             check(await ev(`import(${S} + 'inbox_tab.js').then(m => m.inboxCountsNow().needs === 6)`), `${tag}: the drawer's count is 6 too`);
             await ev(`T.state.liveSessions = []; T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return true; })`); // the agents go: the five items are back for the rest of the walk
@@ -68,7 +68,7 @@ const { coralReady } = require('./helpers/wait');
             await shot(`inbox-welcome-counts-${w}`);
             await press(mobile ? 'Got it' : 'Dismiss', '#group-table-view button', 0);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title').length === 4`, `${tag}: one item dismissed`, 8000);
-            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-group-head')].some(r => /4 other items/.test(r.textContent))`, `${tag}: the group's count goes down with it`, 8000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await head())); });
+            await waitFor(`[...document.querySelectorAll('#group-table-view .nl-group-head')].some(r => /4 left.*1 of 5 done/.test(r.textContent))`, `${tag}: the group's count goes down with it`, 8000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await head())); });
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '4'`, `${tag}: and the badge goes down with it, to 4 (#20017)`, 8000);
         }
     } finally { try { await restoreLaunchNotice(ev); } catch (e) {} await settingsGuard.restore(); await client.close(); }

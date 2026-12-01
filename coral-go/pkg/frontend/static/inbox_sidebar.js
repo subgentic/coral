@@ -10,7 +10,7 @@ import { needsYou, askedRow } from './asked_before_restart.js';
 import { unrecordedItem, recordAllAgents } from './waiting.js';
 const GR = await importOnce('./access_notices.js');
 document.addEventListener('coral:grant-notices', () => { updateInboxTab(); renderInboxNav(true); });
-const { welcomeRows, runWelcome } = await importOnce('./welcome_items.js');
+const { welcomeRows, runWelcome, welcomeProgress, hideGettingStarted } = await importOnce('./welcome_items.js');
 import { incompleteNote, readGaps } from './needs_incomplete.js';
 import { loadPendingSkills, skillRows, skillLine, skillName, openSkill } from './needs_skills.js';
 import { doneGoals, nextQuietEnd, quietEndsAt, hideGoalDone, setGoalDoneCount, setClosedByAgentCount, isGoalDoneRead, markGoalDoneRead, markGoalDoneUnread, SETTING as GOAL_DONE_SETTING } from './goal_done.js';
@@ -1686,7 +1686,7 @@ function newNeedsList(rows) {
     const open = s => { markQuestionRead(s); openNeedsItem(s); };
     const link = (label, route) => { const a = DT.el('a', '', markHidden(label, { strict: true })); a.href = build(route); a.dataset.route = ''; return a; };
     const hid = v => markHidden(String(v || ''), { strict: true });
-    return needsLedger({ rows, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, showTasks: groupReviews && needsShowTasks, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
+    return needsLedger({ rows, gettingStarted: welcomeProgress, hideGettingStarted, state: needsState, more: needsTab !== 'agent' && moreReviewsToCome(), grouped: groupReviews, showTasks: groupReviews && needsShowTasks, server: sessionServer, onTasks: () => { needsTaskTick++; needsState.shown = null; renderInboxNav(true); },
         agentRef: s => { const who = needsAgentName(s); return who ? { name: hid(who), board: needsAbout(s).team, session: s.operatorAsk ? s.operatorAsk.session_id || '' : s.review ? s.review.session_id || '' : s.session_id } : null; }, // R2: the asker, sender or uploader
         teamRef: s => { if (activeNeedsTeam) return null; /* a team's page says its team once, in its header */ const team = needsAbout(s).team; return splitKey(team).name ? { key: team, full: teamLabel(team, s.board_label || ''), name: s.board_label || '' } : (t => t ? { text: t } : null)(multipleServers() ? pagingServerLabel(serverOf(s)) : teamOf(s)); }, // R1: the row's own team name, not its board id (#11895)
         goalFacts: a => goals.find(g => g.board_id === a.team && Number(g.id) === a.goalId) || null, openTask: a => go({ view: 'inbox-tasks', sub: 'tasks', id: a.team, item: a.taskId }), searching: !!queries.needs.trim() || NF.isFiltered(needsFilters), decidedFile: s => !!s.review && decidedWithNews(s.review), keyOf: s => `${sessionServer(s)}:${s.session_id}`, about: needsAbout, unread: needsUnread, name: s => s.skillReview ? skillLine(s.skillReview) : s.goalDone?.title || needsName(s), 

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
 try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+await Page.addScriptToEvaluateOnNewDocument({source:`localStorage.setItem('coral-inbox-group-mode','goal');{const f=window.fetch;window.fetch=(u,o)=>{const r=f(u,o);return new URL(String(u),location.href).pathname==='/api/settings'&&(!o?.method||o.method==='GET')?r.then(async r=>{const j=await r.json();j.settings={...j.settings,inbox_welcome:'off',inbox_welcome_setup:'off'};return Response.json(j)}):r}}`});
 for(const width of [1280,390])for(const theme of ['light','dark']){
  await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');
@@ -35,5 +36,9 @@ for(const width of [1280,390])for(const theme of ['light','dark']){
  assert.equal(await ev(`T.state.settings.inbox_welcome`),'off');
  assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false,'no overflow');
 }
+await ev(`window.switchNavTab('docs');true`);
+await waitFor(`!!document.querySelector('#docs-nav-list [data-doc="coral-guide"]')`,'guide remains findable in Docs after onboarding ends');
+await ev(`document.querySelector('#docs-nav-list [data-doc="coral-guide"]').click();true`);
+await waitFor(`document.querySelector('#docs-content h1')?.textContent.includes('Getting started with Coral')`,'Docs opens the same illustrated guide',10000);
 console.log('PASS Getting started grouping, progress, fold, flat labels and completion in four layouts');
 }finally{await client.close();}})().catch(e=>{console.error(e);process.exitCode=1});

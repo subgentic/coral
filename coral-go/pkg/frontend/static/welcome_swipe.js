@@ -4,7 +4,7 @@
  * it for a touch screen when a row has a Dismiss (inbox_sidebar.js), nothing at start. With reduced motion the row neither slides nor springs. */
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
-const { save, finished, syncWelcome, WELCOME_IDS } = await importOnce('./welcome_items.js');
+const { save, finished, syncWelcome, welcomeOn, WELCOME_IDS } = await importOnce('./welcome_items.js');
 import { showToast, announceNotice } from './notifications.js';
 
 const START_PX = 10, COMMIT = 0.4, FLICK = 0.5, FLICK_MIN_PX = 40; // FLICK: px per ms
@@ -20,7 +20,7 @@ export function dismissQuietly(id) {
     const done = finished(), gone = new Set(ids((state.settings || {})[DISMISSED]).filter(x => WELCOME_IDS.includes(x)));
     done.add(id); if (WELCOME_IDS.includes(id)) gone.add(id);
     save({ inbox_welcome_done: [...done].join(','), [DISMISSED]: [...gone].join(',') });
-    syncWelcome(); changed();
+    syncWelcome({ quiet: true }); changed();
 }
 
 /** Put an item back: it comes off the done and dismissed lists and the items are on again (a dismissal that was the last one had turned them off). */
@@ -34,8 +34,9 @@ export function restoreWelcome(id) {
  *  w: { id, title, onDismiss, onUndo }: an item with its own dismissal (a closed goal, kept in this browser) brings its own undo. */
 export function dismissWithUndo(w) {
     if (w.onDismiss) w.onDismiss(); else dismissQuietly(w.id);
-    showToast(`Dismissed: ${w.title}`, false, 30000, { action: { label: 'Undo', onClick: () => (w.onUndo ? w.onUndo() : restoreWelcome(w.id)) } });
-    announceNotice(`Dismissed: ${w.title}. Undo is in the notice.`); // read out politely: the toast is not a live region of its own
+    const message = !w.onDismiss && !welcomeOn() ? 'Getting started is done.' : `Dismissed: ${w.title}`;
+    showToast(message, false, 30000, { action: { label: 'Undo', onClick: () => (w.onUndo ? w.onUndo() : restoreWelcome(w.id)) } });
+    announceNotice(`${message} Undo is in the notice.`); // read out politely: the toast is not a live region of its own
 }
 
 /** Listen for drags of the rows that carry data-welcome-id (a row with a Dismiss) or a Dismiss of their own. The listeners sit on the list's persistent outer box (the Inbox's #group-table-view, with its gutter) and are added ONCE: each table build calls this with its new box, which only becomes the one the listeners read (#11765: they were added again per build, and after five folder switches one swipe ignored a file eight times). */

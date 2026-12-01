@@ -149,6 +149,7 @@ export function needsLedger(cfg) {
         if (isPermission && command) context.push({ node: el('code', 'nl-command', command) });
         if (file) { const note = cfg.fileQuestion(row), said = note && safe(note); if (said && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(said)) { const line = el('span', 'nl-file-question', cfg.quoteFileQuestion(row) ? `“${said}”` : said); cfg.linkQuestion(row, line); context.push({ node: line }); } /* a coral://artifacts reference is a link that opens that file (#15338) */ else if (said) context.push(cfg.quoteFileQuestion(row) ? { quote: said } : said); }
         else if (!isPermission) { const link = agentLink(row); if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
+        if (ctx.flat && row.welcome) context.push('Getting started');
         if (ctx.flat && a.goalId) context.push({ node: goalLink(a) });
         if (a.taskId && (ctx.flat || !ctx.underTask)) context.push({ node: taskLink(a) });
         const contextNote = cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
@@ -250,22 +251,27 @@ export function needsLedger(cfg) {
     const nodes = [];
     if (!cfg.grouped) for (const row of ordered(rows)) nodes.push(rowNode(row, 0, { flat: true }));
     else {
-        const byGoal = new Map(); for (const row of rows) { const a = about(row), key = a.goalId ? JSON.stringify([a.team, a.goalId]) : 'direct'; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [] }); byGoal.get(key).rows.push(row); }
-        groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'direct') - (b.key === 'direct') || newest(b.rows) - newest(a.rows) || a.key.localeCompare(b.key)));
+        const byGoal = new Map(); for (const row of rows) { const a = about(row), key = row.welcome ? 'getting-started' : a.goalId ? JSON.stringify([a.team, a.goalId]) : 'direct'; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [] }); byGoal.get(key).rows.push(row); }
+        groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'getting-started') - (b.key === 'getting-started') || (a.key === 'direct') - (b.key === 'direct') || newest(b.rows) - newest(a.rows) || a.key.localeCompare(b.key)));
         const tasksOn = !!cfg.showTasks, facts = new Map(); // Show tasks: one read a computer for the tasks shown (inbox_row_tasks.js, spec 11)
         if (tasksOn) { const ids = new Map(); for (const row of rows) { const a = about(row); if (a.goalId && a.taskId) { const sv = cfg.server(row); if (!ids.has(sv)) ids.set(sv, new Set()); ids.get(sv).add(a.taskId); } } for (const [sv, set] of ids) facts.set(sv, taskFacts(sv, [...set], cfg.onTasks || (() => {}))); }
         for (const g of groups) {
-            const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, qs = n(question), ps = n(permission), fs = n(r => !!r.review), os = g.rows.length - qs - ps - fs;
-            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = goal ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'Items not tied to a goal';
-            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review: ${g.rows.filter(r => r.review).map(r => safe(r.review.name || 'File')).join(', ')}`, g.rows.some(unread) && `${g.rows.filter(unread).length} new`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
+            const getting = g.key === 'getting-started', progress = getting ? cfg.gettingStarted() : null;
+            const goal = !!g.a.goalId && !getting, n = k => g.rows.filter(k).length, qs = n(question), ps = n(permission), fs = n(r => !!r.review), os = g.rows.length - qs - ps - fs;
+            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : getting || qs + ps > 0 || groups.length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = getting ? progress.label : goal ? `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}` : 'Items not tied to a goal';
+            const counts = getting ? progress.summary : [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review: ${g.rows.filter(r => r.review).map(r => safe(r.review.name || 'File')).join(', ')}`, g.rows.some(unread) && `${g.rows.filter(unread).length} new`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
-            const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', key: `goal:${g.key}`, id: goal ? g.a.goalId : undefined, title: goal ? safe(g.a.goalTitle || 'Goal') : 'Not tied to a goal', cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
-                select: selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), unread: g.rows.some(unread), context: [{ strong: counts }],
+            const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', key: `goal:${g.key}`, id: goal ? g.a.goalId : undefined, title: getting ? 'Getting started' : goal ? safe(g.a.goalTitle || 'Goal') : 'Not tied to a goal', cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}${getting ? ' nl-getting-started' : ''}`, data: { 'ledger-head': g.key },
+                select: getting ? undefined : selectOf(g.rows, goal ? `Select ${safe(g.a.goalTitle || 'Goal')}` : 'Select items not tied to a goal'), unread: !getting && g.rows.some(unread), context: [{ strong: counts }],
                 status: word === 'blocked' ? { text: 'Blocked', tone: 'amber' } : gf ? { text: 'Active', tone: 'blue' } : undefined, time: at(newestRow) ? { at: at(newestRow) } : undefined,
-                fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
+                fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); if (getting) head.setAttribute('aria-label', progress.label); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
             if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.context.push({ node: button('Open goal', 'ir-link', run) }); const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
-            else m.icon = el('span', 'nl-direct-icon');
-            const head = rowOf(m).row; checks.push({ input: alias(head, m, false), items: g.rows });
+            else if (getting) {
+                m.kindLabel = 'Getting started'; m.icon = el('span', 'nl-getting-started-icon', '✦'); m.icon.setAttribute('aria-hidden', 'true');
+                m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), label: progress.label, menu: false };
+                m.more = [{ label: 'Hide Getting started', run: cfg.hideGettingStarted }];
+            } else m.icon = el('span', 'nl-direct-icon');
+            const head = rowOf(m).row; if (getting) head.setAttribute('aria-label', progress.label); checks.push({ input: alias(head, m, false), items: g.rows });
             const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');
