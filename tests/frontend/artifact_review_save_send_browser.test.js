@@ -69,7 +69,7 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(fixture);
   await ev(`window.__png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII='; true`);
   await ev(`import(${S}+'artifact_viewer.js').then(m=>m.openArtifactViewer('${HEX}',{filename:'Release plan',board:'draft-test'}))`);
-  await waitFor(`!!document.querySelector('.ac-composer textarea') && document.getElementById('artifact-viewer').hasAttribute('data-document-review')`,'review composer');await ev(framesJs(3));
+  await waitFor(`!!document.querySelector('.ac-composer textarea') && document.getElementById('artifact-viewer').hasAttribute('data-document-review')`,'review composer'); if(await ev(`innerWidth<768`)){await waitFor(`!!document.querySelector('#artifact-viewer .ac-toggle')`,'Comments entry');await ev(`(()=>{const p=document.querySelector('#artifact-viewer .ac-panel');if(p.inert||!p.getBoundingClientRect().width)document.querySelector('#artifact-viewer .ac-toggle').click();return true})()`);await waitFor(`(()=>{const p=document.querySelector('#artifact-viewer .ac-panel'),r=p.getBoundingClientRect();return r.width>0&&r.height>0&&!p.inert})()`,'the phone Comments pane is open (the viewer phone layout, task #23425)');await ev(framesJs(12));}await ev(framesJs(3));
  };
  try{
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});

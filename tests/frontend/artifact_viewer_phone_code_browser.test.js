@@ -43,10 +43,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 return { titleTop: mid(q('.artifact-viewer-title')), moreTop: mid(q('.artifact-viewer-more')), detailsTop: mid(q('.artifact-review-close')), commentsTop: mid(q('.artifact-review-changes')), chipTop: mid(q('.artifact-review-breadcrumb')), titleW: Math.round(r(q('.artifact-viewer-title')).width), detailsW: Math.round(r(q('.artifact-review-close')).width), commentsW: Math.round(r(q('.artifact-review-changes')).width), preScroll: pre.scrollWidth, preClient: pre.clientWidth, wrap: getComputedStyle(pre).overflowWrap }; })()`);
             console.log('   ' + JSON.stringify(g));
             assert.ok(Math.abs(g.titleTop - g.moreTop) <= 8, 'row one is the name and the ⋯ button: ' + JSON.stringify(g));
-            assert.ok(Math.abs(g.detailsTop - g.commentsTop) <= 8 && g.detailsTop > g.titleTop + 10, 'Close document and Request changes share a row in the approved review header: ' + JSON.stringify(g));
+            assert.ok(g.commentsTop > 844 - 120, 'Request changes is in the bottom bar (the viewer phone layout, task #23425): ' + JSON.stringify(g));
             assert.ok(g.chipTop < g.titleTop && (await ev(`document.querySelector('.artifact-review-breadcrumb').textContent.includes('version 3')`)), 'the visible breadcrumb above the title names version 3: ' + JSON.stringify(g));
-            assert.ok(g.titleW >= 250, 'the name has the width of the row beside the ⋯ button: ' + g.titleW);
-            assert.ok(g.detailsW >= 44 && g.commentsW >= 44, 'both are touch targets: ' + JSON.stringify([g.detailsW, g.commentsW]));
+            assert.ok(g.titleW >= 180, 'the name has the width of the row beside the ⋯ button: ' + g.titleW);
+            assert.ok(g.commentsW >= 44, 'Request changes is a touch target: ' + g.commentsW);
             assert.ok(g.preScroll <= g.preClient + 1, `a code line wraps at the edge, a long name in it too (it was cut at the right edge): the text is ${g.preScroll} px in a ${g.preClient} px box`);
             // Add comment on a touch screen is not over the lines under the selection (walk 11 M3): it sits above the bar on the right
             await ev(`(() => { const code = document.querySelector('pre.artifact-viewer-text code'), r = document.createRange(), n = code.firstChild; r.setStart(n, 0); r.setEnd(n, 20); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange')); return true; })()`);
