@@ -549,6 +549,7 @@ function inboxNeedsToolbar() {
         const filters = node.querySelector('#inbox-needs-toggle'); if (filters) filters.after(tools);
     }
     node.classList.toggle('needs-ledger-toolbar', true);
+    node.classList.toggle('nl-filtered', NF.isFiltered(needsFilters) || !!needsFilters.kind); // a filtered list keeps its whole bar on a phone, also when nothing matches: the way to clear it (task #23531)
     const ledger = true, extra = node.querySelector('.needs-tools');
     if (ledger) { // mock v4 (task #22678): search, Group by, Show tasks, then Filters (an intended difference, as on Activity) and Kind at the right; Kind holds All, Unread and the kinds, so the All/Unread/Questions chips are gone
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
