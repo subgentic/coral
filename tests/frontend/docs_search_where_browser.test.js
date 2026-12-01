@@ -26,7 +26,7 @@ const TOPICS = {
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`localStorage.setItem('coral-sidebar-groups-docs', '[]'); true`); // both groups open: a first-time reader has For developers folded (docs_first_look_browser, #11401)
         await ev(`window.switchNavTab('docs'); true`);
-        await waitFor(`document.querySelectorAll('#docs-nav-list [data-doc]').length === 4`, 'the four topics', 12000);
+        await waitFor(`[...document.querySelectorAll('#docs-nav-list [data-doc]')].map(b => b.dataset.doc).sort().join() === 'code-first,code-only,coral-guide,in-heading,in-step'`, 'the four topics and the bundled guide every Docs list has (task #23424; task #23651)', 12000);
         await ev(`(() => { const i = document.getElementById('docs-search'); i.value = 'sleep'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await waitFor(`!/Searching the topics/.test(document.getElementById('docs-nav-list').textContent) && document.querySelectorAll('#docs-nav-list .doc-snippet').length >= 3`, 'the search and its snippets', 20000);
         await sleep(300); // sleep-ok: the list is drawn again after the text arrives
