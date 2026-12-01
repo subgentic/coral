@@ -5,3 +5,6 @@
 .ia-table .ir-title:has(> .ir-badge) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; white-space: normal; overflow: visible; }
 .ia-table .ir-title:has(> .ir-badge) > .ir-name { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; white-space: normal; overflow: visible; }
 .ia-table .ir-title:has(> .ir-badge) > .ir-badge { margin-left: 0; }
+/* The agent's Artifacts table (artifact_table.js): the same, its title cell wraps the badge under the name (task #23504). */
+[class]:has(> .team-artifact-badge-news.team-artifact-badge-news) { flex-wrap: wrap; row-gap: 2px; }
+[class]:has(> .team-artifact-badge-news.team-artifact-badge-news) > :not(.team-artifact-badge-news, .artifact-name-icon) { flex: 0 1 auto; max-width: calc(100% - 1.75rem); overflow-wrap: anywhere; white-space: normal; overflow: visible; text-overflow: clip; }
