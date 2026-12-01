@@ -53,7 +53,9 @@ const PAGE = 50;
 export async function readGoalJSON(project, path, failure = r => new Error(`Goal contents could not be read (HTTP ${r.status}).`)) {
     const response = await boardFetch(project, path);
     if (!response.ok) throw Object.assign(await failure(response), { status: response.status });
-    return response.json();
+    const data = await response.json();
+    if (path.startsWith('/tasks?') && Array.isArray(data.tasks)) (await importOnce('./inbox_row_tasks.js')).rememberTaskFacts(splitKey(project).server, data.tasks);
+    return data;
 }
 
 export function mountGoal(host, { team, id, back, onTask, goal, refresh, status, teamLink, focusOnOpen = true, backLabel = 'Goals', initialTab = 'tasks', initialArtifact = null, initialFiles = {}, initialComments = null }) { // focusOnOpen: false where the page opens in place and the heading should not take the focus (the Inbox, #8681)

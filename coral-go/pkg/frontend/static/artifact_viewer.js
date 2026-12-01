@@ -138,9 +138,11 @@ function escapeViewer() {
 /** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. */
  function renderArtifactText(el, content, path, server) {
     if (/\.(?:md|markdown|mdown)$/i.test(path || '')) {
-        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content)}</div>`;
+        el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${renderMarkdownStrict(content, 'artifact')}</div>`;
         highlightCodeIn(el);
         linkArtifactRefsIn(el, { asWritten: true, server });
+        const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };
+        importOnce('./artifact_sibling_links.js').then(m => { if (markdown.isConnected) return m.linkSiblings(markdown, { ...opts, filename: path, open: (hex, filename) => openArtifactViewer(hex, { ...opts, filename }) }); });
     } else {
         el.innerHTML = `<pre class="preview-pane-code artifact-viewer-text"><code>${escapeHtml(content)}</code></pre>`;
     }
@@ -268,7 +270,7 @@ function _build() {
         sheetOpen: () => _comments.sheetOpen(),
         setSheet: (open) => _comments.setSheet(open),
     });
-    _review = attachReview(d, { reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
+    _review = attachReview(d, { approvalThreads: () => _comments?.approvalThreads(), reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
     // On a phone Approve and Request changes sit in the bottom bar with Close, and Comments sits by the ⋯ button (two thin rows above the file, #12226); on a computer they are on the header row
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
