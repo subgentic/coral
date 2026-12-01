@@ -34,6 +34,8 @@ type commentCaller struct {
 	// ViaHub is the Coral Hub's owner (#7052): the owner kind and the owner's own identity, on the requests the tunnel table lists for the owner: a comment, a reply, a resolve, the owner's own edit
 	// and delete, and the lock (TestArtifactCommentsOwnerReadThroughTheHubIsExactlyWhatTheHubMayDo pins what the answer says). What the table does not list (the agent's reply) stays off.
 	ViaHub bool
+	// TeamOwner is the owner of the organisation on a team's machine (the stamp's role "owner", checked against the machine's recorded organisation); an admin and a member are not. Only the review Send reads it (task #23688).
+	TeamOwner bool
 }
 
 // sameAuthor reports whether the caller is the author of c: the kind of identity matches and so do issuer and subject (an empty subject is nobody).
