@@ -34,12 +34,14 @@
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
 .team-runs-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 @media (max-width: 600px) {
+    .team-more-head { flex-wrap: wrap; }
+    .team-more-wrap { flex: 1 1 100%; min-width: 0; } /* the menu opens in the flow under its button on a phone: at 200% text it wraps inside the box, not past it */
     .team-runs-panel { padding: 12px; }
     .team-runs-panel .team-ra-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
     .team-runs-panel .team-ra-name { grid-column: 1 / -1; padding-bottom: 0; }
     .team-template-row { flex-direction: column; align-items: flex-start; gap: 8px; }
     .team-template-row .btn { min-height: var(--control-touch-height, 44px); }
-    .team-template-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 6px; }
+    .team-template-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(52px, auto); gap: 6px; }
     .team-template-tiles .team-card { min-height: 176px; }
     .team-template-tiles .team-card-top { font-size: var(--fs-md); }
     .team-more-toggle { padding-inline: 4px; }
