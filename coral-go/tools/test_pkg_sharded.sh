@@ -19,7 +19,7 @@ awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[
 i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ]; then
-		( "$dir/t.test" -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i" ) &
+		( t0=$(date +%s); "$dir/t.test" -test.run "^($(cat "$dir/shard$i"))\$" -test.timeout "${SHARD_TIMEOUT:-40m}" > "$dir/out$i.txt" 2>&1; echo $? > "$dir/code$i"; echo $(( $(date +%s) - t0 )) > "$dir/secs$i" ) &
 	fi
 	i=$((i + 1))
 done
@@ -29,10 +29,10 @@ i=0
 while [ "$i" -lt "$n" ]; do
 	if [ -s "$dir/shard$i" ]; then
 		c=$(cat "$dir/code$i")
-		echo "shard $i: exit $c: $(tail -n 3 "$dir/out$i.txt" | tr '\n' ' ')"
+		echo "shard $i: exit $c after $(cat "$dir/secs$i") s: $(tail -n 3 "$dir/out$i.txt" | tr '\n' ' ')"
 		if [ "$c" != 0 ]; then
 			rc=1
-			grep -E '^(--- FAIL|panic:|FAIL)' "$dir/out$i.txt" | head -20
+			grep -B30 -E '^--- FAIL' "$dir/out$i.txt" | cut -c1-300 | head -150
 		fi
 	fi
 	i=$((i + 1))
