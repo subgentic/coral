@@ -120,7 +120,7 @@ func TestRemindEditSendsOnlyWhatChanged(t *testing.T) {
 	serverURL = srv.URL
 	before := os.Args
 	defer func() { os.Args = before }()
-	os.Args = []string{"coral-board", "remind", "edit", "7", "New", "words", "--daily", "09:00", "--tz", "UTC", "--no-wake"}
+	os.Args = []string{"coral-board", "remind", "edit", "7", "New words", "--daily", "09:00", "--tz", "UTC", "--no-wake"}
 	out := captureStdout(t, cmdRemind)
 	assert.Equal(t, "PATCH", method)
 	assert.Equal(t, "/api/reminders/7", path)
