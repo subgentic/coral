@@ -59,9 +59,11 @@ const S = `(window.__coralStatic || '/static/')`;
         console.log('4. the open tab of the panel says its name');
         await ev(`document.getElementById('popout-panel-toggle-btn').click(); true`);
         await waitFor(`document.querySelector('.agentic-state.mobile-panel-overlay') !== null`, 'the panel', 5000);
-        const tab = await ev(`(() => { const t = document.querySelector('.agentic-state.mobile-panel-overlay .agentic-tab.active'); if (!t) return null; const a = getComputedStyle(t, '::after'); return { name: t.getAttribute('aria-label'), content: a.content, w: Math.round(t.getBoundingClientRect().width) }; })()`);
+        const tab = await ev(`(() => { const t = document.querySelector('.agentic-state.mobile-panel-overlay .agentic-tab.active'); if (!t) return null; const a = getComputedStyle(t, '::after'); const w = t.querySelector('.agentic-tab-word'); return { name: t.getAttribute('aria-label'), content: a.content, word: w && getComputedStyle(w).display !== 'none' ? w.textContent.trim() : '', w: Math.round(t.getBoundingClientRect().width) }; })()`);
         assert.ok(tab, 'a tab is open');
-        assert.ok(tab.content.startsWith('"' + tab.name + '"'), `its name is drawn beside its icon: ${JSON.stringify(tab)}`);
+        // its name beside its icon, once: its own word when the strip shows words, else the name drawn after it (task #23363: both read 'Info Info')
+        const drawn = tab.content.startsWith('"' + tab.name + '"');
+        assert.ok((tab.word === tab.name) !== drawn, `its name is drawn beside its icon, once: ${JSON.stringify(tab)}`);
         console.log('PASS phone composer and panel');
     } finally { await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
