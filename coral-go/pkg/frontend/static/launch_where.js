@@ -268,7 +268,7 @@ function checkItems(p, where, cli, type, checks, others = []) {
                 why: others.length ? `use ${TYPE_NAMES[others[0]]}, which ${here} has, or install ${name}` : local ? `install ${name} on ${here}, or set its path in Settings > Providers` : '' });
         }
         else if (cli.signed_in === false) { const server = _effectiveServer(launch.server); items.push({ tone: 'fail', title: `${name} is installed but not signed in on ${here}`, detail: isLocalServer(server) && !isCloud() ? 'Launching now would stop at the CLI’s sign-in.' : `Sign in on ${here} itself, then check again: launching now would stop at the CLI’s sign-in.`, fix: isLocalServer(server) && !isCloud() ? { label: `Sign in on ${here}`, primary: true, signin: type } : null }); }
-        else if (cli.signed_in === true) items.push({ tone: 'ok', title: `${name} is installed and signed in`, detail: cli.version ? `version ${cli.version} on ${here}` : `on ${here}` });
+        else if (cli.signed_in === true) items.push({ tone: 'ok', title: `${name} is installed and signed in`, detail: (cli.version ? `version ${cli.version} on ${here}` : `on ${here}`) + (p.kind === 'team' ? `. The members start on ${name}; change a member's provider on the next step` : '') }); // a team's step 1 checks the provider its members follow, which a person has not picked yet (task #23419, walk 7 L2)
         else items.push({ tone: 'unknown', title: `${name} sign-in: not checked`, detail: cli.signin_timeout ? 'Its sign-in did not answer: not checked, and it does not block.' : `${name} cannot be asked. If it needs you to sign in, it says so in its terminal and the agent waits there.` });
     }
     const trust = (checks?.checks || []).find(c => c.id === 'trusted');
