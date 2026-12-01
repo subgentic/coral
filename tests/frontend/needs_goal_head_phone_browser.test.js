@@ -1,5 +1,5 @@
 // Task #22631 (UI/UX MUSTs from task #22622, inbox mock v4 "Needs you - phone"): at 390 a goal head's strip reads
-// [Active] harbor-web (O) ............ 14m ago: the state pill first, the driver's avatar between the team link and the time,
+// [New] [Active] harbor-web (O) ............ 14m ago: the state pill first, the driver's avatar between the team link and the time,
 // and the team link at its natural width (ellipsized only when the strip really has no room). Checked with a long and a short team name.
 const assert=require('node:assert/strict');const fs=require('node:fs');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');
@@ -16,15 +16,17 @@ for(const [label,width,theme] of [['390-dark',390,'dark'],['390-light',390,'ligh
   goals[k]=await ev(`fetch('/api/board/${team}/goals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Operator',title:${JSON.stringify(k==='long'?'Checkout flow refresh':'Short team goal')},outcome:'o',done_when:'d',state:'active',driver:'Orchestrator'})}).then(r=>r.json()).then(g=>g.id)`);
   assert.ok(Number(goals[k])>0,'goal created on '+team);}
 }
- const rows={};let n=0;for(const [k,team] of Object.entries(teams))rows[team]=[0,1].map(i=>{n++;return {id:n.toString(16).padStart(64,'0'),name:'File '+n+'.md',uri:'coral://artifacts/'+n.toString(16).padStart(64,'0'),produced_by:'Orchestrator',session_id:'s-'+n,created_at:new Date(Date.now()-n*60000).toISOString(),media_type:'text/markdown',available:true,tags:['for review'],goal_id:goals[k],goal_title:k==='long'?'Checkout flow refresh':'Short team goal',series_id:'series-'+n,version:1};});
+ const rows={};let n=0;for(const [k,team] of Object.entries(teams))rows[team]=[0,1].map(i=>{n++;return {id:n.toString(16).padStart(64,'0'),name:'File '+n+'.md',uri:'coral://artifacts/'+n.toString(16).padStart(64,'0'),produced_by:'Orchestrator',session_id:'s-'+n,created_at:new Date(Date.now()-n*60000).toISOString(),media_type:'text/markdown',available:true,tags:k==='long'?['for review']:['for review','read'],goal_id:goals[k],goal_title:k==='long'?'Checkout flow refresh':'Short team goal',series_id:'series-'+n,version:1};});
  await ev(`(()=>{const original=window.fetch.bind(window),json=b=>Promise.resolve(Response.json(b)),rows=${JSON.stringify(rows)};window.fetch=(url,opts={})=>{const u=new URL(String(url),location.href);if(u.pathname==='/api/team-artifacts')return json(window.__reviewFixturePage(u,location.href,rows));for(const t of Object.keys(rows))if(u.pathname==='/api/board/'+t+'/artifacts')return json({artifacts:rows[t],has_more:false});return original(url,opts);};return true;})()`);
  await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
- await waitFor(`[...document.querySelectorAll('.nl-group-head.nl-goal')].filter(h=>h.querySelector('.ir-status')?.textContent.trim()).length>=2`,'both goal heads drew their state from the goals read');
+ await waitFor(`[...document.querySelectorAll('.nl-group-head.nl-goal')].filter(h=>[...h.querySelectorAll('.ir-status .chip')].some(c=>c.textContent==='Active')).length>=2`,'both goal heads drew their state from the goals read');
  const heads=await ev(`[...document.querySelectorAll('.nl-group-head.nl-goal')].map(h=>{const side=h.querySelector(':scope > .ir-side'),vis=[...side.children].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0&&!c.matches('.ir-fold,.ir-actions,.ir-star:empty')),box=c=>c?c.getBoundingClientRect():null,team=side.querySelector('.ir-team'),link=team&&team.querySelector('.team-label-link,button,a'),agent=side.querySelector('.ir-agent'),time=side.querySelector('.ir-time'),status=side.querySelector('.ir-status');
-  return {title:h.querySelector('.ir-name')?.textContent,first:vis.sort((a,b)=>box(a).left-box(b).left).map(c=>c.className.split(' ')[0]),status:status?.textContent.trim(),statusL:box(status)?.left,teamL:box(team)?.left,teamR:box(team)?.right,agentL:box(agent)?.left,agentR:box(agent)?.right,agentW:box(agent)?.width,timeL:box(time)?.left,linkText:link?.textContent,linkW:link?link.getBoundingClientRect().width:0,linkSW:link?(()=>{const r=document.createRange();r.selectNodeContents(link);return r.getBoundingClientRect().width;})():0,titleW:box(h.querySelector('.ir-name'))?.width};})`);
+  return {title:h.querySelector('.ir-name')?.textContent,first:vis.sort((a,b)=>box(a).left-box(b).left).map(c=>c.className.split(' ')[0]),chips:[...status.querySelectorAll('.chip')].map(c=>c.textContent),aria:h.getAttribute('aria-label'),statusL:box(status)?.left,teamL:box(team)?.left,teamR:box(team)?.right,agentL:box(agent)?.left,agentR:box(agent)?.right,agentW:box(agent)?.width,timeL:box(time)?.left,linkText:link?.textContent,linkW:link?link.getBoundingClientRect().width:0,linkSW:link?(()=>{const r=document.createRange();r.selectNodeContents(link);return r.getBoundingClientRect().width;})():0,titleW:box(h.querySelector('.ir-name'))?.width};})`);
  for(const h of heads){
   if(width<=760){
-   assert.equal(h.status,'Active',label+': '+h.title+' has the Active state pill (mock v4)');
+   const unread=/Checkout flow/.test(h.title);
+   assert.deepEqual(h.chips,unread?['New','Active']:['Active'],label+': unread goal adds New while preserving its Active state; read goal keeps Active');
+   assert.equal(h.aria.startsWith('Unread.'),unread,label+': accessible attention agrees with the New chip');
    assert.equal(h.first[0],'ir-status',label+': the state pill comes first in the strip: '+JSON.stringify(h.first));
    assert.ok(h.statusL<h.teamL&&h.teamR<=h.agentL+1&&h.agentW>0&&h.agentR<=h.timeL+1,label+': pill, team, avatar, time in that order: '+JSON.stringify(h));
    assert.ok(h.linkSW<=h.linkW+0.5,label+': the team link '+h.linkText+' shows whole ('+h.linkW+' of '+h.linkSW+'px of text; a tap-target ::after is not the text)');
@@ -34,5 +36,5 @@ for(const [label,width,theme] of [['390-dark',390,'dark'],['390-light',390,'ligh
  assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth+1`),false,'no horizontal overflow at '+label);
  if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/needs-goal-head-'+label+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
 }
-console.log('PASS needs goal head phone: Active pill first, avatar between team and time, team link at natural width (long and short names)');
+console.log('PASS needs goal head phone: New and Active chips share the first strip slot, avatar between team and time, team link at natural width (long and short names)');
 }finally{await removeBoards(ev,Object.values(teams)).catch(()=>{});await client.close();}})().catch(e=>{console.error(e);process.exit(1);});
