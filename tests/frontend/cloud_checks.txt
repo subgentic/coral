@@ -98,6 +98,7 @@ node phone_query_census.test.mjs
 node no_native_dialogs.test.mjs
 node outcome_unknown_census.test.mjs
 node artifact_anchor.test.mjs
+node version_safety.test.mjs
 node display_hygiene.test.mjs
 node css_vars_defined.test.mjs
 node settings_view_census.test.mjs

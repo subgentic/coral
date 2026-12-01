@@ -4,6 +4,7 @@ const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbn
  * every version (a listbox, newest first), and "Compare with v2". Compare draws the text's lines that were added and removed since the version before (Changes) or the two versions side by side. All
  * text is set with textContent. The server's list is GET /api/artifacts/{digest}/versions (an artifact in no series is a 404: no bar). A switch and a compare are said once in a polite line. */
 import { serverUrl, artifactPath } from './server_base.js';
+import { safeVersionRows } from './version_safety.js';
 const { readVersions } = await importOnce('./versions_read.js');
 import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
@@ -95,7 +96,7 @@ export function attachVersions(dialog, hooks) {
             if (r.status === 409) { const d = await r.json().catch(() => ({})); return { rows: null, ambiguous: !!(d && d.code === 'ambiguous_series') }; } // no bar, a quiet note
             if (!r.ok) return { rows: null, ambiguous: false };
             const d = await r.json();
-            return { rows: Array.isArray(d) && d.length > 1 ? d.slice().sort((p, q) => p.version - q.version) : null, ambiguous: false }; // one version is no series to move in
+            const safe = safeVersionRows(d); return { rows: safe.length > 1 ? safe.slice().sort((p, q) => p.version - q.version) : null, ambiguous: false }; // one version is no series to move in
         } catch { return { rows: null, ambiguous: false }; }
     }
 
