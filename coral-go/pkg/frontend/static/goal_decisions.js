@@ -140,10 +140,12 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     mounted.paintFlat = () => {
         if (!viewFlat()) return;
         const rows = [];
-        for (const c of cards) for (const t of c.st.tasks) rows.push({ t, c });
-        rows.sort((x, y) => Date.parse(y.t.updated_at || y.t.created_at || 0) - Date.parse(x.t.updated_at || x.t.created_at || 0));
-        summary.firstChild.textContent = `${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}`; summary.lastChild.textContent = ' · flat list: every row shows its team and goal';
-        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), nodes = rows.map(({ t, c }) => rowOf(c.flatModel(t)).row);
+        const RANK = { in_progress: 0, review_pending: 1, blocked: 2, parked: 3, pending: 4, draft: 4, completed: 5, skipped: 6 }, at = x => Date.parse(x.updated_at || x.created_at || 0) || 0; // grouped by state (open ones first, Done, then Cancelled), the newest first inside a group
+        for (const c of cards) { for (const t of c.st.tasks) rows.push({ t, c }); if (c.st.loaded && !c.st.tasks.length) rows.push({ t: null, c }); } // a goal with no task is a row too: a new goal shows in Flat tasks
+        rows.sort((x, y) => (x.t ? RANK[x.t.status] ?? 4 : -1) - (y.t ? RANK[y.t.status] ?? 4 : -1) || at(y.t || y.c.g) - at(x.t || x.c.g));
+        const goalOnly = rows.filter(r => !r.t).length;
+        summary.firstChild.textContent = `${rows.length - goalOnly} ${rows.length - goalOnly === 1 ? 'task' : 'tasks'}`; summary.lastChild.textContent = ' · flat list: every row shows its team and goal';
+        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), nodes = rows.map(({ t, c }) => rowOf(t ? c.flatModel(t) : c.goalModel()).row);
         if (!nodes.length) nodes.push(el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.'));
         swapRows(flatList, nodes);
     };
@@ -232,7 +234,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             st.busy = true;
             try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) queueMicrotask(() => mounted?.refresh()); } }
         }
-        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, paint, st, flatModel, load: () => load(false) });
+        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, paint, st, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: g.driver } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }

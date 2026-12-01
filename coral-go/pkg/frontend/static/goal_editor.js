@@ -104,6 +104,7 @@ export function openGoalEditor(opts = {}) {
 
     // the writing: the title, what should be true (with its toolbar), done when
     const t = el('input', 'goal-title'); t.type = 'text'; t.maxLength = 200; t.autocomplete = 'off'; t.id = 'goal-new-title'; t.placeholder = 'Name the goal'; t.setAttribute('aria-label', 'Title (required)');
+    const tErr = el('p', 'goals-field-error'); tErr.id = 'goal-new-title-error'; tErr.setAttribute('role', 'alert'); // the missing-title words sit under the field, not at the foot of a tall form
     const desc = el('textarea', 'goal-outcome'); desc.id = 'goal-new-description'; desc.rows = 10; desc.maxLength = GOAL_DESCRIPTION_MAX; desc.placeholder = 'Say what should be true when this is done. Drop or paste a picture to add it.';
     const descLab = el('label', 'goal-field-label', 'What should be true'); descLab.htmlFor = 'goal-new-description';
     const descCount = el('span', 'goals-count'); descCount.hidden = true; descCount.setAttribute('role', 'status');
@@ -130,7 +131,7 @@ export function openGoalEditor(opts = {}) {
     const picLab = el('div', 'goal-field-label', 'Pictures'); picLab.id = 'goal-picbox-label';
     const picRow = el('div', 'goal-picrow'); picRow.setAttribute('role', 'group'); picRow.setAttribute('aria-labelledby', 'goal-picbox-label');
     const err = el('p', 'goals-field-error'); err.setAttribute('role', 'alert');
-    const main = el('div', 'goals-form-body goal-writing'); main.append(t, descLab, bar, desc, descCount, el('div', 'goal-gap'), doneLab, d, doneChips, picLab, pics, err);
+    const main = el('div', 'goals-form-body goal-writing'); main.append(t, tErr, descLab, bar, desc, descCount, el('div', 'goal-gap'), doneLab, d, doneChips, picLab, pics, err);
 
     // the Guide rail: the board's rules for how big a goal is, as local checks that follow the words (goal_guide.js; no model, no agent)
     const guide = el('section', 'goal-card goal-guide'); guide.setAttribute('aria-labelledby', 'goal-guide-title');
@@ -229,9 +230,9 @@ export function openGoalEditor(opts = {}) {
     pick.addEventListener('change', () => { if (tray) tray.clear('The pictures were taken out: they were stored on the other team.'); project = pick.value; dr.disabled = true; dr.replaceChildren(new Option('Loading this board\'s agents…', '')); loadDrivers(); });
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        err.textContent = '';
-        if (!t.value.trim()) { err.textContent = 'A goal needs a title.'; t.setAttribute('aria-invalid', 'true'); t.focus(); return; }
-        t.removeAttribute('aria-invalid');
+        err.textContent = tErr.textContent = '';
+        if (!t.value.trim()) { tErr.textContent = 'A goal needs a title.'; t.setAttribute('aria-invalid', 'true'); t.setAttribute('aria-describedby', tErr.id); t.focus(); return; }
+        t.removeAttribute('aria-invalid'); t.removeAttribute('aria-describedby');
         if (!project) { err.textContent = 'Pick a team for this goal first. If you have none, start a team.'; (teams ? pick : t).focus(); return; } // never a silent no-op
         if (tray && (tray.busy() || tray.failed())) { err.textContent = 'Retry or remove the picture that did not upload before saving.'; return; }
         go.disabled = true;
@@ -258,7 +259,7 @@ export function openGoalEditor(opts = {}) {
             if (!r.ok) throw await failure(r);
             dlg.close();
             const made = await r.json().catch(() => null), told = !!(made && made.orchestrator_told_at && !made.orchestrator_waiting); // a board notice can wait for a stopped Orchestrator (#16372)
-            const toast = showToast(told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.');
+            const toast = showToast(told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.', false, undefined, opts.openGoal && made && made.id ? { action: { label: 'Open goal', onClick: () => opts.openGoal(project, made.id) } } : {}); // a view that lists no new goal (Flat tasks) still gets the person to it
             if (!told) toast.classList.add('expanded'); // keep the delivery timing visible on a phone (#16372)
             if (opts.onCreated) await opts.onCreated(project, told);
         } catch (ex) { err.textContent = `The goal was not created: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false; sync(); }

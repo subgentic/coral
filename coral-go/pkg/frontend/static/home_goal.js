@@ -25,5 +25,5 @@ export async function startGoalFromHome(opts = {}) {
         return;
     }
     const GV = await importOnce('./goals_view.js');
-    GV.openCreate({ project: list.some(t => t.key === opts.project) ? opts.project : list[0].key, teams: list, onCreated: opts.onCreated || (() => { document.dispatchEvent(new CustomEvent('coral:goal-created-from-home')); }) });
+    GV.openCreate({ project: list.some(t => t.key === opts.project) ? opts.project : list[0].key, teams: list, openGoal: opts.openGoal, onCreated: opts.onCreated || (() => { document.dispatchEvent(new CustomEvent('coral:goal-created-from-home')); }) });
 }

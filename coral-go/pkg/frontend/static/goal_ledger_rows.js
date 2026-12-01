@@ -20,7 +20,7 @@ export function taskModel(t, { team, goalTitle = '', goalId = 0, goalRun = null,
     const state = stateOfTask(t), word = taskState(state), run = opener => openTask(team, t.id, opener, { from: goalTitle });
     const blocker = state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : state === 'parked' && t.parked_reason ? [clean(t.parked_reason)] : []; // why it waits: the blocker, or the park reason (mock v4)
     return { kind: 'task', key: `t:${team}:${t.id}`, depth, id: t.id, title: clean(t.title), state, done: taskDone(t), cls: `list-row gl-row gl-task${taskDone(t) ? ' gl-done' : ''}`,
-        data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle, ...(goalRun ? { run: goalRun } : {}) } }] : []), ...context, ...blocker],
+        data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle, long: true, ...(goalRun ? { run: goalRun } : {}) } }] : []), ...context, ...blocker],
         ...(depth ? { inheritTeam: true } : { team: teamNode }), status: word ? { text: word.text, tone: word.tone } : undefined,
         agent: t.assigned_to || t.completed_by ? { name: t.assigned_to || t.completed_by } : undefined, time: t.updated_at || t.created_at ? { at: stamp(t.updated_at || t.created_at) } : undefined,
         actions: [{ label: 'Open task', run }, { label: 'Copy', title: `Copy #${t.id}`, run: () => copy('task', `Task #${t.id}: ${t.title}. Team ${team}. Run coral-board task detail ${t.id}.`) }] };

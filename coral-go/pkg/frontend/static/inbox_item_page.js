@@ -13,7 +13,7 @@ export function mountInboxItem(host, { kind, team, id, back, onChanged, backLabe
         const b = el('button', 'back-link goals-back'); b.append(el('span', null, `← ${backLabel || (task ? 'Tasks' : 'Teams')}`)); b.type = 'button'; /* the words are in a span: a phone's bar draws the arrow and hides them (layout.css) */ b.addEventListener('click', back); return b;
     };
     const links = () => {
-        const row = el('div', 'goal-back-row'), link = el('a', 'goal-team-link inbox-team-link', 'Open on team page');
+        const row = el('div', 'goal-back-row'), link = el('a', 'btn btn-small goal-team-link inbox-team-link', 'Open on team page');
         link.href = teamURL; link.setAttribute('data-route', ''); link.setAttribute('aria-label', `Open ${keyLabel(team)} on team page`);
         row.append(backButton(), link); return row;
     };

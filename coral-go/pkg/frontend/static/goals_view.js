@@ -260,7 +260,7 @@ export async function openCreate(opts = {}) {
     try {
         const { openGoalEditor } = await importOnce('./goal_editor.js'); // lazy: its sheet and code load when New goal is pressed
         openGoalEditor({
-            project: opts.project || model.project, teams: opts.teams,
+            project: opts.project || model.project, teams: opts.teams, openGoal: opts.openGoal,
             onCreated: async (project, told) => {
                 if (opts.onCreated) { await opts.onCreated(project); return; }
                 say(told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.');
