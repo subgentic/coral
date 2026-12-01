@@ -55,6 +55,7 @@ node ready_wait_hygiene.test.js
 node waitfor_helper.test.js
 node stand_in_agent.test.js
 node raf_hygiene.test.js
+node confirm_no_late_refocus.test.js
 node requestpaused_hygiene.test.js
 node dom_null_args.test.js
 node attr_holes.test.js

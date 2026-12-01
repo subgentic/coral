@@ -507,7 +507,6 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
             const leave = () => {
                 if (!form.dirty()) { acts.redraw(task, 'view'); return; }
                 showConfirmModal('Discard what you wrote?', 'What you wrote in this form is not saved.', () => acts.redraw(task, 'view'), () => form.focus(), { label: 'Discard', danger: true, cancelLabel: 'Keep' });
-                requestAnimationFrame(() => document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)')?.focus());
             };
             form.node.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); leave(); } });
             bar.append(btn('btn', 'Back', leave), ...(form.canSendBack ? [btn('btn', 'Changes', () => form.sendBack())] : []), btn('btn btn-primary', 'Complete', () => form.submit()));
