@@ -35,18 +35,30 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         const r = await client.send('Runtime.evaluate', { contextId: executionContextId, expression: expr, returnByValue: true }, sessionId);
         return r.result.value;
     };
-    const childFrame = async (expr) => {
-        const { targetInfos } = await client.Target.getTargets();
-        const iframes = targetInfos.filter(t => t.type === 'iframe');
-        const host = iframes.find(t => /artifact_host\.html/.test(t.url));
-        if (!host) return undefined;
-        const { sessionId } = await client.Target.attachToTarget({ targetId: host.targetId, flatten: true });
+    // The page the preview draws is the host document's one child frame. Chrome gives the host (a sandboxed frame of an opaque origin) its own process when it can and keeps it in this tab's process when it
+    // cannot (many renderers already running: the other artifact_scripts suites on the same machine), so it is either an iframe target of its own or an ordinary child frame of this page. The test read
+    // only the first: with a sibling suite running the list held no such target, 'the page is still there' was false, or the target named was one being torn down (task #23615). This tab's own frames
+    // and the iframe targets whose parent is this tab's main frame are all it looks at; a frame that goes while it is read is "not there yet", which the callers poll for.
+    const gone = e => /Session with given id not found|No target with given id|Target closed|Cannot find context|Execution context was destroyed/i.test(String(e && e.message));
+    // A command to a frame that is torn down while it is being read can get no answer at all (neither a result nor 'Session with given id not found'): one read waits two seconds for it, then says "not
+    // there yet" like any frame that went, and the caller's own poll asks again. Before, that read waited for the runner's 180 s (task #23615).
+    const childFrame = async (expr) => { let timer; try { return await Promise.race([childFrameNow(expr), new Promise(res => { timer = setTimeout(() => res(undefined), 2000); })]); } finally { clearTimeout(timer); } };
+    const childFrameNow = async (expr) => {
+        const { frameTree: top } = await Page.getFrameTree();
+        const inTab = (function find(n) { for (const c of n.childFrames || []) { if (/artifact_host\.html/.test(c.frame.url)) return c; const d = find(c); if (d) return d; } return null; })(top);
         try {
-            await client.send('Page.enable', {}, sessionId);
-            const { frameTree } = await client.send('Page.getFrameTree', {}, sessionId);
-            const child = (frameTree.childFrames || [])[0];
-            return child ? await evalIn(sessionId, child.frame.id, expr) : undefined;
-        } finally { await client.Target.detachFromTarget({ sessionId }).catch(() => {}); }
+            if (inTab) { const child = (inTab.childFrames || [])[0]; return child ? await evalIn(undefined, child.frame.id, expr) : undefined; }
+            const { targetInfos } = await client.Target.getTargets();
+            const host = targetInfos.find(t => t.type === 'iframe' && t.parentFrameId === top.frame.id && /artifact_host\.html/.test(t.url));
+            if (!host) return undefined;
+            const { sessionId } = await client.Target.attachToTarget({ targetId: host.targetId, flatten: true });
+            try {
+                await client.send('Page.enable', {}, sessionId);
+                const { frameTree } = await client.send('Page.getFrameTree', {}, sessionId);
+                const child = (frameTree.childFrames || [])[0];
+                return child ? await evalIn(sessionId, child.frame.id, expr) : undefined;
+            } finally { await client.Target.detachFromTarget({ sessionId }).catch(() => {}); }
+        } catch (e) { if (gone(e)) return undefined; throw e; }
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -103,7 +115,13 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         console.log('4. a form that sends data out is stopped, and the preview says so');
         await childFrame(`document.getElementById('send').click(); true`);
         await waitFor(`/send a form|send data|form/i.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'a line that says the form was stopped', 5000);
-        assert.ok(await ready(), 'the page is still there after the blocked send');
+        // Two outcomes, both a stopped send, and which one Chrome gives depends on how many renderer processes it has (the other artifact_scripts suites on the same machine crowd them): the CSP stops the
+        // submit in the page and nothing else happens (the page is still there), OR Chrome reports the stopped navigation as a second load of the file's frame, which artifact_host.html reads as the file
+        // leaving the page (`loads > 1`) and answers by removing the frame and turning scripts off, with its own line. Failing closed is the right answer to the second: nothing left either way (task #23615).
+        const outcome = async () => { for (let i = 0; i < 200; i++) { if ((await childFrame(`document.body && document.body.getAttribute('data-ready')`)) === 'true') return 'the page is still there'; if (await ev(`!document.querySelector('#artifact-viewer .artifact-linked-preview iframe') && /tried to leave this page and was stopped/.test(document.querySelector('#artifact-viewer').textContent)`)) return 'the frame was removed: the file tried to leave the page and was stopped'; await sleep(50); } return ''; };
+        const result = await outcome();
+        assert.ok(result, 'after the blocked send the page is still there, or the frame was removed with the line that says the file tried to leave and scripts are off');
+        console.log('   outcome: ' + result);
         const KEY = `coral-artifact-data:${HEX}`;
         const stored = k => ev(`localStorage.getItem(${JSON.stringify(k)})`);
 
