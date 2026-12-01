@@ -61,7 +61,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
                 const t = /\\/api\\/artifacts\\/([a-f0-9]{64})\\/trust-preview/.exec(url);
                 if (t) { if (method === 'PUT') window.__trust.add(t[1]); if (method === 'DELETE') window.__trust.delete(t[1]);
                     return json({ id: t[1], trusted: window.__trust.has(t[1]) }); }
-                if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : []);
+                if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : (window.__versions || []));
                 if (/\\/api\\/artifacts\\/[a-f0-9]{64}/.test(url)) return Promise.resolve(new Response(window.__body, { status: 200, headers: { 'Content-Type': 'text/html' } }));
                 return orig(u, o); };
         })()`);
@@ -104,6 +104,32 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         await childFrame(`document.getElementById('send').click(); true`);
         await waitFor(`/send a form|send data|form/i.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'a line that says the form was stopped', 5000);
         assert.ok(await ready(), 'the page is still there after the blocked send');
+        const KEY = `coral-artifact-data:${HEX}`;
+        const stored = k => ev(`localStorage.getItem(${JSON.stringify(k)})`);
+
+        console.log('5. Turn off forgets what the file kept (task #23407)');
+        assert.notEqual(await stored(KEY), null, 'the rows are kept while scripts are on');
+        await click('.artifact-scripts-off');
+        await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'scripts off', 10000);
+        assert.equal(await stored(KEY), null, 'turning scripts off removed the stored data of this version');
+
+        console.log('6. the store keeps at most 20 files: adding past the cap drops the oldest');
+        const hexN = i => i.toString(16).padStart(64, '0');
+        await ev(`import(${S} + 'artifact_scripts.js').then(m => { for (let i = 1; i <= 25; i++) m.applyStoreChange((${hexN.toString()})(i), { op: 'set', key: 'k', value: 'v' }); return true; })`);
+        const left = await ev(`Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data:')).sort()`);
+        assert.equal(left.length, 20, 'twenty entries are kept: ' + left.length);
+        assert.equal(await stored('coral-artifact-data:' + hexN(1)), null, 'the oldest was dropped');
+        assert.notEqual(await stored('coral-artifact-data:' + hexN(25)), null, 'the newest is kept');
+        await ev(`Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data')).forEach(k => localStorage.removeItem(k)); true`);
+
+        console.log('7. trusting a newer version drops what the older versions of the file kept');
+        const OLD = hexN(0xabc);
+        await ev(`import(${S} + 'artifact_scripts.js').then(m => m.applyStoreChange('${OLD}', { op: 'set', key: 'k', value: 'v' })); window.__versions = [{ digest: '${OLD}', version: 1 }, { digest: '${HEX}', version: 2 }]; true`);
+        await open();
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, 'the offer', 5000);
+        await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar for the newer version', 10000);
+        await waitFor(`localStorage.getItem('coral-artifact-data:${OLD}') === null`, 'the older version\'s data removed', 5000);
         await ev(`localStorage.removeItem('coral-test-forms-items'); Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data:')).forEach(k => localStorage.removeItem(k)); true`);
     } finally { await client.close(); }
     console.log('artifact_scripts_forms_browser: ok');
