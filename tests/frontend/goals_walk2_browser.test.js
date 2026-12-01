@@ -30,6 +30,7 @@ const team = 'walk2-' + Date.now().toString(36);
                 G = {};
                 for (const [k, title] of [['a', 'Light the east pier'], ['b', 'Chart the empty harbour']]) { const r = await post('/goals', { subscriber_id: 'Operator', title, outcome: 'x', done_when: `${title} is done`, driver: 'Orchestrator' }); assert.ok(r.body.id > 0, JSON.stringify(r)); G[k] = r.body.id; }
                 G.title = 'Light the east pier';
+                { const sr = await post('/subscribe', { subscriber_id: 'Zed\u202Efoo', job_title: 'Zed' }); assert.equal(sr.status, 200, 'a subscriber whose name hides a character: ' + JSON.stringify(sr)); }
                 { const r = await post('/goals', { subscriber_id: 'Operator', title: 'Mask the driver', outcome: 'x', done_when: 'it is masked', driver: 'Zed\u202Efoo' }); assert.ok(r.body.id > 0, 'a goal with a hidden character in its driver: ' + JSON.stringify(r)); G.c = r.body.id; }
             }
             // the tasks of goal A are stubbed (one of each state, a cancelled one among them); goal B has none
