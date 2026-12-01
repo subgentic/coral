@@ -336,9 +336,11 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         return null;
     }
     let drawnRows = 0; // the rows of the last drawing: the first new row is the one after them
-    const bulkWaiters = []; // review changes waiting for the running bulk action (task #23510)
+    const bulkWaiters = []; // bulk actions waiting for the running one (task #23510, task #23523)
     const bulkIdle = () => new Promise(resolve => bulkWaiters.push(resolve));
     function bulkDone() { model.bulkBusy = false; for (const resolve of bulkWaiters.splice(0)) resolve(); }
+    /** A bulk action's turn: a press made while another one runs waits for it, never dropped (task #23510 for review, task #23523 for Download, Tag and Delete). End it with bulkDone() in a finally. */
+    async function bulkTurn() { while (model.bulkBusy) await bulkIdle(); model.bulkBusy = true; }
     /** Send for review / Remove from review (#13152) on files [{ project, hex, key }]: the optional question first (sending only), then each file through the review route; the rows say so at once.
      *  Resolves to { ok: [keys], failed, why }, or null when the question was cancelled. */
     async function changeReview(files, remove, name = '') {
@@ -347,8 +349,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         let question = '';
         if (!remove) { question = await m.askReviewQuestion({ count: files.length, name }); if (question === null) return null; }
         // a press made while another change is finishing waits for it: the rows can show the server's tags before the page has the last answer, and the press was dropped (task #23510)
-        while (model.bulkBusy) await bulkIdle();
-        model.bulkBusy = true; const key = model.key;
+        const key = model.key;
+        await bulkTurn();
         try {
             const r = await m.changeMany(files, { question, remove });
             // a file's outcome belongs to its own team's row: the same bytes in another team (the Inbox lists both) are another artifact, so rows are matched by project and hash, never by hash alone
@@ -387,8 +389,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         };
         return [
             { label: 'Download', run: async rows => {
-                if (model.bulkBusy) return; model.bulkBusy = true;
                 const key = model.key, items = rows.map(item => ({ item, link: linkOf(item) })), ok = []; let failed = 0;
+                await bulkTurn();
                 try { const dl = await importOnce('./artifact_download.js');
                     for (const { item, link } of items) { try {
                         if (!link?.preview) throw new Error('Unavailable');
@@ -401,13 +403,15 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             ...(local() ? ['Tag', 'Untag'].map(label => ({ label, disabled: rows => rows.every(item => !managedHex(item)),
                 choose: { label: `${label} with`, options: () => [...new Set([...(label === 'Tag' ? STARTER : []), ...teamTags().map(([t]) => t)])].map(t => ({ value: t, label: t })) },
                 run: async (rows, _keys, tag) => {
-                    if (model.bulkBusy || !tag) return;
-                    model.bulkBusy = true; const key = model.key;
+                    if (!tag) return;
+                    const key = model.key;
                     const byTeam = new Map(); // the Inbox's rows belong to several teams: each team's tags are its own, so each team is asked for its own rows
-                for (const it of rows.filter(r => managedHex(r))) { const p = inbox ? it.board_id : model.project; if (!byTeam.has(p)) byTeam.set(p, []); byTeam.get(p).push({ hex: managedHex(it), tags: it.tags }); }
-                const ok = new Map(); let failed = 0;
-                for (const [p, list] of byTeam) { const r = await Tags.bulkTag(p, list, tag, label === 'Tag'); for (const [h, t] of r.ok) ok.set(h, t); failed += r.failed; }
-                    bulkDone();
+                    for (const it of rows.filter(r => managedHex(r))) { const p = inbox ? it.board_id : model.project; if (!byTeam.has(p)) byTeam.set(p, []); byTeam.get(p).push({ hex: managedHex(it), tags: it.tags }); }
+                    const ok = new Map(), all = [...byTeam.values()].reduce((n, list) => n + list.length, 0); let failed = 0;
+                    await bulkTurn();
+                    try { for (const [p, list] of byTeam) { const r = await Tags.bulkTag(p, list, tag, label === 'Tag'); for (const [h, t] of r.ok) ok.set(h, t); failed += r.failed; } }
+                    catch { failed = all - ok.size; } // a throw ends the turn too: a busy flag left on would hold every later press (Security on task #23510)
+                    finally { bulkDone(); }
                     if (key !== model.key) return;
                     for (const [hex, tags] of ok) for (const it of model.items) if (managedHex(it) === hex) it.tags = tags.length ? tags : undefined;
                     loadArtifacts({ keep: true });
@@ -418,15 +422,17 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
                 run: async rows => { const key = model.key, r = await changeReview(reviewFiles(rows.filter(item => (item.tags || []).includes(REVIEW) === !!remove)), remove); if (r) finish(key, r.ok, r.failed, remove ? 'Removed from review:' : 'Sent for review:'); } })),
             ...(local() ? [{ label: 'Delete', danger: true, disabled: rows => rows.some(item => !managedHex(item) || !linkOf(item)?.preview),
                 confirm: (n, rows = []) => bulkDeleteWords(n, rows), run: async rows => {
-                    if (model.bulkBusy || !local() || rows.some(item => !managedHex(item) || !linkOf(item)?.preview)) return;
-                    model.bulkBusy = true; const key = model.key, origin = server(), ok = []; let failed = 0;
-                    for (const item of rows) { const hex = managedHex(item); try {
+                    if (!local() || rows.some(item => !managedHex(item) || !linkOf(item)?.preview)) return;
+                    const key = model.key, origin = server(), ok = []; let failed = 0;
+                    await bulkTurn();
+                    try { for (const item of rows) { const hex = managedHex(item); try {
                         const r = await serverFetch(origin, `/api/artifacts/${hex}`, { method: 'DELETE' });
                         if (!r.ok && r.status !== 404) throw new Error('Delete failed');
                         ok.push(itemKey(item)); deletions?.postMessage({ hex, server: origin });
                         if (key === model.key) { model.items = model.items.filter(it => managedHex(it) !== hex || (inbox && serverOf(it) !== LOCAL_SERVER)); if (detailKey() === hex) closeDetailPane(); }
                     } catch { failed++; } }
-                    bulkDone(); finish(key, ok, failed, 'Deleted');
+                    } finally { bulkDone(); }
+                    finish(key, ok, failed, 'Deleted');
                     if (key === model.key) loadArtifacts({ keep: true });
                 } }] : []),
         ];
