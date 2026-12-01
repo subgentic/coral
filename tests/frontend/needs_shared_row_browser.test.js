@@ -78,7 +78,8 @@ const team = 'row-' + Date.now().toString(36);
                 for (const t of tasks) assert.equal(t.kind - heads[0].kind, 30, `${at}a task is one level (30 px) in ` + JSON.stringify(t));
                 for (const t of tasks) assert.ok(t.h <= 88, `${at}a row with only its title keeps the three lines of every row, at most 88 px (was mock v4's 45; the third line holds the hover bar, task #22901) ` + JSON.stringify(t));
                 M.assertSameHeight(rest, at); // task #22901: the third line is always there
-                for (const sel of ['.nl-group-head.nl-goal', '.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
+                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(h => [...h.querySelectorAll('.ir-context .ir-link')].some(b => b.textContent === 'Open goal' && b.getClientRects().length) && !h.querySelector('.ir-actions button'))`), `${at}Open goal stays in the context line; goal heads have no hover action bar (#23399)`);
+                for (const sel of ['.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 }); await ev('document.activeElement?.blur(); true'); await ev(framesJs(4));
                 // spec 11: one request a computer after the first paint; three polls ask nothing more
