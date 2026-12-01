@@ -35,10 +35,11 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`window.__posts.length`), 0, `${label}: nothing was sent`);
             await ev(`window.__cell.remove(); true`);
         }
+        // Each viewport uses a distinct session: a successful answer cannot be sent again for the same prompt (#23418).
         // #14774 part (a): the server offers the whole notice to the person's own dashboard (rate_limit_offer with the model): all three are buttons, and 1 and 3 ask once more before anything is sent
         for (const [label, w, h, mobile] of [['1280', 1280, 900, false], ['390', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await ev(`window.__offer = true; window.__posts = []; (async () => { const m = await import(${MOD} + 'inbox_answer.js'); const cell = m.answerCell({ name: 'codex-rl2', session_id: 'sess-rl2', agent_type: 'codex', waiting_since: 'trl2', waiting_summary: 'Approaching rate limits', waiting_kind: 'question' }); document.body.append(cell); window.__cell = cell; return true; })()`);
+            await ev(`window.__offer = true; window.__posts = []; (async () => { const m = await import(${MOD} + 'inbox_answer.js'); const cell = m.answerCell({ name: 'codex-rl2', session_id: 'sess-rl2-${label}', agent_type: 'codex', waiting_since: 'trl2', waiting_summary: 'Approaching rate limits', waiting_kind: 'question' }); document.body.append(cell); window.__cell = cell; return true; })()`);
             await waitFor(`window.__cell.querySelectorAll('button.inbox-answer').length === 3`, `${label}: with the offer all three choices are buttons`, 8000);
             const three = await ev(`[...window.__cell.querySelectorAll('button:not(.inbox-dismiss)')].map(b => b.textContent.trim())`);
             assert.equal(three.length, 3, `${label}: ` + JSON.stringify(three));
