@@ -121,11 +121,7 @@ function mountMembers(modal) {
         { key: 'template', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('.team-template-row')) }, // the heading with Describe your team beside it (a phone: under it; mock v5, task #23237)
         { key: 'describe', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-wizard-panel')) }, // "Describe your team" opens here, under the heading, not in a second dialog
         { key: 'picks', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-template-picks')) },
-        { key: 'runshead', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-head')) },
-        { key: 'orchs', type: 'custom', label: 'Orchestrators run as', render: slot => slot.append(take('#team-runs-orch')) }, // the Orchestrator above the Workers (mock v5)
-        { key: 'workers', type: 'custom', label: 'Workers run as', render: slot => slot.append(take('#team-runs-workers')) },
-        { key: 'runsfoot', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-foot')) }, // Apply changes and Discard changes, the status and the note (task #23238)
-        { key: 'runs', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-summary')) },
+        { key: 'runpanel', type: 'custom', label: ' ', wide: true, render: slot => slot.append(take('#team-runs-panel')) }, // Run settings: one bordered panel, the Orchestrator and the Workers a row each, Apply changes and the note inside it (mock v5, task #23238)
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
     _members = mountSettingsView(host, { mode: 'form', fields });

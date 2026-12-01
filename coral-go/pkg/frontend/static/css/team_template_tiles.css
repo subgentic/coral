@@ -24,11 +24,21 @@
 .team-runs-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .team-runs-apply[hidden] { display: none; }
 #team-runs-pending { margin-right: auto; color: var(--text-secondary); }
+.team-runs-panel { margin: 20px 0 0; padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.team-runs-panel[hidden] { display: none; }
+.team-runs-panel .team-ra-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: end; padding: 12px 0; border-top: 1px solid var(--border-color); margin-top: 12px; }
+.team-runs-panel .team-ra-row[hidden] { display: none; }
+.team-ra-name { margin: 0; padding-bottom: 8px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.team-runs-panel .team-runs-apply { border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 4px; }
+.team-runs-panel .team-runs-foot .settings-hint { margin: 8px 0 0; }
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
 .team-runs-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 @media (max-width: 600px) {
     .team-more-head { flex-wrap: wrap; }
     .team-more-wrap { flex: 1 1 100%; min-width: 0; } /* the menu opens in the flow under its button on a phone: at 200% text it wraps inside the box, not past it */
+    .team-runs-panel { padding: 12px; }
+    .team-runs-panel .team-ra-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .team-runs-panel .team-ra-name { grid-column: 1 / -1; padding-bottom: 0; }
     .team-template-row { flex-direction: column; align-items: flex-start; gap: 8px; }
     .team-template-row .btn { min-height: var(--control-touch-height, 44px); }
     .team-template-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(52px, auto); gap: 6px; }
@@ -47,3 +57,9 @@
     #launch-modal[data-team-stage="members"] #team-panel-members { padding-inline: 11px; } /* the dialog's 1 px edge and 11: the picker spans x 12 to 378 */
     #launch-modal[data-team-stage="members"] .launch-wizard .settings-modal-body { scrollbar-width: none; } /* a phone's scrollbar floats over the page: it takes none of the width */
 }
+
+/* The dialog header of New team (the approved mock v5, task #23238): the title with the team's name beside it, the step line under it (the long "Step 2 of 3" sentence stays for screen readers). */
+.team-title-name { margin-left: 6px; color: var(--text-secondary); font-size: var(--fs-md); font-weight: var(--fw-regular); }
+.team-step-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--text-secondary); font-size: var(--fs-md); }
+.team-step-nav strong { color: var(--text-primary); }
+#launch-step-team .launch-stage-sub { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
