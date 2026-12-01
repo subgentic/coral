@@ -405,7 +405,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         li.append(entry(c, true));
         for (const r of replies) li.append(entry(r, false));
         if (st.ask && st.ask.id === c.id) li.append(askBlock());
-        if (c.fromVersion != null && !c.deleted && c.can.reply) li.append(el('p', 'ac-note ac-from-note ac-old-thread', `This thread is on v${c.fromVersion}, an earlier version. A reply goes to it there, not to the latest version.`)); // a reply on an old version's thread is said, not silent (#15188, walk 8)
+        if (c.fromVersion != null && !c.deleted && c.can.reply) li.append(el('p', 'ac-note ac-from-note ac-old-thread', `Written on version ${c.fromVersion}, before this one. Your reply is added to this comment, on version ${c.fromVersion}.`)); // a reply on an old version's thread is said, not silent (#15188, walk 8); plain words (walk 5, task #23400)
         // The reply box at the foot of the card, where Docs has it; it opens the composer in place.
         if (!c.deleted && c.can.reply && !(st.composing && st.composing.parentId === c.id)) {
             const rb = btn('ac-replybox', 'Reply…', `Reply to the comment by ${nameSaid(c)}`);

@@ -133,8 +133,10 @@ export function attachVersions(dialog, hooks) {
         hooks.version?.(bar.hidden ? 0 : st.rows[i].version);
         hooks.line?.(bar.hidden ? null : st.rows[i]); // the file id and line of the version SHOWN, from the server's list (#14178): a switch or a save never keeps another version's
         dialog.classList.toggle('av-has-versions', !bar.hidden);
-        if (bar.hidden) return;
+        if (bar.hidden) { hooks.aka?.('', ''); return; }
         const rows = st.rows, row = rows[i], total = rows.length, latest = i === total - 1;
+        const others = list => [...new Set(list.map(r => r.name).filter(n => n && n !== row.name))].join(', ');
+        hooks.aka?.(others(rows.slice(0, i)), others(rows.slice(i + 1))); // one file, one name (walk 5, task #23400): a series whose versions had other names says them beside the title
         const wantLatest = hooks.wantLatest?.(); // asked once, for the first version drawn, so an open that already shows the newest uses it up (#15601: left set, it sent the person's next pick of v2 back to v3)
         if (!latest && wantLatest) { choose(rows[total - 1]); return; } // opened from Needs you: the newest version, not the one the row was made for
         const files = new Set(rows.map(r => r.name).filter(Boolean)).size; // one series can hold several files (a task's chain, #12144): a decision on the newest covers them all (#15233)

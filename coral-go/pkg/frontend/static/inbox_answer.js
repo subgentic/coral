@@ -34,6 +34,10 @@ const KEY_HINT = /\s*\((?:[a-z]|esc|enter|tab|shift\+tab|ctrl\+[a-z])\)$/i; // o
 const REJECT_FORM = /^(?:no|deny|reject|cancel)\b/i;
 /** What a row says of a request Coral did not read in full (#15501): no answer is drawn, not even No; the terminal is the way on. A request read whole that only hides a character keeps its No (#15140). */
 const UNREAD_ROW = 'Coral could not read this request in full. Answer it in the agent\u2019s terminal.';
+// A CLI's own word that means nothing to a new person, said plainly on the button (walk 5 item 3, task #23400): Codex's folder trust offers "Back to Agent Command Center", which leaves the folder untrusted.
+// Only the drawn words change: the label sent and checked against the screen stays the CLI's own (the hover shows it).
+const PLAIN_LABELS = new Map([['back to agent command center', "Don't trust"]]);
+const plainLabel = label => PLAIN_LABELS.get(String(label || '').trim().toLowerCase()) || label;
 const wholeLabel = label => label.trim().replace(KEY_HINT, '').replace(/[.!\s]+$/, '');
 const plainlyOneTime = (label, permission) => permission ? ONE_TIME.test(wholeLabel(label)) : !LASTING.test(label) && !SCOPE.test(label); // a question card's own choices (Red, Blue) pass the words that mark a lasting or wide one
 const read = new Map(); // server:session:waiting_since -> the choices, read once per ask
@@ -171,7 +175,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
                 read.delete(askKey(s));
                 const next = await readAsk(s).catch(() => null); // a multi-question dialog moves to its next question or to "Ready to submit": that screen's choices are drawn, so the dialog is answered from here to its end (#11981)
                 if (next && next.picks.length && next.ask && next.ask !== ask) { read.set(askKey(s), Promise.resolve({ ...next, later: true })); fill(s, cell).then(keep); return; }
-                cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Sent: ${o.label}. Still waiting: check the agent.` }));
+                cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Sent: ${plainLabel(o.label)}. Still waiting: check the agent.` }));
                 showToast(`Sent ${o.label} to ${resolveSessionIdentity(s)}, but its question is still open. It stays in Needs you until the agent moves on.`, true, 10000); // said, not only drawn in the row (Beta Tester 3 walk)
                 return;
             }
@@ -179,10 +183,10 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         read.delete(askKey(s));
-        cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${o.label}` }));
+        cell.replaceChildren(Object.assign(document.createElement('span'), { className: 'inbox-answered', textContent: `Answered: ${plainLabel(o.label)}` }));
         if (had) (cell.closest('.nl-row') || cell.closest('tr'))?.querySelector('.dt-primary, .agent-name, .nl-file-open')?.focus({ preventScroll: true }); // the choices are gone: the keyboard stays in the row, on its Open
-        showToast(`Answered: ${o.label} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it
-        document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, server: sessionServer(s), began, said: `Answered: ${o.label} for ${resolveSessionIdentity(s)}.` } })); // the list says it too when the row has gone (#10720)
+        showToast(`Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`, false, 4000); // said once by the page's live region: nothing else says it
+        document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, server: sessionServer(s), began, said: `Answered: ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}.` } })); // the list says it too when the row has gone (#10720)
     } catch {
         buttons.forEach(b => { b.disabled = false; });
         // the way to answer it is a button, not a place to go looking for (#10399): Open agent shows that agent's own card
@@ -318,9 +322,9 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
         const shown = picks.length > 3 ? picks.slice(0, 2) : picks; // N5 (#19247): more than three choices: the first two, then More choices, which opens the agent
         for (const o of shown) {
             const b = document.createElement('button');
-            b.type = 'button'; b.className = 'btn btn-small inbox-answer'; b.textContent = o.label.length > 500 ? `${o.label.slice(0, 499).trimEnd()}\u2026` : o.label; b.title = o.label; // the whole label is the title and the name; only after 500 characters is the words cut (#14574)
+            b.type = 'button'; b.className = 'btn btn-small inbox-answer'; b.textContent = plainLabel(o.label).length > 500 ? `${o.label.slice(0, 499).trimEnd()}\u2026` : plainLabel(o.label); b.title = o.label; // the whole label is the title and the name; only after 500 characters is the words cut (#14574)
             b.dataset.session = s.session_id; b.dataset.n = String(Number(o.n)); // what finds this choice again after a redraw keeps the keyboard on it (sidebar_groups.js)
-            b.setAttribute('aria-label', `Answer ${o.label} for ${resolveSessionIdentity(s)}`);
+            b.setAttribute('aria-label', `Answer ${plainLabel(o.label)} for ${resolveSessionIdentity(s)}`);
             const isYes = gateOpt => !REJECT_FORM.test(wholeLabel(String(gateOpt.label)));
             if (typeof gate === 'object' && gate && isYes(o)) { yesButtons.push(b); b.hidden = true; b.title = `${o.label}: lets it run this once`; } // hidden until measured: a Yes is never drawn before the block is known to be whole
             const permissionYes = s.waiting_kind === 'permission' && isYes(o); if (permissionYes) b._armKey = `${sessionServer(s)}:${s.session_id}:${s.waiting_since || ''}:${ask}:${o.label}`; if (permissionYes && !(gate && yesButtons.includes(b))) armYes(b); // a Yes of a permission is armed 400 ms after it is drawn (a gated one, when it is turned on)

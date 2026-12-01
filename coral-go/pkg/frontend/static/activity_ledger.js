@@ -21,6 +21,11 @@ export function dayWords(at, now = Date.now()) {
     return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }
 
+/** The zone Activity's clock times are in (walk 5 item 8, task #23400): the browser's, named, since the board and the server say UTC ("PST", "UTC", "GMT+1"). */
+export function zoneWords(now = Date.now()) {
+    try { const z = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(new Date(now)).find(p => p.type === 'timeZoneName')?.value; return z ? `Times in ${z}` : ''; } catch { return ''; }
+}
+
 /** A file's versions: the server's list (the team's series) when the row has one, else the versions the records in the list name (same file name and team), oldest first. */
 const fileKey = r => `${r.server || ''}|${r.team || ''}|${r.title || ''}`;
 function versionsList(r, x) {
@@ -144,7 +149,7 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
         const flush = () => { if (list) swapRows(list, nodes); };
         for (const r of rows) {
             const head = dayWords(r.at, now);
-            if (head !== last) { flush(); last = head; nodes = []; const h = el('h3', 'al-date-head'); h.append(el('span', '', head), el('span', 'al-day-count', String(counts.get(head)))); list = rowList({ tag: 'div', label: `${x.label || 'Activity'}, ${head}`, cls: 'al-list' }); box.append(h, list); }
+            if (head !== last) { flush(); last = head; nodes = []; const h = el('h3', 'al-date-head'); h.append(el('span', '', head), el('span', 'al-day-count', String(counts.get(head)))); if (!box.children.length && zoneWords(now)) h.append(el('span', 'al-zone', zoneWords(now))); list = rowList({ tag: 'div', label: `${x.label || 'Activity'}, ${head}`, cls: 'al-list' }); box.append(h, list); }
             nodes.push(build(toRow(r, x)));
         }
         flush();
