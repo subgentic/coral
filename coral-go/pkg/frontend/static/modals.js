@@ -63,6 +63,7 @@ registerActions({
     'team-agent-edit': (el, event) => { event.stopPropagation(); const r = teamRow(el); if (r) window.showTeamAgentModal(r); },
     'team-agent-move': el => { if (el.dataset.dir === 'up' || el.dataset.dir === 'down') teamDialogs._moveMemberFromDialog(el.dataset.dir === 'up' ? -1 : 1); }, // Move up / Move down in the Edit member dialog (#10868)
     'team-agent-remove': () => teamDialogs._removeMemberFromDialog(), // Remove from team, in the Edit member dialog (#10836)
+    'team-member-role': () => window._launchStage('persona'), // Change role, in the Edit member dialog (task #23419, walk 7 S2): the role and prompt page, which only Back reached
     'team-agent-undo': () => teamDialogs._undoTeamAgentRemoval(),
     'team-step-next': () => teamDialogs.teamStepMove(1),
     'team-step-back': () => teamDialogs.teamStepMove(-1),
