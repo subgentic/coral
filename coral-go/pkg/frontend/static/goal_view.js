@@ -357,7 +357,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         for (const [name, rows] of groups) {
             if (!rows.length) continue;
             list.append(el('h3', 'goal-side-group', `${name} ${rows.length}`), TV.tasksTable('goal', rows.map(taskOf), { label: `${name} tasks of ${g.title}`, ctx: { goalTitleOf: (gid) => (goalById(gid) || {}).title || `Goal ${gid}` },
-                open: (task, tr) => openPreviewTask(task, tr.querySelector('.dt-primary')), fold: 'none', sortBar: false, bare: true, layout: 'fixed', state: sideState(g.id, name) }).el); // Open and Done share one set of columns and one set of widths, so their cells line up (walk 2)
+                open: (task, tr) => openPreviewTask(task, tr.querySelector('.dt-primary')), fold: 'none', sortBar: false, bare: true, layout: 'fixed', tweak: cols => cols.map(c => (c.key === 'state' ? { ...c, width: '8rem' } : c)), state: sideState(g.id, name) }).el); // Open and Done share one set of columns and one set of widths, so their cells line up (walk 2); a fixed table lays out from its heads, so State names its width (without it the column was 0 wide and its sort button off the screen, task #23535)
         }
         const total = taskTotal(g, tasks), left = Math.max(tasks.rows.length - tasks.shown, 0) || (tasks.cursor ? Math.max(total - tasks.shown, 1) : 0);
         if (left) list.append(btn('btn goals-more', W.showMoreText(left, PAGE), () => showMoreTasks(g.id)));
