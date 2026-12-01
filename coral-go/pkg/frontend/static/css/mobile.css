@@ -924,8 +924,8 @@
         cursor: pointer;
     }
 
-    /* The open tab says its name beside its icon (#7063): the row of icons alone left a person guessing which panel is open */
-    .agentic-state.mobile-panel-overlay .agentic-tab.active:not(:focus-visible)::after { content: attr(aria-label) / ''; margin-left: 6px; font-size: var(--fs-md); white-space: nowrap; }
+    /* The open tab says its name beside its icon (#7063) when the strip is icons alone; when the tabs show their words it already does, and the name twice read 'Info Info' (#23363) */
+    .agentic-state.mobile-panel-overlay .agentic-state-tabs:not([data-words]) .agentic-tab.active:not(:focus-visible)::after { content: attr(aria-label) / ''; margin-left: 6px; font-size: var(--fs-md); white-space: nowrap; }
     .agentic-state.mobile-panel-overlay #agentic-tab-saved.active:not(:focus-visible)::after { content: none; } /* Saved: no words beside its icon, they ran to the edge (#9647); its accessible name stays */
 
     .agentic-state.mobile-panel-overlay .agentic-tab.active {
