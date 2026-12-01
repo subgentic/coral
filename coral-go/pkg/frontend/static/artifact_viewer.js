@@ -274,7 +274,7 @@ function _build() {
         setSheet: (open) => _comments.setSheet(open),
     });
     _vchg = attachVersionChanges(d, { rows: () => _versions.rows(), hex: () => _hex, server: () => _lastOpts.server, name: () => _lastOpts.filename, mediaType: () => _lastOpts.mediaType, body: () => d.querySelector('.artifact-viewer-body'), show: row => openArtifactViewer(row.digest, { ..._lastOpts, filename: row.name || _lastOpts.filename, mediaType: row.media_type, createdAt: row.at, switched: true }), reload: () => openArtifactViewer(_hex, { ..._lastOpts, switched: true }) });
-    _review = attachReview(d, { approvalThreads: () => _comments?.approvalThreads(), reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
+    _review = attachReview(d, { approvalThreads: () => _comments?.approvalThreads(), reviewTargets: () => _comments?.reviewTargets(), reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
     // On a phone Approve and Request changes sit in the bottom bar with Close, and Comments sits by the ⋯ button (two thin rows above the file, #12226); on a computer they are on the header row
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');

@@ -637,6 +637,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         /** The Comments button in either layout: the owner places it when toggleHost was given. */
         toggle,
         /** Snapshot the resolvable threads before a review decision; resolve only after approval succeeds. */
+        reviewTargets: () => st.reviewDrafts?.snapshot().data?.targets || [],
         approvalThreads() {
             const hex = st.hex, server = st.server, gen = ctxGen;
             const rows = threads().map(t => t.c).filter(c => !c.deleted && !c.resolved && c.can.resolve && (c.fromVersion == null || ['found', 'ambiguous'].includes(c.carried)));

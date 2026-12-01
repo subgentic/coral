@@ -6,7 +6,7 @@ const {coralReady,framesJs} = require('./helpers/wait');
 const BASE=require('./test_base').BASE, HEX='7'.repeat(64), OLD='6'.repeat(64);
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect(); const failures=[];
- const check=(v,s)=>{if(!v)failures.push(s);};
+ const check=(v,s)=>{if(v!==true)failures.push(s);};
  const shot=async n=>{if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-walk-${n}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}};
  try{
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
@@ -27,12 +27,23 @@ const BASE=require('./test_base').BASE, HEX='7'.repeat(64), OLD='6'.repeat(64);
    await ev(framesJs(8));
    check(await ev(`!!document.querySelector('.artifact-viewer-markdown a[href="coral://artifacts/${'8'.repeat(64)}"]')`),`${width}: sibling Markdown link names the same-team artifact`);
    check((await ev(`document.querySelector('.ac-count').textContent`))==='1 open',`${width}: old missing text does not count as current open`);
-   if(width===390){check(await ev(`(()=>{const r=document.querySelector('.artifact-viewer-fullscreen').getBoundingClientRect();return r.width>=44&&r.height>=44;})`),'phone Full screen is 44px');check(!/Tab to|press Enter|Return starts/.test(await ev(`document.querySelector('.ac-panel').innerText`)),'phone hints describe touch');}
+   if(width===390){if(process.env.CORAL_MUTATE_FULLSCREEN40){await ev(`document.querySelector('.artifact-viewer-fullscreen').style.cssText+=';transition:none!important;min-width:40px!important;width:40px!important;max-width:40px!important;box-sizing:border-box!important';true`);await ev(framesJs(3));console.log('40px mutant',await ev(`(()=>{const r=document.querySelector('.artifact-viewer-fullscreen').getBoundingClientRect();return {width:r.width,height:r.height};})()`));}check(await ev(`(()=>{const r=document.querySelector('.artifact-viewer-fullscreen').getBoundingClientRect();return r.width>=44&&r.height>=44;})()`),'phone Full screen is 44px');check(!/Tab to|press Enter|Return starts/.test(await ev(`document.querySelector('.ac-panel').innerText`)),'phone hints describe touch');}
    for(const theme of ['light','dark']){await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);await ev(framesJs(3));await shot(`${width}-${theme}-comments`);}
-   await ev(`document.querySelector('.artifact-review-changes').click();true`);await ev(framesJs(3));
+   await ev(`(()=>{const t=document.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');t.value='Keep the draft wording.';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.artifact-review-changes').click();return true;})()`);await ev(framesJs(3));
    check(await ev(`(()=>{const a=[...document.querySelectorAll('#artifact-viewer textarea')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');return a.length===1;})()`),`${width}: Request changes has one compose box`);
-   await shot(`${width}-request`);await ev(`document.querySelector('.artifact-review-cancel').click();document.querySelector('.artifact-review-approve').click();true`);await ev(framesJs(5));
+   check(await ev(`document.querySelector('.artifact-review-form label').textContent==='What should change? Send to Editor.'`),`${width}: label names routed Editor, not uploader Writer`);
+   check(await ev(`document.querySelector('#artifact-review-text').value==='Keep the draft wording.'`),`${width}: whole-document draft is carried into Request changes`);
+   await shot(`${width}-request`);
+   await ev(`document.querySelector('#artifact-review-text').value='Edited draft wording.';document.querySelector('.artifact-review-cancel').click();true`);
+   check(await ev(`document.querySelector('.ac-composer:has(.ac-whole-label) .ac-input').value==='Edited draft wording.'`),`${width}: Cancel restores edited words to the whole-document draft`);
+   await ev(`(()=>{const t=document.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');t.value='';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.artifact-review-approve').click();return true;})()`);await ev(framesJs(5));
    check(await ev(`!![...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&/Approve and resolve/.test(b.textContent))`),`${width}: Approve offers one action to resolve open threads`);
+   check(await ev(`document.getElementById('confirm-modal-message').textContent.startsWith('This version has 1 open thread.')`),`${width}: approval leads with the current open count`);
+   await shot(`${width}-approve-checked`);
+   await ev(`document.querySelector('#confirm-modal-choice input').click();true`);
+   check(await ev(`document.getElementById('confirm-modal-yes').textContent==='Approve'&&!document.querySelector('#confirm-modal-choice input').checked`),`${width}: unchecked approval does not resolve threads`);
+   await shot(`${width}-approve-unchecked`);
+   await ev(`document.querySelector('#confirm-modal-choice input').click();true`);
    const resolve=await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&/Approve and resolve/.test(b.textContent));if(b)b.click();return !!b;})()`);
    if(resolve){await waitFor(`__resolved.includes(2)`,'approval resolves selected open threads');check(await ev(`[...document.querySelectorAll('.toast-message')].some(t=>t.textContent.includes('Editor was told'))`),'approval names response recipient');}
    await ev(`document.querySelector('.artifact-viewer-close').click();true`);
@@ -53,6 +64,7 @@ const BASE=require('./test_base').BASE, HEX='7'.repeat(64), OLD='6'.repeat(64);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
    await waitFor(`document.querySelector('#group-table-view .nl-question .nl-answer-only button')`,'plain question at rest');
    check(await ev(`(()=>{const b=document.querySelector('#group-table-view .nl-question .nl-answer-only button');return b.textContent==='Answer'&&getComputedStyle(b).visibility==='visible'&&b.getBoundingClientRect().height>0;})()`),`${width}: plain question offers Answer at rest`);
+   if(width===1280)check(await ev(`(()=>{const row=document.querySelector('#group-table-view .nl-question'),b=row.querySelector('.nl-answer-only button').getBoundingClientRect(),agent=row.querySelector('.ir-context').getBoundingClientRect();return b.top-agent.bottom<=10&&row.getBoundingClientRect().height<=100;})()`),'desktop Answer directly follows the agent without a blank line');
    await shot(`${width}-answer-rest`);
 
 

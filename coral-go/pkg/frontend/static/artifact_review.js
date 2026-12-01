@@ -253,7 +253,7 @@ export function sayApproved(rawName, out) {
 }
 
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
-export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, approvalThreads = null }) {
+export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, approvalThreads = null, reviewTargets = null }) {
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
     const find = selector => slots[selector] || d.querySelector(selector);
     const bar = document.createElement('div');
@@ -363,7 +363,16 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         stateEl.hidden = !stateEl.textContent; stateEl.title = stateEl.textContent; // no status, no chip; the whole words when the row cuts it
         newerHex = s && s.newer ? s.newer.hex : ''; newest.hidden = !newerHex; if (newerHex) newest.textContent = `Open v${s.newer.n}`; paintBanner();
     };
-    const openForm = (on) => { form.hidden = !on; d.toggleAttribute('data-review-form-open', on); /* a phone's sticky bar hides while the form is open: its three buttons are the only actions (#20736) */ bar.hidden = !cur || (slotted && !on); changes.setAttribute('aria-expanded', String(on)); if (on) { error.textContent = ''; text.focus(); } };
+    let carriedDraft = null;
+    const openForm = (on) => {
+        if (on && form.hidden) {
+            const source = d.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');
+            if (source?.value.trim() && !text.value.trim()) { carriedDraft = source; text.value = source.value; }
+            const targets = (reviewTargets?.() || []).filter(n => typeof n === 'string' && n.trim()).map(shown);
+            form.querySelector('label').textContent = targets.length ? `What should change? Send to ${targets.join(', ')}.` : 'What should change?';
+        }
+        if (!on && carriedDraft) { carriedDraft.value = text.value; carriedDraft.dispatchEvent(new Event('input', { bubbles: true })); carriedDraft = null; text.value = ''; }
+        form.hidden = !on; d.toggleAttribute('data-review-form-open', on); /* a phone's sticky bar hides while the form is open: its three buttons are the only actions (#20736) */ bar.hidden = !cur || (slotted && !on); changes.setAttribute('aria-expanded', String(on)); if (on) { error.textContent = ''; text.focus(); } };
     changes.addEventListener('click', () => openForm(form.hidden));
     waitItem.addEventListener('click', async () => {
         if (!cur || deciding) return;
@@ -392,7 +401,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         const threads = approvalThreads?.();
         if (!threads?.count) return false;
         const choice = await new Promise(resolve => {
-            showConfirmModal('Approve this version?', 'Earlier comments stay in their original version. You can resolve the open threads with this approval.', (_, on) => resolve(on), () => resolve(null), { label: 'Approve and resolve', cancelLabel: 'Back to review', danger: false, choice: { label: `Resolve ${threads.count} open thread${threads.count === 1 ? '' : 's'}`, checked: true } });
+            showConfirmModal('Approve this version?', `This version has ${threads.count} open thread${threads.count === 1 ? '' : 's'}. Earlier comments stay in their original version. You can resolve the open threads with this approval.`, (_, on) => resolve(on), () => resolve(null), { label: 'Approve and resolve', cancelLabel: 'Back to review', danger: false, choice: { label: `Resolve ${threads.count} open thread${threads.count === 1 ? '' : 's'}`, checked: true } });
             document.querySelector('#confirm-modal-choice input')?.addEventListener('change', e => { document.getElementById('confirm-modal-yes').textContent = e.target.checked ? 'Approve and resolve' : 'Approve'; });
         });
         return choice === null ? null : choice ? threads : false;
@@ -520,6 +529,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     });
     return {
         async open(hex, opts = {}) {
+            if (carriedDraft) openForm(false);
             legacyDecision = null; legacyComment = null;
             const g = ++gen; tray.clear(); clearProgress(); sending = false; text.readOnly = false; syncSend(); show(null); sendCtx = null; syncSendItem(); if (!opts.switched) done = false;
             const settled = () => d.dispatchEvent(new CustomEvent('av-review')); // the review's state is known: the version picker follows a review that waits on the person (task #23425); not on the quiet clear above, which would hide it on each version switch
@@ -537,6 +547,6 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
             if (opts.requestChanges && !opts.switched && !done && (s.state === 'pending' || s.state === 'changes')) openForm(true); // not on the reload after a send: the form stays closed
         },
         destroy() { lifetime.abort(); gen++; clearProgress(); tray.destroy(); cur = null; },
-        close() { legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
+        close() { if (carriedDraft) openForm(false); legacyDecision = null; legacyComment = null; gen++; clearProgress(); show(null); sendCtx = null; syncSendItem(); form.hidden = true; tray.clear(); },
     };
 }
