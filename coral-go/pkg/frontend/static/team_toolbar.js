@@ -9,7 +9,7 @@
  *   pills: { label, items: [{ key, label, count }], more?: [{ key, label, count }], current, onPick(key) }                                       */
 import { markHidden } from './visible_marks.js';
 import { revealSideways } from './reveal_sideways.js';
-import { el } from './dom_el.js';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 
 /** The pills of a tab as one group of buttons, and the same choice as a compact select (shown instead of the group when the line is narrow). */
 function pillElements(p) {
