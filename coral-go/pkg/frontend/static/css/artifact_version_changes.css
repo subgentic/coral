@@ -6,9 +6,9 @@
 .vc-baseline { border-top: 1px solid var(--border); font-size: var(--fs-sm); padding-block: 8px; }
 .vc-field { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .vc-label { color: var(--text-secondary); }
-.vc-toolbar select { min-height: 34px; max-width: 100%; padding: 4px 10px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.vc-toolbar select { min-height: var(--control-compact-height); max-width: 100%; padding: 4px 10px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
 .vc-switch { display: inline-flex; margin-left: auto; }
-.vc-switch .btn { border-radius: 0; margin: 0; min-height: 34px; padding-block: 0; }
+.vc-switch .btn { border-radius: 0; margin: 0; min-height: var(--control-compact-height); padding-block: 0; }
 .vc-switch .btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .vc-switch .btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
 .vc-switch .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent); }
@@ -22,7 +22,7 @@
 .vc-changehead { margin: 0 0 10px; font: var(--fs-sm)/1.6 var(--font-mono, monospace); color: var(--text-secondary); overflow-wrap: anywhere; }
 .vc-note { color: var(--text-secondary); font-size: var(--fs-sm); }
 .vc-loading { color: var(--text-secondary); }
-.vc-diff { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; font: 13px/1.7 var(--font-mono, monospace); }
+.vc-diff { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; font: var(--fs-md)/1.7 var(--font-mono, monospace); }
 .vc-hunk { padding: 6px 12px; background: var(--bg-tertiary); color: var(--text-secondary); }
 .vc-line { display: grid; grid-template-columns: 3.4ch 3.4ch 2ch minmax(0, 1fr); padding: 1px 8px; }
 .vc-num { color: var(--text-secondary); text-align: right; padding-right: 8px; user-select: none; }
@@ -44,11 +44,11 @@
     .vc-main .vc-field select, .vc-baseline .vc-field select { flex: 1; min-width: 0; }
     .vc-switch { margin: 0; width: 100%; }
     .vc-switch .btn { flex: 1; }
-    .vc-toolbar select, .vc-toolbar .btn, .vc-state .btn { min-height: 44px; }
+    .vc-toolbar select, .vc-toolbar .btn, .vc-state .btn { min-height: var(--control-touch-height); }
     .vc-stats { margin: 0; }
     .vc-host { padding: 12px; }
     .vc-line { grid-template-columns: 3ch 3ch 1.6ch minmax(0, 1fr); padding: 1px 4px; }
-    .vc-diff { font-size: 12px; }
+    .vc-diff { font-size: var(--fs-base); }
 }
 /* a phone with the keyboard up (a short window): the picker is two compact rows, so the file keeps room */
 @media (max-width: 768px) and (max-height: 620px) {
@@ -56,5 +56,5 @@
     .vc-main .vc-field, .vc-baseline .vc-field { width: auto; flex: 1 1 0; min-width: 0; }
     .vc-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the selects keep their accessible names */
     .vc-switch { width: auto; flex: 1 1 0; }
-    .vc-stats { gap: 6px; font-size: 12px; white-space: nowrap; }
+    .vc-stats { gap: 6px; font-size: var(--fs-base); white-space: nowrap; }
 }

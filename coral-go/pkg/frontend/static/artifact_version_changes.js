@@ -172,7 +172,7 @@ export function attachVersionChanges(dialog, hooks) {
         }).catch(e => {
             if (gen !== st.gen || e?.name === 'AbortError') return;
             plus.textContent = minus.textContent = count.textContent = '';
-            const retry = btn('vc-retry', 'Try again'), keep = btn('vc-keep-file', 'View file');
+            const retry = btn('vc-retry', 'Retry'), keep = btn('vc-keep-file', 'View file');
             retry.addEventListener('click', () => { st.drawn = ''; st.refocus = ''; draw(rows, shown); });
             keep.addEventListener('click', goFile);
             h.replaceChildren(state('Earlier version could not be loaded', 'Your current file and review are still available.', retry, keep));
