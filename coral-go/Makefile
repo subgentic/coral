@@ -58,9 +58,14 @@ endif
 
 # Run all tests
 .PHONY: test
+# internal/server/routes (5000+ tests) takes 25 to 33 minutes as one process: it runs as SHARDS processes (tools/test_pkg_sharded.sh, task #23485), once per build, and every other package as usual.
+SHARDS ?= 12
+OTHER_PKGS = $(shell go list ./... | grep -v '/internal/server/routes$$')
 test: sync-docs
-	$(TEST_ENV) go test ./...
-	$(TEST_ENV) $(CGO_OPENSSL_FLAGS) go test -tags fts5 ./...
+	$(TEST_ENV) go test $(OTHER_PKGS)
+	$(TEST_ENV) sh tools/test_pkg_sharded.sh ./internal/server/routes $(SHARDS)
+	$(TEST_ENV) $(CGO_OPENSSL_FLAGS) go test -tags fts5 $(OTHER_PKGS)
+	$(TEST_ENV) $(CGO_OPENSSL_FLAGS) sh tools/test_pkg_sharded.sh ./internal/server/routes $(SHARDS) -tags fts5
 
 # Race detector on the packages with their own goroutines around process and PTY
 # lifetimes (#3320). Slower than `make test`: run before changing session code.
