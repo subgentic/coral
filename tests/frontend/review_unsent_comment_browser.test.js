@@ -36,8 +36,10 @@ const { coralReady } = require('./helpers/wait');
             check(`${w}: Approve with an unsent comment does not approve at once`, (await posts()) === 0, 'posts ' + await posts());
             check(`${w}: and the comment box has the focus`, await ev(`document.activeElement === document.querySelector('.ac-composer .ac-input')`), 'focus elsewhere');
             await ev(`document.querySelector('.artifact-review-approve').click(); true`);
-            await waitFor(`(window.__posts || []).length > 0`, 'the second press approves', 5000);
-            check(`${w}: the second press approves without the comment`, (await posts()) === 1 && (await ev(`window.__posts[0].decision`)) === 'approve', JSON.stringify(await ev('window.__posts')));
+            await waitFor(`!!document.getElementById('confirm-modal-yes')`, 'the second press asks Approve this version? (the file has open threads, task #23400)', 5000);
+            await ev(`document.getElementById('confirm-modal-yes').click(); true`);
+            await waitFor(`(window.__posts || []).length > 0`, 'the confirmed approve posts', 5000);
+            check(`${w}: the second press approves without the comment`, (await ev(`window.__posts.filter(p => p && p.decision).length`)) === 1 && (await ev(`window.__posts[0].decision`)) === 'approve', JSON.stringify(await ev('window.__posts')));
         }
     } finally { await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }

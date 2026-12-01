@@ -16,13 +16,13 @@
    Uploaded by leave in that order. Checkbox, star, status and time keep their widths (table_rules R4). */
 @container ia-table (width < 68.75rem) {
  .ia-table:not(.ir-has-fold) :is(.ir-trow, .ir-head) { column-gap: 6px; }
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 6.25rem; --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem 3.25rem var(--ia-tm) 6.25rem var(--ia-st) 4.5rem; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 6rem; --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem 3.25rem var(--ia-tm) 6rem var(--ia-st) 4.5rem; }
 }
 @container ia-table (width < 55rem) {
  .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem var(--ia-tm) 6.25rem var(--ia-st) 4.5rem; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=size] { display: none; }
 }
-@container ia-table (width < 51.25rem) {
+@container ia-table (width < 53.125rem) {
  .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem 6.25rem var(--ia-st) 4.5rem; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=team] { display: none; }
 }

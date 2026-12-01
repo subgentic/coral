@@ -162,14 +162,14 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
                     if (mode === 'cloud-older') assert.equal(await ev(`[...document.querySelectorAll('.toast')].some(t=>/Your words were not added to the thread/.test(t.textContent))`),true,'an older computer dropped the words: the toast says they were not added');
                     if (mode === 'hub' || mode === 'cloud') assert.ok(writes.every(w=>w.path.startsWith('/api/remote/review-box/')),'all writes retain the captured computer');
                     if (mode === 'cloud' || mode === 'cloud-older') assert.equal(await ev(`import((window.__coralStatic || '/static/')+'server_base.js').then(m=>m.isCloud())`),true,'the Cloud Hub boot mode is exercised');
-                    if (mode === 'already-sent') assert.match(await ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')`),/Writer A was already told/);
+                    if (mode === 'already-sent') assert.match(await ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')`),/The agent was already told/);
                     if (mode === 'queued') { // #17689: the toast tells the delivery record's story, the thread's "Queued for ..., delivers when it's free"
                         const toast=await ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')`);
                         assert.match(toast,/Queued for Writer A, delivers when it's free/); assert.doesNotMatch(toast,/not told|not confirmed|was asked/i);
                     }
                     if (mode === 'not-delivered') {
                         const toast=await ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' ')`);
-                        assert.match(toast,/Writer A.*not.*told/i); assert.match(toast,/agent unavailable/i); assert.match(toast,/words are in the thread/i); assert.doesNotMatch(toast,/was asked/);
+                        assert.match(toast,/The agent was not told/i); assert.match(toast,/agent unavailable/i); assert.match(toast,/words are in the thread/i); assert.doesNotMatch(toast,/was asked/);
                     }
                 }
                 console.log('PASS '+mode);
