@@ -2,10 +2,10 @@
  * Under the viewer's header; on a phone the controls are 44 px and the lines wrap. Loaded with the viewer (artifact_version_changes.js), not at start. */
 .vc-toolbar { flex: none; border-bottom: 1px solid var(--border); background: var(--bg-secondary); }
 .vc-toolbar[hidden], .vc-older[hidden], .vc-baseline[hidden] { display: none; }
-.vc-main, .vc-baseline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 24px; }
-.vc-baseline { border-top: 1px solid var(--border); font-size: var(--fs-sm); padding-block: 8px; }
-.vc-field { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.vc-label { color: var(--text-secondary); }
+.vc-main, .vc-baseline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 24px; }
+.vc-baseline { border-top: 1px solid var(--border); font-size: var(--fs-sm); padding-block: 10px; }
+.vc-toolbar label.vc-field { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.vc-toolbar .vc-label { color: var(--text-secondary); display: inline; margin: 0; }
 .vc-toolbar select { min-height: var(--control-compact-height); max-width: 100%; padding: 4px 10px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
 .vc-switch { display: inline-flex; margin-left: auto; }
 .vc-switch .btn { border-radius: 0; margin: 0; min-height: var(--control-compact-height); padding-block: 0; }
