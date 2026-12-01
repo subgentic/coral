@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,7 +34,7 @@ func newGoalDoneRig(t *testing.T) *goalDoneRig {
 	require.NoError(t, err)
 	_, err = bs.PostMessage(ctx, "team", "Lead", "hello", nil)
 	require.NoError(t, err)
-	h.goalDoneNow = quietPassed
+	h.goalDoneNow = func() time.Time { return time.Now().Add(20 * time.Minute) } // the quiet period is over and a driver's grace (task #23420) is not
 	h.SetInboxSettings(func(context.Context) (map[string]string, error) { return rig.settings, nil })
 	h.SetGoalDoneEdit(func(_ context.Context, key string, max int, edit func([]string) []string) ([]string, error) {
 		var list []string
@@ -139,4 +140,18 @@ func TestTheDrivenSettingIsOffByDefault(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "false", spec.Default)
 	assert.False(t, setreg.Bool(map[string]string{}, setreg.GoalDoneDrivenItems))
+}
+
+// task #23420 (walk 7 S9): a team finished all its tasks, the driver did not close the goal or ask, and nothing told the person. After the driver's grace the goal is the Operator's item, once.
+func TestADrivenGoalThatStaysDoneIsTheOperatorsAfterTheDriversGrace(t *testing.T) {
+	g := newGoalDoneRig(t)
+	gl := g.goal("Driver forgot", "Dev")
+	g.finishTask(gl)
+	at := func(d time.Duration) { g.h.goalDoneNow = func() time.Time { return time.Now().Add(d) } }
+	at(20 * time.Minute) // the quiet period is over, the driver's grace is not
+	assert.Empty(t, g.items(), "the driver is told first and has its grace")
+	at(50 * time.Minute)
+	want := []string{fmt.Sprintf("goal_done:team:%d", gl.ID)}
+	assert.Equal(t, want, g.items(), "the driver said nothing for the grace: the person is told")
+	assert.Equal(t, want, g.items(), "and it stays one item until it is dealt with")
 }

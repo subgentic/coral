@@ -131,7 +131,7 @@ func (h *BoardHandler) recordListed(ctx context.Context, g *board.Goal) {
 	if g.State != board.GoalActive || g.Rollup.Total == 0 || g.Rollup.Done != g.Rollup.Total || g.MovedOpen > 0 || hidden[goalDoneKey(g.BoardID, g.ID, g.Rollup.Total)] || hidden[goalDoneShownPrefix(g.BoardID, g.ID)+"*"] {
 		return
 	}
-	if d := h.goalDoneDriven(ctx, g.BoardID); !d.skips(*g) {
+	if d := h.goalDoneDriven(ctx, g.BoardID); !d.skips(*g, h.goalDoneClock()(), h.goalDoneQuietFor(ctx)) {
 		d.record(ctx, h, *g)
 	}
 }

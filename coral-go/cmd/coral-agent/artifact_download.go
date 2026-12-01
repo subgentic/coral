@@ -320,6 +320,7 @@ func agentAttachmentsDir() string {
 		return ""
 	}
 	sweepAttachments(dir, time.Now())
+	excludeFromRepo(dir)
 	return dir
 }
 

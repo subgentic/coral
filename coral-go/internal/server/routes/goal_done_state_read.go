@@ -38,7 +38,7 @@ func (h *BoardHandler) attachGoalDoneState(r *http.Request, goals ...*board.Goal
 				d = h.goalDoneDriven(r.Context(), g.BoardID)
 				drivens[g.BoardID] = d
 			}
-			if d.skips(*g) { // read only: the "shown once" entry is written where the row is listed (the done-state route's "listed", Needs you's read), never by a read of the goals (#21470)
+			if d.skips(*g, h.goalDoneClock()(), h.goalDoneQuietFor(r.Context())) { // read only: the "shown once" entry is written where the row is listed (the done-state route's "listed", Needs you's read), never by a read of the goals (#21470)
 				st.Held = true
 			}
 		}

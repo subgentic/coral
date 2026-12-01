@@ -123,3 +123,41 @@ func TestAnAttachmentOlderThanAWeekIsSweptAndOthersStay(t *testing.T) {
 		}
 	}
 }
+
+// task #23420 (walk 7 S12): a download into a work repo also lists the folder in the clone's .git/info/exclude, once, for a clone and for a linked worktree.
+func TestTheAttachmentsFolderIsExcludedFromTheWorkRepo(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".git", "info"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "info", "exclude"), []byte("# mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(root, "docs")
+	os.MkdirAll(sub, 0o755)
+	t.Chdir(sub)
+	t.Setenv("CORAL_SESSION_NAME", "claude-abc")
+	for i := 0; i < 2; i++ {
+		if agentAttachmentsDir() == "" {
+			t.Fatal("no attachments folder")
+		}
+	}
+	got, _ := os.ReadFile(filepath.Join(root, ".git", "info", "exclude"))
+	if string(got) != "# mine\n/docs/.coral-attachments/\n" {
+		t.Fatalf("exclude file: %q", got)
+	}
+	// a linked worktree: .git is a file, the shared folder holds info/exclude
+	main, wt := t.TempDir(), t.TempDir()
+	os.MkdirAll(filepath.Join(main, "info"), 0o755)
+	os.MkdirAll(filepath.Join(main, "worktrees", "w"), 0o755)
+	os.WriteFile(filepath.Join(main, "worktrees", "w", "commondir"), []byte("../..\n"), 0o644)
+	os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+filepath.Join(main, "worktrees", "w")+"\n"), 0o644)
+	t.Chdir(wt)
+	if agentAttachmentsDir() == "" {
+		t.Fatal("no attachments folder in the worktree")
+	}
+	got, _ = os.ReadFile(filepath.Join(main, "info", "exclude"))
+	if string(got) != "/.coral-attachments/\n" {
+		t.Fatalf("worktree exclude file: %q", got)
+	}
+}

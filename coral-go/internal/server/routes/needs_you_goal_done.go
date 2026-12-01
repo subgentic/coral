@@ -63,6 +63,10 @@ func goalDoneQuietOver(g board.Goal, now time.Time, quiet time.Duration) bool {
 	return now.Sub(at) >= quiet
 }
 
+// goalDoneDriverGrace is how much longer than the quiet period a goal with a driver waits before it is the Operator's item anyway (task #23420): the driver is told at the quiet period's end and closes the goal or asks;
+// a team that finished all its tasks and heard nothing for this long after that tells the person once.
+const goalDoneDriverGrace = 30 * time.Minute
+
 // goalDoneKey is the entry Not yet writes for a goal at its all-done total.
 func goalDoneKey(team string, id int64, total int) string {
 	return team + "|" + strconv.FormatInt(id, 10) + "|" + strconv.Itoa(total)
@@ -97,7 +101,7 @@ func (h *BoardHandler) goalDoneItems(ctx context.Context, project string, hidden
 			if read[goalDoneReadKey(project, g.ID, r.Total, g.UpdatedAt)] && news[goalSubject(project, g.ID)] == 0 { // a read goal counts again while agents have replied in the Operator's thread on it and they have not opened it (#12073)
 				continue // opened at this total and last change: read, not counted (a task done since has a new total, a goal reopened or edited a new last change, and the item is back)
 			}
-			if driven.skips(g) { // #21442: a goal with a driver, or one that was an item once, is not put in front of the Operator again
+			if driven.skips(g, h.goalDoneClock()(), quiet) { // #21442: a goal with a driver (until it has had the driver's grace, task #23420), or one that was an item once, is not put in front of the Operator again
 				continue
 			}
 			driven.record(ctx, h, g)
@@ -230,11 +234,11 @@ func goalDoneEpisode(g board.Goal) string {
 
 // skips: not an item. With the setting on, never. Otherwise a goal with a driver is not, and a goal is one only for the all-done state it was first shown at: the entry keeps the time it looked done, a goal
 // reopened and done again has another and is not shown a second time.
-func (s goalDoneDrivenState) skips(g board.Goal) bool {
+func (s goalDoneDrivenState) skips(g board.Goal, now time.Time, quiet time.Duration) bool {
 	if s.showAll || !s.known {
 		return false
 	}
-	if s.hasDriver(g) {
+	if s.hasDriver(g) && !goalDoneQuietOver(g, now, quiet+goalDoneDriverGrace) { // a driver that has not closed the goal or asked in this long left the team's last word unsaid (task #23420, walk 7 S9): it is the Operator's, once
 		return true
 	}
 	prefix := goalDoneShownPrefix(s.project, g.ID)
