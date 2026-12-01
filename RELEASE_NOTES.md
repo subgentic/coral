@@ -1,5 +1,92 @@
 # Release Notes
 
+## v2.1.23 — Needs you grouped by goal, new Artifacts and Goals lists, and Reef
+
+Built on v2.1.22. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Needs you
+
+- Decisions are grouped by goal, with task context and review progress beside each goal.
+- Questions, permission requests and files use compact rows with their team, agent and status.
+- Unread items show New beside their status and say Unread to screen readers.
+- Expand all and Collapse all open or fold the goal groups.
+- Save for later uses a bookmark button; you can also drag a file onto Saved.
+- Refreshes and answers keep your reading position and keyboard focus.
+- Goal and task headings are quieter, so requests waiting on you stand out.
+- Story opens the recent conversation beneath a task, with Show earlier for older entries.
+- Phone rows leave more room for long questions and large text, with menus above the bottom navigation.
+
+#### Activity and Saved
+
+- Activity shows decisions with their outcome, time, agent and links to the goal and task.
+- Activity can group entries by goal and task, with task progress on each goal.
+- Answered permission requests keep the recorded command, with secrets hidden.
+- Saved has All, Files and Messages views, with search.
+- Decided files stay in Saved under Done, with the decision, person and time.
+- Saved rows put Mark done and Remove in their action menu on a phone.
+- Saved keeps an open More menu usable when the list refreshes.
+
+#### Artifacts
+
+- Artifacts uses a table on a wide screen and compact rows on a phone.
+- Sort the full list by name, goal, type, size, team, uploader, status or update time.
+- Group files by goal and fold each group.
+- File rows show the version, uploader and review status beside the name.
+- Selection controls replace the toolbar controls, keeping the list in place.
+- Binary files such as .docx show a file card with Download when a preview is unavailable.
+
+#### Team pages
+
+- Agents uses a table on a wide screen and two-line rows on a phone.
+- Branches adds search, filters and Refresh, with status badges and agent avatars.
+- Linked teams shows a summary, link direction and Local or Hub linked labels.
+- Team tabs fit into a compact strip on a phone, with extra tabs under More.
+- Archive team moves a team out of the sidebar and into Archived teams; Restore team brings back its archived agents.
+- Include archived lets you find archived teams and see how many goals they keep.
+- Use the team selector to switch teams.
+- Phone team tabs share a 12px gutter, and file rows stay inside the page.
+
+#### Goals
+
+- Goals shows tasks, review files and questions in a nested list, with task progress and the Done when condition.
+- View switches between Nested and Flat tasks; each flat task keeps its goal and team.
+- Review files and linked questions sit beneath their task.
+- Parked tasks show why they are parked.
+- Goals keeps review history and lets you review a goal's files in order.
+- State filters show the total for each state, and Active includes every active goal.
+
+#### Chat and navigation
+
+- Hover or focus a task or goal link in a chat message to see its preview; tap it on a phone to open a sheet.
+- Board shows progress while earlier messages load and offers Retry if loading fails.
+- Loading notices leave Reply and new-message controls accessible and announce updates once to screen readers.
+- Repository and branch names use the available header width in live chats, terminals and past chats.
+- Cmd+1–9 switches top tabs in the Mac app, including from message boxes and the terminal.
+- Ctrl+1–9 switches top tabs in installed Windows and Linux app windows when you are not typing; browser tabs keep their own shortcuts.
+- The shortcut list and tab tooltips show the numbered tab shortcuts.
+
+#### New team
+
+- The Members step adds a template picker with a clear selected state and Describe your team beside the heading.
+- Describe your team opens within the step, and the footer keeps Next in reach on a phone.
+
+#### Reef
+
+- Reef shows your team's activity and progress, with controls for live viewing and playback.
+- Live hides playback controls; role names choose the matching creatures.
+- Goal progress follows the goal's task count, and waiting agents are listed once.
+- The activity window uses one time zone throughout.
+
+#### Reliability
+
+- Large history cleanups keep the database write-ahead log smaller on Windows.
+- Remote Windows resources refuse automatic runs with instructions for running them manually; local Windows runs still work.
+- In `coral cloud connect`, an Enter pressed while waiting no longer answers the access question, and Coral says when the chosen access was not saved.
+- Prune and Shrink confirmations keep keyboard focus where you moved it.
+
+
 ## v2.1.22 — A faster first load through Coral Hub, joining a second Hub, and task links in chat
 
 Task numbers in brackets. Built on v2.1.21. A prerelease until the Operator promotes it.
