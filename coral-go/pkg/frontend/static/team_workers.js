@@ -84,8 +84,8 @@ function draw() {
     const status = el('div', 'workers-status sr-only'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     panel.append(head, status);
     if (S.workers.length) panel.append(table());
-    else panel.append(el('p', 'empty-state empty-state-tight', 'No approved workers yet. Until you add some, the orchestrator makes up each worker’s CLI, model and instructions itself.'));
-    panel.append(el('p', 'workers-cap', '“Add a worker” opens the New agent steps you know; the last step saves it to this team instead of starting it. The row menu holds Edit, Launch one now and Remove from this team. “Cached start” means the provider can reuse this worker’s opening instructions between launches; how much that saves needs measuring.'));
+    else panel.append(el('p', 'empty-state empty-state-tight', 'No workers saved yet. Add one for the Orchestrator to launch.'));
+    panel.append(el('p', 'workers-cap', 'Add a worker to save an agent to this team. Its row menu lets you edit, start or remove it.'));
     root.append(panel);
 }
 

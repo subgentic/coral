@@ -9,7 +9,7 @@ import { teamLabel } from './server_status.js';
 export function teamLabelLink(key, { full = '', name = '', cls = 'team-label' } = {}) {
     full = full || teamLabel(key); name = name || keyLabel(key);
     const head = full.startsWith(name) ? name : full, wrap = document.createElement('span'), a = document.createElement('a');
-    a.className = 'team-label-link'; a.href = build(keyRoute('team', key, 'messages')); a.setAttribute('data-route', ''); a.textContent = head; a.setAttribute('aria-label', `Open ${head} team page`);
+    a.className = 'team-label-link'; a.href = build({ ...keyRoute('team', key), inbox: true }); a.setAttribute('data-route', ''); a.textContent = head; a.setAttribute('aria-label', `Open ${head} team page`);
     wrap.className = cls; wrap.append(a);
     if (full.length > head.length) wrap.append(document.createTextNode(full.slice(head.length))); // " · computer"
     return wrap;

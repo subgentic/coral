@@ -1,5 +1,8 @@
-.team-tabs .team-tab-count:empty { display: none; } /* mock v4: unknown/zero counts occupy no space; the full Linked teams label fits */
-.team-tabs .team-tab-count { font-variant-numeric: tabular-nums; box-sizing: border-box; min-width: 2.1em; text-align: center; } /* one glyph, whichever: the room kept for 0 is also the room of 1 to 9 and of the '…' a count shows while it loads (it was 1.6 px wider, so the tabs after Needs moved 2 px when the number came: walk21_part2 M4, 6 of 10 runs) */ /* every digit one width: the room kept for 0 is the room of 1 to 9 */
+/* A late count must not shift the next tab under a pointer (#23299). Empty
+   badges keep their slot without painting; full counts stay in tab names. */
+.team-tabs .team-tab-count:empty { display: inline-block; visibility: hidden; }
+.team-tabs .team-tab-count { display: inline-block; font-variant-numeric: tabular-nums; box-sizing: border-box; width: 3em; min-width: 3em; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+
 .team-tabs .tab { padding-inline: 8px; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; } /* not 'all': a tab's weight, and so its width, does not animate, so the strip is scrolled to the pressed tab's final place, not to where it started (#15494) */
 
 /* The phone strip visibly points toward hidden tabs, including when Branches is selected at the end. */

@@ -16,8 +16,8 @@ let show = 'all';
 export const teamsShow = () => show;
 export function setTeamsShow(key) { show = ['active', 'archived'].includes(key) ? key : 'all'; }
 
-let needsOf = null, redraw = null; // the team page's own Needs you count (inbox_sidebar.js teamNeedsCount), read once that file is loaded: it loads this folder, so it is not awaited here
-importOnce('./inbox_sidebar.js').then(m => { needsOf = m.teamNeedsCount; redraw?.(); }).catch(() => {});
+let needsOf = null, redraw = null, refreshNeeds = null; // the team page's own Needs you count (inbox_sidebar.js teamNeedsCount), read once that file is loaded: it loads this folder, so it is not awaited here
+importOnce('./inbox_sidebar.js').then(m => { needsOf = m.teamNeedsCount; refreshNeeds = m.refreshTeamNeedsCount; redraw?.(); }).catch(() => {});
 document.addEventListener('coral:team-needs-count', () => redraw?.());
 
 const TONE = { warn: 'tl-warn', active: 'tl-active', ok: 'tl-ok', muted: 'tl-muted' }; // spelled whole so the stylesheet's census finds them
@@ -29,9 +29,10 @@ const agentsOf = t => (state.liveSessions || []).filter(a => a.board_project ===
 /** What a team's row says, from its agents, its goals and what waits for the person. */
 function facts(t) {
     const agents = agentsOf(t), awake = agents.filter(a => !a.sleeping), working = awake.filter(a => a.working).length;
-    const needs = t.archived ? 0 : Math.max(0, Number(needsOf?.(t.key)?.value) || 0), goals = AT.openGoals(t.key);
+    const attention = needsOf?.(t.key);
+    const needs = t.archived ? 0 : Math.max(0, Number(attention?.value) || 0), goals = AT.openGoals(t.key);
     if (t.archived) { const kept = AT.goalsKept(t.key), when = day(t.archivedAt); return { agents, line: [n(kept, 'kept goal'), when ? `archived ${when}` : 'archived'].join(' · '), status: ['Archived', 'neutral'], tone: 'muted' }; }
-    const crew = !agents.length ? 'no agents' : working ? `${n(agents.length, 'agent')} (${working} working)` : awake.length ? `${n(agents.length, 'agent')} · all caught up` : `${n(agents.length, 'agent')} · all sleeping`;
+    const crew = !agents.length ? 'no agents' : working ? `${n(agents.length, 'agent')} (${working} working)` : awake.length ? `${n(agents.length, 'agent')}${needs || !attention?.complete ? '' : ' · all caught up'}` : `${n(agents.length, 'agent')} · all sleeping`;
     const line = [goals == null ? '' : n(goals, 'active goal'), crew].filter(Boolean).join(' · ');
     const [status, tone] = needs ? [[`${needs} need you`, 'amber'], 'warn'] : working ? [['Working', 'blue'], 'active'] : awake.length ? [['All well', 'green'], 'ok'] : agents.length ? [['Asleep', 'neutral'], 'muted'] : [null, 'muted'];
     return { agents, awake, line, status, tone };
@@ -58,6 +59,7 @@ function teamRow(t) {
 /** The folder's lists: the teams the pills pick, the archived ones in their own list under their heading. */
 export function teamsNode(teams, ctx = {}) {
     redraw = ctx.redraw || null;
+    if (show !== 'archived') for (const t of teams.filter(t => !t.archived)) refreshNeeds?.(t.key);
     const live = teams.filter(t => !t.archived), gone = teams.filter(t => t.archived), wrap = document.createElement('div'); wrap.className = 'tl-wrap';
     const list = (rows, key, label) => { const l = rowList({ star: true, cls: 'tl-list', label }); l.dataset.list = key; l.append(...rows.map(teamRow)); return l; };
     if (show !== 'archived' && live.length) wrap.append(list(live, 'teams', 'Teams'));
