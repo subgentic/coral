@@ -5,5 +5,6 @@
 .al-days > .al-date-head:first-child { margin-top: 0; }
 @media (max-width: 767px) { .al-days > .al-date-head { margin-left: 0; } } /* a phone has one left edge: the search, the banner, the day heads and the list (#22226) */
 .al-day-count { font-weight: var(--fw-regular); color: var(--text-muted); }
+.al-zone { margin-left: auto; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-muted); white-space: nowrap; } /* the first day head names the zone of the times under it (task #23400) */
 .al-row.is-noise { opacity: 0.72; }
 .al-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* the row's ring is the view's (spec section 5, rule 4) */

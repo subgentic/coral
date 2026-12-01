@@ -203,3 +203,4 @@
     .artifact-viewer[data-review-pending="1"] .artifact-file-prev-item:not([hidden]), .artifact-viewer[data-review-pending="1"] .artifact-file-next-item:not([hidden]), .artifact-viewer[data-review-pending="1"] .artifact-viewer-details-item { display: flex; }
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-header .artifact-viewer-details[aria-expanded="false"] { display: none; }
 }
+.artifact-viewer-aka { font-weight: var(--fw-regular); color: var(--text-secondary); } /* the names the file had in its other versions, beside its own (task #23400) */

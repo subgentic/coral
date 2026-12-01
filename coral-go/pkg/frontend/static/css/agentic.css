@@ -1785,6 +1785,7 @@ body.panel-dragging .agentic-state {
 .artifact-linked-notice .artifact-scripts-ask { flex: none; margin-inline-start: 8px; } /* the offer sits on the notice's line on a desktop (#14916) */
 .artifact-html-source-btn { flex: none; margin-inline-start: auto; } /* View source: pushed to the right end of the notice or script bar */
 .artifact-scripts-bar { flex-wrap: wrap; gap: 8px; }
+.artifact-scripts-bar.artifact-scripts-bar-short { padding-block: 8px; } /* the one-line bar takes the question's place at the question's height: the frame does not move (task #23400) */
 /* The HTML preview fills what is under its banner (#11163, the Operator's shot of Knowledge): the host is a column that lets the preview grow (a percent height of an auto-height parent was nothing, so the frame was the banner plus its 240 px floor and the lower half of the dialog was empty), and the document scrolls inside the frame to its end. */
 .artifact-viewer-content:has(.artifact-linked-preview) { height: 88vh; }
 .artifact-viewer-foot { padding-block: 8px; min-height: 0; } /* the footer holds only Close: a slim bar, not a band of 77 px under the preview (#11243); a phone's 44 px Close sets its own height */

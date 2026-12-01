@@ -173,7 +173,7 @@ function _build() {
                     <button type="button" class="menu-item artifact-viewer-copyid-item" role="menuitem" title="The id that stays the same across versions" hidden>Copy file ID</button>
                     <button type="button" class="menu-item artifact-viewer-copy-id" role="menuitem" title="The id of this version only">Copy version ID</button>
                     <button type="button" class="menu-item artifact-viewer-agent-item" role="menuitem" title="Copies a line to paste to an agent: this file and where in the docs to read">Copy for an agent</button>
-                    <button type="button" class="menu-item artifact-viewer-scripts-item" role="menuitem" hidden>Run this page's scripts</button>
+                    <button type="button" class="menu-item artifact-viewer-scripts-item" role="menuitem" hidden>Allow scripts</button>
                     <button type="button" class="menu-item artifact-viewer-fullscreen-item" role="menuitem">Full screen</button>
                     <a class="menu-item artifact-viewer-newtab" role="menuitem" target="_blank" rel="noopener noreferrer" hidden>Open in new tab</a>
                     <button type="button" class="menu-item artifact-viewer-dropbox-share" role="menuitem" hidden>Share via Dropbox…</button>
@@ -263,6 +263,7 @@ function _build() {
     d._markUp = { picture: on => { _isPicture = on; syncMarkUp(); }, write: on => { _canWrite = on; syncMarkUp(); } };
     _comments = attachComments(d, d.querySelector('.artifact-viewer-body'), d.querySelector('.artifact-viewer-main'), { inlineWhole: true, shown: () => !d.hidden && !_editor, hint: () => 'To approve, use Approve on the file: writing here does not approve it.', hintOn: () => !!d.dataset.reviewPending, readOnly: () => _lastOpts.sourceNamed === false, uploader: () => _lastOpts.uploader, onCanWrite: ok => d._markUp.write(ok), preferenceKey: () => _layoutType ? 'coral-artifact-comments:' + _layoutType : null });
     _versions = attachVersions(d, {
+        aka: (was, now) => { const t = d.querySelector('.artifact-viewer-title'); t.querySelector('.artifact-viewer-aka')?.remove(); const words = [was && `was ${was}`, now && `now ${now}`].filter(Boolean).join(' · '); if (words) t.append(Object.assign(document.createElement('span'), { className: 'artifact-viewer-aka', textContent: ` · ${words}` })); },
         version: n => { const t = d.querySelector('.artifact-viewer-title'); t.querySelector('.artifact-viewer-version')?.remove(); if (n > 1) t.append(Object.assign(document.createElement('span'), { className: 'artifact-viewer-version', textContent: ` · version ${n}` })); }, // Coral numbers the versions: the name is the agent's (#11865)
         body: () => d.querySelector('.artifact-viewer-body'),
         show: (row) => openArtifactViewer(row.digest, { ..._lastOpts, filename: row.name || _lastOpts.filename, mediaType: row.media_type, createdAt: row.at, switched: true }),
@@ -289,13 +290,13 @@ function _build() {
 }
 
 /** The sandboxed HTML preview's banner: shown the first time, then the ⋯ menu's Sandboxed item says it (its tooltip is the explanation, a choice shows or hides the banner). */
-/** The "Scripts on" chip and the ⋯ menu's Run this page's scripts / Turn off scripts follow what the preview shows (#14783): scripts running (the bar), or offered (the button), or neither (any other file). */
+/** The "Scripts on" chip and the ⋯ menu's Allow scripts / Turn off scripts follow what the preview shows (#14783): scripts running (the bar), or offered (the button), or neither (any other file). */
 function syncScripts(d, body) {
     const running = !!body.querySelector('.artifact-scripts-bar'), offered = !!body.querySelector('.artifact-scripts-ask');
     d.querySelector('.artifact-viewer-scriptson').hidden = !running;
     const item = d.querySelector('.artifact-viewer-scripts-item');
     item.hidden = !running && !offered;
-    item.textContent = running ? 'Turn off scripts' : "Run this page's scripts";
+    item.textContent = running ? 'Turn off scripts' : 'Allow scripts';
 }
 function syncSandbox(d, body) {
     const note = body.querySelector('.artifact-linked-notice'), chip = d.querySelector('.artifact-viewer-sandbox');
