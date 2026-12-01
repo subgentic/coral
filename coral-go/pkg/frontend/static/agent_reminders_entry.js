@@ -1,12 +1,13 @@
 // The local agent header's shortcut. Read once per selection; shared editor writes refresh the count.
 import { isCloud, isLocalServer, sessionServer, sessionTeamKey, splitKey, serverFetch } from './server_base.js';
+import { markHidden } from './visible_marks.js';
 let selected = '', generation = 0, agentName = '', currentCount = 0;
 export async function syncRemindersEntry(s) {
     const button = document.getElementById('agent-reminders-open');
     if (!button) return;
     const eligible = s?.type !== 'history' && s?.session_id && s.agent_type !== 'terminal' && !isCloud() && isLocalServer(sessionServer(s));
     const key = eligible ? `${s.session_id}:${sessionTeamKey(s)}` : '';
-    agentName = s?.name || 'this agent';
+    agentName = markHidden(s?.name || 'this agent', { strict: true });
     if (key === selected) { paint(currentCount); return; }
     selected = key; const current = ++generation;
     button.hidden = !eligible;
