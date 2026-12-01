@@ -4,6 +4,7 @@
  * own *_filters.js, which is pure). The classes are list-bar-* (agentic.css, touch.css); the ids come from the spec so two bars never share one. */
 
 import { markHidden } from './visible_marks.js';
+import { el as make } from './dom_el.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -18,12 +19,7 @@ export function savePanelOpen(scope, key, open) {
     if (open) browserLocal.set(`coral-list-bar-open:${scope}:${key}`, '1'); else browserLocal.remove(`coral-list-bar-open:${scope}:${key}`);
 }
 
-function make(tag, className, text) {
-    const n = document.createElement(tag);
-    if (className) n.className = className;
-    if (text != null) n.textContent = text;
-    return n;
-}
+
 
 /** The More icon of a toolbar (#7686): three dots after the filter icon, and a menu of the list's other actions (Copy publishing instructions, Jump to first message): one control in one place on every tab. items: [{ label, run() }]. */
 export function buildMoreMenu(id, items, noun = '') {
