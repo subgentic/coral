@@ -6,7 +6,7 @@ const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const t = T(ev, waitFor), mem = M(ev, waitFor);
-    const pick = (id, value) => ev(`(()=>{const s=document.getElementById(${JSON.stringify(id)});s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+    const pick = async (id, value) => { const ok = await ev(`(()=>{const s=document.getElementById(${JSON.stringify(id)});s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`); await ev(`(() => { const b = document.getElementById('team-runs-apply-btn'); if (b && !b.closest('[hidden]')) b.click(); return true; })()`); await waitFor(`document.getElementById('team-runs-apply').hidden === true`, 'the staged run settings applied', 8000); return ok; }; // staged until Apply changes (task #23238)
     const models = () => ev(`(async()=>{const {getAgentConfig}=await import((window.__coralStatic||'/static/')+'agent_config_form.js');return [...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r=>({name:r.querySelector('.team-agent-role-name').textContent,model:getAgentConfig(r.dataset.acfId).model||''}));})()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
