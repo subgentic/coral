@@ -59,7 +59,7 @@ const team = 'walk2-' + Date.now().toString(36);
             await shot(`goals-walk2-new-goal-error-${w}`);
 
             // 5: a goal made while Flat tasks is on: a toast link, and a row
-            await ev(`document.querySelector('dialog.goal-editor [type=button].btn:not(.goal-preview-toggle)')?.click(); true`); // Cancel
+            await ev(`[...document.querySelectorAll('dialog.goal-editor button')].find(x => x.textContent.trim() === 'Cancel')?.click(); true`); // Cancel
             await waitFor(`!document.querySelector('dialog.goal-editor[open]')`, `${at}the screen closes`);
             await pickGoalView(ev, waitFor, 'flat');
             await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-flat .ir-task').length >= 5`, `${at}Flat tasks lists the stubbed tasks`, 15000); await ev(framesJs(4));
