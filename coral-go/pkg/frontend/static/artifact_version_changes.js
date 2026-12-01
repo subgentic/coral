@@ -7,12 +7,13 @@ import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 import { serverUrl, artifactPath } from './server_base.js';
+import { safeVersionRows, readTextBounded, COMPARE_MAX_BYTES } from './version_safety.js';
 const { diffLines, whenOf } = await importOnce('./artifact_versions.js');
 await loadStyles('artifact_version_changes.css');
 
 const TEXTY = /^(text\/|application\/(json|xml|yaml|x-yaml|toml)|application\/.*\+(json|xml))/i;
 const TEXT_NAME = /\.(md|markdown|mdown|txt|json|ya?ml|toml|csv|log|xml|html?|css|js|mjs|ts|py|go|sh|rs)$/i;
-const MAX_BYTES = 1048576; // a longer text is explained and downloaded, never compared in the page
+const MAX_BYTES = COMPARE_MAX_BYTES; // a longer text is explained and downloaded, never compared in the page
 const CONTEXT = 3;
 
 const isText = row => TEXTY.test(row.media_type || '') || (!row.media_type && TEXT_NAME.test(row.name || '')) || (!/^(image|video|audio)\//i.test(row.media_type || '') && TEXT_NAME.test(row.name || ''));
@@ -81,7 +82,7 @@ export function attachVersionChanges(dialog, hooks) {
     const say = msg => { flip = !flip; live.textContent = msg + (flip ? '' : ' '); };
 
     const st = { series: '', reviewSeries: '', mode: 'file', baseline: 0, baselineFor: '', gen: 0, abort: null, refocus: '', drawn: '', pendingDraw: false };
-    const list = () => { const rows = hooks.rows(); return rows && rows.length ? rows : null; };
+    const list = () => { const rows = safeVersionRows(hooks.rows()); return rows.length ? rows : null; }; // a row with an odd digest is skipped, never built into a path
     const shownRow = rows => rows.find(r => r.digest === hooks.hex()) || null;
     const optionsKey = rows => JSON.stringify(rows.map(r => [r.digest, r.version, r.is_latest, r.at]));
 
@@ -164,7 +165,7 @@ export function attachVersionChanges(dialog, hooks) {
             h.replaceChildren(state('No text comparison for this file', `${shown.name || 'This file'} · v${base.version} → v${shown.version}. No added or removed lines are available.`, view)); return;
         }
         if ((shown.size || 0) > MAX_BYTES || (base.size || 0) > MAX_BYTES) { tooLong(h, shown, base); return; }
-        const fetchText = async r => { const res = await fetch(serverUrl(artifactPath(r.digest), hooks.server()), { signal }); if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.text(); };
+        const fetchText = async r => { const res = await fetch(serverUrl(artifactPath(r.digest), hooks.server()), { signal }); if (!res.ok) throw new Error(`HTTP ${res.status}`); const t = await readTextBounded(res, MAX_BYTES); if (t === null) throw Object.assign(new Error('too long'), { tooLong: true }); return t; }; // a row with no size is read only up to the limit
         Promise.all([fetchText(base), fetchText(shown)]).then(([a, b]) => {
             if (gen !== st.gen || st.mode !== 'changes') return;
             const lines = diffLines(a, b);
@@ -178,6 +179,7 @@ export function attachVersionChanges(dialog, hooks) {
             say(`Changes since v${base.version}: ${out.added} added, ${out.removed} removed`);
         }).catch(e => {
             if (gen !== st.gen || e?.name === 'AbortError') return;
+            if (e?.tooLong) { tooLong(h, shown, base); return; }
             plus.textContent = minus.textContent = count.textContent = '';
             const retry = btn('vc-retry', 'Retry'), keep = btn('vc-keep-file', 'View file');
             retry.addEventListener('click', () => { st.drawn = ''; st.refocus = ''; draw(rows, shown); });
@@ -195,7 +197,7 @@ export function attachVersionChanges(dialog, hooks) {
     }
 
     // ── controls
-    versionSelect.addEventListener('change', () => { const r = (hooks.rows() || []).find(x => String(x.version) === versionSelect.value); if (r && r.digest !== hooks.hex()) { st.refocus = 'vc-version'; hooks.show(r); } });
+    versionSelect.addEventListener('change', () => { const r = (list() || []).find(x => String(x.version) === versionSelect.value); if (r && r.digest !== hooks.hex()) { st.refocus = 'vc-version'; hooks.show(r); } });
     compareSelect.addEventListener('change', () => { st.baseline = Number(compareSelect.value); st.baselineFor = hooks.hex(); st.drawn = ''; draw(list() || [], shownRow(list() || []) || {}); });
     changesBtn.addEventListener('click', () => { st.mode = 'changes'; st.drawn = ''; paintAfterMode(changesBtn); });
     fileBtn.addEventListener('click', () => { st.mode = 'file'; paintAfterMode(fileBtn); });
