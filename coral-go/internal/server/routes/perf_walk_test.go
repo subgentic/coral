@@ -197,6 +197,7 @@ func walkForReview(t *testing.T, srv *httptest.Server) (files, pages int) {
 	return
 }
 
+// shard: alone (a wall-clock goal: tools/test_pkg_sharded.sh runs it with nothing else running, task #23485)
 func TestNeedsYouWalkOfABigBoardIsUnderTheGoal(t *testing.T) {
 	if testing.Short() {
 		t.Skip("seeds 20,000 uploads: skipped with -short")
