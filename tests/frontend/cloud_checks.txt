@@ -173,6 +173,7 @@ node account_nav.test.mjs
 node message_refs.test.mjs
 node topbar_contract.test.mjs
 node team_artifacts_copy_link.test.mjs
+node team_artifacts_bulk_turns.test.mjs
 node shared_images.test.mjs
 node board_keyset_paging.test.mjs
 node board_reply_preview.test.mjs
