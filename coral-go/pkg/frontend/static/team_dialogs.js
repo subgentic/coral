@@ -830,8 +830,11 @@ const _runsDirty = () => { if (_rsBusy || !_rsTouched) return false; const a = _
 /** A kind's Model and Thinking choices for a provider, with a value chosen where it is on the list. */
 async function _fillRunLists(kind, provider, want) {
     _rsBusy++;
+    const m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking);
     try {
-        const { models, levels } = await _listFor(provider), m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking);
+        if (!_lists.has(provider)) for (const sel of [m, t]) if (sel) { sel.replaceChildren(new Option('Loading\u2026', '')); sel.disabled = true; sel.setAttribute('aria-busy', 'true'); } // the lists come from the server: the two selects say so while it answers
+        const { models, levels } = await _listFor(provider);
+        for (const sel of [m, t]) if (sel) { sel.disabled = false; sel.removeAttribute('aria-busy'); }
         if (!m || !t) return;
         m.replaceChildren(new Option('Default model', ''), ...models.map(x => new Option(x.display_name || x.value, x.value)));
         t.replaceChildren(new Option('Provider default', ''), ...levels.map(l => new Option(levelName(l), l)));

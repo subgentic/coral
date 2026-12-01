@@ -65,6 +65,9 @@ const BASE = require('./test_base').BASE;
             if ((await val('worker', 'model')) !== 'claude-big' || (await val('worker', 'thinking')) !== 'high') problems.push(at + 'the Workers row shows what it applied');
             await shot(`run-settings-applied-${w}-${theme}`);
             // the Orchestrator's own provider, applied on its own
+            const loading = await ev(`(() => { const p = document.getElementById('team-set-orch-provider'); if (![...p.options].some(o => o.value === 'codex')) return null; p.value = 'codex'; p.dispatchEvent(new Event('change', { bubbles: true })); const m = document.getElementById('team-set-orch-model'), t = document.getElementById('team-set-orch-thinking'); return { m: m.disabled && /Loading/.test(m.textContent), t: t.disabled && /Loading/.test(t.textContent) }; })()`);
+            if (!loading || !loading.m || !loading.t) problems.push(at + 'a Provider change shows Loading in the Model and Thinking selects while the lists come: ' + JSON.stringify(loading));
+            await waitFor(`!document.getElementById('team-set-orch-model').disabled && !document.getElementById('team-set-orch-thinking').disabled`, at + 'the lists arrive and the selects are on again', 8000).catch(() => problems.push(at + 'the selects stay on Loading'));
             if (!(await set('orch', 'provider', 'codex'))) { problems.push(at + 'the Orchestrator row offers Codex'); continue; }
             await waitFor(`[...document.getElementById('team-set-orch-model').options].some(o => o.value === 'codex-big')`, at + 'the Orchestrator model list for Codex', 8000).catch(() => problems.push(at + 'a Provider change brings its own Model list'));
             await ev(`document.getElementById('team-runs-apply-btn').click(); true`); await settle(1200);
