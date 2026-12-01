@@ -106,7 +106,7 @@ func TestConnectTranscriptIsShortAndKeepsWhatMatters(t *testing.T) {
 	fastPoll(t)
 	f := newFakeCoral(t, ready, enrolled)
 	f.statuses = []string{idle, enrolling, connected}
-	f.connectReply = withWebMode("view")
+	f.connectReply = strings.Replace(withWebMode("view"), `"max_mode"`, `"computer_fingerprint":"ABCD-EFGH-JKLM-NPQR","max_mode"`, 1)
 	c, _ := newCloudClient(f.srv.URL, "", "connect", io.Discard)
 	var out bytes.Buffer
 	ui := connectUI{out: &out, in: bufio.NewReader(strings.NewReader("3\ny\n")), ask: true, how: "coral cloud connect"}
@@ -119,7 +119,7 @@ func TestConnectTranscriptIsShortAndKeepsWhatMatters(t *testing.T) {
 		}
 	}
 	assert.LessOrEqual(t, n, 13, "short: "+o)
-	for _, want := range []string{"Open https://", "Code ABCD-EFGH is filled in", "do not approve", "Ctrl-C to cancel", "Choose 1, 2 or 3", "Coral Hub access: launch."} {
+	for _, want := range []string{"Open https://", "Code ABCD-EFGH is filled in", "ABCD-EFGH-JKLM-NPQR", "do not approve", "Ctrl-C to cancel", "Choose 1, 2 or 3", "Coral Hub access: launch."} {
 		assert.Contains(t, o, want)
 	}
 }
