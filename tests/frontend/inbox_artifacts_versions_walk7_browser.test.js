@@ -47,6 +47,9 @@ const WORLD = `(() => {
             check(faq.length === 2 && faq.filter(r => /Not approved/.test(r)).length === 1 && faq.filter(r => !/Not approved/.test(r) && /✓ Approved/.test(r)).length === 1, `${at}of the walk's two FAQ.md files the Writer's says Not approved and the Editor's (the Approved one) says nothing`, JSON.stringify(faq));
             const names = await ev(`(() => [...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].filter(r => /^FAQ/.test(r.textContent.trim())).map(r => { const t = r.querySelector('.ir-name'); return t ? Math.round(t.getBoundingClientRect().width) : 0; }))()`);
             check(names.length === 2 && names.every(w => w >= 40), `${at}the FAQ.md name keeps room beside the badge (not cut to nothing)`, JSON.stringify(names));
+            // task #23504: a superseded row keeps its whole file name beside the badge, and the badge reads whole (neither is cut)
+            const cut = await ev(`(() => [...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].filter(r => r.querySelector('.ir-badge') && /Superseded/.test(r.textContent)).map(r => { const t = r.querySelector('.ir-name'), b = r.querySelector('.ir-badge'); return { name: t.textContent.trim(), nameCut: t.scrollWidth > t.clientWidth + 1, badgeCut: b.scrollWidth > b.clientWidth + 1, tw: Math.round(t.getBoundingClientRect().width) }; }))()`);
+            check(cut.length === 2 && cut.every(c => !c.nameCut && !c.badgeCut), `${at}the superseded rows show the whole file name and the whole badge`, JSON.stringify(cut));
             await shot('artifacts-walk7-versions-' + label.replace(/ /g, '-'));
         }
     } finally { await client.close(); }

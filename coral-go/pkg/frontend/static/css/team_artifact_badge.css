@@ -1,3 +1,7 @@
 /* The Artifacts table's news and superseded badges (#17454): loaded with the page, not at start (#17746). */
 .dt-one-line .team-artifact-badge.team-artifact-badge-news { flex: none; max-width: none; overflow: visible; text-overflow: clip; } /* 'New comments' and 'Superseded by vN' are short fixed words: whole, the name gives way first (#17454) */
 .team-artifact-badge-news[role="link"] { cursor: pointer; text-decoration: underline; }
+/* A row's badge (Superseded by vN, task #23504) wraps under the file name when the two do not fit one line: the name stays whole, the badge too. */
+.ia-table .ir-title:has(> .ir-badge) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; white-space: normal; overflow: visible; }
+.ia-table .ir-title:has(> .ir-badge) > .ir-name { flex: 0 1 auto; max-width: 100%; overflow-wrap: anywhere; white-space: normal; overflow: visible; }
+.ia-table .ir-title:has(> .ir-badge) > .ir-badge { margin-left: 0; }
