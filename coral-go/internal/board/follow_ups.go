@@ -11,6 +11,8 @@ type FollowUp struct {
 	Title      string  `db:"title" json:"title"`
 	Status     string  `db:"status" json:"status"`
 	AssignedTo *string `db:"assigned_to" json:"assigned_to"`
+	GoalID     *int64  `db:"goal_id" json:"goal_id,omitempty"` // the goal and update time a task row shows (task #23711)
+	UpdatedAt  string  `db:"updated_at" json:"updated_at,omitempty"`
 }
 
 // followUpsOpenStatuses are the statuses a follow-up is done in: not open.
@@ -19,7 +21,7 @@ const followUpsDone = `('completed', 'skipped', 'cancelled')`
 // FollowUps are the follow-ups of a task of the board, oldest first.
 func (s *Store) FollowUps(ctx context.Context, board string, parentID int64) ([]FollowUp, error) {
 	var out []FollowUp
-	err := s.reader().SelectContext(ctx, &out, `SELECT t.id, t.title, t.status, t.assigned_to
+	err := s.reader().SelectContext(ctx, &out, `SELECT t.id, t.title, t.status, t.assigned_to, t.goal_id, `+prefixedUpdatedAtSQL+` AS updated_at
 		FROM task_workflows w JOIN board_tasks t ON t.id = w.task_id
 		WHERE t.board_id = ? AND w.lst_parent > 0 AND w.lst_parent = ? ORDER BY t.id`, board, parentID)
 	return out, err

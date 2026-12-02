@@ -33,7 +33,8 @@ const { coralReady } = require('./helpers/wait');
                 r = /^\\/api\\/board\\/[^/]+\\/goals\\/(\\d+)$/.exec(url.pathname);
                 if (r && Number(r[1]) === ${goal}) { const j = await resp.clone().json(); if (window.__fuOpen) j.follow_ups_open = window.__fuOpen; return new Response(JSON.stringify(j), { status: resp.status, headers: { 'content-type': 'application/json' } }); }
                 return resp; }; return true; })()`);
-        const section = () => ev(`(() => { const s = document.querySelector('.team-task-followups'); if (!s) return null; const t = s.querySelector('.dt-table'); const rows = [...s.querySelectorAll('tbody tr')].map(r => ({ title: ((r.querySelector('.dt-title-cell').title.match(/#\\d+/) || [''])[0] + ' ' + r.querySelector('.dt-title-cell').textContent), chip: (r.querySelector('.dt-state') || {}).textContent, who: r.textContent.includes('dev') })); const box = s.querySelector('.dt-scroll, .team-table-scroll') || s; return { head: s.querySelector('h3').textContent, rows, sideways: box.scrollWidth > box.clientWidth + 1, label: t && t.getAttribute('aria-label') }; })()`);
+        // the follow-ups are the team Tasks list's shared rows since task #23711 (.ir-row items with the task id, its status pill), not a dt-table
+        const section = () => ev(`(() => { const s = document.querySelector('.team-task-followups'); if (!s) return null; const t = s.querySelector('[aria-label^="Follow-ups of task"]'); const rows = [...s.querySelectorAll('.ir-row[data-task-id]')].map(r => ({ title: '#' + r.dataset.taskId + ' ' + r.querySelector('.ir-name').textContent.trim().replace(/^#\\d+\\s*/, ''), chip: (r.querySelector('.ir-status') || {}).textContent, who: r.textContent.includes('dev') })); return { head: s.querySelector('h3').textContent, rows, sideways: s.scrollWidth > s.clientWidth + 1, label: t && t.getAttribute('aria-label'), table: !!s.querySelector('table, .dt-table') }; })()`);
         await stub(0);
         for (const [label, w, h, mobile] of [['1280 px', 1280, 800, false], ['390 px', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -41,9 +42,9 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks', item: ${parent} }); true`);
             await waitFor(`!!document.querySelector('.team-task-followups')`, `${label}: the follow-ups`, 10000);
             const s = await section(); await shot(`follow-ups-${mobile ? 390 : 1280}`);
-            check(`${label}: the task page says "Follow-ups (2, 1 open)", with the shared table of the two`, s.head === 'Follow-ups (2, 1 open)' && s.rows.length === 2 && s.label === `Follow-ups of task ${parent}` && s.rows[0].title === `#${f1} Fix what the review found` && s.rows[0].chip === 'Queued' && s.rows[1].chip === 'Done', JSON.stringify(s));
-            check(`${label}: the table does not scroll sideways`, s.sideways === false);
-            await ev(`document.querySelector('.team-task-followups .dt-primary').click(); true`);
+            check(`${label}: the task page says "Follow-ups (2, 1 open)", with the shared task rows of the two`, s.head === 'Follow-ups (2, 1 open)' && s.rows.length === 2 && !s.table && s.label === `Follow-ups of task ${parent}, 2` && s.rows[0].title === `#${f1} Fix what the review found` && s.rows[0].chip === 'Queued' && s.rows[1].chip === 'Done', JSON.stringify(s));
+            check(`${label}: the rows do not scroll sideways`, s.sideways === false);
+            await ev(`document.querySelector('.team-task-followups .ir-row[data-task-id] .ir-name').click(); true`);
             await waitFor(`/^#${f1} /.test((document.getElementById('team-task-title') || {}).textContent || '')`, `${label}: the follow-up's own page`, 8000);
             check(`${label}: a follow-up opens its own task page`, true);
             await waitFor(`!!document.querySelector('.team-task-follow-up-of')`, `${label}: the follow-up's link to its parent`, 6000);

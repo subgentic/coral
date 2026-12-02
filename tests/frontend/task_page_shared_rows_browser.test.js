@@ -37,7 +37,7 @@ const HEX = n => n.toString(16).padStart(2, '0').repeat(32);
                 const r = /^\\/api\\/board\\/[^/]+\\/tasks\\/(\\d+)$/.exec(url.pathname);
                 if (r && Number(r[1]) === ${main}) { const j = await resp.clone().json();
                     j.blocked_by = [{ task_id: ${dep}, title: 'Tag the release', status: 'pending', satisfied: false, condition: 'success', board_id: ${JSON.stringify(B)} }];
-                    j.follow_ups = [{ id: ${f1}, title: 'Fix the typo the review found', status: 'pending', assigned_to: 'dev' }, { id: ${f2}, title: 'Add the changelog link', status: 'completed', assigned_to: 'dev' }];
+                    j.follow_ups = [{ id: ${f1}, title: 'Fix the typo the review found', status: 'pending', assigned_to: 'dev', goal_id: ${goal}, updated_at: j.created_at }, { id: ${f2}, title: 'Add the changelog link', status: 'completed', assigned_to: 'dev', goal_id: ${goal}, updated_at: j.created_at }];
                     j.workflow = { ...(j.workflow || {}), artifacts: [{ name: 'build log', uri: 'https://example.com/build/42.log', revision: 'sha256:${HEX(9)}' }] };
                     j.artifact_count = files.length; return json(j); }
                 return resp; }; return true; })()`);
@@ -50,9 +50,9 @@ const HEX = n => n.toString(16).padStart(2, '0').repeat(32);
             await new Promise(r => setTimeout(r, 300)); // sleep-ok: the lazy sections settle
             const r = await ev(`(() => { const page = document.querySelector('${TASK}') || document.body, a = page.querySelector('.team-task-artifacts'), b = page.querySelector('.team-task-blocked-by'), f = page.querySelector('.team-task-followups');
                 const names = s => [...s.querySelectorAll('.ir-row[data-key] .ir-name, .ir-row[data-task-id] .ir-name')].map(n => n.textContent.trim());
-                return { files: names(a), fileCols: [...a.querySelectorAll('.ir-head .ir-hcell')].map(c => c.dataset.col), filesTable: !!a.querySelector('table, .artifact-table, .dt-table'),
-                    deps: names(b), depText: b.textContent, depOld: !!page.querySelector('.task-dep-item, .task-deps-list'),
-                    fuHead: f.querySelector('h3').textContent, fu: names(f), fuTable: !!f.querySelector('table, .dt-table'), status: [...f.querySelectorAll('.ir-row[data-task-id] .ir-status')].map(s => s.textContent.trim()),
+                return { files: names(a), fileCols: [...a.querySelectorAll('.ir-head .ir-hcell')].filter(c => c.getClientRects().length).map(c => c.dataset.col), filesTable: !!a.querySelector('table, .artifact-table, .dt-table'),
+                    deps: names(b), depText: b.textContent, depOld: !!page.querySelector('.task-dep-item, .task-deps-list'), depBadges: [...b.querySelectorAll('.ir-row[data-task-id] .ir-badge')].map(x => x.textContent), depTime: [...b.querySelectorAll('.ir-row[data-task-id] [data-col=time]')].map(x => x.textContent),
+                    fuHead: f.querySelector('h3').textContent, fu: names(f), fuTable: !!f.querySelector('table, .dt-table'), status: [...f.querySelectorAll('.ir-row[data-task-id] .ir-status')].map(s => s.textContent.trim()), fuGoal: f.querySelector('.ir-row[data-task-id]').textContent,
                     evidenceLines: /Completion artifacts/.test(page.textContent), sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             console.log(at + JSON.stringify(r));
             check(r.files.length === 3 && r.files.some(n => /notes-draft\.md/.test(n)) && r.files.some(n => /build log/.test(n)), `${at}Artifacts lists the two stored files and the result's web address as shared rows: ${JSON.stringify(r.files)}`);
@@ -61,12 +61,14 @@ const HEX = n => n.toString(16).padStart(2, '0').repeat(32);
             check(r.deps.length === 1 && /Tag the release/.test(r.deps[0]) && /Unmet/.test(r.depText) && !r.depOld, `${at}Blocked by is one shared task row with its condition: ${JSON.stringify([r.deps, r.depOld])}`);
             check(r.fuHead === 'Follow-ups (2, 1 open)' && r.fu.length === 2 && !r.fuTable, `${at}Follow-ups are shared task rows: ${JSON.stringify([r.fuHead, r.fu])}`);
             check(!r.sideways, `${at}the page does not scroll sideways`);
+            check(r.depBadges.includes('Unmet') && !r.depTime.some(x => /Unmet/.test(x)), `${at}the unmet condition is a badge beside the title, not words in another column: ${JSON.stringify([r.depBadges, r.depTime])}`);
+            check(r.fuGoal.includes('#' + goal) && !/No goal/.test(r.fuGoal), `${at}a follow-up row shows its goal, as on the team Tasks tab: ${JSON.stringify(r.fuGoal)}`);
             if (!mobile) {
                 // the same header columns as the team's Artifacts tab
                 await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
                 await waitFor(`document.querySelectorAll('#team-panel-artifacts .ir-row[data-key], .team-artifacts .ir-row[data-key], [id*=artifacts] .ia-table .ir-row[data-key]').length >= 2`, at + 'the team Artifacts tab', 15000);
                 const teamCols = await ev(`[...document.querySelectorAll('.ia-table .ir-head .ir-hcell')].filter(c => c.getClientRects().length).map(c => c.dataset.col)`);
-                check(JSON.stringify(teamCols) === JSON.stringify(r.fileCols), `${at}the task's Artifacts header is the team tab's: ${JSON.stringify([r.fileCols, teamCols])}`);
+                check(JSON.stringify(teamCols) === JSON.stringify(r.fileCols), `${at}the task's Artifacts header shows the team tab's columns (none hidden by a narrower box): ${JSON.stringify([r.fileCols, teamCols])}`);
             }
             for (const theme of ['light', 'dark']) {
                 await setTheme(ev, theme);

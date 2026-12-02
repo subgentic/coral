@@ -1,5 +1,5 @@
-/* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
- * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
+/* The Inbox's, a team's and a task's Artifacts (task #23711): the shared row table, server sorting, goal groups and the phone fact strip.
+ * Agent and goal artifact lists keep their own. All names and facts enter as text or owned DOM nodes. */
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
@@ -24,15 +24,15 @@ const sizeWords = n => { const b = Number(n); return n == null || !Number.isFini
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
 // A list narrower than this (the side panel is open beside it) reads in the phone row layout: the facts (type, size, goal) under the name, not columns that drop away until nothing is left (task #23301).
 const NARROW_PX = 600;
-const narrowList = () => { const h = document.querySelector('.inbox-artifacts-table'); return !!h && h.clientWidth > 0 && h.clientWidth < NARROW_PX; }; // the list's own box (its width is what the columns have)
+const narrowList = h => !!h && h.clientWidth > 0 && h.clientWidth < NARROW_PX; // the list's own box (its width is what the columns have), not the first such list on the page: a task's page and its team's tab can both hold one (task #23711)
 export function artifactsTable(cfg) {
-    const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey;
+    const st = cfg.state, phone = isPhoneLayout() || narrowList(views.get(st)?.el), keyOf = cfg.rowKey || Item.itemKey;
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
     cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',phone);
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
     if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
-    if (!v.watched && typeof ResizeObserver === 'function') { v.watched = true; v.narrow = !!phone; new ResizeObserver(() => { const n = isPhoneLayout() || narrowList(); if (n !== v.narrow) { v.narrow = n; v.signature = null; cfg.redraw?.(); } }).observe(v.el); } // the panel opening or closing narrows or widens the list: draw it again in the layout that fits
+    if (!v.watched && typeof ResizeObserver === 'function') { v.watched = true; v.narrow = !!phone; new ResizeObserver(() => { const n = isPhoneLayout() || narrowList(v.el); if (n !== v.narrow) { v.narrow = n; v.signature = null; cfg.redraw?.(); } }).observe(v.el); } // the panel opening or closing narrows or widens the list: draw it again in the layout that fits
     const signature=JSON.stringify([cfg.rows,phone,st.sort,cfg.group,cfg.current,[...st.selected],st.select,cfg.footer?.text,cfg.footer?.more?.busy]);
     if(v.signature===signature)return v.result;
     v.signature=signature;

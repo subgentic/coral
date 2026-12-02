@@ -80,8 +80,8 @@ const STUB = `(() => {
      assert.ok(await ev(`[...document.querySelectorAll('#artifact-surfaces-test .goal-decision-name')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})`),'goal file names remain real visible controls at both widths');
      assert.equal(await ev(`!!document.querySelector('#artifact-surfaces-test .dt-folded')`),false,'goal ledger does not fold optional metadata into table cells');continue;
     }
-    if(surface==='team'){ // a team's list is the shared row table since task #22447 (616ad25940): .ir-row items with .ir-hcell heads, not a dt-table
-     await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]').length===3`,'team artifact rows');
+    if(surface==='team'||surface==='task'){ // a team's list is the shared row table since task #22447 (616ad25940), a task's since task #23711: .ir-row items with .ir-hcell heads, not a dt-table
+     await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]').length===3`,surface+' artifact rows');
      const tm=await ev(`(()=>{const asked=window.__req.filter(r=>r.kind==='board').map(r=>r.query.sort).pop(),h=document.querySelector('#artifact-surfaces-test .ir-hcell[data-col=name]');return {asked,sort:h&&h.getAttribute('aria-sort'),first:document.querySelector('#artifact-surfaces-test .ir-row[data-key] .ir-name')?.textContent,folded:!!document.querySelector('#artifact-surfaces-test .dt-folded'),names:[...document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key] .ir-name')].map(n=>({cut:n.scrollWidth>n.clientWidth+1,ws:getComputedStyle(n).whiteSpace}))}})()`);
      assert.ok(tm.asked==='name_desc'&&(width===390||tm.sort==='descending'),width+': sort remembered across team and asked of the server (the shared table sorts by request; a phone has no header row): '+JSON.stringify(tm));
      assert.equal(tm.first,'charlie.txt',width+': team: '+JSON.stringify(tm));

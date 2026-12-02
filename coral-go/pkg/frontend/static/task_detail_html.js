@@ -128,10 +128,10 @@ function _taskWorkflowHtml(task, onPage = false) {
             const note = [review.reason && review.reason !== 'review pending' ? escapeHtml(review.reason) : '', escapeHtml(review.message || '')].filter(Boolean).join('<br>');
             html += `<div class="task-detail-section"><div class="task-detail-label">Submitted for review · not accepted yet</div>
                 <div class="task-detail-body">Submitted by ${escapeHtml(review.submitted_by)}, ${escapeHtml(whenWords(review.submitted_at))}<br>Proposed result: ${escapeHtml(review.proposed_outcome)}${note ? `<br>${note}` : ''}</div>
-                ${(review.artifacts || []).map(artifactHtml).join('')}
+                ${(review.artifacts || []).filter(a => !(onPage && /^(coral:\/\/artifacts\/|https?:\/\/)/i.test(String(a.uri || '')))).map(artifactHtml).join('')}
                 ${pool ? `<div class="task-detail-body">${escapeHtml(pool.text)}<br>Review areas: ${escapeHtml(pool.areas.join(', ') || 'All areas')}</div>` : review.released_by ? `<div class="task-detail-body">Waiting for the Orchestrator to pick reviewers.<br>Released by ${escapeHtml(review.released_by)}, ${escapeHtml(whenWords(review.released_at))}${review.release_reason ? `: ${escapeHtml(review.release_reason)}` : ''}</div>` : '<div class="task-detail-body">The agent still holds this task. An orchestrator can release it with coral-board task release-review.</div>'}</div>`;
         }
-        const done = (workflow.artifacts || []).filter(a => !(onPage && /^coral:\/\/artifacts\//i.test(String(a.uri || '')))); // the page's own Artifacts section lists the stored files: each name once, and never a sha256 (walk 2)
+        const done = (workflow.artifacts || []).filter(a => !(onPage && /^(coral:\/\/artifacts\/|https?:\/\/)/i.test(String(a.uri || '')))); // on the page, stored files and web addresses are rows of its Artifacts section (task #23711) // the page's own Artifacts section lists the stored files: each name once, and never a sha256 (walk 2)
         if (done.length) html += `<div class="task-detail-section"><div class="task-detail-label">Completion artifacts</div>${done.map(artifactHtml).join('')}</div>`;
     }
     return html;
@@ -310,7 +310,7 @@ function _taskLiveCostHtml(liveCost) {
 
 /** What a task's page shows beyond its own facts (#7644): the instruction revision, the workflow with its review and artifacts, the verification line, the tasks it waits for and the cost. The same escaped markup as the dialog's. */
 export function taskExtraHtml(task, liveCost) {
-    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task, true) + _taskBlockedByHtml(task) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
+    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task, true) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
 }
 
 export function _taskDetailHtml(task, liveCost) {

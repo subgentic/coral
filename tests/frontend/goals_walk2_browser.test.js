@@ -117,7 +117,7 @@ const team = 'walk2-' + Date.now().toString(36);
             // 15: "Open on team page" is a button; 6: the task page lists a stored file once, with no sha256
             const hex = 'ab'.repeat(32);
             const six = await ev(`(async () => { const m = await import(${S} + 'task_detail_html.js'); const html = m.taskExtraHtml({ id: 9, status: 'in_progress', workflow: { artifacts: [{ name: 'plan.md', uri: 'coral://artifacts/${hex}', digest: 'sha256:${hex}' }, { name: 'build log', uri: 'https://example.com/log' }] } }, null); return { stored: /plan\\.md/.test(html), web: /build log/.test(html), hash: html.includes('${hex}') && /sha256|\\u00b7 [a-f0-9]{64}/.test(html), head: /Completion artifacts/.test(html) }; })()`);
-            assert.deepEqual(six, { stored: false, web: true, hash: false, head: true }, `${at}a stored file is listed once (the Artifacts section), never with a sha256: ` + JSON.stringify(six));
+            assert.deepEqual(six, { stored: false, web: false, hash: false, head: false }, `${at}a stored file and a web address are listed once, as rows of the Artifacts section (task #23711), never with a sha256: ` + JSON.stringify(six));
             console.log(`ok ${w}`);
         }
         console.log('PASS Goals walk 2: the New goal error under the title, goal and team in Flat tasks, a new goal in Flat tasks, no hash on the task page, the team on the goal page, the View mark, Cancelled and grouped, shared columns, Expand all words');
