@@ -3,7 +3,8 @@
 //   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
 //   assertHover(o)               desktop: a hover on sel shows its worded actions at the shared right inset below the title, More at the first-line top-right (#23568 14:00Z), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
-//   assertSameHeight(rows, at)  desktop: every item row of words alone (no body, at most 2 lines under the title, none wrapped) is one height, borders aside, list and table rows apart; rows with equal content have equal height. Goal group heads (a fold, no bar) are exempt (task #22901)
+//   assertSameHeight(rows, at)  desktop: every item row of words alone (no body, at most 2 lines under the title, none wrapped) is one height, borders aside, list and table rows apart; rows with equal content have equal height. Goal group heads (a fold, no bar) are exempt (task #22901); a Needs you goal head (.nl-goal) is held to its own height, o.goalHead (task #23867)
+//   assertGoalHeadHeight(rows, at, h)  any width: every goal head (.nl-goal) whose line does not wrap is h px high, borders aside
 //   assertBodyCap(rows, at)      L4 and L5 are at most 900 px wide and start at the title's left edge
 //   assertPhoneStrip(rows, at)   phone: an item row's strip is agent, star, status, prog, team, time (the avatar first, task #22866); a goal head's is star, status, prog, team, agent, time (mock v4); on one line, the time at its end; the title stops before ⋯ / ▾; ⋯, ▾, team and agent are 44 px targets; no hover action shown
 //   assertRowNames(rows)         every row's aria-label has its title, its status and its time, and starts with Unread exactly when the row is unread; every kind icon has a label
@@ -77,12 +78,21 @@ async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '',
 }
 
 // #23568 replaces the reserved third line: compare rows with the same actual context line count.
-function assertSameHeight(rows, at = '') {
+function assertSameHeight(rows, at = '', { goalHead } = {}) {
+    assertGoalHeadHeight(rows, at, goalHead); // a goal group head is not an item row, but its own height is still measured (task #23867)
     const items = rows.filter(r => !/nl-goal/.test(r.cls || '') && (r.hasBar || !r.fold)); // a goal group head keeps its own height (a fold; its Open goal bar sits on the time line since #23857): the Orchestrator's round-2 scope
     for (const trow of [false, true]) for (const words of [0, 1, 2]) for (const wordBar of [false, true]) {
         const plain = items.filter(r => r.trow === trow && !r.body.length && !r.choices.length && r.words === words && r.wordBar === wordBar && !r.wraps); // a line that wraps is a longer row, not a jump
         if (plain.length > 1) assert.ok(Math.max(...plain.map(r => r.hx)) - Math.min(...plain.map(r => r.hx)) <= 1, `${at}every item row ${trow ? 'in a table ' : ''}has the same height (goal group heads exempt), equal content lines keep equal height (#23568) ` + JSON.stringify(plain.map(r => [r.title, r.hx, r.words, r.LH])));
     }
+}
+
+// A goal group head (.nl-goal) has its own height, borders aside: `want` px, ±1, unless its line wraps. A caller with goal heads must say it (task #23867: #23857's blanket exemption let a head grow unseen).
+function assertGoalHeadHeight(rows, at = '', want) {
+    const heads = rows.filter(r => /nl-goal/.test(r.cls || '') && !r.wraps);
+    if (!heads.length) return;
+    assert.ok(Number.isFinite(want), `${at}goal heads are on screen: give their expected height ` + JSON.stringify(heads.map(r => [r.title, r.hx])));
+    for (const r of heads) assert.ok(Math.abs(r.hx - want) <= 1, `${at}${r.title}: a goal head is ${want} px high, borders aside (task #23867) ` + JSON.stringify([r.hx, r.words, r.LH]));
 }
 
 function assertBodyCap(rows, at = '') {
@@ -123,4 +133,4 @@ function countRequests(Network, re) {
     return { urls, get count() { return urls.length; }, reset() { urls.length = 0; }, stop() { if (typeof off === 'function') off(); } };
 }
 
-module.exports = { readRowsJs, assertLinedUp, assertSameHeight, assertHover, assertFocusSwap, assertBodyCap, assertPhoneStrip, assertRowNames, countRequests };
+module.exports = { readRowsJs, assertLinedUp, assertSameHeight, assertGoalHeadHeight, assertHover, assertFocusSwap, assertBodyCap, assertPhoneStrip, assertRowNames, countRequests };
