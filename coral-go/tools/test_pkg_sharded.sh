@@ -13,10 +13,10 @@ trap 'rm -rf "$dir"' EXIT
 go test -c "$@" -o "$dir/t.test" "$pkg" || exit 2
 pkgdir=$(go list -f '{{.Dir}}' "$@" "$pkg") || exit 2
 cd "$pkgdir" || exit 2 # a test binary runs in its package folder, as go test does, so testdata paths resolve
-"$dir/t.test" -test.list '^(Test|Example)' | grep -E '^(Test|Example)' > "$dir/all.txt"
+"$dir/t.test" -test.list '^(Test|Example|Fuzz)' | grep -E '^(Test|Example|Fuzz)' > "$dir/all.txt"
 # A test whose comment line above it says "// shard: alone" tells time on the wall clock (a budget, a goal, a grace period): it runs last, in one process with nothing else running, so
 # the load of the other shards cannot fail it. It is not skipped and its bound is not widened.
-awk 'FNR == 1 { mark = 0 } /^\/\/ shard: alone/ { mark = 1; next } /^func (Test|Example)[A-Za-z0-9_]*\(/ { if (mark) { sub(/^func /, ""); sub(/\(.*/, ""); print }; mark = 0; next } { mark = 0 }' ./*_test.go | sort > "$dir/alone.txt"
+awk 'FNR == 1 { mark = 0 } /^\/\/ shard: alone/ { mark = 1; next } /^func (Test|Example|Fuzz)[A-Za-z0-9_]*\(/ { if (mark) { sub(/^func /, ""); sub(/\(.*/, ""); print }; mark = 0; next } { mark = 0 }' ./*_test.go | sort > "$dir/alone.txt"
 grep -v -x -F -f "$dir/alone.txt" "$dir/all.txt" > "$dir/rest.txt" || true
 total=$(wc -l < "$dir/all.txt")
 awk -v n="$n" -v d="$dir" '{ k = NR % n; f = d "/shard" k; printf "%s%s", (seen[k]++ ? "|" : ""), $0 > f }' "$dir/rest.txt"
@@ -56,5 +56,7 @@ done
 if [ -n "${SHARD_TIMES:-}" ]; then
 	cat "$dir"/out*.txt | grep -E '^--- (PASS|FAIL): ' | sed -E 's/^--- (PASS|FAIL): ([^ ]+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -n "$SHARD_TIMES"
 fi
-echo "$total tests in $n shards: exit $rc"
+# each kind it ran, so a kind that is dropped shows as a count of 0 (Fuzz seed tests were left out once, #23645)
+nt=$(grep -c '^Test' "$dir/all.txt"); ne=$(grep -c '^Example' "$dir/all.txt"); nf=$(grep -c '^Fuzz' "$dir/all.txt")
+echo "$total tests in $n shards ($nt Test, $ne Example, $nf Fuzz): exit $rc"
 exit $rc
