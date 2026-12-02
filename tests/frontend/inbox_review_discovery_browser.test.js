@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 (async () => {
- const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const {Input}=client;
  const team='review-find-'+Date.now().toString(36); let sid,name;
  const api=(method,path,body,headers)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:${JSON.stringify(headers||{'Content-Type':'application/json'})},body:${body===undefined?'undefined':JSON.stringify(typeof body==='string'?body:JSON.stringify(body))}}).then(async r=>({status:r.status,body:await r.json().catch(()=>null)}))`);
  try {
@@ -47,7 +47,16 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.top-nav-tab.active')?.dataset.arg`),'hub-inbox','title stays in Inbox');
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='false'`,'goal title collapses group');
-   if(width===1280){assert.ok(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),'desktop: Open goal is a button in the hover bar (#23846)');}
+   if(width===1280){assert.ok(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),'desktop: Open goal is a button in the hover bar (#23846)');
+    const geo=()=>ev(`(()=>{const h=${head},r=h.getBoundingClientRect(),b=[...h.querySelectorAll('.ir-actions button')].find(x=>x.textContent==='Open goal').getBoundingClientRect(),t=h.querySelector('.ir-time').getBoundingClientRect(),f=h.querySelector('.ir-fold').getBoundingClientRect();return{h:Math.round(r.height),btnTop:Math.round(b.top),timeTop:Math.round(t.top),timeBottom:Math.round(t.bottom),btnBottom:Math.round(b.bottom),btnLeft:Math.round(b.left),foldLeft:Math.round(f.left),right:Math.round(b.right)}})()`);
+    const rest=await geo(),at=await ev(`(()=>{const r=${head}.getBoundingClientRect();return{x:Math.round(r.left+r.width/3),y:Math.round(r.top+10)}})()`);
+    await Input.dispatchMouseEvent({type:'mouseMoved',x:at.x,y:at.y});await ev(require('./helpers/wait').framesJs(4));
+    const hov=await geo();
+    assert.equal(hov.h,rest.h,'hovering a goal head does not change its height (#23857): '+JSON.stringify({rest,hov}));
+    assert.ok(hov.btnTop<hov.timeBottom&&hov.btnBottom>hov.timeTop,'the Open goal button sits on the time line, not under it (#23857): '+JSON.stringify(hov));
+    assert.ok(hov.right<=hov.foldLeft+1,'the button stays left of the chevron: '+JSON.stringify(hov));
+    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-hover-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+    await Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});}
    else{assert.equal(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),false,'phone: no Open goal button in the bar');
     await ev(`${head}.querySelector('.ir-more').click();true`);
     await waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent.trim()==='Open goal')`,'phone: Open goal is in the row menu (#23846)');
