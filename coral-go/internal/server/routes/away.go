@@ -8,7 +8,8 @@ import (
 // maxAway is how far back "while you were away" looks: a person who has been gone for longer than a day gets the day.
 const maxAway = 24 * time.Hour
 
-// Away returns bounded completion details and exact counts for the person, locally or through their owned Hub computer.
+// Away returns exact completion counts and up to 20 finished tasks and goals combined, including titles.
+// The person can read them locally or through their owned Hub computer.
 func (h *BoardHandler) Away(w http.ResponseWriter, r *http.Request) {
 	if !operatorOnlyRead(w, r) {
 		return
