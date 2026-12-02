@@ -27,11 +27,11 @@ const { coralReady } = require('./helpers/wait');
                 for (const theme of ['dark', 'light']) {
                     const at = `${width} px, ${mount}, ${theme}: `;
                     await ev(`import((window.__coralStatic || '/static/') + 'settings_core.js').then(m => m.applyTheme('${theme}')).then(() => true)`);
-                    await waitFor(`!!document.querySelector('${mount} .goals-progress') && !!document.querySelector('${mount} .goal-rollup')`, `${at}the goal page's meter`, 15000);
-                    const m = await ev(`(() => { const bar = document.querySelector('${mount} .goal-rollup'), label = document.querySelector('${mount} .goals-progress'), main = bar.closest('.goal-main') || bar.parentElement, r = e => e.getBoundingClientRect(); return { bar: Math.round(r(bar).width), label: Math.round(r(label).width), main: Math.round(r(main).width), h: Math.round(r(bar).height), left: Math.round(r(bar).left), labelLeft: Math.round(r(label).left) }; })()`);
+                    await waitFor(`!!document.querySelector('${mount} .goal-main > .ir-prog')`, `${at}the goal page's meter: the goal rows' progress line (task #23710)`, 15000);
+                    const m = await ev(`(() => { const label = document.querySelector('${mount} .goal-main > .ir-prog'), main = label.closest('.goal-main'), r = e => e.getBoundingClientRect(), b = getComputedStyle(label, '::before'); return { bar: Math.round(parseFloat(b.width)), label: Math.round(r(label).width), main: Math.round(r(main).width), h: Math.round(parseFloat(b.height)), left: Math.round(r(label).left), labelLeft: Math.round(r(main).left + parseFloat(getComputedStyle(main).paddingLeft)) }; })()`);
                     assert.ok(m.bar > 0 && m.bar <= 240, `${at}the meter is a short one, 240 px at most: ${JSON.stringify(m)}`);
                     assert.ok(m.bar <= m.main, `${at}the meter is inside the page's content: ${JSON.stringify(m)}`);
-                    assert.ok(Math.abs(m.left - m.labelLeft) <= 2, `${at}the meter starts where its label does: ${JSON.stringify(m)}`);
+                    assert.ok(Math.abs(m.left - m.labelLeft) <= 2, `${at}the meter (the line's ::before) starts at the page's left edge, as its words did: ${JSON.stringify(m)}`);
                     await shot(`goal-progress-${width}-${mount.slice(1)}-${theme}`);
                 }
             }

@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         await client.Input.dispatchMouseEvent({type:'mousePressed',...point,button:'left',clickCount:1});
         await client.Input.dispatchMouseEvent({type:'mouseReleased',...point,button:'left',clickCount:1});
     };
-    const detail = mount => waitFor(`!!document.querySelector('${mount} #goals-detail-title') && document.querySelector('${mount} .goal-side-group')?.textContent === 'Open 1'`, 'goal and task loaded', 15000);
+    const detail = mount => waitFor(`!!document.querySelector('${mount} #goals-detail-title') && document.querySelector('${mount} .goal-tasks-bar [data-filter="open"]')?.textContent === 'Open 1' && document.querySelectorAll('${mount} .goal-list .ir-row[data-task-id]').length === 1`, 'goal and task loaded', 15000);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
         await load('/');
@@ -58,15 +58,8 @@ const { coralReady } = require('./helpers/wait');
             for (const theme of ['light','dark']) {
                 await ev(`document.documentElement.setAttribute('data-theme',${JSON.stringify(theme)}); true`);
                 assert.ok(await ev('document.documentElement.scrollWidth <= innerWidth + 1'),'no horizontal overflow');
-                const track = await ev(`(() => {
-                    const bar = document.querySelector('#inbox-page .goal-rollup'), s = getComputedStyle(bar);
-                    const luminance = color => color.match(/[\\d.]+/g).slice(0,3).map(Number).map(v => v/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4).reduce((n,v,i) => n+v*[.2126,.7152,.0722][i],0);
-                    const edge = luminance(s.borderTopColor), back = luminance(getComputedStyle(document.body).backgroundColor);
-                    return { width:s.borderTopWidth, style:s.borderTopStyle, contrast:(Math.max(edge,back)+.05)/(Math.min(edge,back)+.05) };
-                })()`);
-                assert.equal(track.width,'1px','the goal track has a visible edge');
-                assert.equal(track.style,'solid');
-                assert.ok(track.contrast >= 3, `${theme} goal track edge contrasts at least 3:1 with the page: ${track.contrast}`);
+                // the meter is the goal rows' progress line (task #23710): its words carry the numbers, so the bar beside them is not the only way to read them
+                assert.match(await ev(`document.querySelector('#inbox-page .goal-main > .ir-prog')?.textContent || ''`), /^\d+\/\d+ tasks done$/, `${theme}: the goal's progress says its numbers in words`);
                 await shot(`inbox-goal-${width}-${theme}`);
             }
             await client.Input.dispatchKeyEvent({type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
@@ -80,12 +73,12 @@ const { coralReady } = require('./helpers/wait');
             await load(url); await detail('#inbox-page');
             assert.equal(await ev(`document.body.getAttribute('data-nav-tab')`),'hub-inbox','reload keeps Inbox');
             if (width===390) { // a phone: a click previews the task over the list, Back returns to the list (#8914)
-                await ev(`document.querySelector('#inbox-page .goal-list .dt-primary').click(); true`);
+                await ev(`document.querySelector('#inbox-page .goal-list .ir-row[data-task-id] .ir-name').click(); true`);
                 await waitFor(`document.querySelector('#inbox-page .goal-detail-pane')?.getClientRects().length>0`, 'the preview covers the list');
                 await ev(`document.querySelector('#inbox-page .goal-detail-pane .detail-back').click(); true`);
                 await waitFor(`document.querySelector('#inbox-page .goal-detail-pane')?.hidden===true && document.querySelector('#inbox-page .goal-main').getClientRects().length>0`, 'Back shows the list again');
             }
-            await ev(`document.querySelector('#inbox-page .goal-list .dt-primary').click(); true`);
+            await ev(`document.querySelector('#inbox-page .goal-list .ir-row[data-task-id] .ir-name').click(); true`);
             await waitFor(`!![...document.querySelectorAll('#inbox-page .goal-detail-pane button')].find(b => b.textContent.trim() === 'Open task page')`, 'the preview');
             await ev(`[...document.querySelectorAll('#inbox-page .goal-detail-pane button')].find(b => b.textContent.trim() === 'Open task page').click(); true`);
             await waitFor(`location.pathname===${JSON.stringify(`/inbox/tasks/${board}/${taskId}`)} && !!document.querySelector('#inbox-page .team-task-page')`, 'a task of the goal opens in the Inbox (#8861), not on the team page');
@@ -109,7 +102,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.getElementById('create-task-modal')?.getClientRects().length && document.getElementById('create-task-goal')?.value===${JSON.stringify(String(id))}`, 'Inbox Add task has the goal and its team');
         assert.ok(await ev(`document.getElementById('create-task-deps').textContent.includes('Verify both mounts')`), 'dependency picker reads this goal team');
         await ev(`document.getElementById('create-task-title').value='Created inside Inbox goal'; document.getElementById('create-task-title').dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('create-task-submit').click(); true`);
-        await waitFor(`!document.getElementById('create-task-modal').getClientRects().length && document.querySelector('#inbox-page .goal-side-group')?.textContent==='Open 2'`, 'task created on the Inbox goal team');
+        await waitFor(`!document.getElementById('create-task-modal').getClientRects().length && document.querySelector('#inbox-page .goal-tasks-bar [data-filter="open"]')?.textContent==='Open 2'`, 'task created on the Inbox goal team');
         assert.equal(await ev('location.pathname'),url,'Add task stays in Inbox');
         await ev(`document.querySelector('#inbox-page .goals-close').click(); true`);
         await waitFor(`!!document.querySelector('.goals-close-dialog[open]')`, 'close goal dialog');

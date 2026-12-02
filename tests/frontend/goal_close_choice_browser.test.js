@@ -35,7 +35,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.getElementById('goal-close-reason').value = ''; document.querySelector('.goals-close-dialog button[type="submit"]').click(); true`); // no reason typed (#11368 item 8)
             await waitFor(`!!document.querySelector('#inbox-page .goals-reopen')`, at + 'the goal closes with no reason typed', 8000);
             assert.equal((await api('GET', `/api/board/${board}/goals/${id}`)).body.closed_reason, 'Closed by the Operator.', at + 'the agents are told who closed it');
-            await waitFor(`document.querySelector('#inbox-page .goals-progress') && document.querySelector('#inbox-page .goals-progress').textContent === 'Done, 1 task left open'`, at + 'the progress line says what is left open', 5000);
+            await waitFor(`/^Closed with 1 task still open/.test(document.querySelector('#inbox-page .goals-closed-open')?.textContent || '') && document.querySelector('#inbox-page .goal-main > .ir-prog')?.textContent === '0/1 tasks done'`, at + 'the page says what is left open, over the goal rows\' progress line (task #23710)', 5000);
         }
         console.log('\nPASS Close goal chooses nothing for you, and a goal closed with open tasks says so');
     } finally { await removeBoards(ev, boards).catch(() => {}); await client.close(); }

@@ -126,18 +126,14 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                 await ev(`[...document.querySelectorAll('#tk-menu .list-bar-clear-all')].forEach(b => b.click()); true`); await settle(500);
                 assert.deepEqual(await chips(), []);
             });
-            await S.run(`${label}: the goal page's "N tasks" opens the Tasks tab with that goal chosen (#7878)`, async () => {
+            await S.run(`${label}: the goal page shows its tasks as the Tasks tab's rows, under the goal rows' progress line (#7878, task #23710)`, async () => {
                 await ev(`localStorage.removeItem('coral-task-filters:${TEAM}'); true`);
                 await goTab(ev, settle, 'Goals');
                 await waitFor(`!!document.querySelector('${panel} .ir-row .ir-name')`, 'the goals table', 10000); // the goals are shared rows (task #22534 era): the title button is .ir-name
                 await ev(`[...document.querySelectorAll('${panel} .ir-row .ir-name')].find(b => b.textContent.includes(${JSON.stringify(G1)})).click(); true`);
-                await waitFor(`!!document.querySelector('.goals-tasks-link')`, 'the goal page with its task count', 10000);
-                assert.equal(await ev(`document.querySelector('.goals-tasks-link').textContent`), '3 tasks');
-                assert.equal(await ev(`document.querySelector('.goals-progress').textContent`), '0 of 3 tasks done', 'the sentence reads as it did');
-                await ev(`document.querySelector('.goals-tasks-link').click(); true`);
-                await waitFor(`document.querySelectorAll('${panel} .ir-row[data-task-id]').length === 3 && !!document.querySelector('${panel} .team-tb-chip')`, 'the Tasks tab with the goal chosen', 10000);
-                assert.deepEqual(await chips(), [`Goal: ${G1} ×`]);
-                assert.match(await ev(`location.pathname + location.search`), new RegExp(`^/team/${TEAM}/tasks\\?goal=\\d+$`));
+                await waitFor(`document.querySelectorAll('.goal-list .ir-row[data-task-id]').length === 3`, 'the goal page with its three tasks', 10000);
+                assert.equal(await ev(`document.querySelector('.goal-main > .ir-prog').textContent`), '0/3 tasks done', 'the goal rows\' progress line');
+                assert.equal(await ev(`document.querySelector('.goal-tasks-bar [data-filter="all"]').textContent`), 'All 3', 'the shared toolbar counts them');
             });
         }
         console.log('PASS team tasks filters');
