@@ -3,3 +3,7 @@
 .inbox-away strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 .inbox-away .inbox-away-dismiss { height: 26px; margin: 0; }
 .inbox-away-text { min-width: 0; overflow-wrap: anywhere; }
+.inbox-away-expand { display: inline; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.inbox-away-details { flex-basis: 100%; min-width: 0; max-width: 100%; }
+.inbox-away-limit { margin: 8px 0 0; }
+@media (max-width: 600px), (pointer: coarse) { .inbox-away-expand, .inbox-away .inbox-away-dismiss { min-height: 44px; } }

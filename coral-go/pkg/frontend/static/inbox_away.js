@@ -1,9 +1,9 @@
 /* "While you were away" (#17537): one quiet line at the top of Needs you when the person comes back after five minutes or more without touching the page: how many tasks and goals were finished
- * meanwhile and how many agents are idle. Counts only. Nothing of it is in the start code: this lazy module watches the person's input from the first time Needs you is drawn; after a gap of five
+ * meanwhile and how many agents are idle. Completion details expand below the line. Nothing of it is in the start code: this lazy module watches the person's input from the first time Needs you is drawn; after a gap of five
  * minutes the input before the gap is when they went away. It asks the server once for what happened since then (GET /api/away, this computer's, the person's alone), says it, and keeps it until Dismiss or the next gap.
  * Switched off in Settings > Inbox (inbox_away). It is no item of Needs you and changes no count. Built with textContent only. */
 import { state } from './state.js';
-import { serverFetch, isCloud, LOCAL_SERVER, personalInboxSources, personalInboxAllowed } from './server_base.js';
+import { serverFetch, isCloud, LOCAL_SERVER, personalInboxSources, personalInboxAllowed, boardTeamKey } from './server_base.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 import { settingBool } from './settings_core.js';
@@ -26,6 +26,7 @@ export function awayText(away, idle, ms) {
     return parts.length ? `While you were away (${span(ms)}): ${parts.join(', ')}.` : '';
 }
 
+let rowTools = null, routeTools = null, navTools = null;
 function draw(slot) {
     if (!result || !result.text || result.from !== away || result.from === dismissed || !settingBool(state.settings?.inbox_away, true)) { slot.replaceChildren(); return; }
     const box = el('div', 'inbox-away'); box.setAttribute('role', 'status');
@@ -33,7 +34,24 @@ function draw(slot) {
     close.addEventListener('click', () => { dismissed = result.from; for (const n of document.querySelectorAll('.inbox-away')) n.remove(); });
     const words = el('span', 'inbox-away-text'), cut = result.text.indexOf('):'); // the lead is strong, the counts plain: the approved strip (#19833); the text is the same words
     if (cut > 0) words.append(el('strong', '', result.text.slice(0, cut + 2)), result.text.slice(cut + 2)); else words.textContent = result.text;
+    if (result.items.length) {
+        const count = el('button', 'inbox-away-expand', result.countText); count.type = 'button';
+        count.setAttribute('aria-expanded', String(!!result.expanded)); count.setAttribute('aria-controls', 'inbox-away-details');
+        words.replaceChildren(el('strong', '', result.text.slice(0, cut + 2)), ' ', count, result.tail);
+        count.addEventListener('click', () => { result.expanded = !result.expanded; draw(slot); slot.querySelector('.inbox-away-expand')?.focus(); });
+    }
     box.append(words, close);
+    if (result.expanded && result.items.length && rowTools) {
+        const details = el('div', 'inbox-away-details'); details.id = 'inbox-away-details';
+        const list = rowTools.rowList({ label: 'Work finished while you were away' });
+        for (const item of result.items) {
+            const team = boardTeamKey(item.server, item.board_id), route = { view: item.kind === 'task' ? 'inbox-tasks' : 'inbox-goals', sub: item.kind === 'task' ? 'tasks' : 'goals', id: team, item: item.id };
+            list.append(rowTools.rowOf({ kind: item.kind, key: `${item.server}:${item.kind}:${item.board_id}:${item.id}`, id: item.id, title: item.title, done: true, state: 'completed', team: { key: team }, time: { at: item.at }, status: { text: 'Done', tone: 'green' }, open: { href: routeTools.build(route), run: () => navTools.go(route) } }).row);
+        }
+        details.append(list);
+        if (result.total > result.items.length) details.append(el('p', 'inbox-away-limit', `Showing ${result.items.length} of ${result.total} finished tasks and goals.`));
+        box.append(details);
+    }
     slot.replaceChildren(box);
 }
 
@@ -56,11 +74,16 @@ function fill(slot) {
     // (as the rest of Needs you does, personalInboxAllowed) and the counts are added (#19645).
     const servers = isCloud() ? personalInboxSources().map(x => x.id).filter(id => personalInboxAllowed(id)) : [LOCAL_SERVER];
     const since = encodeURIComponent(new Date(from).toISOString());
-    Promise.all(servers.map(sv => serverFetch(sv, `/api/away?since=${since}`).then(r => (r.ok ? r.json() : null)).catch(() => null))).then(all => {
+    Promise.all(servers.map(sv => serverFetch(sv, `/api/away?since=${since}`).then(r => (r.ok ? r.json() : null)).then(data => data && ({ ...data, server: sv })).catch(() => null))).then(async all => {
         const got = all.filter(a => a && typeof a.tasks_done === 'number');
         if (!got.length) { asking = 0; return; }
         const a = { tasks_done: got.reduce((n, x) => n + x.tasks_done, 0), goals_done: got.reduce((n, x) => n + (Number(x.goals_done) || 0), 0) };
-        result = { from, text: awayText(a, idleAgents(), Date.now() - from) };
+        const items = got.flatMap(x => ['task', 'goal'].flatMap(kind => (Array.isArray(x[kind + 's']) ? x[kind + 's'].slice(0, 20) : []).filter(t => t && Number.isSafeInteger(t.id) && t.id > 0 && typeof t.title === 'string' && typeof t.board_id === 'string' && t.board_id && Number.isFinite(Date.parse(t.at))).map(t => ({ ...t, kind, server: x.server })))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.server.localeCompare(b.server) || a.kind.localeCompare(b.kind) || b.id - a.id).slice(0, 20);
+        if (items.length) [rowTools, routeTools, navTools] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./routes.js'), importOnce('./nav.js')]);
+        if (from !== away || from === dismissed) return;
+        const idle = idleAgents(), total = a.tasks_done + a.goals_done;
+        const countText = [a.tasks_done > 0 && `${plural(a.tasks_done, 'task', 'tasks')} done`, a.goals_done > 0 && `${plural(a.goals_done, 'goal', 'goals')} done`].filter(Boolean).join(', ');
+        result = { from, text: awayText(a, idle, Date.now() - from), items, total, countText, tail: idle ? `, ${plural(idle, 'agent', 'agents')} idle.` : '.' };
         if (newest && newest.isConnected) draw(newest);
     }).catch(() => { asking = 0; });
 }

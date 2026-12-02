@@ -8,8 +8,7 @@ import (
 // maxAway is how far back "while you were away" looks: a person who has been gone for longer than a day gets the day.
 const maxAway = 24 * time.Hour
 
-// Away answers GET /api/away?since=<RFC3339>: what happened on this computer's boards since that time, as counts only (tasks done, goals done), for the Needs you line "While you were away" (#17537). The person's
-// alone, like the Activity record; it names no task, team or agent, and it never goes through the Hub (the page of another computer asks that computer).
+// Away returns bounded completion details and exact counts for the person, locally or through their owned Hub computer.
 func (h *BoardHandler) Away(w http.ResponseWriter, r *http.Request) {
 	if !operatorOnlyRead(w, r) {
 		return
@@ -28,5 +27,5 @@ func (h *BoardHandler) Away(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not read what happened")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"since": since.UTC().Format(time.RFC3339), "tasks_done": a.TasksDone, "goals_done": a.GoalsDone})
+	writeJSON(w, http.StatusOK, map[string]any{"since": since.UTC().Format(time.RFC3339), "tasks_done": a.TasksDone, "goals_done": a.GoalsDone, "tasks": a.Tasks, "goals": a.Goals})
 }

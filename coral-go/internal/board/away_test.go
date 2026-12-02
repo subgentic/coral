@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"testing"
 	"time"
@@ -48,7 +49,30 @@ func TestAwayCountsTasksDoneAndGoalsDoneSinceATime(t *testing.T) {
 	assert.Equal(t, 2, got.TasksDone, "two tasks finished in the last hour, on two boards; the one from three hours ago is not counted")
 	assert.Equal(t, 1, got.GoalsDone, "a goal closed as done counts, a dropped one does not")
 
+	raw, err := json.Marshal(got)
+	require.NoError(t, err)
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(raw, &payload))
+	tasks, ok := payload["tasks"].([]any)
+	require.True(t, ok, "finished work is named")
+	require.Len(t, tasks, 2)
+	assert.ElementsMatch(t, []string{"alpha", "beta"}, []string{tasks[0].(map[string]any)["board_id"].(string), tasks[1].(map[string]any)["board_id"].(string)})
+	require.Len(t, payload["goals"], 1)
+
+	// Counts remain exact when the combined detail list reaches its bound.
+	for i := 0; i < 22; i++ {
+		done("beta", "Another completion")
+	}
+	capped, err := s.AwayCounts(ctx, time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, 24, capped.TasksDone)
+	raw, err = json.Marshal(capped)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &payload))
+	assert.Equal(t, 20, len(payload["tasks"].([]any))+len(payload["goals"].([]any)))
+
 	none, err := s.AwayCounts(ctx, time.Now().Add(time.Hour))
 	require.NoError(t, err)
-	assert.Equal(t, Away{}, none, "nothing since a time in the future")
+	assert.Zero(t, none.TasksDone)
+	assert.Zero(t, none.GoalsDone)
 }
