@@ -204,3 +204,24 @@ func TestTheTeamLaunchGrantSeedsStopOn(t *testing.T) {
 	assert.True(t, g.StopEnabled, "stop is seeded on with the launch grant")
 	assert.Equal(t, TeamLaunchOrchMaxLive, g.MaxLive)
 }
+
+// #23852: the seat moves only from the session it was, and nothing else of the grant changes.
+func TestTheSeatMovesOnlyFromTheSessionItWas(t *testing.T) {
+	s := orchStore(t)
+	ctx := context.Background()
+	require.NoError(t, s.SetOrchGrant(ctx, OrchGrant{Project: "team", Enabled: true, StopEnabled: true, SeatSession: "old", MaxPerHour: 5, MaxLive: 6, IdleMin: 7}, "Operator"))
+	moved, err := s.MoveOrchSeat(ctx, "team", "other", "new", "x")
+	require.NoError(t, err)
+	assert.False(t, moved, "a seat that is not the replaced session stays")
+	moved, err = s.MoveOrchSeat(ctx, "team", "old", "new", "Operator restart")
+	require.NoError(t, err)
+	assert.True(t, moved)
+	g, _ := s.GetOrchGrant(ctx, "team")
+	assert.Equal(t, "new", g.SeatSession)
+	assert.True(t, g.Enabled && g.StopEnabled)
+	assert.Equal(t, []int{5, 6, 7}, []int{g.MaxPerHour, g.MaxLive, g.IdleMin})
+	moved, _ = s.MoveOrchSeat(ctx, "team", "old", "newer", "x")
+	assert.False(t, moved, "a second move from the old session finds it gone")
+	moved, _ = s.MoveOrchSeat(ctx, "nobody", "old", "new", "x")
+	assert.False(t, moved)
+}

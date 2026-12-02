@@ -145,6 +145,9 @@ func (h *SessionsHandler) Restart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.restartRecord(ctx, plan)
+	if humanInputCaller(r) { // the Operator's own Restart, not a restart an agent asked for (#23852)
+		h.seatFollowsRestart(ctx, plan)
+	}
 	// The Operator restarted an agent by hand (#11225): recorded once it has happened, for the session it is now (QA's #11225 INFO: not before the outcome is known).
 	if id := plan.newSessionID; id != "" {
 		h.touch(r, id, board.TouchRestart)
@@ -792,4 +795,33 @@ func modelOfFlags(flags []string) string {
 // postedBefore: the member has posted on the board already, so the start message of its new session does not ask it to introduce itself again (#17641).
 func (h *SessionsHandler) postedBefore(ctx context.Context, board, member string) bool {
 	return h.bs != nil && board != "" && member != "" && h.bs.HasPosted(ctx, board, member)
+}
+
+// seatFollowsRestart moves the board's orchestrator seat to the session the Operator's Restart made, when the restarted agent was the seat: the same board, the same agent, and not archived (restartResolve
+// refuses an archived one). A launch of a new agent with the same name never comes here, a restart an agent asked for is not the Operator's, and a seat the Operator re-pointed meanwhile is left alone
+// (compare-and-set). The change is logged as the Operator's grant change is (#23852).
+func (h *SessionsHandler) seatFollowsRestart(ctx context.Context, p *restartPlan) {
+	if p.stored == nil || p.newSessionID == "" || p.newSessionID == p.stored.SessionID {
+		return
+	}
+	project := ptr.Value(p.stored.BoardName)
+	if project == "" || h.bs == nil {
+		return
+	}
+	g, err := h.bs.GetOrchGrant(ctx, project)
+	if err != nil || g.SeatSession != p.stored.SessionID {
+		return
+	}
+	moved, err := h.bs.MoveOrchSeat(ctx, project, p.stored.SessionID, p.newSessionID, "Operator restart")
+	if err != nil {
+		log.Printf("[restart] the orchestrator seat of %s could not follow the restart: %v", project, err)
+		return
+	}
+	if !moved {
+		return
+	}
+	now, _ := h.bs.GetOrchGrant(ctx, project)
+	if id, err := h.bs.ReserveLifecycle(ctx, project, "grant", "Operator", "seat follows its restart: "+h.orchGrantWords(ctx, now), nil); err == nil {
+		_ = h.bs.FinishLifecycle(ctx, id, "ok", "")
+	}
 }

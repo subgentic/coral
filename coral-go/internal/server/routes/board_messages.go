@@ -284,7 +284,11 @@ func (h *BoardHandler) PostMessage(w http.ResponseWriter, r *http.Request) {
 				notified = append(notified, guideAsk) // a question to a guide reaches that guide (#11457)
 			}
 			out["notified"] = notified
-			if rest := h.postRestNotes(r.Context(), project, msg.SubscriberID, notified); len(rest) > 0 {
+			posterSession := ""
+			if owner, ok := VerifiedSession(r.Context()); ok {
+				posterSession = owner.SessionID // the verified token's own session: what the seat is compared with (#23852)
+			}
+			if rest := h.postRestNotes(r.Context(), project, msg.SubscriberID, posterSession, notified); len(rest) > 0 {
 				out["asleep"] = rest // who will not read it now, and why (#13189)
 			}
 			if notLinked {
