@@ -55,7 +55,6 @@ const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Numb
     return s < 60 ? 'just now' : s < 3600 ? n(Math.floor(s / 60), 'minute') : s < 86400 ? n(Math.floor(s / 3600), 'hour') : s < 604800 ? n(Math.floor(s / 86400), 'day') : dateWords(t, now); };
 
 // ── parts: the builders rowOf uses, for cells outside a row grid too ──
-const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 /** A link goes only to an in-app route ('/' or '#', never '//' or '/\\', which a browser reads as another host) or an https: address (Security's MUST on task #22459). */
 export const safeHref = h => typeof h === 'string' && !/[\t\r\n]/.test(h) && (/^#/.test(h) || /^\/(?![/\\])/.test(h) || /^https:\/\//i.test(h));
 const linkOr = (o, cls, text, ctl) => { if (o.href && !safeHref(o.href)) return make('span', cls, text); /* javascript:, data:, http: or protocol-relative: plain text, no link and no button */ const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
@@ -75,7 +74,7 @@ export const parts = {
     },
     agentNode(agent, showName = false) {
         const name = txt(agent.name).trim(), b = btn('ir-agent', null, 'agent'), dot = make('span', 'ir-agent-dot', [...name][0]?.toUpperCase() || '?');
-        dot.setAttribute('aria-hidden', 'true'); dot.style.background = `var(--avatar-${(hash(name.toLowerCase()) % 8) + 1})`; b.append(dot);
+        dot.setAttribute('aria-hidden', 'true'); b.append(dot); // one grey for all (task #23864)
         if (showName) b.append(make('span', 'ir-agent-name', name));
         b.setAttribute('aria-label', `Open ${name}`); b.title = name;
         if (!agent.run) markAgent(b, agent.name, { board: agent.board, session: agent.session }); // a running agent's chat opens through the app's one agent-link listener
