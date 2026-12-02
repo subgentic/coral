@@ -204,8 +204,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.equal(await ev(rowsHtml), await wholeRender(), 'the same as a whole render, grouping of the first old row included');
 
         console.log('A search jump to an old message, and a poll after it');
+        // The jump fetches the pages up to its message and draws the board once (task #23834): drawn page by page, each draw went over every row loaded, and on a slow machine (epoch) the jump to 200 was still loading after 30 s.
+        const oldestBefore = await ev(`Math.min(...[...${C}.querySelectorAll('[data-message-id]')].map(e => +e.dataset.messageId))`);
+        await ev(`(() => { window.__jumpDraws = 0; const older = n => n.nodeType === 1 && n.matches('.mb-message, .mb-queue-run') && +(n.dataset.messageId || n.querySelector('[data-message-id]')?.dataset.messageId) < ${oldestBefore};
+            window.__jumpMo = new MutationObserver(recs => { if (recs.some(r => [...r.addedNodes].some(older))) window.__jumpDraws++; }); window.__jumpMo.observe(${C}, { childList: true }); return true; })()`);
         await ev(`(async () => { ${MB}.selectBoardProject(${JSON.stringify(B)}, 200); return true; })()`);
         await waitFor(`${C}.querySelector('.chat-search-target[data-message-id="200"]')`, 'the jump to message 200', { timeout: 30000 });
+        const jumpDraws = await ev(`(() => { window.__jumpMo.disconnect(); return window.__jumpDraws; })()`);
+        assert.equal(jumpDraws, 1, `the jump drew the older rows once, not once per page (${oldestBefore - 200} messages to load, task #23834)`);
         add(5);
         await pollUntil(`${C}.querySelector('[data-message-id="${nextId - 1}"]')`, 'new posts after the jump');
         assert.ok(await ev(`!!${C}.querySelector('[data-message-id="200"]')`), 'the message jumped to is still there after a poll');
