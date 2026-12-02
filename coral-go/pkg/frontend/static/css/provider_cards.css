@@ -79,3 +79,10 @@
 .launch-persona-row .persona-files > summary::after { content: ""; margin-left: 8px; border: 4px solid transparent; border-top-color: currentColor; border-bottom-width: 0; } /* the menu's caret */
 .launch-persona-row .persona-files[open] > summary::after { transform: rotate(180deg); }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .launch-persona-row .persona-files > summary { min-height: var(--control-touch-height, 44px); } }
+/* The one provider this computer has, found: a status, not a button (#23842): a check and plain words, no box, no fill, no pointer. */
+.provider-strip.is-sole-ready { display: block; overflow: visible; border: 0; background: none; margin: 0 0 4px; }
+.provider-strip .provider-card-head.is-sole-ready { display: inline-flex !important; gap: 0; justify-content: flex-start; min-height: 0; padding: 4px 0; background: none; box-shadow: none; color: var(--text-primary); font-weight: var(--fw-regular); cursor: default; pointer-events: none; }
+.provider-strip .provider-card-head.is-sole-ready:hover, .provider-strip .provider-card-head.is-sole-ready.is-open { background: none; color: var(--text-primary); font-weight: var(--fw-regular); }
+.provider-strip .provider-card-head.is-sole-ready .provider-name { font-weight: var(--fw-strong); }
+.provider-ready-tick { color: var(--success-text); font-weight: var(--fw-strong); margin-right: 6px; }
+.provider-ready { color: var(--text-secondary); }
