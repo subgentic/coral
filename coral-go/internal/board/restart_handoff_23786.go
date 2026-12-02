@@ -97,14 +97,16 @@ func (s *Store) RecentMentions(ctx context.Context, project, name, title string,
 	return out, err
 }
 
-// UnansweredCrossTeam are the posts that came from another team since since to this agent (the board, or the agent by name) that the agent has not answered: no cross-team post of its own on the board came after them. Newest last.
+// UnansweredCrossTeam are the posts that came from another team since since to this agent (the board, or the agent by name) that the agent has not answered: no cross-team post of its own to the same team (server and board) came after them, so a reply to team A leaves a waiting post from team B showing. Newest last.
 func (s *Store) UnansweredCrossTeam(ctx context.Context, project, agent string, since time.Time, limit int) ([]PostLine, error) {
 	var out []PostLine
 	err := s.reader().SelectContext(ctx, &out, `SELECT m.id, m.subscriber_id, m.content, m.created_at, m.task_id FROM board_messages m
 		WHERE m.project = ? AND m.created_at > ? AND m.external_json IS NOT NULL
 		  AND json_extract(m.external_json, '$.direction') = 'inbound'
 		  AND NOT EXISTS (SELECT 1 FROM board_messages o WHERE o.project = m.project AND o.id > m.id AND o.subscriber_id = ?
-		       AND o.external_json IS NOT NULL AND json_extract(o.external_json, '$.direction') = 'outbound')
+		       AND o.external_json IS NOT NULL AND json_extract(o.external_json, '$.direction') = 'outbound'
+		       AND COALESCE(json_extract(o.external_json, '$.target_server_id'), '') = COALESCE(json_extract(m.external_json, '$.server_id'), '')
+		       AND COALESCE(json_extract(o.external_json, '$.target_board'), '') = COALESCE(json_extract(m.external_json, '$.board'), ''))
 		ORDER BY m.id DESC LIMIT ?`, project, since.UTC().Format(time.RFC3339), agent, limit)
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
