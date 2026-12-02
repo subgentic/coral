@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 // A relayed request as this computer receives it (#20879, coral-hub's signer agreed at #267139). The Hub forwards the request unchanged beside four headers: Coral-Device-Key (the signer's kid, 43 characters),
@@ -20,6 +21,9 @@ type RelayedRequest struct {
 	Revoke                        string // the Coral-Device-Revoke header (an anchor epoch statement); "" when the request carried none
 	Cert                          string // the Coral-Device-Cert header (sign once, #21889); "" when the request carried none
 	Body                          []byte
+	// StreamHash is the Coral-Device-Body-Sha256 header (#21917): set only for a hub-write whose body the guard streams and hashes itself, then Body is nil and the signed body_sha256 is this value. The guard compares
+	// it with the hash of the bytes it received, constant time, before any handler runs.
+	StreamHash string
 	// RequireTrusted is the computer's switch (#21883), set by the guard: while on, only a signer whose origin is on store.TrustedDeviceOrigins signs (signer_no_proof for any other).
 	RequireTrusted bool
 }
@@ -33,6 +37,9 @@ func (v *Verifier) HandleRelayedRequest(ctx context.Context, in RelayedRequest, 
 		k, ok = HubWrite, true
 	}
 	if !ok {
+		return Relayed{}, ErrWrongRequest
+	}
+	if in.StreamHash != "" && (k != HubWrite || !tunnel.BodyHashOK(in.StreamHash) || in.Body != nil) { // only the generic write streams; a named kind's body is parsed for authority and stays in memory
 		return Relayed{}, ErrWrongRequest
 	}
 	if len(in.Body) > RelayedBodyMax {
@@ -49,11 +56,14 @@ func (v *Verifier) HandleRelayedRequest(ctx context.Context, in RelayedRequest, 
 		return Relayed{}, ErrBadForm
 	}
 	m := Relayed{Kind: k, KID: in.KID, Computer: v.Computer, Ts: ts, Nonce: in.Nonce, Link: in.Link, HubUser: in.HubUser, Method: in.Method, Path: in.Target, BodySHA256: BodySHA256(in.Body)}
+	if in.StreamHash != "" {
+		m.BodySHA256 = in.StreamHash
+	}
 	canon, err := m.Canonical()
 	if err != nil {
 		return Relayed{}, err
 	}
-	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted, GrantMemberAuthorizer(in.HubUser, pin, in.Body)))
+	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.StreamHash != "", in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted, GrantMemberAuthorizer(in.HubUser, pin, in.Body)))
 }
 
 type relayedKey struct{}
