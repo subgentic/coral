@@ -96,9 +96,10 @@ const { pinnedBarProbe } = require('./helpers/pinned_bar');
         await until(`window.__req.some(r => /^(PUT|PATCH) .*\\/tasks\\/${made.open}$/.test(r))`, 'the save', 5000);
         check('Save sends the task', (await ev(`window.__req`)).some(r => new RegExp(`^(PUT|PATCH) .*/tasks/${made.open}$`).test(r)), JSON.stringify(await ev(`window.__req`)));
 
-        // A dependency link opens that task.
-        await until(`!!document.querySelector('${root} .task-dep-link[data-on-click="task-open"]')`, 'the dependency link');
-        await ev(`document.querySelector('${root} .task-dep-link[data-on-click="task-open"]').click(); true`);
+        // A dependency's name opens that task: Blocked by is rows of the shared library (task #23711).
+        const depName = `${root} .team-task-blocked-by .ir-row[data-row-key="t${made.dep}"] .ir-name`;
+        await until(`!!document.querySelector('${depName}')`, 'the dependency row');
+        await ev(`document.querySelector('${depName}').click(); true`);
         check('a dependency link opens that task', await onPage(made.dep).then(() => true, () => false));
 
         // The pinned bar follows the one rule (#7684): right-aligned, the primary (Complete) last; Cancel task is the last item of More (#9076).

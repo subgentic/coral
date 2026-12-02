@@ -466,7 +466,7 @@
 1	task_detail.js	requiredLabel
 1	task_detail.js	requiredOutputs.map(output => `<li>${escapeHtml(output)}</li>`).join('')
 1	task_detail_html.js	(input.artifacts || []).map(artifactHtml).join('')
-1	task_detail_html.js	(review.artifacts || []).filter(a => !(onPage && /^(coral:\/\/artifacts\/|https?:\/\/)/i.test(String(a.uri || 
+1	task_detail_html.js	(review.artifacts || []).filter(a => !(onPage && /^https?:\/\//i.test(String(a.uri || '')))).map(artifactHtml)
 1	task_detail_html.js	(workflow.gate_results || []).length ? `<div>Gate results: ${(workflow.gate_results || []).map(g => `<span cla
 1	task_detail_html.js	(workflow.gate_results || []).map(g => `<span class="task-gate-result ${g.passed ? 'passed' : 'failed'}">${esc
 1	task_detail_html.js	_formatTokenCount(lc.cache_read_tokens)

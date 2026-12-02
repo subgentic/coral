@@ -131,7 +131,7 @@
 /* The toolbar sits 12 px above the table on a wide screen and about 19 px on a phone, measured from the buttons (mock v4; the row's own 7 px above and below the 34 px buttons count). */
 #team-panel-artifacts .team-artifacts-body { row-gap: 4px; }
 #team-panel-artifacts .team-artifacts-body > .list-bar-bar { padding-bottom: 0; }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #team-panel-artifacts .team-artifacts-body { row-gap: 11px; } #team-panel-artifacts .goals-bleed { margin-inline: -1px; } #team-panel-artifacts .ia-table .ir-row > .ir-side { margin-top: 3px; } } /* mock v4: the phone table is 368 px wide (x 11 to 379) and a row about 86 px tall; the shared tag chip is 21 px (task #22719), so the status line sits 3 px under the context, not 6 */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #team-panel-artifacts .team-artifacts-body { row-gap: 11px; } #team-panel-artifacts .goals-bleed { margin-inline: -1px; } :is(#team-panel-artifacts, .team-task-artifacts) .ia-table .ir-row > .ir-side { margin-top: 3px; } } /* mock v4: the phone table is 368 px wide (x 11 to 379) and a row about 86 px tall; the shared tag chip is 21 px (task #22719), so the status line sits 3 px under the context, not 6 */
 /* A list narrower than 600 px (the side panel is open beside it, task #23301) reads as the phone rows do: inbox_row.css's phone block, scoped to the narrow list. */
 .ir-list.ia-table.ir-narrow[class] { --ir-sel-cw: 0px; --ir-step: 14px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
 .ia-table.ir-narrow .ir-head { display: none; }

@@ -36,7 +36,7 @@ const HEX = n => n.toString(16).padStart(2, '0').repeat(32);
                 const resp = await real(u, o); if (m !== 'GET') return resp;
                 const r = /^\\/api\\/board\\/[^/]+\\/tasks\\/(\\d+)$/.exec(url.pathname);
                 if (r && Number(r[1]) === ${main}) { const j = await resp.clone().json();
-                    j.blocked_by = [{ task_id: ${dep}, title: 'Tag the release', status: 'pending', satisfied: false, condition: 'success', board_id: ${JSON.stringify(B)} }];
+                    j.blocked_by = [{ task_id: ${dep}, title: 'Tag the release', status: 'pending', satisfied: false, condition: 'success', board_id: ${JSON.stringify(B)} }, { task_id: ${dep}, title: 'Sign the build', status: 'completed', satisfied: true, condition: 'success', board_id: 'tpr-other-team' }]; // another team's task with the same id
                     j.follow_ups = [{ id: ${f1}, title: 'Fix the typo the review found', status: 'pending', assigned_to: 'dev', goal_id: ${goal}, updated_at: j.created_at }, { id: ${f2}, title: 'Add the changelog link', status: 'completed', assigned_to: 'dev', goal_id: ${goal}, updated_at: j.created_at }];
                     j.workflow = { ...(j.workflow || {}), artifacts: [{ name: 'build log', uri: 'https://example.com/build/42.log', revision: 'sha256:${HEX(9)}' }] };
                     j.artifact_count = files.length; return json(j); }
@@ -51,18 +51,35 @@ const HEX = n => n.toString(16).padStart(2, '0').repeat(32);
             const r = await ev(`(() => { const page = document.querySelector('${TASK}') || document.body, a = page.querySelector('.team-task-artifacts'), b = page.querySelector('.team-task-blocked-by'), f = page.querySelector('.team-task-followups');
                 const names = s => [...s.querySelectorAll('.ir-row[data-key] .ir-name, .ir-row[data-task-id] .ir-name')].map(n => n.textContent.trim());
                 return { files: names(a), fileCols: [...a.querySelectorAll('.ir-head .ir-hcell')].filter(c => c.getClientRects().length).map(c => c.dataset.col), filesTable: !!a.querySelector('table, .artifact-table, .dt-table'),
-                    deps: names(b), depText: b.textContent, depOld: !!page.querySelector('.task-dep-item, .task-deps-list'), depBadges: [...b.querySelectorAll('.ir-row[data-task-id] .ir-badge')].map(x => x.textContent), depTime: [...b.querySelectorAll('.ir-row[data-task-id] [data-col=time]')].map(x => x.textContent),
+                    deps: names(b), depText: b.textContent, depOld: !!page.querySelector('.task-dep-item, .task-deps-list'), depKeys: [...b.querySelectorAll('.ir-row[data-task-id]')].map(x => x.dataset.rowKey), sortBars: [...page.querySelectorAll('.team-task-blocked-by .tasks-sort-select, .team-task-followups .tasks-sort-select')].map(x => Math.round(x.getBoundingClientRect().height)),
+                    ...Object.fromEntries([...b.querySelectorAll('.ir-row[data-task-id]')].map(x => [/Sign the build/.test(x.textContent) ? 'foreign' : 'local', { disabled: x.querySelector('[data-ir-ctl=select]') ? x.querySelector('[data-ir-ctl=select]').disabled : null, badges: [...x.querySelectorAll('.ir-badge')].map(y => y.textContent).join('|') }])), depBadges: [...b.querySelectorAll('.ir-row[data-task-id] .ir-badge')].map(x => x.textContent), depTime: [...b.querySelectorAll('.ir-row[data-task-id] [data-col=time]')].map(x => x.textContent),
                     fuHead: f.querySelector('h3').textContent, fu: names(f), fuTable: !!f.querySelector('table, .dt-table'), status: [...f.querySelectorAll('.ir-row[data-task-id] .ir-status')].map(s => s.textContent.trim()), fuGoal: f.querySelector('.ir-row[data-task-id]').textContent,
                     evidenceLines: /Completion artifacts/.test(page.textContent), sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             console.log(at + JSON.stringify(r));
             check(r.files.length === 3 && r.files.some(n => /notes-draft\.md/.test(n)) && r.files.some(n => /build log/.test(n)), `${at}Artifacts lists the two stored files and the result's web address as shared rows: ${JSON.stringify(r.files)}`);
             check(!r.filesTable, `${at}no page-local table is left in Artifacts`);
             check(!r.evidenceLines, `${at}the web address is a row, not a "Completion artifacts" line above the table`);
-            check(r.deps.length === 1 && /Tag the release/.test(r.deps[0]) && /Unmet/.test(r.depText) && !r.depOld, `${at}Blocked by is one shared task row with its condition: ${JSON.stringify([r.deps, r.depOld])}`);
+            check(r.deps.length === 2 && /Tag the release/.test(r.deps[0] + r.deps[1]) && /Sign the build/.test(r.deps[0] + r.deps[1]) && /Unmet/.test(r.depText) && !r.depOld, `${at}Blocked by is two shared task rows with their conditions, the same id on two teams not folded into one: ${JSON.stringify([r.deps, r.depOld])}`);
+            check(r.depKeys.length === 2 && r.depKeys[0] !== r.depKeys[1], `${at}the two dependencies with one id have their own keys: ${JSON.stringify(r.depKeys)}`);
+            check(r.foreign && /On tpr-other-team/.test(r.foreign.badges) && r.local && (mobile || (r.foreign.disabled === true && r.local.disabled === false)), `${at}another team's dependency is read-only (no check: the bulk actions act on this team), with its team as a badge: ${JSON.stringify([r.local, r.foreign])}`);
             check(r.fuHead === 'Follow-ups (2, 1 open)' && r.fu.length === 2 && !r.fuTable, `${at}Follow-ups are shared task rows: ${JSON.stringify([r.fuHead, r.fu])}`);
             check(!r.sideways, `${at}the page does not scroll sideways`);
+            check(mobile ? r.sortBars.length === 2 && r.sortBars.every(h => h >= 44) : r.sortBars.length === 0, `${at}${mobile ? 'each list has the team Tasks tab\'s 44 px Sort select (a phone has no column heads)' : 'the column heads sort (no Sort select)'}: ${JSON.stringify(r.sortBars)}`);
             check(r.depBadges.includes('Unmet') && !r.depTime.some(x => /Unmet/.test(x)), `${at}the unmet condition is a badge beside the title, not words in another column: ${JSON.stringify([r.depBadges, r.depTime])}`);
             check(r.fuGoal.includes('#' + goal) && !/No goal/.test(r.fuGoal), `${at}a follow-up row shows its goal, as on the team Tasks tab: ${JSON.stringify(r.fuGoal)}`);
+            // a stored file's row is as tall as on the team's Artifacts tab (the same file, the same shared row), at either width
+            const geo = sel => ev(`(() => { const r = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => /notes-draft\\.md/.test((x.querySelector('.ir-name') || {}).textContent || '')); return r ? { h: Math.round(r.getBoundingClientRect().height) } : null; })()`);
+            const taskRow = await geo('.team-task-artifacts .ir-row[data-key]');
+            await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
+            await waitFor(`document.querySelectorAll('.ia-table .ir-row[data-key]').length >= 2 && !document.querySelector('.team-task-artifacts')`, at + 'the team Artifacts tab', 15000);
+            const teamRow = await geo('.ia-table .ir-row[data-key]');
+            check(taskRow && teamRow && Math.abs(taskRow.h - teamRow.h) <= 1, `${at}a file's row is as tall as on the team's Artifacts tab: ${taskRow && taskRow.h} vs ${teamRow && teamRow.h}`);
+            await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks', item: ${main} }); true`);
+            await waitFor(`!!document.querySelector('.team-task-followups .ir-row[data-task-id]')`, at + 'the task page again', 15000);
+            if (!mobile) { // Select all on Blocked by selects this team's dependency only
+                const sel = await ev(`(() => { const b = document.querySelector('.team-task-blocked-by'), all = b.querySelector('.ir-head input[type=checkbox]'); if (!all) return 'no select-all'; all.click(); const on = [...b.querySelectorAll('.ir-row.ir-selected')].map(x => x.textContent); all.click(); return on; })()`);
+                check(Array.isArray(sel) && sel.length === 1 && /Tag the release/.test(sel[0]), `${at}Select all on Blocked by selects only this team's dependency: ${JSON.stringify(sel)}`);
+            }
             if (!mobile) {
                 // the same header columns as the team's Artifacts tab
                 await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);

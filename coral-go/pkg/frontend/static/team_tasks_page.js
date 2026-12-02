@@ -49,7 +49,6 @@ const emptyQuery = () => ({ rows: [], phase: 0, cursor: '', total: null, doneTot
 // Hide completed (the old tab's toggle, same stored key): the Open chip, chosen until the person picks All; kept in this browser (#7453).
 const HIDE_KEY = 'coral-hide-completed';
 const newDt = () => { const d = DT.tableState(); d.sort = { key: 'updated', dir: 'desc' }; return d; }; // the Tasks list opens sorted by Updated, newest first (mock v4: Updated is the active head); a goal grouping keeps its goal order until the person picks a sort
-const SORTS = [['updated', 'desc', 'Updated \u2193'], ['updated', 'asc', 'Updated \u2191'], ['task', 'asc', 'Task'], ['goal', 'asc', 'Goal'], ['agent', 'asc', 'Agent'], ['status', 'asc', 'Status']]; // a phone has no column heads: its Sort select (mock v4: "Sort: Updated \u2193")
 const GROUP_KEY = 'coral-tasks-group'; // 'goal' groups the rows under goal heads; kept in this browser (mock v4: Group by, default None)
 const startFilter = () => (browserLocal.get(HIDE_KEY) === 'false' ? 'all' : 'open');
 const model = { group: browserLocal.get(GROUP_KEY) === 'goal' ? 'goal' : 'none', collapsed: new Set(), dt: newDt(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
@@ -288,10 +287,7 @@ function draw() {
             mount();
             row.querySelectorAll('.dt-select-toggle, .team-tb-group, .tasks-sort-select').forEach(b => b.remove());
             if (phone) { // mock v4's phone toolbar is one row: the state select, "Sort: Updated \u2193", + Task (no search, no Group by)
-                const cur = `${(st.sort || {}).key}:${(st.sort || {}).dir}`, pick = el('select', 'field list-bar-select tasks-sort-select'); pick.setAttribute('aria-label', 'Sort tasks');
-                for (const [k, d, label] of SORTS) { const o = el('option', null, `Sort: ${label}`); o.value = `${k}:${d}`; o.selected = `${k}:${d}` === cur; pick.append(o); }
-                pick.addEventListener('change', () => { const [key, dir] = pick.value.split(':'); st.sort = { key, dir }; st.userSort = true; draw(); });
-                newTask.before(pick);
+                newTask.before(TR.sortSelect(st.sort, picked => { st.sort = picked; st.userSort = true; draw(); }));
             } else {
             groupBtn = groupBtn || toolbarToggle('Group by goal', model.group === 'goal', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); }, 'team-tb-group');
             groupBtn.classList.toggle('is-active', model.group === 'goal'); groupBtn.setAttribute('aria-pressed', String(model.group === 'goal')); newTask.before(groupBtn); }

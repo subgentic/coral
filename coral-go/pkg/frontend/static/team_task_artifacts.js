@@ -29,12 +29,11 @@ function openIt(item, project, items = [], opener) {
 /** The section for `task` on `project`'s board, or null when there is nothing to show: rows of the shared library, as the team's Artifacts tab draws them (inbox_artifacts_table.js: the same columns, sort,
  * phone fact strip, row menu, status pills and selection; task #23711). The task's evidence that is not a stored file (a web address on its result or its review) is a row of the same table. */
 export async function taskArtifactsSection(project, task, sort = serverArtifactSort()) {
-    let data;
+    let data = null; // the stored files; when they cannot be read the task's web addresses are still its rows, never lost from the page (task #23711)
     try {
         const resp = await boardFetch(project, `/artifacts?task=${pathId(task.id)}&limit=${SHOWN}&sort=${encodeURIComponent(sort)}`);
-        if (!resp.ok) return null;
-        data = await resp.json();
-    } catch { return null; }
+        if (resp.ok) data = await resp.json();
+    } catch { /* evidence only */ }
     const stored = (Array.isArray(data && data.artifacts) ? data.artifacts : []).filter(a => a && Number(a.task_id) === Number(task.id));
     const seen = new Set(stored.map(a => String(a.uri || '')));
     const wf = task.workflow || {}, evidence = [...(wf.artifacts || []), ...((wf.completion_review || {}).artifacts || [])].filter(a => a && /^https?:\/\//i.test(String(a.uri || '')) && !seen.has(String(a.uri)) && seen.add(String(a.uri)))
@@ -45,7 +44,7 @@ export async function taskArtifactsSection(project, task, sort = serverArtifactS
     const head = el('h3', 'goals-sub', 'Artifacts'); head.id = `team-task-artifacts-head-${Number(task.id)}`;
     const state = tableState(), server = splitKey(project || '').server;
     const linkOf = item => linkOfItem(item, { server, project });
-    const total = Number(data.total);
+    const total = Number(data?.total);
     let table = null, group = '';
     const goalCell = item => { if (!item.goal_id || !item.goal_title) return ''; const b = numbered(link('', () => window.openTeamPage?.(project, { tab: 'goals', item: Number(item.goal_id) })), 'goal', item.goal_id, item.goal_title); b.dataset.goalLink = String(item.goal_id); return b; }; // as the team's Goal column (#9274)
     function draw() {

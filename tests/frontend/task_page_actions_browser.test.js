@@ -1,7 +1,7 @@
 // A task's actions are on its page (#7644): Edit, Complete, Cancel, Publish, Nudge, Remind and the dependencies were the task dialog's. Against a real board on the isolated dev server (the board is removed again):
 // the pinned bar has the buttons the task's state allows (an open task: the danger Cancel task first, then Edit, Nudge, Remind, Stop reminders and Complete last; a draft: Publish, no Complete; a finished one: none); Edit turns the page into its
 // form (Save and Cancel in the bar), changes the title and priority, needs a reason for a changed description and writes it, and keeps what the person typed on a refusal; Complete asks for a message and the required outputs
-// and finishes the task; Cancel asks in the bar ("Keep task" returns, "Cancel task" cancels); a dependency is chosen in the form and shows under "Blocked by"; the dock's task name opens the page, not the dialog.
+// and finishes the task; Cancel asks in the bar ("Keep task" returns, "Cancel task" cancels); a dependency is chosen in the form and shows under "Blocked by" as a shared task row (task #23711); the dock's task name opens the page, not the dialog.
 // Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -94,8 +94,8 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#task-edit-deps input[type=checkbox][value="${dep}"]').click(); true`);
         check('the chosen dependency shows as a tag that can be removed', await ev(`!!document.querySelector('#task-edit-deps .dep-tag .dep-tag-remove[aria-label^="Remove dependency"]')`));
         await click('Save');
-        await waitFor(`!document.getElementById('task-edit-title') && !!document.querySelector('#team-panel-item .task-dep-link')`, 'Blocked by on the page', 8000);
-        check('the task waits for it: Blocked by lists it, as a link to its page', (await task(doomed)).blocked_by?.[0]?.task_id === dep && await ev(`!!document.querySelector('#team-panel-item .task-dep-link[data-task-id="${dep}"]')`));
+        await waitFor(`!document.getElementById('task-edit-title') && !!document.querySelector('#team-panel-item .team-task-blocked-by .ir-row')`, 'Blocked by on the page', 8000);
+        check('the task waits for it: Blocked by lists it, as a link to its page', (await task(doomed)).blocked_by?.[0]?.task_id === dep && await ev(`!!document.querySelector('#team-panel-item .team-task-blocked-by .ir-row[data-row-key="t${dep}"] .ir-name')`));
 
         console.log('4. Cancel asks in the bar');
         await click('Cancel task');
