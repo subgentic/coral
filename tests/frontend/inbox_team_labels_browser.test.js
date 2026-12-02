@@ -4,6 +4,7 @@
 const { connect } = require('./agent_view_harness');
 const { showTasksTab } = require('./helpers/tasks_tab'); // the Inbox Tasks tab is out for now (#22109); the test build shows it for this suite
 const BASE = require('./test_base').BASE;
+const { overJs, controls } = require('./helpers/artifacts_overlap');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -123,30 +124,21 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
                 const teamOver=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].filter(r=>r.getClientRects().length).flatMap(r=>{const t=r.querySelector('[data-col=team]'),a=r.querySelector('[data-col=agent]');if(!t||!a||!t.getClientRects().length)return [];const cs=getComputedStyle(t),ar=a.querySelector('.ir-agent')?.getBoundingClientRect()||a.getBoundingClientRect(),cr=t.getBoundingClientRect(),shown=t.scrollWidth<=t.clientWidth+1||(cs.overflowX!=='visible'&&cs.textOverflow==='ellipsis');return cr.right>ar.left-4||!shown?[{name:r.querySelector('.ir-name')?.textContent,cellR:Math.round(cr.right),agentL:Math.round(ar.left),shown,overflow:cs.overflowX,textOverflow:cs.textOverflow}]:[]})`);
                 check(`${label}: the team text stays inside its own cell and ends (as an ellipsis if it is long) at least 4 px before the uploader avatar (task #23675)`,teamOver.length===0,JSON.stringify(teamOver));
             }
-            { // task #23703 (Operator photo, a self-hosted Hub): a long 'team · computer' label and long uploader names; every cell's content ends in its own track, never over its neighbour
-                const hubOver=await ev(`(()=>{const L='cost-analysis',C=' · Tailscale-Mac-Studio-self-hosted-Hub-computer';const out=[];let inj=0,ann=0;
-                    for(const r of document.querySelectorAll('.ia-table .ir-row[data-key]')){ if(!r.getClientRects().length)continue;
-                        const tl=r.querySelector('.ir-team .team-label'); if(tl){const a=document.createElement('a');a.className='team-label-link';a.textContent=L;tl.replaceChildren(a,document.createTextNode(C));inj++;}
-                        const an=r.querySelector('.ir-agent-name'); if(an){an.textContent='Orchestrator-of-the-enrichment-platform';ann++;}}
-                    for(const r of document.querySelectorAll('.ia-table .ir-row[data-key]')){ if(!r.getClientRects().length)continue;
-                        const boxes=[];
-                        for(const [k,sel] of [['team','.ir-team'],['agent','.ir-agent'],['status','.ir-status'],['time','.ir-time']]){const c=r.querySelector(sel);if(!c||!c.getClientRects().length)continue;
-                            let l=1e9,rt=-1e9,top=1e9,bot=-1e9;const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);
-                            for(let n;n=w.nextNode();){if(!n.nodeValue.trim())continue;const rg=document.createRange();rg.selectNodeContents(n);
-                                for(const q of rg.getClientRects()){let x0=q.left,x1=q.right;for(let e=n.parentElement;e;e=e===c?null:e.parentElement){if(getComputedStyle(e).overflowX!=='visible'){const er=e.getBoundingClientRect();x0=Math.max(x0,er.left);x1=Math.min(x1,er.right);}}
-                                    if(x1<=x0)continue;l=Math.min(l,x0);rt=Math.max(rt,x1);top=Math.min(top,q.top);bot=Math.max(bot,q.bottom);}}
-                            if(rt<0)continue; // what is drawn: text clipped by any ellipsis box between it and its cell is cut there
-                            // the uploader's tap padding (a 12 px negative margin on a phone) is not content: its avatar and name are
-                            boxes.push({k,l,r:rt,t:top,b:bot});}
-                        for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.b,b.b)-Math.max(a.t,b.t)>2&&Math.min(a.r,b.r)-Math.max(a.l,b.l)>0.5)out.push({row:r.querySelector('.ir-name')?.textContent,a:a.k,b:b.k,aR:Math.round(a.r),bL:Math.round(b.l)});}}
-                    return {out,inj,ann};})()`);
+            { // task #23703 (Operator photo, a self-hosted Hub): a long 'team · computer' label, a populated status and a long uploader name; every cell's PAINTED content ends in its own track, never over its neighbour
+                const seeded=await ev(`(()=>{const out={team:0,agent:0,status:0,once:[]};const rows=[...document.querySelectorAll('.ia-table .ir-row[data-key]:not(.artifact-goal-head)')].filter(r=>r.getClientRects().length);rows.forEach((r,i)=>{
+                    const tl=r.querySelector('.ir-team .team-label');if(tl){const a=document.createElement('a');a.className='team-label-link';a.textContent=i?'Enrichment-platform':'cost-analysis';tl.replaceChildren(a,document.createTextNode(i?' · This computer':' · Tailscale-Mac-Studio-self-hosted-Hub-computer'));out.team++;}
+                    const an=r.querySelector('.ir-agent-name');if(an){an.textContent='Orchestrator-of-the-enrichment-platform';out.agent++;}
+                    const st=r.querySelector('.ir-status');if(st){const c=document.createElement('span');c.className='chip';c.textContent=i?'Approved':'To review';st.replaceChildren(c);out.status++;}}); // the status column populated, as in the photo
+                    for(const r of rows)out.once.push((r.textContent.match(/Orchestrator/g)||[]).length);return out;})()`);
                 await shot(`team-labels-hub-long-${label}`,'dark');
-                if(label==='390'){ // the old guard's 44 px tap area (task #23683), kept: the clamp is at the cell's edge (the ellipsis), and the 12 px overflow-clip-margin keeps the link's padding hit-testable
-                    const tap=await ev(`(()=>{const r=document.querySelector('.ia-table .ir-row[data-key]'),c=r.querySelector('.ir-team'),a=c.querySelector('.team-label-link'),cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect(),cs=getComputedStyle(c);const x=ar.left+Math.min(20,ar.width/2),hit=y=>{const e=document.elementFromPoint(x,y);return !!e&&(e===a||a.contains(e))};const rg=document.createRange();rg.selectNodeContents(c);let right=0;for(const q of rg.getClientRects())right=Math.max(right,Math.min(q.right,cr.right));return {linkH:Math.round(ar.height),cellH:Math.round(cr.height),clip:cs.overflowX+'/'+cs.overflowClipMargin,textRight:Math.round(right),cellRight:Math.round(cr.right),hitAbove:hit(ar.top+2),hitBelow:hit(ar.bottom-2),hitMid:hit(ar.top+ar.height/2)};})()`);
-                    console.log('team tap geometry (390): '+JSON.stringify(tap));
-                    check(`390: the team link keeps its 44 px tap area (hit-tests 2 px inside its top and bottom edges) and its text ends at the cell's edge (task #23703, #23683)`,tap.linkH>=44&&tap.hitAbove&&tap.hitBelow&&tap.hitMid&&tap.textRight<=tap.cellRight+0.5,JSON.stringify(tap));
+                const over=await ev(overJs('.ia-table'));
+                check(`${label}: the Operator's photo case (a long 'team · computer', a populated status, a long uploader name): no cell's painted content runs over its neighbour, and the uploader shows once`,seeded.team>=2&&seeded.status>=2&&(label==='390'||seeded.agent>=2)&&seeded.once.every(n=>n===(label==='390'?0:1))&&over.length===0,JSON.stringify({seeded,over}));
+                // negative controls: the same reader must fail on the unfixed behaviour (the team cell not clipped, or clipped by its margin instead of an ellipsis)
+                await controls(ev,check,label,'.ia-table'); // negative controls: the reader fails on the unfixed behaviour (helpers/artifacts_overlap.js)
+                if(label==='390'){ // the 44 px tap area (task #23683): the link's padding is hit-testable inside the 12 px clip margin
+                    const tap=await ev(`(()=>{const r=document.querySelector('.ia-table .ir-row[data-key]'),c=r.querySelector('.ir-team'),a=c.querySelector('.team-label-link'),cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect(),cs=getComputedStyle(c);const x=ar.left+Math.min(20,ar.width/2),hit=y=>{const e=document.elementFromPoint(x,y);return !!e&&(e===a||a.contains(e))};return {linkH:Math.round(ar.height),cellH:Math.round(cr.height),clip:cs.overflowX+'/'+cs.overflowClipMargin,ellipsis:cs.textOverflow,hitAbove:hit(ar.top+2),hitBelow:hit(ar.bottom-2),hitMid:hit(ar.top+ar.height/2)};})()`);
+                    check(`390: the team link keeps its 44 px tap area (hit-tests 2 px inside its top and bottom edges) while its text ends in an ellipsis (task #23703, #23683)`,tap.linkH>=44&&tap.hitAbove&&tap.hitBelow&&tap.hitMid&&tap.ellipsis==='ellipsis'&&/clip|hidden/.test(tap.clip),JSON.stringify(tap));
                 }
-                check(`${label}: a long 'team · computer' label and a long uploader name stay in their own tracks: no cell's content runs over its neighbour (task #23703)`,hubOver.inj>=1&&hubOver.out.length===0,JSON.stringify(hubOver));
             }
             await panel();
             const alabels = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent.trim())`);
