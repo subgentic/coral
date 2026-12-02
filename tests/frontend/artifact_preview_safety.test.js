@@ -52,12 +52,13 @@ const BASE = require('./test_base').BASE;
       const missing='coral://artifacts/c7cfde2b2f1a96d3a9086c715ff5c04afbcb3823daa611dd642fb377e2b23f44';
       const childImage='coral://artifacts/d7cfde2b2f1a96d3a9086c715ff5c04afbcb3823daa611dd642fb377e2b23f44';
       const payload=JSON.stringify([{name:'<unsafe>.md',uri:childMd,media_type:'text/markdown'},{name:'missing.txt',uri:missing,media_type:'text/plain'},{name:'journey.png',uri:childImage,media_type:'image/png'}]);
-      window.__manifestFetches=0; window.__manifestOpened=0;
+      window.__manifestFetches=0; window.__manifestOpened=0; window.__manifestUrls=[];
       window.fetch=async (url)=>{
         const u=String(url);
-        // Count artifact reads only: a background poll landing here must not move the count.
+        // Count reads of the file itself only (/api/artifacts/<hex>, any query): a background poll landing here must not move the count, and neither may
+        // the preview's other routes of the same artifact, such as its comments (/comments?state=all), which a slow runner loads before the count (task #23840).
         // The opened-version record (#20190) is its own POST, counted apart: it is not a read of the manifest.
-        if(u.endsWith('/opened')) window.__manifestOpened++; else if(u.includes('/api/artifacts/')) window.__manifestFetches++;
+        if(u.endsWith('/opened')) window.__manifestOpened++; else if(/^[0-9a-f]{64}$/.test(u.split('?')[0].split('/api/artifacts/')[1]||'')) { window.__manifestFetches++; window.__manifestUrls.push(u); }
         if(u.includes(manifestUri.slice(-64))) return new Response(payload,{status:200,headers:{'Content-Type':'application/json','Content-Disposition':'inline; filename="qa-manifest.json"'}});
         if(u.includes(childMd.slice(-64))) return new Response('# Child report',{status:200,headers:{'Content-Type':'text/markdown','Content-Disposition':'inline; filename="child.md"'}});
         return new Response('missing',{status:404});
@@ -67,7 +68,7 @@ const BASE = require('./test_base').BASE;
       links.forEach(a=>a.addEventListener('click',e=>e.preventDefault(),{once:true}));
       links[0].click(); links[2].click();
       await window.__until(()=>window.__manifestOpened>=1,5000); // see the binary case above: the record posts after the render
-      const list={names:[...document.querySelectorAll('.artifact-manifest-name')].map(e=>e.textContent),hasUnsafeMarkup:!!document.querySelector('.artifact-manifest-list img'),rawButton:!!document.querySelector('.artifact-manifest-raw'),downloadNames:links.map(e=>e.download),downloadHrefs:links.map(e=>e.getAttribute('href')),fetchesAfterDownloads:window.__manifestFetches,openedPosts:window.__manifestOpened};
+      const list={names:[...document.querySelectorAll('.artifact-manifest-name')].map(e=>e.textContent),hasUnsafeMarkup:!!document.querySelector('.artifact-manifest-list img'),rawButton:!!document.querySelector('.artifact-manifest-raw'),downloadNames:links.map(e=>e.download),downloadHrefs:links.map(e=>e.getAttribute('href')),fetchesAfterDownloads:window.__manifestFetches,fetchedUrls:window.__manifestUrls.slice(),openedPosts:window.__manifestOpened};
       // A tab opened by single click is a replaceable 'preview' tab; pin the collection (double-click) so the entry opens beside it.
       document.querySelector('.preview-tab').dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); await new Promise(r=>setTimeout(r,40));
       document.querySelector('.artifact-manifest-open').click(); await window.__until(()=>document.querySelectorAll('.preview-tab').length>=2&&document.querySelector('#preview-body h1'));
@@ -86,7 +87,7 @@ const BASE = require('./test_base').BASE;
     assert.equal(manifest.list.rawButton,true);
     assert.deepEqual(manifest.list.downloadNames,['<unsafe>.md','missing.txt','journey.png']);
     assert.equal(manifest.list.downloadHrefs[2].startsWith('/api/artifacts/'),true);
-    assert.equal(manifest.list.fetchesAfterDownloads,1,'the manifest is read once');
+    assert.equal(manifest.list.fetchesAfterDownloads,1,'the manifest is read once: '+JSON.stringify(manifest.list.fetchedUrls));
     assert.equal(manifest.list.openedPosts,1,'opening it records its opened version once');
     assert.equal(manifest.child.heading,'Child report');
     assert.equal(manifest.tabsAfterOpen,2,'the entry opens as its own tab and the collection stays open');
