@@ -70,9 +70,9 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
         });
         await S.run("a task's page shows what blocks it and its cost", async () => {
             await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].find(x => /Write docs/.test(x.textContent)); b.click(); return true; })()`); await settle(600);
-            await waitFor(`!!document.querySelector('#team-panel-item .team-task-extra')`, 'the details under the facts (blocked by, cost)', 4000);
-            const t = await ev(`window.__na.text(document.getElementById('team-panel-item'))`);
-            assert.ok(/Blocked By\s*unmet\s*#1 — Fix the login bug/i.test(t), `Blocked by names the task: ${t.slice(0, 400)}`); assert.ok(/Cost\s*\$1\.50/.test(t), 'Cost');
+            await waitFor(`!!document.querySelector('#team-panel-item .team-task-extra') && !!document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"]')`, 'the details under the facts (cost) and the Linked list (blocked by)', 4000);
+            const t = await ev(`window.__na.text(document.getElementById('team-panel-item'))`), dep = await ev(`(() => { const r = document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"]'); return { name: r.querySelector('.ir-name').textContent, badges: [...r.querySelectorAll('.ir-badge')].map(b => b.textContent) }; })()`);
+            assert.ok(dep.name === '#1Fix the login bug' && dep.badges.includes('Unmet'), `Blocked by is a row of the Linked list (task #23861) naming the task, with its Unmet badge: ${JSON.stringify(dep)}`); assert.ok(/Cost\s*\$1\.50/.test(t), 'Cost');
         });
         await S.run("the description reads as the Inbox's does: Markdown bullets, and text from an agent is never markup (no script, no image, nothing runs)", async () => {
             await waitFor(`!!document.querySelector('#team-panel-item .team-task-md')`, 'the description is rendered', 4000);

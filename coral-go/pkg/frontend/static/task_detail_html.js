@@ -120,7 +120,8 @@ function _taskWorkflowHtml(task, onPage = false) {
             ${(workflow.gate_results || []).length ? `<div>Gate results: ${(workflow.gate_results || []).map(g => `<span class="task-gate-result ${g.passed ? 'passed' : 'failed'}">${escapeHtml(g.name || g.type)}: ${escapeHtml(g.details || (g.passed ? 'passed' : 'failed'))}</span>`).join(' · ')}</div>` : ''}
             ${workflow.parent_task_id ? `<div>Parent task #${Number(workflow.parent_task_id)}</div>` : ''}
             ${workflow.retry_of ? `<div>Retry of task #${Number(workflow.retry_of)}</div>` : ''}</details>`;
-        for (const input of workflow.inputs || []) html += `<details class="task-detail-section"><summary>Input from ${escapeHtml(input.board_id)} #${Number(input.task_id)} (${escapeHtml(input.outcome)})</summary>${(input.artifacts || []).map(artifactHtml).join('')}</details>`;
+        // on a task's page the inputs, the review's files and the result's files, links and texts are rows of its one Linked list (task_page_linked.js, task #23861)
+        if (!onPage) for (const input of workflow.inputs || []) html += `<details class="task-detail-section"><summary>Input from ${escapeHtml(input.board_id)} #${Number(input.task_id)} (${escapeHtml(input.outcome)})</summary>${(input.artifacts || []).map(artifactHtml).join('')}</details>`;
         if (workflow.completion_review) {
             const review = workflow.completion_review;
             const pool = reviewPoolInfo(task);
@@ -128,10 +129,10 @@ function _taskWorkflowHtml(task, onPage = false) {
             const note = [review.reason && review.reason !== 'review pending' ? escapeHtml(review.reason) : '', escapeHtml(review.message || '')].filter(Boolean).join('<br>');
             html += `<div class="task-detail-section"><div class="task-detail-label">Submitted for review · not accepted yet</div>
                 <div class="task-detail-body">Submitted by ${escapeHtml(review.submitted_by)}, ${escapeHtml(whenWords(review.submitted_at))}<br>Proposed result: ${escapeHtml(review.proposed_outcome)}${note ? `<br>${note}` : ''}</div>
-                ${(review.artifacts || []).map(artifactHtml).join('')}
+                ${onPage ? '' : (review.artifacts || []).map(artifactHtml).join('')}
                 ${pool ? `<div class="task-detail-body">${escapeHtml(pool.text)}<br>Review areas: ${escapeHtml(pool.areas.join(', ') || 'All areas')}</div>` : review.released_by ? `<div class="task-detail-body">Waiting for the Orchestrator to pick reviewers.<br>Released by ${escapeHtml(review.released_by)}, ${escapeHtml(whenWords(review.released_at))}${review.release_reason ? `: ${escapeHtml(review.release_reason)}` : ''}</div>` : '<div class="task-detail-body">The agent still holds this task. An orchestrator can release it with coral-board task release-review.</div>'}</div>`;
         }
-        const done = (workflow.artifacts || []).filter(a => !(onPage && /^coral:\/\/artifacts\//i.test(String(a.uri || '')))); // the page's own Artifacts section lists the stored files: each name once, and never a sha256 (walk 2)
+        const done = onPage ? [] : workflow.artifacts || [];
         if (done.length) html += `<div class="task-detail-section"><div class="task-detail-label">Completion artifacts</div>${done.map(artifactHtml).join('')}</div>`;
     }
     return html;
@@ -310,7 +311,7 @@ function _taskLiveCostHtml(liveCost) {
 
 /** What a task's page shows beyond its own facts (#7644): the instruction revision, the workflow with its review and artifacts, the verification line, the tasks it waits for and the cost. The same escaped markup as the dialog's. */
 export function taskExtraHtml(task, liveCost) {
-    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task, true) + _taskBlockedByHtml(task) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
+    return _verifyLine(task) + _taskRevisionHtml(task) + _taskWorkflowHtml(task, true) + _taskCostHtml(task) + _taskLiveCostHtml(liveCost);
 }
 
 export function _taskDetailHtml(task, liveCost) {
