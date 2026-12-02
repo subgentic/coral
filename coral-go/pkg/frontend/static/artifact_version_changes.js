@@ -1,3 +1,4 @@
+import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 /* The review dialog's version changes view (task #23425, the Operator-approved mock of task #23417): under the header, a Version picker, File / Changes, the earlier version to compare with, and what changed in the
  * text or Markdown source of the file since it: old and new line numbers, + and − signs, counts computed from the diff (never the uploader's own words). A resubmission opens on Changes against the version before
@@ -81,8 +82,8 @@ export function attachVersionChanges(dialog, hooks) {
     dialog.append(live); // at the dialog's end, as the version bar's own: the comments' live region stays the first one in the dialog
     (dialog.querySelector('.artifact-review') || dialog.querySelector('.artifact-viewer-header')).after(toolbar);
     const VIEW_KEY = 'coral.review.view'; // the person's last choice, File or Changes, wins on every open; Changes is the default only for a person who never chose (#23845)
-    const chosen = () => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'file' || v === 'changes' ? v : ''; } catch { return ''; } };
-    const choose = mode => { try { localStorage.setItem(VIEW_KEY, mode); } catch { /* the choice lasts for this open only */ } };
+    const chosen = () => { const v = browserLocal.get(VIEW_KEY); return v === 'file' || v === 'changes' ? v : ''; };
+    const choose = mode => { browserLocal.set(VIEW_KEY, mode); /* a blocked store keeps the choice for this open only */ };
     let flip = false;
     const say = msg => { flip = !flip; live.textContent = msg + (flip ? '' : ' '); };
 
