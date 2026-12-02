@@ -967,6 +967,9 @@ func normalizeLabel(s string) string {
 	return strings.TrimRight(s, "›>❯▶ ")
 }
 
+// answerLockWait is how long a person's answer waits for the agent's lock: well inside the 30 s a Hub connector gives a request (#23706).
+var answerLockWait = 10 * time.Second
+
 // AnswerPrompt selects an option of the prompt open in the agent's terminal.
 // The screen is re-read first: the digit is sent only if that option still
 // has the label the user clicked, so a prompt that changed or closed is
@@ -1002,7 +1005,12 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	// One prompt is answered or closed by one sender at a time: a person's answer waits for Coral's own close or pick to finish, and each re-reads the screen inside the lock (agent_lock.go). The key is the
 	// validated session's own id, the one every watcher locks on, so a request can never take a different key for the same prompt (a name is not one: the target is validated by its session id above).
-	defer h.lockAgent(target.SessionID)()
+	unlock, locked := h.lockAgentWithin(r.Context(), target.SessionID, answerLockWait)
+	if !locked { // a stuck close or pick holds the agent: said at once with nothing sent, never held until the connector in front of a Hub gives up (#23706)
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "Coral is still busy with this agent's prompt. Try the answer again in a moment.", "code": "answer_busy", "not_sent": true})
+		return
+	}
+	defer unlock()
 	h.touch(r, body.SessionID, board.TouchAnswer)    // the Operator answers an agent's question (#11225): counted before the keys go, so a typed answer is not counted twice
 	if body.SessionID != "" && humanInputCaller(r) { // the Inbox's numbers (#7512): the wait's kind and age, never the agent or the answer
 		st := h.deriveSingleSessionState(r.Context(), body.SessionID, 0)

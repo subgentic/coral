@@ -61,3 +61,31 @@ func TestAnAnswerWithNoSessionIdIsRefusedBeforeAnyLock(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode, "a name alone does not name the target")
 	assert.Zero(t, handler.locks.size(), "and no lock, by name or otherwise, was taken")
 }
+
+// Task #23706: an answer that cannot get the agent's lock says so in a few seconds, in the dashboard's own words, and sends nothing. It used to wait for as long as the holder held it, and through a Hub the connector gave up on
+// the request after 30 s: the person read "This computer is not responding" for a press that had not been sent at all.
+func TestAnAnswerThatCannotTakeTheLockInTimeSaysNothingWasSent(t *testing.T) {
+	const sid = "00000000-0000-0000-0000-00000000a3a3"
+	server, handler, term, ss := setupSessionsTestServer(t)
+	require.NoError(t, ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: "claude", AgentName: "lock-agent", WorkingDir: "/tmp/test"}))
+	term.addSession("lock-agent", "/tmp/test")
+	old := answerLockWait
+	answerLockWait = 200 * time.Millisecond
+	t.Cleanup(func() { answerLockWait = old })
+	unlock, ok := handler.tryLockAgent(sid) // a close or pick that is stuck on the terminal
+	require.True(t, ok)
+	defer unlock()
+
+	b, _ := json.Marshal(map[string]any{"n": 1, "label": "Yes", "session_id": sid, "agent_type": "claude"})
+	start := time.Now()
+	resp, err := http.Post(server.URL+"/api/sessions/live/lock-agent/answer-prompt", "application/json", bytes.NewReader(b))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var body map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	assert.Less(t, time.Since(start), 5*time.Second, "the answer does not wait for the holder")
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	assert.Equal(t, "answer_busy", body["code"])
+	assert.Equal(t, true, body["not_sent"], "the person is told nothing was sent")
+	assert.Empty(t, term.raw["lock-agent"], "no key went")
+}

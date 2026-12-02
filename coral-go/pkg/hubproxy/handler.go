@@ -271,7 +271,7 @@ func (h *Handler) proxyHTTP(w http.ResponseWriter, r *http.Request, id string, t
 				h.writeCodedErr(w, http.StatusRequestTimeout, msg, deadlines.uploadCut(), id)
 				return
 			}
-			h.writeUpstreamErr(w, req.Context(), id, err)
+			h.writeUpstreamErrFor(w, req, id, err)
 		},
 	}
 	rp.ServeHTTP(deadlineWriter(w), request)
@@ -442,6 +442,25 @@ func (d *deadlineResponseWriter) Flush() {
 
 // Unwrap lets http.ResponseController reach the connection's own methods.
 func (d *deadlineResponseWriter) Unwrap() http.ResponseWriter { return d.ResponseWriter }
+
+// writeUpstreamErrFor is writeUpstreamErr for a request whose method is known. A write the machine's connector cut short (an upstream error with no status of the machine's own: its local request took too long or failed)
+// reached the machine, so whether it happened is unknown (#23706): 502 outcome_unknown, the answer the dashboard words as "That may have reached the computer. Check before trying again.", and the machine is not marked
+// unreachable, as it answered. A read is tried again at no cost and keeps the outage answer.
+func (h *Handler) writeUpstreamErrFor(w http.ResponseWriter, req *http.Request, id string, err error) {
+	var se *tunnel.StreamError
+	if req != nil && errors.As(err, &se) && se.Code == tunnel.CodeUpstream && se.Status == 0 {
+		switch req.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			h.writeCodedErr(w, http.StatusBadGateway, "outcome_unknown", "outcome_unknown", id)
+			return
+		}
+	}
+	ctx := context.Background()
+	if req != nil {
+		ctx = req.Context()
+	}
+	h.writeUpstreamErr(w, ctx, id, err)
+}
 
 func (h *Handler) writeUpstreamErr(w http.ResponseWriter, ctx context.Context, id string, err error) {
 	var se *tunnel.StreamError

@@ -1,6 +1,10 @@
 package routes
 
-import "sync"
+import (
+	"context"
+	"sync"
+	"time"
+)
 
 // One lock per agent, for everything that sends keys to answer or close a prompt on its screen: a person's answer (AnswerPrompt), auto-accept, auto-accept of the recommended
 // decision and the dialog timeout. Each re-reads the screen (and the AskID) INSIDE the lock before any key, so two of them can never both act on one prompt. A person's answer waits
@@ -73,6 +77,28 @@ func (h *SessionsHandler) tryLockAgent(sessionID string) (unlock func(), ok bool
 	if !e.mu.TryLock() {
 		h.locks.unref(sessionID, e)
 		return nil, false
+	}
+	return h.locks.release(sessionID, e), true
+}
+
+// lockAgentWithin is lockAgent for a person's press: it waits at most d (and no longer than ctx lives) and reports ok false when the lock is still held, so the press can say nothing was sent instead of hanging until the
+// connector in front of a Hub gives up on it (#23706). sync.Mutex has no timed lock, so it tries every few milliseconds.
+func (h *SessionsHandler) lockAgentWithin(ctx context.Context, sessionID string, d time.Duration) (unlock func(), ok bool) {
+	e := h.locks.ref(sessionID)
+	deadline := time.NewTimer(d)
+	defer deadline.Stop()
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
+	for !e.mu.TryLock() {
+		select {
+		case <-deadline.C:
+			h.locks.unref(sessionID, e)
+			return nil, false
+		case <-ctx.Done():
+			h.locks.unref(sessionID, e)
+			return nil, false
+		case <-tick.C:
+		}
 	}
 	return h.locks.release(sessionID, e), true
 }
