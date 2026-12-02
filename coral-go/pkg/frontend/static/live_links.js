@@ -1,9 +1,11 @@
 import { importOnce } from './import_once.js';
 // Shared local Live reads (#21030). No timer, remote proxy or enabling request.
 const { answeredLocally } = await importOnce('./owner_refusal.js');
-let links = [], pending = null, closed = false;
+let links = [], pending = null, closed = false, teamOpen = true;
 const changed = new Set();
 export const liveLinks = () => links;
+// Whether a team link can be made on this computer: false while only the one-agent scope is open (#23720), when the team's Settings shows no Coral Live section.
+export const liveTeamOpen = () => teamOpen;
 export const onLiveLinks = fn => { changed.add(fn); return () => changed.delete(fn); };
 export const attentionLinks = () => links.filter(l => l.state === 'live' || (l.state === 'paused' && l.paused_reason === 'not_reconfirmed'));
 export async function localLiveLinks(team, signal) {
@@ -20,6 +22,7 @@ export async function localLiveLinks(team, signal) {
             if (!Array.isArray(data.links)) return null;
             const different = JSON.stringify(data.links) !== JSON.stringify(links);
             links = data.links;
+            teamOpen = data.team_open !== false;
             if (different) for (const notify of changed) notify();
             return links;
         } catch { return null; }
