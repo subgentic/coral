@@ -29,24 +29,24 @@ export const sortTasks = (rows, sort, ctx) => {
 
 /**
  * rows: the tasks to show, already filtered; o: { project, st (the table state), ctx (rowCtx), sort, onSort(key, dir), group (a function task -> { key, label } or null), collapsed (Set of group keys), onToggle(key),
- *   goalCount(goalKey) -> { done, total }, open(task), bulk (the selection bar's actions), onSelect() (the selection changed: draw the bar), grouped }.
+ *   goalCount(goalKey) -> { done, total }, open(task), bulk (the selection bar's actions), onSelect() (the selection changed: draw the bar), grouped, scoped (the rows of one goal, on its page: no Goal column or fact, task #23710) }.
  * Returns the list element.
  */
 export function taskRows(rows, o) {
     const archived = isArchived(o.project) || (state.liveSessions || []).some(a => inTeam(a, o.project) && a.team_archived);
-    const phone = o.phone ?? isPhoneLayout(), table = !phone, grouped = !!o.group, st = o.st, byKey = new Map(rows.map(t => [keyOf(t), t]));
+    const phone = o.phone ?? isPhoneLayout(), table = !phone, grouped = !!o.group, noGoal = grouped || !!o.scoped, st = o.st, byKey = new Map(rows.map(t => [keyOf(t), t]));
     for (const t of rows) st.rowCache.set(keyOf(t), t);
     for (const k of [...st.selected]) if (!byKey.has(k)) st.selected.delete(k); // a task that is gone is not selected
     const list = rowList({ kind: 'task', label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
     if (table) {
         // The Goal column goes when the list is too narrow for a 24-character Task and a 16-character Goal beside the short columns (about 1024 px of window); the Task keeps the room.
-        const setCols = (noGoal) => {
-            const tracks = ['minmax(15rem, 2.4fr)', ...(grouped || noGoal ? [] : ['minmax(10rem, 1.3fr)']), '4.5rem', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
+        const setCols = (narrow) => {
+            const tracks = ['minmax(15rem, 2.4fr)', ...(noGoal || narrow ? [] : ['minmax(10rem, 1.3fr)']), '4.5rem', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
             list.style.setProperty('--ir-cols', `var(--ir-sel-cw) ${tracks.join(' ')}`);
-            list.classList.toggle('tasks-no-goal', !grouped && noGoal);
+            list.classList.toggle('tasks-no-goal', !noGoal && narrow);
         };
         setCols(false);
-        if (!grouped && typeof ResizeObserver === 'function') {
+        if (!noGoal && typeof ResizeObserver === 'function') {
             let last = false;
             new ResizeObserver(() => { const w = list.clientWidth, no = w > 0 && w < NO_GOAL_UNDER; if (no !== last) { last = no; setCols(no); } }).observe(list);
         }
@@ -64,7 +64,7 @@ export function taskRows(rows, o) {
         if (e?.shiftKey && st.anchor != null) { const seq = order(), a = seq.findIndex(x => keyOf(x) === st.anchor), b = seq.findIndex(x => x === t); if (a >= 0 && b >= 0) for (let j = Math.min(a, b); j <= Math.max(a, b); j++) setSel(seq[j], on); else setSel(t, on); } else setSel(t, on);
         st.anchor = keyOf(t); sync();
     };
-    if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(grouped ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
+    if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(noGoal ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
         sort: o.sort ? { ...o.sort, key: o.sort.key === 'task' ? 'name' : o.sort.key } : null, onSort: (key, dir) => o.onSort(key === 'name' ? 'task' : key, dir),
         select: { ...all(), label: 'Select all tasks', onChange: on => { for (const t of rows) setSel(t, on); st.anchor = null; sync(); } } }));
     const goalTitleOf = t => t.goal_title || o.ctx.goalTitleOf(t.goal_id);
@@ -76,8 +76,8 @@ export function taskRows(rows, o) {
         const m = { kind: 'task', kindLabel: 'Task', key: keyOf(t), id: t.id, state: s.key, cls: 'tasks-row', title: t.title, status: { text: archived && s.key === 'in_progress' ? 'Team archived' : s.word, tone: archived ? 'neutral' : tone }, time: { at: t.updated_at || t.created_at }, done: s.key === 'completed', data: { 'task-id': String(t.id) },
             open: { run: () => o.open(t) }, actions: [{ label: 'Open', title: `Open task #${t.id}`, primary: s.word === 'In review', run: () => o.open(t) }],
             select: { checked: st.selected.has(keyOf(t)), onChange: (on, e) => pick(t, on, e) } };
-        if (table) m.cols = [...(grouped ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
-        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
+        if (table) m.cols = [...(noGoal ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
+        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [!o.scoped && t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
         if (archived && s.key === 'in_progress') m.context = [...(m.context || []), 'Saved task state: In progress'];
         if (child) m.depth = 1;
         return m;

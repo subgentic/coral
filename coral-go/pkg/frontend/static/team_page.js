@@ -591,7 +591,7 @@ async function focusGoalTask(id) {
     let heldSince = -1;
     const mine = focusingTask = (focusingTask || 0) + 1; // a later Back (or a later call) ends this one: two loops of one page never both put the focus back (#11980)
     for (let i = 0; i < 160 && mine === focusingTask; i++) {
-        const target = document.querySelector(`#team-panel-goals .goal-list .dt-primary[data-task-id="${Number(id)}"]`);
+        const target = document.querySelector(`#team-panel-goals .goal-list .ir-row[data-task-id="${Number(id)}"] .ir-name`); // the goal's Tasks tab is the shared rows (task #23710): the row's title button
         if (target && S.tab === 'goals') {
             const on = document.activeElement;
             if (on === target) { if (heldSince < 0) heldSince = i; if (i - heldSince >= 10) return; }

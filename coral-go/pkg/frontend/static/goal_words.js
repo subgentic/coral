@@ -99,18 +99,6 @@ export const requireGoalNote = 'Tasks without a goal are refused on this board (
 /** The line that says the other boards are elsewhere, drawn only while the Hub is connected. */
 export const otherBoardsNote = 'Other boards and computers: in Coral Hub';
 
-/** The bar's accessible name is the sentence; this is the part widths a CSS bar needs (done, active, blocked as shares of the task total; queued is the track). */
-export function rollupShares(rollup) {
-    const r = rollup || {};
-    const n = (x) => Math.max(0, Number(x) || 0);
-    const total = n(r.done) + n(r.active) + n(r.blocked) + n(r.queued);
-    if (!total) return { done: 0, active: 0, blocked: 0 };
-    return { done: n(r.done) / total, active: n(r.active) / total, blocked: n(r.blocked) / total };
-}
-
-/** The goal page's bar draws what its sentence counts, "2 of 4 tasks done": the done share, in the done colour, and nothing else. Active and blocked tasks are not progress; they used to be drawn in blue and amber, so "0 of 4 done" beside a half-full bar, and a finished goal's bar looked blue, never green (walk 27, #16629). */
-export const doneShare = (rollup) => rollupShares(rollup).done;
-
 /** Which goals a filter keeps, and how many each chip counts. */
 export const keepsGoal = (which, goal) => which === 'all' || String(goal && goal.state || '').toLowerCase() === which;
 export function filterCounts(goals) {

@@ -110,9 +110,10 @@ const team = 'walk2-' + Date.now().toString(36);
             await ev(`(() => { const a = [...document.querySelectorAll('#group-table-view .goal-decision-flat .ir-refs .ir-link')][0]; a?.click(); return true; })()`);
             await waitFor(`!!document.querySelector('.goals-detail-title')`, `${at}goal A's page`, 15000);
             await ev(`document.querySelector('#goal-tab-tasks')?.click(); true`);
-            await waitFor(`document.querySelectorAll('.goal-side-group').length >= 2`, `${at}the Open and Done groups`, 15000);
-            const cols = await ev(`[...document.querySelectorAll('.goal-side-group')].map(h => { const t = h.nextElementSibling?.matches('.dt-wrap, .data-table, table') ? h.nextElementSibling : h.nextElementSibling?.querySelector('table'); return t ? [...t.querySelectorAll('thead th')].map(th => Math.round(th.getBoundingClientRect().left)) : null; })`);
-            assert.ok(cols.every(Boolean) && JSON.stringify(cols[0]) === JSON.stringify(cols[1]), `${at}Open and Done share their column starts: ` + JSON.stringify(cols));
+            await waitFor(`document.querySelectorAll('.goal-list .ir-row.ir-done[data-task-id]').length >= 1 && document.querySelectorAll('.goal-list .ir-row[data-task-id]:not(.ir-done)').length >= 1`, `${at}open and done tasks in one list`, 15000);
+            // one list of the shared rows (task #23710; it was an Open and a Done table): an open and a done row start their columns at the same x
+            const cols = await ev(`[document.querySelector('.goal-list .ir-row[data-task-id]:not(.ir-done)'), document.querySelector('.goal-list .ir-row.ir-done[data-task-id]')].map(r => [...r.querySelectorAll('[data-col]')].filter(c => c.getClientRects().length).map(c => c.dataset.col + ':' + Math.round(c.classList.contains('ir-time') || c.classList.contains('ir-end') ? c.getBoundingClientRect().right : c.getBoundingClientRect().left)))`);
+            if (!mobile) assert.ok(cols.every(c => c.length) && JSON.stringify(cols[0]) === JSON.stringify(cols[1]), `${at}open and done rows share their column starts (an end-aligned one, its end): ` + JSON.stringify(cols));
 
             // 15: "Open on team page" is a button; 6: the task page lists a stored file once, with no sha256
             const hex = 'ab'.repeat(32);

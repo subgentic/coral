@@ -1,2 +1,5 @@
 /* The goal's own page (#15166, walk 6: 'Done is not stated'): its state says its word on a phone too; the lists keep the dot alone (goals.css). */
 @media (max-width: 600px) { .goals-detail-line .state-word { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } }
+/* The goal's progress line over its tabs is the goal rows' own (task #23710); here it has a line of room under the details. The Tasks tab's toolbar keeps the team toolbar's look with a gap under it. */
+.goal-main > .ir-prog { display: flex; align-items: center; margin: 14px 0 6px; }
+.goal-tasks-bar { margin-bottom: 8px; }

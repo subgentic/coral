@@ -59,7 +59,7 @@ const { coralReady } = require('./helpers/wait');
         for (const [width, mobile] of [[1280, false], [390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await load(`/inbox/goals/${board}/${id}`);
-            await waitFor(`!!document.querySelector('#inbox-page .goal-head-actions .goals-close') && /^1 of/.test(document.querySelector('#inbox-page .goals-progress').textContent.trim())`, 'the goal page with its task done', 15000);
+            await waitFor(`!!document.querySelector('#inbox-page .goal-head-actions .goals-close') && (document.querySelector('#inbox-page .goal-main > .ir-prog')?.textContent.trim() || '').startsWith('1/')`, 'the goal page with its task done', 15000);
             const strip = await ev(`(() => { const p = document.querySelector('#inbox-page'); return { box: !!p.querySelector('.goals-alldone, [aria-label="All tasks done"]'), words: /Is that true|Close as done/.test(p.textContent), notYet: [...p.querySelectorAll('.goal-head-actions .goals-not-yet')].map(b => b.textContent.trim()) }; })()`);
             // the old all-done box stays gone; the header now offers Not yet beside Close goal, as the goal's item in Needs you does (#12248)
             assert.deepEqual(strip, { box: false, words: false, notYet: ['Not yet'] }, `${width} px: a goal with all its tasks done has no all-done box, and Not yet is in the header: ${JSON.stringify(strip)}`);

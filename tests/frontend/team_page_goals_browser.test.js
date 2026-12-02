@@ -69,7 +69,7 @@ const GOAL = 'Explore goals with two teams';
                 assert.ok(await ev(`!!window.__tp.find('button, a', /^(\\u2190\\s*)?Goals$/)`), 'a back link named Goals');
                 // the goal's tasks are one list under a Tasks | Artifacts tab strip, in the goal's own pane (#8914)
                 assert.equal(await ev(`!!window.__tp.page().querySelector('.goal-side, .goal-tasks-open')`), false, 'no right-hand Tasks column and no phone Tasks button');
-                assert.equal(await ev(`window.__tp.page().querySelectorAll('.goal-list .dt-primary').length`), 3, 'the goal\'s three tasks are rows of the list under the strip');
+                assert.equal(await ev(`window.__tp.page().querySelectorAll('.goal-list .ir-row[data-task-id] .ir-name').length`), 3, 'the goal\'s three tasks are rows of the list under the strip');
                 assert.ok(await ev(`!!window.__tp.find('button', /^Add task$/i)`), 'Add task');
                 assert.ok(await ev(`!!window.__tp.find('button', /^Mark done/i)`), 'Mark done'); // Add task and Mark done are the buttons at every width, the rest is in More (#15832)
                 const head = await ev(`(() => { const h = document.querySelector('.goal-back-row'), names = h ? [...h.querySelectorAll('.goal-head-actions .btn')].map(b => b.textContent.trim()) : []; return { names, primary: !!h && !!h.querySelector('.goal-head-actions .goals-close.btn-primary'), addPrimary: !!h && !!h.querySelector('.goal-head-actions .goals-add-task.btn-primary'), bar: !!document.querySelector('.goals-pinbar') }; })()`);

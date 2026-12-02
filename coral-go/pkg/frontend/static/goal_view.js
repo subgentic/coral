@@ -41,12 +41,13 @@ const { openDetailPane, closeDetailPane } = await importOnce('./detail_pane.js')
 const { moreMenu } = await importOnce('./more_menu.js'); // lazy: its failure is retried (the shared More menu, #13119)
 const DT = await importOnce('./data_table.js');
 const { el } = DT;
-const TV = await importOnce('./tasks_view.js');
+const [TR, Toolbar, TB, { parts }] = await Promise.all([importOnce('./team_tasks_rows.js'), importOnce('./team_toolbar.js'), importOnce('./task_bulk.js'), importOnce('./inbox_row.js')]); // the Tasks tab is the team Tasks tab's shared rows and toolbar, scoped to the goal (task #23710)
 await loadStyles('pictures.css'); // the picture rules load with this module, before anything draws (page_weight: not at start)
 await loadStyles('goal_close.css'); // the Close dialog's phone card (not at start: page_weight, #15163)
 await loadStyles('goal_page.css'); // the page's own few rules (#15166)
 const { bindStartupWaits } = await importOnce('./team_startup_waits.js');
 const PAGE = 50;
+const SORTS = [['updated', 'desc', 'Updated \u2193'], ['updated', 'asc', 'Updated \u2191'], ['task', 'asc', 'Task'], ['agent', 'asc', 'Agent'], ['status', 'asc', 'Status']]; // a phone's Sort select, as on the team Tasks tab
 
 /** Mount one goal; each mount owns its task pages, search and phone screen. */
 /** Shared JSON reader for this goal's page and its expanded ledger contents. */
@@ -120,7 +121,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         t.shown = Math.min(t.rows.length, t.shown + PAGE);
         drawDetail();
         say(W.tasksShownText(t.shown, taskTotal(goalById(id), t)));
-        const first = root.querySelectorAll('.goals-detail-col .dt-primary')[before]; // focus goes to the first task that was not there before
+        const first = root.querySelectorAll('.goal-list .ir-row[data-task-id] .ir-name')[before]; // focus goes to the first task that was not there before
         if (first) first.focus();
     }
 
@@ -130,13 +131,6 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
     function stateChip(goal) {
         const c = DT.chip(W.stateWord(goal), `goal-state-${goal.state || 'unknown'}`); c.classList.remove('dt-chip');
         return c;
-    }
-
-    function rollupBar(rollup) {
-        const bar = el('span', 'goal-rollup'); bar.setAttribute('aria-hidden', 'true'); // the sentence beside the bar says the same: a reader hears it once (#7250)
-        const done = W.doneShare(rollup); // only the done share: the bar says what "N of M tasks done" says (#16629)
-        if (done) { const seg = el('span', 'goal-rollup-done'); seg.style.width = `${(done * 100).toFixed(1)}%`; bar.append(seg); }
-        return bar;
     }
 
     function backButton(text, onClick) {
@@ -238,16 +232,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         const openLeft = g.rollup.active + g.rollup.blocked + g.rollup.queued;
         if ((g.state === 'done' || g.state === 'dropped') && openLeft) main.append(el('p', 'goals-note goals-closed-open', W.closedWithOpenText(openLeft)));
         const total = totalOf(g.rollup);
-        // "2 of 3 tasks done" (#7878): "3 tasks" is a link to the team Tasks tab with this goal chosen
-        const progress = el('p', 'goals-tasks-head goals-progress');
-        if (total) {
-            const n = (g.state === 'done' || g.state === 'dropped') && openLeft ? openLeft : total, noun = `${n} ${n === 1 ? 'task' : 'tasks'}`, link = btn('goals-tasks-link', noun, () => window.openTeamPage?.(model.project, { tab: 'tasks', query: `goal=${g.id}` }));
-            link.setAttribute('aria-label', `${noun}: show them in the Tasks tab`);
-            if ((g.state === 'done' || g.state === 'dropped') && openLeft) progress.append(document.createTextNode(`${g.state === 'done' ? 'Done' : 'Dropped'}, `), link, document.createTextNode(' left open')); // a closed goal's tasks are not "0 of 1 done" beside Done (#10717)
-            else progress.append(document.createTextNode(`${doneOf(g.rollup)} of `), link, document.createTextNode(' done'));
-        } else progress.hidden = true; // the tasks list below says "No tasks yet" once (#11027: it was said twice)
-        main.append(progress);
-        if (total) main.append(rollupBar(g.rollup));
+        if (total) main.append(parts.progress(doneOf(g.rollup), total)); // the goal rows' progress line ("443/451 tasks done" over its bar, task #23710); a closed goal's open tasks are the note above
         main.append(el('p', 'goals-note goals-updating', rowsAgree(g) ? '' : 'Updating…')); // the column says it too, and is aria-busy
         main.append(drawTabs(g)); // the Tasks | Artifacts strip and the list under the goal's details (#8914)
         return h;
@@ -273,7 +258,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
 
     function markPreviewRow() {
         const selected = (!previewEl.hidden && previewEl.dataset.goalArtifactKey) || preview.rowKey;
-        for (const tr of root.querySelectorAll('.goal-list tr[data-key], .goal-list [data-file-key]')) { if (selected && (tr.dataset.key || tr.dataset.fileKey) === selected) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); }
+        for (const tr of root.querySelectorAll('.goal-list tr[data-key], .goal-list [data-file-key], .goal-list .ir-row')) { if (selected && (tr.dataset.key || tr.dataset.fileKey || tr.dataset.rowKey) === selected) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); }
     }
     function closePreview(restoreFocus = false) { if (!previewEl.hidden) closeDetailPane({ restoreFocus }); }
     /** What closing the pane does: the list has the whole width again, the row is no longer current, and the keyboard is back on the row that opened it (#8830). */
@@ -281,7 +266,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         clearArtifactReview();
         const rowKey = preview.rowKey; preview.key = ''; preview.rowKey = '';
         splitEl()?.classList.remove('goal-split-open'); markPreviewRow(); queueMicrotask(namePane); // the pane is put away after this runs
-        (opener && opener.isConnected ? opener : root.querySelector(`.goal-list tr[data-key="${CSS.escape(rowKey)}"] .dt-primary`))?.focus?.({ preventScroll: true });
+        (opener && opener.isConnected ? opener : root.querySelector(`.goal-list tr[data-key="${CSS.escape(rowKey)}"] .dt-primary, .goal-list .ir-row[data-row-key="${CSS.escape(rowKey)}"] .ir-name`))?.focus?.({ preventScroll: true });
     };
     // The pane is named for what it shows, and where it is the whole screen (a narrow one) it is a dialog, not a region beside the list (#8952).
     const narrowQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 900px)') : null;
@@ -294,8 +279,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
     narrowQuery?.addEventListener?.('change', namePane);
     function opened(opener, key) {
         namePane();
-        const tr = opener && opener.closest && opener.closest('tr, [data-file-key]');
-        preview.key = key; preview.rowKey = tr ? tr.dataset.key || tr.dataset.fileKey || '' : '';
+        const tr = opener && opener.closest && opener.closest('tr, [data-file-key], .ir-row');
+        preview.key = key; preview.rowKey = tr ? tr.dataset.key || tr.dataset.fileKey || tr.dataset.rowKey || '' : '';
         splitEl()?.classList.add('goal-split-open'); markPreviewRow();
         if (initialTab === 'artifacts' && model.tab === 'artifacts' && narrowQuery?.matches) previewEl.scrollIntoView({ block: 'start' });
     }
@@ -354,19 +339,38 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (!tasks) { list.append(el('p', 'goals-note', 'Loading tasks\u2026')); return; }
         if (tasks.failed !== undefined) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, W.failedText(tasks.failed).replace('Goals', 'Tasks')), btn('btn btn-small', 'Retry', () => loadTasks(g.id))); list.append(f); return; }
         if (!tasks.rows.length) { list.append(el('p', 'goals-note', 'No tasks yet.' + (g.madeByOrchestrator ? ' The Orchestrator made this goal and has not planned it.' : g.toldAt ? ` The Orchestrator was told ${whenText(g.toldAt)} and has not planned it.` : ' Nobody has been told about this goal.'))); return; } // who has the goal, said where the person looks (#11880)
-        const shown = tasks.rows.slice(0, tasks.shown);
-        const groups = [['Open', shown.filter(t => !isDone(t))], ['Done', shown.filter(isDone).sort((a, b) => b.id - a.id)]]; // the newest done task first
-        for (const [name, rows] of groups) {
-            if (!rows.length) continue;
-            list.append(el('h3', 'goal-side-group', `${name} ${rows.length}`), TV.tasksTable('goal', rows.map(taskOf), { label: `${name} tasks of ${g.title}`, ctx: { goalTitleOf: (gid) => (goalById(gid) || {}).title || `Goal ${gid}` },
-                open: (task, tr) => openPreviewTask(task, tr.querySelector('.dt-primary')), fold: 'none', sortBar: false, bare: true, layout: 'fixed', tweak: cols => cols.map(c => (c.key === 'state' ? { ...c, width: '8rem' } : c)), state: sideState(g.id, name) }).el); // Open and Done share one set of columns and one set of widths, so their cells line up (walk 2); a fixed table lays out from its heads, so State names its width (without it the column was 0 wide and its sort button off the screen, task #23535)
+        // The team Tasks tab's rows and toolbar, scoped to this goal (task #23710): the search, the Open / Done / All pills, a sort by any column head (a phone's Sort select), a row's check and the selection bar
+        const v = viewOf(g.id), st = v.st, phone = isPhoneLayout(), q = v.q.trim().toLowerCase(), done = t => t.status === 'completed';
+        const read = tasks.rows.slice(0, tasks.shown).map(taskOf), rows = [...read.filter(t => !done(t)), ...read.filter(done).sort((a, b) => b.id - a.id)]; // unsorted: the open tasks, then the newest done
+        const shown = rows.filter(t => (v.filter === 'all' || (v.filter === 'done') === done(t)) && (!q || String(t.title || '').toLowerCase().includes(q) || `#${t.id}` === q || String(t.id) === q));
+        const all = taskTotal(g, tasks), count = { open: all - g.rollup.done, done: g.rollup.done, all };
+        const bar = Toolbar.build({ id: `goal-tasks-search-${g.id}`, label: `Search the tasks of ${g.title}`, placeholder: 'Search tasks', value: v.q, onSearch: text => { v.q = text; drawPage(); },
+            pills: { label: 'Show tasks that are', current: v.filter, items: [['open', 'Open'], ['done', 'Done'], ['all', 'All']].map(([key, label]) => ({ key, label, count: count[key] })), onPick: key => { v.filter = key; drawPage(); } } });
+        bar.classList.add('goal-tasks-bar');
+        if (phone) {
+            const pick = el('select', 'field list-bar-select tasks-sort-select'), cur = `${st.sort?.key}:${st.sort?.dir}`; pick.setAttribute('aria-label', 'Sort tasks');
+            for (const [k, d, label] of SORTS) { const o = el('option', null, `Sort: ${label}`); o.value = `${k}:${d}`; o.selected = `${k}:${d}` === cur; pick.append(o); }
+            pick.addEventListener('change', () => { const [key, dir] = pick.value.split(':'); st.sort = { key, dir }; drawPage(); });
+            bar.append(pick);
+        }
+        list.append(bar);
+        if (!shown.length) { const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', q ? 'No tasks match this search.' : 'No tasks match this filter.'), btn('btn empty-state-action', 'Show all', () => { v.filter = 'all'; v.q = ''; drawPage(); })); list.append(e); }
+        else {
+            const ctx = { goalTitleOf: gid => (goalById(gid) || {}).title || `Goal ${gid}`, openGoal: () => {}, noGoal: '' };
+            const tb = TR.taskBar(st, { contextKey: `${model.project}:goal:${g.id}`, actions: TB.taskBulkActions(model.project, () => { st.selected.clear(); st.anchor = null; loadTasks(g.id); }), ...(phone ? { iconBar: true, clearLabel: 'Cancel' } : {}) }, () => { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; drawPage(); });
+            const rowsEl = TR.taskRows(TR.sortTasks(shown, st.sort, ctx), { project: model.project, phone, st, ctx, scoped: true, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; drawPage(); },
+                onSelect: () => { tb.draw(); Toolbar.mountSelection(bar, st.selected.size ? tb.bar : null); },
+                open: task => openPreviewTask(task, rowsEl.querySelector(`.ir-row[data-task-id="${task.id}"] .ir-name`)), openFiles: task => openPreviewTask(task, rowsEl.querySelector(`.ir-row[data-task-id="${task.id}"] .ir-name`)) });
+            rowsEl.setAttribute('aria-label', `Tasks of ${g.title}, ${shown.length}`);
+            tb.draw(); Toolbar.mountSelection(bar, st.selected.size ? tb.bar : null);
+            list.append(rowsEl, tb.live);
         }
         const total = taskTotal(g, tasks), left = Math.max(tasks.rows.length - tasks.shown, 0) || (tasks.cursor ? Math.max(total - tasks.shown, 1) : 0);
         if (left) list.append(btn('btn goals-more', W.showMoreText(left, PAGE), () => showMoreTasks(g.id)));
         if (tasks.moreFailed) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, tasks.moreFailed)); list.append(f); }
     }
-    const sideStates = new Map();
-    const sideState = (gid, name) => { const k = `${gid}:${name}`; if (!sideStates.has(k)) sideStates.set(k, DT.tableState()); return sideStates.get(k); };
+    const taskViews = new Map(); // a goal's Tasks tab: its pill, search, sort and selection, kept across drawings
+    const viewOf = gid => { if (!taskViews.has(gid)) taskViews.set(gid, { filter: 'all', q: '', st: DT.tableState() }); return taskViews.get(gid); };
 
     /** The Artifacts list: one mount for the goal on show, its node moved into each drawing, so what is loaded stays while the page is drawn again. */
     function artifactsList(list, g) {
