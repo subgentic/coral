@@ -95,6 +95,7 @@ func TestARunWithNothingNewIsSkippedWithoutACall(t *testing.T) {
 	assert.Equal(t, before, m.calls, "no call was made")
 	// a transcript that grew is distilled again
 	f.transcript("aaaaaaaa-0002", "more work of Dev")
+	a.Now = func() time.Time { return time.Date(2026, 11, 8, 3, 30, 0, 0, time.UTC) } // the next night: a team runs once a night
 	res = a.Run(f.ctx, "auto2")
 	assert.Contains(t, res.Reason, "distilled")
 	assert.Greater(t, m.calls, before)
@@ -119,23 +120,20 @@ func TestAcceptingACandidateKeepsThePreviousVersionForARevert(t *testing.T) {
 	assert.Error(t, AcceptKnowledgeCandidate(f.dir, "auto3"), "nothing left to accept")
 }
 
-func TestOnlyFiveRunsAreMadeADayOnAComputer(t *testing.T) {
+func TestATeamRunsOnceANightAndASkippedRunSaysSkipped(t *testing.T) {
 	f := newAutoTeam(t, "auto4")
 	resetAutoDay(t, f)
 	m := &fakeModel{}
 	a := autoFor(f, m)
-	for i := 0; i < AutoKnowledgeDailyCap; i++ {
-		f.transcript("aaaaaaaa-0001", fmt.Sprintf("work number %d", i))
-		res := a.Run(f.ctx, "auto4")
-		require.Contains(t, res.Reason, "distilled", "run %d: %s", i, res.Reason)
-	}
-	f.transcript("aaaaaaaa-0001", "work after the limit")
+	f.transcript("aaaaaaaa-0001", "work one")
+	require.Contains(t, a.Run(f.ctx, "auto4").Reason, "distilled")
+	f.transcript("aaaaaaaa-0001", "work after the run")
 	before := m.calls
 	res := a.Run(f.ctx, "auto4")
-	assert.Equal(t, "completed", res.State)
-	assert.Equal(t, fmt.Sprintf("skipped: the limit of %d runs a day was reached", AutoKnowledgeDailyCap), res.Reason)
+	assert.Equal(t, "skipped", res.State, "a skipped team is not a completed one (#23801)")
+	assert.Equal(t, "skipped: this team was already distilled tonight", res.Reason)
 	assert.Equal(t, before, m.calls)
-	// the next day has room again
+	// the next night has room again
 	a.Now = func() time.Time { return time.Date(2026, 11, 8, 3, 30, 0, 0, time.UTC) }
 	assert.Contains(t, a.Run(f.ctx, "auto4").Reason, "distilled")
 }
@@ -146,7 +144,7 @@ func TestOnlyOneRunGoesAtATime(t *testing.T) {
 	autoRunMu.Lock()
 	res := autoFor(f, m).Run(f.ctx, "auto5")
 	autoRunMu.Unlock()
-	assert.Equal(t, "completed", res.State)
+	assert.Equal(t, "skipped", res.State)
 	assert.Equal(t, "skipped: another team's run was going", res.Reason)
 	assert.Equal(t, 0, m.calls)
 }
@@ -172,6 +170,7 @@ func TestAFileAPersonSavedIsLeftAloneUntilTheirOwnRunTakesItAgain(t *testing.T) 
 	_, hasLead = cand.Files["lead.md"]
 	assert.False(t, hasLead)
 	ClearKnowledgeEdits(f.dir, "auto6")
+	a.Now = func() time.Time { return time.Date(2026, 11, 9, 3, 30, 0, 0, time.UTC) }
 	f.transcript("aaaaaaaa-0001", "Lead did even more")
 	a.Run(f.ctx, "auto6")
 	cand, _ = ReadCandidate(f.dir, "auto6")
@@ -285,7 +284,7 @@ func TestAcceptAndRevertAreBoundToWhatWasShown(t *testing.T) {
 	assert.ErrorIs(t, AcceptShownCandidate(f.dir, "autob", "nope", false), ErrCandidateChanged)
 	// a newer run replaces the candidate: the old id is stale
 	f.transcript("aaaaaaaa-0001", "something new was said")
-	a.Now = func() time.Time { return time.Date(2026, 11, 7, 4, 0, 0, 0, time.UTC) } // the later run
+	a.Now = func() time.Time { return time.Date(2026, 11, 8, 4, 0, 0, 0, time.UTC) } // the next night's run
 	require.Equal(t, "completed", a.Run(f.ctx, "autob").State)
 	newID := CandidateID(f.dir, "autob")
 	require.NotEmpty(t, newID)

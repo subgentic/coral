@@ -2,6 +2,9 @@ package routes
 
 import (
 	"context"
+	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,4 +44,24 @@ func TestEveryAwakeTeamGetsItsNightlyKnowledgeJobOnceAndADeletedJobStaysDeleted(
 	assert.Empty(t, h.EnsureKnowledgeJobs(ctx), "a person deleted it: it is not made again")
 	assert.Nil(t, h.knowledgeJobOf(ctx, "night-a"))
 	assert.True(t, background.AutoApplyOn(h.cfg.CoralDir(), "night-b"))
+}
+
+// Task #23801: a revert through the route turns the team's switch off and the status says why.
+func TestARevertThroughTheRouteTurnsAutoApplyOffAndTheStatusSaysWhy(t *testing.T) {
+	r := newDailyRig(t)
+	team := filepath.Join(r.dir, "agent_knowledge", "alpha")
+	require.NoError(t, os.MkdirAll(filepath.Join(team, ".previous"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(team, ".previous", "lead.md"), []byte("the person's text"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(team, "lead.md"), []byte("the night's text"), 0o600))
+	_, out := r.call("GET", dailyBase, "", false)
+	assert.Equal(t, true, out["auto_apply"])
+	assert.Nil(t, out["auto_apply_off_reason"])
+	prev := out["previous"].(map[string]any)["id"].(string)
+	code, out := r.call("POST", dailyBase+"/revert", `{"previous":"`+prev+`"}`, false)
+	require.Equal(t, http.StatusOK, code, out)
+	_, out = r.call("GET", dailyBase, "", false)
+	assert.Equal(t, false, out["auto_apply"])
+	assert.Equal(t, background.AutoApplyRevertedReason, out["auto_apply_off_reason"])
+	b, _ := os.ReadFile(filepath.Join(team, "lead.md"))
+	assert.Equal(t, "the person's text", string(b))
 }

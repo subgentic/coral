@@ -111,6 +111,9 @@ func (h *SessionsHandler) DailyKnowledgeStatus(w http.ResponseWriter, r *http.Re
 			out["next_run_at"] = sch.Next(time.Now().In(loc)).UTC().Format(time.RFC3339)
 		}
 	}
+	if why := background.AutoApplyOffReason(h.cfg.CoralDir(), team); why != "" {
+		out["auto_apply_off_reason"] = why
+	}
 	if id := background.PreviousID(h.cfg.CoralDir(), team); id != "" {
 		out["previous"] = map[string]any{"id": id} // what a revert would put back
 	}

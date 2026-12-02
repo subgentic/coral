@@ -32,8 +32,11 @@ const (
 	KnowledgeFenceBegin = "=== BEGIN TEAM KNOWLEDGE"
 	KnowledgeFenceEnd   = "=== END TEAM KNOWLEDGE ==="
 
-	// AutoKnowledgeDailyCap is the most automatic runs started on this computer in a day.
-	AutoKnowledgeDailyCap = 5
+	// AutoKnowledgeDailyCap is the most automatic runs started on this computer in a day: high enough for every awake team, one run each (#23801).
+	AutoKnowledgeDailyCap = 100
+	// KnowledgeVersionsKept is how many versions of a team's files a revert can reach: the one before the last update, and the ones before it.
+	KnowledgeVersionsKept = 7
+	historyDirName        = ".history"
 	// AutoKnowledgeFileCap is the most characters of one candidate file.
 	AutoKnowledgeFileCap = 24_000
 
@@ -123,23 +126,47 @@ func (a *AutoKnowledge) now() time.Time {
 	return time.Now().UTC()
 }
 
-// lockRun takes the one-run-at-a-time lock, waiting up to LockWait for it.
-func (a *AutoKnowledge) lockRun(ctx context.Context) bool {
-	if autoRunMu.TryLock() {
-		return true
+var (
+	waitersMu sync.Mutex
+	waiters   = map[string]string{} // team -> when its last run was ("" never): the runs waiting for the lock
+)
+
+// stalest says team is the waiting run whose knowledge was distilled longest ago (never first, then by name).
+func stalest(team string) bool {
+	waitersMu.Lock()
+	defer waitersMu.Unlock()
+	mine := waiters[team]
+	for t, last := range waiters {
+		if t == team {
+			continue
+		}
+		if last < mine || (last == mine && t < team) {
+			return false
+		}
 	}
+	return true
+}
+
+// lockRun takes the one-run-at-a-time lock, waiting up to LockWait for it. Of the runs waiting, the stalest team goes first (#23801).
+func (a *AutoKnowledge) lockRun(ctx context.Context, team string) bool {
+	waitersMu.Lock()
+	waiters[team] = readAutoState(a.CoralDir, team).LastRunAt
+	waitersMu.Unlock()
+	defer func() { waitersMu.Lock(); delete(waiters, team); waitersMu.Unlock() }()
 	deadline := time.Now().Add(a.LockWait)
-	for time.Now().Before(deadline) {
+	for {
+		if stalest(team) && autoRunMu.TryLock() {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
 		select {
 		case <-ctx.Done():
 			return false
 		case <-time.After(250 * time.Millisecond):
 		}
-		if autoRunMu.TryLock() {
-			return true
-		}
 	}
-	return false
 }
 
 // Run is one automatic run for a team: the body of a "knowledge" job.
@@ -147,8 +174,8 @@ func (a *AutoKnowledge) Run(ctx context.Context, teamName string) AutoResult {
 	if !ValidKnowledgeTeam(teamName) {
 		return AutoResult{State: "failed", Reason: "the team's name cannot name a knowledge folder", Code: AutoCodeNoTeam}
 	}
-	if !a.lockRun(ctx) {
-		return AutoResult{State: "completed", Reason: "skipped: another team's run was going"}
+	if !a.lockRun(ctx, teamName) {
+		return AutoResult{State: "skipped", Reason: "skipped: another team's run was going"}
 	}
 	defer autoRunMu.Unlock()
 
@@ -175,8 +202,11 @@ func (a *AutoKnowledge) Run(ctx context.Context, teamName string) AutoResult {
 	if !changed || len(todo) == 0 {
 		return AutoResult{State: "completed", Reason: "skipped: nothing new since the last run"}
 	}
-	if !takeDailyRun(a.CoralDir, a.now()) {
-		return AutoResult{State: "completed", Reason: fmt.Sprintf("skipped: the limit of %d runs a day was reached", AutoKnowledgeDailyCap)}
+	switch takeDailyRun(a.CoralDir, a.now(), teamName) {
+	case dayTeamDone:
+		return AutoResult{State: "skipped", Reason: "skipped: this team was already distilled tonight"}
+	case dayFull:
+		return AutoResult{State: "skipped", Reason: fmt.Sprintf("skipped: the limit of %d teams a night was reached", AutoKnowledgeDailyCap)}
 	}
 	if a.Call == nil {
 		return AutoResult{State: "failed", Reason: "no agent CLI could be run", Code: AutoCodeCLIMissing}
@@ -361,24 +391,39 @@ func editedAgents(coralDir, team string) map[string]bool {
 }
 
 // takeDailyRun counts one automatic run today on this computer, and says whether the day still had room.
-func takeDailyRun(coralDir string, now time.Time) bool {
+const (
+	dayOK = iota
+	dayTeamDone
+	dayFull
+)
+
+// takeDailyRun takes a team's one run of the night (a team runs once a day) and one of the computer's AutoKnowledgeDailyCap.
+func takeDailyRun(coralDir string, now time.Time, team string) int {
 	autoDayMu.Lock()
 	defer autoDayMu.Unlock()
 	path := filepath.Join(coralDir, "agent_knowledge", ".auto_day.json")
 	var day struct {
-		Date  string `json:"date"`
-		Count int    `json:"count"`
+		Date  string   `json:"date"`
+		Teams []string `json:"teams"`
 	}
 	readJSONFile(path, &day)
 	today := now.Format("2006-01-02")
 	if day.Date != today {
-		day.Date, day.Count = today, 0
+		day.Date, day.Teams = today, nil
 	}
-	if day.Count >= AutoKnowledgeDailyCap {
-		return false
+	for _, t := range day.Teams {
+		if t == team {
+			return dayTeamDone
+		}
 	}
-	day.Count++
-	return writeJSONFile(path, day) == nil
+	if len(day.Teams) >= AutoKnowledgeDailyCap {
+		return dayFull
+	}
+	day.Teams = append(day.Teams, team)
+	if writeJSONFile(path, day) != nil {
+		return dayFull
+	}
+	return dayOK
 }
 
 // candidateTexts are the redacted texts a bundle would write, by file name.
@@ -514,6 +559,9 @@ func acceptLocked(coralDir, team string) error {
 		return ErrNoCandidate
 	}
 	pdir := filepath.Join(d, previousDirName)
+	if err := pushHistory(d); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(pdir); err != nil {
 		return err
 	}
@@ -552,6 +600,42 @@ func RevertKnowledge(coralDir, team string) error {
 	return revertLocked(coralDir, team)
 }
 
+// pushHistory moves the version a revert could reach into .history, so the next update does not wipe it; the oldest beyond KnowledgeVersionsKept in all are dropped.
+func pushHistory(d string) error {
+	pdir := filepath.Join(d, previousDirName)
+	if entries, err := os.ReadDir(pdir); err != nil || len(entries) == 0 {
+		return nil
+	}
+	hdir := filepath.Join(d, historyDirName)
+	if err := os.MkdirAll(hdir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Rename(pdir, filepath.Join(hdir, fmt.Sprintf("%020d", time.Now().UnixNano()))); err != nil {
+		return err
+	}
+	names := historyNames(hdir)
+	for len(names) > KnowledgeVersionsKept-1 {
+		if err := os.RemoveAll(filepath.Join(hdir, names[0])); err != nil {
+			return err
+		}
+		names = names[1:]
+	}
+	return nil
+}
+
+// historyNames are the saved older versions, oldest first.
+func historyNames(hdir string) []string {
+	entries, _ := os.ReadDir(hdir)
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 func revertLocked(coralDir, team string) error {
 	d := teamDir(coralDir, team)
 	if d == "" {
@@ -579,7 +663,23 @@ func revertLocked(coralDir, team string) error {
 			return err
 		}
 	}
-	return os.RemoveAll(pdir)
+	if err := os.RemoveAll(pdir); err != nil {
+		return err
+	}
+	// the version before that one is now the one a further revert reaches
+	hdir := filepath.Join(d, historyDirName)
+	if names := historyNames(hdir); len(names) > 0 {
+		last := names[len(names)-1]
+		if err := os.Rename(filepath.Join(hdir, last), pdir); err != nil {
+			return err
+		}
+	}
+	// a revert is a person saying the update was wrong: the next night does not apply one again until they turn it back on
+	var cur dailySettings
+	readJSONFile(filepath.Join(d, settingsName), &cur)
+	off := false
+	cur.AutoApply, cur.AutoApplyOffReason = &off, AutoApplyRevertedReason
+	return writeJSONFile(filepath.Join(d, settingsName), cur)
 }
 
 // ── what a candidate may say ──
@@ -655,6 +755,8 @@ type dailySettings struct {
 	AutoApply *bool `json:"auto_apply,omitempty"`
 	// Seeded: the server made this team's nightly job by itself once; it never makes it again, so a job a person deleted stays deleted.
 	Seeded bool `json:"seeded,omitempty"`
+	// AutoApplyOffReason is why a revert turned the switch off, in fixed words; turning it on again clears it.
+	AutoApplyOffReason string `json:"auto_apply_off_reason,omitempty"`
 }
 
 // AutoApplyOn says the team's switch for applying a daily update by itself is on.
@@ -684,7 +786,26 @@ func SetAutoApply(coralDir, team string, on bool) error {
 	var cur dailySettings
 	readJSONFile(filepath.Join(d, settingsName), &cur)
 	cur.AutoApply = &on
+	if on {
+		cur.AutoApplyOffReason = ""
+	}
 	return writeJSONFile(filepath.Join(d, settingsName), cur)
+}
+
+// AutoApplyRevertedReason is shown beside the switch after a revert turned it off.
+const AutoApplyRevertedReason = "Turned off because an update was reverted: nightly updates are saved as candidates for a person until it is turned on again."
+
+// AutoApplyOffReason is the reason a revert turned the team's switch off ("" when it was not).
+func AutoApplyOffReason(coralDir, team string) string {
+	autoFilesMu.Lock()
+	defer autoFilesMu.Unlock()
+	d := teamDir(coralDir, team)
+	if d == "" {
+		return ""
+	}
+	var s dailySettings
+	readJSONFile(filepath.Join(d, settingsName), &s)
+	return s.AutoApplyOffReason
 }
 
 // KnowledgeJobSeeded says the server already made this team's nightly job once.
