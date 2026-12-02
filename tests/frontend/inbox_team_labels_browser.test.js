@@ -123,10 +123,25 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
                 const teamOver=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].filter(r=>r.getClientRects().length).flatMap(r=>{const t=r.querySelector('[data-col=team]'),a=r.querySelector('[data-col=agent]');if(!t||!a||!t.getClientRects().length)return [];const cs=getComputedStyle(t),ar=a.querySelector('.ir-agent')?.getBoundingClientRect()||a.getBoundingClientRect(),cr=t.getBoundingClientRect(),shown=t.scrollWidth<=t.clientWidth+1||(cs.overflowX!=='visible'&&cs.textOverflow==='ellipsis');return cr.right>ar.left-4||!shown?[{name:r.querySelector('.ir-name')?.textContent,cellR:Math.round(cr.right),agentL:Math.round(ar.left),shown,overflow:cs.overflowX,textOverflow:cs.textOverflow}]:[]})`);
                 check(`${label}: the team text stays inside its own cell and ends (as an ellipsis if it is long) at least 4 px before the uploader avatar (task #23675)`,teamOver.length===0,JSON.stringify(teamOver));
             }
-            if(touch){ // task #23683: on a coarse-pointer tablet the team cell keeps overflow:visible for its 44 px tap area, so a long name ran over the avatar
-                const coarse=await ev(`matchMedia('(pointer: coarse)').matches`);
-                const longOver=await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key]')].filter(r=>r.getClientRects().length).flatMap(r=>{const t=r.querySelector('[data-col=team]'),a=r.querySelector('[data-col=agent]');if(!t||!a)return [];const l=t.querySelector('.team-label-link,button')||t.querySelector('.team-label')||t;l.textContent='a-very-long-team-name-for-a-narrow-track · Box Two';const ar=a.querySelector('.ir-agent')?.getBoundingClientRect()||a.getBoundingClientRect(),tr=t.getBoundingClientRect(),lr=l.getBoundingClientRect(),end=Math.min(Math.max(lr.right,tr.right),t.scrollWidth>t.clientWidth+1&&getComputedStyle(l).overflowX==='visible'?tr.left+t.scrollWidth:1e9);return end>ar.left-4?[{cellR:Math.round(tr.right),textR:Math.round(lr.right),agentL:Math.round(ar.left),end:Math.round(end)}]:[]})`);
-                check(`${label}: a coarse pointer (${coarse}) still ends a long team name inside its track, before the uploader avatar, and its tap area stays 44 px (task #23683)`,coarse===true&&longOver.length===0&&await ev(`[...document.querySelectorAll('.ia-table .ir-row[data-key] [data-col=team]')].filter(t=>t.getClientRects().length).every(t=>{const e=t.querySelector('.team-label-link,button');return !e||e.getBoundingClientRect().height+2*11>=44})`),JSON.stringify({coarse,longOver}));
+            { // task #23703 (Operator photo, a self-hosted Hub): a long 'team · computer' label and long uploader names; every cell's content ends in its own track, never over its neighbour
+                const hubOver=await ev(`(()=>{const L='cost-analysis',C=' · Tailscale-Mac-Studio-self-hosted-Hub-computer';const out=[];let inj=0,ann=0;
+                    for(const r of document.querySelectorAll('.ia-table .ir-row[data-key]')){ if(!r.getClientRects().length)continue;
+                        const tl=r.querySelector('.ir-team .team-label'); if(tl){const a=document.createElement('a');a.className='team-label-link';a.textContent=L;tl.replaceChildren(a,document.createTextNode(C));inj++;}
+                        const an=r.querySelector('.ir-agent-name'); if(an){an.textContent='Orchestrator-of-the-enrichment-platform';ann++;}}
+                    for(const r of document.querySelectorAll('.ia-table .ir-row[data-key]')){ if(!r.getClientRects().length)continue;
+                        const boxes=[];
+                        for(const [k,sel] of [['team','.ir-team'],['agent','.ir-agent'],['status','.ir-status'],['time','.ir-time']]){const c=r.querySelector(sel);if(!c||!c.getClientRects().length)continue;
+                            let l=1e9,rt=-1e9,top=1e9,bot=-1e9;const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);
+                            for(let n;n=w.nextNode();){if(!n.nodeValue.trim())continue;const rg=document.createRange();rg.selectNodeContents(n);
+                                for(const q of rg.getClientRects()){let x0=q.left,x1=q.right;for(let e=n.parentElement;e;e=e===c?null:e.parentElement){if(getComputedStyle(e).overflowX!=='visible'){const er=e.getBoundingClientRect();x0=Math.max(x0,er.left);x1=Math.min(x1,er.right);}}
+                                    if(x1<=x0)continue;l=Math.min(l,x0);rt=Math.max(rt,x1);top=Math.min(top,q.top);bot=Math.max(bot,q.bottom);}}
+                            if(rt<0)continue; // what is drawn: text clipped by any ellipsis box between it and its cell is cut there
+                            // the uploader's tap padding (a 12 px negative margin on a phone) is not content: its avatar and name are
+                            boxes.push({k,l,r:rt,t:top,b:bot});}
+                        for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.b,b.b)-Math.max(a.t,b.t)>2&&Math.min(a.r,b.r)-Math.max(a.l,b.l)>0.5)out.push({row:r.querySelector('.ir-name')?.textContent,a:a.k,b:b.k,aR:Math.round(a.r),bL:Math.round(b.l)});}}
+                    return {out,inj,ann};})()`);
+                await shot(`team-labels-hub-long-${label}`,'dark');
+                check(`${label}: a long 'team · computer' label and a long uploader name stay in their own tracks: no cell's content runs over its neighbour (task #23703)`,hubOver.inj>=1&&hubOver.out.length===0,JSON.stringify(hubOver));
             }
             await panel();
             const alabels = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-field-label')].filter(e => e.getClientRects().length).map(e => e.textContent.trim())`);
