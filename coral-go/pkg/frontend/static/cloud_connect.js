@@ -267,6 +267,9 @@ class CloudPanel {
         if (reqDev) { reqDev.checked = st.require_trusted_device === true; reqDev.disabled = st.require_trusted_device_env === true; }
         const reqDevState = this.part('hub-require-device-state');
         if (reqDevState) reqDevState.textContent = st.require_trusted_device_env === true ? 'On because Coral was started with CORAL_REQUIRE_TRUSTED_DEVICE=1.' : st.require_trusted_device === true ? 'On: Hub actions that are not signed by a trusted device are refused. If the last device paired with a code is removed, every Hub action is refused until you turn this off here.' + (st.require_trusted_device_relay_boards > 0 ? ' ' + st.require_trusted_device_relay_boards + (st.require_trusted_device_relay_boards === 1 ? ' board still accepts' : ' boards still accept') + ' messages another Coral relays through the Hub (they arrive as outside text); that is not covered.' : '') : '';
+        // While the switch is off, an action sent through Coral Hub rests on trusting the Hub: this screen says so beside the access level, not only behind More (task #23783). Gone while it is on, or held on by the environment.
+        const reqDevOff = this.part('hub-require-device-off');
+        if (reqDevOff) { reqDevOff.textContent = OFF_REQUIRE_DEVICE_WORDS; reqDevOff.hidden = st.require_trusted_device === true || st.require_trusted_device_env === true; }
         // Cross-team switches from the hub (#5572): the owner may turn a team's messaging and file sharing on or off unless this lock is off (the server reads an unset or unreadable lock as off).
         const hubCrossTeam = this.part('hub-cross-team');
         if (hubCrossTeam) hubCrossTeam.checked = st.hub_cross_team_settings !== false;
@@ -683,6 +686,7 @@ export function mountCloudConnect(root, { onState } = {}) {
     return p;
 }
 
+const OFF_REQUIRE_DEVICE_WORDS = 'Hub actions are trusted without a device signature.';
 // Settings > Coral Hub and remote access.
 export function initCloudConnect() {
     const root = document.getElementById('settings-cloud');
