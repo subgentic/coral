@@ -40,14 +40,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await ev(framesJs(10));
         // Show tasks On (the default): the question is a row under its task's row, under its goal's head
         const on = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), body = row?.closest('.nl-group-body'), task = body && [...body.querySelectorAll('.nl-task')].find(t => /#9/.test(t.querySelector('.nl-title')?.textContent || '')); return { depth: row?.dataset.depth, goal: body?.previousElementSibling?.querySelector('.nl-title')?.textContent, task: task?.querySelector('.nl-title')?.textContent, before: !!task && !!(task.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
-        check(on.depth === '2' && /#4.*Ship the release notes/.test(on.goal) && /#9.*Draft the notes/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
+        check(on.depth === '2' && /Ship the release notes/.test(on.goal) && /#9.*Draft the notes/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
         // Show tasks Off: the task is named on the row's own line, as a link
         await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await ev(framesJs(10));
             const r = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), meta = row.querySelector('.ir-title-meta'), task = [...meta.querySelectorAll('a')].find(a => /task #9/.test(a.textContent)), group = row.closest('.nl-group-body').previousElementSibling; return { goal: group.querySelector('.nl-title').textContent, task: task?.textContent, taskTitle: task?.title, taskHref: task?.getAttribute('href'), contained: meta.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 }; })()`);
-            check(/#4.*Ship the release notes/.test(r.goal), w + ': the parent group retains the goal number and title');
+            check(/Ship the release notes/.test(r.goal), w + ': the parent group retains the goal title');
             check(/^task #9$/.test(r.task) && /Draft the notes/.test(r.taskTitle) && /tasks.*9/.test(r.taskHref), w + ': the task remains an actual task link: ' + JSON.stringify(r));
             check(r.contained, w + ': task metadata stays inside the row');
             const pk = await ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(t => t.textContent.includes('Agent 1')); return tr ? { btns: [...tr.querySelectorAll('button')].map(b => b.textContent.trim()), more: !!tr.querySelector('.inbox-more-choices') } : null; })()`);

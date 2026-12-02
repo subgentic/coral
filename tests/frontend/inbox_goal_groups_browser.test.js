@@ -15,7 +15,7 @@ for(const [width,theme] of [[1280,'light'],[390,'light'],[320,'light'],[1280,'da
  await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
  await waitFor(`document.querySelectorAll('.nl-file').length===12`,'ten producer files, its starred file and the replied file are loaded');
  const headings=await ev(`[...document.querySelectorAll('.nl-group-head .nl-title')].map(n=>n.textContent)`);
- assert.ok(headings.some(t=>/#1.*Update reliability/.test(t))&&headings.some(t=>/#2.*Accessibility/.test(t))&&headings.includes('Not tied to a goal'),JSON.stringify(headings));
+ assert.ok(headings.some(t=>/Update reliability/.test(t))&&headings.some(t=>/Accessibility/.test(t))&&headings.includes('Not tied to a goal'),JSON.stringify(headings));
  assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>n.hidden)`),'review-only groups start folded');
  await ev(`document.querySelector('.inbox-fold-all').click();true`);
  assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`),'fold-all reveals every review group');
@@ -46,7 +46,7 @@ for(const width of [1280,390,320]){
  await ev(`(()=>{const original=window.fetch.bind(window),json=b=>Promise.resolve(Response.json(b));window.__remoteStars=[];window.fetch=(url,opts={})=>{const u=new URL(String(url),location.href),source=u.pathname.includes('/remote/m1/')?'m1':u.pathname.includes('/remote/m2/')?'m2':null;if(source&&u.pathname.endsWith('/api/team-artifacts'))return json(window.__reviewFixturePage(u,location.href,{'same-team':[{id:'a'.repeat(64),uri:'coral://artifacts/'+'a'.repeat(64),name:'Same title.md',series_id:'same-series-id',produced_by:'Developer',session_id:'same-producer',available:true,tags:source==='m1'?['for review']:['for review','read'],created_at:new Date().toISOString(),goal_id:1,goal_title:'Same goal',version:3,opened_version:source==='m1'?1:3,new_comments:source==='m1'?2:0}]}));if(source&&u.pathname.endsWith('/star')){window.__remoteStars.push({path:u.pathname,method:opts.method});return json({starred:true});}return original(url,opts);};return true;})()`);
  await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
  await waitFor(`document.querySelectorAll('.nl-file').length===2`,'both source-qualified files remain in the native ledger');
- const headers=await ev(`[...document.querySelectorAll('.nl-group-head')].filter(g=>/#1.*Same goal/.test(g.textContent)).map(g=>g.textContent)`);
+ const headers=await ev(`[...document.querySelectorAll('.nl-group-head')].filter(g=>/Same goal/.test(g.textContent)).map(g=>g.textContent)`);
  assert.equal(headers.length,2,'same goal ID stays two computer-qualified groups');
  assert.ok(headers.some(t=>t.includes('Laptop'))&&headers.some(t=>t.includes('Desktop')),JSON.stringify(headers));
  await ev(`document.querySelector('.inbox-fold-all').click();true`);

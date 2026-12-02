@@ -33,7 +33,10 @@ const BASE = require('./test_base').BASE;
    await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
    await waitFor(`document.querySelectorAll('.needs-ledger .nl-goal').length===2`,'two review-only goal groups');
    const head=`[...document.querySelectorAll('.needs-ledger .nl-goal')].find(h=>h.textContent.includes('Build the app'))`;
-   assert.match(await ev(`${head}.textContent`),/1 to review: plan\.md/,'collapsed goal names review file');
+   assert.match(await ev(`${head}.querySelector('.ir-context').textContent.trim()`),/^1 to review · 1 new$/,'collapsed goal says "1 to review" and names no file (#23846)');
+   assert.equal(await ev(`${head}.textContent.includes('plan.md')`),false,'collapsed goal names no file (#23846)');
+   assert.equal(await ev(`!!${head}.querySelector('.ir-id')`),false,'goal row shows no #N (#23846)');
+   assert.equal(await ev(`[...${head}.querySelectorAll('.ir-context .ir-link, .ir-context button')].some(b=>b.textContent==='Open goal')`),false,'no Open goal link in the meta line (#23846)');
    assert.match(await ev(`${head}.textContent`),/1 new/,'collapsed goal shows its unread count');
    assert.match(await ev(`${head}.getAttribute('aria-label')`),/^Unread\./,'unread goal accessible name starts with Unread');
    assert.equal(await ev(`[...${head}.querySelectorAll('.ir-status .chip')].some(n=>n.textContent==='New'&&n.getClientRects().length)`),true,'shared New status chip is visible on the unread goal');
@@ -44,8 +47,11 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.top-nav-tab.active')?.dataset.arg`),'hub-inbox','title stays in Inbox');
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='false'`,'goal title collapses group');
-   assert.ok(await ev(`[...${head}.querySelectorAll('.ir-link')].some(b=>b.textContent==='Open goal'&&b.getClientRects().length)`),'separate Open goal link is visible');
-   if(width===390)assert.ok(await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').getBoundingClientRect().height>=44`),'phone Open goal has a 44px target');
+   if(width===1280){assert.ok(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),'desktop: Open goal is a button in the hover bar (#23846)');}
+   else{assert.equal(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),false,'phone: no Open goal button in the bar');
+    await ev(`${head}.querySelector('.ir-more').click();true`);
+    await waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent.trim()==='Open goal')`,'phone: Open goal is in the row menu (#23846)');
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);}
    assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth`),false,'no horizontal overflow');
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
    await ev(`window.__discoveryRows[0].tags.push('read');import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
@@ -54,7 +60,8 @@ const BASE = require('./test_base').BASE;
    await ev(`window.__discoveryRows[0].new_comments=1;import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true)).then(()=>true)`);
    await waitFor(`${head}.textContent.includes('1 new')`,'new comment restores collapsed goal attention');
    assert.match(await ev(`${head}.getAttribute('aria-label')`),/^Unread\./,'new comment restores accessible unread mark');
-   await ev(`[...${head}.querySelectorAll('.ir-link')].find(b=>b.textContent==='Open goal').click();true`);
+   if(width===1280)await ev(`[...${head}.querySelectorAll('.ir-actions button')].find(b=>b.textContent==='Open goal').click();true`);
+   else{await ev(`${head}.querySelector('.ir-more').click();true`);await waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent.trim()==='Open goal')`,'phone menu again');await ev(`[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Open goal').click();true`);}
    await waitFor(`location.pathname==='/inbox/goals/${team}/1'`,'separate link opens the selected goal');
   }
  } finally {
