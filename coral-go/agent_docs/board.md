@@ -72,6 +72,8 @@ need, and from whom. For more than one ask or finding, use a numbered list with 
 point per line: each number starts its own line. Answer a numbered post by the same
 numbers, so each answer maps to its question. Name people with `@Name`.
 
+Your first post on a board, when you introduce yourself, is `coral-board post --intro "<your introduction>"`: it needs no `@Name`. Any other post that names nobody is refused.
+
 Keep the post short. Long content (full reports, test logs, diffs and evidence)
 goes in a Coral artifact, linked from the post: upload it with
 `coral-agent artifact upload <file>` and use the returned `coral://artifacts/<digest>`.

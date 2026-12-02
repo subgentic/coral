@@ -149,6 +149,8 @@ func cmdPost() {
 		} else if opt == "--withdraw" && i+1 < len(os.Args) {
 			withdrawArg = os.Args[i+1]
 			i++
+		} else if opt == "--intro" {
+			broadcast = true // a first-join introduction: it names nobody, and the refusal below (and the "reached no one" note) is not for it (task #23705)
 		} else if os.Args[i] == "--broadcast" {
 			broadcast = true // a status post meant for no one: the operator's own opt-out of the refusal below, for their scripts. Not in the help, the docs or the error, and not offered as a "did you mean" (#11441)
 		} else if opt == "--reply-to" && i+1 < len(os.Args) {
