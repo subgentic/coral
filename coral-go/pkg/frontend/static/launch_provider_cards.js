@@ -179,7 +179,7 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
         if (missing.length || TYPES.some(([t]) => state.get(t).why)) {
             for (const [type] of TYPES) if (state.get(type).why) select.querySelector(`option[value="${type}"]`)?.remove(); // an agent this computer's OS does not offer is no option
             const more = el('button', 'provider-setup', 'Set up another provider'); more.type = 'button';
-            more.addEventListener('click', () => window.showSettingsModal?.('agents')); // Settings > Providers once it exists (ST4); until then the section that holds the CLI paths
+            more.addEventListener('click', async () => { await window.showSettingsModal?.('providers'); const pane = document.getElementById('settings-pane-providers'); if (pane && !pane.hidden) { pane.focus({ preventScroll: true }); } }); // Settings > Providers, scrolled to and focused (#23841: it opened Defaults)
             group.append(more);
         }
         sync();
