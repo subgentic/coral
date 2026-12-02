@@ -419,7 +419,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	var waitErr error
 	waitDone := make(chan struct{})
 	go func() { defer safego.Recover("heavy/wait"); waitErr = conn.Wait(); close(waitDone) }()
-	go w.watch(runCtx, waitDone, cancel)
+	go func() { defer safego.Recover("heavy/startwatch"); w.watch(runCtx, waitDone, cancel) }()
 	<-waitDone
 	_ = conn.Stdin.Close()
 	<-outDone
@@ -561,7 +561,6 @@ func (w *startWatch) check(t time.Time) string {
 
 // watch ends the connection when check says the run stalled, until the connection ends.
 func (w *startWatch) watch(ctx context.Context, done <-chan struct{}, cancel func()) {
-	defer safego.Recover("heavy/startwatch")
 	if w.within <= 0 {
 		return
 	}
