@@ -12,6 +12,27 @@ const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
 const { statusWord } = await importOnce('./backlog_word.js');
 const { rowList, rowOf, rowHeader, groupBody, setFold, parts } = R;
+const { needsReview } = await importOnce('./review_pool.js');
+
+/* The state pills of a task list, one set wherever tasks are listed (the team Tasks tab and a goal's, task #23710): the strip's six, and two more in the compact select only (team mock v4). */
+export const FILTERS = [['open', 'Open'], ['all', 'All'], ['queued', 'Queued'], ['active', 'In progress'], ['blocked', 'Blocked'], ['review', 'In review'], ['needs_review', 'Needs review'], ['done', 'Done']];
+export const STRIP = ['open', 'all', 'active', 'review', 'blocked', 'done'], MORE = ['queued', 'needs_review'];
+export const filterLabel = key => (FILTERS.find(f => f[0] === key) || [key, key])[1];
+/** The pill a task is under (exclusive: Open is every one not Done). */
+export const bucket = (t) => { const w = statusWord(t, t.review_requested); return { 'Queued': 'queued', 'Waiting': 'queued', 'Backlog': 'queued', 'In progress': 'active', 'Blocked': 'blocked', 'In review': 'review', 'Done': 'done' }[w] || 'queued'; };
+/** Each pill's count over the rows read; totals { all, done }, when the list knows them beyond what was read, set All and Done (and so Open = All - Done). */
+export function filterCounts(rows, totals = {}) {
+    const c = { open: 0, all: 0, queued: 0, active: 0, blocked: 0, review: 0, needs_review: 0, done: 0 };
+    for (const t of rows) { c.all++; c[bucket(t)]++; if (needsReview(t)) c.needs_review++; }
+    if (totals.all != null) c.all = totals.all;
+    if (totals.done != null) c.done = totals.done;
+    c.open = c.all - c.done; // Open + Done = All: a task finished today is under Done (#10604)
+    return c;
+}
+/** Whether task t is under pill key; justDone: the tasks that finished since the last read, kept in Open until the next (#17692). */
+export const inFilter = (t, key, justDone) => key === 'all' || (key === 'needs_review' ? needsReview(t) : key === 'open' ? bucket(t) !== 'done' || !!(justDone && justDone.has(t.id)) : bucket(t) === key);
+/** The pills option of the team toolbar for a task list: the strip, the select-only states, and onPick(key). */
+export const filterPills = (current, c, onPick) => ({ label: 'Show tasks that are', current, items: STRIP.map(k => ({ key: k, label: filterLabel(k), count: c[k] })), selectOnly: MORE.map(k => ({ key: k, label: filterLabel(k), count: c[k] })), onPick });
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE = { 'In progress': 'in_progress', 'In review': 'review_pending', Blocked: 'blocked', Waiting: 'parked', Queued: 'pending', Backlog: 'draft', Done: 'completed' };

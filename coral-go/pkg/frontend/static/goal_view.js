@@ -232,7 +232,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         const openLeft = g.rollup.active + g.rollup.blocked + g.rollup.queued;
         if ((g.state === 'done' || g.state === 'dropped') && openLeft) main.append(el('p', 'goals-note goals-closed-open', W.closedWithOpenText(openLeft)));
         const total = totalOf(g.rollup);
-        if (total) main.append(parts.progress(doneOf(g.rollup), total)); // the goal rows' progress line ("443/451 tasks done" over its bar, task #23710); a closed goal's open tasks are the note above
+        if (total) { const tone = W.stateTone(g); main.append(parts.progress(doneOf(g.rollup), total, tone === 'neutral' ? '' : tone)); } // the goal rows' progress line ("443/451 tasks done" over its bar, in the goal state's tone as the rows draw it, task #23710); a closed goal's open tasks are the note above
         main.append(el('p', 'goals-note goals-updating', rowsAgree(g) ? '' : 'Updating…')); // the column says it too, and is aria-busy
         main.append(drawTabs(g)); // the Tasks | Artifacts strip and the list under the goal's details (#8914)
         return h;
@@ -339,13 +339,13 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (!tasks) { list.append(el('p', 'goals-note', 'Loading tasks\u2026')); return; }
         if (tasks.failed !== undefined) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, W.failedText(tasks.failed).replace('Goals', 'Tasks')), btn('btn btn-small', 'Retry', () => loadTasks(g.id))); list.append(f); return; }
         if (!tasks.rows.length) { list.append(el('p', 'goals-note', 'No tasks yet.' + (g.madeByOrchestrator ? ' The Orchestrator made this goal and has not planned it.' : g.toldAt ? ` The Orchestrator was told ${whenText(g.toldAt)} and has not planned it.` : ' Nobody has been told about this goal.'))); return; } // who has the goal, said where the person looks (#11880)
-        // The team Tasks tab's rows and toolbar, scoped to this goal (task #23710): the search, the Open / Done / All pills, a sort by any column head (a phone's Sort select), a row's check and the selection bar
+        // The team Tasks tab's rows and toolbar, scoped to this goal (task #23710): the search, the team's state pills (Open, All, In progress, In review, Blocked, Done; Queued and Needs review in the select), a sort by any column head (a phone's Sort select), a row's check and the selection bar
         const v = viewOf(g.id), st = v.st, phone = isPhoneLayout(), q = v.q.trim().toLowerCase(), done = t => t.status === 'completed';
         const read = tasks.rows.slice(0, tasks.shown).map(taskOf), rows = [...read.filter(t => !done(t)), ...read.filter(done).sort((a, b) => b.id - a.id)]; // unsorted: the open tasks, then the newest done
-        const shown = rows.filter(t => (v.filter === 'all' || (v.filter === 'done') === done(t)) && (!q || String(t.title || '').toLowerCase().includes(q) || `#${t.id}` === q || String(t.id) === q));
-        const all = taskTotal(g, tasks), count = { open: all - g.rollup.done, done: g.rollup.done, all };
+        const shown = rows.filter(t => TR.inFilter(t, v.filter) && (!q || String(t.title || '').toLowerCase().includes(q) || `#${t.id}` === q || String(t.id) === q));
+        const count = TR.filterCounts(rows, { all: taskTotal(g, tasks), done: g.rollup.done }); // All and Done from the goal's rollup (more than the pages read), the other states from the rows read, as the team tab counts
         const bar = Toolbar.build({ id: `goal-tasks-search-${g.id}`, label: `Search the tasks of ${g.title}`, placeholder: 'Search tasks', value: v.q, onSearch: text => { v.q = text; drawPage(); },
-            pills: { label: 'Show tasks that are', current: v.filter, items: [['open', 'Open'], ['done', 'Done'], ['all', 'All']].map(([key, label]) => ({ key, label, count: count[key] })), onPick: key => { v.filter = key; drawPage(); } } });
+            pills: TR.filterPills(v.filter, count, key => { v.filter = key; drawPage(); }) });
         bar.classList.add('goal-tasks-bar');
         if (phone) {
             const pick = el('select', 'field list-bar-select tasks-sort-select'), cur = `${st.sort?.key}:${st.sort?.dir}`; pick.setAttribute('aria-label', 'Sort tasks');
