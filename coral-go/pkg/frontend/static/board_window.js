@@ -343,7 +343,51 @@ export function focusMessageById(id) {
     const target = container && container.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`);
     if (target) { revealMessage(target); highlightBoard(container); return; }
     bs.pendingMessageId = String(id);
-    loadEarlierMessages();
+    loadToPending();
+}
+
+/** A jump to a message that is not loaded: the older pages are fetched until it is in, and the board is drawn once, where the draw finds and reveals it. Drawn page by page,
+ *  every draw went over every row loaded, and on a slow machine a jump 1,700 messages back was still loading after 30 s (task #23834). A message that is gone stops the fetch where it would be. */
+function loadToPending() {
+    const want = Number(bs.pendingMessageId);
+    if (!Number.isFinite(want)) return;
+    loadOlderThenDraw(older => older[0].id <= want, loadToPending);
+}
+
+/** Fetches older pages until `enough(loaded)` says so or the board's first message is in, then merges them and draws the board once. `retry` is what the failed-page notice's Retry runs. */
+async function loadOlderThenDraw(enough, retry) {
+    const project = bs.currentProject;
+    for (let guard = 0; _earlierInFlight && guard < 200; guard++) await new Promise(r => setTimeout(r, 50)); // a page already on its way lands first
+    if (!project || bs.currentProject !== project || bs._loadedProject !== project || bs._loadedOffset <= 0 || !bs._allMessages.length || _earlierInFlight || enough(bs._allMessages)) return;
+    _earlierInFlight = true;
+    const of = bs._loadedOffset;
+    setEarlierLoading(true, 0, of);
+    let older = bs._allMessages, offset = bs._loadedOffset, failed = false;
+    try {
+        for (let guard = 0; offset > 0 && !enough(older) && guard < 400; guard++) {
+            const result = await fetchMessages(project, PAGE_SIZE, { before_id: older[0].id });
+            if (bs.currentProject !== project) return;
+            const merged = mergeMessages(result.messages, older);
+            if (merged.length <= older.length) break; // no progress: stop rather than ask again
+            older = merged; offset = result.beforeCount;
+            if (offset > 0) setEarlierLoading(true, Math.max(0, of - offset), of);
+        }
+    } catch (e) {
+        console.error('Failed to load earlier messages:', e);
+        failed = true; // the pages that came are still drawn below; the notice says the rest did not come (task #23178)
+    } finally {
+        _earlierInFlight = false;
+        setEarlierLoading(false);
+    }
+    if (bs.currentProject !== project || bs._loadedProject !== project) return;
+    // A poll or a trim while the pages were out changed the newest end only: what was fetched runs from the first message to where the loaded ones began, so the merge has no gap.
+    const had = bs._allMessages.length;
+    bs._allMessages = mergeMessages(older, bs._allMessages);
+    bs._loadedOffset = offset;
+    const added = bs._allMessages.length - had;
+    if (added > 0) renderMessages(bs._allMessages, { keepAnchor: true, prepended: added });
+    sayEarlier(added > 0 ? `${added} earlier message${added === 1 ? '' : 's'} loaded${offset <= 0 ? '. This is the start of the board' : ''}.` : '');
+    if (failed) showEarlierFailed(project, retry);
 }
 
 /** "First": every older page is loaded, and the board is at its first message. The pages are fetched first and the board is drawn once: drawn page by page, a board with
@@ -351,39 +395,7 @@ export function focusMessageById(id) {
 export async function jumpToFirst() {
     const container = document.getElementById('mb-messages');
     if (!container) return;
-    const project = bs.currentProject;
-    for (let guard = 0; _earlierInFlight && guard < 200; guard++) await new Promise(r => setTimeout(r, 50)); // a page already on its way lands first
-    if (project && bs.currentProject === project && bs._loadedProject === project && bs._loadedOffset > 0 && bs._allMessages.length && !_earlierInFlight) {
-        _earlierInFlight = true;
-        const of = bs._loadedOffset;
-        setEarlierLoading(true, 0, of);
-        let older = bs._allMessages, offset = bs._loadedOffset, failed = false;
-        try {
-            for (let guard = 0; offset > 0 && guard < 400; guard++) {
-                const result = await fetchMessages(project, PAGE_SIZE, { before_id: older[0].id });
-                if (bs.currentProject !== project) return;
-                const merged = mergeMessages(result.messages, older);
-                if (merged.length <= older.length) break; // no progress: stop rather than ask again
-                older = merged; offset = result.beforeCount;
-                if (offset > 0) setEarlierLoading(true, Math.max(0, of - offset), of);
-            }
-        } catch (e) {
-            console.error('Failed to load earlier messages:', e);
-            failed = true; // the pages that came are still drawn below; the notice says the rest did not come (task #23178)
-        } finally {
-            _earlierInFlight = false;
-            setEarlierLoading(false);
-        }
-        if (bs.currentProject !== project || bs._loadedProject !== project) return;
-        // A poll or a trim while the pages were out changed the newest end only: what was fetched runs from the first message to where the loaded ones began, so the merge has no gap.
-        const had = bs._allMessages.length;
-        bs._allMessages = mergeMessages(older, bs._allMessages);
-        bs._loadedOffset = offset;
-        const added = bs._allMessages.length - had;
-        if (added > 0) renderMessages(bs._allMessages, { keepAnchor: true, prepended: added });
-        sayEarlier(added > 0 ? `${added} earlier message${added === 1 ? '' : 's'} loaded${offset <= 0 ? '. This is the start of the board' : ''}.` : '');
-        if (failed) showEarlierFailed(project, jumpToFirst);
-    }
+    await loadOlderThenDraw(() => false, jumpToFirst);
     const rows = [...container.querySelectorAll(ROW)];
     container.scrollTop = flipped(container) ? container.scrollHeight : 0; // the Table's oldest post is its last row
     const first = flipped(container) ? rows[rows.length - 1] : rows[0];
@@ -461,9 +473,8 @@ export function renderMessages(messages, { keepAnchor = false, prepended = 0 } =
             highlightBoard(container);
             return; // the jump decides the scroll position
         } else if (bs._loadedOffset > 0) {
-            // Search hits may be older than the initial latest page. Keep
-            // loading real pages until the stable message id is present.
-            loadEarlierMessages();
+            // Search hits may be older than the initial latest page: the pages up to it are fetched, then drawn once (task #23834).
+            loadToPending();
         }
     }
     // An older page can introduce the parent after a search already opened its reply.
