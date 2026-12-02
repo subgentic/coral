@@ -158,6 +158,7 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
         group.replaceChildren(hold);
         cards.clear(); bodies.clear();
         const offered = TYPES.filter(([t]) => !state.get(t).why), installed = offered.filter(([t]) => state.get(t).found !== false), missing = offered.filter(([t]) => state.get(t).found === false);
+        const sole = installed.length === 1; // one segment: nothing to choose between
         const strip = el('div', 'provider-strip'), panel = el('div', 'provider-panel'); // folder tabs across the top, one per agent; the open tab joins its panel, which holds that agent's Model and Thinking
         for (const [type, label] of installed) {
             const head = el('label', 'provider-card provider-card-head'); head.dataset.type = type;
@@ -167,6 +168,12 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
             const mark = el('span', 'provider-mark', MARKS[type] || label[0]); mark.setAttribute('aria-hidden', 'true');
             const st = el('span', 'provider-status', statusOf(type)); st.id = `${group.id}-st-${type}`;
             head.append(input, mark, el('span', 'provider-name', label), st);
+            if (sole && state.get(type).found === true) { // the one provider this computer has, found: nothing to pick, so it reads as a status and not as a button (#23842)
+                head.classList.add('is-sole-ready'); head.setAttribute('role', 'status'); input.hidden = true; // the radio stays checked for the form, out of the tab order and the reading order
+                const tick = el('span', 'provider-ready-tick', '\u2713'); tick.setAttribute('aria-hidden', 'true');
+                head.prepend(tick); head.append(el('span', 'provider-ready', ': ready (detected)'));
+                strip.classList.add('is-sole-ready');
+            }
             const body = el('div', 'provider-card-body'); body.dataset.type = type; body.hidden = true;
             const line = el('p', 'provider-body-status sv-hint', statusOf(type)); // the open tab's status, at the top of its panel
             const none = el('p', 'provider-no-thinking sv-hint'); none.hidden = true; none.setAttribute('role', 'status');
