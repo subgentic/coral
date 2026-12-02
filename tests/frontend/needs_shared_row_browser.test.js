@@ -73,11 +73,12 @@ const team = 'row-' + Date.now().toString(36);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head .ir-context')].every(m => !/tasks done/.test(m.textContent)) && !document.querySelector('${T} .nl-group-head .ir-prog')`), `${at}a goal's head carries no task progress in Needs you`);
             const prompt = items.find(r => /nl-permission/.test(r.cls)), goalB = heads.find(g => /Usage alerts/.test(g.title)), taskOf = tasks.find(t => /389/.test(t.title));
             assert.ok(prompt && prompt.depth === 2 && prompt.top > goalB.top && prompt.top > taskOf.top, `${at}the prompt sits under its goal, under its task ` + JSON.stringify([goalB, taskOf, prompt]));
+            if (mobile) M.assertGoalHeadHeight(rest, at, 90); // a goal head on a phone: its title, its counts and its strip (task #23867)
             if (!mobile) {
                 M.assertLinedUp(rest, at); M.assertBodyCap(rest, at);
                 for (const t of tasks) assert.equal(t.kind - heads[0].kind, 30, `${at}a task is one level (30 px) in ` + JSON.stringify(t));
                 for (const t of tasks) assert.ok(t.h <= 88, `${at}a title-only row stays compact, at most 88 px (Inbox mock v4, #23568 removes the reserved third line) ` + JSON.stringify(t));
-                M.assertSameHeight(rest, at); // #23568: equal content stays equal height; no reserved third line
+                M.assertSameHeight(rest, at, { goalHead: 62 }); // #23568: equal content stays equal height; no reserved third line. A goal head is 62 px with its Open goal on the time line (#23857, task #23867)
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(h => ![...h.querySelectorAll('.ir-context .ir-link')].some(b => b.textContent === 'Open goal') && !h.querySelector('.ir-id') && [...h.querySelectorAll('.ir-actions button')].some(b => b.textContent === 'Open goal'))`), `${at}Open goal is a hover-bar button, not a link in the line; no #N on a goal head (#23846)`);
                 for (const sel of ['.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });
