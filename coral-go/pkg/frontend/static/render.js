@@ -32,7 +32,7 @@ import { buildSessionTooltip } from './session_state.js';
 import './board_accents.js';
 import { followServerOrder } from './list_order.js';
 import { _isServerCollapsed, _openServerDetails } from './server_rows.js';
-import { _attachDragListeners, _renderArchivedSection, _renderSessionItem, _within, syncDisplayMenu, isGroupedByServer, inView } from './session_rows.js';
+import { _attachDragListeners, _renderSessionItem, _within, syncDisplayMenu, isGroupedByServer, inView } from './session_rows.js';
 import './confirm_dialog.js';
 import { getAgentFilter, setAgentFilter, getListFilters, setListFilters } from './agent_filter.js';
 import { isFiltered as _listFiltered, EMPTY as _NO_LIST_FILTERS } from './agent_list_filters.js';
@@ -53,7 +53,7 @@ export { updateSessionBranch, updateSessionFolder, updateSessionModel, updateSes
 export { distillTeamKnowledge, showTeamTokenUsage, updateHistoryTokenUsage, updateTokenUsage } from './token_usage_ui.js';
 export { groupHeaderKey, teamHeaderKey, toggleGroupCollapse } from './group_collapse.js';
 export { hideConfirmModal, showConfirmModal } from './confirm_dialog.js';
-export { syncDisplayMenu, toggleArchivedSection } from './session_rows.js';
+export { syncDisplayMenu } from './session_rows.js';
 export { moveGroupDown, moveGroupUp, moveSessionDown, moveSessionUp } from './list_order.js';
 export { setBoardAccentColor } from './board_accents.js';
 export { buildSessionTooltip, commandPlaceholder, startingPlaceholder, deriveSessionState, resolveSessionIdentity, sessionStateInfo, terminalDotClass, applyTerminalDot } from './session_state.js';
@@ -362,7 +362,6 @@ function _renderLiveSessions(sessions) {
     const st = SG.lay(sessions, archived, _renderSessionItem, wrap);
     html += st ? st.h : wrap(sessions, (own, id) => _renderGroups(own, groupByTeam, id === undefined || id === LOCAL_SERVER));
 
-    html += _renderArchivedSection(st ? st.a : archived);
     html = oneRowStop(html);
     // A row's open menu stays open across the redraw (#10786, Beta #10775): the list is drawn again every few seconds and the new row's menu starts closed, so a person who looked at the open menu and then clicked Rename clicked what was under it.
     const menuOpenFor = [...list.querySelectorAll('.sidebar-kebab-menu')].find(m => m.style.display !== 'none')?.closest('.session-group-item[data-session-id]')?.dataset.sessionId || '';
@@ -476,7 +475,6 @@ registerActions({
     'group-chevron': (el, event) => { event.stopPropagation(); const g = textOf(el.dataset.group); if (g) window.toggleGroupCollapse(g); },
     'group-more-expand': el => { const g = textOf(el.dataset.group); if (g) { const k = `coral-more-expanded:${g}`; browserLocal.set(k, browserLocal.get(k) === 'true' ? 'false' : 'true'); redrawLiveList(); requestAnimationFrame(() => requestAnimationFrame(() => [...document.querySelectorAll('.folder-more-row')].find(r => r.dataset.group === g)?.querySelector('.row-btn')?.focus({ preventScroll: true }))); } }, // a folder's "Show 19 more" (#10319): the keyboard stays on that row once the list is drawn again
     'group-sleeping-expand': el => { const g = textOf(el.dataset.group); if (g) window.expandSleepingGroup(g); },
-    'archived-toggle': () => window.toggleArchivedSection(),
     'folder-tag': menu(el => { const g = textOf(el.dataset.group); if (g) window.showFolderTagDropdown(g, el.closest('.session-group-header')); }),
     'folder-add-agent': menu(el => { const d = dirOf(el); if (d) W('showAddStandaloneAgent')(d, textOf(el.dataset.server) || ''); }),
     'folder-add-terminal': menu(el => { const d = dirOf(el); if (d) W('launchStandaloneTerminal')(d, textOf(el.dataset.server) || ''); }),
