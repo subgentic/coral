@@ -161,8 +161,8 @@ func restartHandoffText(in handoffInput) string {
 
 var releaseTitle = regexp.MustCompile(`(?i)^\s*release\b`)
 
-// restartHandoff reads the state for the restarting agent and says it; "" when the agent has no board.
-func (h *SessionsHandler) restartHandoff(ctx context.Context, p *restartPlan) string {
+// restartStateHandoff reads the state for the restarting agent and says it; "" when the agent has no board.
+func (h *SessionsHandler) restartStateHandoff(ctx context.Context, p *restartPlan) string {
 	if h.bs == nil || p.subscription == nil || p.board == "" {
 		return ""
 	}

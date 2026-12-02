@@ -38,7 +38,7 @@ func (h *SessionsHandler) restartBrief(ctx context.Context, p *restartPlan) stri
 	}
 	role := naming.SubscriberID(p.displayName, p.agentType)
 	brief := restartBriefText(h.bs.ActiveTaskForSubscriber(ctx, p.board, role), p.workdir)
-	return joinBrief(brief, h.restartHandoff(ctx, p)) // the state of its goals, reviews, mentions and the repo (#23786)
+	return joinBrief(brief, h.restartStateHandoff(ctx, p)) // the state of its goals, reviews, mentions and the repo (#23786)
 }
 
 // joinBrief puts two pieces of the brief one after the other, a blank line between, leaving out an empty one.
