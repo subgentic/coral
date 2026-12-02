@@ -342,7 +342,7 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	for _, l := range m.List() {
 		out = append(out, lh.view(r.Context(), m, l))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"links": out})
+	writeJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
 }
 
 // CreateLink: POST /api/live/links {hub_link, team}. The draft shows every agent, chat off.

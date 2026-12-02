@@ -175,3 +175,13 @@ func TestTheTickerPushesAOneAgentLinkUnderTheShippedGate(t *testing.T) {
 		t.Fatal("the ticker sent nothing for a one-agent link under the shipped gate")
 	}
 }
+
+// v2.1.25 red (settings suites): the list tells the dashboard whether a team link can be made, so the team's Settings shows no Coral Live section while only the one-agent scope is open (it has no screen for it yet).
+func TestTheLinkListSaysWhetherATeamLinkCanBeMade(t *testing.T) {
+	_, h := setupBoardTestServer(t)
+	list := oneAgentRoute(t, "GET", "/api/live/links")
+	_, oneOnly := list.do(oneAgentHandler(t, h), "", livePerson)
+	assert.Equal(t, false, oneOnly["team_open"], "only the one-agent scope is open")
+	_, both := list.do(openLiveHandler(h), "", livePerson)
+	assert.Equal(t, true, both["team_open"], "a team link can be made")
+}

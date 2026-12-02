@@ -44,7 +44,7 @@ export async function showTeamSettingsPage(team, options = {}) {
     options.page?.querySelector('#team-settings-workspace')?.view?.destroy();
     const st = openSettingsState(team, options);
     // Gate refusal means no entry, including on every remote/cloud team.
-    st.liveLinks = answeredLocally(team) ? await importOnce('./live_links.js').then(m => m.localLiveLinks(team)).catch(() => null) : null;
+    st.liveLinks = answeredLocally(team) ? await importOnce('./live_links.js').then(async m => { const l = await m.localLiveLinks(team); return l && m.liveTeamOpen() ? l : null; }).catch(() => null) : null;
     const opts = settingsViewOptions(st);
     st.view = mountSettingsView(st.page, opts);
     groupRows(st.page, opts.groups); // the large headings and the rails (#15058)
