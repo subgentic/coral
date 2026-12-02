@@ -81,6 +81,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	if err != nil {
 		return refuse("%v", err)
 	}
+	fmt.Fprintf(errw, "%s%s\n", Trailer, MarkAccepted) // the client knows a wrapper that says how far it got, and so waits for "started" (#23727)
 	Janitor(cfg.Root, cfg.Now(), 24*time.Hour)
 	dir, err := MakeRunDir(cfg.Root, h.Agent, h.Run)
 	if err != nil {
@@ -145,6 +146,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	}
 	outW.Close()
 	errW.Close()
+	fmt.Fprintf(errw, "%s%s\n", Trailer, MarkStarted) // before the command's own output: the copy of its stderr starts below
 	timer := time.AfterFunc(time.Duration(secs)*time.Second, func() { kill("time cap") })
 	defer timer.Stop()
 	done := make(chan struct{})

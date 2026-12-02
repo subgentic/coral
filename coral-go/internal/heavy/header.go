@@ -18,6 +18,10 @@ const (
 	MaxHeader  = 16 << 10         // the header's length, a cap of the wrapper's own
 	MaxCommand = 8192             // the command's length
 	Trailer    = "[coral-heavy] " // a line the wrapper writes to stderr last: "exit N", "killed: why" or "refused: why"
+	// Marks: lines with the Trailer's prefix the wrapper writes on the way, not last (#23727). The client takes them out of the output and learns how far the run got: an older client passes them over as
+	// trailers that something came after, so they change nothing for it.
+	MarkAccepted = "accepted" // the header was read: the files come next
+	MarkStarted  = "started"  // the command is running
 
 	DefaultFiles   = 50000
 	DefaultBytes   = 512 << 20
@@ -25,6 +29,7 @@ const (
 
 	ExitRefused = 125 // the wrapper would not run it
 	ExitKilled  = 124 // the wrapper stopped it (a time cap, the connection)
+	ExitStalled = 123 // the client stopped a run that made no progress before its command started (#23727)
 )
 
 // Header is what a run says of itself. Every cap in it may only LOWER the wrapper's own.
