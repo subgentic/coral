@@ -8,9 +8,9 @@ const URL = '/api/cloud/pair-browser';
 const MODES = ['view', 'interact', 'launch'];
 export function pairBrowser(root) {
     const box = el('section', 'cloud-pair-browser'); box.dataset.cloud = 'pair-browser';
-    const title = el('h3', null, 'Connect another browser or phone');
-    const intro = el('p', null, 'Keep this computer connected. Open a pairing link on the other device, then allow it here after comparing its key.');
-    const actions = el('div', 'cloud-pair-actions'), start = el('button', 'btn', 'Pair a browser or phone'); start.type = 'button'; start.dataset.pair = 'start'; actions.append(start);
+    const title = el('h3', null, 'Other devices');
+    const intro = el('p', null, 'Keep this computer connected. Open the link on the other device, then allow it after comparing keys.');
+    const actions = el('div', 'cloud-pair-actions'), start = el('button', 'btn', 'Start pairing'); start.type = 'button'; start.dataset.pair = 'start'; actions.append(start);
     const waiting = el('div'); waiting.dataset.cloud = 'code'; waiting.hidden = true;
     const link = el('a'); link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open pairing link'; link.dataset.pair = 'link';
     const code = el('p'), key = el('p'); code.className = 'cloud-pair-key'; key.className = 'cloud-pair-key';
