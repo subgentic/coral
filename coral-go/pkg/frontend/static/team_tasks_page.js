@@ -24,7 +24,6 @@ import { goalTitle, refreshGoalTitles, readGoal, readGoalChoices, noGoalLabel } 
 import { statusClass } from './goal_words.js';
 import { state } from './state.js';
 const { jumpTarget } = await importOnce('./task_jump.js'); // lazy: its failure is retried (#14565)
-const { needsReview } = await importOnce('./review_pool.js');
 const { linkArtifactRefsIn, linkedText } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in a task's words is a link (#11416)
 import { showToast } from './utils.js';
 import { showConfirmModal } from './confirm_dialog.js';
@@ -36,8 +35,7 @@ const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 
 const PAGE = 50;
 const REREAD_PAGES = 5; // a refresh reads at most this many loaded pages again: a person who scrolled a big board to its end does not make 30 requests every 10 s (#9121); the pages beyond are dropped, Load more fetches them again
-const FILTERS = [['open', 'Open'], ['all', 'All'], ['queued', 'Queued'], ['active', 'In progress'], ['blocked', 'Blocked'], ['review', 'In review'], ['needs_review', 'Needs review'], ['done', 'Done']];
-const STRIP = ['open', 'all', 'active', 'review', 'blocked', 'done'], MORE = ['queued', 'needs_review']; // the strip is the mock's six (team mock v4); the other two states are in the compact select only
+const { bucket, filterCounts, inFilter, filterPills, filterLabel } = TR; // the state pills, shared with a goal's Tasks tab (task #23710)
 const PHONE = matchMedia('(max-width: 760px)'); // the team page's phone layout (team_page.css)
 /** The empty page says what to do next: the New task button, and the team's Orchestrator when it has one (it makes the tasks the person asks for; #10371). */
 function noTasksYet() {
@@ -55,7 +53,6 @@ const startFilter = () => (browserLocal.get(HIDE_KEY) === 'false' ? 'all' : 'ope
 const model = { group: browserLocal.get(GROUP_KEY) === 'goal' ? 'goal' : 'none', collapsed: new Set(), dt: newDt(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-tasks-status'); if (s) { s.textContent = ''; s.textContent = t; } };
-const bucket = (t) => { const w = statusWord(t, t.review_requested); return { 'Queued': 'queued', 'Waiting': 'queued', 'Backlog': 'queued', 'In progress': 'active', 'Blocked': 'blocked', 'In review': 'review', 'Done': 'done' }[w] || 'queued'; };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 async function readJson(path) {
@@ -232,16 +229,7 @@ async function loadChoices() {
 }
 const rowsNow = () => (TF.isQuery(model.filters) ? model.q.rows : model.rows);
 
-const counts = () => {
-    const c = { open: 0, all: 0, queued: 0, active: 0, blocked: 0, review: 0, needs_review: 0, done: 0 };
-    for (const t of rowsNow()) { c.all++; c[bucket(t)]++; if (needsReview(t)) c.needs_review++; }
-    if (!TF.isQuery(model.filters)) {
-        if (model.totalOpen != null && model.totalDone != null) c.all = model.totalOpen + model.totalDone;
-        if (model.totalDone != null) c.done = model.totalDone;
-    }
-    c.open = c.all - c.done; // Open + Done = All: a task finished today is under Done (it was in Open too, #10604, so the pills said Open 3, Done 2, All 3 with one task open, walk 80)
-    return c;
-};
+const counts = () => filterCounts(rowsNow(), TF.isQuery(model.filters) ? {} : { all: model.totalOpen != null && model.totalDone != null ? model.totalOpen + model.totalDone : null, done: model.totalDone });
 
 function draw() {
     const body = root && root.querySelector('.team-tasks-body'); if (!body) return;
@@ -258,8 +246,7 @@ function draw() {
     // The one toolbar line (#7717): the list bar's own row holds the search, the state pills (one compact select when they do not fit), the Filters icon and + Task at the right.
     // (the phone form of the toolbar is team_tasks.css: the state select keeps its words, mock v4; not phone_lists.css's icon-only select)
     Toolbar.adopt(bar.node.querySelector('.list-bar-search-row'), {
-        pills: { label: 'Show tasks that are', current: model.filter, items: STRIP.map(k => ({ key: k, label: FILTERS.find(f => f[0] === k)[1], count: c[k] })), selectOnly: MORE.map(k => ({ key: k, label: FILTERS.find(f => f[0] === k)[1], count: c[k] })),
-            onPick: key => { model.filter = key; filterBeforeSearch = null; if (key === 'open' || key === 'all') browserLocal.set(HIDE_KEY, key === 'open' ? 'true' : 'false'); say(`${FILTERS.find(f => f[0] === key)[1]}: ${c[key]} tasks`); draw(); } },
+        pills: filterPills(model.filter, c, key => { model.filter = key; filterBeforeSearch = null; if (key === 'open' || key === 'all') browserLocal.set(HIDE_KEY, key === 'open' ? 'true' : 'false'); say(`${filterLabel(key)}: ${c[key]} tasks`); draw(); }),
         chips: TF.chips(model.filters).filter(c => c.key !== 'q').map(c => ({ label: c.label, aria: `Remove the filter: ${c.label}`, onRemove: () => { say(`Removed the filter: ${c.label}`); setFilters(TF.without(model.filters, c.key)); } })),
         action: newTask,
     });
@@ -269,7 +256,7 @@ function draw() {
     if (model.loading) body.append(el('p', 'goals-note', 'Loading tasks…'));
     else if (!all.length) { if (!failed) { const e = el('div', 'empty-state empty-state-tight'); const hasText = !!model.filters.q; e.append(el('p', 'empty-state-line', query && TF.isFiltered(model.filters) ? (hasText ? 'No tasks match this search.' : 'No tasks match these filters.') : noTasksYet())); if (query && TF.isFiltered(model.filters) && !hasText) e.append(btn('btn empty-state-action', 'Clear filters', () => setFilters(TF.EMPTY))); body.append(e); } }
     else {
-        const shown = all.filter(t => (model.filter === 'all' || (model.filter === 'needs_review' ? needsReview(t) : model.filter === 'open' ? bucket(t) !== 'done' || !!(model.justDone && model.justDone.has(t.id)) : bucket(t) === model.filter)));
+        const shown = all.filter(t => inFilter(t, model.filter, model.justDone));
         if (!shown.length) {
             const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', 'No tasks match this filter.'), btn('btn empty-state-action', 'Show all', () => { model.filter = 'all'; draw(); })); body.append(e);
         } else {

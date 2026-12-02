@@ -29,6 +29,8 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`import((window.__coralStatic || '/static/') + 'settings_core.js').then(m => m.applyTheme('${theme}')).then(() => true)`);
                     await waitFor(`!!document.querySelector('${mount} .goal-main > .ir-prog')`, `${at}the goal page's meter: the goal rows' progress line (task #23710)`, 15000);
                     const m = await ev(`(() => { const label = document.querySelector('${mount} .goal-main > .ir-prog'), main = label.closest('.goal-main'), r = e => e.getBoundingClientRect(), b = getComputedStyle(label, '::before'); return { bar: Math.round(parseFloat(b.width)), label: Math.round(r(label).width), main: Math.round(r(main).width), h: Math.round(parseFloat(b.height)), left: Math.round(r(label).left), labelLeft: Math.round(r(main).left + parseFloat(getComputedStyle(main).paddingLeft)) }; })()`);
+                    const tone = await ev(`(() => { const l = document.querySelector('${mount} .goal-main > .ir-prog'); return { cls: l.className, fill: getComputedStyle(l, '::before').backgroundImage }; })()`);
+                    assert.ok(/\bir-prog-blue\b/.test(tone.cls), `${at}an Active goal's meter has the goal rows' Active tone (blue), not the default green (task #23710, Codex Designer): ${JSON.stringify(tone)}`);
                     assert.ok(m.bar > 0 && m.bar <= 240, `${at}the meter is a short one, 240 px at most: ${JSON.stringify(m)}`);
                     assert.ok(m.bar <= m.main, `${at}the meter is inside the page's content: ${JSON.stringify(m)}`);
                     assert.ok(Math.abs(m.left - m.labelLeft) <= 2, `${at}the meter (the line's ::before) starts at the page's left edge, as its words did: ${JSON.stringify(m)}`);
