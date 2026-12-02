@@ -78,6 +78,9 @@ export function attachVersionChanges(dialog, hooks) {
     toolbar.append(main, older, baseline);
     dialog.append(live); // at the dialog's end, as the version bar's own: the comments' live region stays the first one in the dialog
     (dialog.querySelector('.artifact-review') || dialog.querySelector('.artifact-viewer-header')).after(toolbar);
+    const VIEW_KEY = 'coral.review.view'; // the person's last choice, File or Changes, wins on every open; Changes is the default only for a person who never chose (#23845)
+    const chosen = () => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'file' || v === 'changes' ? v : ''; } catch { return ''; } };
+    const choose = mode => { try { localStorage.setItem(VIEW_KEY, mode); } catch { /* the choice lasts for this open only */ } };
     let flip = false;
     const say = msg => { flip = !flip; live.textContent = msg + (flip ? '' : ' '); };
 
@@ -122,7 +125,7 @@ export function attachVersionChanges(dialog, hooks) {
         const key = rows[0].digest;
         if (review) st.reviewSeries = key; // an older version of a file whose newest waits on the person has no review of its own (it was settled when the next came): the picker stays for the whole series
         if (!shown || (!review && (st.reviewSeries !== key || shown === latest))) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away; the newest version with no review waiting is a settled one (approved), not an older version
-        if (st.series !== key) { st.series = key; st.mode = rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
+        if (st.series !== key) { st.series = key; const pick = chosen(); st.mode = pick === 'file' || (pick === 'changes' && rows.length > 1) ? pick : rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
         toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
         if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
             dialog.setAttribute('data-review-pending', '1');
@@ -143,7 +146,7 @@ export function attachVersionChanges(dialog, hooks) {
     // ── what the body shows
     const host = () => { let h = hooks.body().querySelector('.vc-host'); if (!h) { h = el('div', 'vc-host'); hooks.body().replaceChildren(h); } return h; };
     const state = (title, text, ...actions) => { const box = el('div', 'vc-state'); const h = el('h2', '', title); h.tabIndex = -1; box.append(h, el('p', '', text)); if (actions.length) { const a = el('div', 'vc-actions'); a.append(...actions); box.append(a); } return box; };
-    const goFile = () => { st.mode = 'file'; st.refocus = 'vc-file'; sync(); };
+    const goFile = () => { st.mode = 'file'; choose('file'); st.refocus = 'vc-file'; sync(); };
     function draw(rows, shown) {
         const bodyEl = hooks.body();
         if (st.mode === 'file') { // the viewer's own rendering of the file: back from a diff it is drawn again
@@ -199,8 +202,8 @@ export function attachVersionChanges(dialog, hooks) {
     // ── controls
     versionSelect.addEventListener('change', () => { const r = (list() || []).find(x => String(x.version) === versionSelect.value); if (r && r.digest !== hooks.hex()) { st.refocus = 'vc-version'; hooks.show(r); } });
     compareSelect.addEventListener('change', () => { st.baseline = Number(compareSelect.value); st.baselineFor = hooks.hex(); st.drawn = ''; draw(list() || [], shownRow(list() || []) || {}); });
-    changesBtn.addEventListener('click', () => { st.mode = 'changes'; st.drawn = ''; paintAfterMode(changesBtn); });
-    fileBtn.addEventListener('click', () => { st.mode = 'file'; paintAfterMode(fileBtn); });
+    changesBtn.addEventListener('click', () => { st.mode = 'changes'; choose('changes'); st.drawn = ''; paintAfterMode(changesBtn); });
+    fileBtn.addEventListener('click', () => { st.mode = 'file'; choose('file'); paintAfterMode(fileBtn); });
     latestBtn.addEventListener('click', () => { const rows = hooks.rows(); if (rows) { st.refocus = 'vc-version'; hooks.show(rows[rows.length - 1]); } });
     function paintAfterMode(btnEl) { st.refocus = ''; sync(); btnEl.focus(); }
     // a version drawn, the review's state known, the file's content on screen: the toolbar follows each (the content event covers a draw that waited for it)
