@@ -117,6 +117,25 @@ const { guardSettings } = require('./helpers/settings_guard');
                 check(old.approve && old.request && old.back, at + 'an older version has decisions off and a Back to latest: ' + JSON.stringify(old));
                 check(old.focus, at + 'focus stays on the version picker: ' + await ev(`document.activeElement?.tagName + '.' + document.activeElement?.className`));
                 check(/This is the first version/.test(await ev(`${q('.artifact-viewer-body')}.textContent`)), at + 'v1 on Changes explains it is the first version');
+                // #23702: an older version still accepts private comments and replies on its exact digest.
+                const click = async selector => {
+                    await waitFor(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return false;e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`,at+'control ready for pointer: '+selector,8000);
+                    const point = await ev(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+                    await client.Input.dispatchMouseEvent({type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+                    await client.Input.dispatchMouseEvent({type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+                };
+                if (mobile && await ev(`${q('.ac-toggle')}.getAttribute('aria-expanded') !== 'true'`)) await click('#artifact-viewer .ac-toggle');
+                const oldDrafts = () => api('GET', `/api/artifacts/${hex1}/review-drafts?board=${B}`);
+                const saveText = async (selector,text) => { await click(selector+' .ac-input'); await client.Input.insertText({text}); await click(selector+' .ac-send:not(.ac-save-send)'); };
+                await waitFor(`!!${q('.ac-panel > .ac-composer .ac-input')}`,at+'older comment composer',8000);
+                await saveText('#artifact-viewer .ac-panel > .ac-composer','New comment after v2 exists');
+                await waitFor(`!!${q('.ac-draft-card')}`,at+'older comment saved',8000);
+                check((await oldDrafts()).body.drafts.some(d=>d.body==='New comment after v2 exists'&&!d.parent_id),at+'new comment stays private on older v1');
+                await click('#artifact-viewer .ac-replybox');
+                await saveText('#artifact-viewer .ac-card .ac-composer','Reply while viewing v1');
+                await waitFor(`${q('.ac-review-drafts')}.textContent.includes('Reply while viewing v1')`,at+'older reply draft saved',8000);
+                check((await oldDrafts()).body.drafts.some(d=>d.body==='Reply while viewing v1'&&d.parent_id===cm.body.id),at+'reply draft targets the original v1 thread');
+                check(!(await api('GET',`/api/artifacts/${hex2}/review-drafts?board=${B}`)).body.drafts.length,at+'no v1 draft leaks onto v2');
                 await shoot(`vchg-older-${w}-${theme}`);
                 await ev(`${q('.vc-latest')}.click(); true`);
                 await waitFor(`!${q('.vc-older')} || ${q('.vc-older')}.hidden`, at + 'Back to latest', 12000);
