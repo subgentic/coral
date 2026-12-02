@@ -41,7 +41,7 @@ func TestAPostToAnAgentThatWillNotReadItNowTellsTheSender(t *testing.T) {
 	}
 
 	h := &BoardHandler{bs: r.h.bs, memberRest: lookup}
-	notes := h.postRestNotes(ctx, orchBoard, "Awake", []string{"Napping", "Gone", "Idle", "Exited", "Shelved", "Killed", "Awake", "all", "Operator", "Nobody"})
+	notes := h.postRestNotes(ctx, orchBoard, "Awake", r.sid["Awake"], []string{"Napping", "Gone", "Idle", "Exited", "Shelved", "Killed", "Awake", "all", "Operator", "Nobody"})
 	got := map[string]string{}
 	for _, n := range notes {
 		got[n["name"].(string)] = n["note"].(string)
@@ -57,13 +57,13 @@ func TestAPostToAnAgentThatWillNotReadItNowTellsTheSender(t *testing.T) {
 	// an Orchestrator with the Operator's wake grant is told it may wake the sleeper
 	code, out := r.operatorGrant("Orchestrator", nil)
 	require.Equal(t, http.StatusOK, code, "%v", out)
-	notes = h.postRestNotes(ctx, orchBoard, "Orchestrator", []string{"Napping", "Gone"})
+	notes = h.postRestNotes(ctx, orchBoard, "Orchestrator", r.sid["Orchestrator"], []string{"Napping", "Gone"})
 	require.Len(t, notes, 2)
 	assert.Contains(t, notes[0]["note"], "you may wake it", "the grant is on")
 	assert.NotContains(t, notes[1]["note"], "wake it", "a terminal-gone agent is restarted, not woken by this")
-	noGrant := h.postRestNotes(ctx, orchBoard, "Awake", []string{"Napping"})
+	noGrant := h.postRestNotes(ctx, orchBoard, "Awake", r.sid["Awake"], []string{"Napping"})
 	assert.NotContains(t, noGrant[0]["note"], "you may wake it", "a worker holds no grant")
-	assert.Nil(t, (&BoardHandler{bs: r.h.bs}).postRestNotes(ctx, orchBoard, "Awake", []string{"Napping"}), "no lookup: no notes")
+	assert.Nil(t, (&BoardHandler{bs: r.h.bs}).postRestNotes(ctx, orchBoard, "Awake", r.sid["Awake"], []string{"Napping"}), "no lookup: no notes")
 }
 
 // The handler puts the notes in its answer (the CLI and the dashboard read them from there).
@@ -97,7 +97,7 @@ func TestAPostNeverAsksAboutThePosterTheOperatorOrAll(t *testing.T) {
 		asked = append(asked, member)
 		return restAsleep
 	})
-	notes := h.postRestNotes(context.Background(), "team", "Poster", []string{"poster", "Poster", "Operator", "operator", "all", "ALL", "Dev"})
+	notes := h.postRestNotes(context.Background(), "team", "Poster", "", []string{"poster", "Poster", "Operator", "operator", "all", "ALL", "Dev"})
 	assert.Equal(t, []string{"Dev"}, asked, "only a real other member is looked up")
 	require.Len(t, notes, 1)
 	assert.Equal(t, "Dev", notes[0]["name"])
