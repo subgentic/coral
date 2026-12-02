@@ -22,6 +22,7 @@ const (
 	handoffMaxMentions = 8
 	handoffMaxCross    = 5
 	handoffLookback    = 7 * 24 * time.Hour
+	handoffListBytes   = 4000 // the goal and held-task lists together; what does not fit is named by id with the command that lists it (the posts and the repo line after them are short on their own)
 )
 
 type handoffTask struct {
@@ -107,35 +108,43 @@ func postLine(now time.Time, p board.PostLine) string {
 // restartHandoffText is the handoff's words; "" when there is nothing to say.
 func restartHandoffText(in handoffInput) string {
 	var b strings.Builder
+	listStart := b.Len()
+	full := func(line string) bool { return b.Len()-listStart+len(line) > handoffListBytes } // adding line would pass the budget
+	cut := false                                                                             // the budget ran out: the rest of the lists is named, not shown
 	if len(in.Goals) > 0 {
 		b.WriteString("\nGoals you drive (active):")
 		for i, g := range in.Goals {
-			if i == handoffMaxGoals {
+			head := fmt.Sprintf("\n- Goal #%d %s: %d open tasks (all of them: coral-board task list --goal %d)", g.ID, noteLine(g.Title, 80), len(g.Tasks), g.ID)
+			if i == handoffMaxGoals || cut || full(head) {
 				ids := make([]string, 0, len(in.Goals)-i)
 				for _, r := range in.Goals[i:] {
 					ids = append(ids, fmt.Sprintf("#%d", r.ID))
 				}
-				fmt.Fprintf(&b, "\n- and %d more goals: %s (coral-board goal show <id>)", len(in.Goals)-i, strings.Join(ids, ", "))
+				fmt.Fprintf(&b, "\n- and %d more goals: %s (coral-board goal show <id>; their tasks: coral-board task list --goal <id>)", len(in.Goals)-i, strings.Join(ids, ", "))
+				cut = true
 				break
 			}
-			fmt.Fprintf(&b, "\n- Goal #%d %s: %d open tasks (all of them: coral-board task list --goal %d)", g.ID, noteLine(g.Title, 80), len(g.Tasks), g.ID)
+			b.WriteString(head)
 			for j, t := range g.Tasks {
-				if j == handoffMaxPerGoal {
-					fmt.Fprintf(&b, "\n    and %d more: %s", len(g.Tasks)-j, idList(g.Tasks[j:]))
+				line := "\n    " + taskLine(in.Now, t, true)
+				if j == handoffMaxPerGoal || full(line) {
+					fmt.Fprintf(&b, "\n    and %d more: %s (coral-board task list --goal %d)", len(g.Tasks)-j, idList(g.Tasks[j:]), g.ID)
+					cut = cut || j < handoffMaxPerGoal // cut by size, not by the per-goal count: the lists after it are named too
 					break
 				}
-				fmt.Fprintf(&b, "\n    %s", taskLine(in.Now, t, true))
+				b.WriteString(line)
 			}
 		}
 	}
 	if len(in.Held) > 0 {
 		b.WriteString("\nOpen tasks you hold:")
 		for i, t := range in.Held {
-			if i == handoffMaxHeld {
-				fmt.Fprintf(&b, "\n- and %d more: %s (coral-board task show <id>)", len(in.Held)-i, idList(in.Held[i:]))
+			line := "\n- " + taskLine(in.Now, t, false)
+			if i == handoffMaxHeld || full(line) {
+				fmt.Fprintf(&b, "\n- and %d more: %s (coral-board task show <id>; all you hold: coral-board task list)", len(in.Held)-i, idList(in.Held[i:]))
 				break
 			}
-			fmt.Fprintf(&b, "\n- %s", taskLine(in.Now, t, false))
+			b.WriteString(line)
 		}
 	}
 	if len(in.Mentions) > 0 {
