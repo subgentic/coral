@@ -1,5 +1,6 @@
 // Task #23864 (the Operator, 2026-12-02: "keep the icons how they are, but just make them all grey instead of colors"): on Needs you, three asks from three agents draw each agent's
-// initial circle as before (its initial, its size, the name in its title) but in one grey for every agent, the white initial readable on it (4.5:1 or more), at 1280 and 390.
+// initial circle as before (its initial, its size, the name in its title) but in one grey for every agent, the white initial readable on it (4.5:1 or more), at 1280 and 390;
+// in dark each circle has a 1 px ring inside its edge, in light none (task #23872, UI/UX's SHOULD on the #23864 review).
 // Before, each agent's circle took one of eight colours from a hash of its name. The asks are the stubbed /api/operator-asks route (as in needs_ask_lines_browser). SHOT_DIR=<dir> saves a shot of each width.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -40,6 +41,10 @@ const AGENTS = ['Orchestrator', 'Reviewer', 'Lead Developer'];
                 if (d.contrast < 4.5) problems.push(at + `${d.title}'s initial is readable on the grey (4.5:1 or more): ${JSON.stringify(d)}`);
                 const [r, g, b] = (d.bg.match(/[\d.]+/g) || []).map(Number); if (Math.max(r, g, b) - Math.min(r, g, b) > 24) problems.push(at + `${d.title}'s circle is a grey, not a colour: ${JSON.stringify(d)}`);
             }
+            const ring = () => ev(`[...document.querySelectorAll('#group-table-view .nl-question .ir-side > .ir-agent .ir-agent-dot')].filter(d => d.getClientRects().length).map(d => { const cs = getComputedStyle(d), r = d.getBoundingClientRect(); return { style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset, w: Math.round(r.width) }; })`);
+            const dark = await ring(); await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`); const light = await ring(); await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`); // task #23872: a 1 px ring in dark only, the circle's size kept
+            if (!dark.length || dark.some(r => r.style !== 'solid' || r.width !== '1px' || r.offset !== '-1px' || r.w !== shown[0].w)) problems.push(at + 'in dark each circle has a 1 px ring inside its edge, same size: ' + JSON.stringify(dark));
+            if (!light.length || light.some(r => r.style !== 'none' && r.width !== '0px')) problems.push(at + 'in light no circle has a ring: ' + JSON.stringify(light));
             if (new Set(shown.map(d => d.bg)).size !== 1) problems.push(at + 'every agent\'s circle is the same grey: ' + JSON.stringify(shown.map(d => [d.title, d.bg])));
             if (process.env.SHOT_DIR) { fs.mkdirSync(process.env.SHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.SHOT_DIR}/agent-grey-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         }
