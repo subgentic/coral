@@ -233,9 +233,11 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             await shot(`draft-review-google-${width}-${theme}`);
             await ev(`window.__published.push({ id: 77, body: 'An agent thread to reply to', parent_id: null, author: { kind: 'agent', subject: 'Builder' }, can: { reply: true }, created_at: new Date().toISOString() }); true`);
             await open(HEX);
+            await waitFor(`!!document.querySelector('.ac-card[data-id="77"] .ac-replybox')`, 'agent thread drawn');
             await click('.ac-card[data-id="77"] .ac-replybox');
-            await ev(`document.querySelector('.ac-composer textarea').value = 'Private reply to the agent'; true`);
-            await button('Save');
+            await waitFor(`!!document.querySelector('.ac-composer textarea') && [...document.querySelectorAll('.ac-composer button')].some(b => b.textContent === 'Save')`, 'reply composer drawn');
+            // Value and Save in one turn: the page's redraw cannot land between them and drop the words (#23817).
+            assert.equal(await ev(`(() => { const box = document.querySelector('.ac-composer textarea'); const save = [...box.closest('.ac-composer').querySelectorAll('button')].find(b => b.textContent === 'Save'); if (!save) return 'no Save in this composer'; box.value = 'Private reply to the agent'; save.click(); return 'ok'; })()`), 'ok', 'reply composer has its own Save');
             await waitFor(`window.__drafts.length === 3`, 'reply saved privately');
             assert.equal(await ev('window.__drafts.at(-1).parent_id'), 77, 'draft keeps the published reply reference');
             const approve = () => ev(`(async () => { const m = await import(${S} + 'artifact_review.js'); window.__decisionResult = null; window.__decisionError = null; m.approveRow('draft-test', { id: '${HEX}', uri: 'coral://artifacts/${HEX}', name: 'review.md', team: 'draft-test' }).then(r => window.__decisionResult = r, e => window.__decisionError = e.message); return true; })()`);
