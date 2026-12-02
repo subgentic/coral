@@ -3,12 +3,12 @@ package routes
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/gitutil"
 )
 
 // The restart handoff (task #23786): what a restarted agent is told about the state of its work, so it does not rebuild it with ten commands. It is added after the restart note and brief (restartBrief) and rides
@@ -306,7 +306,7 @@ func (h *SessionsHandler) repoStateLine(ctx context.Context, workdir string, tas
 func handoffGit(ctx context.Context, dir string, args ...string) string {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+	out, err := gitutil.Command(ctx, dir, args...).Output()
 	if err != nil {
 		return ""
 	}
