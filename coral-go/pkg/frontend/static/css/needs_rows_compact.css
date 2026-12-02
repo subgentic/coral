@@ -349,8 +349,8 @@
 @media (pointer: coarse), (max-width: 767px) { :root .inbox-needs-results .team-label-link { position: relative; } :root .inbox-needs-results .team-label-link::after { content: ""; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; } } /* a tap target of 44 px: the link's own box stays as the words, the hit area is its transparent ::after (the rule touch_needs_tablet_browser counts), #21642 */
 
 /* Cached offline items are a separate disclosure, never unstyled live rows (#23704). */
-.inbox-last-seen { margin-block: 16px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.inbox-last-seen summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--text-primary); font-weight: 600; }
+.inbox-last-seen { margin-block: 16px; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); color: var(--text-secondary); overflow-wrap: anywhere; }
+.inbox-last-seen summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--text-primary); font-weight: var(--fw-strong); }
 .inbox-last-seen summary:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .inbox-last-seen-head { margin-block: 16px 8px; font-size: inherit; }
 .inbox-last-seen ul { margin: 0; padding-inline-start: 24px; }
