@@ -38,8 +38,8 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
     // The page the preview draws is the host document's one child frame. Chrome gives the host (a sandboxed frame of an opaque origin) its own process when it can and keeps it in this tab's process when it
     // cannot (many renderers already running: the other artifact_scripts suites on the same machine), so it is either an iframe target of its own or an ordinary child frame of this page. The test read
     // only the first: with a sibling suite running the list held no such target, 'the page is still there' was false, or the target named was one being torn down (task #23615). This tab's own frames
-    // and the iframe targets whose parent is this tab's main frame are all it looks at; a frame that goes while it is read is "not there yet", which the callers poll for.
-    const gone = e => /Session with given id not found|No target with given id|Target closed|Cannot find context|Execution context was destroyed/i.test(String(e && e.message));
+    // and the iframe targets whose parent is this tab's main frame are all it looks at; a frame that goes while it is read is "not there yet", which the callers poll for. That includes a frame that is in the tree for one command and gone for the next: the blocked send makes artifact_host.html remove the file's frame, and Page.createIsolatedWorld for it answers 'No frame for given id found' (CI cdp-gate 46806390641, task #23715).
+    const gone = e => /Session with given id not found|No target with given id|No frame for given id|Target closed|Cannot find context|Execution context was destroyed/i.test(String(e && e.message));
     // A command to a frame that is torn down while it is being read can get no answer at all (neither a result nor 'Session with given id not found'): one read waits two seconds for it, then says "not
     // there yet" like any frame that went, and the caller's own poll asks again. Before, that read waited for the runner's 180 s (task #23615).
     const childFrame = async (expr) => { let timer; try { return await Promise.race([childFrameNow(expr), new Promise(res => { timer = setTimeout(() => res(undefined), 2000); })]); } finally { clearTimeout(timer); } };
@@ -114,7 +114,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
 
         console.log('4. a form that sends data out is stopped, and the preview says so');
         await childFrame(`document.getElementById('send').click(); true`);
-        await waitFor(`/send a form|send data|form/i.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'a line that says the form was stopped', 5000);
+        await waitFor(`/send a form|send data|form|tried to leave this page and was stopped/i.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'a line that says the send was stopped (the form line, or the leave line when Chrome reports the stopped send as a second load, as below)', 5000);
         // Two outcomes, both a stopped send, and which one Chrome gives depends on how many renderer processes it has (the other artifact_scripts suites on the same machine crowd them): the CSP stops the
         // submit in the page and nothing else happens (the page is still there), OR Chrome reports the stopped navigation as a second load of the file's frame, which artifact_host.html reads as the file
         // leaving the page (`loads > 1`) and answers by removing the frame and turning scripts off, with its own line. Failing closed is the right answer to the second: nothing left either way (task #23615).
