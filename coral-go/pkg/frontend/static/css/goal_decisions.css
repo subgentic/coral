@@ -29,4 +29,5 @@
 .team-needs-list .ir-row.goal-decision-head > .ir-main > .ir-title > .ir-name{color:var(--text-secondary);font-weight:var(--fw-regular)}
 /* the team page's Needs you: a goal head is the organization around the items, muted like Needs you's group heads (task #23171) */
 .team-needs-list .ir-row.goal-decision-head > .ir-main > .ir-context strong{color:var(--text-secondary);font-weight:var(--fw-regular)}
-@media(min-width:901px){.goal-artifacts-list > .goals-table-page{padding:0}} /* the goal pane already pads its main column: the team's Artifacts page inside it keeps the table as wide as on the team page, so the same columns show (#23709) */
+.goal-artifacts-list > .goals-table-page{padding:0} /* the goal pane already pads its main column: the team's Artifacts page inside it keeps the table as wide as on the team page, so the same columns show (#23709) */
+@media(max-width:767px),(pointer:coarse) and (max-height:500px) and (max-width:950px){.goal-artifacts-list .team-artifacts-body{row-gap:11px}.goal-artifacts-list .goals-bleed{margin-inline:-1px}.goal-artifacts-list .ia-table .ir-row>.ir-side{margin-top:3px}} /* the phone table as the team's Artifacts tab has it (inbox_artifacts_table.css, mock v4): the same gutter and row height */
