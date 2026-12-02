@@ -134,7 +134,7 @@ func TestTheHandoffIsReadFromTheBoardForAnOrchestratorThatDrivesGoals(t *testing
 	require.NoError(t, err)
 
 	p := &restartPlan{board: "team-a", displayName: "Orchestrator", subscription: &board.Subscriber{Project: "team-a", SubscriberID: "Orchestrator"}}
-	text := h.restartHandoff(ctx, p)
+	text := h.restartStateHandoff(ctx, p)
 	assert.Contains(t, text, fmt.Sprintf("Goal #%d Ship Live: 2 open tasks", g.ID))
 	assert.Contains(t, text, "Build the frame (pending, Dev)")
 	assert.Contains(t, text, `last post`, "the reply on the task")
@@ -144,7 +144,7 @@ func TestTheHandoffIsReadFromTheBoardForAnOrchestratorThatDrivesGoals(t *testing
 	assert.NotContains(t, text, "Not mine to drive", "a goal someone else drives is not listed")
 	assert.NotContains(t, text, "Open tasks you hold", "it holds none")
 	assert.Contains(t, text, "please look at the frame", "the mention")
-	assert.Equal(t, "", (&SessionsHandler{}).restartHandoff(ctx, p), "no board, no handoff")
+	assert.Equal(t, "", (&SessionsHandler{}).restartStateHandoff(ctx, p), "no board, no handoff")
 }
 
 // A message from another team is waiting on a reply until the agent has sent one of its own after it.
