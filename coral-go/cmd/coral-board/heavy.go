@@ -264,6 +264,11 @@ func heavyRunLocal(ctx context.Context, command string) int {
 
 // heavyRunRemote sends this worktree to the machine the pool grant names (where) and runs the command there (internal/heavy), streaming its output and returning its exit code. The ssh alias is heavy.AliasFor(where).
 func heavyRunRemote(ctx context.Context, command string, timeout time.Duration, where string) int {
+	return heavyRunRemoteWatched(ctx, command, timeout, where, 0, nil)
+}
+
+// heavyRunRemoteWatched is heavyRunRemote that stops a run making no progress for startWithin before its command starts, and tells onStage how far it got (#23727; 0 and nil: as heavyRunRemote).
+func heavyRunRemoteWatched(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string)) int {
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
@@ -310,7 +315,7 @@ func heavyRunRemote(ctx context.Context, command string, timeout time.Duration, 
 		secs = heavy.DefaultSeconds
 	}
 	code, err := heavy.Run(ctx, heavy.RunOptions{Worktree: top, Subdir: filepath.ToSlash(sub), Command: command, Agent: resolveSubscriberID(), MaxSeconds: secs, Env: env,
-		Out: os.Stdout, Err: os.Stderr, Transport: tr})
+		Out: os.Stdout, Err: os.Stderr, Transport: tr, StartWithin: startWithin, OnStage: onStage})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
 		return 1

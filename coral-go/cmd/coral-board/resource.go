@@ -19,6 +19,7 @@ import (
 
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
+	"github.com/subgentic/coral/internal/heavy"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
@@ -110,9 +111,11 @@ type resEntry struct {
 	Lease    string `json:"lease_until"`
 	Place    int    `json:"place"`
 	Priority int    `json:"priority"`
-	Member   string `json:"member"`   // a pool's hold: the member it was granted
-	Machine  string `json:"machine"`  // and where that is
-	IdleMin  *int   `json:"idle_min"` // nothing has run under the claim for this many minutes (#14079)
+	Member   string `json:"member"`    // a pool's hold: the member it was granted
+	Machine  string `json:"machine"`   // and where that is
+	IdleMin  *int   `json:"idle_min"`  // nothing has run under the claim for this many minutes (#14079)
+	Stage    string `json:"stage"`     // #23727: a run sent to another machine that has not started yet: how far it got
+	StageMin *int   `json:"stage_min"` // and for how many minutes
 }
 
 type resView struct {
@@ -248,7 +251,7 @@ func printResource(v resView, me string) {
 		} else if h.Member != "" {
 			on = " on " + h.Member
 		}
-		fmt.Printf("  holds   #%d %s%s%s%s%s\n", h.ID, plainText(h.Agent), plainText(on), taskWords(h), idleWords(h.IdleMin), leaseWords(h.Lease))
+		fmt.Printf("  holds   #%d %s%s%s%s%s%s\n", h.ID, plainText(h.Agent), plainText(on), taskWords(h), stageWords(h), idleWords(h.IdleMin), leaseWords(h.Lease))
 	}
 	for _, q := range v.Queue {
 		mine := ""
@@ -268,6 +271,17 @@ func taskWords(e resEntry) string {
 		s += ": " + plainText(e.Note)
 	}
 	return s
+}
+
+// stageWords: a run sent to another machine that has not started its command (#23727): "[not started: sending the files to epoch, 2 min]".
+func stageWords(e resEntry) string {
+	if e.Stage == "" {
+		return ""
+	}
+	if e.StageMin != nil {
+		return fmt.Sprintf(" [not started: %s, %d min; stopped after %d]", plainText(e.Stage), *e.StageMin, int(remoteStartWithin/time.Minute))
+	}
+	return " [not started: " + plainText(e.Stage) + "]"
 }
 
 func idleWords(m *int) string {
@@ -499,7 +513,35 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	}()
 	var code int
 	if remote {
-		code = heavyRunRemote(runCtx, command, 0, machine)
+		// #23727: a run that makes no progress before its command starts is stopped after remoteStartWithin, and how far it got is on the holder's line (resource status) meanwhile
+		stages := make(chan string, 8) // told in order by one sender: a late "sending" must not land after "running"
+		sent := make(chan struct{})
+		go func() {
+			defer safego.Recover("resource/stage")
+			defer close(sent)
+			for words := range stages {
+				_, _, _ = resourceCall("POST", "/"+name+"/renew", map[string]any{"subscriber_id": me, "stage": words})
+			}
+		}()
+		stage := func(st string) {
+			words := "" // running: the line says nothing more
+			switch st {
+			case heavy.StageSending:
+				words = "sending the files to " + machine
+			case heavy.StageStarting:
+				words = "waiting for the command to start on " + machine
+			}
+			select {
+			case stages <- words:
+			default: // never blocks the run
+			}
+		}
+		code = heavyRunRemoteWatched(runCtx, command, 0, machine, remoteStartWithin, stage)
+		close(stages)
+		<-sent
+		if code == heavy.ExitStalled {
+			fmt.Printf("%s: the run never started on %s (nothing moved for %s, see above): it was stopped and the slot is given back, so the next run can go there\n", plainText(name), plainText(machine), remoteStartWithin.Round(time.Second))
+		}
 	} else {
 		code = heavyRunLocal(runCtx, command)
 	}
@@ -520,6 +562,9 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 		exitFn(code)
 	}
 }
+
+// remoteStartWithin is how long a claim --run sent to another machine may make no progress before its command starts (#23727: two runs sat ten minutes on epoch past staging, holding both of its slots).
+var remoteStartWithin = 3 * time.Minute
 
 func resourceSimple(what string, rest []string) {
 	name := resourceName(rest, what)

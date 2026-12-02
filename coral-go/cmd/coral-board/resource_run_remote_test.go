@@ -3,9 +3,15 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/subgentic/coral/internal/heavy"
 )
 
 // #20221: a resource defined remote says "a run through it is sent there", and resource claim --run ran the command on this computer. It is now sent where the resource says, as heavy run does.
@@ -101,5 +107,61 @@ func TestAClaimWithRunRefusesARemoteWindowsResourceWhereALocalOneRuns(t *testing
 	out, exited := runResourceBoth(t, r, "claim", "win-remote", "--run", "--", "echo should-not-run")
 	if !exited || !strings.Contains(out, "takes no --run") || strings.Contains(out, "should-not-run") {
 		t.Fatalf("a remote Windows resource refuses: exited=%v %q", exited, out)
+	}
+}
+
+// #23727: two runs sent to epoch printed nothing past staging for ten minutes and held both of its slots. A remote claim --run that makes no progress before its command starts is stopped: it says why,
+// gives the slot back and exits non-zero, and while it waits the holder's line says how far it got (the stage rides on renew).
+func TestAClaimWithRunThatNeverStartsOnTheRemoteIsStoppedAndGivesTheSlotBack(t *testing.T) {
+	inTempRepo(t)
+	prevT, prevW := heavyTestTransport, remoteStartWithin
+	heavyTestTransport = func(ctx context.Context) (heavy.Conn, error) { // ssh connected, and then nothing takes the files
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		errR, errW := io.Pipe()
+		done := make(chan struct{})
+		go func() { <-ctx.Done(); inR.Close(); outW.Close(); errW.Close(); close(done) }()
+		return heavy.Conn{Stdin: inW, Stdout: outR, Stderr: errR, Wait: func() error { <-done; return nil }}, nil
+	}
+	remoteStartWithin = 300 * time.Millisecond
+	defer func() { heavyTestTransport, remoteStartWithin = prevT, prevW }()
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"epoch","where":"remote"}`}
+	var out string
+	var exited bool
+	errOut := captureStderr(t, func() { out, exited = runResource(t, s, "claim", "cdp-pool", "--run", "--", "echo START; npm ci") })
+	if !exited || strings.Contains(out, "START") {
+		t.Fatalf("the run is stopped and exits non-zero: exited=%v %q", exited, out)
+	}
+	if !strings.Contains(errOut, "never started on the other machine") || !strings.Contains(errOut, "while connecting") {
+		t.Fatalf("it says why and which step hung: %q", errOut)
+	}
+	if !strings.Contains(out, "the run never started on epoch") || !strings.Contains(out, fmt.Sprintf("given back (exit %d)", heavy.ExitStalled)) {
+		t.Fatalf("it gives the slot back with its own exit code: %q", out)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stage, released := "", false
+	for i, r := range s.reqs {
+		if r == "POST /api/resources/cdp-pool/renew" {
+			if v, ok := s.bodies[i]["stage"].(string); ok {
+				stage = v
+			}
+		}
+		released = released || r == "POST /api/resources/cdp-pool/release"
+	}
+	if stage != "sending the files to epoch" || !released {
+		t.Fatalf("the holder's line is told the stage, and the slot is released: stage=%q released=%v %v", stage, released, s.reqs)
+	}
+}
+
+// The holder's line shows a run that has not started: what it is doing, for how long, and when it is stopped.
+func TestTheHolderLineSaysARemoteRunHasNotStarted(t *testing.T) {
+	m := 2
+	got := stageWords(resEntry{Stage: "sending the files to epoch", StageMin: &m})
+	if got != " [not started: sending the files to epoch, 2 min; stopped after 3]" {
+		t.Fatalf("%q", got)
+	}
+	if stageWords(resEntry{}) != "" {
+		t.Fatal("a hold with no stage says nothing more")
 	}
 }
