@@ -114,7 +114,8 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
 
         console.log('4. a form that sends data out is stopped, and the preview says so');
         await childFrame(`document.getElementById('send').click(); true`);
-        await waitFor(`/send a form|send data|form|tried to leave this page and was stopped/i.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'a line that says the send was stopped (the form line, or the leave line when Chrome reports the stopped send as a second load, as below)', 5000);
+        // The exact lines, not a bare "form": the Scripts are on bar's own words mention forms, so a loose word matched whatever the page said and a build with form-action 'none' removed still passed (task #23755).
+        await waitFor(`/The file tried to send a form out of Coral\\. That is stopped|The file tried to leave this page and was stopped/.test((document.querySelector('#artifact-viewer .artifact-scripts-line') || {}).textContent || '')`, 'the line that says the send was stopped (the form line, or the leave line when Chrome reports the stopped send as a second load, as below)', 5000);
         // Two outcomes, both a stopped send, and which one Chrome gives depends on how many renderer processes it has (the other artifact_scripts suites on the same machine crowd them): the CSP stops the
         // submit in the page and nothing else happens (the page is still there), OR Chrome reports the stopped navigation as a second load of the file's frame, which artifact_host.html reads as the file
         // leaving the page (`loads > 1`) and answers by removing the frame and turning scripts off, with its own line. Failing closed is the right answer to the second: nothing left either way (task #23615).
@@ -122,6 +123,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         const result = await outcome();
         assert.ok(result, 'after the blocked send the page is still there, or the frame was removed with the line that says the file tried to leave and scripts are off');
         console.log('   outcome: ' + result);
+        assert.notEqual(await ev(`location.hostname`), 'example.invalid', 'the dashboard itself did not follow the form out');
         const KEY = `coral-artifact-data:${HEX}`;
         const stored = k => ev(`localStorage.getItem(${JSON.stringify(k)})`);
 
