@@ -75,6 +75,20 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await open(hex3, name, at);
                 await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes chosen is Changes on reopen', 15000);
                 await closeIt();
+                // #23863: an HTML page opens rendered with no Changes or Compare, whatever the person last chose (Changes is remembered above); a markdown file still offers Changes (checked above)
+                const hname = `page-${w}.html`, htag = `<!-- h-${w}-${Date.now()} -->`;
+                const h1 = hexOf(await upload(hname, `<!doctype html><title>One</title><h1>Page one</h1>${htag}`, 'text/html'));
+                const h2 = hexOf(await upload(hname, `<!doctype html><title>Two</title><h1>Page two</h1><p>${'a long line '.repeat(40)}</p>${htag}`, 'text/html', h1));
+                await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
+                await open(h2, hname, at);
+                await waitFor(`!!${q('.vc-version')}`, at + 'the Version picker stays on an HTML page', 15000);
+                await new Promise(r => setTimeout(r, 800)); // sleep-ok: the version list lands late; no diff may appear after it
+                check(await ev(`!${q('.vc-diff')} && !${q('.vc-state')}`), at + 'an HTML page shows no diff and no too-long panel');
+                check(await ev(`(() => { const v = n => { const e = document.querySelector('#artifact-viewer:not([hidden]) ' + n); return !!e && e.getClientRects().length > 0; }; return !v('.vc-switch') && !v('.vc-changes') && !v('.vc-compare') && !v('.vc-baseline'); })()`), at + 'an HTML page offers no File/Changes switch and no Compare with row');
+                check(await ev(`${q('.vc-version')}.options.length === 2`), at + 'an HTML page keeps its two versions in the picker');
+                check(await ev(`!!${q('.artifact-viewer-body iframe, .artifact-viewer-body .artifact-viewer-html, .artifact-viewer-body h1')}`), at + 'an HTML page is drawn rendered');
+                await shoot(`html-no-compare-${w}`);
+                await closeIt();
             }
         }
     } finally { await killSessions(ev, [{ id: sid, name: sname, type: 'terminal' }]); await removeBoards(ev, [B]).catch(() => {}); await guard.restore(); await client.close(); }
