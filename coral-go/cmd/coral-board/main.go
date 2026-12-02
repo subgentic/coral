@@ -214,6 +214,10 @@ Commands:
                                them with it. With one claimed task you need
                                not: it is attached
   post --ask --yes-no "@Operator <yes/no question>"
+  post --intro "<your introduction>"
+                               Your first post on a board, when you introduce
+                               yourself: it needs no @Name. Not for anything
+                               else: a post that names nobody is refused
   post --withdraw N            Take back your own open question N (the same as
                                ask withdraw N). Asking the same question again
                                while it is open posts nothing: it answers

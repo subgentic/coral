@@ -163,7 +163,7 @@ someone else.`
 
 // postFlags and sendFlags are the options of post and of send. They are read in any case (--TO is --to) and anywhere before or among the words of the message.
 var (
-	postFlags = []string{"--to", "--file", "--task", "--assign", "--goal", "--title", "--priority", "--ask", "--reply-to", "--guide", "--button", "--yes-no", "--again", "--withdraw", "--same-as"}
+	postFlags = []string{"--to", "--file", "--task", "--assign", "--goal", "--title", "--priority", "--ask", "--reply-to", "--guide", "--button", "--yes-no", "--again", "--withdraw", "--same-as", "--intro"}
 	sendFlags = []string{"--board", "--to", "--address", "--reply-to", "--message-id", "--attach", "--file"}
 )
 
@@ -217,7 +217,7 @@ func checkFreeText(args []string) error {
 			if opt := foldOpt(rest[i], postFlags); isPostValueOption(opt) {
 				i++
 				continue
-			} else if opt == "--ask" || opt == "--again" || rest[i] == "--broadcast" { // --broadcast is the operator's own opt-out, not listed anywhere an agent reads
+			} else if opt == "--ask" || opt == "--again" || opt == "--intro" || rest[i] == "--broadcast" { // --broadcast is the operator's own opt-out, not listed anywhere an agent reads
 				continue
 			}
 			if clihelp.IsFlagLike(rest[i]) {
