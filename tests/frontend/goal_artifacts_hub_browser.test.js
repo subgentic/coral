@@ -26,11 +26,11 @@ const { coralReady } = require('./helpers/wait');
 
         // the Hub: the page's own boot flag says cloud, and the Hub answers the sign-in
         await Network.enable(); await Network.setBypassServiceWorker({ bypass: true });
-        await Fetch.enable({ patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Response' }, { urlPattern: '*/auth/session', requestStage: 'Request' }, { urlPattern: '*/artifacts?goal=*', requestStage: 'Request' }] });
+        await Fetch.enable({ patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Response' }, { urlPattern: '*/auth/session', requestStage: 'Request' }, { urlPattern: '*/artifacts?*goal=*', requestStage: 'Request' }] });
         let grantee = false; // a View grantee: the computer answers the goal's artifact list 403 owner_only, or (through the Hub) the Hub answers its own 404
         let granteeStatus = 403, granteeBody = null; // granteeBody: the 404's own body when it is the computer's (a deleted team)
         safePaused(client, async e => {
-            if (/\/artifacts\?goal=/.test(e.request.url)) return grantee ? Fetch.fulfillRequest({ requestId: e.requestId, responseCode: granteeStatus, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(granteeBody || (granteeStatus === 403 ? { error: 'owner_only', code: 'owner_only' } : { error: 'not found' }))).toString('base64') }) : Fetch.continueRequest({ requestId: e.requestId });
+            if (/\/artifacts\?(?:[^#]*&)?goal=/.test(e.request.url)) return grantee ? Fetch.fulfillRequest({ requestId: e.requestId, responseCode: granteeStatus, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(granteeBody || (granteeStatus === 403 ? { error: 'owner_only', code: 'owner_only' } : { error: 'not found' }))).toString('base64') }) : Fetch.continueRequest({ requestId: e.requestId });
             if (e.request.url.endsWith('/auth/session')) return Fetch.fulfillRequest({ requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify({ authenticated: true, email: 'qa@example.com', csrf: 'qa-csrf' })).toString('base64') });
             if (e.responseStatusCode !== 200) return Fetch.continueRequest({ requestId: e.requestId });
             const { body, base64Encoded } = await Fetch.getResponseBody({ requestId: e.requestId });
@@ -47,11 +47,11 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
         console.log('2. The list shows the files');
         await ev(`document.querySelector('#team-panel-goals #goal-tab-artifacts').click(); true`);
-        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-list [data-artifact-id]').length === 3`, 'three files', 10000);
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-artifacts-list .ir-row[data-key]:not(.artifact-goal-head)').length === 3`, 'three files', 10000);
         console.log('   ✓');
         console.log('3. A file opens in the preview pane, with its text');
-        const row = `document.querySelector('#team-panel-goals .goal-list [data-artifact-id]')`;
-        await ev(`(() => { const r = ${row}; (r.querySelector('.dt-primary') || r).click(); return true; })()`);
+        const row = `document.querySelector('#team-panel-goals .goal-artifacts-list .ir-row[data-key]:not(.artifact-goal-head)')`;
+        await ev(`(() => { const r = ${row}; (r.querySelector('.ir-name') || r).click(); return true; })()`);
         await waitFor(`/content of (report\\.md|notes\\.txt|data\\.txt)/.test(document.querySelector('#team-panel-goals .goal-detail-pane')?.textContent || '')`, 'the preview text', 15000);
         console.log('   ✓');
         console.log('4. A task result file has no link to open or copy on the Hub: the pane says so, not a button that does nothing');
@@ -64,7 +64,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('#team-panel-goals #goal-tab-artifacts')`, 'the Artifacts tab for a grantee', 15000);
         await ev(`document.querySelector('#team-panel-goals #goal-tab-artifacts').click(); true`);
         await waitFor(`/Artifacts are for the account this computer is linked to\\./.test(document.querySelector('#team-panel-goals .goal-artifacts-host')?.textContent || '')`, 'the quiet line', 15000);
-        assert.equal(await ev(`document.querySelectorAll('#team-panel-goals .goal-list [data-artifact-id]').length`), 0, 'no rows');
+        assert.equal(await ev(`document.querySelectorAll('#team-panel-goals .goal-artifacts-list .ir-row[data-key]').length`), 0, 'no rows');
         assert.equal(await ev(`/could not be read/.test(document.querySelector('#team-panel-goals .goal-artifacts-host').textContent)`), false, 'not an error');
         console.log('   ✓');
         console.log('6. A View guest through the Hub: the Hub answers its own 404, and it is the same quiet line');
@@ -81,7 +81,7 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + `/team/${B}/goals/${G}` }); await Page.loadEventFired(); await install();
         await waitFor(`!!document.querySelector('#team-panel-goals #goal-tab-artifacts')`, 'the Artifacts tab', 15000);
         await ev(`document.querySelector('#team-panel-goals #goal-tab-artifacts').click(); true`);
-        await waitFor(`/could not be read/.test(document.querySelector('#team-panel-goals .goal-artifacts-host')?.textContent || '')`, 'the error for the computer\'s 404', 15000);
+        await waitFor(`!!document.querySelector('#team-panel-goals .goal-artifacts-host .team-artifacts-error[role="alert"]') && /No team named/.test(document.querySelector('#team-panel-goals .goal-artifacts-host').textContent)`, 'the error for the computer\'s 404', 15000);
         assert.equal(await ev(`/Artifacts are for the account/.test(document.querySelector('#team-panel-goals .goal-artifacts-host').textContent)`), false, 'not the guest line');
         console.log('   ✓');
         console.log('PASS goal artifacts through the Hub: the tab, the count 3, the list of 3 and a file\'s preview');

@@ -5,8 +5,8 @@ const { EMPTY, KINDS, ORIGINS, SORTS, GROUPS, TAG_KEY, KIND_LABEL, ORIGIN_LABEL,
 import { buildListBar } from './list_bar.js';
 
 // The same fields for the team's list and for one agent's list (#5283): only the words and the ids differ, so the two bars (one per panel, both in the page) never share an id.
-const specFor = (personal, page = false, teams = false) => {
-    const idp = teams ? 'ia' : personal ? 'aa' : 'ta';
+const specFor = (personal, page = false, teams = false, pinGoal = false) => {
+    const idp = teams ? 'ia' : personal ? 'aa' : pinGoal ? 'ga' : 'ta';
     return {
         idp,
         noun: 'artifact',
@@ -25,10 +25,10 @@ const specFor = (personal, page = false, teams = false) => {
             { type: 'text', key: 'by', id: `${idp}-by`, className: 'list-bar-by', label: 'Uploaded by', max: 80, placeholder: 'Agent or person', datalist: `${idp}-by-list` },
             // the team's list can be read by task or goal and narrowed to one (#8593): the Task and Goal choices are the ones the page has seen on an artifact (bar.setOptions)
             ...(personal || teams ? [] : [ // a task and a goal are numbers of one team: the Inbox's list across teams does not offer them or Group by
-                { type: 'select', key: 'group', id: `${idp}-group`, label: 'Group by', values: ['goal'], labels: GROUP_LABEL, any: 'No grouping' },
+                { type: 'select', key: 'group', id: `${idp}-group`, label: 'Group by', values: [pinGoal ? 'task' : 'goal'], labels: GROUP_LABEL, any: 'No grouping' },
                 { type: 'select', key: 'task', id: `${idp}-task`, label: 'Task', values: [], labels: {}, any: 'Any task' },
                 { type: 'select', key: TAG_KEY, id: `${idp}-tag`, label: 'Tag', values: [], labels: {}, any: 'Any tag' }, // the team's tags with their counts (bar.setOptions)
-                { type: 'select', key: 'goal', id: `${idp}-goal`, label: 'Goal', values: [], labels: {}, any: 'Any goal' },
+                ...(pinGoal ? [] : [{ type: 'select', key: 'goal', id: `${idp}-goal`, label: 'Goal', values: [], labels: {}, any: 'Any goal' }]), // a goal's own page is that goal's files: no Goal choice (task #23709)
             ]),
             { type: 'check', key: 'kept', id: `${idp}-kept`, label: 'Kept only', wrapClass: 'list-bar-field list-bar-kept' },
             { type: 'check', key: 'starred', id: `${idp}-starred`, label: 'Starred only', wrapClass: 'list-bar-field list-bar-starred' },
@@ -46,6 +46,6 @@ export function inboxBarSpec() {
 }
 
 /** onChange(filters) is called with the new, clean filters when the person changes anything (typing after a short pause). personal: the bar of one agent's Artifacts tab. */
-export function buildBar(onChange, { personal = false, page = false, teams = false, more = null, moreNoun = '', hooks = {} } = {}) {
-    return buildListBar({ ...specFor(personal, page, teams), ...(more ? { more, moreNoun } : {}) }, onChange, hooks); // more: the list's other actions behind the More icon (#7686)
+export function buildBar(onChange, { personal = false, page = false, teams = false, pinGoal = false, more = null, moreNoun = '', hooks = {} } = {}) {
+    return buildListBar({ ...specFor(personal, page, teams, pinGoal), ...(more ? { more, moreNoun } : {}) }, onChange, hooks); // more: the list's other actions behind the More icon (#7686)
 }

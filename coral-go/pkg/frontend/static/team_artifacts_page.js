@@ -52,7 +52,7 @@ Local paths like /tmp/<file> are not reachable by the user, so always upload. Fu
 
 /** One artifacts list with its own state: the team page's Artifacts tab and an agent's (createArtifactsList()), or the Inbox's Artifacts folder across every team (createArtifactsList({ inbox: true })). */
 const { artifactsTable: rowsAdapter } = await importOnce('./inbox_artifacts_table.js');
-export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
+export function createArtifactsList({ inbox = false, inboxTable = null, goalId = 0 } = {}) { // goalId: a goal's own page (task #23709): this team list pinned to that goal's files, with no Goal filter or column, grouped by task
     const rowsFor = () => inboxTable || (!inbox && !model.scope ? rowsAdapter : null); // a team's list, like the Inbox's, is the shared row table (team page part E); an agent's tab keeps its own table
     const mountSelection = (row, node) => { Toolbar.mountSelection(row, node); if (rowsFor()) row?.classList.remove('tb-low'); }; // this adapter replaces controls instead of adding a second action row
     let artifactState = DT.tableState();
@@ -65,7 +65,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
     const PAGE = 50; // a computer answers at most 50 a request (#13161)
     const model = { project: '', scope: null, key: '', loaded: false, items: [], hasMore: false, cursor: '', counts: null, truncated: false, loading: false, error: '', loadingMore: false, filters: { ...F.EMPTY }, kept: new Set(), tagCounts: {}, gen: 0, controller: null, teams: [] };
     let loadedToken = null, loadedKey = '', loadedSnapshot = null, refreshNeeded = false, localRefresh = false, latestSavedEdit = null;
-    onArtifactsRev((team, rev, reconnect, mutation) => {
+    const stopRev = onArtifactsRev((team, rev, reconnect, mutation) => {
         if (team !== null && !inbox && team !== model.project) return;
         localRefresh ||= !!mutation;
         if (mutation && typeof mutation === 'object' && HEX_RE.test(mutation.previous) && HEX_RE.test(mutation.digest)) latestSavedEdit = mutation;
@@ -195,11 +195,13 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             else if (model.filters.sort) params.set(SORT_PARAM, model.filters.sort); // an agent without a team has no filters, but its list is sorted by the server too (#8945)
             if (!append) params.set('offset', '0'); else if (model.cursor) params.set('cursor', model.cursor); else params.set('offset', String(model.items.length));
             if (!(scope && scope.standalone)) params.set('versions', 'newest'); // one row per file: the newest version, its earlier ones counted (#11700)
+            if (goalId) params.set('goal', String(goalId)); // pinned: the page is one goal's files whatever the filters say
             if (scope) params.set('session_id', scope.session); // one agent's list: the same query, scoped to the agent (its totals are the agent's)
             const fetchList = async () => (inbox ? { ok: true, json: async () => readInboxArtifacts(params, model.filters, ctrl.signal) } : scope && scope.standalone ? fetch(serverUrl(`/api/session-artifacts?${params}`, scope.server), { signal: ctrl.signal }) : boardFetch(project, `/artifacts?${params}`, { signal: ctrl.signal }));
             let r = await fetchList();
             if (r.status === 400 && !inbox && params.has('versions')) { params.delete('versions'); r = await fetchList(); } // a computer on an older Coral does not know versions: its list is whole;
             if (!r.ok && r.status === 404 && !inbox && !scope && ((await r.clone().json().catch(() => null)) || {}).code === 'board_not_found') { model.notFound = true; throw new Error(`No team named ${splitKey(project).name}`); } // a mistyped team name is not an empty team (#8821)
+            if (!r.ok && goalId && ((r.status === 403 && await r.clone().json().then(b => b && (b.code === 'owner_only' || b.error === 'owner_only'), () => false)) || (r.status === 404 && isCloud() && await r.clone().json().then(b => !(b && b.code === 'board_not_found'), () => true)))) throw new Error('Artifacts are for the account this computer is linked to.'); // a View grantee or guest through the Hub: the owner's list, one quiet line (as the goal page said before, task #23709)
             if (!r.ok) { if (await isOwnerLabelRefusal(r)) throw new Error(OWNER_LABEL_TEXT); throw new Error(`Unable to load ${inbox ? '' : scope ? 'agent ' : 'team '}artifacts (${r.status}).`); }
             let data = await r.json();
             if (gen !== model.gen || key !== model.key) return;
@@ -261,7 +263,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
     }
 
     /** What the filters are remembered under: the board, or for an agent the board and the agent (the key the old agent tab used). */
-    const filterKey = () => (model.scope ? `${model.project}::agent::${model.scope.session}` : model.project);
+    const filterKey = () => (model.scope ? `${model.project}::agent::${model.scope.session}` : goalId ? `${model.project}::goal::${goalId}` : model.project);
     function setFilters(next) {
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
@@ -282,7 +284,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         const stripFiles = () => model.items.map(it => ({ it, link: linkOf(it) })).filter(x => x.link?.preview).map(x => ({ url: x.link.url, name: readableName(x.it) }));
         const more = !inbox && !model.scope ? () => [...(isPhoneLayout() ? [{ label: 'Search and filters', run: () => { const row = bar?.node.querySelector('.list-bar-search-row'); row?.classList.add('ta-search-open'); bar?.setOpen(true); row?.querySelector('input[type=search]')?.focus(); } }] : []), ...baseMore, ...(folder ? folder.folderActions(model.project, { hasMore: () => model.hasMore, files: stripFiles }) : [])] : baseMore; // Copy path and Download all moved here from the strip above the table (mock v4)
         if (model.scope && !plain && !external) baseMore.push({ label: 'Upload a file', run: () => root?._share?.choose() }); // the same action as the + beside the search (#13584)
-        if (!plain) { bar = buildBar(setFilters, { page: true, personal: !!model.scope, more, moreNoun: 'artifact', hooks: { onPanel: open => savePanelOpen(panel, filterKey(), open) } }); bar.setOpen(loadPanelOpen(panel, filterKey())); }
+        if (!plain) { bar = buildBar(setFilters, { pinGoal: !!goalId, page: true, personal: !!model.scope, more, moreNoun: 'artifact', hooks: { onPanel: open => savePanelOpen(panel, filterKey(), open) } }); bar.setOpen(loadPanelOpen(panel, filterKey())); }
         const title = el('span', 'sr-only', inbox ? 'Artifacts of every team' : model.scope ? `Artifacts of ${model.scope.name}` : `Artifacts of ${keyLabel(model.project)}`); // the tab names the list: no label beside the search (UI/UX, #7622);
         if (plain) { const node = el('div', 'team-artifacts-plain-head'); node.append(title, buildMoreMenu('ta-plain', more, 'artifact')); bar = { node, names() {}, set() {}, setOpen() {} }; }
         else bar.setHeader(title, []);
@@ -301,12 +303,16 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             if (!unchanged || refreshNeeded) { refreshNeeded = false; await loadArtifacts({ keep: true, retain: userRefresh ? model.items.length : 0 }); if (model.error) localRefresh ||= userRefresh; }
         } finally { reading = false; if (refreshNeeded) refreshQuiet(); }
     }
+    let watchTimer = null;
+    const onVisible = () => { if (!document.hidden) refreshQuiet(); };
+    /** A goal's page makes one list per visit (task #23709): ends its watching, so none outlives the page. */
+    function destroy() { stopRev?.(); clearInterval(watchTimer); window.removeEventListener('focus', refreshQuiet); document.removeEventListener('visibilitychange', onVisible); deletions?.close(); model.controller?.abort(); clearPendingBoard(); }
     function watch() {
         if (watching) return;
         watching = true;
-        pollEvery(refreshQuiet, 15000);
+        watchTimer = pollEvery(refreshQuiet, 15000);
         window.addEventListener('focus', refreshQuiet);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQuiet(); });
+        document.addEventListener('visibilitychange', onVisible);
     }
 
     // Some computers did not answer, or count versions: one quiet line (not an alert) says which, so the count does not swing unexplained between reads (#12672); Retry reads the folder again.
@@ -473,12 +479,12 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
             const phoneTeam = !inbox && !model.scope && matchMedia('(max-width: 760px)').matches; // a team's own list on a phone: the shared phone form (#12230)
             if (phoneTeam) toolbarRow?.classList.add('phone-list-bar');
             const table = (rowsFor() || artifactTable)({
-                ...(rowsFor() ? { group: model.filters.group, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group, ...(group ? { sort: F.EMPTY.sort } : {}) }), /* a grouped list keeps its groups, not a sort: the sort a header left is dropped, so the Filters badge does not count one (task #23301) */ starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
+                ...(rowsFor() ? { group: model.filters.group, noGoal: !!goalId, noTeam: !inbox, isUnverified, goalCell, placeOf, controlsHost: toolbarRow, redraw: draw, readGoal: readArtifactGoal, copy: copyArtifactLink, download: downloadOneArtifact, statusOf: item => Tags.reviewWords(item.tags, item.review, item.produced_by), total: model.counts?.matched, setGroup: group => setFilters({ ...model.filters, group, ...(group ? { sort: F.EMPTY.sort } : {}) }), /* a grouped list keeps its groups, not a sort: the sort a header left is dropped, so the Filters badge does not count one (task #23301) */ starRun: (item, button) => toggleStar(managedHex(item), readableName(item), button, item) } : {}),
                 thumbnailURL: item => thumbnailPath(item) ? serverUrl(thumbnailPath(item), inbox ? serverOf(item) : server()) : '',
                 showUploader: !model.scope,
                 label: `Artifacts, ${model.items.length}`, ...(inbox ? { layout: 'fixed' } : {}), bare: !!model.scope || phoneTeam, compact: !!model.scope, fold: model.scope ? 'none' : 'column', foldAt: 40, rows: shown, groupBy: by ? (it) => groupHead(it, by, shown, !model.hasMore) : undefined, rowKey: itemKey, current: detailKey(), sortBar: inbox && !phoneTeam, state: artifactState, rowName: item => Tags.nameWithTags(readableName(item), item.tags),
                 selectable: model.scope ? null : { contextKey: model.key, canSelect: item => !!linkOf(item)?.preview, actions: (phoneTeam || (rowsFor() && isPhoneLayout())) ? phoneBarActions(artifactBulkActions()) : artifactBulkActions(), onChange: keys => mountSelection(toolbarRow, keys.size ? table.bar : null), ...((phoneTeam || (rowsFor() && isPhoneLayout())) ? { longPress: true, iconBar: true, clearLabel: 'Cancel' } : {}) },
-                open: (item, tr) => openArtifact(item, tr.querySelector('.ir-name, .dt-primary')),
+                open: (item, tr) => (hooks.openFile ? hooks.openFile(item, tr.querySelector('.ir-name, .dt-primary'), model.items) : openArtifact(item, tr.querySelector('.ir-name, .dt-primary'))), // a goal's page opens a file in its own review pane (task #23709)
                 paged: model.hasMore || model.truncated,
                 onPageSort: sort => setFilters({ ...model.filters, sort, ...(rowsFor() ? { group: '' } : {}) }),
                 details: model.scope ? detailsLink : null,
@@ -701,7 +707,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         heldFiles.end(); // a new model or context: no answer asked for the old one counts here (#13949)
         forgetChoices();
         model.controller?.abort();
-        Object.assign(model, { project, scope, key, loaded: false, waiting: false, partial: null, versionless: [], items: [], hasMore: false, cursor: '', counts: null, tagCounts: {}, truncated: false, loading: false, error: '', loadingMore: false, filters: scope && scope.standalone ? { ...F.EMPTY } : F.load(scope ? `${project}::agent::${scope.session}` : project), kept: new Set() });
+        Object.assign(model, { project, scope, key, loaded: false, waiting: false, partial: null, versionless: [], items: [], hasMore: false, cursor: '', counts: null, tagCounts: {}, truncated: false, loading: false, error: '', loadingMore: false, filters: scope && scope.standalone ? { ...F.EMPTY } : F.load(scope ? `${project}::agent::${scope.session}` : goalId ? `${project}::goal::${goalId}` : project), kept: new Set() });
+        if (goalId) model.filters = { ...model.filters, goal: '', group: 'task' }; // a goal's files open grouped by task (No grouping lasts the visit); the goal is the page's, never a filter
         model.filters = { ...model.filters, sort: serverArtifactSort() };
         if (!external) bar = null;
     }
@@ -739,7 +746,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         root.classList.toggle('team-artifacts-layout', !scope && !external && !inbox);
         if (scope && !scope.standalone && project && !external && !inbox) { // an agent with a team: files can be dropped on its list to share them with it (#11376)
             importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: scope.session, server: scope.server, name: scope.name, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
-        } else if (!scope && project && !external && !inbox) { // the team's own Artifacts tab (#15317): a visible Add files button shares files with the whole team
+        } else if (!scope && project && !external && !inbox && !goalId) { // the team's own Artifacts tab (#15317): a visible Add files button shares files with the whole team
             importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: '', name: '', label: 'Upload', labelTail: ' file', primary: true, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
         } else if (root._share) importOnce('./operator_share.js').then(m => m.unmountOperatorShare(root)).catch(() => {}); // an agent with no team: nothing to share with
         watch();
@@ -756,7 +763,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null } = {}) {
         if (root && root.isConnected && root.getClientRects().length) loadArtifacts({ keep: true });
     }
 
-    return { listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
+    return { destroy, listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
 }
 
 const teamList = createArtifactsList(); // the team page's and the agent tab's: one at a time on screen

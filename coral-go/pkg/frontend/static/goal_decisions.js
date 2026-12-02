@@ -5,25 +5,21 @@ import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
 
-import { whenText } from './when_text.js';
 import { pollEvery } from './overload.js';
 import { browserLocal } from './safe_storage.js';
 import { onArtifactsRev } from './artifacts_feed.js';
 import { allTasksOf, stateWord, stateTone } from './goal_words.js';
-const { taskPhrase } = await importOnce('./task_label.js');
 const { operatorAsks, onOperatorAsksChanged } = await importOnce('./operator_asks.js');
-const { needsReviewAttention } = await importOnce('./inbox_review_state.js');
 const { el } = await importOnce('./dom_el.js');
 const { moreMenu } = await importOnce('./more_menu.js');
 const { taskRows, subjectRows, taskModel } = await importOnce('./goal_ledger_rows.js');
 const { rowList, rowOf, swapRows, goalBrief, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
 const DT = await importOnce('./data_table.js');
-const { avatar, chip } = DT;
+const { chip } = DT;
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
 
 const { readGoalJSON } = await importOnce('./goal_view.js');
 const { foldAllButton } = await importOnce('./fold_all_button.js');
-const { agentLink, liveAgentOf } = await importOnce('./agent_link.js');
 const { readableName, itemKey, managedHex } = await importOnce('./artifact_item.js');
 const { fileContext } = await importOnce('./artifact_file_context.js');
 await loadStyles('goal_decisions.css');
@@ -69,40 +65,8 @@ export function decisionState(a) {
     if (tags.includes('denied')) return 'denied';
     return tags.includes('for review') ? 'review' : 'shared';
 }
-const classes = { approved: 'is-approved', sentback: 'is-sentback', denied: 'is-denied', review: 'is-review', shared: 'is-shared' };
-const words = { approved: 'Approved', sentback: 'Sent back', denied: 'Denied', review: 'To review', shared: 'Shared' };
 export const decisionOrder = items => [...items].sort((a, b) => Number(a.task_id || 0) - Number(b.task_id || 0) || readableName(a).localeCompare(readableName(b), undefined, { numeric: true }) || itemKey(a).localeCompare(itemKey(b)));
 export const decisionFiles = (items, item, team) => ({ goalItems: items, ...fileContext(items, item, { key: itemKey, options: a => ({ hex: managedHex(a), server: splitKey(team).server, board: splitKey(team).name, filename: readableName(a), mediaType: a.media_type }) }) });
-/** Keep the shared agent navigation and identity while displaying only its icon. */
-function agentIcon(who, team, session = '') {
-    const opts = { board: team, session }, person = avatar(who, safe(who), opts);
-    const link = agentLink(who, opts), icon = person.querySelector('.dt-avatar');
-    link.replaceChildren(...(icon ? [icon] : []));
-    link.classList.add('goal-decision-agent-icon');
-    if (link.tagName !== 'BUTTON') { link.setAttribute('role', 'img'); link.setAttribute('aria-label', safe(who)); }
-    return link;
-}
-/** Keyboard row links and agent buttons are separate controls; nothing is built from HTML. */
-export function decisionList(items, { team, onOpen, headings = true }) {
-    const list = el('ul', 'goal-decision-list'), ordered = decisionOrder(items), tasks = new Set(ordered.map(a => a.task_id)); let previous;
-    for (const a of ordered) {
-        if (headings && tasks.size > 1 && previous !== a.task_id) { const sub = el('li', 'goal-decision-subhead', a.task_id ? taskPhrase(a.task_id, safe(a.task_title)) : 'No task'); list.append(sub); previous = a.task_id; }
-        const status = decisionState(a), li = el('li', `list-row goal-decision-row ${classes[status]}`); if (status === 'review' && needsReviewAttention(a)) li.classList.add('is-unread'); li.dataset.fileKey = itemKey(a); li.dataset.artifactId = itemKey(a);
-        const mark = el('span', 'goal-decision-mark', status === 'approved' ? '✓' : status === 'sentback' ? '↺' : '•'); mark.setAttribute('aria-hidden', 'true');
-        const tile = el('span', 'goal-decision-type', /markdown/.test(a.media_type || '') || /\.md$/i.test(a.name) ? 'M↓' : '↗'); tile.setAttribute('aria-hidden', 'true');
-        const open = () => onOpen(a, li.querySelector('.goal-decision-name'), decisionFiles(ordered, a, team));
-        const name = button('goal-decision-name', readableName(a), open); name.title = readableName(a);
-        const question = el('span', 'goal-decision-question', status === 'sentback' && a.review_note ? `Sent back: “${safe(a.review_note)}”` : [status === 'approved' ? 'Approved' : status === 'sentback' ? 'Sent back' : '', safe(a.review_question || '')].filter(Boolean).join(' · ')); question.title = question.textContent;
-        const who = a.produced_by || a.uploaded_by || a.uploader || '', agent = el('span', 'goal-decision-agent');
-        if (who) { agent.append(agentIcon(who, team, a.session_id || '')); const live = liveAgentOf(who, { board: team, session: a.session_id || '' }); if (status === 'sentback' && live) { const liveState = safe(live.status || ''); if (liveState) agent.append(el('span', 'goal-decision-live', ` · ${liveState}`)); } }
-        const chip = el('span', `chip goal-decision-chip ${classes[status]}`, words[status]);
-        const last = ['review', 'shared'].includes(status) ? button('goal-decision-open', 'Open ↗', open) : el('time', 'goal-decision-time', whenText(a.review?.at || a.created_at));
-        li.append(mark, tile, name, question, agent, chip, last);
-        li.addEventListener('click', e => { if (!e.target.closest('button,a')) open(); });
-        list.append(li);
-    }
-    return list;
-}
 function counts(items) {
     const c = { approved: 0, sentback: 0, review: 0, denied: 0, shared: 0 }; for (const a of items) c[decisionState(a)]++;
     return c;
