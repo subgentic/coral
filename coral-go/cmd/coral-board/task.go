@@ -356,6 +356,19 @@ func printTaskRead(task map[string]any, rules bool) {
 	if body, _ := task["body"].(string); body != "" {
 		fmt.Printf("\n%s\n", body)
 	}
+	// Preserve all result and identity metadata, including future server fields.
+	shown := map[string]bool{"id": true, "revision": true, "priority": true, "status": true, "title": true, "body": true, "workflow": true}
+	var keys []string
+	for key := range task {
+		if !shown[key] {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		value, _ := json.Marshal(task[key])
+		fmt.Printf("%s: %s\n", key, value)
+	}
 	workflow, _ := task["workflow"].(map[string]any)
 	evidence := make(map[string]any)
 	for key, value := range workflow {
