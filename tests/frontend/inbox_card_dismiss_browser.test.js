@@ -1,4 +1,5 @@
-// Task #23843: the Open question dialog (inbox_agent_card.js) has a Dismiss for every kind of question, a multi-select's too, at 1280 and 390: it calls dismiss-wait, closes the dialog and sends nothing to the agent. Fixture from inbox_answer_browser.
+// Task #23843: the Open question dialog (inbox_agent_card.js) has a Dismiss for every kind of question, a multi-select's too, at 1280 and 390: it calls dismiss-wait, closes the dialog and sends nothing to the agent.
+// Task #23867: the multi-select question's Needs you row has Dismiss in its More menu too, and it calls dismiss-wait the same way. Fixture from inbox_answer_browser.
 // Answering from the Inbox (#10400, Beta tester #10394): a Needs you row for an agent that asks a question carries the card's own choices as buttons; one press sends the answer through the chat card's route
 // (POST .../answer-prompt, with the number and the label), the row says Answered and goes when the agent stops waiting, and the agent is not opened. A question with a multi-select has no buttons. Keyboard (Tab, Enter)
 // and a 44 px target at 390. 1280 and 390 px, isolated dev server; the agents are mocked, the chat reply and the answer are stubbed.
@@ -25,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
                     if (m === 'POST' && /\\/answer-prompt$/.test(url)) { window.__answers.push(JSON.parse(o.body)); return Promise.resolve(new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } })); }
                     if (m === 'GET' && /\\/api\\/sessions\\/live\\/[^/]+\\/chat\\?/.test(url)) return Promise.resolve(new Response(JSON.stringify({ messages: [], total: 0, prompt_options: { question: 'Pick a color:', ask_id: 'ask-1', multi: window.__multi, options: [{ n: 1, label: 'Red', action: 'select' }, { n: 2, label: 'Blue', action: 'select' }, { n: 3, label: 'Always pick Red from now on', action: 'select' }] } }), { headers: { 'content-type': 'application/json' } }));
                     return real(u, o); };
-                const entry = window.__m.entry.bind(window.__m); window.__waiting = true; window.__m.entry = a => ({ ...entry(a), board_job_title: 'QA Engineer', waiting_for_input: window.__waiting, waiting_kind: 'permission', waiting_summary: 'Wants to know: Pick a color' });
+                const entry = window.__m.entry.bind(window.__m); window.__waiting = true; window.__m.entry = a => ({ ...entry(a), board_job_title: 'QA Engineer', waiting_for_input: window.__waiting, waiting_kind: window.__kind || 'permission', waiting_summary: 'Wants to know: Pick a color' });
                 window.__m.add('qa', 'A', 4, { sleeping: false, board_project: 'team-a', session_id: 'qa-id' }); true`);
             await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length === 1`, `${w}: the agent`, 8000);
             for (const multi of [true, false]) {
@@ -43,8 +44,27 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`window.__dismissed[0].session_id`), 'qa-id', `${w}: for this agent`);
                 assert.equal(await ev(`window.__answers.length`), 0, `${w}: nothing answered for the agent`);
             }
+            // Task #23867: the same multi-select question as a Needs you row. Its More menu lists Dismiss, which calls dismiss-wait for this agent and answers nothing.
+            await ev(`window.__multi = true; window.__kind = 'question'; window.__dismissed = []; window.__answers = []; window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); true`);
+            if (mobile) { // the phone's real path: the view menu, then the Inbox's list
+                await ev(`document.getElementById('nav-select').click(); true`);
+                await waitFor(`!!document.querySelector('#nav-more-menu [data-arg="hub-inbox"]')`, `${w}: Inbox in the view menu`, 5000);
+                await ev(`document.querySelector('#nav-more-menu [data-arg="hub-inbox"]').click(); true`);
+            } else await ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);
+            await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => import((window.__coralStatic || '/static/') + 'inbox_tab.js')).then(m => m.updateInboxTab()).then(() => true)`);
+            const ROW = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => /Pick a color/.test(r.textContent))`;
+            await waitFor(`!!(${ROW})`, `${w}: the multi-select question's Needs you row`, 10000);
+            await ev(`(${ROW}).querySelector('.ir-more').click(); true`);
+            await waitFor(`(${ROW}).querySelectorAll('[role=menuitem]').length > 0`, `${w}: the row's More menu opens`, 5000);
+            const items = await ev(`[...(${ROW}).querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim())`);
+            assert.ok(items.includes('Dismiss'), `${w}: a multi-select question row's More menu lists Dismiss (#23843, task #23867): ` + JSON.stringify(items));
+            await shot(`row-more-${w}`);
+            await ev(`[...(${ROW}).querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === 'Dismiss').click(); true`);
+            await waitFor(`window.__dismissed.length === 1`, `${w}: Dismiss in the row's More menu calls dismiss-wait`, 8000);
+            assert.equal(await ev(`window.__dismissed[0].session_id`), 'qa-id', `${w}: the row's Dismiss is for this agent`);
+            assert.equal(await ev(`window.__answers.length`), 0, `${w}: the row's Dismiss answers nothing for the agent`);
             console.log(`   ${w} ok`);
         }
-        console.log('PASS the Open question dialog has Dismiss for a multi-select and a single-select question');
+        console.log('PASS the Open question dialog has Dismiss for a multi-select and a single-select question; a multi-select row\'s More menu has Dismiss and it dismisses');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
