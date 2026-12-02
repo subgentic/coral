@@ -4,6 +4,8 @@ import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { isCloud, inTeam } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('team_tasks.css'); // the rows' own rules, wherever they are drawn: the team Tasks tab and a goal's (task #23710)
 const { numbered } = await importOnce('./goal_task_words.js');
 const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');

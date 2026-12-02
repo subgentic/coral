@@ -38,13 +38,15 @@ const ownerRowExists = () => { try { return sqliteText(path.join(DATA, 'sessions
                 await ev(`(${row}).querySelector('.gl-goal-name').click(); true`);
                 await waitFor(`!!document.getElementById('goal-tab-comments')`, `${width}: goal page`, 10000);
                 await ev(`document.getElementById('goal-tab-comments').click(); true`);
-                await waitFor(`!!document.querySelector('.goal-comments .ac-whole')`, `${width}: Comment on this goal`, 10000);
-                assert.match(await ev(`document.querySelector('.goal-comments .ac-lock').title`), /adding comments to this goal/, `${width}: lock title names the goal`);
+                // the Comments tab is the threads' shared rows under a toolbar with + Comment (task #23710): a real press on it opens the goal's panel in the detail pane with its composer
+                await waitFor(`!!document.querySelector('.goal-comments-host .goal-comment-new:not([disabled])')`, `${width}: + Comment (Comment on this goal)`, 10000);
                 await shot(`goal-compose-${width}-before-click`);
-                console.log(width + ' panel ' + await ev(`JSON.stringify({ inert: document.querySelector('.goal-comments .ac-panel').inert, locked: !!document.querySelector('.goal-comments .ac-locked') })`));
-                const whole = await ev(`(() => { const b = document.querySelector('.goal-comments .ac-whole'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+                const whole = await ev(`(() => { const b = document.querySelector('.goal-comments-host .goal-comment-new'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mousePressed', ...whole, button: 'left', clickCount: 1 });
                 await client.Input.dispatchMouseEvent({ type: 'mouseReleased', ...whole, button: 'left', clickCount: 1 });
+                await waitFor(`!!document.querySelector('.goal-detail-pane .goal-comments .ac-lock')`, `${width}: the goal's panel in the pane`, 10000);
+                assert.match(await ev(`document.querySelector('.goal-comments .ac-lock').title`), /adding comments to this goal/, `${width}: lock title names the goal`);
+                console.log(width + ' panel ' + await ev(`JSON.stringify({ inert: document.querySelector('.goal-comments .ac-panel').inert, locked: !!document.querySelector('.goal-comments .ac-locked') })`));
                 await waitFor(`!!document.querySelector('.goal-comments .ac-input')`, `${width}: composer created`, 5000);
                 await shot(`goal-compose-${width}-editor`);
                 const geometry = await ev(`(() => { const t = document.querySelector('.goal-comments .ac-input'); t.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = t.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const ancestors = []; for (let e = t; e; e = e.parentElement) { const b = e.getBoundingClientRect(), s = getComputedStyle(e); ancestors.push({ tag: e.tagName, cls: e.className, h: b.height, overflow: s.overflow, display: s.display }); } return { w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2, hit: hit === t, hitName: hit?.tagName + "." + hit?.className, disabled: t.disabled, ancestors }; })()`);
