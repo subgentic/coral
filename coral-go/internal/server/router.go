@@ -85,7 +85,7 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 	relayedOwner, _ := routes.LinkOwnerSources(linkStamps)
 	requireDevice := routes.RequireTrustedDeviceReader(store.NewSessionStore(s.db).GetSettings) // read on each request; an unreadable store keeps the last value, or is on (#21931)
 	r.Use(routes.RelayedGuard(relayedVerifier, relayedOwner, requireDevice))
-	routes.SetRelayedSpoolDir(s.cfg.CoralDir()) // where a signed upload over 1 MiB is held while it is hashed (#21917)
+	routes.SetRelayedSpoolDir(s.cfg.CoralDir())                                              // where a signed upload over 1 MiB is held while it is hashed (#21917)
 	routes.SetRelayedSignerMode(func(ctx context.Context, kid string) (string, bool, bool) { // #20966: the mode of the device that signed a relayed join request, and whether it is the owner's, from this computer's own list
 		v := relayedVerifier()
 		if v == nil {
