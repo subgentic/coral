@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subgentic/coral/internal/fsreplace"
 	"github.com/subgentic/coral/internal/secfile"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -610,7 +611,7 @@ func pushHistory(d string) error {
 	if err := os.MkdirAll(hdir, 0o700); err != nil {
 		return err
 	}
-	if err := os.Rename(pdir, filepath.Join(hdir, fmt.Sprintf("%020d", time.Now().UnixNano()))); err != nil {
+	if err := fsreplace.Rename(pdir, filepath.Join(hdir, fmt.Sprintf("%020d", time.Now().UnixNano()))); err != nil {
 		return err
 	}
 	names := historyNames(hdir)
@@ -670,7 +671,7 @@ func revertLocked(coralDir, team string) error {
 	hdir := filepath.Join(d, historyDirName)
 	if names := historyNames(hdir); len(names) > 0 {
 		last := names[len(names)-1]
-		if err := os.Rename(filepath.Join(hdir, last), pdir); err != nil {
+		if err := fsreplace.Rename(filepath.Join(hdir, last), pdir); err != nil {
 			return err
 		}
 	}
