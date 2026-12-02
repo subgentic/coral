@@ -1,6 +1,10 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -30,6 +34,9 @@ func (g *relayRig) sendWithHash(q relayReq, h map[string]string) *httptest.Respo
 	req.RemoteAddr = "127.0.0.1:50000"
 	for k, v := range h {
 		req.Header.Set(k, v)
+	}
+	if q.afterEOF != "" {
+		req.Body = io.NopCloser(&wireReader{body: strings.NewReader(q.body), later: []byte(q.afterEOF)})
 	}
 	signed := q.body
 	if q.signed != nil {
@@ -139,5 +146,56 @@ func TestAReplayedStreamedRequestSpendsNoSpool(t *testing.T) {
 	assert.NotEqual(t, http.StatusForbidden, g.signed(q).Code)
 	q2 := q
 	assert.Equal(t, "nonce_repeat", relayCode(g.signed(q2)), "the nonce was spent by the first")
+	assert.Zero(t, spoolLeft(t, dir))
+}
+
+// wireReader serves the body and its end once (what the guard hashes), then other bytes to anyone who reads on: what a handler would see if it read the network again after the hash was taken.
+type wireReader struct {
+	body  *strings.Reader
+	later []byte
+	ended bool
+}
+
+func (e *wireReader) Read(p []byte) (int, error) {
+	if !e.ended {
+		n, err := e.body.Read(p)
+		if err == io.EOF {
+			e.ended = true
+			if n > 0 {
+				return n, nil
+			}
+			return 0, io.EOF
+		}
+		return n, err
+	}
+	return copy(p, e.later), nil
+}
+
+// a multipart upload of one file of n bytes: the body, and the file's content
+func uploadBody(t *testing.T, n int) (string, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", "big.png")
+	require.NoError(t, err)
+	content := bigBody(n)
+	_, _ = fw.Write([]byte(content))
+	require.NoError(t, mw.Close())
+	return buf.String(), mw.FormDataContentType()
+}
+
+// The core property: the bytes the signature covers are the bytes the handler parses. The handler gets the spool's file, not the network: a wire that serves other bytes after the signed ones are read changes nothing the
+// handler sees, and the stored file is exactly the signed one.
+func TestTheHandlerOfASignedUploadParsesTheSpooledBytesNotTheWire(t *testing.T) {
+	g, dir := streamRig(t)
+	body, ctype := uploadBody(t, 3<<20)
+	q := streamReq(g, body)
+	q.afterEOF = "--tampered after the hash was taken--"
+	q.ctype = ctype
+	rec := g.signed(q)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got), rec.Body.String())
+	assert.EqualValues(t, 3<<20, got["size"], "the stored file is the signed one, byte for byte in length: %v", got)
 	assert.Zero(t, spoolLeft(t, dir))
 }

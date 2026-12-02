@@ -79,23 +79,25 @@ func (g *relayRig) addKey(link, user string) (*ecdsa.PrivateKey, string) {
 
 // req is one relayed request as the connector hands it to the server; each field can be changed to what a bad Hub or a bad signer would do.
 type relayReq struct {
-	kind    devicekey.Kind
-	method  string
-	target  string
-	body    string  // what arrives
-	signed  *string // the body that was hashed when signing; nil means the one that arrives
-	priv    *ecdsa.PrivateKey
-	kid     string
-	actor   string // the Hub person the stamp names
-	signAs  string // the hub_user in the signed text; "" means actor
-	link    string // the link the signed text names; "" means the arrival link
-	comp    string // the computer in the signed text; "" means this one
-	ts      time.Time
-	nonce   string
-	signTgt string   // the method+URI that was signed; "" means the received one
-	v2      bool     // signed with the v2 label (a message of the other form)
-	stream  bool     // send Coral-Device-Body-Sha256 with the hash of the signed body (#21917)
-	hashRaw []string // the Coral-Device-Body-Sha256 values to send as they are (instead of the hash of the signed body)
+	kind     devicekey.Kind
+	method   string
+	target   string
+	body     string  // what arrives
+	signed   *string // the body that was hashed when signing; nil means the one that arrives
+	priv     *ecdsa.PrivateKey
+	kid      string
+	actor    string // the Hub person the stamp names
+	signAs   string // the hub_user in the signed text; "" means actor
+	link     string // the link the signed text names; "" means the arrival link
+	comp     string // the computer in the signed text; "" means this one
+	ts       time.Time
+	nonce    string
+	signTgt  string   // the method+URI that was signed; "" means the received one
+	v2       bool     // signed with the v2 label (a message of the other form)
+	stream   bool     // send Coral-Device-Body-Sha256 with the hash of the signed body (#21917)
+	ctype    string   // Content-Type to send, when not JSON
+	afterEOF string   // bytes the wire serves to anyone who reads on after the signed body's end (a body changed after the hash was taken)
+	hashRaw  []string // the Coral-Device-Body-Sha256 values to send as they are (instead of the hash of the signed body)
 }
 
 func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
@@ -155,6 +157,9 @@ func (g *relayRig) signedAs(q relayReq, signMethod string) *httptest.ResponseRec
 func (g *relayRig) send(q relayReq, sig string) *httptest.ResponseRecorder {
 	h := map[string]string{tunnel.ViaHeader: cloud.ViaSecret(), tunnel.ActorHeader: q.actor, "Content-Type": "application/json",
 		tunnel.DeviceKeyHeader: q.kid, tunnel.DeviceSigHeader: sig, tunnel.DeviceTsHeader: fmt.Sprint(q.ts.Unix()), tunnel.DeviceNonceHeader: q.nonce}
+	if q.ctype != "" {
+		h["Content-Type"] = q.ctype
+	}
 	if q.stream || len(q.hashRaw) > 0 {
 		return g.sendWithHash(q, h)
 	}
