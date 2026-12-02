@@ -69,7 +69,7 @@ func NewKnowledgeJob(team string) store.ScheduledJob {
 	}
 	return store.ScheduledJob{
 		Name:         "Distill team knowledge: " + team,
-		Description:  "Distills what the team's agents learned into its knowledge, once a day, when something new was said. It writes a candidate for a person to accept.",
+		Description:  "Distills what the team's agents learned into its knowledge, every night, when something new was said. It updates the knowledge a restart reads; the replaced version is kept for a revert.",
 		CronExpr:     fmt.Sprintf("%d 3 * * *", 30+int(sum[0])%30),
 		Timezone:     tz,
 		AgentType:    "claude",
