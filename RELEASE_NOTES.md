@@ -1,5 +1,66 @@
 # Release Notes
 
+## v2.1.25 — Shared rows on the goal page, a safer Live link, and agents that pick up after a restart
+
+Built on v2.1.24. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Goals
+
+- The goal page's Tasks tab uses the team Tasks tab's rows and toolbar, scoped to the goal, with state pills and a progress line.
+- The Comments tab shows one row per thread.
+- On a phone, task titles and agents in these rows are full-size tap targets.
+- Goal comments write out hidden characters in the author and first line.
+
+#### Needs you and Inbox
+
+- Offline computers' cached items collapse into one readable summary.
+- A saved Kind filter keeps its name, such as "Kind: Question", even when nothing of that kind is waiting.
+- Row menus close when their item goes away, and stay in place when the row is only hidden.
+- Review routing, approval context and saved comment drafts are kept more reliably.
+- The away banner names the tasks and goals that finished while you were gone.
+
+#### Artifacts
+
+- Open in new tab draws an HTML file as a page, under the preview's own sandbox and content security policy.
+- The Scripts bar says Off once the file leaves the page.
+- Long team and computer names on the Artifacts table end in their own ellipsis on a phone and a touch tablet.
+
+#### Chat
+
+- The chat bar no longer shows a Full access chip or "Default" in the Thinking label.
+- Answering a prompt through a Hub reports an unknown outcome when the write is cut short, and never sends twice.
+
+#### Coral Live
+
+- A live link can open only one agent's scope.
+- The Coral Live settings section is hidden while the team link is shut, and a blank agent key gets the shut link's refusal.
+
+#### Agents and restarts
+
+- After a restart, an agent's prompt carries the goals it drives, its tasks with review status and last notes, recent mentions and cross-team replies, within a size cap.
+- Each rule appears once in the restart prompt.
+- Team knowledge is distilled nightly for every awake team and applied by itself; a revert sticks, and seven versions are kept.
+
+#### Security and Hub
+
+- Settings says on Coral's own screen that Hub actions are trusted without a device signature while require-signing is off.
+- A test pins that every Hub route passes the relayed-request guard and the route table.
+
+#### Command line
+
+- coral-board post --intro works for the join prompts' introduction.
+- Remote test runs that never start their command are stopped, give their slot back, and report their stage.
+- Resource claims that name a different machine are refused.
+- Board jumps fetch up to the message, then draw once.
+- Docs explain remote startup stalls and exit code 123.
+
+#### Reliability
+
+- Background work in the remote-run client recovers from a panic.
+- Faster, sharded Go test runs for the server routes, and several timing-dependent tests now wait for what they measure.
+
 ## v2.1.24 — Needs you by agent or goal, file versions with a Changes view, and run settings per role
 
 Built on v2.1.23. A prerelease until the Operator promotes it.
