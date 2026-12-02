@@ -21,6 +21,7 @@ export const TOOLBARS = {
     'theme-toolbar': 'the theme editor\'s row',
     'theme-generate-bar': 'the theme generator\'s row',
     'theme-save-bar': 'the theme save row',
+    'team-task-linked-bar': 'the toolbar of a task page\'s Linked list (team_page.css, task #23861): Sort on a phone, Group by, Select',
 };
 export const NOT_A_TOOLBAR = {
     'computer-bar': 'the computer bar under a page title (computer_bar.css, #20207): a label and the one button that opens the computer list, not a row of controls',

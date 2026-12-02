@@ -95,6 +95,13 @@
     "policy": "named",
     "decision": "Active Board chat renders and binds using its own qualified _activeBoardChat team key. The empty fallback has no active remote feed."
   },
+  "task_page_linked.js": {
+    "calls": {
+      "openArtifactTab": 1
+    },
+    "policy": "named",
+    "decision": "The task page's Linked list (task #23861) previews a task's inline file with the task's own server and board."
+  },
   "team_task_artifacts.js": {
     "calls": {
       "openArtifactTab": 1
