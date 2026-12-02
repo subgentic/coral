@@ -385,8 +385,15 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
                 const files = page.createArtifactsList({ goalId: g.id }), approved = e => { if (e.detail?.team === model.project) files.loadArtifacts({ keep: true }); };
                 document.addEventListener('coral:review-approved', approved);
                 artifacts.api = { refresh: () => files.loadArtifacts({ keep: true }), destroy: () => { document.removeEventListener('coral:review-approved', approved); files.destroy(); host.replaceChildren(); } };
-                let firstPaint = true; // a phone's review desk opened on a file: the pane is brought into view once the list is drawn (as the old list did)
-                files.showArtifacts(host, model.project, { onShown: n => { if (!firstPaint || !n) return; firstPaint = false; const pane = host.closest('.goal-split')?.querySelector('.goal-detail-pane:not([hidden])'); if (pane?.dataset.goalArtifactKey && host.closest('.goal-review-desk') && matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => { if (!disposed) pane.scrollIntoView({ block: 'start' }); }); }, emptyText: () => 'No artifacts yet. An agent shares a file when it finishes a task with one.', openFile: (item, opener, items) => openPreviewArtifact(item, opener, Decisions.decisionFiles(Decisions.decisionOrder(items), item, model.project)) });
+                let firstPaint = true, teamTotal; // a phone's review desk opened on a file: the pane is brought into view once the list is drawn (as the old list did)
+                files.showArtifacts(host, model.project, { onShown: n => { if (!firstPaint || !n) return; firstPaint = false; const pane = host.closest('.goal-split')?.querySelector('.goal-detail-pane:not([hidden])'); if (pane?.dataset.goalArtifactKey && host.closest('.goal-review-desk') && matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => { if (!disposed) pane.scrollIntoView({ block: 'start' }); }); }, emptyText: () => 'No artifacts yet. An agent shares a file when it finishes a task with one.', emptyExtra: async status => { // the team has files, none on a task of this goal (an upload made with no task, or another goal's): say so and where they are (#15244, walk 12 M7)
+                    if (teamTotal === undefined) { teamTotal = 0; try { const r = await boardFetch(model.project, '/artifacts?limit=1'); if (r.ok) { const d = await r.json(); teamTotal = Number.isFinite(Number(d.total)) ? Number(d.total) : (d.artifacts || []).length; } } catch { /* the plain line stays */ } }
+                    if (disposed || !status.isConnected || !(teamTotal > 0) || status.classList.contains('goal-artifacts-elsewhere')) return;
+                    status.classList.add('goal-artifacts-elsewhere'); status.append(` This team has ${teamTotal} ${teamTotal === 1 ? 'file' : 'files'} in all. `);
+                    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-quiet btn-small'; b.textContent = 'Open all Artifacts';
+                    b.addEventListener('click', async () => { window.switchNavTab?.('hub-inbox'); await (await importOnce('./inbox_tab.js')).selectInboxTab('artifacts'); });
+                    status.append(b);
+                }, openFile: (item, opener, items) => openPreviewArtifact(item, opener, Decisions.decisionFiles(Decisions.decisionOrder(items), item, model.project)) });
             }).catch(() => {});
         }
         list.append(artifacts.host);
