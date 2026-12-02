@@ -2,7 +2,6 @@
   "about": "*-row and *-item classes outside the .list-row family that still set their own height, radius, hover surface or focus ring, each with why. list_row_census.test.mjs fails on a new one and on one listed here that no longer sets a look: the list only goes down.",
   "classes": {
     "agent-ui-home-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
-    "archived-summary-row": "a line inside or under an agent row (slice 4, second pass)",
     "board-choice-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
     "board-mention-item": "a menu or dropdown item (slice 1's menus)",
     "command-mention-item": "a menu or dropdown item (slice 1's menus)",

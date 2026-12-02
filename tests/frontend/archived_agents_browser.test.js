@@ -1,5 +1,5 @@
 // Archived agents (#3030): archived agents leave the main list, team groups and
-// counts and sit in one collapsed 'Archived (N)' section grouped by team; the
+// counts and are not in the sidebar at all (no Archived fold, task #23868; the Inbox's Archived folder lists them); the
 // kebab offers Archive / Unarchive; an archived agent's chat is readable with
 // Start + Sleep in the composer; bulk wakes never wake it. Local and
 // hub-remote agents, the popout and a phone-width viewport.
@@ -37,7 +37,7 @@ const SLEEPING_PLACEHOLDER = '';
             summary: summary ? summary.textContent.trim() : null,
             expanded: summary && summary.querySelector('.row-btn') ? summary.querySelector('.row-btn').getAttribute('aria-expanded') : null, // the button in the row says it (#7006)
             main, archived, captions,
-            sleepingSummaries: [...list.querySelectorAll('.sleeping-summary-row:not(.archived-summary-row)')].map(x => x.textContent.trim()),
+            sleepingSummaries: [...list.querySelectorAll('.sleeping-summary-row')].map(x => x.textContent.trim()),
         };
     })`;
     const sidebar = (sel) => ev(`${SIDEBAR}(${sel ? JSON.stringify(sel) : ''})`);
@@ -80,49 +80,22 @@ const SLEEPING_PLACEHOLDER = '';
         const archivedIds = ['t1-arch-a-id', 't1-arch-b-id', 't2-arch-id', 'solo-arch-id', 'remote-arch-id'];
         assert.ok(archivedIds.every(id => !sb.main.includes(id)), `no archived agent in the main list (${JSON.stringify(sb.main)})`);
         assert.ok(['t1-lead-id', 'solo-awake-id'].every(id => sb.main.includes(id)), 'awake agents still listed');
-        assert.match(sb.summary || '', /^Archived\s*5\s*▾$/, `one quiet 'Archived 5' fold (#22105, the approved sidebar mock; its teams are named when it opens) (got ${sb.summary})`);
-        assert.equal(sb.expanded, 'false', 'collapsed by default');
-        assert.equal(sb.archived.length, 0, 'no archived rows while collapsed');
+        assert.equal(sb.summary, null, `no Archived fold in the sidebar (task #23868: the Inbox lists them) (got ${sb.summary})`);
+        assert.equal(sb.archived.length, 0, 'no archived rows in the sidebar');
         assert.equal(sb.sleepingSummaries.length, 0, `team-one's one sleeper is a row, not a folded line (#10062): ${JSON.stringify(sb.sleepingSummaries)}`);
         assert.ok(sb.main.includes('t1-sleeper-id'), `team-one's sleeping agent is a main row, archived ones are not (${JSON.stringify(sb.main)})`);
-        console.log(`   ✓ main list clean, 'Archived (5)' collapsed, team-one: 1 sleeping`);
-
-        await ev(`document.querySelector('#live-sessions-list .archived-summary-row').click()`);
-        await waitFor(`document.querySelector('#live-sessions-list .archived-summary-row .row-btn').getAttribute('aria-expanded') === 'true'`, 'section to expand');
-        sb = await sidebar();
-        assert.equal(await ev(`localStorage.getItem('coral-archived-expanded')`), 'true', 'expanded state persisted');
-        const capLower = sb.captions.map(c => c.toLowerCase());
-        assert.ok(!capLower.includes('no team'), `agents with no team have no heading (#10086: was a 'No team' caption last) (${JSON.stringify(sb.captions)})`);
-        assert.ok(capLower.indexOf('team-one') >= 0 && capLower.indexOf('team-two') > capLower.indexOf('team-one'), `team captions sorted (${JSON.stringify(sb.captions)})`);
-        const where = Object.fromEntries(sb.archived.map(x => [x.sid, (x.caption || '').toLowerCase()]));
-        assert.deepEqual(Object.keys(where).sort(), [...archivedIds].sort(), 'every archived agent listed once in the section');
-        assert.equal(where['t1-arch-a-id'], 'team-one'); assert.equal(where['remote-arch-id'], 'team-one', 'a remote agent is grouped by its team too');
-        assert.equal(where['t2-arch-id'], 'team-two'); assert.equal(where['solo-arch-id'], '', 'a solo agent sits above the team headings with none of its own (#10086)');
-        await render();
-        assert.equal((await sidebar()).expanded, 'true', 'still expanded after a re-render');
-        console.log(`   ✓ expanded (persisted): ${sb.captions.join(' / ')}`);
-
+        console.log(`   ✓ main list clean, no Archived fold, team-one: 1 sleeping`);
         await ev(`window.filterLiveAgents('arch-a')`);
-        sb = await sidebar();
-        assert.match(sb.summary || '', /^Archived\s*1\s*▾$/, `search narrows the archived count (got ${sb.summary})`);
-        assert.deepEqual(sb.archived.map(x => x.sid), ['t1-arch-a-id']);
-        await ev(`window.filterLiveAgents('zzz-nothing')`);
-        assert.equal((await sidebar()).summary, null, 'no archived section when nothing archived matches');
+        assert.equal((await sidebar()).summary, null, 'a search brings no Archived fold either');
         await ev(`window.filterLiveAgents('')`);
-        console.log('   ✓ search filters the archived section');
 
         console.log('2. Kebab menus');
-        const rowWake = await ev(`[...document.querySelectorAll('#live-sessions-list li')].filter(l => l.textContent.includes('arch-a')).flatMap(l => [...l.querySelectorAll('button')].map(b => (b.getAttribute('aria-label') || b.textContent).trim())).filter(t => /^Wake/i.test(t))`);
-        assert.deepEqual(rowWake, [], 'an archived row shows no Wake: Unarchive is the way back (#17420)');
-        const archivedMenu = await menuItems('t1-arch-a-id');
-        assert.ok(archivedMenu.some(t => /^Sleep$/.test(t)) && !archivedMenu.some(t => /^Wake/.test(t)), `archived menu has Sleep (the unarchive call) and no Wake (#17420, #19674) (${JSON.stringify(archivedMenu)})`);
-        assert.ok(!archivedMenu.some(t => /Restart|Rename|Move|^Archive$/.test(t)), `archived menu has no Restart/Rename/Move/Archive (${JSON.stringify(archivedMenu)})`);
-        await ev(`(() => { const e = document.querySelector('#live-sessions-list .sleeping-summary-row:not(.archived-summary-row)'); if (e) e.click(); })()`);
+        await ev(`(() => { const e = document.querySelector('#live-sessions-list .sleeping-summary-row'); if (e) e.click(); })()`);
         for (const sid of ['t1-lead-id', 't1-sleeper-id']) {
             const items = await menuItems(sid);
             assert.ok(items && items.some(t => /^Stop agent$/.test(t)) && !items.some(t => /^Archive$/.test(t)), `${sid} menu offers Stop agent (the archive, #19674) and no Archive item (${JSON.stringify(items)})`);
         }
-        console.log(`   ✓ archived: ${archivedMenu.join(', ')}; awake + sleeping offer Stop agent (archives)`);
+        console.log('   ✓ awake + sleeping offer Stop agent (archives)');
 
         console.log('3. Archive asks first; Cancel settles false and sends nothing');
         await clearReqs();
@@ -163,9 +136,8 @@ const SLEEPING_PLACEHOLDER = '';
         assert.ok(await ev('window.__selCalls') <= 1, `at most one re-select for archive + feed (got ${await ev('window.__selCalls')})`);
         assert.ok(r.filter(x => x.first).length <= 1, 'at most one first-page /chat');
         sb = await sidebar();
-        assert.ok(sb.archived.some(x => x.sid === 'solo-awake-id') && !sb.main.includes('solo-awake-id'), 'the row moved to the Archived section');
-        assert.match(sb.summary, /^Archived\s*6\s*▾$/);
-        console.log('   ✓ archived view at once, 1 POST, ≤1 re-select, row moved, count 6');
+        assert.ok(!sb.main.includes('solo-awake-id') && sb.summary === null, 'the row left the sidebar, and no Archived fold took it');
+        console.log('   ✓ archived view at once, 1 POST, ≤1 re-select, row left the sidebar');
 
         console.log('5. An archived agent: history, autoload, Sleep (unarchive) in place');
         await select('t1-arch-a');
@@ -192,7 +164,6 @@ const SLEEPING_PLACEHOLDER = '';
         assert.equal(r.filter(x => x.kind === 'unarchive').length, 1, 'one POST /unarchive');
         assert.equal(await ev('window.__selCalls'), 0, 'Unarchive switches the view in place (no re-select)');
         sb = await sidebar();
-        assert.ok(!sb.archived.some(x => x.sid === 't1-arch-a-id'), 'row left the Archived section');
         assert.ok(sb.main.includes('t1-sleeper-id') && sb.main.includes('t1-arch-a-id'), `team-one now has 2 sleeping, both rows (${JSON.stringify(sb.main)})`);
         console.log('   ✓ unarchived in place: sleeping composer, row back in team-one (2 sleeping)');
 
@@ -208,7 +179,7 @@ const SLEEPING_PLACEHOLDER = '';
         assert.equal(await ev('window.__selCalls'), 1, 'one re-select');
         assert.equal((await view()).composer, false, 'composer hidden');
         sb = await sidebar();
-        assert.ok(sb.main.includes('t1-arch-b-id') && !sb.archived.some(x => x.sid === 't1-arch-b-id'), 'woken agent back in the main list');
+        assert.ok(sb.main.includes('t1-arch-b-id'), 'woken agent back in the main list');
         console.log('   ✓ wake: 1 POST, 1 re-select, back in the main list');
 
         console.log('7. Team wake leaves archived agents archived');
@@ -223,7 +194,7 @@ const SLEEPING_PLACEHOLDER = '';
                 assert.deepEqual(row, { sleeping: true, archived: true }, `${how}: ${sid} stays archived and asleep in the UI (${JSON.stringify(row)})`);
             }
             sb = await sidebar();
-            assert.ok(['t2-arch-id', 'solo-arch-id', 'remote-arch-id'].every(id => sb.archived.some(x => x.sid === id)), `${how}: archived rows stay in the section`);
+            assert.ok(['t2-arch-id', 'solo-arch-id', 'remote-arch-id'].every(id => !sb.main.includes(id)) && sb.summary === null, `${how}: archived agents stay out of the sidebar`);
             await select('solo-arch');
             await firstPage();
             v = await view();
@@ -267,8 +238,7 @@ const SLEEPING_PLACEHOLDER = '';
         assert.equal(r.filter(x => x.kind === 'archive' && x.remote === 'qa-remote-1').length, 1, 'archive goes through /api/remote/<id>');
         console.log('   ✓ remote archive/unarchive via /api/remote/qa-remote-1');
 
-        console.log('10. Phone width: the agent list has the Archived section and it opens');
-        await ev(`localStorage.setItem('coral-archived-expanded', 'false')`);
+        console.log('10. Phone width: no Archived fold in the agent list');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
@@ -280,15 +250,10 @@ const SLEEPING_PLACEHOLDER = '';
             T.render.renderLiveSessions(T.state.liveSessions);
         })()`);
         await ev(`(async () => { const mob = await import((window.__coralStatic||'/static/')+'mobile.js'); mob.syncMobileAgentList(); })()`);
-        await waitFor(`!!document.querySelector('#mobile-session-list .archived-summary-row')`, 'mobile Archived row', 3000);
-        let mb = await sidebar('#mobile-session-list');
-        assert.match(mb.summary || '', /^Archived\s*1\s*▾$/);
-        assert.ok(!mb.main.includes('m-arch-id'), 'mobile main list excludes the archived agent');
-        await ev(`document.querySelector('#mobile-session-list .archived-summary-row').click()`);
-        await waitFor(`!!document.querySelector('#mobile-session-list li[data-session-id="m-arch-id"]')`, 'tapping Archived on the phone shows the archived rows', 3000);
-        mb = await sidebar('#mobile-session-list');
-        assert.equal(mb.expanded, 'true', 'mobile row shows expanded');
-        console.log('   ✓ phone: Archived (1), tap expands');
+        await waitFor(`!!document.querySelector('#mobile-session-list li[data-session-id="m-awake-id"]')`, 'mobile list drawn', 3000);
+        const mb = await sidebar('#mobile-session-list');
+        assert.ok(mb.summary === null && !mb.main.includes('m-arch-id') && !await ev(`!!document.querySelector('#mobile-session-list li[data-session-id="m-arch-id"]')`), 'phone: no Archived fold and no archived row');
+        console.log('   ✓ phone: no Archived fold');
         await Emulation.clearDeviceMetricsOverride();
 
         console.log('11. Popout of an archived agent: Sleep + Start, no Restart');

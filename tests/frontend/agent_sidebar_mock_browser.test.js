@@ -1,5 +1,5 @@
 // The agent sidebar redesign (#22105, the Operator's approved mock v2, coral://artifacts/b850453a0a8df5b5da17ce745b1343f667baa48f558a16ace42a8e954d020e9c): one row shape (a state mark,
-// the name, the task line with #N as the one link, the time that a hover swaps for "⋯"), quiet group headings and team line, "queued" as a grey tag, archived agents in one fold.
+// the name, the task line with #N as the one link, the time that a hover swaps for "⋯"), quiet group headings and team line, "queued" as a grey tag, archived agents not in the sidebar (task #23868).
 // The mock's roster and words, at 1280 and 390, light and dark. Run against an isolated dev server on the harness's stand-in agents.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,10 +45,10 @@ const { setTheme } = require('./helpers/contrast');
    assert.deepEqual(tline, { text: '#412Guest checkout: address form', link: '#412', role: 'link', links: 1, pills: 0 }, `${width}: the task line ` + JSON.stringify(tline));
    // 3. queued: a tag at the right, after the name's spacer and before the time
    assert.equal(await ev(`(() => { const r = ${R('Frontend Dev 2')}, q = r.querySelector('.status-queued'), t = r.querySelector('.session-time'); return q.textContent + ':' + (q.getBoundingClientRect().right <= t.getBoundingClientRect().left) + ':' + (q.getBoundingClientRect().left > r.querySelector('.session-label').getBoundingClientRect().right); })()`), 'queued:true:true', `${width}: "queued" sits at the right, before the time`);
-   // 4. headings like the other pages, the team line quiet, archived in one fold, Group by names the grouping
+   // 4. headings like the other pages, the team line quiet, no Archived fold (task #23868), Group by names the grouping
    assert.deepEqual(await ev(`[...document.querySelectorAll('${root} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`), ['On a task 7', 'No task 2'], `${width}: the headings (asleep agents stay in their group; a heading counts the agents awake, task #22328)`);
    assert.deepEqual(await ev(`(() => { const h = document.querySelector('${root} .session-team-group > .board-card-header'); return [h.querySelector('.session-group-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()`), ['10', false], `${width}: the team line is its name and count (its agents awake: 12 less the 2 asleep, task #22328)`);
-   assert.equal(await ev(`document.querySelector('${root} .archived-summary-row .row-btn').innerText.replace(/\\s+/g, ' ').trim()`), 'Archived 3 ▾', `${width}: one Archived fold`);
+   assert.equal(await ev(`!!document.querySelector('${root} .archived-summary-row')`), false, `${width}: no Archived fold in the sidebar (task #23868: the Inbox lists them)`);
    if (!mobile) { // the search hint is never cut mid-word: "Search" where "Search agents" would not fit (task #22155, 1024: "Search ager"); since Group and filter is an icon (task #22208) the box has room for the whole hint at 1024 too; the box keeps its full name for a screen reader
     await waitFor(`(() => { const i = document.getElementById('agent-search-input'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, `${width}: the whole search hint, and it fits`);
     assert.equal(await ev(`document.getElementById('agent-search-input').getAttribute('aria-label')`), 'Search agents', `${width}: the search box keeps its name`);
@@ -88,7 +88,7 @@ const { setTheme } = require('./helpers/contrast');
     await setTheme(ev, theme); await ev(framesJs(4));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(`${shots}/agent-sidebar-${theme}-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
    }
-   // 7. the states the design review asked to see (UI/UX on task #22105): a selected agent and a hovered row, the Archived fold open, the team line hovered, the Group by menu open
+   // 7. the states the design review asked to see (UI/UX on task #22105): a selected agent and a hovered row, the team line hovered, the Group by menu open
    const mouseTo = async sel => { const box = await ev(`(() => { const b = ${sel}.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`); await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y }); return box; };
    const snap = async name => { for (const theme of ['dark', 'light']) { await setTheme(ev, theme); await ev(framesJs(4)); if (shots) fs.writeFileSync(`${shots}/agent-sidebar-${theme}-${width}-${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
    if (width === 1280) { // a click on a row selects it (on a phone it opens the agent's screen; at 1024 the open agent folds the sidebar to its rail)
@@ -98,11 +98,7 @@ const { setTheme } = require('./helpers/contrast');
     assert.deepEqual(await nameOf('Designer'), ['600', await ink()], '1280: the selected name is bold in the primary ink (task #22179)');
     assert.deepEqual(await ev(`['Designer', 'Writer'].map(n => [...document.querySelectorAll('${root} .session-group-item')].find(r => r.querySelector('.session-label').textContent.trim() === n)).map(r => [getComputedStyle(r.querySelector('.session-task-line')).fontWeight, getComputedStyle(r.querySelector('.session-time')).fontWeight])`).then(([a, b]) => JSON.stringify(a) === JSON.stringify(b)), true, '1280: the selected row changes its tint only; its task line and time keep the regular weight');
    }
-   await ev(`document.querySelector('${root} .archived-summary-row .row-btn').click(); true`);
-   await waitFor(`document.querySelector('${root}').textContent.includes('Old Dev')`, `${width}: the Archived fold opens`);
-   // the open fold: the team name a group heading with Restore team on its line, the agents greyed rows
-   const fold = await ev(`(() => { const c = document.querySelector('${root} .archived-team-caption'), b = c.querySelector('button').getBoundingClientRect(), cr = c.getBoundingClientRect(), row = [...document.querySelectorAll('${root} .session-group-item.archived-row')]; return { caps: getComputedStyle(c).textTransform, sameLine: b.top >= cr.top - 1 && b.bottom <= cr.bottom + 1, right: Math.round(cr.right - b.right) <= 1, rows: row.length, grey: row.every(r => getComputedStyle(r.querySelector('.session-label')).color !== getComputedStyle(${R('Reviewer')}.querySelector('.session-label')).color) }; })()`);
-   assert.deepEqual(fold, { caps: 'none', sameLine: true, right: true, rows: 3, grey: true }, `${width}: the open Archived fold ` + JSON.stringify(fold));
+   assert.ok(!(await ev(`document.querySelector('${root}').textContent.includes('Old Dev')`)), `${width}: an archived agent is not in the sidebar`);
    if (mobile) { // scrolled to the end, the last row clears the New button
     const clear = await ev(`(() => { const rows = [...document.querySelectorAll('${root} .session-group-item')], last = rows[rows.length - 1]; let p = last.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; (p || document.scrollingElement).scrollTop = 1e6; const fab = [...document.querySelectorAll('.phone-fab')].find(f => f.getClientRects().length); return { last: Math.round(last.getBoundingClientRect().bottom), fab: fab ? Math.round(fab.getBoundingClientRect().top) : null }; })()`);
     await ev(framesJs(2));
@@ -135,6 +131,6 @@ const { setTheme } = require('./helpers/contrast');
    await ev(`window.__opened = []; ${R('Frontend Dev')}.querySelector('.task-id-link').click(); true`);
    assert.equal(await ev(`!!${R('Frontend Dev')}.classList.contains('active')`), false, `${width}: #N does not select the agent`);
   }
-  console.log('PASS agent sidebar (#22105): four marks, #N the one link, queued at the right, the time/⋯ swap, quiet headings and team line, one Archived fold, Group by named; 1280 and 390, light and dark');
+  console.log('PASS agent sidebar (#22105): four marks, #N the one link, queued at the right, the time/⋯ swap, quiet headings and team line, no Archived fold, Group by named; 1280 and 390, light and dark');
  } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

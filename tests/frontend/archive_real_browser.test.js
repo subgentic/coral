@@ -24,21 +24,18 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
             .then(r => r.json()).then(j => ({ agents: j.agents, board: j.board }))`);
         const qa = launched.agents.find(a => /QA/.test(a.name || a.display_name || '')) || launched.agents[1];
         const row = sid => `document.querySelector('#live-sessions-list [data-on-click="session-open"][data-session-id="${sid}"]')`;
-        const sidebar = () => ev(`(() => { let inArchived = false; const main = [], archived = []; for (const li of document.querySelectorAll('#live-sessions-list li')) { if (li.classList.contains('archived-summary-row')) { inArchived = true; continue; } const sid = li.dataset.sessionId; if (sid) (inArchived ? archived : main).push(sid); } const s = document.querySelector('#live-sessions-list .archived-summary-row'); return { main, archived, summary: s ? s.textContent.trim() : null }; })()`);
+        const sidebar = () => ev(`(() => { const main = []; for (const li of document.querySelectorAll('#live-sessions-list li')) { const sid = li.dataset.sessionId; if (sid) main.push(sid); } return { main, fold: !!document.querySelector('#live-sessions-list .archived-summary-row') }; })()`);
         await until(`!!${row(qa.session_id)}`, 'QA Engineer in the list');
         assert.ok((await sidebar()).main.includes(qa.session_id), 'QA Engineer is listed before it is archived');
         // The shard's server is shared: suites before this one leave chats and archived agents behind, so nothing here is an absolute count; it is what THIS archive changes (#11000: 'the agent is not an All chats row  1 !== 0' in CI, a row an earlier suite left).
-        const base = { counts: (await api('GET', '/api/sessions/history/counts')).data || {}, archivedInSidebar: Number(/Archived (\d+)/.exec((await sidebar()).summary || '')?.[1] || 0) };
+        const base = { counts: (await api('GET', '/api/sessions/history/counts')).data || {} };
 
         // Archive from the row's menu, then the confirmation
         // (a team agent's Stop is the archive, #19674: team_stop_archives_browser drives the menu; these agents are terminals, which Stop still kills, so the archive is the route's own call)
         assert.ok((await api('POST', `/api/sessions/live/${qa.session_id}/archive`)).data.ok, 'the archive call is accepted');
-        await until(`(() => { let inA = false; for (const li of document.querySelectorAll('#live-sessions-list li')) { if (li.classList.contains('archived-summary-row')) { inA = true; continue; } if (!inA && li.dataset.sessionId === ${JSON.stringify(qa.session_id)}) return false; } return true; })()`, 'QA Engineer to leave the main list');
+        await until(`!document.querySelector('#live-sessions-list [data-session-id="${qa.session_id}"]')`, 'QA Engineer to leave the sidebar');
         const after = await sidebar();
-        assert.ok(!after.main.includes(qa.session_id), 'QA Engineer left the main list: ' + JSON.stringify(after));
-        assert.ok(Number(/Archived (\d+)/.exec(after.summary || '')?.[1] || 0) >= base.archivedInSidebar + 1, `the sidebar says Archived (${base.archivedInSidebar + 1}) or more, one more than before at least (a suite beside this may archive too, #13389): ` + JSON.stringify(after));
-        await ev(`document.querySelector('#live-sessions-list .archived-summary-row .row-btn').click(); true`); // the section opens
-        await until(`!!document.querySelector('#live-sessions-list [data-session-id="${qa.session_id}"]') && [...document.querySelectorAll('#live-sessions-list .archived-summary-row ~ li')].some(li => li.dataset.sessionId === ${JSON.stringify(qa.session_id)})`, 'QA Engineer under Archived once the section is open');
+        assert.ok(!after.main.includes(qa.session_id) && !after.fold, 'QA Engineer left the sidebar and no Archived fold took it (task #23868; Inbox > Archived lists it, below): ' + JSON.stringify(after));
 
         // the server agrees
         const live = (await api('GET', '/api/sessions/live')).data || [];

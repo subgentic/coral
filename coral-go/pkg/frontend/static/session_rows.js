@@ -8,7 +8,7 @@ import { autoAcceptChip, autoAcceptMenuItem } from './auto_accept.js';
 import { getCachedAgentAvailability } from './team_availability.js';
 import { isGoneAsleep, isExitedAsleep } from './terminal_gone.js';
 import { isStaleSession, staleReason, serversShown } from './server_status.js';
-import { sessionServer, keyLabel, sessionTeamKey, isCloud } from './server_base.js';
+import { sessionServer, keyLabel, isCloud } from './server_base.js';
 import { instructionsOffered } from './agent_instructions_offer.js';
 import { redrawLiveList } from './list_hooks.js';
 import { state } from './state.js';
@@ -25,45 +25,6 @@ import { wasStopped } from './stopped_agents.js';
 const _mk0 = "<path d=\"M3 3h10M3 6.5h10M3 10h6\"/><path d=\"M11.5 11.5l2 2\"/></svg>\n                Edit instructions\n            </button>";
 const _mk2 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                Stop agent\n            </button>";
 const _mk1 = "<line x1=\"4\" y1=\"4\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"4\" x2=\"4\" y2=\"12\"/></svg>\n                Remove Agent\n            </button>";
-
-// ── Archived section (#3030) ─────────────────────────────────────────────
-// One global collapsed section at the bottom of the list. The grouping is all
-// in here so it can become per-team later.
-function _archivedTeamLabel(s) {
-    return s.board_project ? keyLabel(sessionTeamKey(s)) : 'No team';
-}
-
-export function _renderArchivedSection(archived) {
-    if (!archived.length) return '';
-    const expanded = _isArchivedExpanded();
-    let html = `<li class="sleeping-summary-row archived-summary-row" data-on-click="archived-toggle"><button type="button" class="row-btn" aria-expanded="${escapeAttr(expanded)}">
-        <span class="sleeping-summary-label">Archived <span class="archived-n">${archived.length}</span></span><span class="archived-caret" aria-hidden="true">&#9662;</span>
-    </button></li>`; // one quiet fold at the bottom (#22105, the approved sidebar mock: "Archived 3")
-    if (!expanded) return html;
-    const byTeam = new Map();
-    for (const s of archived) {
-        const label = _archivedTeamLabel(s);
-        if (!byTeam.has(label)) byTeam.set(label, []);
-        byTeam.get(label).push(s);
-    }
-    // Agents with no team come first with no heading of their own (a heading "No team" was noise, #10086); each team's agents follow under its name.
-    for (const s of byTeam.get('No team') || []) html += _renderSessionItem(s, '__archived__', true, false, '');
-    for (const label of [...byTeam.keys()].filter(l => l !== 'No team').sort((a, b) => a.localeCompare(b))) {
-        html += `<li class="archived-team-caption">${escapeHtml(label)} <button type="button" class="btn btn-quiet btn-xs" data-on-click="team-sleep" data-board="${escapeAttr(sessionTeamKey(byTeam.get(label)[0]))}" data-mode="restore">Restore team</button></li>`; // brings the whole team back, asleep (#17491)
-        for (const s of byTeam.get(label)) html += _renderSessionItem(s, '__archived__', true, false, '');
-    }
-    return html;
-}
-
-export function toggleArchivedSection() {
-    try { browserLocal.set('coral-archived-expanded', _isArchivedExpanded() ? 'false' : 'true'); } catch { /* per-viewer only */ }
-    redrawLiveList();
-}
-
-function _isArchivedExpanded() {
-    try { return browserLocal.get('coral-archived-expanded') === 'true'; }
-    catch { return false; }
-}
 
 // Drag-and-drop state
 let _draggedSid = null;

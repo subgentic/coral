@@ -3,7 +3,7 @@
 //
 // One scripted session runs twice in a fresh page: once morphing, once with the kill switch (localStorage
 // 'coral-no-morph' = '1'). 30 agents in three teams and a folder group, some sleeping, two archived, grouped by
-// team. Steps: search and clear, collapse and expand a group, expand sleeping, open archived, select an agent,
+// team. Steps: search and clear, collapse and expand a group, expand sleeping, select an agent,
 // Move Down, drag one row below another, feed ticks (with <b>&"' in summaries), group by team off and on, a
 // removal and an addition. After every step:
 //   - the live list equals a fresh parse of the markup that render wrote (lastLiveListHtml), and
@@ -94,7 +94,6 @@ async function session(noMorph) {
         await step('collapse the first group', click('#live-sessions-list [data-on-click="group-collapse"]'));
         await step('expand it again', click('#live-sessions-list [data-on-click="group-collapse"]'));
         await step('expand sleeping', click('#live-sessions-list [data-on-click="group-sleeping-expand"]'));
-        await step('open archived', click('#live-sessions-list [data-on-click="archived-toggle"]'));
         await step('select sid-12', `window.selectLiveSession('team-b', 'claude', 'sid-12'); true`, { ignoreActive: true });
         await step('Move Down sid-12', `window.moveSessionDown('sid-12'); true`);
         for (let k = 0; k < 6; k++) await step('feed tick ' + k, tick('sid-' + k, { summary: `tick ${k} <b>&"'`, working: k % 2 === 0 }));
@@ -136,7 +135,7 @@ async function session(noMorph) {
     assert.ok(at('search "agent 1"').visible.length < at('initial').visible.length, 'search narrows the list');
     assert.ok(at('collapse the first group').visible.length < at('initial').visible.length, 'collapse hides rows');
     assert.ok(at('expand sleeping').visible.length > at('expand it again').visible.length, 'expanding sleeping shows rows');
-    assert.ok(at('open archived').visible.length > at('expand sleeping').visible.length, 'opening archived shows rows');
+    assert.ok(!at('expand sleeping').visible.some(id => ['sid-28', 'sid-29'].includes(id)), 'the archived agents are not in the list (task #23868)');
     assert.equal(at('select sid-12').active, 'sid-12', 'the selected row is active');
     const pos = (s, id) => s.visible.indexOf(id);
     const before = at('feed tick 5'), dragged = at('drag sid-1 below sid-6');
