@@ -221,7 +221,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     assert.deepEqual((await groupModes()).map(t => t.split(' ')[0]).filter(t => ['None', 'Agent', 'Goal'].includes(t)).sort(), ['Agent', 'Goal', 'None'], 'Group by offers Agent, Goal and None');
                     await grp('goal'); await waitFor(`document.querySelectorAll('#group-table-view .nl-group-head:not(.nl-agent-head)').length >= 2`, 'grouped by goal', 8000);
                     const gh2 = await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head:not(.nl-agent-head)')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())`);
-                    assert.ok(gh2.some(t => /#250 ?Release process/.test(t) && /1 answered ask/.test(t)), 'a head for the goal the answered ask serves: ' + JSON.stringify(gh2));
+                    assert.ok(gh2.some(t => /Release process/.test(t) && /1 answered ask/.test(t)), 'a head for the goal the answered ask serves: ' + JSON.stringify(gh2));
                     assert.ok(gh2.filter(t => /Not tied to a goal/.test(t)).length === 1, 'rows with no goal sit under one head: ' + JSON.stringify(gh2));
                     assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head:not(.nl-agent-head) button')].filter(b => /^Wake/.test((b.getAttribute('aria-label') || b.textContent).trim())).length`), 0, 'a goal head has no Wake: that is the agent head’s');
                     assert.ok(has(await allSteps('Awake file.txt'), 'Open agent'), 'grouped by goal the rows keep their own steps (Open agent)');

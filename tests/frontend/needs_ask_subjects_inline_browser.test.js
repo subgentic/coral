@@ -38,7 +38,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await ev(framesJs(10));
         // Show tasks On (the default): each question is a row under its own task's row, under goal #38's head
         const on = await ev(`[...document.querySelectorAll('${T} .nl-question')].filter(row => /May I rename|Before I rename/.test(row.querySelector('.nl-title').textContent)).map(row => { const body = row.closest('.nl-group-body'), task = [...body.querySelectorAll('.nl-task')].filter(t => t.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1); return { depth: row.dataset.depth, goal: body.previousElementSibling.querySelector('.nl-title').textContent, task: task?.querySelector('.nl-title')?.textContent }; })`);
-        check(on.length === 2 && on.every(x => x.depth === '2' && /#38.*Databricks pipeline/.test(x.goal)) && on.map(x => (/#(\d+)/.exec(x.task || '') || [])[1]).sort().join() === '294,296', 'Show tasks On: each question under its own task row, under goal #38: ' + JSON.stringify(on));
+        check(on.length === 2 && on.every(x => x.depth === '2' && /Databricks pipeline/.test(x.goal)) && on.map(x => (/#(\d+)/.exec(x.task || '') || [])[1]).sort().join() === '294,296', 'Show tasks On: each question under its own task row, under goal #38: ' + JSON.stringify(on));
         // Show tasks Off: the task is named on the question's own line, as a numbered link beside the title (#22746); its full title is its hover/accessibility name
         await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);
@@ -48,7 +48,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             check(r.length === 2, w + ': both board questions retain goal/task context: ' + JSON.stringify(r));
             for (const x of r) {
                 check(x.inside && x.below && x.aligned, w + ': task metadata stays inside and aligned beneath its question title: ' + JSON.stringify(x));
-                check(/#38.*Databricks pipeline/.test(x.goal) && x.openGoal, w + ': parent goal keeps its number, title and Open goal action: ' + JSON.stringify(x));
+                check(/Databricks pipeline/.test(x.goal) && x.openGoal, w + ': parent goal keeps its title and Open goal action: ' + JSON.stringify(x));
                 check(/^task #(294|296)$/.test(x.task) && x.named && x.inline && /tasks.*(294|296)/.test(x.href), w + ': task number remains an actual task link: ' + JSON.stringify(x));
             }
             check(r.length === 2 && r[0].edge === r[1].edge, w + ': both question rows align their metadata: ' + JSON.stringify(r));

@@ -33,7 +33,7 @@ const ASK = 'What private contact should the code of conduct give for reporting 
             console.log(at + JSON.stringify(r));
             for (const [k, what] of [['goal', 'goal head'], ['task', 'task row']]) {
                 const x = r[k];
-                check(x && x.text === `#1${SHORT}` || x && x.text === `#1 ${SHORT}`, `${at}the ${what} shows the short title, as the Goal filter chip does: ${JSON.stringify(x && x.text)}`);
+                check(k === 'goal' ? x && x.text === SHORT : x && (x.text === `#1${SHORT}` || x.text === `#1 ${SHORT}`), `${at}the ${what} shows the short title, as the Goal filter chip does, with no #N on the goal (#23846): ${JSON.stringify(x && x.text)}`);
                 check(x && x.tip === GOAL, `${at}the ${what}'s tooltip is the whole title: ${JSON.stringify(x && x.tip)}`);
                 if (mobile) check(x && x.h <= 140, `${at}the ${what} is not five lines of the first request (${x && x.h} px high)`);
             }
