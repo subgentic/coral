@@ -140,12 +140,6 @@
    "covered_by": "tasks"
   },
   {
-   "file": "team_tasks_page.js",
-   "calls": 1,
-   "surface": "Team task page: follow-ups (tasksTable); the Tasks tab is shared rows now (team_tasks_rows.js)",
-   "covered_by": "tasks (live Inbox)"
-  },
-  {
    "file": "token_usage_ui.js",
    "calls": 1,
    "surface": "Token usage by member",

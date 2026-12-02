@@ -24,6 +24,11 @@
     "policy": "unattributed-allowed",
     "note": "data-server records known origin; missing origin is explicitly unattributed/read-only"
   },
+  "task_page_linked.js": {
+    "calls": 1,
+    "policy": "named",
+    "note": "The task page's Linked list (task #23861) opens a stored file on the task's own team: the call names its server and board"
+  },
   "team_task_artifacts.js": {
     "calls": 1,
     "policy": "named",
