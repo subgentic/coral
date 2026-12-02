@@ -3,6 +3,7 @@
  * + Comment the goal's comment panel, in the goal page's detail pane (goal_view.js): the panel (artifact_comments.js) keeps Reply, Resolve, Mark up and the agent's thread. Text is set as text. Lazy. */
 import { importOnce } from './import_once.js';
 import { splitKey } from './server_base.js';
+import { markHidden } from './visible_marks.js';
 const R = await importOnce('./inbox_row.js');
 const Toolbar = await importOnce('./team_toolbar.js');
 const { listComments } = await importOnce('./artifact_comments_api.js');
@@ -10,12 +11,13 @@ const { goalSubject } = await importOnce('./goal_comments.js');
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const firstLine = s => String(s || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+const clean = s => markHidden(String(s || ''), { strict: true }); /* an author's name or a first line with a hidden character shows it written out, in the row and the pane title (task #23792) */
 
 /** The threads of a goal's comments, newest activity first: a thread is a comment with no parent and the replies under it (a deleted one is not a row). */
 export function threadsOf(comments) {
     return comments.filter(c => c.parentId == null && !c.deleted).map(c => {
         const replies = comments.filter(r => r.parentId === c.id && !r.deleted), at = [c, ...replies].map(x => x.createdAt).filter(Boolean).sort().pop() || '';
-        return { c, replies: replies.length, at, title: firstLine(c.body) || (c.images?.length ? 'A picture' : 'Comment'), who: c.authorName || 'Someone', resolved: !!c.resolved };
+        return { c, replies: replies.length, at, title: clean(firstLine(c.body)) || (c.images?.length ? 'A picture' : 'Comment'), who: clean(c.authorName) || 'Someone', resolved: !!c.resolved };
     }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 

@@ -108,6 +108,23 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
         assert.equal(await ev(`document.documentElement.scrollWidth <= window.innerWidth + 1`), true, 'no sideways scroll');
         assert.equal(await ev(`(() => { const p = document.querySelector('#team-panel-goals .goal-detail-pane .goal-comments > .ac-panel'); return getComputedStyle(p).position === 'static' && getComputedStyle(p).transform === 'none'; })()`), true, 'the panel is in the pane, not a bottom sheet');
         console.log('   ✓');
+        console.log('6. An agent whose name hides a character: the row and the pane title write it out (task #23792)');
+        assert.ok(DATA, 'the suite writes the agent\'s comment into the isolated server\'s database');
+        // the name carries a right-to-left override (U+202E) and the first line a zero-width space (U+200B), written with char() so this file holds neither
+        sqliteExec(path.join(DATA, 'sessions.db'), `PRAGMA busy_timeout = 5000; INSERT INTO artifact_comments (artifact_id,board,anchor_json,body,author_issuer,author_subject,author_name,author_kind,created_at,images_json) SELECT artifact_id,board,anchor_json,'Look' || char(8203) || 'here','local','hidden-fixture','Ag' || char(8238) || 'ent','agent','${new Date().toISOString()}','[]' FROM artifact_comments WHERE board = '${B}' LIMIT 1;`);
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await load(`/team/${B}/goals/${G}`);
+        await waitFor(`!!document.querySelector('#team-panel-goals #goal-tab-comments')`, 'the Comments tab again', 15000);
+        await ev(`document.querySelector('#team-panel-goals #goal-tab-comments').click(); true`);
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-comment-row').length === 2`, 'the agent\'s thread beside the first', 15000);
+        const hidden = await ev(`(() => { const r = [...document.querySelectorAll('#team-panel-goals .goal-comment-row')].find(x => /Look/.test(x.querySelector('.ir-name').textContent)); return { title: r.querySelector('.ir-name').textContent, agent: r.querySelector('.ir-agent')?.textContent || '', context: r.querySelector('.ir-context')?.textContent || '', raw: /[\u200b\u202e]/.test(r.textContent) }; })()`);
+        assert.equal(hidden.title, 'Look<U+200B>here', 'the first line writes the hidden character out ' + JSON.stringify(hidden));
+        assert.match(hidden.agent + ' ' + hidden.context, /Ag<U\+202E>ent/, 'the author is written out where the row names it ' + JSON.stringify(hidden));
+        assert.equal(hidden.raw, false, 'no hidden character is drawn in the row');
+        await ev(`[...document.querySelectorAll('#team-panel-goals .goal-comment-row .ir-name')].find(n => /Look/.test(n.textContent)).click(); true`);
+        await waitFor(`/Comment by/.test(document.getElementById('detail-pane-title')?.textContent || '')`, 'the agent\'s thread in the pane', 15000);
+        assert.equal(await ev(`document.getElementById('detail-pane-title').textContent`), 'Comment by Ag<U+202E>ent', 'the pane title writes the name out');
+        console.log('   ✓');
         console.log('PASS goal comments: the tab, a comment with a picture, Resolve and Reopen, the count, a reload, a phone');
     } finally {
         await removeBoards(ev, [B]).catch(() => {}); await client.close();
