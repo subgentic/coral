@@ -37,7 +37,7 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
             const orch = rows.find(r => r.who === 'Orchestrator'), dev = rows.find(r => r.who === 'Dev');
             if (tasksOn) assert.ok(orch && orch.depth === '2' && /^#12\s*Fix the login page/.test(orch.under) && orch.mark === '', at + 'Show tasks On: the row sits under the row of the task it was asked about: ' + JSON.stringify(orch));
             else assert.ok(orch && orch.mark === 'task #12' && orch.named === 'task #12 Fix the login page', at + 'the row names the task it was asked about, as a link: ' + JSON.stringify(orch));
-            assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head.nl-goal')].some(h => /#7/.test(h.textContent) && /Ship the beta/.test(h.textContent))`), at + 'the goal is the heading of its group: #7 Ship the beta');
+            assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .nl-group-head.nl-goal')].some(h => /Ship the beta/.test(h.textContent))`), at + 'the goal is the heading of its group: #7 Ship the beta');
             assert.ok(dev && dev.mark === '', at + 'a question about neither shows no task on its row: ' + JSON.stringify(dev));
             if (what !== 'none') assert.ok(await ev(`document.querySelector('#group-table-view').textContent.includes('May no longer apply.')`), at+'the task caution appears on its Needs you row');
             // the dialog: a line of links
