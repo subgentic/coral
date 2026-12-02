@@ -1,5 +1,78 @@
 # Release Notes
 
+## v2.1.24 — Needs you by agent or goal, file versions with a Changes view, and run settings per role
+
+Built on v2.1.23. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Needs you
+
+- Waiting on an agent shows sent-back files and answered questions, with the agent's state and Wake or Start agent.
+- Group waiting items by agent or goal, with the longest waits first.
+- Waiting rows show what depends on the answer and which goal it closes.
+- Collapsed goals name their review files and show unread counts; select the title to expand the group.
+- Goal filters keep a visible chip and show only matching requests, with a matching count.
+- Getting started groups setup steps together and keeps your progress.
+- The tab strip stays in place on a phone, including when there is nothing waiting.
+
+#### Activity and Saved
+
+- Saved messages name their team and writer, and their count updates when you save.
+- Saving a message creates one Activity entry with its words, team and writer.
+- Search tells you when matching words are in Activity instead of Needs you.
+- Activity names changed settings, and saved messages keep their status and time.
+- Comment threads use one summary line, and long file labels fit on a phone.
+
+#### Artifacts
+
+- Word documents show their text above the Download card.
+- Review files have a version picker and a Changes view for comparing text with an earlier version, with line numbers.
+- Older versions keep their comments and review context, with decisions disabled and Back to latest available.
+- Phone reviews put decisions in the bottom bar and comments in their own pane.
+- Trusted HTML previews can handle their own forms and keep data for that file version; forms that send data elsewhere are blocked.
+- Turning off a trusted preview or opening a newer trusted version clears its saved data.
+- Preview storage has a size limit and reports when the browser cannot save more.
+- File lists fit beside the preview pane, and sorting by status or type follows the chosen direction.
+- Bulk file actions wait their turn, so a second action is kept while the first finishes.
+
+#### Team pages
+
+- Agents shows the task in progress under Doing, rather than the first queued task.
+- Archived teams show one clear state and Restore team.
+- Agent reminders are available from the header and Info panel, with the next scheduled time.
+- Reminders due while a team sleeps can wake it, and reminder text and schedules can be edited.
+- The phone header keeps its view controls visible, and the selected agent tab says its name once.
+
+#### Goals
+
+- Flat tasks keeps goal and team context, groups related tasks and lets you create a goal.
+- Goal pages name their team, and title errors appear beside the title field.
+- Goal state columns keep enough room for their labels.
+- Task pages show attached files without long file hashes.
+
+#### New team
+
+- Run settings lets you choose provider, model, thinking level and permission mode separately for the Orchestrator and workers.
+- Apply changes or Discard changes before moving on; Next waits while choices load or changes are being applied.
+- Permission modes and thinking levels follow the selected agents' CLI support.
+- Members added by hand follow Workers run as, and Change role opens the role and prompt.
+- Require a goal makes clear whether setup will create a goal.
+- Starting a team from the Inbox keeps you in the Inbox.
+
+#### Command line and setup
+
+- coral-agent launch accepts --permission-mode and repeatable --allow and --deny options, within the launching agent's permissions.
+- coral-board remind edit changes an existing reminder's text or schedule.
+- cloud connect gives shorter pairing instructions while keeping the access notice, code and computer-key warning.
+- cloud devices help explains how to reduce a paired browser's access.
+- Linux installation instructions explain how to start Coral and connect it to Coral Hub.
+
+#### Reliability
+
+- Confirmation dialogs keep keyboard focus where you move it.
+- Hidden characters are written visibly in filter chips and reminder labels.
+
 ## v2.1.23 — Needs you grouped by goal, new Artifacts and Goals lists, and Reef
 
 Built on v2.1.22. A prerelease until the Operator promotes it.
