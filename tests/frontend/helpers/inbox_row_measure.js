@@ -78,7 +78,7 @@ async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '',
 
 // #23568 replaces the reserved third line: compare rows with the same actual context line count.
 function assertSameHeight(rows, at = '') {
-    const items = rows.filter(r => r.hasBar || !r.fold); // a goal group head (a fold, no bar) keeps its own height: the Orchestrator's round-2 scope
+    const items = rows.filter(r => !/nl-goal/.test(r.cls || '') && (r.hasBar || !r.fold)); // a goal group head keeps its own height (a fold; its Open goal bar sits on the time line since #23857): the Orchestrator's round-2 scope
     for (const trow of [false, true]) for (const words of [0, 1, 2]) for (const wordBar of [false, true]) {
         const plain = items.filter(r => r.trow === trow && !r.body.length && !r.choices.length && r.words === words && r.wordBar === wordBar && !r.wraps); // a line that wraps is a longer row, not a jump
         if (plain.length > 1) assert.ok(Math.max(...plain.map(r => r.hx)) - Math.min(...plain.map(r => r.hx)) <= 1, `${at}every item row ${trow ? 'in a table ' : ''}has the same height (goal group heads exempt), equal content lines keep equal height (#23568) ` + JSON.stringify(plain.map(r => [r.title, r.hx, r.words, r.LH])));
