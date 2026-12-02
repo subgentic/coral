@@ -24,8 +24,11 @@ export function restartHint(narrowing) {
     return `Running with ${narrowing.live} now; restarting starts Codex with ${narrowing.launch}, unless you change the permission mode or flags below. ${NOT_KEPT}`;
 }
 
-/** The chip beside a Codex agent: {text, title, warn}, or null when the row has no live mode to show (not Codex, or no turn_context read yet). */
-export function modeChip(row) {
+/** The chip beside a Codex agent: only a real warning (a launch that gives LESS than was chosen, #23707); the plain mode is not drawn in the chat bar, it is the Info tab's Mode row (modeLine). */
+export function modeChip(row) { const m = modeLine(row); return m && m.warn ? m : null; }
+
+/** A Codex or agy agent's mode in words: {key, text, title, warn}, or null when the row has none to show (not Codex or agy, or no turn_context read yet). */
+export function modeLine(row) {
     if (row && ['codex', 'agy'].includes(row.agent_type) && row.keep_full_access === true) { // Full access is kept (#15735, Security's INFO on #15734): every start gives it, whatever the stored mode and capabilities say, so that is what the chip says, before any turn too
         const stored = words(row.permission_mode);
         return { key: row.agent_type === 'agy' ? 'Started with: ' : 'Mode: ', text: 'Full access', warn: false, title: `Full access is kept for this agent: it starts with Full access on launch, Restart, Wake and Resume, whatever its stored mode${stored ? ` (${stored})` : ''} and capabilities say. Turn it off with the Off button.` };
@@ -54,14 +57,13 @@ export function permissionNarrowing(row) {
     return chosen && effective ? { chosen, effective, why: words(pe.why) } : null;
 }
 
-const KEEP_TITLE = 'Every time this agent starts again (Wake, Restart, a team reset, an update restart) Coral starts it with Full access, whatever its permissions say. Editing its capabilities, or picking a mode when you restart it, turns this off.';
 const OFF = { label: 'Off', mode: 'off', aria: 'Turn off keeping Full access on restart' };
 const USE = { label: 'Use Full access', mode: 'use', aria: 'Use Full access for this agent: restart it now with Full access' };
 
 /** The chip for the Operator's "keep Full access" (#14061, #14085): {text, title, button, warn}, or null. On: it is kept, with Off. Not on while the capabilities narrow the chosen mode: it says what runs, with Use Full access. */
 export function keepChip(row) {
     if (!row || !['codex', 'claude', 'agy'].includes(row.agent_type)) return null;
-    if (row.keep_full_access === true) return { text: 'Full access kept on restart', title: KEEP_TITLE, button: OFF, warn: false };
+    if (row.keep_full_access === true) return null; // kept: the Info tab and the ⋯ menu say it and hold its Off (#23707); the chat bar draws no chip for the plain mode
     const n = permissionNarrowing(row);
     if (n) return { text: `Runs with ${n.effective}, not ${n.chosen}`, title: `This agent's ${n.why}. Use Full access restarts it with Full access, and keeps it on every restart.`, button: USE, warn: true };
     return null;

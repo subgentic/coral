@@ -40,11 +40,10 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         assert.equal(c.tag, 'SPAN', 'a display, not a button'); assert.equal(c.focusable, false);
         assert.match(c.label, /Full access, a restart would narrow it/);
 
-        console.log('No warning when a relaunch gives the same; no chip when there is no mode, or for another agent');
+        console.log('No chip when a relaunch gives the same (the plain mode is not drawn, task #23707); none when there is no mode, or for another agent');
         await rowsSet('cx-same-id', { codex_live_mode: { approval: 'on-request', sandbox: 'workspace-write', label: 'Workspace write, asks when needed' }, codex_relaunch_narrows: null });
         await add('cx-same', 'codex', false); await pick('cx-same', 'codex', 'cx-same-id');
-        await waitFor(`document.getElementById('codex-mode-text').textContent === 'Workspace write, asks when needed'`, 'the same-mode chip');
-        c = await chip(); assert.equal(c.hidden, false); assert.equal(c.warn, '');
+        await waitFor(`!document.getElementById('model-chip-bar').hidden && document.getElementById('codex-mode-wrap').hidden`, 'no chip for a plain mode (task #23707: the mode is the Info tab\'s row, the chat bar draws only a warning)');
         await rowsSet('cx-none-id', { codex_live_mode: null, codex_relaunch_narrows: null });
         await add('cx-none', 'codex', false); await pick('cx-none', 'codex', 'cx-none-id');
         await waitFor(`document.getElementById('codex-mode-wrap').hidden`, 'no chip without a mode');
@@ -89,14 +88,11 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         assert.equal(await ev(`!!document.querySelector('#restart-modal .acf-codex-narrows')`), false, 'no note when a restart gives the same');
         await ev(`window.hideRestartModal(); true`);
 
-        console.log('Keep Full access (#14061): the chip with its one-click Off, the menu item, and the phone row; Off posts the exact target');
+        console.log('Keep Full access (#14061): no chip in the chat bar (task #23707); the Info tab line holds its one-click Off; Off posts the exact target');
         await rowsSet('cx-keep-id', { codex_live_mode: FULL, codex_relaunch_narrows: null, keep_full_access: true });
         await add('cx-keep', 'codex', false); await pick('cx-keep', 'codex', 'cx-keep-id');
-        await waitFor(`!document.getElementById('codex-keep-wrap').hidden`, 'the keep chip');
-        assert.equal(await ev(`document.getElementById('codex-keep-text').textContent`), 'Full access kept on restart');
-        assert.equal(await ev(`document.getElementById('codex-keep-off').textContent`), 'Off');
-        await pick('cx-narrow', 'codex', 'cx-narrow-id');
-        await waitFor(`document.getElementById('codex-keep-wrap').hidden`, 'no keep chip without the setting');
+        await waitFor(`!document.getElementById('model-chip-bar').hidden`, 'the chat bar for the kept agent');
+        assert.equal(await ev(`document.getElementById('codex-keep-wrap').hidden && document.getElementById('codex-mode-wrap').hidden`), true, 'kept Full access draws no chip in the chat bar (task #23707): the Info tab and the menu say it');
         // every request the page makes that is not a read, so "no unintended permission writes" is a fact of the run: the Off click makes exactly one, to the keep route, with exactly the target and the word
         await ev(`window.__writes = []; window.__keepReply = 'refuse'; const pf = window.fetch; window.fetch = (u, o) => { const m = String((o && o.method) || 'GET').toUpperCase(); const url = String(u);
             if (m !== 'GET' && m !== 'HEAD') window.__writes.push({ m, u: url, b: o && o.body ? String(o.body) : '' });
@@ -105,35 +101,28 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
             return pf(u, o); }; true`);
         const keepWrites = () => ev(`window.__writes.filter(w => w.u.includes('/keep-full-access'))`);
         await pick('cx-keep', 'codex', 'cx-keep-id');
-        await waitFor(`!document.getElementById('codex-keep-wrap').hidden`, 'the chip, back on the agent');
         await ev(`window.__writes.length = 0; true`); // selecting an agent makes the page's own calls: only what the click writes is counted
-
-        console.log('A refusal keeps the state: the server says no, the chip stays, the row still says kept, the toast says so, and nothing else was written');
-        await ev(`document.getElementById('codex-keep-off').click(); true`);
-        await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the refused Off post');
-        const keepOnly = await keepWrites();
-        assert.deepEqual(keepOnly.map(w => ({ m: w.m, b: JSON.parse(w.b) })), [{ m: 'POST', b: { session_id: 'cx-keep-id', agent_type: 'codex', on: false } }], 'one keep write: the exact target and the word');
-        assert.match(keepOnly[0].u, /\/api\/sessions\/live\/cx-keep\/keep-full-access$/);
-        const others = await ev(`window.__writes.filter(w => !w.u.includes('/keep-full-access')).map(w => w.m + ' ' + w.u.replace(location.origin, ''))`);
-        console.log('  other writes the page made around the click (not this feature): ' + JSON.stringify(others));
-        assert.deepEqual(others.filter(u => /permission|capabilit|flags|mode|restart|settings|wake|launch/i.test(u)), [], 'no permission, capability, flag, mode or restart write came with the click');
-        assert.equal(await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access`), true, 'a refusal does not change the row');
-        assert.equal(await ev(`document.getElementById('codex-keep-wrap').hidden`), false, 'the chip stays after a refusal');
 
         console.log('The Info tab says it plainly with a one-click Off (a refusal keeps it; Off turns it off and says so)');
         await ev(`window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
         await waitFor(`!document.getElementById('info-keep').hidden`, 'the Info tab line');
+        assert.equal(await ev(`document.getElementById('info-mode').textContent`), 'Full access', 'the Info tab says the mode (task #23707)');
         assert.match(await ev(`document.getElementById('info-keep-label').textContent`), /Full access on restart/);
         assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^Kept: every restart/);
         assert.equal(await ev(`document.getElementById('info-keep-off').hidden`), false, 'the Off button');
         await ev(`window.__writes.length = 0; document.getElementById('info-keep-off').click(); true`);
         await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the Info tab Off post (refused)');
+        const keepOnly = await keepWrites();
+        assert.deepEqual(keepOnly.map(w => ({ m: w.m, b: JSON.parse(w.b) })), [{ m: 'POST', b: { session_id: 'cx-keep-id', agent_type: 'codex', on: false } }], 'one keep write: the exact target and the word');
+        assert.match(keepOnly[0].u, /\/api\/sessions\/live\/cx-keep\/keep-full-access$/);
+        const others = await ev(`window.__writes.filter(w => !w.u.includes('/keep-full-access')).map(w => w.m + ' ' + w.u.replace(location.origin, ''))`);
+        assert.deepEqual(others.filter(u => /permission|capabilit|flags|mode|restart|settings|wake|launch/i.test(u)), [], 'no permission, capability, flag, mode or restart write came with the click');
+        assert.equal(await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access`), true, 'a refusal does not change the row');
         assert.equal(await ev(`document.getElementById('info-keep-off').hidden`), false, 'a refusal keeps the Info line and its button');
         await ev(`window.__keepReply = 'ok'; window.__writes.length = 0; document.getElementById('info-keep-off').click(); true`);
         await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the Info tab Off post');
         assert.deepEqual((await keepWrites()).map(w => JSON.parse(w.b)), [{ session_id: 'cx-keep-id', agent_type: 'codex', on: false }], 'one keep write, the exact target');
         await waitFor(`document.getElementById('info-keep-off').hidden && /^Not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line says Not kept after Off');
-        await waitFor(`document.getElementById('codex-keep-wrap').hidden`, 'the chip goes after Off');
         assert.equal(await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access`), false);
         await ev(`window.toggleAgenticPanel(false); true`);
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
@@ -157,16 +146,19 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         await ev(`document.documentElement.removeAttribute('data-theme'); document.documentElement.style.fontSize = ''; true`);
         await Emulation.clearDeviceMetricsOverride();
 
-        console.log('The same session id on another computer: its answer does not change this agent (held m1 answer, m2 on screen)');
+        console.log('The same session id on another computer: its answer does not change this agent (held m1 answer, m2 on screen; the Info line)');
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
         await pick('cx-narrow', 'codex', 'cx-narrow-id'); await pick('cx-keep', 'codex', 'cx-keep-id');
-        await waitFor(`!document.getElementById('codex-keep-wrap').hidden`, 'the chip on the agent');
-        const cur = await ev(`(async () => { const sb = await import((window.__coralStatic || '/static/') + 'server_base.js'); return sb.normServer(sb.currentServer()); })()`);
+        await ev(`window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
+        await waitFor(`!document.getElementById('info-keep').hidden && /^Kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line on the agent');
+                const cur = await ev(`(async () => { const sb = await import((window.__coralStatic || '/static/') + 'server_base.js'); return sb.normServer(sb.currentServer()); })()`);
         await ev(`document.dispatchEvent(new CustomEvent('coral:keep-full-access-changed', { detail: { sessionId: 'cx-keep-id', on: false, server: ${JSON.stringify(cur + '-other-computer')} } })); true`);
         await new Promise(r => setTimeout(r, 200)); // sleep-ok: proving a negative (no change follows an answer for another computer); the positive case just below waits on its condition
-        assert.equal(await ev(`document.getElementById('codex-keep-wrap').hidden`), false, 'an answer for another computer leaves the chip');
+        assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^Kept/, 'an answer for another computer leaves the line');
+        await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = false; true`); // the row the answer changed, as the keep route's own reply does
         await ev(`document.dispatchEvent(new CustomEvent('coral:keep-full-access-changed', { detail: { sessionId: 'cx-keep-id', on: false, server: ${JSON.stringify(cur)} } })); true`);
-        await waitFor(`document.getElementById('codex-keep-wrap').hidden`, 'the same computer\'s answer takes the chip away');
+        await waitFor(`/^Not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the same computer\'s answer changes the line');
+        await ev(`window.toggleAgenticPanel(false); true`);
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
 
         console.log('An agy agent launched with Bypass that runs narrower (#14085): the chip says what it was started with, the keep chip says what runs and offers Use Full access; Cancel sends nothing; Confirm sets the choice and restarts');
@@ -206,17 +198,12 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         assert.match((await confirmText()).message, / 2 agents keep Full access\./);
         await ev(`document.querySelector('#confirm-modal .modal-actions .btn:not(#confirm-modal-yes)').click(); true`);
 
-        console.log('Phone, 390 px: the Options sheet has the kept line with its Off (a button of the sheet), on screen; one tap is one write, the exact target');
+        console.log('Phone, 390 px: the Options sheet has no Full access line for a kept agent (task #23707)');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await pick('cx-keep', 'codex', 'cx-keep-id');
         await ev(`document.getElementById('options-chip').click(); true`);
-        await waitFor(`!!document.querySelector('#options-chip-menu [data-on-click="agent-keep-full-access"]')`, 'the phone Off row');
-        const pk = await ev(`(() => { const b = document.querySelector('#options-chip-menu [data-on-click="agent-keep-full-access"]'), r = b.getBoundingClientRect(); return { text: b.textContent.trim(), mode: b.dataset.mode, sid: b.dataset.sessionId, shown: r.width > 0 && r.height > 0, inView: r.left >= 0 && r.right <= window.innerWidth + 1, tall: r.height >= 40 }; })()`);
-        assert.equal(pk.text, 'Full access kept on restart: turn off'); assert.equal(pk.mode, 'off'); assert.equal(pk.sid, 'cx-keep-id');
-        assert.ok(pk.shown && pk.inView, `the phone row is on screen: ${JSON.stringify(pk)}`);
-        await ev(`window.__keepReply = 'ok'; window.__writes.length = 0; document.querySelector('#options-chip-menu [data-on-click="agent-keep-full-access"]').click(); true`);
-        await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the phone Off post');
-        assert.deepEqual((await keepWrites()).map(w => JSON.parse(w.b)), [{ session_id: 'cx-keep-id', agent_type: 'codex', on: false }]);
+        await waitFor(`!!document.querySelector('#options-chip-menu .model-chip-item')`, 'the phone Options sheet');
+        assert.equal(await ev(`!document.querySelector('#options-chip-menu [data-on-click="agent-keep-full-access"]') && !document.querySelector('#options-chip-menu .options-sheet-mode-note')`), true, 'a kept agent adds no Full access line to the phone sheet (task #23707): the Info tab and the menu hold it');
         await Emulation.clearDeviceMetricsOverride();
         console.log('PASS codex mode');
     } finally { await client.close(); }

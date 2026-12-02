@@ -8,7 +8,7 @@ import { showToast } from './utils.js';
 import { setHidden, setText } from './dom_write.js';
 import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
-import { keepInfo, keepEventMatches } from './codex_mode.js';
+import { keepInfo, keepEventMatches, modeLine } from './codex_mode.js';
 import { revealTab } from './tab_customize.js';
 
 /** The lines the Info tab shows for an agent's MCP servers (#9769): one per server, "name: transport, scope"; [] when the CLI is not one Coral reads, and one line saying none when it reads it and finds none. */
@@ -31,7 +31,7 @@ function clearFields() {
     $('info-reminders')?.replaceChildren(); // the reminders of the agent before
     for (const id of FIELD_IDS) { const el = $(id); if (el) el.textContent = ''; }
     $('info-board')?.replaceChildren();
-    for (const id of ['info-prompt-label', 'info-prompt', 'info-board-label', 'info-board', 'info-attach-note', 'info-keep-label', 'info-keep', 'info-keep-off']) setHidden($(id), true);
+    for (const id of ['info-prompt-label', 'info-prompt', 'info-board-label', 'info-board', 'info-attach-note', 'info-keep-label', 'info-keep', 'info-keep-off', 'info-mode-label', 'info-mode']) setHidden($(id), true);
     setHidden($('info-tab-grid'), true);
 }
 function clearRows() {
@@ -54,6 +54,9 @@ async function loadMcp(name, sid, server, current) {
 function fillKeep(s, server) {
     const row = s && state.liveSessions.find(x => x.session_id === s.session_id && sessionServer(x) === server);
     const k = keepInfo(row);
+    const m = modeLine(row); // the chat bar no longer draws the plain mode (#23707): it is read here
+    for (const id of ['info-mode-label', 'info-mode']) setHidden($(id), !m);
+    if (m) { setText($('info-mode'), m.text); $('info-mode').title = m.title; }
     for (const id of ['info-keep-label', 'info-keep']) setHidden($(id), !k);
     const btn = $('info-keep-off');
     setHidden(btn, !k || !k.button);

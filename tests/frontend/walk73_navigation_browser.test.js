@@ -40,7 +40,7 @@ const TEAM = `qa-walk73-${Date.now() % 100000}`;
 
         await select('sid-1');
         await ev(`import((window.__coralStatic || '/static/') + 'model_chip.js').then(m => { m.updateModelChip({ name: 'Orchestrator', agent_type: 'claude', model: 'haiku', thinking: '', thinking_actual: 'medium' }, ''); return true; })`);
-        check(await ev(`document.getElementById('thinking-chip-text').textContent === 'Default · Medium'`), 'Default keeps its name alongside the actual Medium level');
+        check(await ev(`document.getElementById('thinking-chip-text').textContent === 'Medium'`), 'the actual Medium level is named plainly, with no Default in front (#23707)');
         await ev(framesJs(3));
         await shot('default-effort-1920');
         await ev(`import((window.__coralStatic || '/static/') + 'model_chip.js').then(m => { m.updateModelChip({ name: 'Orchestrator', agent_type: 'claude', thinking: 'medium', thinking_actual: 'medium' }, ''); return true; })`);
