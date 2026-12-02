@@ -73,7 +73,6 @@ func TestCloudConnectKeepsTheAccessTypedAfterAStrayEnter(t *testing.T) {
 	if calls := strings.Join(f.callList(), "\n"); !strings.Contains(calls, `PUT /api/cloud/max-mode {"mode":"launch"}`) {
 		t.Fatalf("the typed 3 was not sent as Launch: %s\n%s", calls, seen())
 	}
-	if !strings.Contains(seen(), "Coral Hub access: launch.") {
-		t.Fatalf("launch was not reported:\n%s", seen())
-	}
+	// The command wrote its last line before it returned, but the reader goroutine may not have read it from the pty yet (task #23820): wait for it, do not read the buffer once.
+	waitFor("Coral Hub access: launch.")
 }
