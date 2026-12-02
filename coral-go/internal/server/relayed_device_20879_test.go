@@ -92,8 +92,10 @@ type relayReq struct {
 	comp    string // the computer in the signed text; "" means this one
 	ts      time.Time
 	nonce   string
-	signTgt string // the method+URI that was signed; "" means the received one
-	v2      bool   // signed with the v2 label (a message of the other form)
+	signTgt string   // the method+URI that was signed; "" means the received one
+	v2      bool     // signed with the v2 label (a message of the other form)
+	stream  bool     // send Coral-Device-Body-Sha256 with the hash of the signed body (#21917)
+	hashRaw []string // the Coral-Device-Body-Sha256 values to send as they are (instead of the hash of the signed body)
 }
 
 func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
@@ -153,6 +155,9 @@ func (g *relayRig) signedAs(q relayReq, signMethod string) *httptest.ResponseRec
 func (g *relayRig) send(q relayReq, sig string) *httptest.ResponseRecorder {
 	h := map[string]string{tunnel.ViaHeader: cloud.ViaSecret(), tunnel.ActorHeader: q.actor, "Content-Type": "application/json",
 		tunnel.DeviceKeyHeader: q.kid, tunnel.DeviceSigHeader: sig, tunnel.DeviceTsHeader: fmt.Sprint(q.ts.Unix()), tunnel.DeviceNonceHeader: q.nonce}
+	if q.stream || len(q.hashRaw) > 0 {
+		return g.sendWithHash(q, h)
+	}
 	if q.actor == relayOwner { // what Coral Hub adds for the account this computer is linked to
 		h[tunnel.HubRoleHeader] = "owner"
 		h[tunnel.HubUserHeader] = relayOwner

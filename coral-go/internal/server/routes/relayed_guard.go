@@ -174,16 +174,24 @@ func relayedGuard(verifier func() *devicekey.Verifier, ownerLabel func(context.C
 				deviceReply(w, errors.New("rate limited"))
 				return
 			}
+			pin := func(string) (string, bool) {
+				label, err := ownerLabel(r.Context())
+				return label, err == nil && label != ""
+			}
+			if hs := r.Header.Values(tunnel.DeviceBodyHashHeader); len(hs) > 0 { // a streamed signed body (#21917): one value of 64 lower-case hex, checked before the signed text is built
+				if len(hs) != 1 || !tunnel.BodyHashOK(hs[0]) {
+					refuse(key, devicekey.ErrWrongRequest)
+					return
+				}
+				relayedStream(w, r, next, v, via, target, kind, key, hs[0], certHeader, on, pin, refuse)
+				return
+			}
 			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, devicekey.RelayedBodyMax))
 			if err != nil {
 				refuse(key, devicekey.ErrBodyTooLarge)
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
-			pin := func(string) (string, bool) {
-				label, err := ownerLabel(r.Context())
-				return label, err == nil && label != ""
-			}
 			m, err := v.HandleRelayedRequest(r.Context(), devicekey.RelayedRequest{Link: via.LinkID, HubUser: via.HubUser, Method: r.Method, Target: target,
 				KID: kid, Sig: r.Header.Get(tunnel.DeviceSigHeader), Ts: r.Header.Get(tunnel.DeviceTsHeader), Nonce: r.Header.Get(tunnel.DeviceNonceHeader), Cert: certHeader, Revoke: r.Header.Get(tunnel.DeviceRevokeHeader), Body: body, RequireTrusted: on}, pin, now)
 			if err != nil {

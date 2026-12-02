@@ -64,3 +64,34 @@ func TestTheCertHeadersAreDeviceHeadersSoTheyAreStrippedWhereverTheFourAre(t *te
 }
 
 func TestTheCapabilityWordIsOwnerCertOne(t *testing.T) { assert.Equal(t, "owner_cert/1", CapOwnerCert) }
+
+// Task #21917: Coral-Device-Body-Sha256 is one value of exactly 64 lower-case hex beside a whole set; anything else is dropped, and it is stripped wherever the four are.
+func TestTheBodyHashHeaderStaysOnlyAsOneValueOf64LowerCaseHexBesideAWholeSet(t *testing.T) {
+	good := strings.Repeat("ab", 32)
+	h := four()
+	h.Set(DeviceBodyHashHeader, good)
+	keepWholeDeviceSet(h)
+	assert.Equal(t, good, h.Get(DeviceBodyHashHeader))
+	for name, vals := range map[string][]string{"two": {good, good}, "upper": {strings.ToUpper(good)}, "short": {good[:63]}, "newline": {good[:63] + "\n"}, "empty": {""}} {
+		h = four()
+		for _, v := range vals {
+			h.Add(DeviceBodyHashHeader, v)
+		}
+		keepWholeDeviceSet(h)
+		assert.Empty(t, h.Values(DeviceBodyHashHeader), name)
+		assert.Equal(t, "k", h.Get(DeviceKeyHeader), name+": the four stay")
+	}
+	h = http.Header{}
+	h.Set(DeviceBodyHashHeader, good)
+	h.Set(DeviceKeyHeader, "k") // a half set loses it too
+	keepWholeDeviceSet(h)
+	assert.Empty(t, h.Get(DeviceBodyHashHeader))
+	assert.True(t, IsDeviceHeader("coral-device-body-sha256"))
+	h = four()
+	h.Set(DeviceBodyHashHeader, good)
+	StripDeviceHeaders(h)
+	assert.Empty(t, h, "a direct caller's copy is stripped with the four")
+	assert.False(t, DeviceHeaderMayStay(DeviceBodyHashHeader, "GET", "/api/sessions"))
+	assert.True(t, BodyHashOK(good))
+	assert.False(t, BodyHashOK(good+"0"))
+}
