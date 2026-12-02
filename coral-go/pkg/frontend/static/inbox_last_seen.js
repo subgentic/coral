@@ -39,7 +39,7 @@ export function node(servers) {
     const wrap = el('div', 'inbox-last-seen');
     wrap.setAttribute('aria-label', 'Last seen on offline computers: not counted, no actions');
     const details = el('details'), count = list.reduce((n, e) => n + e.rows.length, 0);
-    details.append(el('summary', '', `${count} ${count === 1 ? 'item' : 'items'} on ${list.length} offline ${list.length === 1 ? 'computer' : 'computers'}`));
+    details.append(el('summary', '', `${count} ${count === 1 ? 'item' : 'items'} on ${list.length} offline computer${list.length === 1 ? '' : 's'}`));
     details.append(el('p', 'inbox-last-seen-note', 'Last known items. Reconnect these computers to check what still needs you. These items are not included in the live count.'));
     for (const e of list) {
         const group = el('section'), rows = el('ul');
