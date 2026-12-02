@@ -9,6 +9,7 @@ import { showToast } from './utils.js';
 import { blockedReason } from './hub_access.js';
 import { resolveSessionIdentity } from './session_state.js';
 import { loadStyles } from './lazy_styles.js';
+const { canDismissWait, dismissButton, dismissWait } = await importOnce('./dismiss_wait.js'); // the same Dismiss as the row's More menu (#23843)
 await loadStyles('permission_card_dialog.css'); // the card's own layout (#13169): not the Operator question dialog's grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -42,7 +43,13 @@ export function openAgentCard(s) {
     const row = el('div', 'inbox-ask-buttons');
     const open = el('button', 'btn', 'Open agent'); open.type = 'button'; open.addEventListener('click', () => { finish(); openAgent(s); });
     const close = el('button', 'btn', 'Close'); close.type = 'button'; close.addEventListener('click', () => finish());
-    row.append(open, close);
+    row.append(open);
+    if (canDismissWait(s, s.waiting_kind)) { // every kind of question can be put away here, a multi-select's too: it has no one choice to take, so Close was the only way out (#23843)
+        const d = dismissButton('btn inbox-dismiss', s); d.setAttribute('aria-label', `Dismiss the wait of ${who}`);
+        d.addEventListener('click', async () => { await dismissWait(s, d); if (d.disabled) finish(); }); // a failed Dismiss re-enables the button and toasts: the dialog stays
+        row.append(d);
+    }
+    row.append(close);
     dlg.append(title, sub, body, err, row);
     const finish = () => { dlg.close(); dlg.remove(); };
     dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
