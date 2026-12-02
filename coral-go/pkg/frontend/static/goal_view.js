@@ -377,8 +377,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (artifacts.id !== g.id) {
             artifacts.api?.destroy(); artifacts.api = null; artifacts.total = null;
             const outer = artifacts.host = el('div', 'goal-artifacts-host'); artifacts.id = g.id;
-            const host = el('div', 'goal-artifacts-list'); outer.append(host); // the list redraws its own host: the Add files button (#15317) lives beside it, in the outer one
-            importOnce('./operator_share.js').then(m => { if (!disposed && artifacts.host === outer) m.mountOperatorShare(outer, { project: model.project, goalId: g.id, reload: async () => { artifacts.api?.refresh(); } }); }).catch(() => {});
+            const host = el('div', 'goal-artifacts-list'); outer.append(host); // the list redraws its own host; its Add files button (#15317) sits in its own bar (#23709)
             // the shared Artifacts table of the team page, pinned to this goal and grouped by task (task #23709): one file list for every page; a file opens in this page's own review pane
             Promise.all([importOnce('./team_artifacts_page.js'), importOnce('./goal_decisions.js')]).then(([page, Decisions]) => {
                 if (disposed || artifacts.host !== outer) return;
