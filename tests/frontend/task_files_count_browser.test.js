@@ -1,5 +1,5 @@
 // A task row says how many artifacts its results reference (#8575, goal #61): a quiet "3 files" button on the row's meta line (the page icon and the count, 12/400, named "3 artifacts, open"),
-// nothing for a task with none; pressed, it opens the task and brings its Artifacts section to the top, focused. The count is the server's artifact_count on the list item, read from real completions (no stubs), and it equals the
+// nothing for a task with none; pressed, it opens the task and brings its Linked list to the top, its first file focused (task #23861). The count is the server's artifact_count on the list item, read from real completions (no stubs), and it equals the
 // rows the task page's section draws for the same task, a file two tasks reference (the team's list holds it once, under the newest task: #8591) included. Real board on the isolated dev server (removed again); the team Tasks tab at 1280, folded at 390 px: the button is a 44 px target there without a taller row.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -61,18 +61,18 @@ const SHARED = 'coral://artifacts/' + 'c'.repeat(64);
             if (mobile) { assert.ok(g.hit[0] >= 44 && g.hit[1] >= 44, at + 'its 44 px target: ' + JSON.stringify(g)); assert.ok(g.h <= 80, at + 'a folded row stays compact: ' + g.h); }
             await shot(`task-files-${w}`);
 
-            console.log(`${at}pressed: the task opens at its Artifacts section, focused`);
+            console.log(`${at}pressed: the task opens at its Linked list, its first file focused`);
             await ev(`document.querySelector('#team-panel-tasks button.ir-files[data-task-files="${ids[0]}"]').click(); true`);
             await waitFor(`!!document.querySelector('#team-panel-item #team-task-title')`, 'the task page', 15000);
-            await waitFor(`!!document.getElementById('team-task-artifacts-head-${ids[0]}')`, 'the Artifacts section: ' + (await ev(`document.querySelector('#team-panel-item') ? document.querySelector('#team-panel-item').innerText.slice(0, 400) : 'no panel'`)), 15000);
-            await waitFor(`!!document.querySelector('#team-panel-item #team-task-title') && !!document.getElementById('team-task-artifacts-head-${ids[0]}')`, 'the task page and its Artifacts', 15000);
-            await waitFor(`document.activeElement && document.activeElement.matches('#team-task-artifacts-head-${ids[0]} ~ div .artifact-table button.dt-primary')`, 'the focus on the first file of the section, not a ring round the heading', 8000);
-            assert.equal(await ev(`document.activeElement === document.querySelector('.team-task-artifacts .artifact-table button.dt-primary')`), true, at + 'the first file link');
-            assert.equal(await ev(`document.querySelectorAll('.team-task-artifacts .artifact-table tbody tr').length`), 2, at + 'the count and the section agree: the section lists as many files as the row counted (the shared one is under the newest task)');
-            assert.equal(await ev(`document.getElementById('team-task-artifacts-head-${ids[0]}').hasAttribute('tabindex')`), false, at + 'the heading is not a focus stop');
+            await waitFor(`!!document.getElementById('team-task-linked-head-${ids[0]}')`, 'the Linked list: ' + (await ev(`document.querySelector('#team-panel-item') ? document.querySelector('#team-panel-item').innerText.slice(0, 400) : 'no panel'`)), 15000);
+            await waitFor(`!!document.querySelector('#team-panel-item #team-task-title') && !!document.getElementById('team-task-linked-head-${ids[0]}')`, 'the task page and its Linked list', 15000);
+            await waitFor(`document.activeElement && document.activeElement.matches('.team-task-linked .ir-row[data-linked-kind=File]')`, 'the focus on the first file of the Linked list (task #23861), not a ring round the heading', 8000);
+            assert.equal(await ev(`document.activeElement === document.querySelector('.team-task-linked .ir-row[data-linked-kind=File]')`), true, at + 'the first file row');
+            assert.equal(await ev(`document.querySelectorAll('.team-task-linked .ir-row[data-linked-kind=File]').length`), 2, at + 'the count and the section agree: the section lists as many files as the row counted (the shared one is under the newest task)');
+            assert.equal(await ev(`document.getElementById('team-task-linked-head-${ids[0]}').hasAttribute('tabindex')`), false, at + 'the heading is not a focus stop');
             assert.match(await ev(`document.getElementById('team-task-title').textContent`), /Write the report$/);
             await shot(`task-files-open-${w}`);
         }
-        console.log('PASS task files count: the count on the rows that have artifacts, opening the task at its Artifacts section');
+        console.log('PASS task files count: the count on the rows that have artifacts, opening the task at its Linked list');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -392,19 +392,6 @@ function fact(dl, label, value) {
 }
 
 /** Draw a task's page into `host`. ctx: { backLabel, onBack(), openGoal(id), project }. mode: 'view', 'edit' (the form), 'complete' (the completion form) or 'cancel' (the bar asks). */
-/** The task's follow-ups (#7816, follow_ups[] of the task's own read: id, title, status, assigned_to): the tasks made from it, in the shared task table, each opening its own page; none: no section. */
-function followUpsSection(task, ctx) {
-    const list = Array.isArray(task.follow_ups) ? task.follow_ups : [];
-    if (!list.length) return null;
-    const open = list.filter(f => f.status !== 'completed' && f.status !== 'cancelled').length;
-    const sec = el('div', 'team-task-followups');
-    sec.append(el('h3', 'goals-sub', `Follow-ups (${list.length}${open ? `, ${open} open` : ''})`));
-    const rows = list.map(f => ({ id: f.id, title: f.title, status: f.status, assigned_to: f.assigned_to }));
-    const table = TV.tasksTable('follow-ups', rows, { label: `Follow-ups of task ${task.id}`, open: (f) => ctx.openTask?.(f), sortBar: false, bare: true });
-    sec.append(table.el);
-    return sec;
-}
-
 /** "Follow-up of task #P: <title>" under a follow-up's state line (#7829): the parent's number at once (the task's own read carries workflow.parent_task_id), its title when the parent has been read; a link to the parent's page when the page can open one. */
 function followUpOfLine(parentId, ctx) {
     const p = el('p', 'goals-note team-task-follow-up-of');
@@ -479,14 +466,14 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
     if (task.status === 'review_pending') importOnce('./task_review_size.js').then(m => m.showReviewSize(ctx.project, task, facts, acts.reload)).catch(() => {}); // the size guard's warning goes above the facts, only on a change over the limit (#21027)
  if (task.version) { const versions = el('div', 'task-version-slot'); page.append(versions); importOnce('./task_versions.js').then(m => m.taskVersionHistory(ctx.project, task, acts.reload)).then(section => { if (versions.isConnected) versions.append(section); }).catch(() => {}); }
     if (task.body) { const b = el('div', 'team-task-body'), doc = Object.assign(el('pre', 'team-task-text'), { textContent: task.body }); linkArtifactRefsIn(doc, { server: ctx && ctx.project ? splitKey(ctx.project).server : undefined }); b.append(el('h3', 'goals-sub', 'Description'), doc); page.append(b); renderTaskText(doc, task.body, ctx.project); }
-    const followUps = followUpsSection(task, ctx); if (followUps) page.append(followUps);
+    const linked = el('div', 'team-task-linked-slot'); // everything linked to the task, one flat list under the dialog's other sections (task #23861: no Blocked by, Follow-ups or Artifacts groups)
     Promise.all([importOnce('./task_detail_html.js'), importOnce('./task_list.js')]).then(([m, list]) => { // the dialog's other sections, escaped as it escaped them
         if (!page.isConnected) return;
         const extra = el('div', 'team-task-extra'); extra.innerHTML = m.taskExtraHtml(task, task.status === 'in_progress' ? list._liveCosts[task.id] : null); // the running cost of a task in progress
-        if (extra.children.length) bar.before(extra);
+        if (extra.children.length) (linked.isConnected ? linked : bar).before(extra);
     }).catch(() => {});
-    importOnce('./team_task_artifacts.js').then(m => m.taskArtifactsSection(ctx.project, task)).then(section => { // the artifacts an agent uploaded for the task, and the ones on its result (#7739); none: no section
-        if (section && page.isConnected) bar.before(section);
+    importOnce('./task_page_linked.js').then(m => m.linkedSection(task, { ...ctx, onChanged: () => acts.reload?.() })).then(section => { // none linked: no section
+        if (!section || !page.isConnected) return; linked.append(section); bar.before(linked);
     }).catch(() => {});
     if (mode === 'view' && task.assigned_to === 'Operator') {
         const conversation = el('div', 'inbox-task-mount');

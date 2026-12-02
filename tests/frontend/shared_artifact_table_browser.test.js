@@ -67,10 +67,9 @@ const STUB = `(() => {
   // The embedded task/goal sections and the team page mount the same columns, with no folded fallback.
   for (const width of [1280,390]) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
-   for (const surface of ['team','task','goal']) {
+   for (const surface of ['team','goal']) { // a task's page lists its files as rows of its Linked list since task #23861 (task_page_linked_browser.test.js), not this table
     await ev(`(async()=>{const S=window.__coralStatic||'/static/';document.getElementById('artifact-surfaces-test')?.remove();const host=document.createElement('div');host.id='artifact-surfaces-test';host.style.cssText='position:fixed;inset:0;background:var(--bg-primary);z-index:1000;overflow:auto';document.body.append(host);
      if(${JSON.stringify(surface)}==='team'){const m=await import(S+'team_artifacts_page.js');await m.createArtifactsList().showArtifacts(host,${JSON.stringify(TEAM)});}
-     if(${JSON.stringify(surface)}==='task'){const m=await import(S+'team_task_artifacts.js');host.append(await m.taskArtifactsSection(${JSON.stringify(TEAM)},{id:101}));}
      if(${JSON.stringify(surface)}==='goal'){const m=await import(S+'goal_artifacts.js');m.mountGoalArtifactsList(host,{team:${JSON.stringify(TEAM)},goalId:1});}
      return true;})()`);
     if(surface==='goal'){
@@ -86,13 +85,8 @@ const STUB = `(() => {
      assert.ok(tm.asked==='name_desc'&&(width===390||tm.sort==='descending'),width+': sort remembered across team and asked of the server (the shared table sorts by request; a phone has no header row): '+JSON.stringify(tm));
      assert.equal(tm.first,'charlie.txt',width+': team: '+JSON.stringify(tm));
      assert.ok(tm.names.every(n=>!n.cut&&(width===390||n.ws==='nowrap')),width+': team names are whole, one line on a desktop: '+JSON.stringify(tm));
-     assert.equal(tm.folded,false,width+': team never folds');continue;
+     assert.equal(tm.folded,false,width+': team never folds');
     }
-    await waitFor(`document.querySelectorAll('#artifact-surfaces-test tbody .dt-row').length===3`,surface+' artifact rows');
-    assert.equal(await ev(`document.querySelector('#artifact-surfaces-test .dt-box').classList.contains('dt-one-line')`),true,surface);
-    assert.equal(await ev(`document.querySelector('#artifact-surfaces-test th[data-key=name]').getAttribute('aria-sort')`),surface==='goal'?'none':'descending',surface==='goal'?'the goal list is grouped by task: its heads stay until a header is pressed on it':'sort remembered across '+surface);
-    assert.equal(await ev(`(document.querySelector('#artifact-surfaces-test .dt-mail-title') || document.querySelector('#artifact-surfaces-test tbody .dt-primary')).textContent`),surface==='goal'?DATA[0].name:'charlie.txt');
-    assert.equal(await ev(`!!document.querySelector('#artifact-surfaces-test .dt-folded')`),false,surface+' never folds');
    }
   }
   assert.deepEqual(failures,[]);
