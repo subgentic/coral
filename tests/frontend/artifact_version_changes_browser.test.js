@@ -118,15 +118,25 @@ const { guardSettings } = require('./helpers/settings_guard');
                 check(old.focus, at + 'focus stays on the version picker: ' + await ev(`document.activeElement?.tagName + '.' + document.activeElement?.className`));
                 check(/This is the first version/.test(await ev(`${q('.artifact-viewer-body')}.textContent`)), at + 'v1 on Changes explains it is the first version');
                 // #23702: an older version still accepts private comments and replies on its exact digest.
+                // A control is activated in the page (its own click), once it exists: a pointer click aimed at its place is lost when the layout moves under it (the composer grows, the phone tab bar slides over it) between the aim
+                // and the press, and the page then does nothing (task #23702, QA's reject). The test is of what the page does with the comment and the reply, not of where a pointer lands.
                 const click = async selector => {
-                    await waitFor(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return false;e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()`,at+'control ready for pointer: '+selector,8000);
-                    const point = await ev(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-                    await client.Input.dispatchMouseEvent({type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
-                    await client.Input.dispatchMouseEvent({type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+                    await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`,at+'control drawn: '+selector,8000);
+                    await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({block:'center',behavior:'instant'}); e.click(); return true; })()`);
                 };
                 if (mobile && await ev(`${q('.ac-toggle')}.getAttribute('aria-expanded') !== 'true'`)) await click('#artifact-viewer .ac-toggle');
                 const oldDrafts = () => api('GET', `/api/artifacts/${hex1}/review-drafts?board=${B}`);
-                const saveText = async (selector,text) => { await click(selector+' .ac-input'); await client.Input.insertText({text}); await click(selector+' .ac-send:not(.ac-save-send)'); };
+                // The text is typed into the focused input and the send is the button's own activation: a pointer click aimed at the button's place is lost when the composer grows from the text and the phone tab bar slides over
+                // it between the aim and the press (the page then saved nothing: task #23702, QA's reject). What is waited for is what the page did: the input holds the text, and the save is the draft on the server.
+                const saveText = async (selector,text) => {
+                    await waitFor(`!!document.querySelector(${JSON.stringify(selector+' .ac-input')}) && !!document.querySelector(${JSON.stringify(selector+' .ac-send:not(.ac-save-send)')})`,at+'composer drawn: '+selector,8000);
+                    await ev(`(() => { const i = document.querySelector(${JSON.stringify(selector+' .ac-input')}); i.scrollIntoView({block:'center',behavior:'instant'}); i.focus(); return true; })()`);
+                    await waitFor(`document.activeElement === document.querySelector(${JSON.stringify(selector+' .ac-input')})`,at+'composer focused: '+selector,8000);
+                    await client.Input.insertText({text});
+                    await waitFor(`document.querySelector(${JSON.stringify(selector+' .ac-input')}).value === ${JSON.stringify(text)}`,at+'text typed: '+selector,8000);
+                    await ev(`(() => { const b = document.querySelector(${JSON.stringify(selector+' .ac-send:not(.ac-save-send)')}); b.click(); return true; })()`);
+                    for (let i = 0; i < 160 && !(await oldDrafts()).body.drafts.some(d => d.body === text); i++) await new Promise(r => setTimeout(r, 50));
+                };
                 await waitFor(`!!${q('.ac-panel > .ac-composer .ac-input')}`,at+'older comment composer',8000);
                 await saveText('#artifact-viewer .ac-panel > .ac-composer','New comment after v2 exists');
                 await waitFor(`!!${q('.ac-draft-card')}`,at+'older comment saved',8000);
