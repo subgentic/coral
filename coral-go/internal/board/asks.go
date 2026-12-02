@@ -137,12 +137,13 @@ func (s *Store) askTargets(ctx context.Context, project, poster, content string,
 		return nil, err
 	}
 	content = broadcastTagRE.ReplaceAllString(content, " ") // @all is a tag every member answers to: it asks no one in particular
+	names := s.numberedNames(ctx, s.reader(), project)      // a shorter member name is not read out of a longer one (#23859)
 	var out []string
 	for _, sub := range subs {
 		if SameIdentity(sub.SubscriberID, poster) {
 			continue
 		}
-		if containsTag(content, sub.SubscriberID, sub.JobTitle, atOnly) {
+		if containsTag(content, sub.SubscriberID, sub.JobTitle, atOnly, names) {
 			out = append(out, sub.SubscriberID)
 		}
 	}
@@ -351,8 +352,9 @@ func (s *Store) answeredBy(ctx context.Context, project string, a askRow, member
 			ORDER BY id LIMIT 200`, project, last, member, a.Asker, title, title, a.MessageID); err != nil {
 			return false, err
 		}
+		names := s.numberedNames(ctx, s.reader(), project)
 		for _, p := range posts {
-			if containsExplicitTag(p.Content, a.Asker, title) {
+			if containsExplicitTag(p.Content, a.Asker, title, names) {
 				return true, nil
 			}
 		}
