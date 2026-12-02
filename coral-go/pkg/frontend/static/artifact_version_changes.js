@@ -17,6 +17,8 @@ const MAX_BYTES = COMPARE_MAX_BYTES; // a longer text is explained and downloade
 const CONTEXT = 3;
 
 const isText = row => TEXTY.test(row.media_type || '') || (!row.media_type && TEXT_NAME.test(row.name || '')) || (!/^(image|video|audio)\//i.test(row.media_type || '') && TEXT_NAME.test(row.name || ''));
+const isHtml = row => /^(text\/html|application\/xhtml)/i.test(row.media_type || '') || /\.html?$/i.test(row.name || ''); // a page is read rendered, never as a diff of its markup (#23863)
+const diffable = row => isText(row) && !isHtml(row);
 const btn = (cls, text) => { const b = el('button', 'btn ' + cls, text); b.type = 'button'; return b; };
 
 /** The diff of `lines` ({ t, text }) as numbered rows in groups of changes with their unchanged context: { node, added, removed, changes }. Pure: no page state. */
@@ -125,7 +127,9 @@ export function attachVersionChanges(dialog, hooks) {
         const key = rows[0].digest;
         if (review) st.reviewSeries = key; // an older version of a file whose newest waits on the person has no review of its own (it was settled when the next came): the picker stays for the whole series
         if (!shown || (!review && (st.reviewSeries !== key || shown === latest))) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away; the newest version with no review waiting is a settled one (approved), not an older version
+        const can = diffable(shown); // an HTML page (or any file the text diff cannot show) opens rendered and offers no Changes or Compare: a remembered Changes does not apply to it (#23863)
         if (st.series !== key) { st.series = key; const pick = chosen(); st.mode = pick === 'file' || (pick === 'changes' && rows.length > 1) ? pick : rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
+        if (!can && st.mode !== 'file') { st.mode = 'file'; st.drawn = ''; } seg.hidden = !can;
         toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
         if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
             dialog.setAttribute('data-review-pending', '1');
