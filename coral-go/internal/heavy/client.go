@@ -21,7 +21,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // ClientLimits are what the sending side refuses to send: a refusal with the size is better than a silent copy of 2 GB. They sit under the wrapper's own caps.
@@ -236,6 +238,7 @@ func Slug(name string) string {
 // TrailerReader passes a stream through and takes out the wrapper's last line. The line only counts as the wrapper's when nothing follows it: a program that prints one in the middle of its output does not set the exit code.
 type TrailerReader struct {
 	W       io.Writer
+	OnMark  func(mark string) // told each mark the wrapper writes on the way (MarkAccepted, MarkStarted, #23727); the marks are not passed on
 	buf     []byte
 	pending string // the last trailer-looking line, valid while nothing has come after it
 	has     bool
@@ -252,6 +255,12 @@ func (t *TrailerReader) Write(p []byte) (int, error) {
 		line := string(t.buf[:i])
 		t.buf = t.buf[i+1:]
 		if strings.HasPrefix(line, Trailer) {
+			if m := strings.TrimPrefix(line, Trailer); m == MarkAccepted || m == MarkStarted {
+				if t.OnMark != nil {
+					t.OnMark(m)
+				}
+				continue // not the last line, and not the command's: it changes neither
+			}
 			t.pending, t.has = strings.TrimPrefix(line, Trailer), true
 			continue
 		}
@@ -334,7 +343,18 @@ type RunOptions struct {
 	Limits     ClientLimits
 	Out, Err   io.Writer
 	Transport  Transport
+	// StartWithin stops a run that makes no progress for this long before its command starts (#23727): no file bytes taken, no word from the wrapper, no output. 0 never stops one. A wrapper that says
+	// MarkAccepted is held to MarkStarted too; an older one, which says neither, is watched only while the files are sent, so a command that runs quietly is never taken for a stall.
+	StartWithin time.Duration
+	OnStage     func(stage string) // told as the run moves on: StageSending, StageStarting, StageRunning (from the run's own goroutines)
 }
+
+// The stages a run goes through before its command's output (OnStage, #23727).
+const (
+	StageSending  = "sending the files"
+	StageStarting = "waiting for the command to start"
+	StageRunning  = "running"
+)
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
@@ -363,7 +383,10 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		command = "cd " + shellQuote(clean) + " && " + command
 	}
 	h := Header{Agent: Slug(o.Agent), Run: hex.EncodeToString(rb[:]), Command: command, MaxSeconds: o.MaxSeconds, Files: len(fs.Send) + 16, Bytes: fs.Bytes + 1<<20, Env: o.Env}
-	conn, err := o.Transport(ctx)
+	runCtx, cancel := context.WithCancel(ctx) // a stall ends the connection (ssh is killed with it) and so the run
+	defer cancel()
+	w := newStartWatch(o.StartWithin, o.OnStage, fs.Bytes)
+	conn, err := o.Transport(runCtx)
 	if err != nil {
 		return ExitConnection, fmt.Errorf("heavy: starting the connection: %w", err)
 	}
@@ -373,10 +396,17 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	go func() { // the archive; the connection then stays open for as long as the command runs
 		defer safego.Recover("heavy/send")
 		defer wg.Done()
-		sendErr = WriteStream(conn.Stdin, h, o.Worktree, fs)
+		sendErr = WriteStream(progressWriter{conn.Stdin, w.sent}, h, o.Worktree, fs)
+		if sendErr == nil { // a send cut short (the watch or the context ended the connection) is not "files sent"
+			w.sendDone()
+		}
 	}()
-	go func() { defer safego.Recover("heavy/stdout"); defer wg.Done(); _, _ = io.Copy(o.Out, conn.Stdout) }()
-	tr := &TrailerReader{W: o.Err}
+	go func() {
+		defer safego.Recover("heavy/stdout")
+		defer wg.Done()
+		_, _ = io.Copy(progressWriter{o.Out, w.output}, conn.Stdout)
+	}()
+	tr := &TrailerReader{W: progressWriter{o.Err, w.progress}, OnMark: w.mark} // stderr is progress, not a start: before the command it can be ssh's own words (a banner, a warning)
 	go func() {
 		defer safego.Recover("heavy/stderr")
 		defer wg.Done()
@@ -389,9 +419,14 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	var waitErr error
 	waitDone := make(chan struct{})
 	go func() { defer safego.Recover("heavy/wait"); waitErr = conn.Wait(); close(waitDone) }()
+	go w.watch(runCtx, waitDone, cancel)
 	<-waitDone
 	_ = conn.Stdin.Close()
 	<-outDone
+	if why := w.stalled(); why != "" {
+		fmt.Fprintf(o.Err, "[heavy] the command never started on the other machine, so the run was stopped: %s\n", why)
+		return ExitStalled, nil
+	}
 	tail := tr.Trailer()
 	switch {
 	case strings.HasPrefix(tail, "exit "):
@@ -418,4 +453,142 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	}
 	fmt.Fprintf(o.Err, "[heavy] connection problem, not the command's exit code: %s\n", why)
 	return ExitConnection, nil
+}
+
+// progressWriter passes writes on and tells how many bytes went (the start watch's progress).
+type progressWriter struct {
+	w    io.Writer
+	tell func(n int)
+}
+
+func (p progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	if n > 0 {
+		p.tell(n)
+	}
+	return n, err
+}
+
+// startWatch is how far a run got before its command started, and the stall it ends (#23727).
+type startWatch struct {
+	within  time.Duration
+	onStage func(string)
+	total   int64
+	last    atomic.Int64 // unix nanos of the last progress
+	sentN   atomic.Int64
+	sentAll atomic.Bool
+	accept  atomic.Bool // the wrapper said MarkAccepted: it will say MarkStarted
+	running atomic.Bool // MarkStarted, or output from the command
+	why     atomic.Value
+	stage   atomic.Value
+	now     func() time.Time
+}
+
+func newStartWatch(within time.Duration, onStage func(string), total int64) *startWatch {
+	w := &startWatch{within: within, onStage: onStage, total: total, now: time.Now}
+	w.touch()
+	w.setStage(StageSending)
+	return w
+}
+
+func (w *startWatch) touch() { w.last.Store(w.now().UnixNano()) }
+
+func (w *startWatch) setStage(s string) {
+	if prev, _ := w.stage.Swap(s).(string); prev != s && w.onStage != nil {
+		w.onStage(s)
+	}
+}
+
+func (w *startWatch) sent(n int) { w.sentN.Add(int64(n)); w.touch() }
+
+func (w *startWatch) progress(int) { w.touch() }
+
+func (w *startWatch) sendDone() {
+	w.sentAll.Store(true)
+	w.touch()
+	if !w.running.Load() && w.stalled() == "" {
+		w.setStage(StageStarting)
+	}
+}
+
+func (w *startWatch) output(int) {
+	w.touch()
+	if !w.running.Swap(true) {
+		w.setStage(StageRunning)
+	}
+}
+
+func (w *startWatch) mark(m string) {
+	w.touch()
+	switch m {
+	case MarkAccepted:
+		w.accept.Store(true)
+	case MarkStarted:
+		if !w.running.Swap(true) {
+			w.setStage(StageRunning)
+		}
+	}
+}
+
+func (w *startWatch) stalled() string { s, _ := w.why.Load().(string); return s }
+
+// check says why the run is stalled at t, or "" while it moves (or is past the watch: running, or an older wrapper's files all sent).
+func (w *startWatch) check(t time.Time) string {
+	if w.within <= 0 || w.running.Load() {
+		return ""
+	}
+	sentAll, accepted := w.sentAll.Load(), w.accept.Load()
+	if sentAll && !accepted {
+		return "" // an older wrapper says nothing until the end: a quiet command is not a stall
+	}
+	if idle := t.Sub(time.Unix(0, w.last.Load())); idle < w.within {
+		return ""
+	}
+	mb := func(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }
+	sent := w.sentN.Load()
+	head := fmt.Sprintf("no progress for %s", w.within.Round(time.Second))
+	switch {
+	case !accepted && sent == 0:
+		return head + " while connecting: nothing was taken, so ssh or the login on the other machine hung before Coral's wrapper read the run"
+	case !accepted:
+		return head + fmt.Sprintf(" while sending the files (%s of about %s taken) and the other machine never said it read the run: its login may not be Coral's wrapper, or the link stalled", mb(sent), mb(w.total))
+	case !sentAll:
+		return head + fmt.Sprintf(" while sending the files: the other machine read the run but stopped taking the files after %s of about %s (unpacking stalled: a full disk or a slow file system)", mb(sent), mb(w.total))
+	default:
+		return head + " after the files were sent: the other machine read them but did not start the command (it may be clearing old runs, or out of disk)"
+	}
+}
+
+// watch ends the connection when check says the run stalled, until the connection ends.
+func (w *startWatch) watch(ctx context.Context, done <-chan struct{}, cancel func()) {
+	defer safego.Recover("heavy/startwatch")
+	if w.within <= 0 {
+		return
+	}
+	every := w.within / 12
+	if every > 5*time.Second {
+		every = 5 * time.Second
+	}
+	if every < 10*time.Millisecond {
+		every = 10 * time.Millisecond
+	}
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if why := w.check(w.now()); why != "" {
+				w.why.Store(why)
+				cancel()
+				return
+			}
+			if w.running.Load() {
+				return
+			}
+		}
+	}
 }
