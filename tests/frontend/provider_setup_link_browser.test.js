@@ -19,8 +19,9 @@ const fs = require('node:fs');
             await stubModels(ev); await stubCliChecks(ev, ['agy'], [], []);
             await ev(`(async () => { await window.showLaunchModal(); const c = document.querySelector('#launch-step-chooser [data-arg="agent"]'); if (c && c.getClientRects().length) c.click(); return true; })()`);
             await waitFor(`!!document.getElementById('launch-dir') && document.getElementById('launch-dir').getClientRects().length > 0`, 'the folder step', 8000);
-            await ev(`(() => { const i = document.getElementById('launch-dir'); if (!i.value) { i.value = '/tmp'; i.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-agent-next').click(); return true; })()`);
-            await waitFor(`document.getElementById('launch-agent-pick') && document.getElementById('launch-agent-pick').dataset.probed === '1'`, 'the cards', 10000);
+            await ev(`(() => { const i = document.getElementById('launch-dir'); if (!i.value) { i.value = '/tmp'; i.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-agent-next').click(); document.getElementById('launch-agent-next').click(); return true; })()`);
+            await waitFor(`document.getElementById('launch-agent-pick') && document.getElementById('launch-agent-pick').dataset.probed === '1'`, 'the cards', 10000)
+            await waitFor(`document.getElementById('launch-agent-pick').getClientRects().length > 0`, 'the model step is on screen', 6000);
             await waitFor(`[...document.querySelectorAll('#launch-agent-pick button')].some(b => /^Set up another provider$/.test(b.textContent))`, 'the link');
             await ev(`[...document.querySelectorAll('#launch-agent-pick button')].find(b => /^Set up another provider$/.test(b.textContent)).click(); true`);
             await waitFor(`getComputedStyle(document.getElementById('settings-modal')).display !== 'none' && document.getElementById('settings-pane-providers') && !document.getElementById('settings-pane-providers').hidden`, `${tag}: Settings opens on Providers`, 8000);
