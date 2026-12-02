@@ -33,25 +33,25 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self'", "sty
         await ev(`localStorage.removeItem('coral-theme'); true`);
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await new Promise(r => setTimeout(r, 2000)); // sleep-ok: the settings request finishes after the first paint
-        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'light', 'a light phone with nothing stored is light');
+        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'dark', 'a light phone with nothing stored is dark (#23847)');
         await ev(`window.showSettingsModal(); true`);
         await waitFor(`!!document.getElementById('settings-theme') && document.getElementById('settings-theme').options.length > 0`, 'the theme control', 15000);
         await new Promise(r => setTimeout(r, 800)); // sleep-ok: the custom themes list finishes after the dialog opens
-        assert.equal(await ev(`document.getElementById('settings-theme').value`), 'system', 'nothing stored shows System, not Dark');
+        assert.equal(await ev(`document.getElementById('settings-theme').value`), 'dark', 'nothing stored shows Dark');
         // a Save that leaves the theme alone: change another field so there is something to save, as a person would
         await ev(`(() => { const f = document.getElementById('settings-terminal-font-size'); if (f) { f.value = f.value === '14' ? '13' : '14'; f.dispatchEvent(new Event('change', { bubbles: true })); } window.applySettings(); return true; })()`);
         await waitFor(`true`, 'settle', 100);
         await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the save and its effects finish
-        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'light', 'the page stays light after Save');
+        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'dark', 'the page stays dark after Save');
         assert.equal(await ev(`localStorage.getItem('coral-theme')`), null, "no theme is written into the browser's saved choice");
         assert.ok(puts.length >= 1, 'a save was sent');
         for (const body of puts) assert.ok(!('theme' in body) && !('custom_theme' in body), 'no theme is stored by the save: ' + JSON.stringify(body));
-        // picking Dark does write it
+        // picking Light (Dark is what nothing stored already is) does write it
         puts.length = 0;
-        await ev(`(() => { const s = document.getElementById('settings-theme'); s.value = 'dark'; s.dispatchEvent(new Event('change', { bubbles: true })); window.applySettings(); return true; })()`);
+        await ev(`(() => { const s = document.getElementById('settings-theme'); s.value = 'light'; s.dispatchEvent(new Event('change', { bubbles: true })); window.applySettings(); return true; })()`);
         await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the save and its effects finish
-        assert.ok(puts.some(b => b.theme === 'dark'), 'picking Dark is saved: ' + JSON.stringify(puts));
-        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'dark', 'and the page goes dark');
-        console.log('PASS Settings on a light phone through the hub: System shown, a Save keeps it light and stores no theme, picking Dark does');
+        assert.ok(puts.some(b => b.theme === 'light'), 'picking Light is saved: ' + JSON.stringify(puts));
+        assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'light', 'and the page goes light');
+        console.log('PASS Settings on a light phone through the hub: System shown, a Save keeps it light and stores no theme, picking Light does');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

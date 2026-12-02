@@ -3,7 +3,7 @@
 import { defaultTerminalFont } from './terminal_font.js';
 
 const DEFAULTS = {
-    'settings-theme': 'system', 'settings-agent-type': 'claude',
+    'settings-theme': 'dark', 'settings-agent-type': 'claude',
     'settings-group-by-team': true, 'settings-show-scrollbars': true,
     'settings-check-updates': true, 'settings-fit-pane-width': false,
     'settings-terminal-scrollback': '20000', 'settings-notify-needs-input': false,

@@ -219,8 +219,8 @@ export async function loadSettings() {
     return theme;
 }
 
-/** The control with no theme stored: the page follows the system (#15234). */
-export function defaultThemeChoice() { return "system"; }
+/** No theme stored: Dark (#23847). */
+export function defaultThemeChoice() { return "dark"; }
 
 /** Apply a theme to the document */
 export function applyTheme(theme, { remember = true } = {}) {
@@ -298,5 +298,5 @@ export async function applyCustomThemeByName(name, { remember = true } = {}) {
 // Listen for OS theme changes when in "system" mode
 window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
     const own = browserLocal.get("coral-theme");
-    if (((state.settings && state.settings.theme) || (own !== "dark" && own !== "light" && "system")) === "system") applyTheme("system", { remember: false });
+    if (((state.settings && state.settings.theme) || own) === "system") applyTheme("system", { remember: false });
 });

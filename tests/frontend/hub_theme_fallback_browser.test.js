@@ -48,7 +48,7 @@ const ANSWERS = {
                 await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: scheme }] });
                 await Page.navigate({ url: 'about:blank' }); await Page.loadEventFired();
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
-                await ev(`localStorage.removeItem('coral-theme'); true`);
+                await ev(`localStorage.setItem('coral-theme', 'system'); true`); // a saved System follows the phone (nothing saved is Dark, #23847)
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
                 assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`), 'cloud');
                 await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('bub', 'B', 4, { sleeping: false }); true`);
