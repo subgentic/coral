@@ -718,7 +718,7 @@ JSON output: coral-board
   read --json         one JSON object per line, one per message (not an array)
   status              one JSON object (availability and open work); --json is accepted
   task list --json    a JSON array of tasks, [] when there are none
-  task detail <id>    one task as a JSON object; --json is accepted
+  task detail <id>    task and results first; --rules includes instructions, --json returns the full object
   task show <id> --json  one JSON object: title, status, assignee, body, outcome, result message, and the artifact links with their sizes
   task current --json the task in progress as a JSON object, null when there is none
   queue --json        the merge queue, as the server sent it
@@ -844,11 +844,11 @@ Subcommands:
   list [--json] [--goal ID]        Every task, or one goal's; --json prints the tasks as a JSON array
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
-  current                          Show your current in-progress task
+  current [--rules] [--json]         Show your current task; --rules includes team instructions
   edit <id> --title TEXT [--priority P]  Edit text as a new version (Operator or active orchestrator only)
   edit <id> --restore-version K     Restore old text as a new version; --base-version K refuses a concurrent edit
   history <id>                     Immutable text versions, editors, times and field diffs
-  detail <id> [--version K] [--json]             Read task instructions, inputs and results (always JSON; --json is accepted)
+  detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
   show <id> [--json]               A task for a person: title, status, assignee, body, outcome, result message and its
                                    artifacts' coral:// links (--json: those fields as one JSON object)
   unlanded [--ref main] [--since 7d] [--repo DIR] [--json]
@@ -924,11 +924,11 @@ Subcommands:
   list [--json] [--goal ID]        Every task, or one goal's; --json prints the tasks as a JSON array
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
-  current                          Show your current in-progress task
+  current [--rules] [--json]         Show your current task; --rules includes team instructions
   edit <id> --title TEXT [--priority P]  Edit text as a new version (Operator or active orchestrator only)
   edit <id> --restore-version K     Restore old text as a new version; --base-version K refuses a concurrent edit
   history <id>                     Immutable text versions, editors, times and field diffs
-  detail <id> [--version K] [--json]             Read task instructions, inputs and results (always JSON; --json is accepted)
+  detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
   show <id> [--json]               A task for a person: title, status, assignee, body, outcome, result message and its
                                    artifacts' coral:// links (--json: those fields as one JSON object)
   unlanded [--ref main] [--since 7d] [--repo DIR] [--json]
@@ -973,7 +973,7 @@ exit 2
 Error: unknown option "--bogus"
 Usage: coral-board task <subcommand> [args]
 
-  detail <id> [--version K] [--json]             Read task instructions, inputs and results (always JSON; --json is accepted)
+  detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
 === coral-board task detail --json 1 --bogus
 exit 2
 --- stdout
@@ -981,7 +981,7 @@ exit 2
 Error: unknown option "--bogus"
 Usage: coral-board task <subcommand> [args]
 
-  detail <id> [--version K] [--json]             Read task instructions, inputs and results (always JSON; --json is accepted)
+  detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
 === coral-board task show --bogus 1
 exit 2
 --- stdout
@@ -998,7 +998,7 @@ exit 2
 Error: unknown option "--bogus"
 Usage: coral-board task <subcommand> [args]
 
-  current                          Show your current in-progress task
+  current [--rules] [--json]         Show your current task; --rules includes team instructions
 === coral-board task list --bogus
 exit 2
 --- stdout

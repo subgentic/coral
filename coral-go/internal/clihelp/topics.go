@@ -94,7 +94,7 @@ const jsonBoard = `JSON output: coral-board
   read --json         one JSON object per line, one per message (not an array)
   status              one JSON object (availability and open work); --json is accepted
   task list --json    a JSON array of tasks, [] when there are none
-  task detail <id>    one task as a JSON object; --json is accepted
+  task detail <id>    task and results first; --rules includes instructions, --json returns the full object
   task show <id> --json  one JSON object: title, status, assignee, body, outcome, result message, and the artifact links with their sizes
   task current --json the task in progress as a JSON object, null when there is none
   queue --json        the merge queue, as the server sent it
@@ -106,7 +106,7 @@ non-ASCII output into a variable, or it is decoded with the OEM code page.
 const jsonAgent = `JSON output: coral-agent
 
   task list --json    a JSON array of your tasks, [] when there are none
-  task detail <id>    one task as a JSON object; --json is accepted
+  task detail <id>    task and results first; --rules includes instructions, --json returns the full object
   task current --json the task in progress as a JSON object, null when there is none
 Everything else prints text (or the JSON the server sent, as it says in each command's help).
 A failure prints its message on stderr and nothing on stdout.

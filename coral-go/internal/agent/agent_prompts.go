@@ -238,7 +238,10 @@ func (p LaunchParams) startMessage() string {
 	if p.NoStartPrompt {
 		return ""
 	}
-	return BuildBoardActionPromptFor(p.boardPromptName(), p.Role, p.Prompt, p.PromptOverrides, p.BoardType, p.PostedBefore) + p.RestartNote // rc4's restart note (#17411) follows the prompt whose introduction line the board history picks (#17641)
+	if p.RestartNote != "" {
+		return strings.TrimRight(p.Prompt, "\n") + p.RestartNote
+	}
+	return BuildBoardActionPromptFor(p.boardPromptName(), p.Role, p.Prompt, p.PromptOverrides, p.BoardType, p.PostedBefore)
 }
 
 // StartMessage is the first message the launch starts the CLI with ("" when it sends none).

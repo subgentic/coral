@@ -16,7 +16,7 @@ import (
 
 // agentBoardSearchParams are the parameters GET /api/agent/board/search takes: the dashboard search's (without for_subscriber, which is a viewer's switch), the reach, and the session the caller names (checked
 // against its token like every agent history call). Anything else is a 400 naming it.
-var agentBoardSearchParams = map[string]bool{"q": true, "from": true, "mentions": true, "since": true, "until": true, "sort": true, "limit": true, "cursor": true, "reach": true, "session_id": true, "source": true, "state": true, "goal": true, "assignee": true, "agent": true, "author": true, "system": true}
+var agentBoardSearchParams = map[string]bool{"q": true, "from": true, "mentions": true, "since": true, "until": true, "sort": true, "limit": true, "cursor": true, "reach": true, "session_id": true, "source": true, "state": true, "goal": true, "assignee": true, "agent": true, "author": true, "system": true, "include_current": true}
 
 // refuseSearchReach answers a reach above the agent's level with 403 search_reach_refused and no data (#11005, #11048): never a quiet narrowing to what it may read. It names the level the agent has, the level the
 // request needs and where the Operator raises it.
@@ -349,6 +349,9 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 		return nil, false, func(w http.ResponseWriter) { errBadRequest(w, "query exceeds maximum length of 1000 characters") }
 	}
 	p := historySearch{query: text, includeAncestors: true, agent: strings.TrimSpace(vals.Get("agent")), roles: parseRoles("assistant,user"), limit: limit, maxExcerptChars: 300}
+	if vals.Get("include_current") != "1" {
+		p.excludeSessionID = sessionID
+	}
 	if a := strings.TrimSpace(vals.Get("author")); a != "" {
 		p.roles = parseRoles(strings.ToLower(a))
 		if len(p.roles) == 0 || (!p.roles["user"] && !p.roles["assistant"]) {
