@@ -522,3 +522,16 @@ func TestAskingMayIDefineRefusesABadNameLikeADefinitionWould(t *testing.T) {
 	code, _ = g.do("operator", "PUT", "/api/resources/good-box.1?check=1", body)
 	assert.Equal(t, 200, code, "a good name is told yes")
 }
+
+func TestResourceClaimRefusesAnotherPoolMembersMachine(t *testing.T) {
+	g := newResRig(t)
+	g.subscribe("alpha", "Dev", "Developer", false)
+	g.do("operator", "PUT", "/api/resources/mac", map[string]any{"slots": 1, "machine": "mac", "where": "here"})
+	g.do("operator", "PUT", "/api/resources/epoch-go", map[string]any{"slots": 1, "machine": "epoch", "where": "remote"})
+	g.do("operator", "PUT", "/api/resources/go-pool", map[string]any{"members": []string{"mac", "epoch-go"}})
+	code, _ := g.do("token:Dev", "POST", "/api/resources/mac/claim", map[string]any{})
+	require.Equal(t, http.StatusOK, code)
+	code, body := g.do("token:Dev", "POST", "/api/resources/epoch-go/claim", map[string]any{"run_id": "epoch-run"})
+	require.Equal(t, http.StatusConflict, code)
+	require.Equal(t, "wrong_resource_target", body["code"])
+}

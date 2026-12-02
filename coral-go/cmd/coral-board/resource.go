@@ -461,16 +461,28 @@ func resourceClaim(rest []string) {
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
 func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine string) {
 	command := heavyCommand(args)
-	if where == "" { // the claim's answer said nothing of where: the resource's own definition does (an older server, #14262)
-		var rv struct {
-			Machine string `json:"machine"`
-			Where   string `json:"where"`
-		}
-		if data, status, err := resourceCall("GET", "/"+name, nil); err == nil && status == http.StatusOK && json.Unmarshal(data, &rv) == nil {
-			where = rv.Where
-			if machine == "" {
-				machine = rv.Machine
-			}
+	// A named resource's definition is authoritative even when an old server
+	// reuses a sibling pool member's grant. Never turn that mismatch into a local run.
+	var definition struct {
+		Machine string   `json:"machine"`
+		Where   string   `json:"where"`
+		Members []string `json:"members"`
+	}
+	data, status, err := resourceCall("GET", "/"+name, nil)
+	invalid := err != nil || status != http.StatusOK || json.Unmarshal(data, &definition) != nil
+	if !invalid && len(definition.Members) == 0 && definition.Where == resourcequeue.WhereRemote {
+		invalid = (where != "" && where != definition.Where) || (machine != "" && machine != definition.Machine) || definition.Machine == ""
+	}
+	if invalid {
+		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
+		fmt.Fprintln(os.Stderr, "Cannot verify the claimed machine against the named resource: nothing was run and this run's slot is given back. Retry after releasing any hold on another pool member.")
+		exitFn(2)
+		return
+	}
+	if where == "" {
+		where = definition.Where
+		if machine == "" {
+			machine = definition.Machine
 		}
 	}
 	remote := where == resourcequeue.WhereRemote // a resource defined remote sends the run there, as heavy run does (#20221); one that says here, or nothing, runs here as before
