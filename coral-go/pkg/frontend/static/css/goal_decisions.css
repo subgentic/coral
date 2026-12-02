@@ -31,3 +31,19 @@
 .team-needs-list .ir-row.goal-decision-head > .ir-main > .ir-context strong{color:var(--text-secondary);font-weight:var(--fw-regular)}
 .goal-artifacts-list > .goals-table-page{padding:0} /* the goal pane already pads its main column: the team's Artifacts page inside it keeps the table as wide as on the team page, so the same columns show (#23709) */
 @media(max-width:767px),(pointer:coarse) and (max-height:500px) and (max-width:950px){.goal-artifacts-list .team-artifacts-body{row-gap:11px}.goal-artifacts-list .goals-bleed{margin-inline:-1px}.goal-artifacts-list .ia-table .ir-row>.ir-side{margin-top:3px}} /* the phone table as the team's Artifacts tab has it (inbox_artifacts_table.css, mock v4): the same gutter and row height */
+/* the goal's Artifacts bar is the team tab's (mock v4): the same rules, in the goal's list (#23709) */
+@media (min-width: 768px) { .goal-artifacts-list .list-bar-search-row > .share-drop-add { order: 9; margin-left: 0; } .goal-artifacts-list .list-bar-search-row .list-bar-count { display: none; } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+ .goal-artifacts-list .list-bar-search-row:has(> .artifact-table-controls) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 0; }
+ .goal-artifacts-list .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-count { display: none; }
+ .goal-artifacts-list .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-search-wrap { display: none; } /* mock v4's phone row is Sort, Group, Upload: the search opens from More (Search and filters) */
+ .goal-artifacts-list .list-bar-search-row.ta-search-open:has(> .artifact-table-controls) > .list-bar-search-wrap, .goal-artifacts-list .list-bar-search-row:has(> .artifact-table-controls):has(.list-bar-search-wrap input:not(:placeholder-shown)) > .list-bar-search-wrap { display: block; order: 0; flex: 1 1 100%; }
+ .goal-artifacts-list .list-bar-search-row > .list-bar-more { order: 2; flex: none; }
+ .goal-artifacts-list .list-bar-search-row:not(.ta-search-open):has(> .artifact-table-controls) { flex-wrap: nowrap; gap: 8px; } /* Sort, Group, More, Upload stay on one line (mock v4), 8 px apart, each 44 px high */
+ .goal-artifacts-list .list-bar-search-row:not(.ta-search-open) > .list-bar-more { min-width: 44px; }
+ .goal-artifacts-list .list-bar-search-row > .artifact-table-controls .btn { padding-inline: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a wider Upload or text takes its room from the labels (an ellipsis), never from the gap beside More */
+ .goal-artifacts-list .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-left: auto; }
+ .goal-artifacts-list .list-bar-search-row > .artifact-table-controls { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
+ .goal-artifacts-list .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
+ .goal-artifacts-list .share-drop-add > :is(.material-icons, .share-drop-tail) { display: none; }
+ .goal-artifacts-list .list-bar-search-row > .list-bar-toggle { display: none; } /* mock v4's phone row is Sort, Group, Upload; the filters stay on a wider screen */

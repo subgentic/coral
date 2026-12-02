@@ -34,6 +34,7 @@ const H = n => n.repeat(64);
             out.push({ k, label: h.textContent.trim(), hl: Math.round(hr.left), hr: Math.round(hr.right), cl: Math.round(r.left), cr: Math.round(r.right), ok: Math.abs(r.left - hr.left) <= 2 || Math.abs(r.right - hr.right) <= 2 }); }
         const heads = [...root.querySelectorAll('.ir-hcell[data-col]')].map(h => h.dataset.col); const cols = [...row.querySelectorAll('[data-col]')].map(c => c.dataset.col).filter(k => k !== 'name');
         return { out, heads, cols, agent: (row.querySelector('.ir-agent-name') || {}).textContent || '', status: (row.querySelector('.ir-status') || {}).textContent || '' }; })()`;
+    const addJs = scope => `(() => { const root = document.querySelector(${JSON.stringify(scope)}); const b = root.querySelector('.share-drop-add'); const bar = root.querySelector('.list-bar-search-row'); const search = root.querySelector('input[type=search], input[type=text], .list-bar-search'); if (!b) return { none: true }; const r = b.getBoundingClientRect(), br = (bar || b).getBoundingClientRect(), g = root.querySelector('.artifact-table-controls button[aria-pressed]') ; return { text: b.textContent.trim(), inBar: !!bar && bar.contains(b), right: Math.round(r.right), barRight: Math.round(br.right), top: Math.round(r.top), barTop: Math.round(br.top), barBottom: Math.round(br.bottom), onlyOne: root.querySelectorAll('.share-drop-add').length, vw: innerWidth }; })()`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -52,6 +53,11 @@ const H = n => n.repeat(64);
         check('1280: the header has Uploaded by, Status and Updated by name, and no cell lacks a header', d.heads.includes('agent') && d.heads.includes('time') && d.out.every(c => !c.missing) && /Uploaded by/i.test(await ev(`document.querySelector('#team-panel-goals .ir-hcell[data-col=agent]').textContent`)), JSON.stringify({ heads: d.heads, cols: d.cols }));
         check('1280: the uploader shows by name and the status in its pill', /\S/.test(d.agent) && /review|approved|changes/i.test(d.status), JSON.stringify({ agent: d.agent, status: d.status }));
 
+        const ga = await ev(addJs('#team-panel-goals .goal-artifacts-list'));
+        await teamTab(); const ta = await ev(addJs('#team-page-view'));
+        await goalTab();
+        const ga2 = await ev(addJs('#team-panel-goals .goal-artifacts-host'));
+        check('1280: the goal tab has one Add files button, in its toolbar, at the right end as the team tab\'s Upload file', ga2.onlyOne === 1 && ga2.inBar && /Add files/.test(ga2.text) && Math.abs(ga2.right - ga2.barRight) <= 24 && ga2.top >= ga2.barTop - 2 && ga2.top < ga2.barBottom, JSON.stringify({ goal: ga2, team: ta }));
         // 390: a goal's file row is as tall as the team's, the list starts at the team's gutter
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         const geo = scope => `(() => { const root = document.querySelector(${JSON.stringify(scope)}); const rows = [...root.querySelectorAll('.ir-row[data-key]:not(.artifact-goal-head)')].filter(r => r.getClientRects().length); const list = root.querySelector('.ir-list') || root; return { h: rows.map(r => Math.round(r.getBoundingClientRect().height)), left: Math.round(list.getBoundingClientRect().left), rowLeft: Math.round(rows[0].getBoundingClientRect().left), nameLeft: Math.round((rows[0].querySelector('.ir-name') || rows[0]).getBoundingClientRect().left) }; })()`;

@@ -747,8 +747,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         root.classList.toggle('team-artifacts-layout', !scope && !external && !inbox);
         if (scope && !scope.standalone && project && !external && !inbox) { // an agent with a team: files can be dropped on its list to share them with it (#11376)
             importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: scope.session, server: scope.server, name: scope.name, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
-        } else if (!scope && project && !external && !inbox && !goalId) { // the team's own Artifacts tab (#15317): a visible Add files button shares files with the whole team
-            importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: '', name: '', label: 'Upload', labelTail: ' file', primary: true, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
+        } else if (!scope && project && !external && !inbox) { // the team's own Artifacts tab (#15317): a visible Add files button shares files with the whole team; on a goal's page (#23709) the same button, for that goal, sits at the same end of the same bar
+            importOnce('./operator_share.js').then(m => m.mountOperatorShare(root, { project, session: '', name: '', ...(goalId ? { goalId, label: 'Add files' } : { label: 'Upload', labelTail: ' file' }), primary: true, reload: () => loadArtifacts({ keep: true }) })).catch(() => {});
         } else if (root._share) importOnce('./operator_share.js').then(m => m.unmountOperatorShare(root)).catch(() => {}); // an agent with no team: nothing to share with
         watch();
         draw();
