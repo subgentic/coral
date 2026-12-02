@@ -238,17 +238,17 @@ func TestTheWaitingCandidateShowsItsDiffAndAcceptAndRevertAreAPersonsDecisions(t
 	assert.Equal(t, "nothing_to_revert", out["code"])
 }
 
-func TestTheApplyAutomaticallySwitchIsOffByDefaultAndIsAPersonsToChange(t *testing.T) {
+func TestTheApplyAutomaticallySwitchIsOnByDefaultAndIsAPersonsToChange(t *testing.T) {
 	r := newDailyRig(t)
-	assert.False(t, readFlag(t, r, "auto_apply"))
-	code, _ := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true,"x":1}`, false)
+	assert.True(t, readFlag(t, r, "auto_apply"), "on by default since #23785")
+	code, _ := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false,"x":1}`, false)
 	assert.Equal(t, http.StatusBadRequest, code)
-	code, out := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true}`, false)
+	code, out := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false}`, false)
 	require.Equal(t, http.StatusOK, code, out)
-	assert.Equal(t, true, out["auto_apply"])
-	code, out = r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false}`, false)
-	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, false, out["auto_apply"])
+	code, out = r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true}`, false)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, true, out["auto_apply"])
 }
 
 // A person's save of an agent's knowledge file is marked, so a daily run leaves that file alone.
