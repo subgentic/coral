@@ -37,6 +37,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Emulation.setEmulatedMedia({ media: '', features: [{ name: 'prefers-color-scheme', value: theme }] });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+                await ev(`localStorage.removeItem('coral.review.view'); true`); // a pass starts with no remembered choice: Changes is the default (#23845)
                 if (!sid) {
                     const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Version Writer' });
                     sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name;
@@ -148,6 +149,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
 
                 // the earlier version cannot be loaded: Retry and View file
+                await ev(`localStorage.removeItem('coral.review.view'); true`); // this scenario expects the default, Changes (a File chosen above is remembered since #23845)
                 const u1 = await upload(`gone-${w}-${theme}.md`, V1 + `\n<!-- g${Date.now()} -->`, 'text/markdown'), hexU1 = hexOf(u1);
                 const u2 = await upload(`gone-${w}-${theme}.md`, V2 + `\n<!-- g${Date.now()} -->`, 'text/markdown', hexU1);
                 await ev(`(() => { window.__vchgBlock = ${JSON.stringify(hexU1)}; const f = window.fetch; window.__vchgFetch = f; window.fetch = function (u, ...r) { return window.__vchgBlock && String(u).split('?')[0].endsWith(window.__vchgBlock) ? Promise.resolve(new Response('no', { status: 404 })) : f.call(this, u, ...r); }; return true; })()`);
