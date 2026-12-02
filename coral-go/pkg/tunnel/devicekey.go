@@ -21,6 +21,10 @@ const (
 	// DeviceCertHeaderMax is the most bytes of either optional header (design v4).
 	DeviceCertHeaderMax = 6144
 
+	// DeviceBodyHashHeader is the optional header of a streamed signed body (#21917): the lower-case hex SHA-256 the signer signed as body_sha256, for a body too large to hold in memory. Exactly one value of exactly 64
+	// lower-case hex characters; any other shape is dropped here (and refused by the computer). It is never trusted by itself: the computer builds the signed text with it, so only the signed value verifies.
+	DeviceBodyHashHeader = "Coral-Device-Body-Sha256"
+
 	// DeviceHeaderMaxValue is the longest value of one of the four (a base64 key or signature is under 100 bytes): a longer one is not a device header, and the four go together or not at all.
 	DeviceHeaderMaxValue = 256
 )
@@ -115,7 +119,20 @@ func IsDeviceHeader(key string) bool {
 			return true
 		}
 	}
-	return false
+	return c == DeviceBodyHashHeader
+}
+
+// BodyHashOK reports whether s is exactly 64 lower-case hex characters: the only shape of Coral-Device-Body-Sha256 that is read (so no newline or other byte can enter a signed text).
+func BodyHashOK(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // StripDeviceHeaders removes the four names, whatever their spelling, from h.
@@ -136,6 +153,9 @@ func keepWholeDeviceSet(h http.Header) {
 			StripDeviceHeaders(h)
 			return
 		}
+	}
+	if vs, has := h[DeviceBodyHashHeader]; has && (len(vs) != 1 || !BodyHashOK(vs[0])) { // a repeated or misshapen hash is never forwarded (#21917)
+		delete(h, DeviceBodyHashHeader)
 	}
 	// The two optional headers stay only as one non-empty value of at most DeviceCertHeaderMax bytes; a repeated, empty or oversized one is dropped, so a smuggled second certificate never reaches the verifier (#21889).
 	for _, n := range DeviceOptionalHeaders {
