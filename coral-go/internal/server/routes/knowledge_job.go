@@ -14,15 +14,29 @@ import (
 
 // The body of a "knowledge" job (#13928): the daily distilling of a team's knowledge, run by the scheduler in the server. No agent is started.
 
-// SetKnowledgeScheduler gives the scheduler the body of a knowledge job.
-func (h *SessionsHandler) SetKnowledgeScheduler(s *background.JobScheduler) {
+// SetKnowledgeScheduler gives the scheduler the body of a knowledge job, and starts the loop that makes every awake team's job; the loop ends when ctx does (the server's own background context), so it leaves nothing running.
+func (h *SessionsHandler) SetKnowledgeScheduler(ctx context.Context, s *background.JobScheduler) {
 	s.SetKnowledgeRunFn(h.runKnowledgeJob)
 	go func() { // every awake team gets its nightly job without anyone switching it on (#23785)
 		defer safego.Recover("routes/knowledge jobs")
-		time.Sleep(2 * time.Minute)
+		wait := func(d time.Duration) bool { // false when ctx ended first
+			t := time.NewTimer(d)
+			defer t.Stop()
+			select {
+			case <-ctx.Done():
+				return false
+			case <-t.C:
+				return true
+			}
+		}
+		if !wait(2 * time.Minute) {
+			return
+		}
 		for {
-			h.EnsureKnowledgeJobs(context.Background())
-			time.Sleep(6 * time.Hour)
+			h.EnsureKnowledgeJobs(ctx)
+			if !wait(6 * time.Hour) {
+				return
+			}
 		}
 	}()
 }

@@ -400,7 +400,7 @@ func (s *Server) SetScheduler(sched *background.JobScheduler) {
 		s.schedHandler.SetScheduler(sched)
 	}
 	if s.sessHandler != nil {
-		s.sessHandler.SetKnowledgeScheduler(sched)
+		s.sessHandler.SetKnowledgeScheduler(s.bgCtx, sched)
 	}
 }
 
