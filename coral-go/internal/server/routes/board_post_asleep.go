@@ -91,7 +91,7 @@ func restSentence(name, state string, mayWake bool) string {
 }
 
 // postRestNotes lists the recipients of a post that will not read it now, with the sentence for each. notified is who the post reaches by its text; "all" and the Operator are not agents with a session.
-func (h *BoardHandler) postRestNotes(ctx context.Context, project, poster string, notified []string) []map[string]any {
+func (h *BoardHandler) postRestNotes(ctx context.Context, project, poster, posterSession string, notified []string) []map[string]any {
 	if h.memberRest == nil {
 		return nil
 	}
@@ -109,7 +109,7 @@ func (h *BoardHandler) postRestNotes(ctx context.Context, project, poster string
 		if !checked && state == restAsleep { // an Orchestrator with the Operator's wake grant may wake the agent itself
 			checked = true
 			if sub, err := h.bs.GetProjectSubscription(ctx, project, poster); err == nil && isOrchestratorSubscriber(sub, poster) {
-				if g, err := h.bs.GetOrchGrant(ctx, project); err == nil && g.Enabled {
+				if g, err := h.bs.GetOrchGrant(ctx, project); err == nil && g.Enabled && g.SeatSession != "" && posterSession == g.SeatSession { // only the seat the Operator named holds the grant: another orchestrator, or one whose seat moved, is not told it may wake (#23852)
 					mayWake = true
 				}
 			}

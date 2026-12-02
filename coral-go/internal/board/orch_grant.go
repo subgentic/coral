@@ -158,6 +158,21 @@ func (s *Store) SetOrchGrant(ctx context.Context, g OrchGrant, by string) error 
 	return err
 }
 
+// MoveOrchSeat points the board's seat at the session the Operator's Restart made, but only while the seat is still the session it replaced: one compare-and-set, so a seat the Operator re-pointed meanwhile is
+// never overwritten. It reports whether the seat moved. Every other setting of the grant stays as it was (#23852).
+func (s *Store) MoveOrchSeat(ctx context.Context, project, from, to, by string) (bool, error) {
+	from, to = strings.TrimSpace(from), strings.TrimSpace(to)
+	if project == "" || from == "" || to == "" || from == to {
+		return false, nil
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE board_orch_grant SET seat_session = ?, set_by = ?, set_at = ? WHERE project = ? AND seat_session = ?`, to, by, nowUTC(), project, from)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // SeedOrchGrant writes the grant a new team starts with (#13891): the switch ON, the Orchestrator the Operator's own launch started as the seat, five live helpers and the usual hourly and idle caps, set by "team
 // launch". It is ONE insert that does nothing when the board already has a row, so it never overwrites a grant the Operator saved (off included) or a seat they chose, and a re-launch, a join or a title never
 // changes the seat. It reports whether it wrote the row. The caller has decided the launch is the Operator's own (a person, never an agent token) and that the team is new.
