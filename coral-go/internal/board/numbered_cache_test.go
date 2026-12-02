@@ -33,25 +33,25 @@ func TestNumberedNamesCached_FollowsSubscribersAndIsServedFromTheCache(t *testin
 	numberedSub(t, s, "b", "Backend Dev")
 	numberedSub(t, s, "b", "Backend Dev 2")
 
-	assert.Equal(t, map[string]bool{"backend dev 2": true}, s.numberedNamesCached(ctx, "b"))
+	assert.Equal(t, map[string]bool{"backend dev": true, "backend dev 2": true}, s.numberedNamesCached(ctx, "b"))
 
 	// Served from the cache: a row changed behind the store's back (no bump) is not seen.
 	_, err := s.db.Exec(`UPDATE board_subscribers SET is_active = 0 WHERE project = 'b' AND subscriber_id = 'Backend Dev 2'`)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]bool{"backend dev 2": true}, s.numberedNamesCached(ctx, "b"), "the cached answer")
-	assert.Equal(t, map[string]bool(nil), s.numberedNames(ctx, s.db, "b"), "while the database no longer has it")
+	assert.Equal(t, map[string]bool{"backend dev": true, "backend dev 2": true}, s.numberedNamesCached(ctx, "b"), "the cached answer")
+	assert.Equal(t, map[string]bool{"backend dev": true}, s.numberedNames(ctx, s.db, "b"), "while the database no longer has it")
 
 	// A subscribe is seen at once, an unsubscribe too.
 	numberedSub(t, s, "b", "Backend Dev 3")
-	assert.Equal(t, map[string]bool{"backend dev 3": true}, s.numberedNamesCached(ctx, "b"))
+	assert.Equal(t, map[string]bool{"backend dev": true, "backend dev 3": true}, s.numberedNamesCached(ctx, "b"))
 	ok, err := s.Unsubscribe(ctx, "b", "Backend Dev 3")
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Nil(t, s.numberedNamesCached(ctx, "b"))
+	assert.Equal(t, map[string]bool{"backend dev": true}, s.numberedNamesCached(ctx, "b"))
 
 	// Deleting the board.
 	numberedSub(t, s, "b", "Backend Dev 4")
-	assert.Equal(t, map[string]bool{"backend dev 4": true}, s.numberedNamesCached(ctx, "b"))
+	assert.Equal(t, map[string]bool{"backend dev": true, "backend dev 4": true}, s.numberedNamesCached(ctx, "b"))
 	require.NoError(t, s.DeleteProject(ctx, "b"))
 	assert.Nil(t, s.numberedNamesCached(ctx, "b"))
 }

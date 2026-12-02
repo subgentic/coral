@@ -118,8 +118,7 @@ func numberedSuffix(s string, i int) string {
 	return ""
 }
 
-// numberedNames is the set of a board's active subscriber ids that end in " <digits>"
-// (numbered agents, #3543), lowercased, for containsExplicitTag.
+// numberedNames is the set of a board's active subscriber ids, lowercased (once only the numbered ones, #3543; since #23859 every name, so a shorter name is not read out of a longer one), for containsExplicitTag.
 func (s *Store) numberedNames(ctx context.Context, q sqlx.QueryerContext, project string) map[string]bool {
 	names, _ := s.numberedNamesErr(ctx, q, project)
 	return names
@@ -133,15 +132,25 @@ func (s *Store) numberedNamesErr(ctx context.Context, q sqlx.QueryerContext, pro
 	}
 	var out map[string]bool
 	for _, id := range ids {
-		lower := strings.ToLower(id)
-		if i := strings.LastIndexByte(lower, ' '); i > 0 && numberedSuffix(lower, i) != "" && i+len(numberedSuffix(lower, i)) == len(lower) {
-			if out == nil {
-				out = map[string]bool{}
-			}
-			out[lower] = true
+		if out == nil {
+			out = map[string]bool{}
 		}
+		out[strings.ToLower(id)] = true
 	}
 	return out, nil
+}
+
+// longerNameAt reports whether the text at pos (just after the "@") is a longer member name than the one the term names: "@Frontend Dev 4" and "@Frontend Dev Teams UI" are those members, not "Frontend Dev"
+// (#23859). The name must end at a word boundary. names are the board's active member names, lowercased.
+func longerNameAt(contentLower string, pos int, term string, names map[string]bool) bool {
+	for n := range names {
+		if len(n) > len(term) && strings.HasPrefix(n, term) && n[len(term)] == ' ' && strings.HasPrefix(contentLower[pos:], n) {
+			if end := pos + len(n); end >= len(contentLower) || !isAlphaNum(contentLower[end]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isAlphaNum(b byte) bool {
@@ -192,9 +201,8 @@ func containsTag(content, subscriberID, jobTitle string, atOnly bool, numbered .
 				if endPos < len(contentLower) && isAlphaNum(contentLower[endPos]) {
 					continue
 				}
-				// "@Backend Dev 2" names the numbered agent "Backend Dev 2", not "Backend Dev"
-				// (#3543), when the board has that agent.
-				if num := numberedSuffix(contentLower, endPos); num != "" && names[tLower[1:]+num] {
+				// "@Backend Dev 2" names the numbered agent "Backend Dev 2", not "Backend Dev" (#3543), and "@Frontend Dev Teams UI" the member of that name (#23859), when the board has that agent.
+				if endPos < len(contentLower) && contentLower[endPos] == ' ' && longerNameAt(contentLower, matchPos+1, tLower[1:], names) {
 					continue
 				}
 			}
