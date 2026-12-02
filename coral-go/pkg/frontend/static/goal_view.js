@@ -273,7 +273,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
 
     function markPreviewRow() {
         const selected = (!previewEl.hidden && previewEl.dataset.goalArtifactKey) || preview.rowKey;
-        for (const tr of root.querySelectorAll('.goal-list tr[data-key], .goal-list [data-file-key]')) { if (selected && (tr.dataset.key || tr.dataset.fileKey) === selected) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); }
+        for (const tr of root.querySelectorAll('.goal-list tr[data-key], .goal-artifacts-list .ir-row[data-key]')) { if (selected && tr.dataset.key === selected) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); }
     }
     function closePreview(restoreFocus = false) { if (!previewEl.hidden) closeDetailPane({ restoreFocus }); }
     /** What closing the pane does: the list has the whole width again, the row is no longer current, and the keyboard is back on the row that opened it (#8830). */
@@ -294,8 +294,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
     narrowQuery?.addEventListener?.('change', namePane);
     function opened(opener, key) {
         namePane();
-        const tr = opener && opener.closest && opener.closest('tr, [data-file-key]');
-        preview.key = key; preview.rowKey = tr ? tr.dataset.key || tr.dataset.fileKey || '' : '';
+        const tr = opener && opener.closest && opener.closest('tr, .ir-row[data-key]');
+        preview.key = key; preview.rowKey = tr ? tr.dataset.key || '' : '';
         splitEl()?.classList.add('goal-split-open'); markPreviewRow();
         if (initialTab === 'artifacts' && model.tab === 'artifacts' && narrowQuery?.matches) previewEl.scrollIntoView({ block: 'start' });
     }
@@ -375,7 +375,15 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
             const outer = artifacts.host = el('div', 'goal-artifacts-host'); artifacts.id = g.id;
             const host = el('div', 'goal-artifacts-list'); outer.append(host); // the list redraws its own host: the Add files button (#15317) lives beside it, in the outer one
             importOnce('./operator_share.js').then(m => { if (!disposed && artifacts.host === outer) m.mountOperatorShare(outer, { project: model.project, goalId: g.id, reload: async () => { artifacts.api?.refresh(); } }); }).catch(() => {});
-            importOnce('./goal_artifacts.js').then(m => { if (!disposed && artifacts.host === outer) artifacts.api = m.mountGoalArtifactsList(host, { team: model.project, goalId: g.id, onOpen: openPreviewArtifact, onCount: n => { artifacts.total = n; const c = root.querySelector('#goal-tab-artifacts .goal-tab-count'); if (c) c.textContent = ` ${n}`; } }); }).catch(() => {});
+            // the shared Artifacts table of the team page, pinned to this goal and grouped by task (task #23709): one file list for every page; a file opens in this page's own review pane
+            Promise.all([importOnce('./team_artifacts_page.js'), importOnce('./goal_decisions.js')]).then(([page, Decisions]) => {
+                if (disposed || artifacts.host !== outer) return;
+                const files = page.createArtifactsList({ goalId: g.id }), approved = e => { if (e.detail?.team === model.project) files.loadArtifacts({ keep: true }); };
+                document.addEventListener('coral:review-approved', approved);
+                artifacts.api = { refresh: () => files.loadArtifacts({ keep: true }), destroy: () => { document.removeEventListener('coral:review-approved', approved); files.destroy(); host.replaceChildren(); } };
+                let firstPaint = true; // a phone's review desk opened on a file: the pane is brought into view once the list is drawn (as the old list did)
+                files.showArtifacts(host, model.project, { onShown: n => { if (!firstPaint || !n) return; firstPaint = false; const pane = host.closest('.goal-split')?.querySelector('.goal-detail-pane:not([hidden])'); if (pane?.dataset.goalArtifactKey && host.closest('.goal-review-desk') && matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => { if (!disposed) pane.scrollIntoView({ block: 'start' }); }); }, emptyText: () => 'No artifacts yet. An agent shares a file when it finishes a task with one.', openFile: (item, opener, items) => openPreviewArtifact(item, opener, Decisions.decisionFiles(Decisions.decisionOrder(items), item, model.project)) });
+            }).catch(() => {});
         }
         list.append(artifacts.host);
     }

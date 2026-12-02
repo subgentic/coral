@@ -1,9 +1,8 @@
-/* A goal's Artifacts tab: the newest files, ordered by task and filename, with
- * per-file decisions and the shared review editor in the goal preview pane.
+/* A goal's Artifacts tab: its file list is the team's shared Artifacts table pinned to the goal (team_artifacts_page.js, task #23709); this is the shared review
+ * editor in the goal preview pane and the tab's file count.
  * Reads stay source-qualified, owner-protected and paged. Names and task titles
  * are built with textContent. Lazy: the goal view imports this module. */
 import { boardFetch, isCloud, pathId, splitKey } from './server_base.js';
-import { onArtifactsRev } from './artifacts_feed.js';
 import { whenText } from './when_text.js';
 import { showToast } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -15,9 +14,6 @@ const { openDetailPane } = await importOnce('./detail_pane.js');
 
 const paneReviews = new WeakMap();
 export function disposeGoalArtifactReview(host) { const previous = paneReviews.get(host); paneReviews.delete(host); delete host.dataset.goalArtifactKey; previous?.api?.close(); previous?.api?.destroy(); }
-
-// the first 20 and Load more; on a phone the first 5, so the button is on screen without scrolling (UI/UX, #8616)
-const pageSize = () => (matchMedia('(max-width: 760px)').matches ? 5 : 20);
 
 async function read(team, goalId, extra) {
     const resp = await boardFetch(team, `/artifacts?goal=${pathId(goalId)}&${extra}`);
@@ -46,7 +42,7 @@ export function openArtifactInPane(item, { team, host, opener, onClose, backLabe
         actions.push({ label: 'Copy link', run: () => { navigator.clipboard?.writeText(link.hex ? `coral://artifacts/${link.hex}` : new URL(link.url, location.href).href).then(() => showToast('Link copied'), () => showToast('The link could not be copied', true)); } });
     }
     host.dataset.goalArtifactKey = itemKey(item);
-    for (const row of host.closest('.goal-split')?.querySelectorAll('[data-file-key]') || []) { if (row.dataset.fileKey === itemKey(item)) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); }
+    for (const row of host.closest('.goal-split')?.querySelectorAll('.goal-artifacts-list .ir-row[data-key]') || []) { if (row.dataset.key === itemKey(item)) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); }
     const shown = openDetailPane({
         key: itemKey(item), opener, title: name, host, backLabel, onClose: () => { disposeGoalArtifactReview(host); onClose?.(); }, focusClose: true, resizable: true, // the keyboard starts on the pane's Close, as for a task (#8952)
         sub: [un ? '' : typeText(item), un ? '' : sizeText(item.size), whenText(item.created_at)].filter(Boolean).join(' · '), subTitle: createdText(item),
@@ -80,72 +76,6 @@ export function openArtifactInPane(item, { team, host, opener, onClose, backLabe
         }).catch(() => { if (paneReviews.get(host) === reviewHandle) toolbar.append(el('span', null, 'Review controls could not be loaded. Open the file to try again.')); });
     }
     return shown;
-}
-
-export function mountGoalArtifactsList(host, { team, goalId, onOpen = () => {}, onCount = () => {} }) {
-    host.replaceChildren();
-    let disposed = false, firstPaint = true;
-    const st = { items: [], cursor: '', total: 0, filter: 'all', busy: false, seq: 0, loadedOnce: false, failed: false };
-
-    function draw() {
-        host.replaceChildren();
-        if (st.ownerOnly) { host.append(el('p', 'goals-note', 'Artifacts are for the account this computer is linked to.')); return; }
-        if (!st.loadedOnce) { host.append(el('p', 'goals-note', st.failed ? 'The artifacts could not be read.' : 'Loading…')); return; }
-        if (!st.items.length) {
-            const p = el('p', 'goals-note', 'No artifacts yet. An agent shares a file when it finishes a task with one.'); host.append(p);
-            if (st.teamTotal > 0) { // the team has files, none on a task of this goal (an upload made with no task, or another goal's): say so and where they are (#15244, walk 12 M7)
-                p.classList.add('goal-artifacts-elsewhere'); p.append(` This team has ${st.teamTotal} ${st.teamTotal === 1 ? 'file' : 'files'} in all. `);
-                const b = el('button', 'btn btn-quiet btn-small', 'Open all Artifacts'); b.type = 'button';
-                b.addEventListener('click', async () => { window.switchNavTab?.('hub-inbox'); await (await importOnce('./inbox_tab.js')).selectInboxTab('artifacts'); });
-                p.append(b);
-            }
-            return;
-        }
-        const approved = st.items.filter(a => Decisions.decisionState(a) === 'approved').length, review = st.items.filter(a => Decisions.decisionState(a) === 'review').length, sentback = st.items.filter(a => Decisions.decisionState(a) === 'sentback').length;
-        const summary = el('div', 'goal-file-summary'), text = el('div', 'goal-file-summary-counts', `Showing ${st.items.length} of ${st.total} files · ${approved} of ${st.items.length} approved · ${review} to review · ${sentback} sent back${st.cursor ? ' (loaded files)' : ''}`);
-        const progress = el('div', 'goal-decision-segments'); progress.setAttribute('role', 'img'); progress.setAttribute('aria-label', text.textContent);
-        for (const [cls, n] of [['is-approved', approved], ['is-review', review], ['is-sentback', sentback]]) if (n) { const part = el('span', cls); part.style.flexGrow = String(n); progress.append(part); }
-        const filters = el('div', 'goal-file-filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter goal decisions');
-        for (const [key, label, n] of [['all', 'All', st.items.length], ['review', 'To review', review], ['sentback', 'Sent back', sentback]]) { const b = el('button', 'btn btn-small', `${label} (${n})`); b.type = 'button'; b.setAttribute('aria-pressed', String(st.filter === key)); b.addEventListener('click', () => { st.filter = key; draw(); [...host.querySelectorAll('.goal-file-filters button')].find(x => x.textContent === b.textContent)?.focus({ preventScroll: true }); }); filters.append(b); }
-        summary.append(text, progress, filters); host.append(summary);
-        host.append(Decisions.decisionList(st.items.filter(a => st.filter === 'all' || Decisions.decisionState(a) === st.filter), { team, onOpen: (item, opener) => onOpen(item, opener, Decisions.decisionFiles(Decisions.decisionOrder(st.items), item, team)) }));
-        const selected = host.closest('.goal-split')?.querySelector('.goal-detail-pane:not([hidden])')?.dataset.goalArtifactKey;
-        for (const row of host.querySelectorAll('[data-file-key]')) if (selected && row.dataset.fileKey === selected) row.setAttribute('aria-current', 'true');
-        if (firstPaint && selected && host.closest('.goal-review-desk') && matchMedia('(max-width: 900px)').matches) { firstPaint = false; requestAnimationFrame(() => { if (!disposed) host.closest('.goal-split')?.querySelector('.goal-detail-pane:not([hidden])')?.scrollIntoView({ block: 'start' }); }); }
-        if (st.cursor) { const more = el('button', 'btn btn-small', st.busy ? 'Loading…' : 'Load more'); more.type = 'button'; more.disabled = st.busy; more.addEventListener('click', () => load(true)); host.append(more); }
-    }
-
-    async function load(more) {
-        if (st.busy) { if (!more) st.again = true; return; } // a refresh asked while a read is going is run when it ends: that read may have been answered before what the refresh is for (#20945)
-        st.busy = true;
-        try {
-            const data = await read(team, goalId, `versions=newest&sort=name&limit=${pageSize()}${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`);
-            if (disposed) return;
-            const have = new Set(more ? st.items.map(itemKey) : []);
-            st.items = (more ? st.items : []).concat((Array.isArray(data.artifacts) ? data.artifacts : []).filter(a => a && !have.has(itemKey(a))));
-            st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : '';
-            if (Number.isFinite(Number(data.total))) st.total = Number(data.total);
-            st.loadedOnce = true; st.failed = false;
-            if (!more && !st.items.length && st.teamTotal === undefined) { // nothing on this goal: does the team hold files at all?
-                st.teamTotal = 0;
-                try { const r = await boardFetch(team, '/artifacts?limit=1'); if (r.ok) { const d = await r.json(); st.teamTotal = Number.isFinite(Number(d.total)) ? Number(d.total) : (d.artifacts || []).length; } } catch { /* the plain line stays */ }
-            }
-            onCount(st.total);
-        } catch (e) {
-            if (e && e.message === 'owner_only') { st.ownerOnly = true; st.items = []; st.cursor = ''; st.total = 0; onCount(0); } else if (!st.loadedOnce) st.failed = true;
-        }
-        st.busy = false;
-        if (disposed) return;
-        draw();
-        if (st.again) { st.again = false; load(false); }
-    }
-
-    const refreshVisible = () => { if (!disposed && host.isConnected && host.getClientRects().length) load(false); };
-    const stop = onArtifactsRev(refreshVisible), onApproved = e => { if (e.detail?.team === team) refreshVisible(); };
-    document.addEventListener('coral:review-approved', onApproved);
-    draw();
-    load(false);
-    return { refresh() { st.loadedOnce = false; load(false); }, destroy() { disposed = true; stop(); document.removeEventListener('coral:review-approved', onApproved); st.seq++; host.replaceChildren(); } };
 }
 
 /** How many files a goal's tasks hold (the Artifacts tab's count before the tab is opened); 0 when the read fails. */

@@ -71,14 +71,14 @@ const STUB = `(() => {
     await ev(`(async()=>{const S=window.__coralStatic||'/static/';document.getElementById('artifact-surfaces-test')?.remove();const host=document.createElement('div');host.id='artifact-surfaces-test';host.style.cssText='position:fixed;inset:0;background:var(--bg-primary);z-index:1000;overflow:auto';document.body.append(host);
      if(${JSON.stringify(surface)}==='team'){const m=await import(S+'team_artifacts_page.js');await m.createArtifactsList().showArtifacts(host,${JSON.stringify(TEAM)});}
      if(${JSON.stringify(surface)}==='task'){const m=await import(S+'team_task_artifacts.js');host.append(await m.taskArtifactsSection(${JSON.stringify(TEAM)},{id:101}));}
-     if(${JSON.stringify(surface)}==='goal'){const m=await import(S+'goal_artifacts.js');m.mountGoalArtifactsList(host,{team:${JSON.stringify(TEAM)},goalId:1});}
+     if(${JSON.stringify(surface)}==='goal'){const m=await import(S+'team_artifacts_page.js');await m.createArtifactsList({goalId:1}).showArtifacts(host,${JSON.stringify(TEAM)});}
      return true;})()`);
-    if(surface==='goal'){
-     await waitFor(`document.querySelectorAll('#artifact-surfaces-test .goal-decision-row').length===3`,'goal decision rows');
-     assert.deepEqual(await ev(`[...document.querySelectorAll('#artifact-surfaces-test .goal-decision-name')].map(b=>b.textContent)`),DATA.map(a=>a.name),'goal ledger preserves natural file order independent of the table sort');
-     assert.equal(await ev(`document.querySelectorAll('#artifact-surfaces-test .goal-decision-chip.is-approved').length`),3,'each goal file keeps its state');
-     assert.ok(await ev(`[...document.querySelectorAll('#artifact-surfaces-test .goal-decision-name')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})`),'goal file names remain real visible controls at both widths');
-     assert.equal(await ev(`!!document.querySelector('#artifact-surfaces-test .dt-folded')`),false,'goal ledger does not fold optional metadata into table cells');continue;
+    if(surface==='goal'){ // the goal page's tab is the shared row table pinned to the goal (#23709): the same .ir-row items as the team, no Goal column, grouped by task
+     await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]:not(.artifact-goal-head)').length===3`,'goal artifact rows');
+     assert.equal(await ev(`document.querySelectorAll('#artifact-surfaces-test .ir-hcell[data-col=goal]').length`),0,width+': no Goal column on a goal page');
+     assert.equal(await ev(`!!document.querySelector('#artifact-surfaces-test .goal-decision-row, #artifact-surfaces-test .dt-table')`),false,width+': no page-local row markup');
+     assert.ok(await ev(`[...document.querySelectorAll('#artifact-surfaces-test .ir-name')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})`),width+': goal file names stay visible');
+     continue;
     }
     if(surface==='team'){ // a team's list is the shared row table since task #22447 (616ad25940): .ir-row items with .ir-hcell heads, not a dt-table
      await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]').length===3`,'team artifact rows');
