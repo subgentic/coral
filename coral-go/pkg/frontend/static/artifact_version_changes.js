@@ -18,7 +18,7 @@ const CONTEXT = 3;
 
 const isText = row => TEXTY.test(row.media_type || '') || (!row.media_type && TEXT_NAME.test(row.name || '')) || (!/^(image|video|audio)\//i.test(row.media_type || '') && TEXT_NAME.test(row.name || ''));
 const isHtml = row => /^(text\/html|application\/xhtml)/i.test(row.media_type || '') || /\.html?$/i.test(row.name || ''); // a page is read rendered, never as a diff of its markup (#23863)
-const diffable = row => isText(row) && !isHtml(row);
+const diffable = row => !isHtml(row); // only a page is left out: an image or other no-text file keeps its explained Changes state (the approved mock of task #23417)
 const btn = (cls, text) => { const b = el('button', 'btn ' + cls, text); b.type = 'button'; return b; };
 
 /** The diff of `lines` ({ t, text }) as numbered rows in groups of changes with their unchanged context: { node, added, removed, changes }. Pure: no page state. */
