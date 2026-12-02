@@ -25,7 +25,7 @@ import (
 //	GET    /api/resources/{name}                one
 //	POST   /api/resources/{name}/claim          {subscriber_id, note}   a slot, or a place in line
 //	POST   /api/resources/{name}/release        {subscriber_id}         give it up, or leave the line
-//	POST   /api/resources/{name}/renew          {subscriber_id}         a full lease from now
+//	POST   /api/resources/{name}/renew          {subscriber_id, stage?} a full lease from now; stage: how far a remote run got before its command started (#23727)
 //	PUT    /api/resources/{name}                {slots, machine, max_lease_seconds, allowed}   define or change (the Operator or an Orchestrator)
 //	DELETE /api/resources/{name}                                                                remove (the Operator or an Orchestrator)
 //	POST   /api/resources/entries/{id}/move     {how: first|up|down}    reorder the line (the Operator or an Orchestrator)
@@ -65,6 +65,8 @@ type entryView struct {
 	Member    string `json:"member,omitempty"`    // a pool's hold: the member it was granted (#13719)
 	Machine   string `json:"machine,omitempty"`   // and that member's machine, for people to read
 	Where     string `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
+	Stage     string `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
+	StageMin  *int   `json:"stage_min,omitempty"` // and for how many minutes
 }
 
 type resourceView struct {
@@ -91,6 +93,10 @@ func viewEntry(e resourcequeue.Entry, place int) entryView {
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)
+	}
+	if e.Stage != "" && !e.StageAt.IsZero() {
+		m := int(time.Since(e.StageAt) / time.Minute)
+		v.Stage, v.StageMin = e.Stage, &m
 	}
 	return v
 }
@@ -257,13 +263,14 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type agentBody struct {
-	SubscriberID string `json:"subscriber_id"`
-	Note         string `json:"note"`
-	KeepPlace    bool   `json:"keep_place,omitempty"` // release: a wait that ended without a turn (the CLI's --timeout): the place in line is kept for a grace, not dropped (#13706)
-	PollEntry    int64  `json:"poll_entry,omitempty"` // a claim --wait looking again: the entry its first claim queued. If that entry is gone (released, kicked), the answer is "cancelled", not a new place in line (#20345)
-	RunID        string `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
-	RunPID       int    `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
-	ParentPID    int    `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
+	SubscriberID string  `json:"subscriber_id"`
+	Note         string  `json:"note"`
+	KeepPlace    bool    `json:"keep_place,omitempty"` // release: a wait that ended without a turn (the CLI's --timeout): the place in line is kept for a grace, not dropped (#13706)
+	PollEntry    int64   `json:"poll_entry,omitempty"` // a claim --wait looking again: the entry its first claim queued. If that entry is gone (released, kicked), the answer is "cancelled", not a new place in line (#20345)
+	RunID        string  `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
+	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
+	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
+	Stage        *string `json:"stage,omitempty"`      // renew: how far a claim --run sent to another machine got before its command started ("" clears it, #23727)
 }
 
 // agent reads the body and the verified name of the caller.
@@ -353,12 +360,15 @@ func (h *ResourcesHandler) Release(w http.ResponseWriter, r *http.Request) {
 
 // Renew answers POST /api/resources/{name}/renew.
 func (h *ResourcesHandler) Renew(w http.ResponseWriter, r *http.Request) {
-	_, who, ok := h.agent(w, r)
+	body, who, ok := h.agent(w, r)
 	if !ok {
 		return
 	}
 	h.reap() // a lease that ran out is over: it cannot be renewed
 	e, err := h.M.Queue().Renew(chi.URLParam(r, "name"), who)
+	if err == nil && body.Stage != nil { // a run's stage rides on its renew (#23727)
+		err = h.M.Queue().SetStage(chi.URLParam(r, "name"), who, *body.Stage)
+	}
 	if errors.Is(err, resourcequeue.ErrNotHolder) {
 		// Say why and when the hold ended (#22131): a run stopped for a lost slot was told only "kicked, or its lease ran out".
 		body := map[string]any{"error": err.Error(), "code": "not_holder"}
