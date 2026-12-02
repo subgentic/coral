@@ -102,6 +102,8 @@ func (h *SessionsHandler) RegisterAgentArtifacts(r chi.Router) {
 	r.Get("/api/artifacts/{id}/thumbnail", h.artifactThumbnail)
 	// Task #23285: the words of a Word document, for the preview; the owner's, on this computer (never through the Hub, never an agent).
 	r.Get("/api/artifacts/{id}/docx-text", h.artifactDocxText)
+	r.Get("/api/artifacts/{id}/reveal", h.artifactReveal)
+	r.With(RefuseSignInLink).Post("/api/artifacts/{id}/reveal", h.artifactReveal)
 	r.Get("/api/artifacts/{id}/meta", h.getAgentArtifactMeta) // metadata only: do you have it (#5465)
 	r.Get("/api/artifacts/{id}/versions", h.artifactVersions) // #6357: the list of its series, found from any version
 	r.Get("/api/artifacts/{id}/readers", h.artifactReaders)   // who can read it, for its owner (#5577)

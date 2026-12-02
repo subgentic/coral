@@ -49,7 +49,7 @@ const DOC = 'https://docs.google.com/document/d/abc123/edit';
         // not connected
         await stub({ enabled: true, connected: false });
         await open('plan.md', 'text/markdown');
-        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
+        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
         await waitFor(`!!document.querySelector('#gdoc-share-dialog[open]') && /not connected/.test(document.querySelector('#gdoc-share-dialog .modal-body').textContent)`, 'the not connected line', 8000);
         await escape();
         await waitFor(`!document.querySelector('#gdoc-share-dialog[open]')`, 'Escape closes it', 3000).catch(() => check(false, 'Escape did not close the dialog'));
@@ -57,7 +57,7 @@ const DOC = 'https://docs.google.com/document/d/abc123/edit';
         // connected, not shared: one press makes the Doc
         await stub({ enabled: true, connected: true });
         await open('plan.md', 'text/markdown');
-        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
+        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
         await waitFor(`!!document.querySelector('#gdoc-share-dialog[open] .modal-footer .btn-primary')`, 'the Share button', 8000);
         check(await ev(`document.querySelector('#gdoc-share-dialog .modal-footer .btn-primary').textContent`) === 'Share to Google Docs', 'the primary button says Share to Google Docs');
         check(await ev(`window.__gdocPosts`) === 0, 'nothing is sent before the press');
@@ -71,7 +71,7 @@ const DOC = 'https://docs.google.com/document/d/abc123/edit';
         // already shared
         await stub({ enabled: true, connected: true, shared: true, url: DOC });
         await open('plan.md', 'text/markdown');
-        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
+        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
         await waitFor(`!!document.querySelector('#gdoc-share-dialog[open] .modal-footer a[href="${DOC}"]')`, 'the link to the existing Doc', 8000);
         check(/now/.test(await ev(`document.querySelector('#gdoc-share-dialog .modal-footer .btn-primary').textContent`)), 'a shared file offers Share this version now');
         const foot = () => ev(`[...document.querySelectorAll('#gdoc-share-dialog .modal-footer button')].filter(b => !b.hidden).map(b => b.textContent)`);
@@ -86,7 +86,7 @@ const DOC = 'https://docs.google.com/document/d/abc123/edit';
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
         await stub({ enabled: true, connected: true, shared: true, url: DOC });
         await open('plan.md', 'text/markdown');
-        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
+        await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-gdoc-share').click(); true`);
         await waitFor(`!!document.querySelector('#gdoc-share-dialog[open] .modal-footer a[href="${DOC}"]')`, 'the dialog at 390 px', 8000);
         const fit = await ev(`(() => { const d = document.querySelector('#gdoc-share-dialog'); const r = d.getBoundingClientRect(); const out = [...d.querySelectorAll('.modal-footer button, .modal-footer a')].filter(e => !e.hidden).filter(e => { const b = e.getBoundingClientRect(); return b.left < -0.5 || b.right > 390.5; }).length; return { left: r.left, right: r.right, out }; })()`);
         check(fit.left >= -0.5 && fit.right <= 390.5, 'the dialog fits a 390 px screen: ' + JSON.stringify(fit));

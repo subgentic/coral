@@ -21,6 +21,7 @@
 1	agent_list_empty.js	c.label
 1	artifact_item.js	renderMarkdownStrict(content)
 1	artifact_preview.js	rows
+1	artifact_toolbar.js	link
 1	artifact_viewer.js	renderMarkdownStrict(content, 'artifact')
 1	auto_accept.js	`<button type="button" class="menu-item overflow-menu-item auto-accept-menu-item" role="menuitemcheckbox" aria
 1	auto_accept.js	`Auto-accept prompts<span class="auto-accept-state">${stateText}</span></button>`
@@ -302,7 +303,6 @@
 1	preview_pane.js	active
 1	preview_pane.js	buttons
 2	preview_pane.js	icon
-1	preview_pane.js	link
 1	preview_pane.js	preview
 1	preview_pane.js	renderMarkdownStrict(content)
 1	preview_pane.js	unshare

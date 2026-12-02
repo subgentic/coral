@@ -38,7 +38,7 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
                 const at = `${tag}, ${way}`;
                 await ev(`(async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'design-14170.md', server: 'local', sourceNamed: true }); return true; })()`);
                 await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
-                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
                 await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`, 'the dialog', 8000);
                 await ev(`document.querySelector('#dropbox-share-dialog input[value="public"]').click(); document.getElementById('dropbox-share-link-ok').click(); [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].pop().click(); true`);
                 await waitFor(`!!document.querySelector('#dropbox-share-dialog .dropbox-share-link')`, 'the link', 6000);
@@ -52,10 +52,10 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
                 if (way === 'Done') check(await ev(`(() => { const b = [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].find(b => b.textContent === 'Done'); if (b) b.id = 'dropbox-done-probe'; return !!b; })()`) && await click('#dropbox-done-probe'), `${at}: Done is the topmost thing at its centre`);
                 if (way === 'Escape') await escape();
                 check(await shut('#dropbox-share-dialog'), `${at}: the dialog closed`);
-                const under = await ev(`(() => { const v = document.getElementById('artifact-viewer'); const m = document.querySelector('#artifact-viewer .artifact-viewer-more'); return { open: !!v && !v.hidden && getComputedStyle(v).display !== 'none', inert: !!v?.closest('[inert]'), more: !!m && m.getClientRects().length > 0 }; })()`);
+                const under = await ev(`(() => { const v = document.getElementById('artifact-viewer'); const m = document.querySelector('#artifact-viewer .artifact-viewer-share'); return { open: !!v && !v.hidden && getComputedStyle(v).display !== 'none', inert: !!v?.closest('[inert]'), more: !!m && m.getClientRects().length > 0 }; })()`);
                 check(under.open && !under.inert && under.more, `${at}: the review dialog under it is still open and usable: ${JSON.stringify(under)}`);
-                const reach = await click('#artifact-viewer .artifact-viewer-more');
-                check(reach, `${at}: More actions can be pressed again`);
+                const reach = await click('#artifact-viewer .artifact-viewer-share');
+                check(reach, `${at}: Share can be pressed again`);
                 await ev(`window.closeArtifactViewer ? window.closeArtifactViewer() : (document.getElementById('artifact-viewer').hidden = true); true`);
             }
         }

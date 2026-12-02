@@ -44,6 +44,7 @@ GET /api/artifacts/{id} | token-session
 GET /api/artifacts/{id}/comments | token-session
 GET /api/artifacts/{id}/docx-text | token-session | operator-only
 GET /api/artifacts/{id}/meta | token-session
+GET /api/artifacts/{id}/reveal | token-session | operator-only
 GET /api/artifacts/{id}/review-drafts | token-session
 GET /api/artifacts/{id}/thumbnail | token-session | operator-only
 GET /api/artifacts/{id}/versions | token-session
@@ -205,6 +206,7 @@ POST /api/artifacts/{id}/comments/{cid}/reply | token-session
 POST /api/artifacts/{id}/comments/{cid}/send | token-session | operator-only
 POST /api/artifacts/{id}/gdoc/share | token-session | operator-only
 POST /api/artifacts/{id}/gdoc/sync | token-session | operator-only
+POST /api/artifacts/{id}/reveal | token-session | operator-only
 POST /api/artifacts/{id}/review-drafts | token-session | operator-only
 POST /api/artifacts/{id}/review-drafts/send | token-session | operator-only
 POST /api/board/remotes | board-unchecked | operator-only

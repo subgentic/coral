@@ -1,0 +1,31 @@
+// The preview pane's artifact-only toolbar is lazy, like its renderer (#23712).
+import { resolveArtifactSource } from './artifact_address.js';
+import { serverUrl } from './server_base.js';
+import { visibleName } from './artifact_names.js';
+import { escapeHtml, escapeAttr } from './utils.js';
+import { importOnce } from './import_once.js';
+const { artifactSharing } = await importOnce('./artifact_sharing.js');
+
+export function renderArtifactToolbar(bar, tab, wireDownloads) {
+    const src = resolveArtifactSource(tab.filepath, tab.options);
+    // The managed-artifact url is server-relative; point it at the viewed server (the hub path) for the link/download.
+    const dlUrl = src ? (src.externalURL ? src.url : serverUrl(src.url, src.server)) : '';
+    // A manifest (a JSON list of files): Download is its one file by its own name, not the .json (#9925); with several files the toolbar has none (each row has its own).
+    const mf = tab.manifestDownload; // undefined: the kind is not known yet (no link: a manifest's own would save its .json, #9941); false: a manifest of several files; null: any other artifact; an object: the manifest's one file
+    const dlHref = mf ? mf.url : dlUrl, dlName = mf ? mf.name : visibleName(tab.options.filename);
+    const link = src && (src.externalURL || mf !== undefined) && mf !== false
+        ? `<a class="team-artifacts-action" href="${escapeAttr(dlHref)}" ${src.externalURL ? 'target="_blank" rel="noopener noreferrer"' : `download="${escapeAttr(dlName)}" data-artifact-download="${escapeAttr(dlHref)}" data-artifact-name="${escapeAttr(dlName)}"`}>${src.externalURL ? 'Open link' : 'Download'}</a>`
+        : '';
+    const kept = [...bar.children].filter(n => (n.classList.contains('ac-toggle') || n.classList.contains('artifact-review-line') || n.classList.contains('artifact-tags')) && n.dataset.tabId === String(tab.id)); // the Comments toggle, the review line and the tag editor of THIS tab, appended after the first draw (_render): a redraw (the kind became known, #9941) must not drop them, and another tab's are not carried over (two tabs showed both tabs' tag editors)
+    const shownName = visibleName(tab.options.filename);
+    bar._artifactSharing?.reset();
+    bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(shownName || tab.filepath)}">${escapeHtml(shownName || 'Artifact preview')}</span>
+        <div class="inline-preview-actions">${link}</div>`;
+    bar.append(...kept);
+    wireDownloads(bar);
+    const hex = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(tab.filepath || '')?.[1];
+    if (hex && src && !src.externalURL) {
+        bar._artifactSharing = artifactSharing(bar, { preview: true });
+        bar._artifactSharing.open(hex, { ...tab.options, server: src.server });
+    }
+}

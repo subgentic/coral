@@ -151,27 +151,16 @@ const _fileBtn = (action, icon, title, label) => `<button class="btn btn-quiet b
 function _renderToolbar(tab) {
     const bar = document.getElementById('preview-toolbar');
     if (!bar) return;
-    if (!tab) { bar.innerHTML = ''; return; }
+    if (!tab) { bar._artifactSharing?.reset(); bar.innerHTML = ''; return; }
 
-    if (tab.kind === 'task') { bar.replaceChildren(); return; }
+    if (tab.kind === 'task') { bar._artifactSharing?.reset(); bar.replaceChildren(); return; }
     if (tab.kind === 'artifact') {
-        const src = resolveArtifactSource(tab.filepath, tab.options);
-        // The managed-artifact url is server-relative; point it at the viewed server (the hub path) for the link/download.
-        const dlUrl = src ? (src.externalURL ? src.url : serverUrl(src.url, src.server)) : '';
-        // A manifest (a JSON list of files): Download is its one file by its own name, not the .json (#9925); with several files the toolbar has none (each row has its own).
-        const mf = tab.manifestDownload; // undefined: the kind is not known yet (no link: a manifest's own would save its .json, #9941); false: a manifest of several files; null: any other artifact; an object: the manifest's one file
-        const dlHref = mf ? mf.url : dlUrl, dlName = mf ? mf.name : visibleName(tab.options.filename);
-        const link = src && (src.externalURL || mf !== undefined) && mf !== false
-            ? `<a class="team-artifacts-action" href="${escapeAttr(dlHref)}" ${src.externalURL ? 'target="_blank" rel="noopener noreferrer"' : `download="${escapeAttr(dlName)}" data-artifact-download="${escapeAttr(dlHref)}" data-artifact-name="${escapeAttr(dlName)}"`}>${src.externalURL ? 'Open link' : 'Download'}</a>`
-            : '';
-        const kept = [...bar.children].filter(n => (n.classList.contains('ac-toggle') || n.classList.contains('artifact-review-line') || n.classList.contains('artifact-tags')) && n.dataset.tabId === String(tab.id)); // the Comments toggle, the review line and the tag editor of THIS tab, appended after the first draw (_render): a redraw (the kind became known, #9941) must not drop them, and another tab's are not carried over (two tabs showed both tabs' tag editors)
-        const shownName = visibleName(tab.options.filename);
-        bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(shownName || tab.filepath)}">${escapeHtml(shownName || 'Artifact preview')}</span>
-            <div class="inline-preview-actions">${link}</div>`;
-        bar.append(...kept);
-        wireDownloads(bar);
+        bar._artifactSharing?.reset();
+        for (const node of [...bar.children]) if (node.dataset.tabId !== String(tab.id)) node.remove();
+        importOnce('./artifact_toolbar.js', 'the file actions').then(m => { if (_activeTab() === tab) m.renderArtifactToolbar(bar, tab, wireDownloads); }).catch(e => console.error('[coral] artifact toolbar', e));
         return;
     }
+    bar._artifactSharing?.reset();
 
     if (tab.kind === 'chat-image') { // an image the chat showed (#5028): its name, nothing to edit or star
         const unshare = tab.unshare ? `<div class="inline-preview-actions"><button type="button" class="inline-preview-mode-btn preview-unshare-btn" data-action="unshare" aria-label="Remove shared copy of ${escapeAttr(tab.filepath)}" title="Remove shared copy"><span class="material-icons" aria-hidden="true">delete</span></button></div>` : '';

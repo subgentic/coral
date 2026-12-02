@@ -70,6 +70,7 @@ var activityCommentsOut = map[string]string{
 
 // activityNotAnInboxAction: a route a person (or an agent) can reach that is not an action in the Inbox, with why.
 var activityNotAnInboxAction = map[string]string{
+	"POST /api/artifacts/{id}/reveal":                                      "the local Operator reveals the stored file in Finder (#23712); no artifact, review, team or message state changes, so this is not an Inbox action",
 	"POST /api/artifacts/{id}/gdoc/share":                                  "the owner shares a file to their own Google Doc (#19996, behind an experimental switch): not an Inbox action; the audit row for it comes with the share itself (slice 2)",
 	"DELETE /api/artifacts/{id}/gdoc/share":                                "the owner stops sharing a file to their own Google Doc (#20010, behind an experimental switch): not an Inbox action",
 	"POST /api/artifacts/{id}/gdoc/sync":                                   "the owner pauses or resumes the sync of one Google Doc (#20010, behind an experimental switch): not an Inbox action",

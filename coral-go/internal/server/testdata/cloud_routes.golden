@@ -90,6 +90,7 @@ GET /api/artifacts/{id}/docx-text never
 GET /api/artifacts/{id}/meta view
 GET /api/artifacts/{id}/private view
 GET /api/artifacts/{id}/readers view
+GET /api/artifacts/{id}/reveal never
 GET /api/artifacts/{id}/review-drafts view
 GET /api/artifacts/{id}/thumbnail view
 GET /api/artifacts/{id}/trust-preview view
@@ -396,6 +397,7 @@ POST /api/artifacts/{id}/comments/{cid}/send launch
 POST /api/artifacts/{id}/gdoc/share never
 POST /api/artifacts/{id}/gdoc/sync never
 POST /api/artifacts/{id}/opened interact
+POST /api/artifacts/{id}/reveal never
 POST /api/artifacts/{id}/review-drafts interact
 POST /api/artifacts/{id}/review-drafts/send launch
 POST /api/auth/hub-signin/dismiss never

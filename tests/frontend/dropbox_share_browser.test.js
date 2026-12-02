@@ -1,7 +1,7 @@
-// Share via Dropbox (#14944), the dialog as a person sees it at 1280 and 390: the file's More actions offers "Share via Dropbox…" while Dropbox is
+// Share via Dropbox (#14944), the dialog as a person sees it at 1280 and 390: the file's Share offers "Share via Dropbox…" while Dropbox is
 // connected; the dialog asks who can open it (Specific people by default, the team on a team account, Anyone with the link); the button names what
 // happens; a link needs its box ticked; the link is shown with Copy link and Open in Dropbox (https on www.dropbox.com only); Stop sharing stops
-// it; Escape closes and the focus goes back to More actions. The server's answers are the page's fetch. Screenshots go to CORAL_SCREENSHOT_DIR.
+// it; Escape closes and the focus goes back to Share. The server's answers are the page's fetch. Screenshots go to CORAL_SCREENSHOT_DIR.
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,8 +40,8 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             console.log(`${tag}: the menu item`);
             await ev(`(async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'release-plan.md', server: 'local', sourceNamed: true }); return true; })()`);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
-            await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
-            check(`${tag}: More actions offers Share via Dropbox…`, (await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').textContent`)) === 'Share via Dropbox…');
+            await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); true`);
+            check(`${tag}: Share offers Share via Dropbox…`, (await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').textContent`)) === 'Share via Dropbox…');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
             await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`, 'the dialog', 8000);
 
@@ -95,8 +95,8 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             await waitFor(`/Sharing stopped/.test(document.querySelector('#dropbox-share-dialog').textContent)`, 'stopped', 6000);
             check(`${tag}: Stop sharing called the server`, (await ev(`window.__shareCalls.includes('stop')`)));
             await ev(`document.getElementById('dropbox-share-dialog').dispatchEvent(new Event('cancel', { cancelable: true })); document.getElementById('dropbox-share-dialog').close(); true`);
-            const back = await waitFor(`document.activeElement && document.activeElement.classList.contains('artifact-viewer-more')`, 'the focus back on More actions', 3000).then(() => true, () => false);
-            check(`${tag}: the focus goes back to More actions`, back, await ev(`document.activeElement ? document.activeElement.className : ''`));
+            const back = await waitFor(`document.activeElement && document.activeElement.classList.contains('artifact-viewer-share')`, 'the focus back on Share', 3000).then(() => true, () => false);
+            check(`${tag}: the focus goes back to Share`, back, await ev(`document.activeElement ? document.activeElement.className : ''`));
             await ev(`window.closeArtifactViewer ? window.closeArtifactViewer() : (document.getElementById('artifact-viewer').hidden = true); true`);
 
             // The Operator's walk (#198059): the dialog must always close: on a route change, on Escape while a request is still running, and by

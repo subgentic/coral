@@ -1,0 +1,97 @@
+// #23712: one header Share menu, permission-gated and usable at phone widths.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const { H3, STUB } = require('./helpers/artifact_versions_stub');
+const BASE = require('./test_base').BASE;
+(async () => {
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
+ const press=async sel=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}),r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))}})()`);assert.equal(p.hit,true,sel+' is reachable at its centre');await client.Input.dispatchMouseEvent({type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});};
+ const before=!!process.env.CORAL_SHARE_BEFORE;
+ const S=`(window.__coralStatic || '/static/')`;
+ try {
+  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  for(const width of [1280,390]) for(const theme of ['dark','light']) {
+   await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
+   const setup=async()=>{
+   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(STUB);
+   await ev(`document.documentElement.setAttribute('data-theme','${theme}'); (()=>{const real=window.fetch;window.__revealCount=0;window.__shareAllowed=true;window.__finder=true;window.__gdoc=false; window.fetch=(u,o)=>{const p=new URL(String(u),location.origin).pathname; const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}})); if(p.endsWith('/reveal')){if(o?.method==='POST'){window.__revealCount++;return Promise.resolve(new Response(null,{status:204}));}return window.__shareAllowed?json({local_operator:true,finder:window.__finder}):Promise.resolve(new Response('',{status:403}));} if(p==='/api/dropbox/status')return json({connected:true});if(p==='/api/dropbox/share/${H3}')return json({connected:true,name:'release-plan.md',size:14336,version:3,can_expire:true,team:'Acme',secret:false,folder:'/Shared from Coral/team-a',shares:[]});if(p==='/api/gdoc/status')return json({enabled:window.__gdoc});return real(u,o);};return true;})()`);
+   };await setup();
+   const open=async server=>{await ev(`import(${S}+'artifact_viewer.js').then(v=>v.openArtifactViewer('${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'${server}',sourceNamed:true})).then(()=>true)`);await waitFor(`!!document.querySelector('#artifact-viewer') && !document.querySelector('#artifact-viewer').hidden`,'viewer opens');if(server==='local')await waitFor(`document.querySelector('.artifact-viewer-body h1')?.textContent==='Release plan'`,'file draws');};
+   await open('local');
+   await waitFor(`!document.querySelector('.artifact-viewer-dropbox-share')?.hidden`,'Dropbox capability settles');
+   const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${name}-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
+   await shot(before?'before':'after');
+   if(!before && width===390) {
+    await ev(`(()=>{const b=document.querySelector('.artifact-viewer-details');b.hidden=false;b.setAttribute('aria-expanded','true');return true})()`);
+    await waitFor(`(()=>{const mid=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2};return Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-share'))<=8&&Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-more'))<=8})()`, 'name, Share and More keep the same phone row with Details expanded');
+    await shot('phone-details');
+    await ev(`(()=>{const b=document.querySelector('.artifact-viewer-details');b.hidden=true;b.setAttribute('aria-expanded','false');return true})()`);
+   }
+   const preview = async () => {
+    await ev(`(async()=>{const {state}=await import(${S}+'state.js');const {showView}=await import(${S}+'utils.js');window.__m.add('share-preview','P',4,{sleeping:false,session_id:'share-preview-id'});state.currentSession={type:'live',name:'share-preview',session_id:'share-preview-id',agent_type:'claude'};showView('live-session-view');window.PP=await import(${S}+'preview_pane.js');window.PP.setPreviewSession('share-preview-id');window.PP.openArtifactTab('coral://artifacts/${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'local',phoneFull:true});return true})()`);
+    await waitFor(`getComputedStyle(document.querySelector('#preview-pane')).display!=='none' && !!document.querySelector('#preview-body h1')`,'artifact preview draws');
+   };
+   if(before){await setup();await preview();await shot('before-preview');continue;}
+   assert.equal(await ev(`document.querySelector('.artifact-viewer-share').getAttribute('aria-label')==='Share' && !!document.querySelector('.artifact-viewer-share svg') && document.querySelector('.artifact-viewer-share').textContent.trim()===''`),true,'accessible Share icon, without a text label');
+   assert.equal(await ev(`!!document.querySelector('.artifact-viewer-share')?.getClientRects().length`),true,'Share is visible in header');
+   assert.equal(await ev(`(()=>{const r=document.querySelector('.artifact-viewer-share').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()`),true,'Share stays inside the viewport');
+   assert.equal(await ev(`document.querySelector('.artifact-viewer-morewrap .artifact-viewer-dropbox-share')===null`),true,'Dropbox lives only in Share');
+   await ev(`document.querySelector('.artifact-viewer-share').click();true`);
+   await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share opens');
+   assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`),true,'first option focused');
+   assert.equal(await ev(`(()=>{const r=document.querySelector('#artifact-viewer-share-menu').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()`),true,'menu fits viewport');
+   if(width===390) assert.equal(await ev(`[document.querySelector('.artifact-viewer-share'),...document.querySelectorAll('#artifact-viewer-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone Share and options have 44px targets');
+   await shot('menu');
+   await ev(`document.querySelector('.artifact-viewer-reveal').click();true`);
+   await waitFor(`window.__revealCount===1`,'reveal posts once');
+   await ev(`document.querySelector('.artifact-viewer-share').click();true`);
+   await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
+   assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-share')`),true,'Escape returns focus to Share');
+   await ev(`document.querySelector('.artifact-viewer-share').click();true`);
+   await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share reopens');
+   await ev(`document.querySelector('.artifact-viewer-dropbox-share').click();true`);
+   await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`,'existing Dropbox dialog is ready');
+   await ev(`document.querySelector('#dropbox-share-dialog .modal-close').click();true`);
+   await waitFor(`!document.querySelector('#dropbox-share-dialog')?.open`,'Dropbox dialog closes');
+   await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-share')`,'Dropbox returns focus to Share');
+   await ev(`document.querySelector('.artifact-viewer-close').click();window.__gdoc=true;true`);await open('local');
+   await waitFor(`!document.querySelector('.artifact-viewer-gdoc-share').hidden`,'Google Docs offered when flag on');
+   assert.equal(await ev(`document.querySelectorAll('.artifact-viewer-sharewrap .artifact-viewer-gdoc-share').length`),1,'one Google Docs option');
+   assert.deepEqual(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item')].map(e=>e.dataset.share)`),['dropbox','google','finder'],'Google Docs immediately follows Dropbox; Finder is last');
+   await ev(`document.querySelector('.artifact-viewer-close').click();window.__shareAllowed=false;true`);await open('local');
+   await waitFor(`document.querySelector('.artifact-viewer-sharewrap').hidden`,'non-Operator has no Share');
+   await ev(`document.querySelector('.artifact-viewer-close').click();window.__shareAllowed=true;true`);
+   await ev(`import(${S}+'state.js').then(({state})=>{state.servers=[...(state.servers||[]).filter(s=>s.id!=='other'),{id:'other',name:'Other computer',status:'online'}];state.serversKnown=true;return true})`);await open('other');
+   assert.equal(await ev(`document.querySelector('.artifact-viewer-sharewrap').hidden`),true,'remote file has no Share');
+   await setup();await preview();
+   await waitFor(`!!document.querySelector('#preview-toolbar .preview-artifact-share') && !document.querySelector('#preview-toolbar .preview-artifact-sharewrap').hidden`,'preview Share is offered');
+   assert.equal(await ev(`document.querySelector('.preview-artifact-share').getAttribute('aria-label')==='Share' && !!document.querySelector('.preview-artifact-share svg')`),true,'same accessible icon in preview');
+   await shot('after-preview');
+   await press('.preview-artifact-share');
+   await waitFor(`document.querySelector('.preview-artifact-share').getAttribute('aria-expanded')==='true'`,'preview menu opens');
+   assert.equal(await ev(`(()=>{const m=document.querySelector('#preview-artifact-share-menu');const r=m.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&[...m.querySelectorAll('.menu-item:not([hidden])')].every(e=>{const t=e.getBoundingClientRect();return e.contains(document.elementFromPoint(t.left+t.width/2,t.top+t.height/2))})})()`),true,'preview menu is on-screen and not clipped');
+   assert.equal(await ev(`(()=>{const m=document.querySelector('#preview-artifact-share-menu');return typeof m.showPopover!=='function'||m.matches(':popover-open')})()`),true,'preview menu uses the top layer when supported');
+   if(width===390) assert.equal(await ev(`[document.querySelector('.preview-artifact-share'),...document.querySelectorAll('#preview-artifact-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone preview Share/options are 44px');
+   await shot('preview-menu');
+   await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
+   assert.equal(await ev(`document.activeElement===document.querySelector('.preview-artifact-share') && document.querySelector('.preview-artifact-share').getAttribute('aria-expanded')==='false'`),true,'preview Escape returns to Share');
+   if(width===390) assert.equal(await ev(`document.querySelector('#preview-pane').classList.contains('preview-phone-full')`),true,'Escape closes only the menu, keeping the phone preview');
+   await press('.preview-artifact-share');
+   await waitFor(`document.querySelector('.preview-artifact-share').getAttribute('aria-expanded')==='true'`,'preview menu reopens');
+   await press('.preview-artifact-reveal');
+   await waitFor(`window.__revealCount===1`,'preview reveal posts once for its file');
+   await ev(`window.PP.closeAllTabs();true`);
+  }
+  if(before) assert.equal(await ev(`!!document.querySelector('.artifact-viewer-share')`),true,'header Share exists');
+  if(!before) {
+   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(STUB);
+   await ev(`(()=>{const real=window.fetch;window.__shareChecks=0;window.fetch=(u,o)=>{const p=new URL(String(u),location.origin).pathname;const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.endsWith('/reveal'))return json({local_operator:true,finder:false});if(p==='/api/dropbox/status'){window.__shareChecks++;return json({connected:false});}if(p==='/api/gdoc/status'){window.__shareChecks++;return json({enabled:false});}return real(u,o);};return true;})()`);
+   await ev(`import(${S}+'artifact_viewer.js').then(v=>v.openArtifactViewer('${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'local',sourceNamed:true})).then(()=>true)`);
+   await waitFor(`window.__shareChecks===2`,'all capabilities resolve off');
+   assert.equal(await ev(`document.querySelector('.artifact-viewer-sharewrap').hidden`),true,'no applicable action means no Share');
+  }
+  console.log('PASS Share header menu at 1280/390 in light/dark; local permission, remote refusal, reveal and keyboard');
+ } finally {await client.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

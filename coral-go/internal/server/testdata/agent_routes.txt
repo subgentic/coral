@@ -765,3 +765,5 @@ a POST /api/board/{project}/workers/{name}/launch
 b POST /api/board/{project}/workers
 b PUT /api/board/{project}/workers/{name}
 b DELETE /api/board/{project}/workers/{name}
+b GET /api/artifacts/{id}/reveal
+b POST /api/artifacts/{id}/reveal
