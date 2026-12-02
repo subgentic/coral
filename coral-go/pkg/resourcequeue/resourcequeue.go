@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Errors a caller can tell apart.
@@ -82,6 +83,8 @@ type Entry struct {
 	Folded   bool           // #21803: runs past MaxRunsPerEntry were folded into Base: their ids are unknown, so no run's end gives the entry back
 	Base     bool           // #21790: a claim that is not a run (by hand, or the hook's) is on the entry too: a run ending does not end it
 	Away     time.Time      // #13706: the agent's wait ended without a turn (its --timeout, its tool call) and its place is kept until this time; a claim from it again clears it. Zero: present
+	Stage    string         // #23727: a claim --run sent to another machine says how far it got before its command started ("sending the files to epoch"); "" once it runs, or for any other hold
+	StageAt  time.Time      // when Stage was set
 }
 
 // Waiting reports whether the entry is still in line.
@@ -629,6 +632,35 @@ func (q *Queue) Renew(key, agent string) (Entry, error) {
 	e.Lease = q.now().Add(q.leaseOf(e, q.res[e.Resource]))
 	e.Renews++ // counted on the hold, told in its end event: no row per renewal (#14222)
 	return *e, q.save()
+}
+
+// MaxStage is the longest run stage kept, in runes.
+const MaxStage = 120
+
+// SetStage records how far agent's run under its hold of key got (#23727): shown on the holder's line while the run has not started. An empty stage clears it. The text is the caller's; it is cut to MaxStage
+// runes and kept to one line.
+func (q *Queue) SetStage(key, agent, stage string) error {
+	q.mu.Lock()
+	defer q.unlockEmit()
+	if _, ok := q.res[key]; !ok {
+		return ErrNoResource
+	}
+	e := q.entryFor(key, agent)
+	if e == nil || e.Waiting() {
+		return ErrNotHolder
+	}
+	stage = strings.Join(strings.FieldsFunc(stage, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	if r := []rune(stage); len(r) > MaxStage {
+		stage = string(r[:MaxStage])
+	}
+	if stage == e.Stage {
+		return nil
+	}
+	e.Stage, e.StageAt = stage, q.now()
+	if stage == "" {
+		e.StageAt = time.Time{}
+	}
+	return q.save()
 }
 
 // WaitingFor reports whether agent has a queued (not yet granted) entry on key, and its id (0 when none): what a release is about to cancel, and what a claim that keeps polling still has.
