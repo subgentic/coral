@@ -80,12 +80,6 @@
    "covered_by": "files"
   },
   {
-   "file": "goal_view.js",
-   "calls": 1,
-   "surface": "Goal page: its tasks (tasksTable)",
-   "covered_by": "tasks (live Inbox)"
-  },
-  {
    "file": "history_list.js",
    "calls": 1,
    "surface": "Chats history list",

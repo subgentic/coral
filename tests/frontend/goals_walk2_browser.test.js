@@ -110,6 +110,7 @@ const team = 'walk2-' + Date.now().toString(36);
             await ev(`(() => { const a = [...document.querySelectorAll('#group-table-view .goal-decision-flat .ir-refs .ir-link')][0]; a?.click(); return true; })()`);
             await waitFor(`!!document.querySelector('.goals-detail-title')`, `${at}goal A's page`, 15000);
             await ev(`document.querySelector('#goal-tab-tasks')?.click(); true`);
+            await waitFor(`!!document.querySelector('.goal-tasks-bar')`, `${at}the Tasks tab's toolbar`, 15000); await ev(`document.querySelector('.goal-tasks-bar [data-filter="all"]')?.click(); true`); // the tab opens on Open, as the team Tasks tab (task #23710): All shows the done task too
             await waitFor(`document.querySelectorAll('.goal-list .ir-row.ir-done[data-task-id]').length >= 1 && document.querySelectorAll('.goal-list .ir-row[data-task-id]:not(.ir-done)').length >= 1`, `${at}open and done tasks in one list`, 15000);
             // one list of the shared rows (task #23710; it was an Open and a Done table): an open and a done row start their columns at the same x
             const cols = await ev(`[document.querySelector('.goal-list .ir-row[data-task-id]:not(.ir-done)'), document.querySelector('.goal-list .ir-row.ir-done[data-task-id]')].map(r => [...r.querySelectorAll('[data-col]')].filter(c => c.getClientRects().length).map(c => c.dataset.col + ':' + Math.round(c.classList.contains('ir-time') || c.classList.contains('ir-end') ? c.getBoundingClientRect().right : c.getBoundingClientRect().left)))`);

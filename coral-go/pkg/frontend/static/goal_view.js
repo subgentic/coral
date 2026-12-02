@@ -370,7 +370,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (tasks.moreFailed) { const f = el('div', 'goals-failed'); f.setAttribute('role', 'alert'); f.append(el('span', null, tasks.moreFailed)); list.append(f); }
     }
     const taskViews = new Map(); // a goal's Tasks tab: its pill, search, sort and selection, kept across drawings
-    const viewOf = gid => { if (!taskViews.has(gid)) taskViews.set(gid, { filter: 'all', q: '', st: DT.tableState() }); return taskViews.get(gid); };
+    const viewOf = gid => { if (!taskViews.has(gid)) taskViews.set(gid, { filter: 'open', q: '', st: { ...DT.tableState(), sort: { key: 'updated', dir: 'desc' } } }); /* the team Tasks tab's defaults: Open, newest first */ return taskViews.get(gid); };
 
     /** The Artifacts list: one mount for the goal on show, its node moved into each drawing, so what is loaded stays while the page is drawn again. */
     function artifactsList(list, g) {
@@ -384,14 +384,27 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         list.append(artifacts.host);
     }
 
-    /** The Comments list: the document comments' panel for the goal on show, mounted once (its drafts and open composer survive the page being drawn again). */
+    /** The Comments list: the goal's threads as shared rows (task #23710), mounted once for the goal on show (its search and pill survive the page being drawn again); a row, and + Comment, open the comment panel in the pane. */
     function commentsList(list, g) {
         if (comments.id !== g.id) {
             comments.api?.destroy(); comments.api = null; comments.open = null;
             const host = comments.host = el('div', 'goal-comments-host'); comments.id = g.id;
-            importOnce('./goal_comments.js').then(m => { if (!disposed && comments.host === host) comments.api = m.mountGoalComments(host, { team: model.project, goalId: g.id, onCount: n => { comments.open = n; const c = root.querySelector('#goal-tab-comments .goal-tab-count'); if (c) c.textContent = ` ${n}`; } }); }).catch(() => {});
+            const onCount = n => { comments.open = n; const c = root.querySelector('#goal-tab-comments .goal-tab-count'); if (c) c.textContent = ` ${n}`; };
+            importOnce('./goal_comment_rows.js').then(m => { if (!disposed && comments.host === host) comments.api = m.mountGoalCommentRows(host, { team: model.project, goalId: g.id, onCount, onOpen: (t, opener) => openPreviewComment(g, t, opener, onCount), onCompose: opener => openPreviewComment(g, null, opener, onCount) }); }).catch(() => {});
         }
         list.append(comments.host);
+    }
+    /** A thread (or, with none, a new comment on the goal) in the shared pane: the goal's comment panel, opened on that thread. Closing it reads the rows again (a reply or a Resolve shows at once). */
+    function openPreviewComment(g, t, opener, onCount) {
+        clearArtifactReview();
+        let panel = null;
+        const close = paneClosed(opener);
+        const shown = openDetailPane({
+            key: `comment:${t ? t.c.id : 'new'}`, opener, host: previewEl, onClose: () => { panel?.destroy(); panel = null; comments.api?.refresh(); close(); },
+            title: t ? `Comment by ${t.who}` : 'Comment on this goal', backLabel: 'Comments', focusClose: true, resizable: true,
+            body: (body, { isStale }) => importOnce('./goal_comments.js').then(m => { if (isStale()) return; panel = m.mountGoalComments(body, { team: model.project, goalId: g.id, onCount }); if (t) panel.showThread(t.c.id); else panel.compose(); }),
+        });
+        if (shown) opened(opener, `comment:${t ? t.c.id : 'new'}`);
     }
 
     function drawTabs(g) {

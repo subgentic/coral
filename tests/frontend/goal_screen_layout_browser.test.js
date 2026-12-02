@@ -40,6 +40,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`document.querySelector('${host} #goal-tab-tasks').textContent.replace(/\\s+/g, ' ').trim()`), 'Tasks 2', at + 'the Tasks tab has its count');
                 assert.equal(await ev(`document.querySelector('${host} #goal-tab-tasks').getAttribute('aria-selected')`), 'true', at + 'Tasks is the default');
                 assert.equal(await ev(`document.querySelectorAll('${host} .goal-side, ${host} .goal-tasks-open').length`), 0, at + 'the right Tasks column and the phone button are gone');
+                await waitFor(`!!document.querySelector('${host} .goal-tasks-bar')`, 'the Tasks tab\'s toolbar', 15000); await ev(`document.querySelector('${host} .goal-tasks-bar [data-filter="all"]')?.click(); true`); // the tab opens on Open, as the team Tasks tab (task #23710): All shows the done task too
                 await waitFor(`document.querySelectorAll('${host} .goal-list .ir-row[data-task-id]').length === 2`, 'two task rows (the team Tasks tab\'s shared rows, task #23710)', 15000);
                 assert.equal(await ev(`document.querySelector('${host} .goal-detail-pane').hidden`), true, at + 'nothing is open at first');
                 assert.equal(await ev(`document.querySelector('${host} .goal-detail-pane').getAttribute('aria-label')`), 'Details', at + 'the pane is a named aside, as the team page\'s Details pane is (#9117)');
