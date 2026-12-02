@@ -60,7 +60,7 @@ export function permissionNarrowing(row) {
 const OFF = { label: 'Off', mode: 'off', aria: 'Turn off keeping Full access on restart' };
 const USE = { label: 'Use Full access', mode: 'use', aria: 'Use Full access for this agent: restart it now with Full access' };
 
-/** The chip for the Operator's "keep Full access" (#14061, #14085): {text, title, button, warn}, or null. On: it is kept, with Off. Not on while the capabilities narrow the chosen mode: it says what runs, with Use Full access. */
+/** The chat bar warning when capabilities narrow the chosen mode: {text, title, button, warn}, or null. Use Full access restarts the agent. Kept Full access is shown in Info and the overflow menu, without a chat-bar chip. */
 export function keepChip(row) {
     if (!row || !['codex', 'claude', 'agy'].includes(row.agent_type)) return null;
     if (row.keep_full_access === true) return null; // kept: the Info tab and the ⋯ menu say it and hold its Off (#23707); the chat bar draws no chip for the plain mode
