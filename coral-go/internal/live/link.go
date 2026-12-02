@@ -57,12 +57,15 @@ var (
 	ErrNotRead         = errors.New("not_read")
 	ErrBadViews        = errors.New("bad_views")
 	ErrNotAllowed      = errors.New("not_allowed")
-	ErrBadVia          = errors.New("bad_via")  // the Hub link to push through is not one of this computer's active links
-	ErrViaDown         = errors.New("via_down") // that Hub link is paused, being removed or gone
+	ErrBadVia          = errors.New("bad_via")   // the Hub link to push through is not one of this computer's active links
+	ErrViaDown         = errors.New("via_down")  // that Hub link is paused, being removed or gone
+	ErrBadAgent        = errors.New("bad_agent") // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
 )
 
 // Views is the draft the owner edits. It changes nothing that is pushed (MUST A) until a new go-live names the hash of what was previewed.
 type Views struct {
+	// AgentKey scopes the link to ONE agent (task #23720): the frame is a roster of that agent alone, with its status, role and current task title, no board posts, no chat, no other agent. "" is the whole team.
+	AgentKey   string `json:"agent_key"`
 	ChatKey    string `json:"chat_key"` // the agent whose chat is shown, "" for none
 	PeriodDays int    `json:"period_days"`
 	ExpiresIn  string `json:"expires_in"` // none | 24h | 7d
@@ -73,6 +76,7 @@ type Views struct {
 type Approved struct {
 	Hash       string    `json:"hash"`
 	AgentKeys  []string  `json:"agent_keys"` // the agents shown, as they were at go-live: one that joins later is not in it
+	AgentKey   string    `json:"agent_key"`  // the one agent of a one-agent link, "" for a team link: such a frame has no posts and no chat (task #23720)
 	ChatKey    string    `json:"chat_key"`
 	ChatGen    string    `json:"chat_gen"` // the session generation the chat pick is bound to (MUST B)
 	ExpiresIn  string    `json:"expires_in"`
@@ -165,6 +169,8 @@ type Config struct {
 	NewID         func() string
 	// Computer is this computer's identity (the device key's fingerprint). A live link stored under another one comes back paused (reason restart).
 	Computer string
+	// OneAgentOnly is the gate for the first release (task #23720): only a link scoped to one agent can be made, taken live, resumed or pushed; a team link (every agent, the board's posts) stays shut. Set when Open is false.
+	OneAgentOnly bool
 	// LinkActive says whether id is one of this computer's own Hub links, active now (not paused, removing, revoked or gone). Nil: none is.
 	LinkActive func(id string) bool
 }
@@ -260,6 +266,38 @@ func (m *Manager) Get(id string) (Link, error) {
 
 // Create makes a draft for one Hub link and one team. Every agent is shown, chat is off, no expiry, a 30 s delay and the longest re-confirm period. A Hub link that has a link here already (not stopped) is refused.
 func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
+	if m.cfg.OneAgentOnly {
+		return Link{}, ErrNotAllowed // a team link is shut: only CreateScoped
+	}
+	return m.create(hubLink, team, by, via, "")
+}
+
+// CreateScoped makes a draft scoped to ONE agent (task #23720). The agent must be one of the team's that can be shown now; the draft's chat is off and stays off.
+func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agentKey string) (Link, error) {
+	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
+		return Link{}, ErrBadAgent
+	}
+	if err := m.checkAgent(ctx, team, agentKey); err != nil {
+		return Link{}, err
+	}
+	return m.create(hubLink, team, by, via, agentKey)
+}
+
+// checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.
+func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
+	rows, err := m.cfg.Source(team).Agents(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if r.Key != "" && r.Key == key && !r.Archived {
+			return nil
+		}
+	}
+	return ErrBadAgent
+}
+
+func (m *Manager) create(hubLink, team, by, via, agentKey string) (Link, error) {
 	hubLink = strings.ToLower(strings.TrimSpace(hubLink))
 	if !hubLinkRE.MatchString(hubLink) {
 		return Link{}, ErrBadHubLink
@@ -280,7 +318,7 @@ func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
 	}
 	now := m.cfg.Clock.Now()
 	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via,
-		Views: Views{PeriodDays: MaxPeriod, ExpiresIn: "none", DelayS: 30}}
+		Views: Views{AgentKey: agentKey, PeriodDays: MaxPeriod, ExpiresIn: "none", DelayS: 30}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
 	return *l, m.saveLocked()
@@ -313,6 +351,17 @@ func (m *Manager) SetViews(ctx context.Context, id string, v Views) (Link, error
 	m.mu.Unlock()
 	if !ok {
 		return Link{}, ErrNotFound
+	}
+	if m.cfg.OneAgentOnly && v.AgentKey == "" {
+		return Link{}, ErrNotAllowed // a team link is shut
+	}
+	if v.AgentKey != "" {
+		if v.ChatKey != "" {
+			return Link{}, ErrBadViews // a one-agent link has no chat
+		}
+		if err := m.checkAgent(ctx, l.Team, v.AgentKey); err != nil {
+			return Link{}, err
+		}
 	}
 	gen := ""
 	if v.ChatKey != "" {
@@ -372,6 +421,19 @@ func agentKeys(rows []AgentRow) []string {
 	return keys
 }
 
+// keysFor is the agents a link shows: every agent of the team, or the one a one-agent link is scoped to (ErrBadAgent when it can no longer be shown).
+func keysFor(rows []AgentRow, scope string) ([]string, error) {
+	if scope == "" {
+		return agentKeys(rows), nil
+	}
+	for _, r := range rows {
+		if r.Key != "" && r.Key == scope && !r.Archived {
+			return []string{scope}, nil
+		}
+	}
+	return nil, ErrBadAgent
+}
+
 func withChat(c ViewChoice, key, gen string) ViewChoice {
 	c.ChatKey, c.ChatGen = key, gen
 	return c
@@ -400,8 +462,13 @@ func (m *Manager) Preview(ctx context.Context, id string) (Preview, error) {
 	if err != nil {
 		return Preview{}, err
 	}
-	keys := agentKeys(rows)
-	in, err := Gather(ctx, src, withChat(shownSet(keys), cp.Views.ChatKey, cp.ChatGen))
+	keys, err := keysFor(rows, cp.Views.AgentKey)
+	if err != nil {
+		return Preview{}, err
+	}
+	choice := withChat(shownSet(keys), cp.Views.ChatKey, cp.ChatGen)
+	choice.NoPosts = cp.Views.AgentKey != "" // a one-agent frame has no posts: they are not read, let alone sent
+	in, err := Gather(ctx, src, choice)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -475,17 +542,24 @@ func (m *Manager) GoLive(ctx context.Context, id, hash string, read bool) (Link,
 	if hash == "" || hash != p.Hash {
 		return Link{}, ErrBadHash
 	}
+	if m.cfg.OneAgentOnly && l.Views.AgentKey == "" {
+		return Link{}, ErrNotAllowed // a team link is shut
+	}
 	rows, err := m.cfg.Source(l.Team).Agents(ctx)
 	if err != nil {
 		return Link{}, err
 	}
-	m.approve(l, agentKeys(rows), p.Hash)
+	keys, err := keysFor(rows, l.Views.AgentKey)
+	if err != nil {
+		return Link{}, err
+	}
+	m.approve(l, keys, p.Hash)
 	return *l, m.saveLocked()
 }
 
 func (m *Manager) approve(l *Link, keys []string, hash string) {
 	now := m.cfg.Clock.Now()
-	l.Approved = &Approved{Hash: hash, AgentKeys: keys, ChatKey: l.Views.ChatKey, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
+	l.Approved = &Approved{Hash: hash, AgentKeys: keys, AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, ChatGen: l.ChatGen, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, At: now}
 	l.State, l.PausedReason, l.ChatOffWhy = StateLive, "", ""
 	l.Computer = m.cfg.Computer
 	l.ConfirmedAt, l.LiveSince = now, now
@@ -561,11 +635,18 @@ func (m *Manager) Resume(ctx context.Context, id, hash string) (Link, error) {
 	if hash == "" || hash != p.Hash {
 		return Link{}, ErrBadHash
 	}
+	if m.cfg.OneAgentOnly && l.Views.AgentKey == "" {
+		return Link{}, ErrNotAllowed // a team link is shut
+	}
 	rows, err := m.cfg.Source(l.Team).Agents(ctx)
 	if err != nil {
 		return Link{}, err
 	}
-	m.approve(l, agentKeys(rows), p.Hash)
+	keys, err := keysFor(rows, l.Views.AgentKey)
+	if err != nil {
+		return Link{}, err
+	}
+	m.approve(l, keys, p.Hash)
 	return *l, m.saveLocked()
 }
 
@@ -668,6 +749,9 @@ func (m *Manager) CanPush(id, hubLink string) error {
 	if l.State != StateLive || l.Approved == nil {
 		return ErrState
 	}
+	if m.cfg.OneAgentOnly && l.Approved.AgentKey == "" {
+		return ErrNotAllowed // a team link that was live before: shut with the gate
+	}
 	if !hubLinkRE.MatchString(hubLink) || hubLink != l.HubLink {
 		return ErrBadHubLink
 	}
@@ -695,7 +779,12 @@ func (m *Manager) Frame(ctx context.Context, id string, seq uint64) (Frame, erro
 	if cp.State != StateLive || cp.Approved == nil {
 		return Frame{}, ErrState
 	}
-	in, err := Gather(ctx, m.cfg.Source(cp.Team), withChat(shownSet(cp.Approved.AgentKeys), cp.Approved.ChatKey, cp.Approved.ChatGen))
+	if m.cfg.OneAgentOnly && cp.Approved.AgentKey == "" {
+		return Frame{}, ErrNotAllowed
+	}
+	choice := withChat(shownSet(cp.Approved.AgentKeys), cp.Approved.ChatKey, cp.Approved.ChatGen)
+	choice.NoPosts = cp.Approved.AgentKey != ""
+	in, err := Gather(ctx, m.cfg.Source(cp.Team), choice)
 	if err != nil {
 		return Frame{}, err
 	}

@@ -37,6 +37,7 @@ type LiveHandler struct {
 	// hubLinks: this computer's own Hub links, with whether each is active now (the router gives the store's). Unset: none.
 	hubLinks func(ctx context.Context) []HubLinkInfo
 	open     bool
+	oneAgent bool // the one-agent scope of the gate (live.OpenOneAgent): with open false, only a link scoped to one agent can be made, taken live or pushed
 	// sessions and chatRead are how the board source finds an agent's session and reads its chat (the sessions handler gives them, SetChat). Unset: no agent has chat.
 	sessions live.SessionLookup
 	chatRead live.ChatReader
@@ -57,7 +58,7 @@ func (lh *LiveHandler) SetChat(s live.SessionLookup, r live.ChatReader) {
 
 // NewLiveHandler makes the handler over the board's store and data folder.
 func NewLiveHandler(h *BoardHandler) *LiveHandler {
-	return &LiveHandler{h: h, machineID: dropbox.MachineID, open: live.Open}
+	return &LiveHandler{h: h, machineID: dropbox.MachineID, open: live.Open, oneAgent: live.OpenOneAgent}
 }
 
 // SetAgentState gives the handler the agents' working, waiting and sleeping state (the sessions the server keeps). Unset, every agent reads as idle.
@@ -126,7 +127,7 @@ func (lh *LiveHandler) linkActive(id string) bool {
 
 // Run is the pusher's ticker: about every `every` (a second in production) until ctx ends it applies the clock and pushes. With the gate shut it returns at once and reads and writes nothing.
 func (lh *LiveHandler) Run(ctx context.Context, send live.Transport, every time.Duration) {
-	if !lh.open {
+	if !lh.open && !lh.oneAgent {
 		return
 	}
 	m, err := lh.manager()
@@ -170,6 +171,7 @@ func (lh *LiveHandler) manager() (*live.Manager, error) {
 		Source:        func(team string) live.LiveSource { return lh.boardSource(team, state) },
 		ChatAvailable: lh.chatAvailable,
 		Redactor:      secrets.HubRedactor(func() bool { return true }),
+		OneAgentOnly:  !lh.open,
 	})
 	if err != nil {
 		return nil, err
@@ -201,7 +203,7 @@ func liveErr(w http.ResponseWriter, status int, code string) {
 
 // guard is the common front of every route: gate, then not through the Hub, then a person. It reports true when the request may go on.
 func (lh *LiveHandler) guard(w http.ResponseWriter, r *http.Request) (*live.Manager, bool) {
-	if !lh.open {
+	if !lh.open && !lh.oneAgent {
 		liveErr(w, http.StatusNotFound, "live_closed")
 		return nil, false
 	}
@@ -235,6 +237,10 @@ func liveFail(w http.ResponseWriter, err error) {
 		liveErr(w, http.StatusBadRequest, "bad_period")
 	case errors.Is(err, live.ErrBadHubLink):
 		liveErr(w, http.StatusBadRequest, "bad_hub_link")
+	case errors.Is(err, live.ErrBadAgent):
+		liveErr(w, http.StatusBadRequest, "bad_agent")
+	case errors.Is(err, live.ErrNotAllowed):
+		liveErr(w, http.StatusForbidden, "team_link_closed")
 	case errors.Is(err, live.ErrBadVia):
 		liveErr(w, http.StatusBadRequest, "bad_via")
 	case errors.Is(err, live.ErrNotRead):
@@ -257,6 +263,7 @@ type liveAgentView struct {
 
 // liveDraftView is the draft the controls edit; on a live link it can differ from the approved fields next to it.
 type liveDraftView struct {
+	AgentKey   string `json:"agent_key"`
 	ChatKey    string `json:"chat_key"`
 	PeriodDays int    `json:"period_days"`
 	ExpiresIn  string `json:"expires_in"`
@@ -296,7 +303,7 @@ func tp(t time.Time) *time.Time {
 func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) liveLinkView {
 	v := liveLinkView{ID: l.ID, Team: l.Team, Hub: l.HubLink, State: l.State, PausedReason: l.PausedReason, CreatedBy: l.CreatedBy,
 		ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS, PeriodDays: l.Views.PeriodDays, LastViewedS: l.LastViewedS, HubStops: l.HubStops, ChatOffWhy: l.ChatOffWhy, Agents: []liveAgentView{},
-		Draft: liveDraftView{ChatKey: l.Views.ChatKey, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS}}
+		Draft: liveDraftView{AgentKey: l.Views.AgentKey, ChatKey: l.Views.ChatKey, PeriodDays: l.Views.PeriodDays, ExpiresIn: l.Views.ExpiresIn, DelayS: l.Views.DelayS}}
 	v.Via = lh.viaOf(ctx, l.Via)
 	approvedKeys := map[string]bool{}
 	isLive := l.Approved != nil && l.State == live.StateLive
@@ -345,9 +352,10 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		HubLink string `json:"hub_link"`
-		Team    string `json:"team"`
-		Via     string `json:"via"` // which of this computer's own Hub links to push through; omitted when there is exactly one active
+		HubLink  string `json:"hub_link"`
+		Team     string `json:"team"`
+		AgentKey string `json:"agent_key"` // scope the link to ONE agent (task #23720); required while only that scope is open
+		Via      string `json:"via"`       // which of this computer's own Hub links to push through; omitted when there is exactly one active
 	}
 	if err := decodeJSONStrict(r, &body); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
@@ -363,7 +371,13 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 			via = ids[0]
 		}
 	}
-	l, err := m.Create(body.HubLink, body.Team, "Operator", via)
+	var l live.Link
+	var err error
+	if body.AgentKey != "" {
+		l, err = m.CreateScoped(r.Context(), body.HubLink, body.Team, "Operator", via, body.AgentKey)
+	} else {
+		l, err = m.Create(body.HubLink, body.Team, "Operator", via)
+	}
 	if err != nil {
 		liveFail(w, err)
 		return

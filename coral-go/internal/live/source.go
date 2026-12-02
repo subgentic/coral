@@ -37,6 +37,8 @@ type PostRow struct {
 type ViewChoice struct {
 	Shown            map[string]bool
 	ChatKey, ChatGen string
+	// NoPosts is a one-agent link (task #23720): the board's posts are not read at all, so none can reach the frame.
+	NoPosts bool
 }
 
 // ChatRow is one message of the chosen agent's chat as a source has it: From is "person" or "agent".
@@ -74,9 +76,11 @@ func Gather(ctx context.Context, src LiveSource, c ViewChoice) (Input, error) {
 	if err != nil {
 		return Input{}, err
 	}
-	posts, err := src.Posts(ctx, maxPosts)
-	if err != nil {
-		return Input{}, err
+	var posts []PostRow
+	if !c.NoPosts {
+		if posts, err = src.Posts(ctx, maxPosts); err != nil {
+			return Input{}, err
+		}
 	}
 	var in Input
 	for _, r := range rows {
