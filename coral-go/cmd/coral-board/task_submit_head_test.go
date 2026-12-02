@@ -26,7 +26,9 @@ func TestSubmitReviewSendsTheHeadItWasGiven(t *testing.T) {
 		}
 		require.NotEmpty(t, sent, "stdout %q stderr %q requests %v", res.stdout, res.stderr, gs.requests())
 		assert.Contains(t, sent, `"head":"abc1234def5678"`, strings.Join(args, " "))
-		assert.NotContains(t, sent, worktreeHead(""), "the folder's HEAD is not what was named")
+		if h := worktreeHead(""); h != "" { // a folder with no git HEAD (a remote run ships tracked files only, task #23695) has none to send: "does not contain an empty string" would always fail
+			assert.NotContains(t, sent, h, "the folder's HEAD is not what was named")
+		}
 	}
 }
 

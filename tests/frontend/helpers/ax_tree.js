@@ -21,23 +21,30 @@ async function axNodes(Accessibility, { from } = {}) {
 async function axName(client, selector) {
     const { DOM, Accessibility } = client;
     await DOM.enable(); await Accessibility.enable();
-    // A page that repaints (a poll, an event) replaces the node between the match and the read: its nodeId is gone ("Could not find node") or the selector no longer matches. Look again, up to 8 times, as long as a node was seen under this selector;
-    // a selector that never matched is null at once (#23361: windows-tests lost a goal row this way).
-    let seen = false;
-    for (let attempt = 0; attempt < 8; attempt++) {
-        try {
-            const { root } = await DOM.getDocument({ depth: 0 });
-            const { nodeId } = await DOM.querySelector({ nodeId: root.nodeId, selector });
-            if (!nodeId) { if (seen) continue; return null; }
-            seen = true;
-            const { node } = await DOM.describeNode({ nodeId });
-            const { nodes } = await Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false });
-            const self = nodes.find(n => n.backendDOMNodeId === node.backendNodeId);
-            if (!self || self.ignored) { if (attempt < 7) continue; return null; }
-            return { name: (self.name && self.name.value) || '', role: (self.role && self.role.value) || '', description: (self.description && self.description.value) || '' }; // description: aria-describedby or aria-description, what a screen reader says after the name
-        } catch (e) { if (!seen || attempt === 7 || !/Could not find|No node|not found/i.test(String(e && e.message))) throw e; }
-    }
-    return null;
+    // A page that repaints (a poll, an event) can replace the node between the match and the read (#23361). The read is made while the page's script is paused (task #23695), so the node
+    // matched is the node read: no timer or event can swap it in between, on a fast box or a slow one (epoch lost 11 of 60 reads of a node swapped every 1 ms when it looked again instead).
+    return pausedRead(client, async () => {
+        const { root } = await DOM.getDocument({ depth: 0 });
+        const { nodeId } = await DOM.querySelector({ nodeId: root.nodeId, selector });
+        if (!nodeId) return null;
+        const { node } = await DOM.describeNode({ nodeId });
+        const { nodes } = await Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false });
+        const self = nodes.find(n => n.backendDOMNodeId === node.backendNodeId);
+        if (!self || self.ignored) return null;
+        return { name: (self.name && self.name.value) || '', role: (self.role && self.role.value) || '', description: (self.description && self.description.value) || '' }; // description: aria-describedby or aria-description, what a screen reader says after the name
+    });
+}
+
+// Runs read() while the page's script is stopped at a debugger statement this evaluate puts in the page: DOM and Accessibility answer while it is paused, nothing in the page runs until it resumes.
+async function pausedRead(client, read) {
+    const { Debugger, Runtime } = client;
+    await Debugger.enable();
+    try {
+        const paused = new Promise(resolve => client.once('Debugger.paused', resolve));
+        const held = Runtime.evaluate({ expression: 'debugger; 0' });
+        await paused;
+        try { return await read(); } finally { await Debugger.resume(); await held; }
+    } finally { await Debugger.disable(); }
 }
 
 module.exports = { axNodes, axName };

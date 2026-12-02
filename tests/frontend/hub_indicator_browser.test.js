@@ -162,7 +162,7 @@ const STATES = {
         check('not enrolled (or loading): no dot and no words', gone.state === null && gone.after === 'none' && !gone.words, JSON.stringify(gone));
         await show('connected');
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await new Promise(r => setTimeout(r, 400)); // sleep-ok: the page changes over a frame
+        await until(`(() => { const b = document.querySelector('#top-phone-bar .phone-account-btn'); return !!b && b.getBoundingClientRect().width > 0 && getComputedStyle(b, '::after').content !== 'none'; })()`, 'the phone bar\'s account button and its dot'); // the page is drawn when its button is, not after a fixed 400 ms that a slower box outran (task #23695)
         const phone = await ev(`(() => { const b = document.querySelector('#top-phone-bar .phone-account-btn'); const r = b.getBoundingClientRect(); /* on a phone the hub's state is the dot on the shared bar's account button (phone_bar.js, #11236), not a button of its own */
             return { visible: r.width > 0 && getComputedStyle(b, '::after').content !== 'none', inside: r.left >= 0 && r.right <= innerWidth, overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
         check('visible and inside the viewport at 375 px, no overflow', phone.visible && phone.inside && phone.overflow <= 0, JSON.stringify(phone));
