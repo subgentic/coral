@@ -68,7 +68,7 @@ const { install: installNA, N, stubModels } = require('./helpers/new_agent');
         await open(1440, 900, false, 'dark', ['agy'], false);
         await ev(`window.__settingsOpened = []; window.showSettingsModal = (...a) => { window.__settingsOpened.push(a); }; true`);
         await ev(`[...document.querySelectorAll('#launch-agent-pick button')].find(b => /Set up another provider/.test(b.textContent))?.click(); true`);
-        check(JSON.stringify(await ev(`window.__settingsOpened`)) === '[["agents"]]', 'the link opens Settings');
+        check(JSON.stringify(await ev(`window.__settingsOpened`)) === '[["providers"]]', 'the link opens Settings > Providers (#23841)');
         // the keyboard
         await ev(`document.querySelector('#launch-agent-pick input[value="claude"]').focus()`);
         await press('ArrowRight', 39);
