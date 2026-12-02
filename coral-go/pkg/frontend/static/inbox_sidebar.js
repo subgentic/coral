@@ -1903,7 +1903,7 @@ wrap.append(DT.el('span', 'sr-only', `${waitingOnAgent(s.review) ? ` Waiting on 
                 } else { // only Getting started is left: the approved filtered result, the card with its icon, line and Show all, above those rows (#19919, MUST-8)
                     const card = DT.el('div', 'empty-state'), hint = DT.el('p', 'empty-state-hint'), go = DT.el('button', 'btn', 'Show all'); go.type = 'button'; go.addEventListener('click', showAllNeeds); hint.append(go);
                     card.append(DT.el('p', 'empty-state-line', `Nothing waiting on ${needsTab === 'agent' ? 'an agent' : 'you'} matches ${NF.sentence(emptyFilterNames())}`), ...(emptyFilterHint() ? [DT.el('p', 'empty-state-hint', emptyFilterHint())] : []), hint); wrap.prepend(card);
-                    const chips = needsFilterChips(); if (chips.length) { const row = DT.el('div', 'nl-phone-chips nl-filter-chips'); for (const f of chips) row.append(needsFilterChip(f)); wrap.prepend(row); } // a phone shows each filter as a chip that removes it, as over the list (task #23413); the toolbar's own chip is not drawn there (#9078)
+                    const chips = needsFilterChips(); if (listed.length && chips.length) { const row = DT.el('div', 'nl-phone-chips nl-filter-chips'); for (const f of chips) row.append(needsFilterChip(f)); wrap.prepend(row); } // With no listed items the banner owns these chips; do not duplicate them above the empty card (#23714).
                 }
             }
             for (const g of needsOverflow()) {
