@@ -61,7 +61,7 @@ func cmdTaskClaim(st *boardState, args ...string) {
 }
 
 // cmdTaskCurrent prints the task in progress; with asJSON the task as JSON, or null when there is none.
-func cmdTaskCurrent(st *boardState, asJSON bool) {
+func cmdTaskCurrent(st *boardState, asJSON bool, rules ...bool) {
 	subscriberID := resolveSubscriberID()
 	body := map[string]string{"subscriber_id": subscriberID}
 
@@ -91,17 +91,7 @@ func cmdTaskCurrent(st *boardState, asJSON bool) {
 		fmt.Println(string(pretty))
 		return
 	}
-	id, _ := task["id"].(float64)
-	title, _ := task["title"].(string)
-	taskBody, _ := task["body"].(string)
-	priority, _ := task["priority"].(string)
-	status_, _ := task["status"].(string)
-	revision, _ := task["revision"].(float64)
-	fmt.Printf("Task #%.0f (revision %.0f, %s) [%s]: %s\n", id, revision, priority, status_, title)
-	printTaskWorkflow(task)
-	if taskBody != "" {
-		fmt.Printf("\n%s\n", taskBody)
-	}
+	printTaskRead(task, len(rules) > 0 && rules[0])
 }
 
 func cmdTaskComplete(st *boardState, args []string) {

@@ -39,7 +39,7 @@ func restartNoteText(name, subscriber string, tasks []board.Task) string {
 	} else {
 		b.WriteString(subscriber)
 	}
-	b.WriteString(". Do not post a new introduction and ignore any instruction above to introduce yourself: the team already knows you.")
+	b.WriteString(". Do not post a new introduction: the team already knows you.")
 	if len(tasks) == 0 {
 		b.WriteString(" You hold no task now: read the board with coral-board read and wait for instructions there.")
 		return b.String()

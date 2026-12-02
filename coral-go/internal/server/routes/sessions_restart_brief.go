@@ -50,3 +50,14 @@ func withRestartBrief(prompt, brief string) string {
 	}
 	return strings.TrimRight(prompt, "\n") + "\n\n" + brief
 }
+
+// restartHandoff is the single insertion point for restart-only task and team
+// context. Keep it out of the stored prompt and the first-join action prompt.
+func (h *SessionsHandler) restartHandoff(ctx context.Context, p *restartPlan) string {
+	note := h.restartNote(ctx, p)
+	brief := h.restartBrief(ctx, p)
+	if brief != "" {
+		note += "\n\n" + brief
+	}
+	return note
+}

@@ -56,12 +56,13 @@ Subcommands:
 	case "claim":
 		cmdTaskClaim(st, taskArgs...)
 	case "current":
-		cmdTaskCurrent(st, clihelp.HasFlag(taskArgs, "--json"))
+		cmdTaskCurrent(st, clihelp.HasFlag(taskArgs, "--json"), clihelp.HasFlag(taskArgs, "--rules"))
 	case "detail":
 		wantJSON := clihelp.HasFlag(taskArgs, "--json")
-		taskArgs = clihelp.WithoutFlag(taskArgs, "--json") // task detail always prints JSON; --json is accepted so a script can say so
+		withRules := clihelp.HasFlag(taskArgs, "--rules")
+		taskArgs = clihelp.WithoutFlag(clihelp.WithoutFlag(taskArgs, "--json"), "--rules")
 		if len(taskArgs) == 0 {
-			cmdTaskCurrent(st, wantJSON)
+			cmdTaskCurrent(st, wantJSON, withRules)
 			return
 		}
 		id, err := strconv.ParseInt(taskArgs[0], 10, 64)
@@ -98,6 +99,10 @@ Subcommands:
 			task["id"] = float64(id)
 		} // a historical snapshot still records the version this caller read
 		noteSeenRound(st.Project, task)
+		if !wantJSON {
+			printTaskRead(task, withRules)
+			return
+		}
 		pretty, _ := json.MarshalIndent(task, "", "  ")
 		fmt.Println(string(pretty))
 	case "show":
@@ -146,11 +151,11 @@ Subcommands:
   list [--json] [--goal ID]        Every task, or one goal's; --json prints the tasks as a JSON array
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
-  current                          Show your current in-progress task
+  current [--rules] [--json]         Show your current task; --rules includes team instructions
   edit <id> --title TEXT [--priority P]  Edit text as a new version (Operator or active orchestrator only)
   edit <id> --restore-version K     Restore old text as a new version; --base-version K refuses a concurrent edit
   history <id>                     Immutable text versions, editors, times and field diffs
-  detail <id> [--version K] [--json]             Read task instructions, inputs and results (always JSON; --json is accepted)
+  detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
   show <id> [--json]               A task for a person: title, status, assignee, body, outcome, result message and its
                                    artifacts' coral:// links (--json: those fields as one JSON object)
   unlanded [--ref main] [--since 7d] [--repo DIR] [--json]
@@ -343,3 +348,37 @@ func taskInBacklog(task map[string]any) bool {
 }
 
 const backlogHint = "Backlog tasks are yours when assigned to you, but a bare claim skips them: claim one by number with 'task claim N'."
+
+// printTaskRead keeps the assigned work first and preserves workflow evidence.
+// Instructions are opt-in; effective_instructions is the canonical resolved copy.
+func printTaskRead(task map[string]any, rules bool) {
+	fmt.Printf("Task #%v (revision %v, %v) [%v]: %v\n", task["id"], task["revision"], task["priority"], task["status"], task["title"])
+	if body, _ := task["body"].(string); body != "" {
+		fmt.Printf("\n%s\n", body)
+	}
+	workflow, _ := task["workflow"].(map[string]any)
+	evidence := make(map[string]any)
+	for key, value := range workflow {
+		if key != "instructions" && key != "effective_instructions" && key != "team_mode" {
+			evidence[key] = value
+		}
+	}
+	if len(evidence) > 0 {
+		data, _ := json.MarshalIndent(evidence, "", "  ")
+		fmt.Printf("\nWorkflow inputs and outputs:\n%s\n", data)
+	}
+	if rules {
+		instructions, _ := workflow["effective_instructions"].(string)
+		if instructions == "" {
+			instructions, _ = workflow["instructions"].(string)
+		}
+		if instructions == "" {
+			if mode, ok := workflow["team_mode"].(map[string]any); ok {
+				instructions, _ = mode["instructions"].(string)
+			}
+		}
+		if instructions != "" {
+			fmt.Printf("\nRules:\n%s\n", instructions)
+		}
+	}
+}

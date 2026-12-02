@@ -54,7 +54,7 @@ func checkKnownFlags(args []string) error {
 	case "status":
 		spec = clihelp.FlagSpec{Bools: []string{"--activity", "--json"}, Values: []string{"--board"}}
 	case "search":
-		spec = clihelp.FlagSpec{Bools: []string{"--json", "--team", "--all", "--operator-history", "--system"}, Values: []string{"--from", "--since", "--until", "--sort", "--limit", "--cursor", "--mentions", "--source", "--state", "--goal", "--assignee", "--agent", "--author"}, Positional: 1}
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--team", "--all", "--operator-history", "--system", "--include-current"}, Values: []string{"--from", "--since", "--until", "--sort", "--limit", "--cursor", "--mentions", "--source", "--state", "--goal", "--assignee", "--agent", "--author"}, Positional: 1}
 	case "queue":
 		spec = jsonOnly
 	case "resource":
@@ -106,11 +106,11 @@ func checkKnownFlags(args []string) error {
 		case "list":
 			spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--goal"}}
 		case "current":
-			spec = jsonOnly
+			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}}
 		case "goal":
 			spec = clihelp.FlagSpec{Positional: 2}
 		case "detail":
-			spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--version"}, Positional: 1} // task detail N --version K reads an earlier version of the task (the census, #17860: the table refused it)
+			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}, Values: []string{"--version"}, Positional: 1} // task detail N --version K reads an earlier version of the task (the census, #17860: the table refused it)
 		case "show":
 			spec = clihelp.FlagSpec{Bools: []string{"--json"}, Positional: 1}
 		default:

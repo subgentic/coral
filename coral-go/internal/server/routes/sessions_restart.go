@@ -517,8 +517,8 @@ func (h *SessionsHandler) restartCommand(ctx context.Context, p *restartPlan) (s
 		BoardLabel:      h.boardLabel(p.board),
 		Role:            naming.SubscriberID(p.displayName, p.agentType),
 		PostedBefore:    h.postedBefore(ctx, p.board, naming.SubscriberID(p.displayName, p.agentType)), // a member that has posted is not asked to introduce itself again (#17641)
-		Prompt:          withRestartBrief(p.prompt, h.restartBrief(ctx, p)),                            // the task it held, for this launch only (#16893)
-		RestartNote:     h.restartNote(ctx, p),                                                         // the restart tells the agent its name and tasks, and not to introduce itself again (#17411)
+		Prompt:          p.prompt,                                                                      // the stored task prompt
+		RestartNote:     h.restartHandoff(ctx, p),                                                      // the single restart-only context insertion point
 		PromptOverrides: promptOverrides(userSettings),
 		BoardType:       p.boardType,
 		Capabilities:    p.caps,

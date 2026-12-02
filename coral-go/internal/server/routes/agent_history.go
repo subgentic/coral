@@ -172,6 +172,15 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 		}
 		sessions = named
 	}
+	if p.excludeSessionID != "" {
+		kept := sessions[:0]
+		for _, item := range sessions {
+			if item.SessionID != p.excludeSessionID {
+				kept = append(kept, item)
+			}
+		}
+		sessions = kept
+	}
 	phrases, terms := parseSearchQuery(p.query)
 	for _, item := range sessions {
 		room := maxHistoryMatches - len(allMatches)
@@ -198,6 +207,7 @@ type historySearch struct {
 	roles            map[string]bool
 	includeAncestors bool
 	targetSessionID  string
+	excludeSessionID string
 	agent            string    // only the sessions of this agent name (the board search's --agent)
 	since, until     time.Time // only turns at or after since and before until; zero is open
 	limit, offset    int

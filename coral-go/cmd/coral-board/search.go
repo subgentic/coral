@@ -27,7 +27,7 @@ Coral's own notices (the task queue's) are left out; --system brings them back. 
 --since and --until take a time such as 2026-11-17T09:00:00Z, a date (2026-11-17, UTC) or how long ago (30m, 6h, 2d, 1w).
 --source takes messages, tasks, goals, history (comma-separated; goal, task and chat are read as such). --state takes open (every task still to do, every goal not closed), a task's status (pending, in_progress, review_pending,
 blocked, draft, completed, skipped) or a goal's state (proposed, active, done, dropped, blocked); --assignee NAME narrows the tasks to one assignee. Several filters must all hold.
---agent and --author narrow the past chats (an agent's name; who spoke). Chat turns in full: coral-agent history search / context.`
+--agent and --author narrow the past chats (an agent's name; who spoke). The current chat is excluded by default; --include-current includes it. Chat turns in full: coral-agent history search / context.`
 
 // searchDefaultLimit is how many hits a search prints when --limit is not given.
 const searchDefaultLimit = 15
@@ -46,6 +46,7 @@ func cmdSearch() {
 	source, state, goal, assignee := fs.String("source", "", ""), fs.String("state", "", ""), fs.String("goal", "", ""), fs.String("assignee", "", "")
 	agent, author := fs.String("agent", "", ""), fs.String("author", "", "")
 	asJSON := fs.Bool("json", false, "")
+	includeCurrent := fs.Bool("include-current", false, "")
 	team, all, op := fs.Bool("team", false, ""), fs.Bool("all", false, ""), fs.Bool("operator-history", false, "")
 	system := fs.Bool("system", false, "")
 	clihelp.ParseFlags(fs, rest, func() string { return searchUsage })
@@ -68,6 +69,9 @@ func cmdSearch() {
 		clierr.Exit1()
 	}
 	vals := url.Values{"q": {text}}
+	if *includeCurrent {
+		vals.Set("include_current", "1")
+	}
 	for k, v := range map[string]string{"from": *from, "mentions": *mentions, "since": searchTime(*since, time.Now()), "until": searchTime(*until, time.Now()), "sort": *sortBy, "limit": *limit, "cursor": *cursor, "source": *source, "state": *state, "goal": *goal, "assignee": *assignee, "agent": *agent, "author": *author} {
 		if v != "" {
 			vals.Set(k, v)
