@@ -176,6 +176,7 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
             }
             const body = el('div', 'provider-card-body'); body.dataset.type = type; body.hidden = true;
             const line = el('p', 'provider-body-status sv-hint', statusOf(type)); // the open tab's status, at the top of its panel
+            if (head.classList.contains('is-sole-ready')) line.hidden = true; // the status above already says it is ready: no 'Installed' under it (#23854)
             const none = el('p', 'provider-no-thinking sv-hint'); none.hidden = true; none.setAttribute('role', 'status');
             body.append(line, none);
             if (type === signin.type) body.prepend(signinBox());

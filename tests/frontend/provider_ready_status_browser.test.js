@@ -1,4 +1,4 @@
-// #23842: the one provider this computer has, found, reads as a status ("✓Claude: ready (detected)") and not as a button: no box, no pointer, not a radio in the tab order, role status. With several providers the strip stays a choice. 1280 and 390 px.
+// #23842: the one provider this computer has, found, reads as a status ("✓Claude: ready (detected)") and not as a button: no box, no pointer, not a radio in the tab order, role status, and (#23854) no 'Installed' label repeating it in the panel. With several providers the strip stays a choice and the panel keeps its status. 1280 and 390 px.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { coralReady } = require('./helpers/wait');
@@ -33,13 +33,17 @@ const { install: installNA, stubModels, stubCliChecks } = require('./helpers/new
             check(d.bg === 'rgba(0, 0, 0, 0)' && d.border === '0px', `${tag}: no fill, no border: ${d.bg} ${d.border}`);
             check(d.radioHidden && d.radioChecked && d.value === 'claude', `${tag}: the form still has Claude: ${JSON.stringify([d.radioHidden, d.radioChecked, d.value])}`);
             check(!d.side, `${tag}: nothing scrolls sideways`);
+            // #23854: the panel under it does not repeat the status with an 'Installed' label
+            const lbl = await ev(`[...document.querySelectorAll('#launch-agent-pick .provider-card-body:not([hidden]) .provider-body-status')].filter(e => e.getClientRects().length > 0).map(e => e.textContent)`);
+            check(lbl.length === 0, `${tag}: no Installed label under the ready status: ${JSON.stringify(lbl)}`);
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/ready_${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             // several found: still a choice
             await open(w, h, mobile, ['agy']);
-            const m = await ev(`({ sole: !!document.querySelector('#launch-agent-pick .is-sole-ready'), radios: document.querySelectorAll('#launch-agent-pick .provider-strip input[type=radio]:not([hidden])').length })`);
+            const m = await ev(`({ sole: !!document.querySelector('#launch-agent-pick .is-sole-ready'), radios: document.querySelectorAll('#launch-agent-pick .provider-strip input[type=radio]:not([hidden])').length, status: [...document.querySelectorAll('#launch-agent-pick .provider-card-body:not([hidden]) .provider-body-status')].filter(e => e.getClientRects().length > 0).map(e => e.textContent) })`);
             check(!m.sole && m.radios >= 2, `${tag}: with several providers the strip is still a choice: ${JSON.stringify(m)}`);
+            check(m.status.length === 1 && /^Installed/.test(m.status[0]), `${tag}: with several providers the open panel still names its status: ${JSON.stringify(m.status)}`);
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'ready provider status:\n  ' + problems.join('\n  '));
-    console.log('PASS a lone detected provider reads as a status (check, Claude: ready (detected)), not a button; several providers stay a choice; 1280 and 390');
+    console.log('PASS a lone detected provider reads as a status (check, Claude: ready (detected)), not a button, with no Installed label under it; several providers stay a choice; 1280 and 390');
 })().catch(e => { console.error(e); process.exit(1); });
