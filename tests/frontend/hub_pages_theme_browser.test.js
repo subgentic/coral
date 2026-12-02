@@ -30,16 +30,16 @@ for (const page of ['signin', 'enroll']) assert.match(fs.readFileSync(path.join(
             })()`);
         };
         for (const system of ['light', 'dark']) {
-            assert.equal(await run({ system, hub: true }), system, `a hub page with nothing saved follows the system (${system})`);
+            assert.equal(await run({ system, hub: true }), 'dark', `a hub page with nothing saved is dark (${system} system, #23847)`);
             assert.equal(await run({ system, hub: true, saved: 'dark' }), 'dark', 'a saved dark is kept');
             assert.equal(await run({ system, hub: true, saved: 'light' }), 'light', 'a saved light is kept');
             assert.equal(await run({ system, hub: true, saved: 'system' }), system, 'a saved system follows the system');
-            assert.equal(await run({ system, hub: true, saved: 'GhostV3' }), system, 'a saved value that is not a theme is not one');
-            assert.equal(await run({ system }), system, 'this computer\'s own sign-in and password pages (no boot flag, not a hub page) follow the system too (#15234)');
-            assert.equal(await run({ system, boot: '{"mode":"local"}' }), system, 'the dashboard on this computer follows the system with nothing saved (#15234)');
+            assert.equal(await run({ system, hub: true, saved: 'GhostV3' }), 'dark', 'a saved value that is not a theme is not one');
+            assert.equal(await run({ system }), 'dark', 'this computer\'s own sign-in and password pages (no boot flag, not a hub page) are dark with nothing saved (#23847)');
+            assert.equal(await run({ system, boot: '{"mode":"local"}' }), 'dark', 'the dashboard on this computer is dark with nothing saved (#23847)');
             assert.equal(await run({ system, boot: '{"mode":"local"}', saved: 'dark' }), 'dark', 'a dark chosen on this computer is kept');
-            assert.equal(await run({ system, boot: '{"mode":"cloud"}' }), system, 'the dashboard through the hub follows the system');
+            assert.equal(await run({ system, boot: '{"mode":"cloud"}' }), 'dark', 'the dashboard through the hub is dark with nothing saved (#23847)');
         }
-        console.log('PASS the hub pages follow the system theme when nothing is saved');
+        console.log('PASS the hub pages are dark when nothing is saved; a saved system follows the system');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -15,7 +15,8 @@ const S = `(window.__coralStatic || '/static/')`;
         const paint = () => ev(`(() => { const q = s => document.querySelector(s); const out = {}; for (const [k, s] of [['tab', '.nav-tab.active, [role=tab][aria-selected=true]'], ['btn', '#inbox-local .btn, #group-table-view .btn, .btn'], ['row', '.sidebar-pane[data-pane="hub-inbox"] .sidebar-item.active, .inbox-nav-item.active, .sidebar-pane .active']]) { const e = q(s); if (e) { const c = getComputedStyle(e); out[k] = c.color + ' on ' + c.backgroundColor; } } return out; })()`);
         for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
-            await media('light'); await ev(`try { localStorage.removeItem('coral-theme'); } catch (_) {} true`);
+            await media('light'); await ev(`try { localStorage.setItem('coral-theme', 'system'); } catch (_) {} true`); // a saved System follows the browser (nothing saved is Dark, #23847)
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`try { localStorage.setItem('coral-theme', 'system'); } catch (_) {} true`);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(INBOX_WORLD);
