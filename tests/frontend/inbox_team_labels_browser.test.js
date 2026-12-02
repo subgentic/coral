@@ -141,6 +141,11 @@ const TASKS = { local: [{ id: 7, board_id: 'alpha', title: 'Local task', priorit
                         for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.b,b.b)-Math.max(a.t,b.t)>2&&Math.min(a.r,b.r)-Math.max(a.l,b.l)>0.5)out.push({row:r.querySelector('.ir-name')?.textContent,a:a.k,b:b.k,aR:Math.round(a.r),bL:Math.round(b.l)});}}
                     return {out,inj,ann};})()`);
                 await shot(`team-labels-hub-long-${label}`,'dark');
+                if(label==='390'){ // the old guard's 44 px tap area (task #23683), kept: the clamp is at the cell's edge (the ellipsis), and the 12 px overflow-clip-margin keeps the link's padding hit-testable
+                    const tap=await ev(`(()=>{const r=document.querySelector('.ia-table .ir-row[data-key]'),c=r.querySelector('.ir-team'),a=c.querySelector('.team-label-link'),cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect(),cs=getComputedStyle(c);const x=ar.left+Math.min(20,ar.width/2),hit=y=>{const e=document.elementFromPoint(x,y);return !!e&&(e===a||a.contains(e))};const rg=document.createRange();rg.selectNodeContents(c);let right=0;for(const q of rg.getClientRects())right=Math.max(right,Math.min(q.right,cr.right));return {linkH:Math.round(ar.height),cellH:Math.round(cr.height),clip:cs.overflowX+'/'+cs.overflowClipMargin,textRight:Math.round(right),cellRight:Math.round(cr.right),hitAbove:hit(ar.top+2),hitBelow:hit(ar.bottom-2),hitMid:hit(ar.top+ar.height/2)};})()`);
+                    console.log('team tap geometry (390): '+JSON.stringify(tap));
+                    check(`390: the team link keeps its 44 px tap area (hit-tests 2 px inside its top and bottom edges) and its text ends at the cell's edge (task #23703, #23683)`,tap.linkH>=44&&tap.hitAbove&&tap.hitBelow&&tap.hitMid&&tap.textRight<=tap.cellRight+0.5,JSON.stringify(tap));
+                }
                 check(`${label}: a long 'team · computer' label and a long uploader name stay in their own tracks: no cell's content runs over its neighbour (task #23703)`,hubOver.inj>=1&&hubOver.out.length===0,JSON.stringify(hubOver));
             }
             await panel();
