@@ -32,16 +32,22 @@ export const words = e => `${e.rows.length} on ${e.label} (offline, last seen ${
 /** A short text for a table's signature: it changes when what is listed does. */
 export const signature = servers => offline(servers).map(e => [e.id, e.at, e.rows.length]);
 
-/** The read-only block: one heading per computer and its lines, all as text. */
+/** Cached items are collapsed separately from the live list; expansion never offers writes. */
 export function node(servers) {
     const list = offline(servers);
     if (!list.length) return null;
     const wrap = el('div', 'inbox-last-seen');
     wrap.setAttribute('aria-label', 'Last seen on offline computers: not counted, no actions');
+    const details = el('details'), count = list.reduce((n, e) => n + e.rows.length, 0);
+    details.append(el('summary', '', `${count} ${count === 1 ? 'item' : 'items'} on ${list.length} offline ${list.length === 1 ? 'computer' : 'computers'}`));
+    details.append(el('p', 'inbox-last-seen-note', 'Last known items. Reconnect these computers to check what still needs you. These items are not included in the live count.'));
     for (const e of list) {
-        wrap.append(el('strong', 'inbox-last-seen-head', words(e)));
-        for (const r of e.rows) wrap.append(el('div', 'inbox-last-seen-row', `${r.kind}: ${r.line}`));
+        const group = el('section'), rows = el('ul');
+        group.append(el('h3', 'inbox-last-seen-head', words(e)), rows);
+        for (const r of e.rows) rows.append(el('li', 'inbox-last-seen-row', `${r.kind}: ${r.line}`));
+        details.append(group);
     }
+    wrap.append(details);
     return wrap;
 }
 
