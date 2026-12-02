@@ -461,6 +461,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         body.append(status);
         if (inbox && !model.error && (model.partial || (model.versionless && model.versionless.length))) body.append(partialLine());
         if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) status.append(el('span', 'empty-state-hint', 'An agent shares a file when it finishes a task with one; you can ask an agent to share a file as an artifact.')); // inside the line's own element: one block, the family's gap
+        if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) hooks.emptyExtra?.(status); // a goal's empty list says where the team's other files are (#15244)
         if (model.error && !model.notFound) body.append(btn('btn btn-small team-artifacts-retry', 'Retry', () => {
             // A label timeout needs another board-list read, not only the same artifact answer. Do not await a possibly offline list: the fresh artifact read has its own bounded label wait.
             if (retryLabels) importOnce('./board_fetch.js').then(m => m.fetchProjects()).catch(() => {});
