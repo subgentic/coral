@@ -103,3 +103,19 @@ func TestAClaimWithRunRefusesARemoteWindowsResourceWhereALocalOneRuns(t *testing
 		t.Fatalf("a remote Windows resource refuses: exited=%v %q", exited, out)
 	}
 }
+
+func TestRemoteDefinitionWithLocalGrantNeverRunsLocally(t *testing.T) {
+	inTempRepo(t)
+	marker := "remote-command-was-run"
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"mac","where":"here"}`, how: `{"name":"epoch-go","slots":2,"machine":"epoch","where":"remote"}`}
+	out, exited := runResourceBoth(t, s, "claim", "epoch-go", "--run", "--", "touch "+marker)
+	if !exited {
+		t.Fatalf("inconsistent grant must refuse: %s", out)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("remote command ran locally: %v", err)
+	}
+	if !strings.Contains(out, "nothing was run") {
+		t.Fatalf("refusal must explain result: %s", out)
+	}
+}

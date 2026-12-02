@@ -19,6 +19,7 @@ import (
 
 // Errors a caller can tell apart.
 var (
+	ErrWrongTarget = errors.New("resourcequeue: existing hold is on another resource; release it before claiming the named target")
 	ErrNoResource  = errors.New("resourcequeue: no such resource")
 	ErrNotAllowed  = errors.New("resourcequeue: this agent may not use this resource")
 	ErrQueueFull   = errors.New("resourcequeue: this agent has too many entries waiting")
@@ -487,6 +488,20 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		return Result{}, ErrNotAllowed
 	}
 	if e := q.entryFor(key, who.Agent); e != nil {
+		actual := e.Member
+		if actual == "" {
+			actual = e.Resource
+		}
+		compatible := actual == key || e.Resource == key
+		for _, member := range r.Members {
+			if member == actual && q.capable(q.res[member], r.Needs) {
+				compatible = true
+			}
+		}
+		if !compatible {
+			q.unlockEmit()
+			return Result{}, fmt.Errorf("%w (requested %s, held %s)", ErrWrongTarget, key, actual)
+		}
 		e.join(who.RunID, who.RunPID)
 		if e.Waiting() {
 			e.Polled = q.now()

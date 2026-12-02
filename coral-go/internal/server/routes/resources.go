@@ -116,6 +116,8 @@ func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, resourcequeue.ErrNotAllowed):
 		writeError(w, http.StatusForbidden, "not_allowed", err.Error())
+	case errors.Is(err, resourcequeue.ErrWrongTarget):
+		writeError(w, http.StatusConflict, "wrong_resource_target", err.Error())
 	case errors.Is(err, resourcequeue.ErrQueueFull):
 		writeError(w, http.StatusConflict, "queue_full", err.Error())
 	case errors.Is(err, resourcequeue.ErrNotHolder):
