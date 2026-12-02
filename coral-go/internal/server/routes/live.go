@@ -373,7 +373,7 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var l live.Link
 	var err error
-	if body.AgentKey != "" {
+	if strings.TrimSpace(body.AgentKey) != "" { // a blank key is no scope: it is the team link, which is shut while only the one-agent scope is open (403)
 		l, err = m.CreateScoped(r.Context(), body.HubLink, body.Team, "Operator", via, body.AgentKey)
 	} else {
 		l, err = m.Create(body.HubLink, body.Team, "Operator", via)
