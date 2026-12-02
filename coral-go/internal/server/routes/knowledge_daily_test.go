@@ -71,7 +71,7 @@ func TestTheDailySwitchMakesAndSwitchesTheTeamsOneJob(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, false, out["enabled"])
 	assert.Equal(t, false, out["job"])
-	assert.Equal(t, false, out["auto_apply"], "applying by itself is off until the Operator says so")
+	assert.Equal(t, true, out["auto_apply"], "applying by itself is on until a team turns it off (#23785)")
 	code, out = r.call("PUT", dailyBase, `{"enabled":true}`, false)
 	require.Equal(t, http.StatusOK, code, out)
 	assert.Equal(t, true, out["enabled"])
@@ -126,7 +126,7 @@ func TestAnAgentCannotChangeATeamsDailyKnowledge(t *testing.T) {
 	}
 	jobs, _ := store.NewScheduleStore(r.h.db).ListScheduledJobs(context.Background(), false)
 	assert.Empty(t, jobs)
-	assert.False(t, readFlag(t, r, "auto_apply"))
+	assert.True(t, readFlag(t, r, "auto_apply"), "an agent did not change the default")
 	// and it can read the status, as it can read the knowledge
 	code, _ := r.call("GET", dailyBase, "", true)
 	assert.Equal(t, http.StatusOK, code)

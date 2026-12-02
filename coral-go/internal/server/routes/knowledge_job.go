@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/background"
+	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -15,6 +17,44 @@ import (
 // SetKnowledgeScheduler gives the scheduler the body of a knowledge job.
 func (h *SessionsHandler) SetKnowledgeScheduler(s *background.JobScheduler) {
 	s.SetKnowledgeRunFn(h.runKnowledgeJob)
+	go func() { // every awake team gets its nightly job without anyone switching it on (#23785)
+		defer safego.Recover("routes/knowledge jobs")
+		time.Sleep(2 * time.Minute)
+		for {
+			h.EnsureKnowledgeJobs(context.Background())
+			time.Sleep(6 * time.Hour)
+		}
+	}()
+}
+
+// EnsureKnowledgeJobs makes the nightly knowledge job of every awake team that has none and never had one made by the server. A job a person deleted is not made again; one they switched off stays off. It returns the teams it made a job for.
+func (h *SessionsHandler) EnsureKnowledgeJobs(ctx context.Context) []string {
+	if h.ss == nil || h.db == nil {
+		return nil
+	}
+	names, err := h.ss.GetAwakeBoardNames(ctx)
+	if err != nil {
+		return nil
+	}
+	var made []string
+	ss := store.NewScheduleStore(h.db)
+	for _, team := range names {
+		if !h.TeamHasKnowledgeToDistill(ctx, team) || background.KnowledgeJobSeeded(h.cfg.CoralDir(), team) {
+			continue
+		}
+		knowledgeSwitchMu.Lock()
+		if h.knowledgeJobOf(ctx, team) == nil {
+			nj := background.NewKnowledgeJob(team)
+			if _, err := ss.CreateScheduledJob(ctx, &nj); err == nil {
+				_ = background.MarkKnowledgeJobSeeded(h.cfg.CoralDir(), team)
+				made = append(made, team)
+			}
+		} else {
+			_ = background.MarkKnowledgeJobSeeded(h.cfg.CoralDir(), team)
+		}
+		knowledgeSwitchMu.Unlock()
+	}
+	return made
 }
 
 // TeamHasKnowledgeToDistill says a team of this computer exists (a saved team with members, or a board with live agents): the check a knowledge job's creation makes.
@@ -46,6 +86,7 @@ func (h *SessionsHandler) runKnowledgeJob(ctx context.Context, job store.Schedul
 			}
 			return cli.Call(ctx, system, content)
 		},
+		LockWait: 40 * time.Minute, CallGap: 3 * time.Second,
 		ApplyAutomatically: func(t string) bool { return h.knowledgeAutoApply(ctx, t) },
 	}
 	return a.Run(ctx, team)
