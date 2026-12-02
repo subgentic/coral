@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Coral",
   "short_name": "Coral",
-  "description": "Your coding agents, one team: a question, a permission or a file to review lands in one Inbox, on your laptop or your phone.",
+  "description": "Answer and review in one Inbox for your coding agents: a question, a permission or a file to review lands there, on your laptop or your phone.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
