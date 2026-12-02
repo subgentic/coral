@@ -47,3 +47,4 @@
  .goal-artifacts-list .list-bar-search-row > .share-drop-add { order: 3; flex: none; min-height: 44px; }
  .goal-artifacts-list .share-drop-add > :is(.material-icons, .share-drop-tail) { display: none; }
  .goal-artifacts-list .list-bar-search-row > .list-bar-toggle { display: none; } /* mock v4's phone row is Sort, Group, Upload; the filters stay on a wider screen */
+}
