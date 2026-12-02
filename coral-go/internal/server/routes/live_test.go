@@ -82,6 +82,7 @@ func TestLiveRoutesAreClosedWhileTheGateIsShut(t *testing.T) {
 	require.False(t, live.Open)
 	_, h := setupBoardTestServer(t)
 	lh := NewLiveHandler(h)
+	lh.oneAgent = false // the one-agent scope is open in the real gate (task #23720): this is the fully shut state
 	for _, c := range liveRoutes() {
 		code, out := c.do(lh, "", livePerson)
 		assert.Equal(t, http.StatusNotFound, code, c.method+" "+c.path)
@@ -354,6 +355,7 @@ func TestTheLiveTickerDoesNothingWhileTheGateIsShutAndPushesWhenOpen(t *testing.
 		return []byte(`{"ok":true}`), nil
 	}
 	shut := NewLiveHandler(h)
+	shut.oneAgent = false // fully shut: the real gate has the one-agent scope open (task #23720)
 	shut.machineID = func() (string, error) { return "machine-1", nil }
 	done := make(chan struct{})
 	go func() { shut.Run(ctx, send, time.Millisecond); close(done) }()
