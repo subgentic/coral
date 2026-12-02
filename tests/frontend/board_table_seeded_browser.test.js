@@ -12,6 +12,9 @@ const BASE = require('./test_base').BASE;
 const { sqliteExec } = require('./helpers/sqlite'); // the sqlite3 tool when there is one, else Node's own SQLite: a Windows machine has no sqlite3 (#8797)
 const { removeBoards } = require('./helpers/board_cleanup');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
+// Not on epoch (task #23695): seeding 2,100 messages through the real API is CPU-bound, and epoch's 2016 Xeon is about 3.4 times slower per thread than the Mac, so the
+// suite ran 290 s against its own 270 s budget there (the Mac: 69 s). The budget is not raised; the suite runs on the Macs and frontier instead.
+if (require('node:os').hostname().split('.')[0] === 'epoch') { console.log('board_table_seeded_browser: SKIPPED (epoch: too slow per thread for the seeded board, task #23695)'); process.exit(0); }
 const OWN_BUDGET_MS = Number(process.env.CORAL_SEEDED_BUDGET_MS) || 270000; // under the cdp-timeout above: the suite stops itself, cleaned up, before the runner would kill it (a killed suite cannot delete its board: each timed-out attempt left one, #10947)
 
 const B = 'seeded-8047-' + (Date.now() % 100000);

@@ -15,7 +15,7 @@ const HEX = t => (t.charCodeAt(1).toString(16) + 'a').padEnd(64, 'c').slice(0, 6
         await Page.enable(); await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch, TEAMS = ${JSON.stringify(TEAMS)}, HEX = t => (t.charCodeAt(1).toString(16) + 'a').padEnd(64, 'c').slice(0, 64);
-            window.__r = { inflight: 0, max: 0, reads: {}, projects: 0, legacy: 0 };
+            window.__r = { inflight: 0, max: 0, reads: {}, done: {}, delay: {}, projects: 0, legacy: 0 };
             const later = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: the stub team answers after a fixed time, as a team through the Hub does
             const json = b => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } });
             window.fetch = (u, o) => { const originalURL = new URL(String(u), location.href);
@@ -25,7 +25,7 @@ const HEX = t => (t.charCodeAt(1).toString(16) + 'a').padEnd(64, 'c').slice(0, 6
                     const boards = Object.fromEntries(TEAMS.map(t => [t, [{id:'a-'+t,uri:'coral://artifacts/'+HEX(t),tags:['for review'],name:t+'.html',created_at:'2026-11-04T00:00:0'+t.slice(1)+'Z',available:true}]]));
                     const page = window.__reviewFixturePage(originalURL, location.href, boards);
                     window.__r.inflight++; window.__r.max = Math.max(window.__r.max, window.__r.inflight);
-                    return later(500).then(() => { window.__r.inflight--; return json(page); });
+                    return later((window.__r.delay || {})[key] ?? 500).then(() => { window.__r.inflight--; window.__r.done[key] = (window.__r.done[key] || 0) + 1; return json(page); });
                 }
                 const url = window.__reviewFixtureURL(String(u), location.href), p = url.pathname;
                 if (p === '/api/board/projects') { window.__r.projects++; return Promise.resolve(json(TEAMS.map(t => ({ project: t })))); }
@@ -47,11 +47,14 @@ const HEX = t => (t.charCodeAt(1).toString(16) + 'a').padEnd(64, 'c').slice(0, 6
 
         // 1: a link when nothing is loaded: the item's own team is read, not all eight (one team: 500 ms)
         // coral-hub's worst case (#13151): the first full scan is still running (the sidebar counts still 0) when the click comes
-        await ev(`(async () => { const M = await import(${S} + 'inbox_reviews.js'); window.__scan = M.refreshReviews(true); return true; })()`);
+        // the scan's page answers after 4 s here, so the order says it, not the box's speed (task #23695: a 1500 ms limit tuned on the Mac failed on a 3.4x slower Linux box at 1786 ms)
+        await ev(`(async () => { window.__r.delay = { 'for review': 4000 }; window.__r.done = {}; const M = await import(${S} + 'inbox_reviews.js'); window.__scan = M.refreshReviews(true); return true; })()`);
         const cold = await viewerShown('t3');
-        console.log(`cold link: the viewer of t3.html on screen after ${cold} ms`);
+        const at = await ev(`({ scanDone: window.__r.done['for review'] || 0, own: window.__r.reads.target || 0 })`);
+        console.log(`cold link: the viewer of t3.html on screen after ${cold} ms, ${JSON.stringify(at)}`);
         assert.ok(cold >= 0, "the requested file's viewer is on screen");
-        assert.ok(cold < 1500, `a link opens from its own team's read, not a scan of eight teams (500 ms each): ${cold} ms`);
+        assert.ok(at.own >= 1 && at.scanDone === 0, `a link opens from its own read while the scan is still out, not after it: ${JSON.stringify(at)}`);
+        await ev(`window.__r.delay = {}; true`);
         await waitFor(`!window.__r.inflight`, 'the background scan ends', 15000);
         assert.equal(await ev(`window.__r.reads['for review']`), 1, 'cold click joins one protected review window');
         assert.equal(await ev(`window.__r.legacy`), 0, 'no per-board scans');
