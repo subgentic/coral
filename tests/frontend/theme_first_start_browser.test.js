@@ -1,4 +1,4 @@
-// First start follows the system, and the Themes dialog says what to do (#15234, walk 11 H3): a page with no chosen theme is light on a phone set to light and dark on one set to dark (it no longer opens dark whatever
+// First start is dark (#23847; it followed the system, #15234), and the Themes dialog says what to do (#15234, walk 11 H3): a page with no chosen theme is light on a phone set to light and dark on one set to dark (it no longer opens dark whatever
 // the phone says), a chosen theme wins over the system, the dialog's Load button says 'Use theme', and Save and apply with no name tells what to type and puts the cursor in the name box. 1280 and 390 px; isolated dev server.
 'use strict';
 const { connect } = require('./agent_view_harness');
@@ -16,14 +16,26 @@ const { coralReady } = require('./helpers/wait');
     const scheme = v => Emulation.setEmulatedMedia({ media: '', features: [{ name: 'prefers-color-scheme', value: v }] });
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: `window.__firstTheme = null; new MutationObserver(() => { if (window.__firstTheme === null) window.__firstTheme = document.documentElement.getAttribute('data-theme'); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-theme'] });` });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await load(); await api('PUT', '/api/settings', { custom_theme: '', theme: '' });
-            for (const [sys, want] of [['light', 'light'], ['dark', 'dark']]) {
+            // No saved choice starts dark whatever the system says (#23847); the first value the page ever gets is dark, so there is no light flash; Settings > Appearance shows Dark.
+            for (const sys of ['light', 'dark']) {
                 await scheme(sys); await ev(`try { localStorage.removeItem('coral-theme'); } catch (_) {} true`); await load();
-                check(await theme() === want, `${at}no chosen theme, the system says ${sys}: the page is ${want} (it is ${await theme()})`);
+                check(await theme() === 'dark', `${at}no chosen theme, the system says ${sys}: the page is dark (it is ${await theme()})`);
+                check(await ev(`window.__firstTheme`) === 'dark', `${at}the first theme the page was given is dark (${sys} system): ${await ev(`window.__firstTheme`)}`);
             }
+            await ev(`window.showSettingsModal(); true`);
+            await waitFor(`!!document.getElementById('settings-theme') && document.getElementById('settings-theme').value !== ''`, `${at}Settings`, 8000);
+            check(await ev(`document.getElementById('settings-theme').value`) === 'dark', `${at}Settings > Appearance shows Dark selected: ${await ev(`document.getElementById('settings-theme').value`)}`);
+            await ev(`window.hideSettingsModal?.(); true`);
+            // a saved choice is kept: System follows the system, Light stays light on a dark system
+            await scheme('light'); await ev(`localStorage.setItem('coral-theme', 'system'); true`); await load();
+            check(await theme() === 'light', `${at}a saved System follows a light system`);
+            await scheme('dark'); await ev(`localStorage.setItem('coral-theme', 'light'); true`); await load();
+            check(await theme() === 'light', `${at}a saved Light stays light on a dark system`);
             await scheme('light'); await ev(`localStorage.setItem('coral-theme', 'dark'); true`); await load();
             check(await theme() === 'dark', `${at}a chosen dark stays dark on a light system`);
             await ev(`localStorage.removeItem('coral-theme'); true`); await load();
