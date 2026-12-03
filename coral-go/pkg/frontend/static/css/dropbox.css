@@ -54,3 +54,7 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 #settings-dropbox-key li { margin: 2px 0; overflow-wrap: anywhere; }
 #settings-dropbox-key summary { cursor: pointer; }
 #settings-modal #settings-google-title { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: var(--fw-strong); } /* the block's title on the type scale, the same as Dropbox backup (#20265) */
+#settings-dropbox-key-row { margin: 8px 0 0; font-size: var(--fs-base); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; } /* the quiet "Use your own Dropbox app" line (#24003) */
+#settings-dropbox-key-row .settings-dropbox-quiet { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
+#settings-dropbox-key-row .settings-dropbox-quiet:hover { color: var(--text-primary); }
+@media (pointer: coarse) { #settings-dropbox-key-row .settings-dropbox-quiet { min-height: var(--control-touch-height, 44px); } }

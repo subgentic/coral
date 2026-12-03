@@ -149,6 +149,38 @@ const KEY_A = fake('abcd', '1234', 'efgh', '567'), KEY_B = fake('zyxw', '9876', 
     assert.ok(!$('settings-dropbox-key-input').offsetParent && $('settings-dropbox-key-input').hidden, 'the field is hidden');
     assert.match($('settings-dropbox-key-note').textContent, /CORAL_DROPBOX_APP_KEY/);
 
+    // Coral's own app key in the build (#24003): Connect works with nothing entered; the own key is a quiet fallback behind a link.
+    await status({ app_key_set: true, builtin_key: true, key_source: 'coral', connected: false, state: 'disconnected' });
+    assert.match($('settings-dropbox-status').textContent, /Not connected/);
+    assert.ok(shown('settings-dropbox-connect'), 'Coral key: Connect Dropbox is offered with no key entered');
+    assert.ok(!shown('settings-dropbox-key'), 'Coral key: the own-key field is closed');
+    assert.ok(shown('settings-dropbox-key-row') && $('settings-dropbox-key-toggle').textContent === 'Use your own Dropbox app', 'Coral key: the quiet link is there');
+    assert.ok(!shown('settings-dropbox-key-coral'), 'no "Use Coral\u2019s app" while Coral\u2019s app is the one in use');
+    $('settings-dropbox-key-toggle').click();
+    assert.ok(shown('settings-dropbox-key') && $('settings-dropbox-key-save').textContent === 'Use this key', 'the link opens the field');
+    $('settings-dropbox-key-toggle').click();
+    assert.ok(!shown('settings-dropbox-key'), 'and closes it');
+    // Own key in use: say so, offer Use Coral's app, which clears the key (the server asks first when connected).
+    await status({ app_key_set: true, builtin_key: true, key_source: 'own', app_key: KEY_A, connected: false, state: 'disconnected' });
+    assert.strictEqual($('settings-dropbox-key-toggle').textContent, 'You use your own Dropbox app');
+    assert.ok(shown('settings-dropbox-key-coral'), 'own key: Use Coral\u2019s app is offered');
+    answers['/api/dropbox/app-key'] = { status: 200, body: { saved: true, disconnected: false } };
+    answers['/api/dropbox/status'] = { status: 200, body: { app_key_set: true, builtin_key: true, key_source: 'coral', connected: false, state: 'disconnected' } };
+    $('settings-dropbox-key-coral').click();
+    await new Promise(r => setTimeout(r, 50));
+    const clear = calls.filter(c => c.url === '/api/dropbox/app-key' && c.method === 'PUT').pop();
+    assert.deepStrictEqual(JSON.parse(clear.body), { app_key: '' }, 'Use Coral\u2019s app clears the own key');
+    // Connected with the own key: clearing says they must reconnect, and nothing changes until confirmed.
+    await status({ app_key_set: true, builtin_key: true, key_source: 'own', app_key: KEY_A, connected: true, state: 'connected', account_id: 'dbid:AAA' });
+    answers['/api/dropbox/app-key'] = { status: 409, body: { code: 'confirm_disconnect', error: 'A Dropbox sign-in belongs to the app it was made with. Changing the app key disconnects dbid:AAA: connect again with Coral\u2019s app.' } };
+    $('settings-dropbox-key-coral').click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.ok(shown('settings-dropbox-key') && shown('settings-dropbox-key-confirm'), 'the confirm shows even though the form was closed');
+    assert.match($('settings-dropbox-key-confirm-text').textContent, /connect again with Coral\u2019s app/);
+    // The environment's key wins: no link, no field.
+    await status({ app_key_set: true, builtin_key: true, key_source: 'env', app_key_from_env: true, connected: false, state: 'disconnected' });
+    assert.ok(!shown('settings-dropbox-key-row'), 'env key: no link');
+
 
     // Not connected: Connect.
     await status({ app_key_set: true, connected: false, state: 'disconnected' });

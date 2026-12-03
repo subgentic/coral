@@ -27,8 +27,11 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-// There is no app key built into Coral (#15638, the Operator: open-source Coral ships none): each person makes their own Dropbox app and saves its key
-// in Settings. The key is a public client id (PKCE), not a secret, but it is never logged. CORAL_DROPBOX_APP_KEY overrides the saved key.
+// DropboxDefaultAppKey is Coral's own Dropbox app key, so a person can connect with no setup (#24003, the Operator, 2026-12-03; it undoes #15641's "no built-in key"
+// and keeps #15638's own key in Settings as the fallback). The release workflow sets it by -ldflags -X from the DROPBOX_APP_KEY repo secret; the source carries none.
+// Empty in a build without it (a fork, a pull request, a local or dev build): such a build needs the person's own key (the "no key" states below).
+// The key is a public client id (PKCE), not a secret, but it is never logged. The order in use: CORAL_DROPBOX_APP_KEY, then the key saved in Settings, then this.
+var DropboxDefaultAppKey = ""
 
 // appKeyShape is what a Dropbox app key looks like: letters and digits (Dropbox makes them 15 characters long; a little room is left either side).
 var appKeyShape = regexp.MustCompile(`^[A-Za-z0-9]{12,20}$`)
@@ -75,12 +78,25 @@ func (h *CloudHandler) SetDropbox(ds *store.DropboxStore, dataDir string) {
 	h.dbx.appKey = h.dbx.resolveAppKey
 }
 
-// resolveAppKey is the app key in use: CORAL_DROPBOX_APP_KEY when set, else the one saved in Settings, else none (the build carries no key, #15641).
-func (d *dropboxRoutes) resolveAppKey() string {
+// keySource says which key is in use and its value: "env" (CORAL_DROPBOX_APP_KEY), "own" (saved in Settings), "coral" (the build's own) or "" (none: a dev or source build).
+// A sign-in belongs to the client id that made it, so the order is fixed: whoever connected with their own key keeps it until they clear it (which disconnects, below).
+func (d *dropboxRoutes) keySource(ctx context.Context) (string, string) {
 	if k := os.Getenv("CORAL_DROPBOX_APP_KEY"); k != "" {
-		return k
+		return "env", k
 	}
-	return d.savedAppKey(context.Background()) // unreadable counts as none
+	if k := d.savedAppKey(ctx); k != "" { // unreadable counts as none
+		return "own", k
+	}
+	if DropboxDefaultAppKey != "" {
+		return "coral", DropboxDefaultAppKey
+	}
+	return "", ""
+}
+
+// resolveAppKey is the app key in use (see keySource).
+func (d *dropboxRoutes) resolveAppKey() string {
+	_, k := d.keySource(context.Background())
+	return k
 }
 
 func (d *dropboxRoutes) fingerprint(ctx context.Context) (string, error) {
@@ -116,9 +132,11 @@ func (h *CloudHandler) DropboxStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "", "could not read the Dropbox connection")
 		return
 	}
+	keySourceName, _ := d.keySource(r.Context())
 	out := map[string]any{
 		"app_key_set": d.appKey() != "", "connected": c.Connected, "account_id": c.AccountID, "state": c.State,
 		"app_key": d.savedAppKey(r.Context()), "app_key_from_env": os.Getenv("CORAL_DROPBOX_APP_KEY") != "", // the saved key (a public client id) fills Settings' field; the environment's is not shown
+		"key_source": keySourceName, "builtin_key": DropboxDefaultAppKey != "", // which key is in use: "coral", "own", "env" or "" (never a value for coral or env)
 		"paused_no_key":  c.Connected && d.appKey() == "", // signed in (with the key an earlier build shipped) and no key now: the backup is paused, not broken (#15641)
 		"signin_pending": d.flows.Pending(), "looks_like_copy": c.Connected && d.looksLikeCopy(r.Context()),
 	}
@@ -477,7 +495,11 @@ func (h *CloudHandler) DropboxSetAppKey(w http.ResponseWriter, r *http.Request) 
 	disconnected := false
 	if c.Connected {
 		if !in.Confirm {
-			writeError(w, http.StatusConflict, "confirm_disconnect", "A Dropbox sign-in belongs to the app it was made with. Changing the app key disconnects "+c.AccountID+": connect again with the new key. Files already in Dropbox stay there.")
+			again := "connect again with the new key"
+			if key == "" && DropboxDefaultAppKey != "" {
+				again = "connect again with Coral's app" // the sign-in made with the person's own key does not work with Coral's: it is not refreshed with the other id, the person reconnects
+			}
+			writeError(w, http.StatusConflict, "confirm_disconnect", "A Dropbox sign-in belongs to the app it was made with. Changing the app key disconnects "+c.AccountID+": "+again+". Files already in Dropbox stay there.")
 			return
 		}
 		if h.refuseWhileOffloaded(w, r) { // never strand files kept only in Dropbox
