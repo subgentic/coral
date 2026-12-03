@@ -441,7 +441,8 @@ function syncTitleExpand(d) {
         n.addEventListener('click', () => { if (n.getAttribute('role') === 'button') flip(); });
         n.addEventListener('keydown', e => { if (n.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); flip(); } });
     }
-    const cut = t.classList.contains('is-open') || t.scrollWidth > t.clientWidth + 1;
+    // The phone target clips its own text; the heading can fit while the name still overflows.
+    const cut = t.classList.contains('is-open') || t.scrollWidth > t.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1;
     if (cut) { n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-expanded', String(t.classList.contains('is-open'))); n.setAttribute('aria-label', n.textContent); }
     else { n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('aria-expanded'); n.removeAttribute('aria-label'); }
 }
