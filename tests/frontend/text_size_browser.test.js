@@ -156,6 +156,13 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                         // round 4: the painted box ends at its second line, so no third line's ink shows in a padding under it
                         const leak = await ev(`[...document.querySelectorAll('.ir-title > .ir-name, .gl-goal-name')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2).map(e=>{const c=getComputedStyle(e),lh=parseFloat(c.lineHeight);return [Math.round((e.getBoundingClientRect().height-2*lh)*10)/10,e.className]}).filter(x=>x[0]>1.5)`);
                         if (leak.length) problems.push(`${at}: a title's box is taller than its two lines, so a third line shows ${JSON.stringify(leak.slice(0, 3))}`);
+                        // task #24002: the Goals table's column headings keep their room (no heading's text runs past its cell), and the phone's title is one word on one line
+                        if (s.name === 'goals') {
+                            const g = await ev(`(() => { const h = [...document.querySelectorAll('.gc-heading > span')].filter(e => e.checkVisibility()).filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()); const t = document.querySelector('.phone-bar-title-text'); const lh = t && t.checkVisibility() ? parseFloat(getComputedStyle(t).lineHeight) : 0; return { cut: h, title: lh ? Math.round(t.getBoundingClientRect().height / lh * 10) / 10 : 0, heads: document.querySelectorAll('.gc-heading > span').length }; })()`);
+                            if (g.cut.length) problems.push(`${at}: the Goals headings run past their columns ${JSON.stringify(g.cut)}`);
+                            if (width === 1280 && !g.heads) problems.push(`${at}: the Goals headings are not on show`);
+                            if (g.title > 1.2) problems.push(`${at}: the phone title is ${g.title} lines`);
+                        }
                         // T3: the compact controls grew with the text (32 px at 100% is 56 at 175%)
                         const SMALL = { needs: '#inbox-needs-search, #needs-group-by, #needs-show-tasks, #inbox-needs-toggle, #inbox-kind', goals: '.goals-new, #inbox-goals-view', chat: '#command-pane .btn-send' }[s.name];
                         if (SMALL && width === 1280) {
