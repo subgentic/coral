@@ -40,7 +40,7 @@ html[data-text-size] :is(#command-pane, #board-chat-input-pane) .btn-send { min-
 html[data-text-size] :is(.top-nav-tab, .vl-tab) { min-height: var(--control-height); }
 
 /* T2: a title or a name wraps (words that cannot are broken) instead of ending in an ellipsis, from 130% up; the review document's own name is one line that opens in full on a tap (the Orchestrator accepted that). */
-html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(.ir-name, .ir-title, .ir-agent-name, .sln-head, .group-name-text, .phone-bar-title-text, .terminal-session-label, .terminal-session-context, .terminal-context-team, #group-table-title, .ir-actions .btn) { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: anywhere; }
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(.ir-name, .ir-title, .ir-agent-name, .sln-head, .group-name-text, .phone-bar-title-text, .terminal-session-label, .terminal-session-context, .terminal-context-team, #group-table-title, .ir-actions .btn, .goal-decision-team, .gc-phone-team) { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: anywhere; }
 
 /* the agent list's names: the split name (its head ends in an ellipsis, its last words stay whole) is one wrapping run of words */
 html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label.session-label-split { display: block; text-overflow: clip; line-height: var(--lh-ui); }
