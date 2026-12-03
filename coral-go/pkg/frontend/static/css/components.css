@@ -601,6 +601,8 @@ input.check.mb-select-checkbox { margin-right: 8px; } /* the page class that pla
     flex-direction: column;
     overflow-y: auto;
 }
+/* A closed native <dialog> card has no box: display: flex above beats the browser's own dialog:not([open]) rule, so a closed one stayed on the page (#24005, Share via Dropbox) */
+dialog.modal-content:not([open]) { display: none; }
 
 /* When using modal-header/body/footer structure, body scrolls instead */
 .modal-content:has(.modal-body) {
