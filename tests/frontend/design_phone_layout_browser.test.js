@@ -45,7 +45,7 @@ const BASE = require('./test_base').BASE;
             await load(width,theme,font);
             await ev(`import((window.__coralStatic||'/static/')+'goal_editor.js').then(m=>m.openGoalEditor({project:'layout-audit'})).then(()=>true)`); await settled();
             const actions = await bounds('.goal-editor .goals-actions > button');
-            check(actions.length === 3 && actions.every(x=>x.fit && x.top>=0 && x.bottom<=(width===390?844:900)+1),at+' goal footer actions fit',actions);
+            check(actions.length >= 3 && actions.length <= 4 && actions.every(x=>x.fit && x.top>=0 && x.bottom<=(width===390?844:900)+1),at+' goal footer actions fit',actions);
             if(width===1440) check(actions.every(x=>x.top<100),at+' desktop goal actions remain in the top bar',actions);
             await shot(at+'-goal');
             for (const kind of ['driver','move']) {

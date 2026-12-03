@@ -70,3 +70,4 @@ html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) 
 html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .phone-bar .phone-count-pill { flex: 0 1 auto; white-space: normal; text-align: center; border-radius: var(--radius-lg); } /* the count beside the title gives way and wraps to a second line before it is cut (task #24002) */
 @property --ts-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes ts-fade-end { from { --ts-fade: 3rem; } 90% { --ts-fade: 3rem; } to { --ts-fade: 0px; } }
+.text-size-preview strong { font-weight: var(--fw-strong); } /* the picker's "Preview." is a 14 px / 600 label, in the settings type scale (not the browser's bold 700) */
