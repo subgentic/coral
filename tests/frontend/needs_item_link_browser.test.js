@@ -44,14 +44,14 @@ const hex = n => n.toString(16).padStart(64, '0');
             const toast = txt => waitFor(`[...document.querySelectorAll('.toast')].some(t => /${txt}/.test(t.textContent))`, at + `a toast says ${txt}`, 10000);
             // a file waiting for review: the viewer, on its card, with the decisions ready
             await open(`/inbox/needs/review/${team}/${hex(0).slice(0, 63)}1`);
-            await waitFor(`!!document.querySelector('.artifact-viewer')`, at + 'the file opens in the viewer', 12000);
+            await waitFor(`(() => { const d = document.querySelector('.artifact-viewer'); return d && !d.hidden && !d.hasAttribute('aria-busy'); })()`, at + 'the file opens in the viewer', 12000);
             const v = await ev(`(() => { const btn = t => [...document.querySelectorAll('.artifact-viewer button')].find(b => b.textContent.trim() === t); return { title: (document.querySelector('.artifact-viewer h2, .artifact-viewer .artifact-viewer-title') || {}).textContent, approve: !!btn('Approve') && !btn('Approve').disabled, changes: !!btn('Request changes') && !btn('Request changes').disabled, path: location.pathname }; })()`);
             check(v.approve && v.changes, at + 'Approve and Request changes are ready: ' + JSON.stringify(v));
             check(/plan-1\.md/.test(String(v.title)), at + 'it is the file the link names: ' + JSON.stringify(v));
             await shot(`needs-item-link-review-${w}`);
             // the team written by its name, as a person types or a notification carries it (#12412): the link finds the same file; a name no team has, or two teams have, says not found
             await open(`/inbox/needs/review/${encodeURIComponent('North Wind')}/${hex(0).slice(0, 63)}1`);
-            await waitFor(`!!document.querySelector('.artifact-viewer')`, at + 'a link that names the team by its name opens the file', 12000);
+            await waitFor(`(() => { const d = document.querySelector('.artifact-viewer'); return d && !d.hidden && !d.hasAttribute('aria-busy'); })()`, at + 'a link that names the team by its name opens the file', 12000);
             await open(`/inbox/needs/review/Nowhere/${hex(0).slice(0, 63)}1`);
             await toast('That file is not waiting for you any more');
             check(await ev(`!document.querySelector('.artifact-viewer')`), at + 'a name no team has opens no viewer');

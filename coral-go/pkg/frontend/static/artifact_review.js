@@ -390,9 +390,15 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     // is read once more and the viewer says what it is now (Approved, no Approve button), instead of leaving a decision that the server would only refuse.
     // Cost (#17835): every reviews-changed with a pending or changes-requested viewer open does this fresh read, one request for the file's row and series, two when it is no longer waiting. The event fires when the
     // Inbox's reviews change, not on a timer of this viewer's own, so a quiet Inbox costs nothing; a viewer in any other state returns first and reads nothing.
-    document.addEventListener('coral:reviews-changed', async () => {
+    document.addEventListener('coral:reviews-changed', async e => {
         const was = cur, g = gen;
         if (!was || (was.state !== 'pending' && was.state !== 'changes')) return;
+        // Opening marks this file read. That write alone does not change its review
+        // or series; a changed decision still takes the fresh-read path below.
+        const read = e.detail?.readChanged;
+        const decisionTags = tags => JSON.stringify((tags || []).filter(t => t !== 'read').sort());
+        const readState = read?.tags?.includes('approved') ? 'approved' : read?.tags?.includes('for review') ? (read.tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
+        if (read?.team === was.team && read.hex === was.hex && readState === was.state && decisionTags(read.tags) === decisionTags(was.row.tags)) return;
         try {
             const s = await reviewStateOf(was.team, was.hex, { fresh: true }); // read again: a newer version may have arrived, and the file may be settled or no longer waiting (#17460, walk 69 M4: Approve stayed live on v1 after v2 came)
             if (g !== gen || cur !== was) return;

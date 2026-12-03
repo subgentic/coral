@@ -38,7 +38,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             if(mobile)assert.ok(files.every(f=>f.target>=44),at+'file opener targets are 44px');
             const one = `[...document.querySelectorAll('${T} .nl-file')].find(r=>r.textContent.includes('plan-1.md'))`;
             await ev(`${one}.querySelector('.nl-file-open').click();true`);
-            await waitFor(`document.querySelector('#artifact-viewer .artifact-review-approve')&&!document.querySelector('#artifact-viewer .artifact-review-approve').hidden`,at+'viewer exposes the review action');
+            await waitFor(`document.querySelector('#artifact-viewer .artifact-review-approve')&&!document.querySelector('#artifact-viewer .artifact-review-approve').hidden&&!document.querySelector('#artifact-viewer').hasAttribute('aria-busy')`,at+'viewer exposes the review action');
             const actions=await ev(`['.artifact-review-approve','.artifact-review-changes'].map(sel=>{const b=document.querySelector('#artifact-viewer '+sel),r=b.getBoundingClientRect();return{text:b.textContent,disabled:b.disabled,w:r.width,h:r.height};})`);
             assert.deepEqual(actions.map(b=>b.text),['Approve','Request changes'],at+'same decision owner remains reachable from the file');
             assert.ok(actions.every(b=>!b.disabled),at+'pending version can be reviewed');

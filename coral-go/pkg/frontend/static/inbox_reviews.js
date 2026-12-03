@@ -485,7 +485,7 @@ export async function setReviewRead(row, read, { fresh = false, click = false } 
     if (hit) hit.tags = tags;
     row.tags = tags;
     if (fview) { fview.invalidCounts = true; refreshActiveQuery().catch(() => {}); }
-    changed();
+    changed({ readChanged: { team: row.team, hex: row.hex || row.id, tags } });
 }
 
 /** A decision put a row back (Undo of Dismiss, Move to Needs you): a read in flight took its lists before the write, so its answer is stale. Moving the revision makes that read be discarded, and the forced read that follows is a new one (#13601). */
