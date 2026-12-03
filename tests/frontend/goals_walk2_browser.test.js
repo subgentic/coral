@@ -44,6 +44,9 @@ const team = 'walk2-' + Date.now().toString(36);
             // exercised below on the unchanged Flat goal-only row.
             assert.equal(await ev(`document.querySelectorAll('#group-table-view .goal-decision-head .ir-agent').length`),0,`${at}no driver in the compact columns`);
 
+            // G1 keeps secondary view and expansion controls inside Filters.
+            await ev(`document.getElementById('inbox-goals-toggle').click();true`);
+            await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'secondary controls are visible');
             // 11: the View menu marks the chosen view
             await ev(`document.getElementById('inbox-goals-view').click(); true`);
             await waitFor(`document.getElementById('inbox-goals-view-menu') && !document.getElementById('inbox-goals-view-menu').hidden`, `${at}View opens`);
@@ -52,7 +55,7 @@ const team = 'walk2-' + Date.now().toString(36);
 
             // 14: Expand all has its words at every width
             assert.ok(await ev(`(() => { const l = document.querySelector('.goals-fold-all .fold-all-label'); return !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().width > 20 && /^(Expand|Collapse) all$/.test(l.textContent); })()`), `${at}Expand all shows its words`);
-            assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-search-row, .list-bar') || document.body, b = bar.getBoundingClientRect(); return [...bar.querySelectorAll('.goals-view-switch, .goals-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().right <= b.right + 1); })()`), `${at}the toolbar still fits`);
+            assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-menu') || document.body, b = bar.getBoundingClientRect(); return [...bar.querySelectorAll('.goals-view-switch, .goals-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().right <= b.right + 1); })()`), `${at}the toolbar still fits`);
 
             // 3: an empty New goal says so under the title
             await ev(`document.querySelector('.goals-new').click(); true`);
