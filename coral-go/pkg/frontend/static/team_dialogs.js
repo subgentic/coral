@@ -589,15 +589,7 @@ async function _initTeamForm() {
     _checkTeamGitDir(); // initial check
     _renderTeamDirRecents();
     const typeSelect = document.getElementById("team-agent-type");
-    const providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
-    if (providerGeneration !== _teamProviderGeneration) return;
-    _teamProviders = providers;
-    if (typeSelect && providers.type) typeSelect.value = providers.type;
-    else if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
-    _applyTeamDefaultMode();
-    if (typeSelect?.value === 'codex') document.getElementById('team-permission-mode').value = 'acceptEdits';
-    if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
-    _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
+    if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
     if (typeSelect) {
         typeSelect.onchange = () => {
             _followTeamType(); // the members with no provider of their own take the team's (#6440)
@@ -616,6 +608,19 @@ async function _initTeamForm() {
     // A team the AI generated fills the list itself (launch.skipDefaultTeamAgents). #5989 opened it empty after four agents nobody picked were launched; three a person can see and remove are not that.
     const defaultsOnOpen = !launch.skipDefaultTeamAgents;
     if (defaultsOnOpen) { _addDefaultMembers(launch.welcomePrompt?.members); resetTeamTemplatePicker(); if (!launch.welcomePrompt?.members) markTeamTemplate(DEFAULT_TEAM_KEY); /* the tour's own members (Lead Dev, QA) are not the Default team card's Orchestrator, Lead, Reviewer: no card is marked for them (task #23419, walk 7 L2) */ if (launch.welcomePrompt?.kind === 'team' && launch.welcomePrompt.members) giveOrchestratorTheTour(); } // marked now, not after the board names load: a pick made meanwhile must not be overwritten
+
+    // The installed tools are checked after the dialog is filled in (task #24035): a template picked, a member added or a type or Mode set meanwhile is kept.
+    // Only a type nobody changed moves to the installed one, and the members that follow the team's type go with it.
+    const modeEl = document.getElementById('team-permission-mode'), typeAtOpen = typeSelect?.value, modeAtOpen = modeEl?.value;
+    const providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
+    if (providerGeneration !== _teamProviderGeneration) return;
+    _teamProviders = providers;
+    if (typeSelect && typeSelect.value === typeAtOpen && modeEl?.value === modeAtOpen) {
+        if (providers.type && providers.type !== typeSelect.value) { typeSelect.value = providers.type; typeSelect.onchange?.(); }
+        if (typeSelect.value === 'codex' && modeEl && !modeEl.dataset.pickedByPerson) modeEl.value = 'acceptEdits';
+    }
+    if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
+    _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
 
     // Fetch existing boards for uniqueness validation
     await _loadExistingTeamBoards();
@@ -706,7 +711,6 @@ function _addTeamAgent(defaultName, defaultPrompt, defaultCapabilities, defaultA
         capabilities: caps,
         capabilitiesAreDefaults: capsAreDefaults || (!defaultCapabilities && !!caps), // a shipped template's or a role's tools, not a saved member's (#21363)
     };
-    if (acfValue.agentType === 'codex' && !defaultFlags) acfValue.autoPermissions = 'acceptEdits';
     if (thinking) acfValue.thinking = thinking;
     acfValue.flags = defaultFlags || ''; // a member with no mode of its own starts at Default and follows the saved default Mode (#6397)
     renderAgentConfigForm(acfId, {

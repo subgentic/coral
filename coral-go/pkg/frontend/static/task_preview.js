@@ -14,6 +14,7 @@ export async function mountTaskPreview(body, tab, hooks) {
         project: tab.project, backLabel: 'Tasks', onBack: hooks.close, hideBack: true,
         focusTarget: () => document.querySelector('#preview-pane .preview-tab.active .preview-tab-close'),
         openGoal: id => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(tab.project, id)),
+        openTask: t => importOnce('./preview_pane.js').then(p => p.openTaskPreview(tab.project, Number(t.id), t.title || `Task ${t.id}`)), // a Linked row (a dependency, a follow-up) opens its task here, in a tab of its own, as the dependency line did (task #24035)
     });
 }
 
