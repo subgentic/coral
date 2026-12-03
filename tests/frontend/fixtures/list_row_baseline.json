@@ -14,6 +14,7 @@
     "explorer-item": "a list inside a pane or the rail (slice 4's second pass)",
     "file-item": "a list inside a pane or the rail (slice 4's second pass)",
     "file-mention-item": "a menu or dropdown item (slice 1's menus)",
+    "goal-backlog-row": "a backlog goal's open row on a phone: 72 px tall so Start goal sits beside a two-line title (approved Backlog mock, task #23898)",
     "hf-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
     "main-row": "a row of a pane or a form, not a sidebar list (slice 4's second pass)",
     "mb-actions-item": "a menu or dropdown item (slice 1's menus)",
