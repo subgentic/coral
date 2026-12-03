@@ -1707,6 +1707,9 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     return dispose;
 }
 
+/** Needs you on a new install is the one card and nothing else: no toolbar, tabs or banner over it (#23922). Anything else waiting, or a team's page, draws the ordinary list, with Launch your first team as a row. */
+const firstTeamOnly = () => !activeNeedsTeam && welcomeRows()[0]?.welcome.id === 'first' && !allNeeds().length;
+const firstTeamList = () => ({ title: 'Needs you', noun: ['item', 'items'], rows: welcomeRows(), empty: null, signature: 'first-team', node: () => { const wrap = DT.el('div', 'inbox-needs-results inbox-first-team'); importOnce('./first_team.js').then(m => wrap.append(m.firstTeamCard())).catch(e => { console.error('first team:', e); wrap.append(DT.el('p', 'goals-note', 'Launch your first team could not be loaded. Reload the page.')); }); return wrap; } });
 const openNeedsItem = s => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { openAskDialog(s.operatorAsk, undefined, askRunners); return; } if (s.unrecorded) { recordAllAgents(); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
 
 function needsAbout(s) {
@@ -1921,12 +1924,12 @@ registerGroupSource('hub-inbox', {
     holdRedraw: true, // not redrawn under a held pointer (#12636): a row answered elsewhere would move the one under the finger
     newCount: () => document.querySelector('.inbox-needs-results:not(.saved-files-wrap)') ? needsListSpec().rows.filter(r => !drawnNeedsKeys.has(`${sessionServer(r)}:${r.session_id}`)).length : undefined, // rows that arrived while a pointer rested on the list (#15339, walk 23 M9)
     signature: () => JSON.stringify([state.hub, state.servers, claudeSignedIn()]),
-    toolbar: key => hubFrame(key) ? null : key === 'needs' ? inboxNeedsToolbar() : key === 'tasks' ? inboxTaskToolbar() : key === 'goals' ? inboxGoalsToolbar() : key === 'saved' ? inboxSavedToolbar() : key === 'activity' ? inboxActivityToolbar() : CH.CHAT_KEY.test(key) ? inboxChatsToolbar(key) : key === 'artifacts' ? IA.artifactsToolbar(() => renderFolderCounts()) : ({ search: { id: 'inbox-search', label: 'Search the Inbox' } }), // the page's toolbar line, the same shape for Needs you, Tasks and Saved (#7723)
+    toolbar: key => hubFrame(key) || (key === 'needs' && firstTeamOnly()) ? null : key === 'needs' ? inboxNeedsToolbar() : key === 'tasks' ? inboxTaskToolbar() : key === 'goals' ? inboxGoalsToolbar() : key === 'saved' ? inboxSavedToolbar() : key === 'activity' ? inboxActivityToolbar() : CH.CHAT_KEY.test(key) ? inboxChatsToolbar(key) : key === 'artifacts' ? IA.artifactsToolbar(() => renderFolderCounts()) : ({ search: { id: 'inbox-search', label: 'Search the Inbox' } }), // the page's toolbar line, the same shape for Needs you, Tasks and Saved (#7723)
     keys: () => GROUPS.map(g => g.key),
     redraw: () => renderInboxNav(true),
     table: key => {
         if (hubFrame(key)) return hubFrameTable(key);
-        if (key === 'needs') return needsListSpec();
+        if (key === 'needs') return firstTeamOnly() ? firstTeamList() : needsListSpec();
         if (key === 'tasks') {
             const rows = taskRows();
             const unfinished = taskReadState().pages.some(p => p.has_more || p.error);
