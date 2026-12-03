@@ -12,7 +12,7 @@ const WORDS = {
 };
 const PI_ASK_GAP_MS = 10_000;
 
-export function mountLaunchSigninNotice({ slot, before, form, server }) {
+export function mountLaunchSigninNotice({ slot, before, form, server, types = ['claude', 'pi'] }) { // New agent passes ['pi']: its provider cards say Claude's and Codex's sign-in themselves (task #24057)
     const select = form && form.querySelector('.acf-agent-type');
     if (!slot || !select) return;
     const host = (before || slot).parentNode; // `before`: the Provider heading, so the notice is the first thing in the section; the slot is at the end of the Agent pane, below the cards, out of sight
@@ -29,7 +29,7 @@ export function mountLaunchSigninNotice({ slot, before, form, server }) {
     if (before) before.before(box); else slot.after(box);
     const local = normServer(server) === LOCAL_SERVER;
     let piKnown, piAskedAt = 0; // Pi's last answer: true, false, or undefined (not asked, or the CLI could not say)
-    const kind = () => { const t = select.value || 'claude'; return t === 'claude' || t === 'pi' ? t : ''; };
+    const kind = () => { const t = select.value || 'claude'; return (t === 'claude' || t === 'pi') && types.includes(t) ? t : ''; };
     const sync = () => {
         const k = kind(), out = local && ((k === 'claude' && claudeSignedIn() === false) || (k === 'pi' && piKnown === false));
         if (out) {

@@ -11,7 +11,9 @@ import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { liveListReady } from './initial_load.js';
 let readGeneration = 0;
-const hasLocalAgent = () => (state.liveSessions || []).some(session => sessionServer(session) === 'local');
+// An agent on this computer that runs in Auto: the notice names Auto mode, so an agent launched in another mode does not bring it (task #24057: a one-click Codex team uses Accept edits, asking before it acts, and the chat showed "Auto mode"). The CLI's own report first, then the mode it was launched with; a row that has neither is from before modes were recorded and counts as Auto, as before.
+const runsAuto = session => { const m = [session.live_permission_mode, session.permission_mode].find(v => typeof v === 'string' && v !== ''); return !m || m === 'auto' || (m === 'default' && session.agent_type === 'codex'); };
+const hasLocalAgent = () => (state.liveSessions || []).some(session => sessionServer(session) === 'local' && runsAuto(session));
 let bannerEligible = hasLocalAgent();
 window.addEventListener('coral:live-list-rendered', () => {
     if (hasLocalAgent() !== bannerEligible) refreshLaunchDisclosure();

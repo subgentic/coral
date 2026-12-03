@@ -153,7 +153,7 @@ function _selectLaunchType(type) {
             if (pane && skills) pane.insertBefore(skills, !launch.member && slot && slot.parentNode === pane ? slot : null);
         }
         if (launch.welcomePrompt?.kind === 'agent') { const picker = document.getElementById('launch-persona-select'); if (picker) picker.value = 'Getting started'; _selectAgentPreset('Getting started'); }
-        importOnce('./launch_signin_notice.js').then(m => m.mountLaunchSigninNotice({ slot: document.getElementById('launch-cli-slot'), before: document.getElementById('launch-agent-pick-label')?.parentElement, form: document.getElementById('launch-agent-acf'), server: _effectiveServer(launch.server) })).catch(e => console.error('sign-in notice', e)); // Claude not signed in is said here, with how (#11336)
+        importOnce('./launch_signin_notice.js').then(m => m.mountLaunchSigninNotice({ types: ['pi'], slot: document.getElementById('launch-cli-slot'), before: document.getElementById('launch-agent-pick-label')?.parentElement, form: document.getElementById('launch-agent-acf'), server: _effectiveServer(launch.server) })).catch(e => console.error('sign-in notice', e)); // Claude not signed in is said here, with how (#11336)
         // The agent is chosen in this step, not only under More options (#6199): a radio group that follows the form's own select, the installed agents first.
         importOnce('./launch_provider_cards.js').then(m => m.buildProviderCards({ group: document.getElementById('launch-agent-pick'), form: document.getElementById('launch-agent-acf'), server: _effectiveServer(launch.server), implicitDefault: !_settingsFor(_effectiveServer(launch.server)).default_agent_type })).catch(() => {});
         folderForm()?.clearErrors();
