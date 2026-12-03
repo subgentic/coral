@@ -8,13 +8,16 @@ import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 import { storeKey } from './local_store.js';
-const reviewDrafts = await importOnce('./artifact_review_drafts_api.js');
-const { showConfirmModal } = await importOnce('./confirm_dialog.js');
-const { createComment, sendComment } = await importOnce('./artifact_comments_api.js'); // lazy, as the viewer's other modules: a failure is retried
-const { resultWords } = await importOnce('./artifact_comment_send.js');
-const { createFieldPictures, mountFieldPictures, savedWords } = await importOnce('./field_pictures.js');
-const imgs = await importOnce('./artifact_comment_images.js'); // the pictures of a comment: the same tray as the comment box (thumbnails, Mark up, Remove), so a change request can show what to change (#11837)
 
+// Independent lazy dependencies load together on first use.
+const [reviewDrafts, { showConfirmModal }, { createComment, sendComment }, { resultWords }, { createFieldPictures, mountFieldPictures, savedWords }, imgs] = await Promise.all([
+    importOnce('./artifact_review_drafts_api.js'),
+    importOnce('./confirm_dialog.js'),
+    importOnce('./artifact_comments_api.js'),
+    importOnce('./artifact_comment_send.js'),
+    importOnce('./field_pictures.js'),
+    importOnce('./artifact_comment_images.js')
+]);
 const HEX = /(?:sha256:|coral:\/\/artifacts\/)?([a-f0-9]{64})$/i;
 const rowHex = a => HEX.exec(a.uri || a.digest || a.id || '')?.[1]?.toLowerCase() || '';
 

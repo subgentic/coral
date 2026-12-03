@@ -24,7 +24,7 @@ import { doneGoals, nextQuietEnd, quietEndsAt, hideGoalDone, setGoalDoneCount, s
 import { state } from './state.js';
 import { isPhoneBar } from './phone_layout.js';
 
-const { activateSavedReviews, mutedReviewItems, mutedWords, reviewItems, reviewStarChanged, unreadReviewItems, reviewErrors, refreshReviews, reviewsChangedOnServer, reviewGroups, setReviewRead, markOpenedReadVisibly, isRead, savedFiles, reviewPages, savedReviewPages, loadMoreReviews, loadMoreSavedFiles, queryReviews, queriedReviews, moreQueriedReviews, retryQueriedReviews, reviewQueryState, reviewQueryKey, reviewFilterOptions, countSavedReviews, reviewPageSummary } = await importOnce('./inbox_reviews.js');
+const { activateSavedReviews, mutedReviewItems, mutedWords, reviewItems, reviewStarChanged, unreadReviewItems, reviewErrors, refreshReviews, reviewsChangedOnServer, reviewGroups, setReviewRead, isRead, savedFiles, reviewPages, savedReviewPages, loadMoreReviews, loadMoreSavedFiles, queryReviews, queriedReviews, moreQueriedReviews, retryQueriedReviews, reviewQueryState, reviewQueryKey, reviewFilterOptions, countSavedReviews, reviewPageSummary } = await importOnce('./inbox_reviews.js');
 import { failedUnread, refreshRuns, markSeen, runRoute, failureWords } from './automation_runs.js';
 import { operatorAsks, refreshOperatorAsks, askLine, askFull, askIsLong, askOpened, askKey, openAskDialog, askSubjects, questionContextNote, yesNoButtons, buttonsOffered, claimButton, forgetAsk, closeAnsweredDuplicates, noteButtonsOwnerOnly } from './operator_asks.js';
 import { go, note, backIs, currentRoute } from './nav.js';
@@ -35,7 +35,7 @@ import { testHooksOn, serverFetch, sessionServer, normServer, boardTeamKey, keyL
 import { teamLabel, serverLabel } from './server_status.js';
 import { showView, showToast, OPERATOR_ID, versionLineOf } from './utils.js';
 import { registerActions, textOf } from './actions.js';
-import { hooks, tableMarkup, registerGroupSource, refreshGroupTable, openGroupTable, foldWayBack } from './sidebar_groups.js';
+import { hooks, tableMarkup, registerGroupSource, refreshGroupTable as refreshSharedGroupTable, openGroupTable, foldWayBack } from './sidebar_groups.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { markReady } from './ready.js';
@@ -591,7 +591,6 @@ export async function openReview(row, extra = {}) {
     const { openArtifactViewer } = await importOnce('./artifact_viewer.js', 'the file viewer').catch(() => ({})); // a failed load is said (importOnce's toast) and the next click tries again: a page left open across an update must not have rows that do nothing (#11963)
     if (!openArtifactViewer) return;
     openArtifactViewer(row.hex, { ...reviewViewerOptions(row), server: splitKey(row.team).server, ...files, ...extra }); // the newest version itself: a diff only when Compare is pressed (#11628)
-    markOpenedReadVisibly(row.hex, sayLive, row.team); // opening is reading it: the 'read' tag, so it stops counting everywhere (#9277); the viewer does the same for any for-review artifact, once; a failed save is said, and the item keeps counting
 }
 /** A row's action clears it from the list: the list is drawn again, and the person keeps their place (#11558). Called before the write, it notes where the page and the list are scrolled and the row beside this one (the next, or the
  * previous at the end); the function it returns, called after the write, waits for the redraw (the frame the row is gone, before it is painted), puts the scroll back and puts the focus on that neighbour's first button. */
@@ -1328,11 +1327,20 @@ function addEmptyElsewhere() {
     else { p.append(DT.el('span', 'inbox-empty-elsewhere-lead', 'Found elsewhere:')); for (const c of found) { const b = DT.el('button', 'btn btn-quiet', `${c.n} in ${c.label}`); b.type = 'button'; b.addEventListener('click', () => { pickFolder(c.key); const input = $('inbox-search'); if (input) input.value = q; filterInbox(q); }); p.append(b); } }
     e.querySelector('.empty-state-line')?.after(p);
 }
+// The lazy Inbox owns this pause; startup's shared table code stays unchanged.
+let openingReadRedrawHeld = false;
+function refreshGroupTable(kind) {
+    if (kind === 'hub-inbox' && document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) { openingReadRedrawHeld = true; return; }
+    openingReadRedrawHeld = false;
+    refreshSharedGroupTable(kind);
+}
 function renderInboxNav(force = false) {
+    if (document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) { openingReadRedrawHeld = true; return; }
+    openingReadRedrawHeld = false;
     HJ.loadJoinRequests(() => { updateInboxTab(); renderInboxNav(true); });
     GR.refresh();
     syncReviewPagingControls();
-    teamNeedsMount?.redraw();
+    if (!document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) teamNeedsMount?.redraw();
     const list = $('inbox-nav-list');
     if (!list) return;
     wireSaveDrop(list);
@@ -2359,3 +2367,18 @@ document.addEventListener('coral:join-requests-changed', () => { updateInboxTab(
 document.addEventListener('coral:saved-changed', () => { if (!isCloud()) saved.loadSaved().then(() => renderInboxNav(true), () => {}); }); // a message saved or taken off elsewhere (a chat, a board): the folder's count reads the list's totals, so they are read again now, not when Saved is next opened (task #23300, beta walk 1)
 
 document.addEventListener('coral:question-read', () => { updateInboxTab(); needsState.shown = null; renderInboxNav(true); });
+
+// Deferred read-state changes become visible when the document closes.
+document.addEventListener('coral:artifact-viewer-closed', () => {
+    if (!openingReadRedrawHeld) return;
+    openingReadRedrawHeld = false;
+    // Artifacts owns its paginated list and post-edit refresh. Only its folder
+    // counts need flushing here; rebuilding it would discard its scroll/pane.
+    if (group === 'artifacts') { renderFolderCounts(); return; }
+    const before = document.activeElement, key = before?.closest('.nl-row')?.dataset.needsKey;
+    renderInboxNav(true);
+    if (key && !before.isConnected) {
+        const row = document.querySelector(`.nl-row[data-needs-key="${CSS.escape(key)}"]`), cls = before.classList[0];
+        (cls && row?.querySelector(`.${CSS.escape(cls)}`) || row)?.focus({ preventScroll: true });
+    }
+});

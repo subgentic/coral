@@ -5,23 +5,30 @@ import { plural } from './format.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 import { importOnce } from './import_once.js';
-const { buildAnchor } = await importOnce('./artifact_anchor.js');
-const api = await importOnce('./artifact_comments_api.js');
+
+// Independent lazy dependencies load together on first use.
+const [{ buildAnchor }, api, { linkArtifactRefsIn }, { createAsk }, { createComposer }, { createDraftReview }, { showConfirmModal }, { draftPanel }, { createHighlights }, { commentIcon }, { agentLink, linkAvatar }] = await Promise.all([
+    importOnce('./artifact_anchor.js'),
+    importOnce('./artifact_comments_api.js'),
+    importOnce('./artifact_refs.js'),
+    importOnce('./artifact_comment_ask.js'),
+    importOnce('./artifact_comment_composer.js'),
+    importOnce('./artifact_review_drafts.js'),
+    importOnce('./confirm_dialog.js'),
+    importOnce('./artifact_review_drafts_panel.js'),
+    importOnce('./artifact_comment_highlights.js'),
+    importOnce('./artifact_comment_actions.js'),
+    importOnce('./agent_link.js'),
+    Promise.all([loadStyles('artifact_passage.css'), loadStyles('artifact-comments.css'), loadStyles('pictures.css')])
+]);
 const bidi = await importOnce('./bidi_marks.js').catch(() => null); // another person's text: their bidirectional controls are shown, not applied (#14113, #14241); if the module cannot load the text is drawn unmarked rather than the drawer failing
 const markBidi = bidi ? bidi.markBidi : el => el, bidiWritten = bidi ? bidi.bidiWritten : t => String(t == null ? '' : t), bidiStripped = bidi ? bidi.bidiStripped : t => String(t == null ? '' : t);
 const nameOf = c => c.authorName || c.authorId || 'unknown', nameSaid = c => bidiWritten(nameOf(c)); // nameSaid: for a label or a tooltip, where a mark cannot be drawn
-const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in a comment is a link (#11416)
-const { createAsk } = await importOnce('./artifact_comment_ask.js');
-await loadStyles('artifact_passage.css'); // the focus of the document and of a passage chosen by keyboard (#15173): not in the start CSS (page_weight)
-const { createComposer } = await importOnce('./artifact_comment_composer.js');
-const { createDraftReview } = await importOnce('./artifact_review_drafts.js');
-const { showConfirmModal } = await importOnce('./confirm_dialog.js');
-const { draftPanel } = await importOnce('./artifact_review_drafts_panel.js');
-const { createHighlights } = await importOnce('./artifact_comment_highlights.js');
+
 import { showToast } from './utils.js';
-const { commentIcon } = await importOnce('./artifact_comment_actions.js');
+
 import { scrollBehavior } from './motion.js';
-const { agentLink, linkAvatar } = await importOnce('./agent_link.js'); // lazy, like the rest of the thread (#12168)
+
 import { pushOverlay, popOverlay } from './overlay_history.js';
 import { state } from './state.js';
 import { boardKeyName, sessionTeamKey, contextServer, boardTeamKey, LOCAL_SERVER } from './server_base.js';
@@ -30,8 +37,6 @@ import { storeKey } from './local_store.js';
 import { boardOfPage } from './dock_page.js';
 import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
-await loadStyles('artifact-comments.css'); // the panel's rules: not at start (page_weight)
-await loadStyles('pictures.css'); // the picture rules load with this module, before anything draws (page_weight: not at start)
 
 const EARLIER_KEY = 'coral-artifact-comments-earlier'; // 'show' or 'hide' the comments made on older versions while the latest is open (#13606): hidden by default, kept per account
 const AC_WIDTH_KEY = 'coral-artifact-comments-width', AC_DEFAULT_W = 340, AC_MIN_W = 260, AC_MAX_W = 640; // the comments column's width, kept per viewer (#15030)
@@ -78,7 +83,7 @@ function avatar(c) {
 let panelSeq = 0; // one id per panel (the viewer's and the docked pane's)
 export function attachComments(dialog, body, host, opts = {}) {
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
-    const st = { undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
+    const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
     st.hintOn = opts.hintOn; st.hint = opts.hint; // a line under the writing box (the viewer's: where Approve is, for a file waiting for review, #15128)
     const panel = el('aside', 'pane pane-aside ac-panel'); panel.setAttribute('aria-label', 'Comments'); panel.hidden = true;
     panel.id = `ac-panel-${++panelSeq}`; // the toggle names it (aria-controls): where the opened comments are
@@ -157,7 +162,20 @@ export function attachComments(dialog, body, host, opts = {}) {
     // Text in the panel the person has selected (to copy it): a redraw replaces its nodes and drops the selection, so nothing redraws the panel under it (the Operator, native app: 'After I highlight it it immediately is unselected')
     const panelSelection = () => { const s = window.getSelection?.(); return !!s && !s.isCollapsed && s.rangeCount > 0 && panel.contains(s.anchorNode) && panel.contains(s.focusNode) && !panel.querySelector('textarea:focus, input:focus'); };
     const openCount = () => threads().filter(t => !t.c.deleted && !t.c.resolved && groupOf(t.c) !== 'earlier' && (t.c.fromVersion == null || ['found', 'ambiguous'].includes(t.c.carried))).length;
-    async function refresh() {
+    function applyInitialVisibility() {
+        // Comments can arrive before the file's response headers. Restore a
+        // per-kind preference only after the renderer has resolved that kind.
+        if (st.visibilitySet || !st.metadataReady || !st.data) return;
+        st.visibilitySet = true;
+        setSheet(opts.initialOpen ?? remembered() ?? (st.video ? true : false));
+    }
+    let pendingRead = null;
+    function refresh() {
+        if (pendingRead) return pendingRead;
+        const read = readComments(); pendingRead = read;
+        return read.finally(() => { if (pendingRead === read) pendingRead = null; });
+    }
+    async function readComments() {
         if (!st.hex || (!st.text && !st.whole)) return;
         const hex = st.hex, gen = ctxGen;
         try {
@@ -173,10 +191,7 @@ export function attachComments(dialog, body, host, opts = {}) {
                 if (hex !== st.hex || gen !== ctxGen) return;
             }
             st.data = data; st.gone = false;
-            if (!st.visibilitySet) {
-                st.visibilitySet = true;
-                setSheet(opts.initialOpen ?? remembered() ?? (st.video ? true : false)); /* no remembered choice: shut, whatever the file has (it opened for one file and not the next, #15119) */ // a docked pane too narrow for the column (it would be a sheet over the document) starts closed too (#14846: it opened over the file and froze it); the viewer: closed until the person opens it, and then as they left it, so the file has the whole width (#12225); the docked preview keeps opening when there are comments
-            }
+            applyInitialVisibility();
             if (st.wantThread != null) { const w = st.wantThread; st.wantThread = null; if (data.comments.some(c => c.id === w)) { setSheet(true); activate(w, false); } } // the thread the address names (#15253)
             if (st.composeLater) { const later = st.composeLater; st.composeLater = null; if (data.canComment && !data.locked) { st.composing = { anchor: later.anchor }; st.error = ''; setSheet(true); render(); focusComposer(); } } // a Comment pressed before the comments came (#20965)
         } catch (e) {
@@ -656,7 +671,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         sheetOpen: () => isOpen(), setSheet: (open) => setSheet(open),
         /** A new artifact is on show. */
         // The computer whose artifact it is: the caller's, else the one on show (the rule renderArtifact reads the content by); a bare /api/ route is the hub's own and 404s there (#6245).
-        open(hex, server, board, series = false) { st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = false; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); },
+        open(hex, server, board, series = false, prefetch = false) { st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
         /** The document was drawn: `text` says whether it is text the comments apply to. */
         /** The document drawn is not text the comments can point into (HTML in its frame, a picture, a PDF, a table, a video, a download): the panel is there for a comment on the whole document. */
         /** Mark up in the viewer (#12367): the marked copy of the picture on show starts a comment on the whole file, in the tray with the text box ready, and the panel (a phone's sheet) opens on it. Resolves false when this person cannot comment here. */
@@ -678,7 +693,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             return true;
         },
         async docWhole() {
-            st.source = ''; st.text = false; st.whole = true;
+            st.metadataReady = true; st.source = ''; st.text = false; st.whole = true;
             const video = body.querySelector('video'), hex = st.hex, lifetime = st.lifetime;
             if (video && !st.video) {
                 try {
@@ -692,9 +707,9 @@ export function attachComments(dialog, body, host, opts = {}) {
                     dialog.classList.add('avc-video'); region(true); setSheet(true);
                 } catch (e) { showToast('Video review controls could not be loaded. ' + e.message, true); }
             }
-            refresh();
+            if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh();
         },
-        docRendered(source, text) { st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); refresh(); },
+        docRendered(source, text) { st.metadataReady = true; st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh(); },
         close() { st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
     };
 }
