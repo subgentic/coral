@@ -80,3 +80,9 @@
     :is(#live-sessions-list, #mobile-session-list) .session-team-group > .board-card-header .group-kebab-btn { opacity: 1; }
     :is(#live-sessions-list, #mobile-session-list) .board-card-agents .status-workers-sum > .row-btn { min-height: 44px; } /* the folded workers' line opens them (task #22409): a finger's target */
 }
+/* An agent's name keeps 8 characters of room beside a chip or a row's buttons (task #23917: in a 200 px sidebar a held message's chip and the time left the name 0 px, "Message held" alone; 290 px cut it to "Orchestr…").
+   The name starts from 8ch and never shrinks below it (all of a shorter name); the row wraps, so a chip or button that does not fit beside that goes under the name, at the row's right as on line 1. */
+#live-sessions-list .session-group-item .session-name-row { flex-wrap: wrap; row-gap: 2px; }
+#live-sessions-list .session-group-item .session-label { flex: 999 1 8ch; min-width: min(8ch, 100%); max-width: calc(100% - 16px); /* the mark (9 px) and its gap stay beside it on line 1 */ }
+#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip, .btn) { margin-left: auto; }
+#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip, .btn) ~ :is(.chip, .terminal-gone-chip, .btn) { margin-left: 0; }
