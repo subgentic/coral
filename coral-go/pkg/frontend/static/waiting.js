@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { markHidden } from './visible_marks.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
-import { serverFetch, currentServer, sessionServer } from './server_base.js';
+import { serverFetch, currentServer } from './server_base.js';
 import { responseErrorText } from './server_status.js';
 import { whenText } from './when_text.js';
 import { showConfirmModal } from './confirm_dialog.js';
