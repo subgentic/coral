@@ -2,22 +2,27 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
 )
 
 // #620: in-app feedback and bug reports. The dialog posts to this Coral, which passes it on to its Coral Hub once. These tests use a fake Hub
@@ -264,4 +269,46 @@ func TestFeedbackLogsNeverHoldTheMessageOrTheAddress(t *testing.T) {
 func TestFeedbackHubTextIsPrintableAndShort(t *testing.T) {
 	assert.Equal(t, "ab c", feedbackHubText(" a\x1bb c\u202e ", 10))
 	assert.Equal(t, "abc", feedbackHubText("abcdef", 3))
+}
+
+// Feedback is the Operator's: an agent's token is refused on both routes before the handler (operatorOnlyRoutes), so an agent cannot read
+// the diagnostics or send mail through Coral Hub in the Operator's name; the dashboard, with no agent token, reaches both.
+func TestFeedbackRoutesRefuseAnAgentToken(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
+	h := feedbackHandlerFor(ts)
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "s.db"))
+	require.NoError(t, err)
+	token, err := db.MintSessionToken(context.Background(), "sid-dev", "claude-dev")
+	require.NoError(t, err)
+	o := NewIdentityObserver(db, nil, func(*http.Request) bool { return false })
+	r := chi.NewRouter()
+	r.Use(o.Middleware)
+	r.Get("/api/feedback", h.Info)
+	r.Post("/api/feedback", h.Send)
+	send := func(method, agentToken string) *httptest.ResponseRecorder {
+		var body io.Reader
+		if method == http.MethodPost {
+			body = strings.NewReader(`{"kind":"bug","message":"it broke"}`)
+		}
+		req := httptest.NewRequest(method, "/api/feedback", body)
+		req.Header.Set("Content-Type", "application/json")
+		if agentToken != "" {
+			req.Header.Set(store.SessionTokenHeader, agentToken)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, m := range []string{http.MethodGet, http.MethodPost} {
+		assert.NotEmpty(t, operatorOnlyRoutes[m+" /api/feedback"], "%s /api/feedback is in operatorOnlyRoutes", m)
+		rec := send(m, token)
+		assert.Equal(t, http.StatusForbidden, rec.Code, "%s with an agent token: %s", m, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), "diagnostics", "%s: nothing of the handler's reply", m)
+	}
+	assert.Zero(t, hub.calls, "an agent's token never reaches the Hub")
+
+	assert.Equal(t, http.StatusOK, send(http.MethodGet, "").Code, "the dashboard reads the form's details")
+	rec := send(http.MethodPost, "")
+	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 1, hub.calls, "and sends")
 }
