@@ -82,7 +82,10 @@
 }
 /* An agent's name keeps 8 characters of room beside a chip or a row's buttons (task #23917: in a 200 px sidebar a held message's chip and the time left the name 0 px, "Message held" alone; 290 px cut it to "Orchestr…").
    The name starts from 8ch and never shrinks below it (all of a shorter name); the row wraps, so a chip or button that does not fit beside that goes under the name, at the row's right as on line 1. */
-#live-sessions-list .session-group-item .session-name-row { flex-wrap: wrap; row-gap: 2px; }
-#live-sessions-list .session-group-item .session-label { flex: 999 1 8ch; min-width: min(8ch, 100%); max-width: calc(100% - 16px); /* the mark (9 px) and its gap stay beside it on line 1 */ }
-#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip, .btn) { margin-left: auto; }
-#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip, .btn) ~ :is(.chip, .terminal-gone-chip, .btn) { margin-left: 0; }
+#live-sessions-list .session-group-item .session-name-row { flex-wrap: wrap; row-gap: 2px; height: auto; } /* the row grows to hold a wrapped chip, so it keeps the 6 px gap to the next row (task #23949: the Ended chip hung over it) */
+#live-sessions-list .session-group-item .session-label { flex: 999 1 8ch; min-width: min(8ch, 100%); max-width: 100%; /* the mark sits in the row's left padding, so the name may use the whole line the chip left (task #23949) */ }
+#live-sessions-list .session-group-item .session-name-row > .session-name-spacer { display: none; } /* its extra gap pushed the time under the name at 200 px; the time's auto margin holds it right */
+#live-sessions-list .session-group-item .session-name-row > :is(.session-time, .btn, .sidebar-kebab-wrapper) { margin-left: auto; } /* the time, or under the mouse the row's buttons and ⋯ in its place, at the right */
+#live-sessions-list .session-group-item .session-name-row > :is(.btn, .sidebar-kebab-wrapper) ~ :is(.btn, .sidebar-kebab-wrapper) { margin-left: 0; }
+#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip) { order: 1; margin-left: auto; } /* a chip after the time, as the held chip is: a chip that wraps leaves the time on the name's line */
+#live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip) ~ :is(.chip, .terminal-gone-chip) { margin-left: 0; }
