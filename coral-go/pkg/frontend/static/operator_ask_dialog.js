@@ -99,7 +99,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
         binary = yesNoButtons(a);
         const offers = buttonsOffered(a);
         const pageLabel = a.kind === 'agent' ? askPageLabel(a.open_page) : ''; // a page of Coral the asker offered a button for (#18768)
-        send.classList.toggle('btn-primary', !pageLabel); // one primary button to a dialog: with an Open button, that is the primary and Send reply is the plain one
+        send.classList.toggle('btn-primary', !pageLabel && !binary); // a Yes / No question: Approve and Deny are the choices, Send reply the plain way to write one (task #24102) // one primary button to a dialog: with an Open button, that is the primary and Send reply is the plain one
         if (offers.length || pageLabel) { // what the asker offered: one tap per choice, each with what it does
             offered = document.createElement('section'); offered.className = 'inbox-ask-offers'; offered.setAttribute('aria-label', `Buttons ${markHidden(a.asker, { strict: true })} offered`);
             const head = document.createElement('p'); head.className = 'inbox-ask-offers-head'; head.textContent = offers.every(b => isReply(b.action)) ? 'Choose a reply, or write your own.' : 'Choose an action, or write a reply.';
@@ -115,7 +115,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                 const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; const label = binary ? (b.label === 'Yes' ? 'Approve' : 'Deny') : markHidden(b.label, { strict: true }); btn.textContent = label; btn.dataset.buttonId = String(b.id);
                 const what = document.createElement('span'); what.className = 'inbox-ask-offer-what sr-only'; what.textContent = CHECK_WORDS[b.action] || buttonWords(b);
                 btn.setAttribute('aria-label', `${label}: ${what.textContent}`); btn.title = what.textContent;
-                if (binary) { const icon = document.createElement('span'); icon.className = 'material-icons'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = b.label === 'Yes' ? 'check' : 'close'; const word = document.createElement('span'); word.className = 'inbox-ask-yn-word'; word.textContent = b.label; btn.replaceChildren(icon, word); /* the icon and the reply it sends, in words (#14419: an icon alone said nothing) */ btn.setAttribute('aria-label', `${label}, sends ${b.label} with any draft text and pictures`); btn.title = btn.getAttribute('aria-label'); }
+                if (binary) { const word = document.createElement('span'); word.className = 'inbox-ask-yn-word'; word.textContent = label; btn.replaceChildren(word); /* Approve or Deny in words, the row's own (task #24102: no icon, no tooltip; the reply it sends is in the aria-label) */ btn.setAttribute('aria-label', `${label}, sends ${b.label} with any draft text and pictures`); btn.removeAttribute('title'); }
                 btn.addEventListener('click', async () => {
                     if (sending || (binary && picturesBlocked())) return;
                     sending = true; err.textContent = ''; sync();
