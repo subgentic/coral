@@ -453,6 +453,6 @@ export function goalTaskLine(s, link, go, team) {
     const box = mk('span', 'inbox-goal-task');
     if (g) { const l = numbered(link('', () => go({ view: 'inbox-goals', sub: 'goals', id: team, item: Number(g.id) })), 'goal', g.id, g.title); l.dataset.goalId = String(g.id); box.append(l); }
     if (g && t) box.append(mk('span', 'inbox-goal-task-sep', ' \u00b7 '));
-    if (t) { const l = numbered(link('', () => go({ view: 'inbox-tasks', sub: 'tasks', id: team, item: t.id })), 'task', t.id, t.title); l.dataset.taskId = String(t.id); box.append(l); }
+    if (t) { const l = numbered(link('', () => go({ view: 'inbox-tasks', sub: 'tasks', id: team, item: t.id })), 'task', t.id, t.title, team); l.dataset.taskId = String(t.id); box.append(l); }
     return box;
 }

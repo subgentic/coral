@@ -1,4 +1,4 @@
-/* #22807: the approved hover card. Loaded only with chat/board task references;
+/* #22807: the approved hover card. Loaded only with chat/board task references, the sidebar's task lines and the Inbox's task links (task #23893: any element marked data-ref-preview);
  * reads use the link's team and computer, never the currently selected chat. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
@@ -9,7 +9,9 @@ import { copyText } from './utils.js';
 import { onAccountForgotten } from './local_store.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
-const SELECTOR = 'a.chat-task-ref';
+const { build } = await importOnce('./routes.js');
+const SELECTOR = 'a.chat-task-ref, [data-ref-preview]';
+const linkTo = a => new URL(build({ view: a.dataset.kind === 'goal' ? 'inbox-goals' : 'inbox-tasks', sub: a.dataset.kind === 'goal' ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) }), location.href).href; // a trigger that is a button has no href of its own
 let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null, restoringFocus = false;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
@@ -61,7 +63,7 @@ function render(data, notes, a) {
     const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
     footer.append(el('span', 'ref-preview-muted', goal && !sheet ? 'Esc closes, focus stays on the link' : [stamp && `${data.status === 'completed' ? 'Done ' : sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${sheet ? 'review ' : ''}${approved} of ${reviewers.length} approved` : data.verification?.state?.toUpperCase() === 'VERIFIED' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
-    if (!goal && data.status !== 'completed') actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(a.href); }));
+    if (!goal && data.status !== 'completed') actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(linkTo(a)); }));
     const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
 }
 async function show(a) {
@@ -95,8 +97,8 @@ async function show(a) {
 }
 const enter = a => { if (restoringFocus || isPhoneLayout()) return; cancelClose(); clearTimeout(openTimer); if (card) show(a); else openTimer = setTimeout(() => show(a), 400); }; // approved hover/focus dwell
 // Capture before the existing delegated link navigation. Desktop clicks retain it.
-document.addEventListener('click', e => { const a = e.target.closest?.(SELECTOR); if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { if (isPhoneLayout()) { e.preventDefault(); e.stopImmediatePropagation(); show(a); } else close(); } else if (card && !card.contains(e.target)) close(); }, true);
-document.addEventListener('pointerover', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
+document.addEventListener('click', e => { const a = e.target.closest?.(SELECTOR); if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { if (isPhoneLayout() && a.matches('a.chat-task-ref')) { e.preventDefault(); e.stopImmediatePropagation(); show(a); } else close(); /* a sidebar or Inbox task link keeps its tap: it opens the task (task #23893) */ } else if (card && !card.contains(e.target)) close(); }, true);
+document.addEventListener('pointerover', e => { if (triggerLink && !triggerLink.isConnected) close(); const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
 document.addEventListener('pointerout', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) leave(); });
 document.addEventListener('focusin', e => { const a = e.target.closest?.(SELECTOR); if (a) enter(a); });
 document.addEventListener('focusout', e => { if (e.target.closest?.(SELECTOR) && !card?.contains(e.relatedTarget)) leave(); });
