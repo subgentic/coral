@@ -53,7 +53,13 @@ func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHu
 		hub.path, hub.method, hub.agent = r.URL.Path, r.Method, r.UserAgent()
 		hub.body, hub.parts, hub.images, hub.cte = nil, nil, nil, nil
 		hub.header = r.Header.Clone()
-		if mr, err := r.MultipartReader(); err == nil {
+		mr, err := r.MultipartReader()
+		if err != nil { // the Hub's terms: multipart only, anything else 415 (so every test here also pins that Coral never sends JSON)
+			hub.mu.Unlock()
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			return
+		}
+		{
 			for {
 				part, err := mr.NextPart()
 				if err != nil {
@@ -413,4 +419,17 @@ func TestFeedbackDiagnosticsFitTheHubsRule(t *testing.T) {
 	sent := hub.body["diagnostics"].(map[string]any)
 	assert.NotContains(t, sent, "backend", "... nor sent")
 	assert.Equal(t, diag, sent, "the dialog shows exactly what is sent")
+}
+
+// The browser may post JSON to this Coral ("Send without images" does), but the Hub takes multipart only (415 otherwise): Coral always forwards
+// multipart, the report part alone when there are no images. The fake Hub answers 415 to anything else, as the real one does.
+func TestFeedbackSentAsJSONReachesTheHubAsMultipart(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-json"}`)
+	h := feedbackHandlerFor(ts)
+	rec := postFeedback(h, map[string]any{"kind": "bug", "message": "sent again without the screenshot", "include_diagnostics": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "fb-json", feedbackReply(t, rec)["id"])
+	assert.True(t, strings.HasPrefix(hub.header.Get("Content-Type"), "multipart/form-data; boundary="))
+	assert.Equal(t, []string{"report application/json"}, hub.parts, "one report part and no image parts")
+	assert.Equal(t, "sent again without the screenshot", hub.body["message"])
 }
