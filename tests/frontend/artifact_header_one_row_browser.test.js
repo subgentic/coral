@@ -47,6 +47,7 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
                 await waitFor(shown('.artifact-review-refuse-item'), at + 'Refuse is an item of the menu', 3000);
                 assert.equal(await ev(`['.artifact-review-refuse-item', '.artifact-viewer-edit-item'].every(q => { const e = document.querySelector(q); return e && e.getClientRects().length > 0; }) && !document.querySelector('.artifact-review-refuse').getClientRects().length`), true, at + 'Refuse and Edit text are items of the ⋯ menu while a decision waits (and the Refuse button is not drawn)');
+                if (w < 1150) assert.equal(await ev(`(i => !!i && i.getClientRects().length > 0)(document.querySelector('.artifact-viewer-fullscreen-item')) && !document.querySelector('.artifact-viewer-header .artifact-viewer-fullscreen').getClientRects().length`), true, at + 'under 1150 Full screen is an item of ⋯ while a decision waits, so ⋯ stays on the row (task #24021)');
                 await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
                 if (w >= 1280) assert.equal(await ev(`(e => e.scrollWidth <= e.clientWidth + 1)(document.querySelector('.artifact-review-state'))`), true, at + 'the whole status words are shown, not cut');
                 assert.ok(full.h < 80 && full.rows === 1 && !full.over.length, `${at}with a review waiting the header is one row, nothing cut: ${JSON.stringify(full)}`);
