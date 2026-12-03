@@ -5,9 +5,11 @@ const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const sceneShots = require('./helpers/scene_shots');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shot = sceneShots(Page, 'viewer-approved');
     const B = 'appr-' + Date.now().toString(36);
     const failures = [];
     const check = (ok, what) => { if (!ok) failures.push(what); };
@@ -42,6 +44,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!(${rowEl})`, at + 'the row leaves Needs you', 15000);
             await new Promise(r => setTimeout(r, 1800)); // sleep-ok: the toast and the redraws after the answer settle
             const later = await look();
+            await shot(`w${w}`);
             console.log(at + 'right after: ' + JSON.stringify(first) + ' later: ' + JSON.stringify(later));
             check(!later.hidden, at + 'the viewer is still open');
             check(later.shown && /^Approved\b/.test(later.text || ''), at + `after the toast the status still says Approved (${JSON.stringify(later)})`);
