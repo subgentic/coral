@@ -1,16 +1,20 @@
 package routes
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/executil"
 )
 
 // suggestedDirName is the one folder name a launch may ask Coral to create: letters, digits, dot, dash and underscore, no leading dot (#11258 item 3).
@@ -20,8 +24,11 @@ var suggestedDirName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$`)
 // here can be opened anywhere.
 var windowsReserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
 
-// createSuggestedDir makes the folder the dialog suggested for a first agent or team, <home>/Coral/<name>, when the request says create_dir. It makes only that
-// exact shape: one plain name directly under a Coral folder in the home folder (or in CORAL_ROOT), and never through a link. Any other path is left to
+// teamHomeDir is the folder in the home folder that holds the folders Coral makes for teams (#23922: the first team works in ~/coral-home/demo-team).
+const teamHomeDir = "coral-home"
+
+// createSuggestedDir makes the folder the dialog suggested for a first agent or team, <home>/Coral/<name> or <home>/coral-home/<name>, when the request says create_dir. It makes only that
+// exact shape: one plain name directly under one of those two folders in the home folder (or in CORAL_ROOT), and never through a link. A folder this call makes under coral-home gets git started in it. Any other path is left to
 // launchDirError, so create_dir cannot make a folder anywhere else. It returns "" when nothing is wrong, including when the folder was not asked for.
 func createSuggestedDirReport(dir string, create bool, roots ...string) (msg string, made bool) {
 	if !create || dir == "" {
@@ -41,6 +48,9 @@ func createSuggestedDirReport(dir string, create bool, roots ...string) (msg str
 			continue
 		}
 		coral := filepath.Join(filepath.Clean(root), "Coral")
+		if team := filepath.Join(filepath.Clean(root), teamHomeDir); parent == team {
+			coral = team
+		}
 		if parent != coral {
 			continue
 		}
@@ -60,9 +70,23 @@ func createSuggestedDirReport(dir string, create bool, roots ...string) (msg str
 		if fi, err := os.Lstat(clean); err != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
 			return fmt.Sprintf("can't create %s: it is not a plain folder", dir), false
 		}
+		if made && filepath.Base(coral) == teamHomeDir {
+			startGit(clean)
+		}
 		return "", made
 	}
-	return fmt.Sprintf("can't create %s: Coral makes only a folder directly under Coral in your home folder", dir), false
+	return fmt.Sprintf("can't create %s: Coral makes only a folder directly under Coral or coral-home in your home folder", dir), false
+}
+
+// startGit starts a git repository in a folder Coral has just made, empty. Without git, or if git fails, the folder is used as it is: a team works in a plain folder too.
+func startGit(dir string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := executil.Command(ctx, "git", "init", "--quiet", "--template=", "--", dir) // an empty template: the person's own template hooks are not copied into a folder Coral trusts
+	cmd.Dir = dir
+	if err := cmd.Run(); err != nil {
+		slog.Warn("[launch] git was not started in the new team folder", "error", err)
+	}
 }
 
 // createSuggestedDir is createSuggestedDirReport without the report of whether this call made the folder.

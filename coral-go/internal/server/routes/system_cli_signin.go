@@ -31,6 +31,9 @@ var signinLoginArgs = map[string][]string{
 // fixed shape (agent.OpencodeLoginCommand with Coral's own XDG folder) and types it into a plain Coral terminal; nothing the caller sends reaches it.
 var signinTerminalTypes = map[string]bool{"opencode": true}
 
+// signinTerminalArgs are the types that sign in through a terminal when the page asks for one (terminal=1, the first-open item: the person sees the sign-in link there, #23922), with the fixed arguments typed after the CLI.
+var signinTerminalArgs = map[string][]string{"claude": {"auth", "login"}, "codex": {"login"}}
+
 // signinStartGap is how often the same agent type's login may be started: once per gap, so a double-click or a script does not open two browsers.
 const signinStartGap = 10 * time.Second
 
@@ -63,7 +66,7 @@ func (h *SystemHandler) CLISignIn(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "local_only", "sign-in can only be started from this computer's dashboard")
 		return
 	}
-	if signinTerminalTypes[agentType] {
+	if signinTerminalTypes[agentType] || (r.URL.Query().Get("terminal") == "1" && signinTerminalArgs[agentType] != nil) {
 		h.signinInTerminal(w, r, agentType)
 		return
 	}
@@ -125,7 +128,12 @@ func (h *SystemHandler) signinInTerminal(w http.ResponseWriter, r *http.Request,
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "could not make the sign-in folder"})
 		return
 	}
-	command := agent.OpencodeLoginCommand(bin, opencode.XDGVars(dir))
+	var command string
+	if args := signinTerminalArgs[agentType]; args != nil {
+		command = agent.LoginCommand(bin, args)
+	} else {
+		command = agent.OpencodeLoginCommand(bin, opencode.XDGVars(dir))
+	}
 	reply, err := h.signinTerminal(r.Context(), dir, command)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "could not open the terminal"})

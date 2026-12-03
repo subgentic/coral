@@ -46,7 +46,7 @@ export function setAttentionTotal(n, oldestMs) {
     }
     total = n;
     paint();
-    if (n > 0 && !document.hidden) importOnce('./alerts_offer.js').then(m => m.offerAlertsAfterLaunch()).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
+    if (n > (state.welcomeN || 0) && !document.hidden) importOnce('./alerts_offer.js').then(m => m.offerAlertsAfterLaunch()).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
 }
 
 /** The person is back: the count goes. */
