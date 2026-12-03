@@ -25,6 +25,36 @@ await loadStyles('inbox_activity.css'); // the folder's rules load with the fold
 await loadStyles('activity_ledger.css'); // the ledger's rows (#19816)
 await loadStyles('activity_kinds.css'); // the kind chips' rules (several at once, #16087): not at start
 
+/** Activity keeps either an exact content digest or a stable file id. A stable id opens
+ * its newest readable version; an explicit digest continues to name exactly its bytes. */
+async function fileRow(r) {
+    const id = String(r.version || r.item_id || '').toLowerCase();
+    if (/^[a-f0-9]{64}$/.test(id)) return { ...r, version: id };
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('This file is no longer available.');
+    const team = splitKey(r.team), versions = await requestJson('GET', serverUrl(`/api/artifacts/series/${id}/versions`, team.server)).catch(e => { if (e.status === 404) throw new Error('This file is no longer available.'); throw e; });
+    const valid = Array.isArray(versions) ? versions.filter(v => v.file_id === id && /^[a-f0-9]{64}$/.test(v.digest) && Number.isSafeInteger(v.version) && v.version > 0) : [];
+    const latest = valid.reduce((a, b) => !a || b.version > a.version ? b : a, null);
+    if (!latest) throw new Error('This file is no longer available.');
+    return { ...r, version: latest.digest, file_n: latest.version };
+}
+
+/** A settings record opens today's field on its own computer, never another machine's settings. */
+async function openSettingRow(r) {
+    const server = r.server || LOCAL_SERVER;
+    if (server !== LOCAL_SERVER || appState.hub) { showToast(`Open Settings on ${serverLabel(server)} to see this change.`); return; }
+    const { showSettingsModal } = await importOnce('./settings_dialog.js');
+    await showSettingsModal();
+    const modal = document.getElementById('settings-modal'), keys = String(r.item_id || r.note || '').split(',').map(k => k.trim());
+    const row = [...modal.querySelectorAll('.sv-row[data-key]')].find(n => keys.includes(n.dataset.key));
+    if (!row) return; // an older setting can be absent in this build; Settings itself is still available
+    const pane = row.closest('.settings-pane');
+    if (pane) (await importOnce('./settings_nav.js')).openSettingsGroup(pane.dataset.group || pane.dataset.section);
+    const card = row.closest('.prov-card'); if (card) card.dataset.state = 'setup';
+    for (let parent = row.parentElement; parent && parent !== modal; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
+    row.scrollIntoView({ block: 'center' });
+    (row.querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled])') || row.querySelector('.sv-control button:not([disabled])'))?.focus({ preventScroll: true });
+}
+
 const PAGE = 200;
 // The exact cursor is the server's (time, id) pair; older Coral replies only support an ID.
 const cursorFrom = (d, got) => Number.isSafeInteger(d.next_before) && typeof d.next_before_at === 'string' && d.next_before_at
@@ -197,7 +227,7 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
     const list = filtered(f);
     const parts = r => { const p = partsOf(r); return grouped && byTask && r.goal_id && r.task_id ? { ...p, about: '' } : p; };
     const groupFor = grouped ? Threads.activityGroupLookup(list, teamLabel, parts, tasks, byTask) : null;
-    const opens = r => (r.item_kind === 'job_run' && !!jobRunParts(r.item_id)) || (r.item_kind === 'file' && /^[a-f0-9]{64}$/i.test(r.version || r.item_id || '')) || (r.item_kind === 'agent' && r.item_id && r.action !== 'agents_record') || (['goal', 'question', 'task', 'message', 'workflow_run'].includes(r.item_kind) && /^\d+$/.test(r.item_id)) || (r.item_kind === 'chat' && !!r.item_id);
+    const opens = r => (r.item_kind === 'job_run' && !!jobRunParts(r.item_id)) || (r.item_kind === 'file') || (r.item_kind === 'setting' && r.action === 'setting_change') || (r.item_kind === 'agent' && r.item_id && r.action !== 'agents_record') || (['goal', 'question', 'task', 'message', 'workflow_run'].includes(r.item_kind) && /^\d+$/.test(r.item_id)) || (r.item_kind === 'chat' && !!r.item_id);
     const readFailures = unread.filter(u => u.why === 'could not be read' || u.update);
     const partialTitle = readFailures.length ? `Activity from ${readFailures.length} computer${readFailures.length === 1 ? ` (${serverLabel(readFailures[0].id)})` : 's'} could not be read.` : 'Partial multi-computer view';
     const narrowed = AF.isFiltered(f), onlyNotes = !narrowed && f.important === true && shown().length > 0; // the view is Important (the default, not a filter the person set) and every row read is a delivery note (#19219)
@@ -215,7 +245,16 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
                 tile.setAttribute('aria-hidden', 'true'); text.append(DT.el('b', 'activity-check-title', 'Activity record check warning'), DT.el('span', 'activity-check-detail', words));
                 n.append(tile, text); n.setAttribute('role', check && !check.intact ? 'alert' : 'status'); wrap.append(n);
             }
-            const openRow = r => { if (!opens(r)) return; if (r.item_kind === 'file' && /^[a-f0-9]{64}$/i.test(r.version || r.item_id || '')) open.file(r); else if (r.item_kind === 'goal') open.goal(r); else if (r.item_kind === 'question' && opens(r)) open.question(r); else if (r.item_kind === 'task' && opens(r)) open.task(r); else if (r.item_kind === 'agent' && opens(r)) open.agent(r); else if (r.item_kind === 'message' && opens(r)) open.message(r); else if (r.item_kind === 'chat' && opens(r)) open.chat(r); else if (r.item_kind === 'workflow_run' && opens(r)) open.workflow(r); else if (r.item_kind === 'job_run' && opens(r)) open.job(r, jobRunParts(r.item_id)); }
+            let fileOpenIntent = 0;
+            const openRow = async r => {
+                if (!opens(r)) return;
+                const intent = ++fileOpenIntent;
+                if (r.item_kind === 'file') {
+                    try {
+                        const target = await fileRow(r);
+                        if (intent === fileOpenIntent && wrap.isConnected) await open.file(target);
+                    } catch (e) { if (intent === fileOpenIntent && wrap.isConnected) showToast(e.message || 'This file could not be opened.', true); }
+                } else if (r.item_kind === 'setting') { try { await openSettingRow(r); } catch (e) { showToast(e.message || 'Settings could not be opened.', true); } } else if (r.item_kind === 'goal') open.goal(r); else if (r.item_kind === 'question' && opens(r)) open.question(r); else if (r.item_kind === 'task' && opens(r)) open.task(r); else if (r.item_kind === 'agent' && opens(r)) open.agent(r); else if (r.item_kind === 'message' && opens(r)) open.message(r); else if (r.item_kind === 'chat' && opens(r)) open.chat(r); else if (r.item_kind === 'workflow_run' && opens(r)) open.workflow(r); else if (r.item_kind === 'job_run' && opens(r)) open.job(r, jobRunParts(r.item_id)); }
             // the row's More menu: what else can be done with this record, from the actions the dialogs already have (#19828). A file's decision: its details and comments, back to review, its link. An answered question: the thread, back to Needs you, its board message, its task.
             const moreFor = r => {
                 const items = [], team = r.team ? splitKey(r.team) : null;

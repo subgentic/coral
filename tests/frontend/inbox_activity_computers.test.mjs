@@ -221,6 +221,7 @@ document.body.append(table);
 const btn = table.querySelector('button.ir-name');
 assert.ok(btn, 'the row has a button that opens its file');
 btn.click();
+await Promise.resolve(); // The file opener resolves the row before handing it to the viewer (#24017).
 assert.equal(opened.length, 1, 'clicking the remote file row opens it once');
 assert.equal(opened[0].server, 'srv1');
 assert.equal(splitKey(opened[0].team).server, 'srv1', 'the sidebar takes the computer from the team, so it is the row\'s own computer, never this one');
