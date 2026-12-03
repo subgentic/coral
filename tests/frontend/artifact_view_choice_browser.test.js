@@ -1,4 +1,5 @@
-// Task #23845: a review document reopens on the view the person last chose, File or Changes, every time (close and reopen, and after a new version arrives); Changes is the default only until they choose. Fixture from artifact_version_changes_browser (task #23425).
+// Task #23845: a review document reopens on the view the person last chose, File or Changes, every time (close and reopen, and after a new version arrives). Task #23889 (the Operator on v2.1.25: 'still
+// defaulting to changes over file view'): a person who never chose opens a v2 document from the Inbox (Needs you, the row's Open) and sees File; they pick Changes, reopen it from the Inbox, and see Changes. Fixture from artifact_version_changes_browser (task #23425).
 // Task #23425 (the Operator-approved mock of task #23417): the shared review dialog shows a Version picker, File / Changes, the source-line changes of a text or Markdown file against an earlier version
 // (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Back to latest), and the no-text, first-version and unavailable states.
 // Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the second upload names the first with X-Artifact-New-Version-Of); the real versions route; the real review
@@ -29,6 +30,13 @@ const { guardSettings } = require('./helpers/settings_guard');
         await ev(`import(${S} + 'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(hex)}, { board: ${JSON.stringify(B)}, filename: ${JSON.stringify(name)} })).then(() => true)`);
         await waitFor(`!!${q('.artifact-viewer-body')}`, w + 'the viewer opened', 15000);
     };
+    const openFromInbox = async (name, w) => { // the Operator's path: Inbox, Needs you, the file's row, Open (task #23889)
+        await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
+        const row = `[...document.querySelectorAll('#group-table-view .nl-row.nl-file')].find(r => r.getClientRects().length && r.textContent.includes(${JSON.stringify(name)}))`;
+        await waitFor(`(() => { const r = ${row}; return !!r && !!r.querySelector('[data-ir-ctl=open]'); })()`, w + 'the file is on Needs you', 20000);
+        await ev(`${row}.querySelector('[data-ir-ctl=open]').click(); true`);
+        await waitFor(`!!${q('.artifact-viewer-body')}`, w + 'the viewer opened from the Inbox', 15000);
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setTimezoneOverride({ timezoneId: 'UTC' }); // the pictures' version times read in UTC, as the mock's do
@@ -38,6 +46,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Emulation.setEmulatedMedia({ media: '', features: [{ name: 'prefers-color-scheme', value: theme }] });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+                await ev(`localStorage.removeItem('coral.review.view'); true`); // each width starts as a person who never chose
                 if (!sid) {
                     const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Version Writer' });
                     sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name;
@@ -51,9 +60,17 @@ const { guardSettings } = require('./helpers/settings_guard');
                 const up2 = await upload(name, V2 + tag, 'text/markdown', hex1), hex2 = hexOf(up2);
                 check(up2.status < 300 && hex2 && hex2 !== hex1, at + 'uploaded v2');
                 await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
-                await open(hex2, name, at);
-                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'a person who never chose gets Changes', 15000);
-                check(await view() === 'changes', at + 'the default is Changes');
+                await openFromInbox(name, at);
+                await waitFor(`!!${q('.vc-file')}`, at + 'the toolbar for v2', 15000);
+                await new Promise(r => setTimeout(r, 800)); // sleep-ok: the version list lands late; the default must still hold after it
+                check(await view() === 'file' && !(await ev(`!!${q('.vc-diff')}`)), at + 'a person who never chose opens v2 from the Inbox on File');
+                await shoot(`inbox-opens-file-${w}`);
+                await ev(`${q('.vc-changes')}.click(); true`);
+                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes picked', 12000);
+                await closeIt();
+                await openFromInbox(name, at);
+                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes picked, reopened from the Inbox: Changes', 15000);
+                check(await view() === 'changes', at + 'the pick is remembered: Changes');
                 await ev(`${q('.vc-file')}.click(); true`);
                 await waitFor(`!${q('.vc-diff')}`, at + 'File is shown', 8000);
                 await closeIt();

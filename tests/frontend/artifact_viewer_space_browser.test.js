@@ -29,7 +29,7 @@ const BASE = require('./test_base').BASE;
             await ev(`(() => {localStorage.clear();document.documentElement.dataset.theme='${theme}';document.documentElement.style.fontSize='${font}px';const real=window.fetch;window.fetch=(u,o)=>{if (/\\/api\\/artifacts\\/${H3}(?:\\?|$)/.test(String(u)) && !String(u).includes('/versions'))return Promise.resolve(new Response('<!doctype html><h1>Quarterly plan</h1><table style="width:1400px;border-collapse:collapse"><tr>'+Array.from({length:10},(_,i)=>'<th style="border:1px solid;padding:16px">Column '+i+'</th>').join('')+'</tr></table>',{headers:{'content-type':'text/html'}}));return real(u,o);};return true;})()`);
             await open();
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-approve:not([hidden])')`, 'Approve and Request changes');
-            await ev(`document.querySelector('#artifact-viewer .vc-file')?.click(); true`); // a resubmission opens on its changes (task #23425): this suite is about the page
+            await ev(`document.querySelector('#artifact-viewer .vc-file')?.click(); true`); // File (the default since task #23889; a remembered Changes would differ): this suite is about the page
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-frame, #artifact-viewer iframe')`, 'HTML preview');
             if (await ev(`document.querySelector('#artifact-viewer .ac-toggle').getAttribute('aria-expanded')!=='true'`)) await click('.ac-toggle');
             await ev(framesJs(4));

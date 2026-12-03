@@ -1,8 +1,8 @@
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 /* The review dialog's version changes view (task #23425, the Operator-approved mock of task #23417): under the header, a Version picker, File / Changes, the earlier version to compare with, and what changed in the
- * text or Markdown source of the file since it: old and new line numbers, + and − signs, counts computed from the diff (never the uploader's own words). A resubmission opens on Changes against the version before
- * it, a first version on File. An older version says so, turns the review decisions off and offers Back to latest; the baseline never changes the version being reviewed. A file with no text, an equal text, a
+ * text or Markdown source of the file since it: old and new line numbers, + and − signs, counts computed from the diff (never the uploader's own words). Every file opens on File, a resubmission too; Changes, against the
+ * version before it, only when the person picks it, and their last pick wins on every open (task #23889, the Operator). An older version says so, turns the review decisions off and offers Back to latest; the baseline never changes the version being reviewed. A file with no text, an equal text, a
  * missing earlier version and a text too long to compare each say so in words. All text is set with textContent. The list is the one GET /api/artifacts/{digest}/versions the version bar already read:
  * nothing is written here. Loaded lazily by the viewer. */
 import { el } from './dom_el.js';
@@ -81,7 +81,7 @@ export function attachVersionChanges(dialog, hooks) {
     toolbar.append(main, older, baseline);
     dialog.append(live); // at the dialog's end, as the version bar's own: the comments' live region stays the first one in the dialog
     (dialog.querySelector('.artifact-review') || dialog.querySelector('.artifact-viewer-header')).after(toolbar);
-    const VIEW_KEY = 'coral.review.view'; // the person's last choice, File or Changes, wins on every open; Changes is the default only for a person who never chose (#23845)
+    const VIEW_KEY = 'coral.review.view'; // the person's last choice, File or Changes, wins on every open; a person who never chose sees File (task #23889; the memory is #23845's)
     const chosen = () => { const v = browserLocal.get(VIEW_KEY); return v === 'file' || v === 'changes' ? v : ''; };
     const choose = mode => { browserLocal.set(VIEW_KEY, mode); /* a blocked store keeps the choice for this open only */ };
     let flip = false;
@@ -129,7 +129,7 @@ export function attachVersionChanges(dialog, hooks) {
         if (review) st.reviewSeries = key; // an older version of a file whose newest waits on the person has no review of its own (it was settled when the next came): the picker stays for the whole series
         if (!shown || (!review && (st.reviewSeries !== key || shown === latest))) { if (settled || toolbar.hidden || !shown) off(); return; } // only a review that has answered, not the quiet clear before it, takes the picker away; the newest version with no review waiting is a settled one (approved), not an older version
         const can = diffable(shown); // an HTML page (or any file the text diff cannot show) opens rendered and offers no Changes or Compare: a remembered Changes does not apply to it (#23863)
-        if (st.series !== key) { st.series = key; const pick = chosen(); st.mode = pick === 'file' || (pick === 'changes' && rows.length > 1) ? pick : rows.length > 1 && shown === latest ? 'changes' : 'file'; st.drawn = ''; }
+        if (st.series !== key) { st.series = key; const pick = chosen(); st.mode = pick === 'changes' && rows.length > 1 ? 'changes' : 'file'; st.drawn = ''; }
         if (!can && st.mode !== 'file') { st.mode = 'file'; st.drawn = ''; } seg.hidden = !can;
         toolbar.hidden = false; dialog.classList.add('vc-on', 'av-keep-wide'); // the dialog keeps the review shell's width (the phone's full screen) from one version to the next
         if (!review) { // an older version has no review of its own: its shell is still the review's, with the decisions in place and off
