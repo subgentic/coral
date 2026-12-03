@@ -143,7 +143,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
         const geo = await measure();
         check(geo.inChat && geo.gap >= 11 && geo.gap <= 13 && geo.h >= 30 && geo.h <= 36, 'the suggestions sit in the chat 12px under the introduction and are about 33px high at 1280: ' + JSON.stringify(geo));
         await shot('first-team-intro-1280');
-        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await new Promise(r => setTimeout(r, 600));
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await waitFor(`matchMedia('(max-width: 600px)').matches && document.querySelector('#first-team-ideas button').getBoundingClientRect().height >= 44`, 'the phone layout', 10000);
         const geoPhone = await measure();
         check(geoPhone.gap >= 11 && geoPhone.gap <= 13 && geoPhone.h >= 44, 'the suggestions sit 12px under the introduction and are 44px high at 390: ' + JSON.stringify(geoPhone));
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
