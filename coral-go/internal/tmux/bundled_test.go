@@ -116,6 +116,22 @@ func TestBundledTmuxFoundThroughSymlinkedExecutableAndSymlinkedTmux(t *testing.T
 	assert.Empty(t, terminfo)
 }
 
+// The Mac server tarball (task #23910) is flat: tmux and a terminfo folder sit beside the executable, with no Contents/Resources.
+func TestBundledTmuxFindsTerminfoBesideTheExecutableInTheServerTarball(t *testing.T) {
+	skipWithoutUnixTmux(t)
+	b := newFakeBundle(t, "exit 0")
+	flat := t.TempDir()
+	exe := filepath.Join(flat, "coral")
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(flat, "tmux"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(flat, "terminfo"), 0o755))
+	executableFn = func() (string, error) { return exe, nil }
+	bin, terminfo := bundledTmux()
+	assert.Equal(t, realPath(t, filepath.Join(flat, "tmux")), realPath(t, bin))
+	assert.Equal(t, realPath(t, filepath.Join(flat, "terminfo")), realPath(t, terminfo))
+	_ = b
+}
+
 func envMap(env []string) map[string]string {
 	m := map[string]string{}
 	for _, kv := range env {
