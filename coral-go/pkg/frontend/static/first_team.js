@@ -115,7 +115,7 @@ function drawChoice() {
         live.append(statusLine('!', 'warn', 'Coral did not find Claude Code or Codex on this computer. Agents run through one of them. Install one, then check again.'));
         host.append(go, live);
         for (const [type, name, program, fallback] of PROVIDERS.slice(0, 2)) {
-            const box = el('div', 'first-team-install'), command = view.commands?.[type] || fallback;
+            const box = el('div', type === PROVIDERS[0][0] ? 'first-team-install first-team-steps' : 'first-team-install'), command = view.commands?.[type] || fallback;
             const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
             row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
             const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');

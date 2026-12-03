@@ -54,7 +54,9 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
                 const g = await ev(`(() => { const c = ${card}, cs = x => getComputedStyle(x), r = c.getBoundingClientRect(), b = c.querySelector('.first-team-go'), br = b.getBoundingClientRect(); return { w: Math.round(r.width), pad: cs(c).paddingLeft, title: cs(c.querySelector('.first-team-title')).fontSize, body: cs(c.querySelector('.first-team-what')).fontSize, bh: Math.round(br.height), bbg: cs(b).backgroundColor, bfg: cs(b).color, card: cs(c).backgroundColor, left: Math.round(r.left) }; })()`);
                 check(g.title === '18px' && g.body === '14px', `${tag}: 18px title and 14px text as the mock: ` + JSON.stringify(g));
                 check(mobile ? g.pad === '14px' && g.bh >= 44 && g.w >= 350 : g.pad === '20px' && g.bh === 40 && g.w === 560, `${tag}: the mock's padding, button height and width: ` + JSON.stringify(g));
-                check(g.bbg === 'rgb(138, 180, 248)' && g.bfg === 'rgb(11, 22, 38)' && g.card === 'rgb(27, 28, 33)', `${tag}: dark: pale-blue button with dark text on the mock's card: ` + JSON.stringify(g));
+                const light = await ev(`document.documentElement.getAttribute('data-theme') === 'light'`);
+                check(light ? g.bbg === 'rgb(11, 87, 208)' && g.bfg === 'rgb(255, 255, 255)' && g.card === 'rgb(255, 255, 255)' : g.bbg === 'rgb(138, 180, 248)' && g.bfg === 'rgb(11, 22, 38)' && g.card === 'rgb(27, 28, 33)', `${tag}: the ${light ? 'light' : 'dark'} theme's own card and button colours: ` + JSON.stringify(g));
+                if (mobile) check(g.w === 362 && g.left === 14, `${tag}: 362 px wide with the 14 px inset as the mock: ` + JSON.stringify(g));
             }
             await shot(`first-team-found-${w}`);
             await button('Launch your first team');
@@ -79,6 +81,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
             check(/Coral did not find Claude Code or Codex on this computer/.test(none) && /npm install -g @anthropic-ai\/claude-code/.test(none) && /npm install -g @openai\/codex/.test(none) && /Run claude once and sign in/.test(none) && /Settings > Providers/.test(none), `${tag}: none found: ` + none);
             check(await ev(`(${card}).querySelector('.first-team-go').disabled`), `${tag}: the launch button waits for a provider`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the install steps do not scroll sideways`);
+            check(await ev(`(() => { const row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); const oneLine = cr.height < 36; return oneLine && (${mobile} ? br.top >= cr.bottom && br.height >= 44 : br.left >= cr.right - 1) && getComputedStyle((${card}).querySelector('.first-team-steps')).borderTopWidth === '1px'; })()`), `${tag}: the install command on one line, Copy below it on a phone, a rule before the steps`);
             await shot(`first-team-none-${w}`);
             await ev(`window.__cli = { claude: 'in' }; true`);
             await button('Check again');
