@@ -15,7 +15,7 @@ class RestShardCoverage(unittest.TestCase):
         text = WORKFLOW.read_text()
         shards = re.search(r'        shard: \[([^\]]+)\]', text).group(1).split(', ')
         start = text.index('          root=$(go list -m)')
-        end = text.index('          if [ "$SHARD" = tunnel ]; then', start)
+        end = text.index('          if [ "$SHARD" = tunnel ]', start)
         selector = '\n'.join(line[10:] for line in text[start:end].splitlines())
         selector += '\nprintf "SELECTED:%s\\n" "${pkgs[@]}"\n'
         dedicated = ['internal/server/routes', 'pkg/tunnel', 'internal/background', 'internal/machinelaunch', 'internal/board', 'cmd/coral', 'internal/server', 'internal/store', 'internal/secrets', 'internal/ptymanager', 'internal/startup']
@@ -30,7 +30,7 @@ class RestShardCoverage(unittest.TestCase):
             for tags in ('', 'dev fts5'):
                 selected = []
                 for shard in shards:
-                    env = dict(os.environ, PATH=str(tmp)+os.pathsep+os.environ['PATH'], PACKAGE_FIXTURE=str(package_file), SHARD=shard, TAGS=tags, ROUTES_PKG=dedicated[0], TUNNEL_PKG=dedicated[1])
+                    env = dict(os.environ, CORAL_TELEMETRY_DISABLED="1", PATH=str(tmp)+os.pathsep+os.environ['PATH'], PACKAGE_FIXTURE=str(package_file), SHARD=shard, TAGS=tags, ROUTES_PKG=dedicated[0], TUNNEL_PKG=dedicated[1])
                     result = subprocess.run(['bash', '-euo', 'pipefail', '-c', selector], env=env, text=True, capture_output=True)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     members = [line.removeprefix('SELECTED:./') for line in result.stdout.splitlines() if line.startswith('SELECTED:')]
@@ -39,6 +39,28 @@ class RestShardCoverage(unittest.TestCase):
                         self.assertEqual(len(members), 1)
                     selected.extend(members)
                 self.assertEqual(collections.Counter(selected), collections.Counter(packages))
+
+    def test_tunnel_and_pty_keep_plain_go_test(self):
+        text = WORKFLOW.read_text()
+        start = text.index('          if [ "$SHARD" = tunnel ]')
+        end = text.index('          fi', start) + len('          fi')
+        runner = '\n'.join(line[10:] for line in text[start:end].splitlines())
+        with tempfile.TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            (tmp / 'tools').mkdir()
+            (tmp / 'tools/test_pkg_sharded.sh').write_text('echo sharded\n')
+            go = tmp / 'go'
+            go.write_text('#!/bin/sh\nprintf "plain:%s\\n" "$*"\n')
+            go.chmod(0o700)
+            for tags in ('', 'dev fts5'):
+                for shard in ('tunnel', 'ptymanager', 'routes', 'background', 'rest-0'):
+                    env = dict(os.environ, CORAL_TELEMETRY_DISABLED="1", PATH=str(tmp)+os.pathsep+os.environ['PATH'], SHARD=shard, TAGS=tags)
+                    result = subprocess.run(['bash', '-euo', 'pipefail', '-c', 'nproc() { echo 2; }; pkgs=(./fixture);\n' + runner], cwd=tmp, env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    if shard in ('tunnel', 'ptymanager'):
+                        self.assertEqual(result.stdout.strip(), 'plain:test -count=1 -p 4 -timeout 45m ' + ('-tags dev fts5 ' if tags else '') + './fixture')
+                    else:
+                        self.assertEqual(result.stdout.strip(), 'sharded')
 
 if __name__ == '__main__':
     unittest.main()
