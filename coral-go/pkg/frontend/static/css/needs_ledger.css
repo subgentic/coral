@@ -421,8 +421,8 @@
 :root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 @media (max-width:767px), (pointer:coarse) { .needs-ledger .nl-question button { min-width: 44px; min-height: 44px; } }
 
-/* A plain Answer occupies line 3 under its agent, alongside the row actions. */
+/* A plain Answer occupies line 3 under its agent, alongside the row actions. A question with a body (its own box, .ir-body-own) keeps Answer below that box: line 3 is the box's, and Answer drawn there covered its first line (task #23891). */
 @media (min-width:768px) and (pointer:fine) {
-    .needs-ledger .nl-question:not(:has(.ir-body)):has(.nl-answer-only) > .ir-main > .ir-own { grid-row: 3; margin-top: 4px; }
+    .needs-ledger .nl-question:not(:has(.ir-body, .ir-body-own)):has(.nl-answer-only) > .ir-main > .ir-own.ir-choices { grid-row: 3; margin-top: 4px; }
     .needs-ledger .nl-question .nl-answer-only { margin-top: 0; }
 }
