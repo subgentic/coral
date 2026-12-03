@@ -31,7 +31,8 @@
 .first-team-steps { padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--border); }
 .first-team-command { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .first-team-command code { flex: 0 1 auto; min-width: 0; font-size: var(--fs-base); padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-primary); overflow-wrap: anywhere; }
-.first-team-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 8px; margin-top: -10px; } /* the introduction's final-reply bubble leaves 22px below it: 12px under it, as the mock draws */
+.first-team-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 8px; } /* 12px under the introduction, as the mock draws */
+.live-history-panel .chat-bubble.assistant:has(+ .first-team-ideas) { margin-bottom: 0; } /* whatever space the bubble leaves, at any width: the row's own 12px is the gap */
 .first-team-ideas .btn { margin: 0; min-height: 0; padding: 6px 12px; line-height: var(--lh-ui); border: 1px solid var(--ft-accent); border-radius: 999px; background: none; color: var(--ft-accent); font-size: var(--fs-md); }
 @media (max-width: 600px) {
     .first-team { margin: 0 2px; padding: 14px; max-width: none; align-items: stretch; }
