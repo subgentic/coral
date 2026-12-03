@@ -1,7 +1,6 @@
 import './board_fetch.js'; // shared retry-safe route helpers used statically by the lazy board views
 import './inbox_servers.js'; // source helpers shared by lazy Inbox filters and lists
 import { needsYou, askedRow } from './asked_before_restart.js';
-import { unrecordedItem } from './waiting.js';
 /* Inbox tab (#4718, #4811, #7472): on every Coral. Where the hub serves the dashboard it is the Coral Hub's /inbox page (what needs the Operator, what was saved) inside the dashboard, in a
  * frame whose address is the constant below: never built from a URL, a hash or a message, and nothing is posted to or read from the frame. On every other Coral the dashboard builds its own
  * Inbox on the shared sidebar: three groups, Needs you (the agents waiting for input, from the live list the dashboard already holds, each opening that agent), Tasks and Saved for later, whose names
@@ -36,7 +35,7 @@ importOnce('./needs_unread.js').then(m => { unread = m; updateInboxTab(); });
 const countUnread = rows => (unread ? unread.countUnread(rows) : 0); // before the rule loads nothing is counted: never a number above the unread rows (#22725)
 /** How many agents are waiting for input right now, from the feed's list. */
 export function waitingCount() {
-    return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow)) + !!unrecordedItem(state.liveSessions); // agents held until recorded are one item (#11415)
+    return countUnread((state.liveSessions || []).filter(needsYou).map(askedRow));
 }
 const unreadAsks = () => countUnread(operatorAsks().map(a => ({ operatorAsk: a, server: a.server })));
 

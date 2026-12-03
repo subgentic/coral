@@ -276,6 +276,7 @@ const closeWait = 5 * time.Second
 func (s *Server) HubLinked() bool { return s.cloudHandler != nil && s.cloudHandler.Linked() }
 
 func (s *Server) Close() {
+	ptymanager.SetAutoRecorder(nil) // its handler reads a database this closes
 	s.closeOnce.Do(func() {
 		if !s.stopReleaseTimers(closeWait) {
 			log.Printf("[server] the post-build memory release is still running after %s; closing anyway", closeWait)

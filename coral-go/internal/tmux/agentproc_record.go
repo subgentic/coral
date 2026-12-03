@@ -69,6 +69,7 @@ func recordCandidate(t *procTable, shell int, session string, want AgentProc, ac
 	if (got.Under != "" || !imageKnown) && !acknowledged { // a nested shell's program, or one whose image cannot be read (it cannot be told from anything)
 		return Candidate{}, &NeedsAcknowledgementError{Under: got.Under, Unidentified: !imageKnown}
 	}
+	program := programName(got.PID)
 	agentRecs.Lock()
 	r := agentRecs.m[session]
 	if r == nil {
@@ -80,7 +81,7 @@ func recordCandidate(t *procTable, shell int, session string, want AgentProc, ac
 		r.stop()
 		r.stop = nil
 	}
-	r.proc, r.adopted, r.adopting = got.AgentProc, true, false
+	r.proc, r.adopted, r.adopting, r.program = got.AgentProc, true, false, program
 	agentRecs.Unlock()
 	return got, nil
 }

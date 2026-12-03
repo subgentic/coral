@@ -17,7 +17,7 @@ import (
 
 // GET /api/needs-you?after=<cursor>&limit=<n> (#11596): what is waiting for the Operator, in one read, for the Hub's phone push. It is the Inbox's Needs you as the SERVER can know it: agents waiting on a permission, a question or a
 // plan; questions agents asked the Operator (post --ask, wait --operator); goal and task proposals waiting for a decision; and files for review the Operator has not opened. The count is what the Inbox counts for
-// those four; what only the browser knows (failed runs not yet dismissed, the welcome items, an unrecorded-agents row) is not here, and the answer says so in "not_included". An ignored, saved or denied file, a read
+// those four; what only the browser knows (failed runs not yet dismissed, the welcome items) is not here, and the answer says so in "not_included". An ignored, saved or denied file, a read
 // file, and an agent that sleeps are not waiting, so they are not counted. The Operator's alone: on this computer a person, through Coral Hub the owner (an owner row, at the View tier like the lists it reads).
 // Every line is agent-written text, cleaned and cut here (needsYouLineMax), never raw.
 
@@ -31,7 +31,7 @@ const (
 var needsYouKinds = map[string]bool{"agent": true, "question": true, "wait": true, "proposal": true, "review": true, "goal_done": true, "skill": true, "device_key": true}
 
 // needsYouNotIncluded names what the Inbox counts that this read cannot see. A consumer must treat a word it does not know as informational (a later release may name more), never as an error: it means "this read does not cover that", not that the answer is invalid. A read that fails (refused, 404) is a different thing from an empty answer and must be shown as an incomplete list.
-var needsYouNotIncluded = []string{"failed_runs", "welcome", "unrecorded_agents"}
+var needsYouNotIncluded = []string{"failed_runs", "welcome"}
 
 // NeedsYouItem is one waiting thing: its kind (agent, question, wait, proposal, review), who it is from, one cleaned and cut line, the team, a stable id and when it began.
 type NeedsYouItem struct {
