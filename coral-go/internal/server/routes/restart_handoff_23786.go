@@ -192,7 +192,7 @@ func (h *SessionsHandler) restartStateHandoff(ctx context.Context, p *restartPla
 			}
 			hg := handoffGoal{ID: g.ID, Title: g.Title}
 			for _, t := range tasks {
-				if t.GoalID != nil && *t.GoalID == g.ID && open(t) {
+				if t.GoalID != nil && *t.GoalID == g.ID && open(t) && t.Workflow.ReviewOf == 0 { // a delegated Review task serves its task's goal; the task's line names its reviewers (task #23944)
 					want = append(want, t)
 					hg.Tasks = append(hg.Tasks, handoffTask{ID: t.ID})
 				}
@@ -244,11 +244,19 @@ func (h *SessionsHandler) restartStateHandoff(ctx context.Context, p *restartPla
 	for _, t := range held {
 		in.Held = append(in.Held, fill(t))
 	}
-	if ms, err := h.bs.RecentMentions(ctx, p.board, me, p.displayName, now.Add(-handoffLookback), handoffMaxMentions); err == nil {
-		in.Mentions = ms
-	}
 	if cs, err := h.bs.UnansweredCrossTeam(ctx, p.board, me, now.Add(-handoffLookback), handoffMaxCross); err == nil {
 		in.Cross = cs
+	}
+	if ms, err := h.bs.RecentMentions(ctx, p.board, me, p.displayName, now.Add(-handoffLookback), handoffMaxMentions); err == nil {
+		waiting := map[int64]bool{}
+		for _, c := range in.Cross {
+			waiting[c.ID] = true
+		}
+		for _, m := range ms { // another team's message that names the agent is said once, with the ones waiting on a reply (task #23944)
+			if !waiting[m.ID] {
+				in.Mentions = append(in.Mentions, m)
+			}
+		}
 	}
 	in.Repo = h.repoStateLine(ctx, p.workdir, tasks)
 	return restartHandoffText(in)

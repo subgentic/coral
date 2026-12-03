@@ -517,7 +517,7 @@ func (h *SessionsHandler) restartCommand(ctx context.Context, p *restartPlan) (s
 		BoardLabel:      h.boardLabel(p.board),
 		Role:            naming.SubscriberID(p.displayName, p.agentType),
 		PostedBefore:    h.postedBefore(ctx, p.board, naming.SubscriberID(p.displayName, p.agentType)), // a member that has posted is not asked to introduce itself again (#17641)
-		Prompt:          p.prompt,                                                                      // the stored task prompt
+		Prompt:          h.restartPrompt(p),                                                            // the stored task prompt with the team's current knowledge
 		RestartNote:     h.restartHandoff(ctx, p),                                                      // the single restart-only context insertion point
 		PromptOverrides: promptOverrides(userSettings),
 		BoardType:       p.boardType,
@@ -543,6 +543,15 @@ func (h *SessionsHandler) restartCommand(ctx context.Context, p *restartPlan) (s
 // restartTerminal gives the agent its terminal under the new session name: a fresh one (on pty also for a live
 // agent, whose terminal is ended once the new one runs), or on tmux the old pane respawned and renamed, with its log started and its
 // title set. It returns where the start command is typed.
+// restartPrompt is the stored task prompt with the team's current knowledge, as a launch, a reset, a resurrect and a wake give it: the nightly
+// distil reaches a restarted agent (task #23944). The stored prompt itself is kept as it was.
+func (h *SessionsHandler) restartPrompt(p *restartPlan) string {
+	if p.board == "" {
+		return p.prompt
+	}
+	return InjectKnowledgeIntoPrompt(h.cfg.CoralDir(), p.board, p.displayName, p.prompt)
+}
+
 func (h *SessionsHandler) restartTerminal(ctx context.Context, p *restartPlan) (string, answer) {
 	fail := func(msg string) answer { return func(w http.ResponseWriter) { errInternalServer(w, msg) } }
 	var target string
