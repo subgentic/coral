@@ -38,7 +38,7 @@ let items = [], failed = false, readAt = 0, inflight = null, redraw = () => {};
 export const rows = (shownOnRow = () => false) => items.filter(it => !dismissed.has(keyOf(it)) && !(it.kind === 'comment_sent' && shownOnRow(String(it.artifact?.hex || '').toLowerCase()))).map(it => ({
     waitItem: it, session_id: `waiting-agent:${it.kind}:${it.id}`, display_name: it.agent?.name || 'Unknown agent', board_project: it.board || '', server: LOCAL_SERVER,
     waiting_kind: it.kind, waiting_summary: wordsOf(it), waiting_since: it.since, agentRef: refOf(it),
-    goal: it.goal?.id ? { id: it.goal.id, title: String(it.goal.title || `Goal #${it.goal.id}`), board: it.board } : null, task: it.task?.id ? { id: it.task.id, title: String(it.task.title || '') } : null,
+    goal: it.goal?.id ? { id: it.goal.id, title: String(it.goal.title || 'Goal'), board: it.board } : null, task: it.task?.id ? { id: it.task.id, title: String(it.task.title || '') } : null,
 }));
 /** What the agent-state reader takes: the agent's name, its session and its team. */
 export const refOf = it => ({ produced_by: it.agent?.name || '', session_id: it.agent?.session_id || '', team: it.board || '' });
@@ -71,9 +71,11 @@ export function chip(it, who) {
 /** The Operator's own words, one quiet line under the chip. */
 export const quote = it => { const q = el('span', 'inbox-sent-back-ask', wordsOf(it)); q.hidden = !q.textContent; return q; };
 /** The goal and the task the item serves, as the pills of a file row. */
+/** A goal pill's words: the goal's title, cut at 40 characters, with no #N (task #23888). */
+export const pillWords = t => { const s = String(t || 'Goal').trim() || 'Goal'; return s.length > 40 ? s.slice(0, 39).trimEnd() + '\u2026' : s; };
 export function pills(it, { openGoal, openTask }) {
     const p = el('span', 'inbox-pills'), team = boardTeamKey(LOCAL_SERVER, it.board || '');
-    if (it.goal?.id) { const g = el('button', 'inbox-pill inbox-pill-goal', `Goal #${it.goal.id}`); g.type = 'button'; g.addEventListener('click', () => openGoal(team, it.goal.id)); p.append(g); }
+    if (it.goal?.id) { const g = el('button', 'inbox-pill inbox-pill-goal', pillWords(it.goal.title)); g.type = 'button'; g.setAttribute('aria-label', `Goal: ${it.goal.title}`); g.title = `Goal: ${it.goal.title}`; g.addEventListener('click', () => openGoal(team, it.goal.id)); p.append(g); }
     if (it.task?.id) { const t = el('button', 'inbox-pill inbox-pill-task', `Task #${it.task.id}`); t.type = 'button'; t.addEventListener('click', () => openTask(team, it.task.id)); p.append(t); }
     return p;
 }

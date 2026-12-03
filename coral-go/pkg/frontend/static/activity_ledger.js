@@ -60,7 +60,7 @@ function statusOf(r, p) {
     if (AGENT_DID[a]) return { text: AGENT_DID[a], tone: 'neutral' }; // an agent's own action: the avatar beside it names the agent, so the pill does not ("Quill asked you to re", cut at 1280: task #23300)
     return { text: p.did, tone: v === 'purple' ? 'purple' : 'neutral' };
 }
-const goalSeg = (r, x) => ({ goal: { id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });
+const goalSeg = (r, x) => ({ goal: { named: true, id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });
 const taskSeg = (r, x) => ({ task: { id: Number(r.task_id), title: r.task_title || '', team: r.team, run: x.openTask ? () => x.openTask(r) : undefined } });
 
 /** One record's row model. `x`: the folder's { parts(r), opens(r), openRow(r), moreFor(r), fromWords(r), agentName?(r), openGoal?, openTask?, openAgent?, keyOf(r), versions };
@@ -98,9 +98,9 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
     return {
         kind, key: x.keyOf(r), depth: at.depth || 0, cls: `al-row${r.action === 'wait_send' ? ' is-noise' : ''}`, data: { key: x.keyOf(r), kind: tileKind(r) || 'other' },
         file: kind === 'item' ? fileGlyph(r) : undefined,
-        id: kind === 'goal' || kind === 'task' ? r.item_id : undefined,
+        id: kind === 'task' ? r.item_id : undefined, // a goal has no #N in the Inbox (task #23888); a task keeps its number
         title: p.on, version: r.file_n ? (r.file_latest_n > r.file_n ? `version ${r.file_n} of ${r.file_latest_n}` : `version ${r.file_n}`) : '',
-        open: open ? { run: () => x.openRow(r), label: `Open ${kind === 'goal' || kind === 'task' ? `#${r.item_id} ` : ''}${p.on}` } : undefined, // the words it shows, its #id too, so its name holds them (WCAG 2.5.3)
+        open: open ? { run: () => x.openRow(r), label: `Open ${kind === 'task' ? `#${r.item_id} ` : ''}${p.on}` } : undefined, // the words it shows, a task's #id too, so its name holds them (WCAG 2.5.3)
         context, body: note,
         progress: kind === 'goal' && r.action === 'goal_close' && Number(goalFact(r, 'tasks_total') ?? r.tasks_total) > 0 ? { done: Number(goalFact(r, 'tasks_done') ?? r.tasks_done) || 0, total: Number(goalFact(r, 'tasks_total') ?? r.tasks_total) } : undefined, // a closed goal's progress, when the record carries it (task #22436)
         team: team ? { key: team, full: x.teamWords ? x.teamWords(r) : '' } : undefined, inheritTeam: !team, // the folder's words: hidden characters written out (#18244) and, with several computers, ' · computer' (#21538)
@@ -122,8 +122,8 @@ function goalHead(key, rs, x, open, onToggle, own = null) {
     const note = own ? String(x.parts(own).detail || '').replace(/^from [^·]+(?: · |$)/, '').trim() : ''; // the goal's own record (its close) is the head, not a row under it: its words join the head's line (Gemini's MUST-3 on task #22405)
     const reopen = own?.action === 'goal_close' ? (x.moreFor ? x.moreFor(own) : []).find(m => m.label === 'Reopen goal') : null;
     return { kind: 'goal', key: `g:${key}`, cls: 'al-row al-group-head', data: { groupKey: key },
-        id: linked ? r.goal_id : undefined, title: r.goal_title || `Goal #${r.goal_id}`,
-        open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words (#id and title), as a task head is
+        title: r.goal_title || 'Goal', // by its title, no #N (task #23888)
+        open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words
         context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, ...(note ? [{ quote: note }] : [])], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
         status: linked && st ? { text: st[0], tone: st[1] } : undefined, agent: linked && driver ? { name: String(driver), run: x.openAgent ? () => x.openAgent(String(driver)) : undefined } : undefined,
         time: { at: newest.at, style: 'clock' }, actions: [...(linked && x.openGoal ? [{ label: 'Open goal', run: () => x.openGoal(r) }] : []), ...(reopen ? [{ label: 'Reopen', run: reopen.run }] : [])],
