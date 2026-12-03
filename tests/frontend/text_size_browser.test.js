@@ -131,7 +131,10 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                     if (width === 1920 && s.name !== 'files') continue;
                     const at = `${width} ${size}% ${s.name}`;
                     try {
-                        await s.open(); await settle(900);
+                        await s.open();
+                        // text_size.css is a lazy sheet theme_init.js adds at idle (or the first touch): a slow page (a sharded run, a throttled CPU) has not drawn the screen with it yet, so the scan would read the 100% layout (task #24020)
+                        if (size !== 100) { await waitFor(`!!(document.querySelector('link[href*="css/text_size.css"]') || {}).sheet`, 'the text size sheet is loaded', 8000); }
+                        await settle(900);
                         await shot(`${width}-${size}-${s.name}`);
                         // task #23980: the Files tab's All / For review control grows with the text. Chips (it was a 32 px row at every size) or, where they do not fit, the select that stands for them: whichever is on show is as tall as 32px scaled by the text size and as its tallest chip (the row folds away when there is no room for it)
                         if (s.name === 'files') {
@@ -149,7 +152,9 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                         const over = await ev(OVER(s.root));
                         if (over.length) problems.push(`${at}: words over words ${over.slice(0, 4).join('; ')}`);
                         // T2: a title or a name wraps instead of ending in an ellipsis (the review document's own name is the one exception, it opens in full on a tap)
-                        const cut = await ev(`[...document.querySelectorAll('*')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis'&&!e.closest('.artifact-viewer-title,.artifact-viewer-header,.chip,.local-auth-banner-text')).map(e=>e.tagName.toLowerCase()+'.'+String(e.className).trim().split(/\\s+/).slice(0,2).join('.')+' "'+e.textContent.trim().slice(0,40)+'"')`);
+                        const CUT = `[...document.querySelectorAll('*')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis'&&!e.closest('.artifact-viewer-title,.artifact-viewer-header,.chip,.local-auth-banner-text')).map(e=>e.tagName.toLowerCase()+'.'+String(e.className).trim().split(/\\s+/).slice(0,2).join('.')+' "'+e.textContent.trim().slice(0,40)+'"')`;
+                        let cut = await ev(CUT); // a screen still being drawn (the agent list on a slow page) is read again before a name counts as cut: one that stays cut still fails (task #24020)
+                        for (let k = 0; k < 8 && cut.length; k++) { await settle(400); cut = await ev(CUT); }
                         if (cut.length) problems.push(`${at}: a name or title cut to one line ${cut.slice(0, 4).join('; ')}`);
                         // T2 (round 2): a list's titles are two lines at most: the file name in Needs you, the goal's title in Goals
                         const tall = await ev(`[...document.querySelectorAll('.ir-title > .ir-name, .gl-goal-name')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2).map(e=>[Math.round((e.getBoundingClientRect().height-parseFloat(getComputedStyle(e).paddingTop)-parseFloat(getComputedStyle(e).paddingBottom))/parseFloat(getComputedStyle(e).lineHeight)*10)/10,e.className,e.textContent.trim().slice(0,30)]).filter(x=>x[0]>2.2)`);
