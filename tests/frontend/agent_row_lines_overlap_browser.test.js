@@ -1,0 +1,66 @@
+// Task #24015 (the Operator, Mac app v2.1.26: "Card is overlayed"): in the sidebar the Orchestrator row's "Message held" chip was drawn over its model line
+// ("Opus 4.6 high"), neither readable. Task #23917 lets the name's line wrap so a chip goes under the name, but session.css fixes .session-name-row at
+// height: 1rem, so the wrapped chip hung out of its line onto the model line below. A census of the agent rows' lines: for each row (a held message with a
+// model and a task line, a long held name, a queued task, a usage limit, an ended agent, a plain one), with Show model and Show task on, no two of its text
+// boxes intersect and every one stays inside the row; at sidebar 200, 240, 260, 275, 290 and its default width in a 1280 window and on a 390 phone, at 100% and 175% text.
+// Drives Chrome over CDP through agent_view_harness.js; WebKit is not driven here (no Coral.app or webview from an agent shell).
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { framesJs } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const found = [];
+    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Review diff', model: 'claude-opus-4-6', effort: 'high', branch: 'main', repo_name: 'coral', working_directory: '/work/coral-project', context_pct: 10, working: true, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, done: false, board_project: 'Dash-devbox-team', board_unread: 0, staleness_seconds: 30 }, o);
+    const HELD = { why: 'a prompt is open', what: 'nudge' };
+    const ROWS = [
+        base({ session_id: 'h1', display_name: 'Orchestrator', board_unread: 2, skipped_send: HELD, board_task: { id: 96, title: 'We are going to work through the whole backlog today', status: 'in_progress' } }),
+        base({ session_id: 'h2', display_name: 'release-engineering-coordinator-4', board_unread: 1, skipped_send: HELD }),
+        base({ session_id: 'q1', display_name: 'Frontend Developer', board_task: { id: 97, title: 'Queued work', status: 'pending' } }),
+        base({ session_id: 'u1', display_name: 'Backend Dev', usage_limit: true, usage_limit_reset: '2026-12-03T23:00:00Z', board_task: { id: 98, title: 'Limited', status: 'in_progress' } }),
+        base({ session_id: 'e1', display_name: 'QA Engineer', sleeping: true, sleep_reason: 'agent_exited', working: false }),
+        base({ session_id: 'p1', display_name: 'UI/UX', board_task: { id: 99, title: 'Plain row with a task', status: 'in_progress' } }),
+    ].map(r => r.session_id === 'h1' ? r : { ...r, board_project: 'team-' + r.session_id }); // a team each: a team's workers fold under its orchestrator, so each row leads its own team
+    const BOXES = '.session-label, .session-name-row > .chip, .session-name-row > .status-queued, .session-name-row > .btn, .session-name-row .terminal-gone-chip, .session-time, .session-line2, .session-model, .session-task-line, .usage-limit-line > *, .session-startup-line';
+    const census = list => ev(`(() => { const out = [];
+        for (const li of document.querySelectorAll('${list} .session-group-item[data-session-id]')) {
+            const r = li.getBoundingClientRect();
+            const bx = [...li.querySelectorAll(${JSON.stringify(BOXES)})].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && (e.textContent || '').trim())
+                .map(e => { const b = e.getBoundingClientRect(); return { k: (e.className.baseVal ?? e.className).split(' ').slice(-1)[0] + ':' + e.textContent.trim().slice(0, 18), l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+            for (let i = 0; i < bx.length; i++) {
+                const a = bx[i];
+                if (a.b > r.bottom + 1 || a.t < r.top - 1) out.push(li.dataset.sessionId + ': ' + a.k + ' is outside its row ' + JSON.stringify({ box: [Math.round(a.t), Math.round(a.b)], row: [Math.round(r.top), Math.round(r.bottom)] }));
+                for (let j = i + 1; j < bx.length; j++) {
+                    const c = bx[j], w = Math.min(a.r, c.r) - Math.max(a.l, c.l), h = Math.min(a.b, c.b) - Math.max(a.t, c.t);
+                    if (w > 1 && h > 1) out.push(li.dataset.sessionId + ': ' + a.k + ' and ' + c.k + ' overlap by ' + Math.round(w) + 'x' + Math.round(h));
+                }
+            }
+        } return out; })()`);
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` });
+        const SETS = [['200', 1280, false], ['240', 1280, false], ['260', 1280, false], ['275', 1280, false], ['290', 1280, false], ['', 1280, false], ['', 390, true]];
+        for (const [sw, w, mobile] of SETS) {
+            for (const text of ['100%', '175%']) {
+                const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+                const at = `${mobile ? '390 phone' : `sidebar ${sw || 'default'} px at 1280`}, text ${text}`;
+                await Page.addScriptToEvaluateOnNewDocument({ source: `try { ${sw ? `localStorage.setItem('coral-sidebar-width', '${sw}');` : `localStorage.removeItem('coral-sidebar-width');`} } catch (e) {}` });
+                await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 844 : 800, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+                await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+                await ev(`document.documentElement.style.fontSize = '${text}'; true`);
+                await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+                if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+                const ready = `(() => { const h = document.querySelector('${list} .session-group-item[data-session-id="h1"]'); return { rows: document.querySelectorAll('${list} .session-group-item[data-session-id]').length, task: !!h?.querySelector('.session-task-line'), model: !!h?.querySelector('.session-model'), show: ['model', 'task'].map(k => localStorage.getItem('coral-show-' + k)) }; })()`;
+                try { await waitFor(`(r => r.rows >= ${ROWS.length - 1} && r.task && r.model)(${ready})`, at + ': the rows with their lines', 8000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(ready))); }
+                await ev(framesJs(2));
+                const held = await ev(`!!document.querySelector('${list} .session-group-item[data-session-id="h1"] .session-held-chip')`);
+                if (!mobile && !held) found.push(`${at}: the Orchestrator row has its Message held chip`);
+                for (const f of await census(list)) found.push(`${at}: ${f}`);
+                if (text === '100%') await shot(`row-lines-${mobile ? 'phone' : sw || 'default'}`);
+            }
+        }
+        if (found.length) { console.log(found.map(f => 'FAIL ' + f).join('\n')); throw new Error('agent row lines overlap:\n' + found.join('\n')); }
+        console.log('PASS agent rows: no chip, name, model or task line overlaps another, at sidebar 200, 240, 260, 275, 290, default and a 390 phone, at 100% and 175% text');
+    } finally { await client.close(); }
+})().catch(e => { console.error('FAIL', e.stack || e.message); process.exit(1); });
