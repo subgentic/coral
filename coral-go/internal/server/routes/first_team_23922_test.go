@@ -122,7 +122,8 @@ func TestSignInInATerminalRunsOnlyTheFixedCommand(t *testing.T) {
 		found, err := agent.FindCLI(nil, typ)
 		require.NoError(t, err)
 		assert.Equal(t, agent.LoginCommand(found, want), (*calls)[0].command)
-		assert.Equal(t, filepath.Join(h.cfg.CoralDir(), typ), (*calls)[0].dir)
+		assert.Equal(t, filepath.Join(h.cfg.CoralDir(), "sign-in"), (*calls)[0].dir, "the sign-in folder, not a folder group named for the CLI (#24069)")
+		assert.Equal(t, map[string]string{"claude": "Claude Code sign-in", "codex": "Codex sign-in"}[typ], (*calls)[0].name, "named for its CLI, not \"OpenCode sign-in\" (#24069)")
 		signinStartMu.Lock()
 		signinStartAt = map[string]time.Time{}
 		signinStartMu.Unlock()

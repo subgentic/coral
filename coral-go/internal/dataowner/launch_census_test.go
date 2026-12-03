@@ -198,7 +198,7 @@ var pinnedCallers = map[string]string{
 	"scheduler_reap.go JobScheduler.reapStaleRuns":                    "only reached from JobScheduler.Run",
 	"scheduler_turn.go JobScheduler.settleOnTurn":                     "only reached from the scheduler's turn watchers (started by Run or by a run a person started)",
 	"sessions_launch_session.go SessionsHandler.launchSession":        "the launch, team launch, team lifecycle and team reset handlers",
-	"sessions_launch_session.go SessionsHandler.LaunchSigninTerminal": "the OpenCode sign-in route (SetSigninTerminal, router.go): a person's Sign in click, with a command built from a fixed shape (#16716)",
+	"sessions_launch_session.go SessionsHandler.LaunchSigninTerminal": "the CLI sign-in route (SetSigninTerminal, router.go): a person's Sign in click, with a command built from a fixed shape and the CLI's name (#16716, #24069)",
 	"sessions_launch_team.go SessionsHandler.launchTeamMember":        "the team launch handlers",
 	"sessions_wake.go SessionsHandler.wakeExistingSession":            "the wake handlers; its two background callers are autoResume and autoWakeOne",
 	"sessions_wake.go SessionsHandler.wakeSession":                    "wakeExistingSession (the wake handlers and their background callers) and wakeSleeperFor (the body of WakeIdleFor and WakeForOperator), a background entry",
