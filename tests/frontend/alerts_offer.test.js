@@ -9,7 +9,7 @@ const { JSDOM } = require('jsdom');
 (async () => {
     const dir = path.resolve(__dirname, '../../coral-go/pkg/frontend/static');
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://hub.example/', pretendToBeVisual: true });
-    for (const k of ['window', 'document', 'localStorage']) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
+    for (const k of ['window', 'document', 'localStorage', 'navigator']) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     for (const k of ['MutationObserver', 'HTMLElement', 'Node', 'getComputedStyle']) if (dom.window[k]) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     let perm = 'default', asked = 0, answer = 'granted';
     class FakeNotification {
