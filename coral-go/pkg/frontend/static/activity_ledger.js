@@ -61,7 +61,7 @@ function statusOf(r, p) {
     return { text: p.did, tone: v === 'purple' ? 'purple' : 'neutral' };
 }
 const goalSeg = (r, x) => ({ goal: { id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });
-const taskSeg = (r, x) => ({ task: { id: Number(r.task_id), title: r.task_title || '', run: x.openTask ? () => x.openTask(r) : undefined } });
+const taskSeg = (r, x) => ({ task: { id: Number(r.task_id), title: r.task_title || '', team: r.team, run: x.openTask ? () => x.openTask(r) : undefined } });
 
 /** One record's row model. `x`: the folder's { parts(r), opens(r), openRow(r), moreFor(r), fromWords(r), agentName?(r), openGoal?, openTask?, openAgent?, keyOf(r), versions };
  *  `at`: { depth, links: 'all'|'task'|'none', goalTeam } where the row sits (spec section 8). */

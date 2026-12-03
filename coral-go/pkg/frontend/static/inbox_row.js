@@ -106,7 +106,7 @@ export const parts = {
     contextLine(segs = []) {
         const line = make('div', 'ir-context'); let first = true;
         segs.forEach((s, i) => { const n = segNode(s, i); if (!n) return; if (!first) line.append(' · '); line.append(n); first = false; });
-        line.querySelectorAll('.ir-link,a[data-route]').forEach(n => { n.title ||= n.textContent; });
+        line.querySelectorAll('.ir-link,a[data-route]').forEach(n => { if (!n.hasAttribute('data-ref-preview')) n.title ||= n.textContent; }); // a preview-card link has no native title to draw over its card (task #23893)
         return line;
     },
     bodyBox(body) {
@@ -120,7 +120,7 @@ function segNode(s, i) {
     if (s.strong != null) return make('strong', '', txt(s.strong));
     if (s.agent) { if (!txt(s.agent.name).trim()) return null; const st = make('strong'); st.append(s.agent.run ? btn('agent-name agent-link', txt(s.agent.name), `ctx:${i}`) : agentLink(s.agent.name, { board: s.agent.board, session: s.agent.session })); return st; }
     if (s.goal) { const n = numbered(linkOr(s.goal, 'ir-link', '', `ctx:${i}`), 'goal', s.goal.id, txt(s.goal.title)); n.prepend(parts.goalFlag()); if (s.goal.long && s.goal.title) n.append(` ${txt(s.goal.title)}`); return n; } // mock v4: the goal's flag, in its colour, before #ID; with no goal row above it (Flat tasks) the title follows the number
-    if (s.task) { const n = numbered(linkOr(s.task, 'ir-link', '', `ctx:${i}`), 'task', s.task.id, txt(s.task.title)); if (!taskLabel(s.task.id, s.task.title).review) return n; const w = make('span'); w.append('Reviewing ', n); return w; } // mock v4: 'task #ID Title'; a review task reads 'Reviewing task #N' (task 22677)
+    if (s.task) { const n = numbered(linkOr(s.task, 'ir-link', '', `ctx:${i}`), 'task', s.task.id, txt(s.task.title), s.task.team); if (!taskLabel(s.task.id, s.task.title).review) return n; const w = make('span'); w.append('Reviewing ', n); return w; } // mock v4: 'task #ID Title'; a review task reads 'Reviewing task #N' (task 22677)
     if (s.to) { const w = make('span', 'ir-reply'), st = make('strong'); st.append(agentLink(s.to.name, { board: s.to.board, session: s.to.session })); w.append('to ', st); return w; } // a reply's agent; its quote is the line above (contextNodes)
     if (s.reply) { const w = make('span', 'ir-reply'); const st = make('strong'); st.append(agentLink(s.reply.to.name, { board: s.reply.to.board, session: s.reply.to.session })); w.append(make('span', 'ir-quote', `“${txt(s.reply.quote)}”`), ' to ', st); return w; } // the agent is bold, as a context line's own agent is
     if (s.node) { const w = make('span'); w.dataset.irOwn = ''; w.append(s.node); return w; } // inline in the line; the view's own node
