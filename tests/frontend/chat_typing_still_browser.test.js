@@ -2,9 +2,9 @@
 // I'm typing even though nothing appears to be changing'). The chat's Stop in the box's toolbar was drawn only while the agent works (display none when idle)
 // and said 'Stop' only while the box was empty: the agent starting or ending a turn, or the first letter typed, changed the toolbar's width, and at some
 // widths of the chat (a band around 870-900 px of window at the default sidebar; another band with the dock open) the toolbar went to two rows and back,
-// so the box changed height by a row and the whole chat moved under the person typing. The toolbar now keeps the Stop's room in every state. Measured with the
-// app's own state paths (applyTerminalDot sets data-can-stop, syncAgentKeys sets data-stop-now) at every 6 px from 700 to 1400 and on phones: the box, the chat
-// and the Send button stay where they are whether the agent is idle or working and whether the box is empty or not.
+// so the box changed height by a row and the whole chat moved under the person typing. Stop now says Stop in every state, so typing never changes its width;
+// an idle agent still has no Stop (#7065, task #23952). Measured with the app's own state paths (applyTerminalDot sets data-can-stop, syncAgentKeys sets
+// data-stop-now) at every 6 px from 700 to 1400 and on phones: the box, the chat and Send stay where they are when the box goes from empty to typed, idle or working.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -49,12 +49,13 @@ const { framesJs } = require('./helpers/wait');
                     return out;
                 })()`);
                 measured++;
-                const ref = r.idleEmpty;
-                for (const [k, v] of Object.entries(r)) for (const f of ['box', 'chat', 'send', 'top']) if (v[f] !== ref[f]) problems.push(`${mobile ? 'phone' : 'desktop'} ${w} px: ${f} is ${ref[f]} idle with an empty box, ${v[f]} ${k}`);
+                // typing compares with the same agent state's empty box: an idle agent's bar has no Stop at all (#7065), so a turn starting or ending may change the bar (task #23952)
+                for (const [ref, ks] of [['idleEmpty', ['idleTyped']], ['workingEmpty', ['workingTyped', 'workingLonger']]]) for (const k of ks)
+                    for (const f of ['box', 'chat', 'send', 'top']) if (r[k][f] !== r[ref][f]) problems.push(`${mobile ? 'phone' : 'desktop'} ${w} px: ${f} is ${r[ref][f]} ${ref}, ${r[k][f]} ${k}`);
             }
         }
     } finally { await client.close(); }
     assert.ok(measured >= 120, `measured ${measured} widths`);
-    assert.deepEqual(problems.slice(0, 40), [], `typing or the agent's state moved the chat (${problems.length} differences):\n  ` + problems.slice(0, 40).join('\n  '));
-    console.log(`PASS typing moves nothing: the box, the chat and Send hold at ${measured} widths, idle or working, empty or typed`);
+    assert.deepEqual(problems.slice(0, 40), [], `typing moved the chat (${problems.length} differences):\n  ` + problems.slice(0, 40).join('\n  '));
+    console.log(`PASS typing moves nothing: the box, the chat and Send hold at ${measured} widths, idle or working, empty or typed (each state against its own empty box)`);
 })().catch(e => { console.error(e); process.exit(1); });
