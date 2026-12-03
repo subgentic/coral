@@ -3,8 +3,8 @@
 .agent-copy:hover, .agent-copy:focus-visible { color: var(--text-primary); background: var(--bg-hover); border-color: var(--control-border); }
 .agent-copy .material-icons { font-size: var(--icon-size); }
 @media (pointer: coarse), (max-width: 1024px) { .agent-copy { width: 44px; height: 44px; } }
-.agent-copy-hrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* a Team settings section's heading with its robot (team_settings_page.js) */
-.agent-copy-hrow > .settings-pane-title { flex: 1 1 auto; min-width: 0; }
+.agent-copy-hrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } /* a Team settings section's heading with its robot (team_settings_page.js) */
+.agent-copy-hrow > .settings-pane-title { flex: 1 1 8rem; min-width: 0; } /* wraps the button below the heading when large text leaves no room */
 .docs-hrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* a document's heading with its robot (docs_agent_copy.js) */
 .docs-hrow > :is(h1, h2, h3) { flex: 1 1 auto; min-width: 0; }
 /* Settings > General has no More menu: its Copy for an agent is a labelled Quiet button in the heading's row (#15993, #17591). */

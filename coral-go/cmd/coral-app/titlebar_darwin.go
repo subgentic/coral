@@ -9,7 +9,8 @@ package main
 #import <Cocoa/Cocoa.h>
 
 // Drag region height in points — matches the CSS top-bar height (~37px).
-static const CGFloat kDragRegionHeight = 37.0;
+extern double coralDragScale;
+#define kDragRegionHeight (37.0 * coralDragScale)
 
 // Minimum mouse movement (in points) to distinguish a drag from a click.
 static const CGFloat kDragThreshold = 3.0;
