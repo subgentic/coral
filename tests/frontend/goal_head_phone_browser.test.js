@@ -61,7 +61,7 @@ const { coralReady } = require('./helpers/wait');
             await key('Enter', 'Enter', 13);
             await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, `${tag}: More opens on Enter`, 4000);
             const open = await items();
-            assert.deepEqual(open.map(i => i.t), ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Copy for an agent'], `${tag}: the menu holds the rest: ${JSON.stringify(open)}`);
+            assert.deepEqual(open.map(i => i.t), ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], `${tag}: the menu holds the rest: ${JSON.stringify(open)}`);
             assert.ok(open.every(i => i.vis && i.h >= 43.5), `${tag}: menu items are 44 px: ${JSON.stringify(open)}`);
             assert.equal(await ev(`document.activeElement.textContent.trim()`), 'Open on team page', `${tag}: the first item has focus`);
             await key('ArrowDown', 'ArrowDown', 40);
@@ -104,7 +104,7 @@ const { coralReady } = require('./helpers/wait');
         }
         await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);
         await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, 'More opens', 4000);
-        assert.deepEqual((await items()).map(i => i.t), ['Open on team page', 'Not yet', 'Edit goal', 'Change driver', 'Move to another team', 'Copy for an agent'], 'and the rest are in More');
+        assert.deepEqual((await items()).map(i => i.t), ['Open on team page', 'Not yet', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], 'and the rest are in More');
         console.log('PASS goal page on a phone: two buttons and More, no button in the driver line, title two lines, 44 px, keyboard, 390 (100%, 200%, both themes), landscape; 1280 unchanged');
     } finally { await removeBoards(ev, [board]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
