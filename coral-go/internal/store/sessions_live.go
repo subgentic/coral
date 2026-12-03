@@ -428,6 +428,9 @@ func (s *SessionStore) ReplaceLiveSession(ctx context.Context, oldSessionID stri
 		if err := carrySessionOrderTx(ctx, tx, oldSessionID, newSession.SessionID); err != nil {
 			return err
 		}
+		if err := carryPinnedAgentTx(ctx, tx, oldSessionID, newSession.SessionID); err != nil {
+			return err
+		}
 		var listAt sql.NullString
 		if err := tx.GetContext(ctx, &listAt, "SELECT COALESCE(list_at, created_at) FROM live_sessions WHERE session_id = ?", oldSessionID); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
