@@ -22,7 +22,7 @@ for (const cls of ['chat-needs-input', 'chat-empty']) {
     const b = document.createElement('div'); b.appendChild(el('x')); b.appendChild(el(cls));
     assert.equal(c.lastContent(b).className, 'x', cls + ' is trailing chrome');
 }
-assert.equal(c.TRAILING_CHROME, '.chat-working, .chat-needs-input, .chat-empty, .pending-messages');
+assert.equal(c.TRAILING_CHROME, '.chat-working, .chat-needs-input, .chat-empty, .pending-messages, .first-team-ideas');
 
 const turn = document.createElement('div');
 c.appendContent(turn, el('chat-bubble human', 'ask'));
