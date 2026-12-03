@@ -27,7 +27,18 @@ function close({ back = true, focus = false } = {}) {
     if (historyOwned && back) { historyOwned = false; popClosing = true; history.back(); } else historyOwned = false;
     if (focus && (wasSheet || hadCardFocus) && restore?.isConnected) { restoringFocus = true; restore.focus({ preventScroll: true }); restoringFocus = false; }
 }
-const leave = () => { clearTimeout(openTimer); if (card && !sheet) closeTimer = setTimeout(() => close(), 250); }; // hover grace: the pointer can cross from link to card
+// Task #24014: a chat line or a sidebar redraw replaces the link the card belongs to. The card moves to the new link for the same task (same kind, number, team and computer)
+// instead of closing, and closes only when no such link is left.
+const sameRef = (x, y) => ['kind', 'id', 'team', 'server'].every(k => (x.dataset[k] || '') === (y.dataset[k] || ''));
+function reanchor(next) {
+    if (!card || !triggerLink) return false;
+    if (!next) { if (triggerLink.isConnected) return true; next = [...document.querySelectorAll(SELECTOR)].find(n => n !== card && !card.contains(n) && sameRef(n, triggerLink) && n.getClientRects().length); }
+    if (!next || !sameRef(next, triggerLink)) return false;
+    if (next !== triggerLink) { triggerLink.classList.remove('ref-preview-active'); triggerLink.removeAttribute('aria-expanded'); triggerLink.removeAttribute('aria-controls'); next.classList.add('ref-preview-active'); next.setAttribute('aria-expanded', 'true'); next.setAttribute('aria-controls', card.id); triggerLink = next; }
+    place(); return true;
+}
+const engaged = () => !!card && (card.matches(':hover') || card.contains(document.activeElement) || (reanchor() && (triggerLink.matches(':hover') || triggerLink === document.activeElement)));
+const leave = () => { clearTimeout(openTimer); if (card && !sheet) { cancelClose(); closeTimer = setTimeout(() => { closeTimer = 0; if (!engaged()) close(); }, 250); } }; // hover grace: the pointer can cross from link to card
 async function navigate(a) {
     if (historyOwned) { const rest = { ...history.state }; delete rest.coralRefPreview; history.replaceState(rest, ''); }
     close({back:false}); const goal = a.dataset.kind === 'goal', { go } = await importOnce('./nav.js');
@@ -69,7 +80,7 @@ function render(data, notes, a) {
 async function show(a) {
     if (popClosing) { afterBack = a; return; }
     if (!a.isConnected) return; cancelClose(); clearTimeout(openTimer);
-    if (triggerLink === a && card) return;
+    if (card && (triggerLink === a || (!sheet && reanchor(a)))) return; // the same task's redrawn link keeps the open card (task #24014)
     const wasSheet = sheet; clearPreview(); triggerLink = a; sheet = isPhoneLayout();
     const seq = generation, goal = a.dataset.kind === 'goal', project = boardTeamKey(a.dataset.server, a.dataset.team);
     controller = new AbortController(); const signal = controller.signal;
@@ -98,7 +109,10 @@ async function show(a) {
 const enter = a => { if (restoringFocus || isPhoneLayout()) return; cancelClose(); clearTimeout(openTimer); if (card) show(a); else openTimer = setTimeout(() => show(a), 400); }; // approved hover/focus dwell
 // Capture before the existing delegated link navigation. Desktop clicks retain it.
 document.addEventListener('click', e => { const a = e.target.closest?.(SELECTOR); if (a && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { if (isPhoneLayout() && a.matches('a.chat-task-ref')) { e.preventDefault(); e.stopImmediatePropagation(); show(a); } else close(); /* a sidebar or Inbox task link keeps its tap: it opens the task (task #23893) */ } else if (card && !card.contains(e.target)) close(); }, true);
-document.addEventListener('pointerover', e => { if (triggerLink && !triggerLink.isConnected) close(); const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
+document.addEventListener('pointerover', e => { if (triggerLink && !reanchor()) close(); const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) enter(a); });
+// A link replaced under the pointer sends no pointerout to the document: a move away from the card and its link starts the hover grace here, and a move closes the card once
+// no link to its task is left (task #24014). A card the keyboard opened stays while focus is on it or its link.
+document.addEventListener('pointermove', e => { if (!card || sheet || closeTimer || !triggerLink) return; if (!reanchor()) return close(); const t = e.target; if (card.contains(t) || triggerLink.contains(t) || card.contains(document.activeElement) || triggerLink === document.activeElement) return; leave(); }, {passive:true});
 document.addEventListener('pointerout', e => { const a = e.target.closest?.(SELECTOR); if (a && !a.contains(e.relatedTarget)) leave(); });
 document.addEventListener('focusin', e => { const a = e.target.closest?.(SELECTOR); if (a) enter(a); });
 document.addEventListener('focusout', e => { if (e.target.closest?.(SELECTOR) && !card?.contains(e.relatedTarget)) leave(); });
@@ -115,7 +129,9 @@ document.addEventListener('keydown', e => {
     }
     else if (sheet && card && e.key === 'Tab') { const bs = [...card.querySelectorAll('button,a[href]')], first = bs[0], last = bs.at(-1); if (e.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) { e.preventDefault(); first?.focus(); } }
 }, true);
-document.addEventListener('scroll', e => { if (card && !card.contains(e.target)) close(); }, true);
+// A scroll elsewhere (chat output arriving under a sidebar link) leaves the card open. A scroll that moves its link: the card follows the link while the pointer or focus is on
+// the card or the link, and closes when the person is elsewhere or the link leaves the view (task #24014).
+document.addEventListener('scroll', e => { if (!card || card.contains(e.target)) return; if (!reanchor()) return close(); const t = e.target === document ? document.documentElement : e.target; if (!t.contains?.(triggerLink)) return; const r = triggerLink.getBoundingClientRect(), v = t === document.documentElement ? { top: 0, bottom: innerHeight } : t.getBoundingClientRect(); if (sheet || r.bottom <= v.top || r.top >= v.bottom || !engaged()) close(); else place(); }, true);
 window.addEventListener('resize', () => close());
 window.addEventListener('popstate', e => {
     if (popClosing) { popClosing = false; e.stopImmediatePropagation(); const next = afterBack; afterBack = null; if (next?.isConnected) show(next); return; }

@@ -95,7 +95,7 @@ const sceneShots = require('./helpers/scene_shots');
     await ev(`${link}.style.cssText='position:fixed;left:80px;bottom:20px';${link}.focus();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'preview near lower viewport edge');
     assert.ok(await ev(`document.querySelector('.ref-preview').getBoundingClientRect().bottom<${link}.getBoundingClientRect().top`),'card flips above a low link');
     await ev(`document.body.click();true`);await waitFor(`!document.querySelector('.ref-preview')`,'outside click closes');
-    await ev(`${link}.blur();${link}.focus();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'preview before chat scroll');await ev(`document.getElementById('preview-scene').dispatchEvent(new Event('scroll'));true`);await waitFor(`!document.querySelector('.ref-preview')`,'chat scroll closes preview');
+    await ev(`${link}.blur();${link}.focus();true`);await waitFor(`!!document.querySelector('.ref-preview-open')`,'preview before chat scroll');await ev(`document.getElementById('preview-scene').dispatchEvent(new Event('scroll'));true`);await new Promise(r=>setTimeout(r,300));assert.ok(await ev(`!!document.querySelector('.ref-preview')`),'a chat scroll while focus is on the link keeps the card (task #24014)');await ev(`${link}.style.top='-200px';${link}.style.bottom='';document.getElementById('preview-scene').dispatchEvent(new Event('scroll'));true`);await waitFor(`!document.querySelector('.ref-preview')`,'a chat scroll that takes the link out of view closes the card'); // sleep-ok: the card must still be open after the 250 ms hover grace (task #24014)
    }
 
   }
