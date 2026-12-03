@@ -1,4 +1,4 @@
-/* Send these now (#7727), loaded when it is pressed. The server answers sent once it has typed the board notice into the agent's terminal; that is not delivery: a screen over the
+/* Send now (#7727), loaded when it is pressed. The server answers sent once it has typed the board notice into the agent's terminal; that is not delivery: a screen over the
  * agent's input (beta walk 8: a hook browser) takes the keys. So a typed send is said as typed, Sent follows only when the agent has read them all (a partial read is said as
  * progress), and if some are still unread after sendConfirm.ms a toast and the Options panel say they are still held, why that may be, and the way out (task #23579).
  * Each wait belongs to one agent (its computer, session and name): the held line is drawn only while that agent is open. */
@@ -10,7 +10,7 @@ import { waitingCount, watchRows } from './waiting.js';
 
 export const TYPED = "Typed into the agent's terminal. Coral says Sent once the agent reads them.";
 export const SENT = 'Sent: the agent read its team messages.';
-export const HELD = 'Still held: the agent has not read them. Something may be open over its input (a menu or another screen). Use Options > Show terminal, close it, then Send these now.';
+export const HELD = 'Still held: the agent has not read them. Something may be open over its input (a menu or another screen). Use Options > Show terminal, close it, then Send now.';
 export const sendConfirm = { ms: 20000 }; // how long a typed send waits for the agent to read them all before it is called held
 const waits = new Map(); // agent key -> { left, timer, held }: a typed send's agent, its unread count now, and whether its wait ran out
 let busy = false;
@@ -33,7 +33,7 @@ function heldLine(key, text) {
     if (!text) { p?.remove(); return; }
     const d = document.getElementById('composer-waiting-detail');
     if (!d) return;
-    if (!p) { p = document.createElement('p'); p.id = 'composer-waiting-held'; p.className = 'composer-waiting-why'; p.setAttribute('role', 'status'); d.prepend(p); }
+    if (!p) { p = document.createElement('p'); p.id = 'composer-waiting-held'; p.className = 'composer-waiting-why'; p.setAttribute('role', 'status'); const t = document.getElementById('composer-waiting-title'); if (t && d.contains(t)) t.after(p); else d.prepend(p); } // under the module's title (task #24022)
     p.dataset.agent = key;
     if (p.textContent !== text) p.textContent = text;
 }

@@ -439,7 +439,9 @@
         .command-pane .command-pane-body > .image-attachments { flex: 0 0 100%; min-width: 0; box-sizing: border-box; border: none; background: none; padding: 0 0 6px; } /* the chip, not a grey band across the box with an empty stretch beside it (as on a desktop, #11391) */
     .command-pane .command-pane-body > .composer-hint { flex: 0 0 100%; min-width: 0; box-sizing: border-box; } /* a line above the box (the hooks question, held messages: #6409, #6473) is a row of its own, not a column beside the box */
     .composer-hint.composer-waiting { gap: 0 12px; } /* no blank line between the sentence's row and the controls' */
-    .composer-waiting > button, .composer-waiting-detail summary, .composer-waiting-actions > button { min-height: 44px; } /* #7727: What waits, Send now and Show terminal are 44 px high and wrap as a row under the sentence */
+    .composer-waiting > button, .composer-waiting .cni-link, .composer-waiting-actions > button { min-height: 44px; } /* #7727: Options, Send now, Dismiss and Show terminal are 44 px high */
+    .capture-wrapper.chat-mode #live-history-messages.live-history-center { padding-bottom: calc(16px + 44px); }
+    @media (max-height: 500px) { .capture-wrapper.chat-mode #live-history-messages.live-history-center { padding-bottom: 16px; } } /* the slot for the waiting marker (task #24022) under the phone's 16 px */
     .task-completion-form input:not([type="file"]), .task-completion-form select, .task-completion-form textarea { font-size: var(--fs-xl); } /* 16 px so a phone does not zoom in on focus (#10064) */
     .command-pane .command-pane-body > .command-editor { min-width: 0; }
     .command-pane .command-pane-body .image-attachment-remove { min-width: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); }
