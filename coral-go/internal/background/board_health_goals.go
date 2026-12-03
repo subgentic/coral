@@ -19,7 +19,7 @@ var operatorWord = regexp.MustCompile(`(?i)\boperator\b`)
 
 // goalLines is the open goals as the check shows them, and how many of them carry a reminder.
 func (m *BoardHealthMonitor) goalLines(ctx context.Context, project string, now time.Time) ([]teamhealth.GoalLine, int) {
-	goals, err := m.store.ListGoals(ctx, project, board.GoalListQuery{Limit: 100})
+	goals, err := m.store.ListGoals(ctx, project, board.GoalListQuery{States: []string{board.GoalActive, board.GoalBlocked}, Limit: 100}) // the backlog is not the team's to work on (#23898)
 	if err != nil || len(goals) == 0 {
 		return nil, 0
 	}

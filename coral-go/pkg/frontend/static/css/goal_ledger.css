@@ -52,3 +52,18 @@
 .team-goals-tracker .ir-side > .ir-status{order:-1}
 .team-goals-tracker .ir-main > .ir-title > .ir-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:clip;overflow-clip-margin:content-box;white-space:normal;padding-block:11px;margin-block:-11px} /* two lines at most; a 44 px tap target whose padding shows no third line (phone_targets_census, task #22991) */
 }
+/* The backlog (task #23898, the approved mock): two sections of one list; a backlog goal is drawn quieter, its flag an outline, its tasks "Waits for start" in a dashed outline. */
+.goal-section { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); text-align: left; }
+button.goal-section { cursor: pointer; }
+.goal-section-count, .goal-section-note { color: var(--text-secondary); }
+.goal-section-note { margin-left: 10px; }
+.goal-decision-list-rows [role=rowgroup] > [role=row] > [role=cell]:has(> .goal-section) { display: block; grid-column: 1 / -1; }
+.goal-backlog-row .ir-flag path { fill: none; stroke: var(--text-secondary); }
+.goal-backlog-row .ir-flag { color: var(--text-secondary); }
+.goal-backlog-row .goal-decision-title { color: var(--text-secondary); font-weight: var(--fw-medium); }
+.ir-prog.goal-held-count::before { display: none; }
+:is(.gl-held, .tasks-held) .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
+.gl-held .ir-name { color: var(--text-secondary); }
+.ir-no-one { color: var(--text-secondary); }
+.goal-backlog-start { padding: 8px 12px; }
+.goal-backlog-start .btn { min-height: 44px; }

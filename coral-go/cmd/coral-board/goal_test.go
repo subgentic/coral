@@ -129,7 +129,7 @@ func TestGoalListAndShowRead(t *testing.T) {
 	require.Equal(t, 0, res.code, res.stderr)
 	assert.Contains(t, res.stdout, "#3   active    Orchestrator    2/5       Ship teams")
 	assert.Contains(t, res.stdout, "#4   blocked   —               —         No tasks")
-	assert.True(t, strings.HasPrefix(gs.requests()[0], "GET /api/board/team/goals?limit=200 "), "open goals: no state given, the biggest page asked for: "+gs.requests()[0])
+	assert.True(t, strings.HasPrefix(gs.requests()[0], "GET /api/board/team/goals?state=active,blocked&limit=200 "), "open goals: no state given, never the backlog, the biggest page asked for: "+gs.requests()[0])
 
 	res = goalRun(t, gs, "goal", "list", "--state", "all", "--json")
 	require.Equal(t, 0, res.code, res.stderr)

@@ -1,4 +1,4 @@
-// "How do I give the team a second goal?" (#15273, walk 14 H6): the How do I topic has the recipe (the Goals tab, New goal, Create goal), and a search for "goal" or "second goal" puts How do I first and every plain
+// "How do I give the team a second goal?" (#15273, walk 14 H6): the How do I topic has the recipe (the Goals tab, New goal, Start goal), and a search for "goal" or "second goal" puts How do I first and every plain
 // topic above the For developers pages (the Board, Teams and Sessions APIs). The real docs of the isolated dev server, 1093 px.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -26,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(firstApi < 0 || lastPlain < firstApi, `"${q}": the plain topics come before the API pages: ` + JSON.stringify(rows.map(r => r.doc)));
         }
         const text = await ev(`fetch('/api/agent-docs/how-do-i').then(r => r.json()).then(j => String(j.content || ''))`);
-        assert.match(text, /## Give the team a second goal[\s\S]*Goals[\s\S]*\*\*New goal\*\*[\s\S]*\*\*Create goal\*\*/, 'the recipe names the Goals tab, New goal and Create goal');
+        assert.match(text, /## Give the team a second goal[\s\S]*Goals[\s\S]*\*\*New goal\*\*[\s\S]*\*\*Start goal\*\*/, 'the recipe names the Goals tab, New goal and Start goal');
         console.log('PASS How do I has the second-goal recipe and a search for goal finds it first, above the API pages');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -316,7 +316,7 @@ func (h *BoardHandler) notifyUnblockedTasks(ctx context.Context, project string,
 	}
 	for _, t := range unblocked {
 		assignee := ""
-		if t.AssignedTo != nil {
+		if t.AssignedTo != nil && !t.GoalHeld { // held in a backlog goal (#23898): ready, and told to nobody until the goal starts
 			assignee = *t.AssignedTo
 		}
 		msg := fmt.Sprintf("[Task #%d unblocked] %s", t.ID, h.noticeText(ctx, t.BoardID, t.Title))

@@ -1,5 +1,5 @@
 // The New goal screen, part 1: the Writing room's layout and editor (#12724, direction A). A near-full-screen sheet on a desktop (title in large type, a roomy "What should be true" editor, Done when, the team and
-// the driver as chips in the bar, Create goal at the right of the bar), a phone's own screen (a 56 px bar, the chips first in the body, the actions pinned), and a Markdown-lite toolbar (bold, italic, heading,
+// the driver as chips in the bar, Start goal at the right of the bar), a phone's own screen (a 56 px bar, the chips first in the body, the actions pinned), and a Markdown-lite toolbar (bold, italic, heading,
 // bullets, checklist, code, link; Ctrl+B and Ctrl+I; Enter continues a list) that edits the text. It creates the same goal the old dialog did. 1280, 390 and 200% text. The two routes are stood in in the page.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -39,7 +39,7 @@ const STUB = `(() => { window.__posts = []; const R = window.fetch; const json =
                 check(`${tag}: the editor is large`, out.h >= 300 && out.w >= 600, JSON.stringify(out));
                 check(`${tag}: the title is in large type`, parseFloat(ttl) >= 28, ttl);
                 const bar = await box('.goals-form-head'), act = await box('.goals-actions'), ch = await box('.goal-scopes');
-                check(`${tag}: the chips and Create goal are in the bar`, ch.b <= bar.b + 2 && act.t <= bar.t + 4 && act.r > dlg.r - 60, JSON.stringify({ bar, act, ch }));
+                check(`${tag}: the chips and Start goal are in the bar`, ch.b <= bar.b + 2 && act.t <= bar.t + 4 && act.r > dlg.r - 60, JSON.stringify({ bar, act, ch }));
             }
             if (mobile && fs === 16) {
                 const back = await box('.goals-form-back'), head = await box('.goals-form-head'), act = await box('.goals-actions'), ch = await box('.goal-scopes');
@@ -49,7 +49,7 @@ const STUB = `(() => { window.__posts = []; const R = window.fetch; const json =
             }
             check(`${tag}: Team and Driver chips`, chips.length === 2 && /^Team/.test(chips[0]) && /^Driver/.test(chips[1]), JSON.stringify(chips));
             check(`${tag}: the page does not scroll sideways`, (await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)) <= 0 && (await ev(`(() => { const d = document.querySelector('dialog.goal-editor'); return d.scrollWidth - d.clientWidth; })()`)) <= 1);
-            if (fs === 32) { const go = await box('.goals-actions .btn-primary'); check(`${tag}: Create goal is on screen at 200%`, go && go.r <= w + 1 && go.l >= 0 && go.t >= 0 && go.b <= h + 1, JSON.stringify(go)); }
+            if (fs === 32) { const go = await box('.goals-actions .btn-primary'); check(`${tag}: Start goal is on screen at 200%`, go && go.r <= w + 1 && go.l >= 0 && go.t >= 0 && go.b <= h + 1, JSON.stringify(go)); }
 
             await shot(`editor-${w}-${fs}`);
             // the toolbar edits the text

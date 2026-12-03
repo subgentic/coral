@@ -181,7 +181,7 @@ func (h *SessionsHandler) restartStateHandoff(ctx context.Context, p *restartPla
 	if err != nil {
 		return ""
 	}
-	open := func(t board.Task) bool { return heldStatus[t.Status] }
+	open := ownsOpen
 	in := handoffInput{Now: now}
 	var want []board.Task
 	// goals this agent drives

@@ -33,7 +33,7 @@ func (s *Store) GoalsReadyToClose(ctx context.Context, project string, doneBefor
 		FROM board_goals g
 		JOIN board_tasks t ON t.board_id = g.board_id AND t.goal_id = g.id
 		LEFT JOIN task_workflows w ON w.task_id = t.id
-		WHERE g.board_id = ? AND g.state NOT IN ('done', 'dropped') AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0
+		WHERE g.board_id = ? AND g.state NOT IN ('proposed', 'done', 'dropped') AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0
 		GROUP BY g.id
 		HAVING SUM(CASE WHEN t.status IN ('completed', 'skipped') THEN 0 ELSE 1 END) = 0
 		   AND SUM(CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END) > 0
@@ -74,7 +74,7 @@ func (s *Store) UnownedOpenTasks(ctx context.Context, project string, createdBef
 		LEFT JOIN task_workflows w ON w.task_id = t.id
 		WHERE t.board_id = ? AND t.status IN ('pending', 'in_progress', 'blocked') AND t.created_at <= ?
 		  AND (t.goal_id IS NULL OR t.goal_id = 0 OR t.assigned_to IS NULL OR t.assigned_to = '')
-		  AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0
+		  AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0 AND NOT `+heldSQLOf("t")+`
 		ORDER BY t.id`, project, createdBefore.UTC().Format(time.RFC3339))
 	if err != nil {
 		return nil, err

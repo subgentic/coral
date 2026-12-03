@@ -46,7 +46,7 @@ const B = 'goal-ready-' + Date.now().toString(36);
                 assert.match(done.text, /2\/2/, `${w}: a finished goal says its tasks, done of all: ${JSON.stringify(done)}`);
                 assert.match(open.text, /0\/1/, `${w}: an open goal says done of all: ${JSON.stringify(open)}`);
                 assert.match(long.text, /1\/1/, `${w}: ${JSON.stringify(long)}`);
-                assert.ok(rows.every(r => /^(Active|Done|Blocked|Proposed|Dropped)$/.test(r.state.trim())), `${w}: every row says its state: ${JSON.stringify(rows.map(r => r.state))}`);
+                assert.ok(rows.every(r => /^(Active|Done|Blocked|Backlog|Dropped)$/.test(r.state.trim())), `${w}: every row says its state: ${JSON.stringify(rows.map(r => r.state))}`);
             } else {
                 assert.ok(done.column, `${w}: a computer has the Tasks column (the progress is a cell of the row, not a second line): ${JSON.stringify(done)}`);
                 assert.match(done.progress || '', /^2\/2 tasks done$/, `${w}: the Tasks column is shown: ${JSON.stringify(done)}`);

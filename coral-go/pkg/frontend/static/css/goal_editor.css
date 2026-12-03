@@ -115,3 +115,4 @@
     .goal-editor .goals-form-body { padding-top: 8px; gap: 6px; }
     .goal-editor .goals-form > .goals-actions { padding-block: 6px; }
 }
+.goal-editor .goal-backlog-hint { margin-top: 12px; } /* under the fields: what Add to backlog means (task #23898) */
