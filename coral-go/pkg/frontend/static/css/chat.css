@@ -1655,9 +1655,9 @@ h3.cni-question { margin-bottom: 4px; } /* a heading with its text under it (#30
     color: var(--text-muted);
 }
 
-/* An idle agent has nothing to stop: the chat view's Stop (the terminal's Esc key is another matter) is shown only while the agent works, asks or is stuck (#7065). Hidden, not removed:
-   it keeps its room, so a turn starting or ending does not move Send or take the toolbar to two rows and back under the person typing (#23886). */
-#command-pane.chat-mode[data-can-stop="false"] .btn-esc { visibility: hidden; }
+/* An idle agent has nothing to stop: the chat view's Stop (the terminal's Esc key is another matter) is drawn only while the agent works, asks or is stuck (#7065). Removed, not hidden:
+   an idle bar is Send and its options, and a held room for Stop wrapped the model chips at 440 px (task #23952). */
+#command-pane.chat-mode[data-can-stop="false"] .btn-esc { display: none; }
 
 /* The menu of a message the person sent (#10159): a three-dots button left of Save for later, shown on hover and focus, always on touch; the menu is one element placed beside it. */
 .chat-bubble button.chat-msg-menu-btn { position: absolute; top: 6px; right: 34px; margin: 0; opacity: 0; }
