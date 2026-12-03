@@ -521,10 +521,12 @@ export function openArtifactViewer(hex, opts = {}) {
         frame.addEventListener('load', done, { once: true }); frame.addEventListener('error', done, { once: true }); openSignal.addEventListener('abort', done, { once: true });
         if (openSignal.aborted) done();
     });
-    const wasOpen = !d.hidden;
+    const wasOpen = !d.hidden, prepareOpening = !wasOpen;
     if (!wasOpen || !opts.switched) d.dataset.holdInboxRead = '1';
-    d.classList.add('av-opening'); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
-    const waiting = setTimeout(() => { if (gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); if (!opts.switched) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true }); } }, 150);
+    // An existing version toolbar keeps its focus during File/Changes or version
+    // switches. Only a new opening needs the hidden preparation stage.
+    d.classList.toggle('av-opening', prepareOpening); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
+    const waiting = setTimeout(() => { if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); d.querySelector('.artifact-viewer-close').focus({ preventScroll: true }); } }, 150);
     body.replaceChildren(Object.assign(document.createElement('div'), { className: 'inline-preview-loading', textContent: 'Loading...' })); // the title, the version and the review target are the new version's: the old text does not stay under them while the new bytes arrive (#15636)
     setContentPending(d, true);
     if (d._sandboxObserver) d._sandboxObserver.disconnect();
@@ -612,7 +614,7 @@ export function openArtifactViewer(hex, opts = {}) {
         setContentPending(d, false);
         d.classList.remove('av-opening', 'av-opening-wait'); d.removeAttribute('aria-busy');
         syncTitleExpand(d);
-        if (!opts.switched) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
+        if (!wasOpen || !d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
     });
     return true;
 }
