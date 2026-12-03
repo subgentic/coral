@@ -44,12 +44,17 @@ const panel = '#team-panel-goals';
             assert.equal(head.status, 'Backlog', `${w}: ${JSON.stringify(head)}`);
             if (!mobile) assert.equal(head.held, '3 held');
             await shot(`${w}-1-list`);
+            const high = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(e => Math.round(e.getBoundingClientRect().height))`); // the mock's density: goal rows 38 px, held tasks 34 px at 1280 (task #23898)
+            if (!mobile) assert.ok((await high(`${panel} .goal-decision-head`)).every(h => h >= 36 && h <= 42), `${w}: goal rows are about 38 px: ${await high(`${panel} .goal-decision-head`)}`);
             await ev(`${row('Deploys start from one click')}.querySelector('.ir-fold').click(); true`);
             await waitFor(`${card('Deploys start from one click')}.querySelectorAll('.gl-held').length === 3`, `${w}: three held tasks`, 10000);
             const held = await ev(`[...${card('Deploys start from one click')}.querySelectorAll('.gl-held')].map(r => r.textContent.replace(/\\s+/g, ' '))`);
             assert.ok(held.every(t => /Waits for start/.test(t)), `${w}: ${JSON.stringify(held)}`);
             assert.ok(held.some(t => /No one yet/.test(t)), `${w}: the task nobody has: ${JSON.stringify(held)}`);
             await shot(`${w}-2-open`);
+            const heldHigh = await ev(`[...${card('Deploys start from one click')}.querySelectorAll('.gl-held')].map(e => Math.round(e.getBoundingClientRect().height))`);
+            if (!mobile) assert.ok(heldHigh.every(h => h >= 32 && h <= 38), `${w}: held tasks are about 34 px: ${heldHigh} ${await ev(`(() => { const r = ${card('Deploys start from one click')}.querySelector('.gl-held'); return r.className + ' | ' + getComputedStyle(r).gridTemplateRows + ' | ' + [...r.querySelectorAll('*')].map(e => (e.className.toString().slice(0,14)) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '); })()`)}`);
+            else { const inRow = await ev(`(() => { const b = ${card('Deploys start from one click')}.querySelector('.goals-start').getBoundingClientRect(), r = ${row('Deploys start from one click')}.getBoundingClientRect(); return { h: Math.round(b.height), inside: b.top >= r.top && b.bottom <= r.bottom }; })()`); assert.deepEqual(inRow, { h: 36, inside: true }, `${w}: Start goal is 36 px inside the goal's row: ${JSON.stringify(inRow)}`); }
 
             // Start goal: one click, no dialog, a line naming who was told
             if (mobile) await ev(`${card('Deploys start from one click')}.querySelector('.goals-start').click(); true`);
@@ -103,6 +108,7 @@ const panel = '#team-panel-goals';
             await ev(`document.querySelector('${panel} .goals-new').click(); true`);
             await waitFor(`!!document.querySelector('dialog.goals-dialog[open] .goal-add-backlog')`, `${w}: Add to backlog`, 10000);
             assert.deepEqual((await texts('dialog.goals-dialog .goals-actions .btn')).filter(t => t !== 'Preview'), ['Cancel', 'Add to backlog', 'Start goal']);
+            if (mobile) { const ys = await ev(`[...document.querySelectorAll('dialog.goals-dialog .goals-actions .btn')].map(b => Math.round(b.getBoundingClientRect().top))`); assert.equal(new Set(ys).size, 1, `${w}: the actions are one row: ${ys}`); }
             await ev(`document.getElementById('goal-new-title').value = 'Kept for later'; document.getElementById('goal-new-title').dispatchEvent(new Event('input', { bubbles: true })); true`);
             await shot(`${w}-9-new-goal`);
             await ev(`document.querySelector('dialog.goals-dialog .goal-add-backlog').click(); true`);

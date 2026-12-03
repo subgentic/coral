@@ -171,7 +171,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             if (!teamPage) Compact.compactRow(head, { goal: g, reviews: c.review, start: backlog ? start : null });
             const nodes = [head, group];
             {
-                if (backlog && !table && isPhoneLayout()) { const bar = el('div', 'goal-backlog-start'); bar.append(button('btn btn-primary goals-start', 'Start goal', start)); group.append(bar); } // a phone has no hover bar: the button is on the open row (#23898)
+                if (backlog && !table && isPhoneLayout()) { const go = button('btn btn-primary goals-start goal-start-inline', 'Start goal', start); head.querySelector(':scope > .ir-side')?.append(go); } // a phone has no hover bar: the button sits in the open goal's own row, 36 px as the mock draws it (task #23898)
                 group.append(goalBrief(safe(g.done_when || g.doneWhen || 'Not specified'), 1));
                 group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog })));
                 const taskIds = new Set(st.tasks.map(t => Number(t.id))), looseFiles = st.items.filter(a => !taskIds.has(Number(a.task_id))), looseAsks = asks.filter(a => !taskIds.has(Number(a.task_id)));
