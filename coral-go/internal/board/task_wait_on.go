@@ -154,7 +154,7 @@ func (s *Store) ListTaskWaits(ctx context.Context, project string) ([]TaskWait, 
 		Data   string  `db:"data"`
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `SELECT t.id, t.title, t.status, t.assigned_to, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
-		WHERE t.board_id = ? AND t.status IN ('pending', 'in_progress') AND t.assigned_to IS NOT NULL AND json_extract(w.data, '$.waiting_on') IS NOT NULL ORDER BY t.id`, project); err != nil {
+		WHERE t.board_id = ? AND t.status IN ('pending', 'in_progress') AND t.assigned_to IS NOT NULL AND json_extract(w.data, '$.waiting_on') IS NOT NULL AND NOT `+heldSQLOf("t")+` ORDER BY t.id`, project); err != nil {
 		return nil, err
 	}
 	var out []TaskWait

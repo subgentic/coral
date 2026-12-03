@@ -21,7 +21,7 @@ func searchEmptyHints(ctx context.Context, bs *board.Store, boardKey string, val
 	if text == "" {
 		return nil, nil
 	}
-	base := board.WorkQuery{Board: boardKey, Text: text, State: strings.ToLower(strings.TrimSpace(vals.Get("state"))), Assignee: strings.TrimSpace(vals.Get("assignee")), Since: since, Until: until, Limit: 20}
+	base := board.WorkQuery{Board: boardKey, Text: text, State: strings.ToLower(strings.TrimSpace(vals.Get("state"))), Assignee: strings.TrimSpace(vals.Get("assignee")), Since: since, Until: until, Limit: 20, HideBacklog: vals.Get(hideBacklogValue) != ""}
 	if sources["tasks"] {
 		base.Sources = append(base.Sources, "tasks")
 	}

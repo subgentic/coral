@@ -33,7 +33,7 @@ func (s *Store) AgentLoads(ctx context.Context, project string) ([]AgentLoad, er
 		}
 		n := 0
 		for _, t := range tasks {
-			if t.Status == "pending" && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
+			if t.Status == "pending" && !t.GoalHeld && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
 				n++
 			}
 		}

@@ -27,3 +27,6 @@
 }
 
 .tasks-new-btn { white-space: pre; } /* keep the space in "+ Task" (a flex button trims it) */
+/* A task of a backlog goal waits for its start (task #23898). */
+.tasks-held .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
+.tasks-held .ir-name { color: var(--text-secondary); }

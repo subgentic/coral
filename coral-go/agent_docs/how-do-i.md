@@ -15,7 +15,7 @@ Each answer names the button as it reads on screen. The topics after this one go
 1. In the **Agents** list, click the team's name to open its page, then open its **Goals** tab.
 2. Click **New goal**.
 3. Name the goal, say what should be true when it is done, and add a **Done when** line (one thing you can check). Choose the agent who looks after it under **Driver**.
-4. Press **Create goal**. The team works on both goals; each goal page shows its own tasks and files.
+4. Press **Start goal**. The team works on both goals; each goal page shows its own tasks and files. **Add to backlog** keeps a goal for later: its tasks are held until you press **Start goal** on it.
 
 ## Change the default model
 

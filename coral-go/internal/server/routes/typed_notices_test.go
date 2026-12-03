@@ -80,6 +80,7 @@ func TestEveryTypedSenderIsInTheCensus(t *testing.T) {
 		typedcensus.S("board_goals.go", `typedNewGoalNudge(id)`, 1, "census: new goal"),
 		typedcensus.S("artifact_comment_nudge.go", `h.boardHandler.sendAutomated(`, 1, "typedReplyNudge (census: comment reply reminder)"),
 		typedcensus.S("board_task_create.go", `taskClaimNudge(`, 1, "census"),
+		typedcensus.S("board_goals_backlog.go", `taskClaimNudge(`, 1, "census: task available"),
 		typedcensus.S("board_task_create.go", `taskNudge)`, 1, "census: tasks available"),
 		typedcensus.S("board_task_edit.go", `taskClaimNudge(`, 4, "census"),
 		typedcensus.S("board_task_flow.go", `taskClaimNudge(`, 1, "census"),

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -106,6 +107,9 @@ func (h *SessionsHandler) SearchAgentBoard(w http.ResponseWriter, r *http.Reques
 	if requested != store.SearchReachOwn {
 		q.Boards = boards
 	}
+	if !h.sessionIsOrchestratorOf(r.Context(), boardKey, sessionID) {
+		vals.Set(hideBacklogValue, "1") // an agent that is not the Orchestrator is not shown the backlog (#23898); set here, after the parameters were checked: no request sends it
+	}
 	workLimit := q.Limit
 	res := &board.MessageQueryResult{} // tasks or goals only: no message is read
 	capped := false
@@ -179,6 +183,23 @@ func (h *SessionsHandler) SearchAgentBoard(w http.ResponseWriter, r *http.Reques
 		out["truncated"] = true
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// hideBacklogValue is the search's own mark, among the request's values, that this reader is not shown the backlog.
+const hideBacklogValue = "_hide_backlog"
+
+// sessionIsOrchestratorOf reports whether the session is a member of the board launched as its Orchestrator.
+func (h *SessionsHandler) sessionIsOrchestratorOf(ctx context.Context, project, sessionID string) bool {
+	subs, err := h.bs.ListSubscribers(ctx, project)
+	if err != nil {
+		return false
+	}
+	for _, sub := range subs {
+		if sub.IsActive != 0 && sub.SessionName != "" && naming.SessionIDFromName(sub.SessionName) == sessionID && h.bs.RequireTaskReviewer(ctx, project, sub.SubscriberID) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // boardTargets is the boards a search reached, for the access log: their keys (never their text), or a count when there are many.
@@ -288,6 +309,7 @@ func searchWorkResultsFound(ctx context.Context, bs *board.Store, boardKey strin
 		if sources["goals"] {
 			wq.Sources = append(wq.Sources, "goals")
 		}
+		wq.HideBacklog = vals.Get(hideBacklogValue) != ""
 		if g := strings.TrimSpace(vals.Get("goal")); g != "" {
 			id, err := strconv.ParseInt(strings.TrimPrefix(g, "#"), 10, 64)
 			if err != nil || id < 1 {

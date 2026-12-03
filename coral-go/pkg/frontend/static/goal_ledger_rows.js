@@ -6,6 +6,7 @@ import { isParked } from './goal_words.js';
 const { rowOf, taskState } = await importOnce('./inbox_row.js');
 const { taskHref, openTask } = await importOnce('./task_navigation.js');
 const { readableName, itemKey } = await importOnce('./artifact_item.js');
+const { isHeld, WAITS, NO_ONE } = await importOnce('./goal_backlog.js');
 const clean = s => markHidden(String(s || ''), { strict: true });
 const stamp = s => s || '';
 const FILE = a => /image/.test(a.media_type || '') ? 'image' : /html/.test(a.media_type || '') ? 'html' : /csv|tab-separated|spreadsheet/.test(a.media_type || '') ? 'table' : /json|javascript|x-sh|x-python|x-go|xml/.test(a.media_type || '') ? 'code' : 'doc';
@@ -16,13 +17,14 @@ const stateOfTask = t => t.status === 'skipped' ? 'skipped' : t.status === 'park
 const copy = (kind, text) => importOnce('./agent_copy_button.js').then(m => m.copyForAgent(kind, text));
 
 /** The row of one task. depth 1 under its goal; 0 in Flat tasks (the team and a goal link then show). opts: { team, goalTitle, goalId, goalRun, teamNode, context, depth } */
-export function taskModel(t, { team, goalTitle = '', goalId = 0, goalRun = null, teamNode = null, context = [], depth = 1 }) {
-    const state = stateOfTask(t), word = taskState(state), run = opener => openTask(team, t.id, opener, { from: goalTitle });
-    const blocker = state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : state === 'parked' && t.parked_reason ? [clean(t.parked_reason)] : []; // why it waits: the blocker, or the park reason (mock v4)
-    return { kind: 'task', key: `t:${team}:${t.id}`, depth, id: t.id, title: clean(t.title), state, done: taskDone(t), cls: `list-row gl-row gl-task${taskDone(t) ? ' gl-done' : ''}`,
+export function taskModel(t, { team, goalTitle = '', goalId = 0, goalRun = null, teamNode = null, context = [], depth = 1, held = false }) {
+    const state = stateOfTask(t), waits = held && isHeld(t), owner = t.assigned_to || t.completed_by, noOne = !owner && (waits || state === 'pending'); // a task of a backlog goal waits for its start (#23898)
+    const word = waits ? { text: WAITS, tone: 'neutral' } : noOne ? { text: 'Unassigned', tone: 'neutral' } : taskState(state), run = opener => openTask(team, t.id, opener, { from: goalTitle });
+    const blocker = waits ? [] : state === 'blocked' && t.blocked_on ? [clean(t.blocked_on)] : state === 'parked' && t.parked_reason ? [clean(t.parked_reason)] : []; // why it waits: the blocker, or the park reason (mock v4)
+    return { kind: 'task', key: `t:${team}:${t.id}`, depth, id: t.id, title: clean(t.title), state: waits ? 'parked' : state, done: taskDone(t), cls: `list-row gl-row gl-task${taskDone(t) ? ' gl-done' : ''}${waits ? ' gl-held' : ''}`,
         data: { 'task-id': String(t.id) }, open: { href: taskHref(team, t.id), run }, context: [...(depth === 0 && goalId ? [{ goal: { id: goalId, title: goalTitle, long: true, ...(goalRun ? { run: goalRun } : {}) } }] : []), ...context, ...blocker],
         ...(depth ? { inheritTeam: true } : { team: teamNode }), status: word ? { text: word.text, tone: word.tone } : undefined,
-        agent: t.assigned_to || t.completed_by ? { name: t.assigned_to || t.completed_by } : undefined, time: t.updated_at || t.created_at ? { at: stamp(t.updated_at || t.created_at) } : undefined,
+        agent: owner ? { name: owner } : noOne ? { name: NO_ONE, node: Object.assign(document.createElement('span'), { className: 'ir-no-one', textContent: NO_ONE }) } : undefined, time: t.updated_at || t.created_at ? { at: stamp(t.updated_at || t.created_at) } : undefined,
         actions: [{ label: 'Open task', run }, { label: 'Copy', title: `Copy #${t.id}`, run: () => copy('task', `Task #${t.id}: ${t.title}. Team ${team}. Run coral-board task detail ${t.id}.`) }] };
 }
 
@@ -58,10 +60,10 @@ function hooks(row, taskId) {
 }
 
 /** Nodes for a goal's tasks (depth 1) each followed by its files and questions (depth 2). opts: { team, goalTitle, files, questions, ...subject options }. */
-export function taskRows(tasks, { team, goalTitle, files, questions, ...opts }) {
+export function taskRows(tasks, { team, goalTitle, files, questions, held = false, ...opts }) {
     const nodes = [];
     for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
-        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle })).row, t.id));
+        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held })).row, t.id));
         const mine = a => Number(a.task_id) === Number(t.id);
         for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m).row));
     }

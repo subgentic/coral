@@ -183,10 +183,11 @@ func cmdGoalList(st *boardState, args []string) {
 	path := goalPath(st, 0, "")
 	switch s := strings.TrimSpace(*states); s {
 	case "", "open":
+		path += "?state=active,blocked" // never the backlog unless it is asked for (#23898)
 	case "all":
-		path += "?state=proposed,active,blocked,done,dropped"
+		path += "?state=proposed,active,blocked,done,dropped&" + readsAs()
 	default:
-		path += "?state=" + url.QueryEscape(s)
+		path += "?state=" + url.QueryEscape(s) + "&" + readsAs()
 	}
 	// The route pages (50 by default, 200 at most): read pages until there is no next_cursor (#7239).
 	sep := "?"
@@ -258,7 +259,7 @@ func cmdGoalShow(st *boardState, args []string) {
 		clierr.Exit1()
 	}
 	id := goalID(args[0], "Usage: coral-board goal show <id> [--json]")
-	data := goalCall("GET", goalPath(st, id, ""), nil, "reading the goal", http.StatusOK)
+	data := goalCall("GET", goalPath(st, id, "")+"?"+readsAs(), nil, "reading the goal", http.StatusOK)
 	var g map[string]any
 	if err := json.Unmarshal(data, &g); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -323,8 +324,21 @@ func cmdGoalUpdate(st *boardState, args []string) {
 		fmt.Fprintln(os.Stderr, "Nothing to update: give at least one option.")
 		clierr.Exit1()
 	}
-	goalCall("PATCH", goalPath(st, id, ""), body, "updating the goal", http.StatusOK)
+	data := goalCall("PATCH", goalPath(st, id, ""), body, "updating the goal", http.StatusOK)
 	fmt.Printf("Updated Goal #%d\n", id)
+	var out struct {
+		Released []struct {
+			TaskID   int64  `json:"task_id"`
+			Assignee string `json:"assignee"`
+		} `json:"released"`
+	}
+	if json.Unmarshal(data, &out) == nil && len(out.Released) > 0 {
+		var told []string
+		for _, r := range out.Released {
+			told = append(told, fmt.Sprintf("%s (task #%d)", r.Assignee, r.TaskID))
+		}
+		fmt.Printf("The goal is started; its held tasks are announced to: %s\n", strings.Join(told, ", "))
+	}
 }
 
 func cmdGoalClose(st *boardState, args []string) {
@@ -415,7 +429,10 @@ func cmdTaskGoal(st *boardState, args []string) {
 	fmt.Printf("Task #%d is now on Goal #%d\n", taskID, target)
 }
 
-// openGoalsOf is the board's open goals (proposed, active, blocked: the goals list's default), at most limit of them, for the lines that tell an agent what the team is working toward. A board that cannot be
+// readsAs names the reader of a goal read, so the server leaves the backlog out for an agent that is not the Orchestrator (#23898). The dashboard sends none.
+func readsAs() string { return "as=" + url.QueryEscape(resolveSubscriberID()) }
+
+// openGoalsOf is the board's open goals (active and blocked: never the backlog, #23898), at most limit of them, for the lines that tell an agent what the team is working toward. A board that cannot be
 // asked (an older Coral with no goals, a slow answer, a refusal) has none: these lines are a courtesy and never make the command fail.
 func openGoalsOf(project string, limit int) []map[string]any {
 	goals, _ := openGoalsAndSeq(project, limit)
@@ -424,7 +441,7 @@ func openGoalsOf(project string, limit int) []map[string]any {
 
 // openGoalsAndSeq is openGoalsOf with the board's goals change counter (the list's "seq": it moves on every goal write and on every task change that touches a goal).
 func openGoalsAndSeq(project string, limit int) ([]map[string]any, int64) {
-	data, status, err := apiCallRawTimeout("GET", "/"+url.PathEscape(project)+"/goals?limit="+strconv.Itoa(limit), nil, 3*time.Second)
+	data, status, err := apiCallRawTimeout("GET", "/"+url.PathEscape(project)+"/goals?state=active,blocked&limit="+strconv.Itoa(limit), nil, 3*time.Second)
 	if err != nil || status != http.StatusOK {
 		return nil, 0
 	}

@@ -49,6 +49,8 @@ func (e *GoalError) Error() string { return e.Message }
 // The refusals. An unknown goal, another board's goal and a deleted one are all ErrGoalNotFound, so a caller learns nothing about goals of other boards.
 var (
 	ErrGoalNotFound          = &GoalError{"goal_not_found", "no such goal on this board"}
+	ErrGoalWorkUnderWay      = &GoalError{"goal_work_under_way", "work on the goal is under way: it cannot go to the backlog"}
+	ErrGoalTaskUnderWay      = &GoalError{"task_under_way", "a task that is being worked on cannot join a goal in the backlog"}
 	ErrGoalTitleRequired     = &GoalError{"goal_title_required", "a goal needs a title"}
 	ErrGoalTextTooLong       = &GoalError{"goal_text_too_long", "goal text is too long"}
 	ErrGoalBadState          = &GoalError{"goal_bad_state", "a goal's state is proposed, active, blocked, done or dropped"}
@@ -128,6 +130,10 @@ type Goal struct {
 	DoneState *GoalDoneState `db:"-" json:"done_state,omitempty"`
 	// Images are the pictures the Operator attached to the goal's description (#11650), in the order sent; filled where goals are read.
 	Images []GoalImage `db:"-" json:"images,omitempty"`
+	// Released: the held tasks this write freed (it started a goal that was in the backlog), whose owners are told; only on the answer of that write.
+	Released []ReleasedTask `db:"-" json:"released,omitempty"`
+	// Backlog: what a write that started the goal, or moved it to the backlog, did to its tasks (#23898); only on the answer of that write.
+	Backlog *BacklogMove `db:"-" json:"backlog,omitempty"`
 }
 
 // Closed reports whether the goal is done or dropped.
@@ -350,6 +356,17 @@ func (s *Store) UpdateGoal(ctx context.Context, board string, id int64, u GoalUp
 		return nil, err
 	}
 	before := g
+	var released []ReleasedTask
+	if u.State != nil && *u.State == GoalProposed && before.State != GoalProposed {
+		if err := workUnderWay(ctx, tx, board, id); err != nil {
+			return nil, err
+		}
+	}
+	if u.State != nil && *u.State != GoalProposed && before.State == GoalProposed { // the start: the writer that makes it is the one that tells the held tasks' owners, once
+		if released, err = heldAssignedTasks(ctx, tx, board, id); err != nil {
+			return nil, err
+		}
+	}
 	if u.Title != nil {
 		g.Title = title
 	}
@@ -385,10 +402,21 @@ func (s *Store) UpdateGoal(ctx context.Context, board string, id int64, u GoalUp
 			return nil, err
 		}
 	}
+	var move *BacklogMove
+	if (before.State == GoalProposed) != (g.State == GoalProposed) {
+		if move, err = backlogMove(ctx, tx, board, id, g.State == GoalProposed, released); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return s.GetGoal(ctx, board, id)
+	out, err := s.GetGoal(ctx, board, id)
+	if err != nil {
+		return nil, err
+	}
+	out.Released, out.Backlog = released, move
+	return out, nil
 }
 
 // sameGoalText reports whether two reads of a goal hold the same text and state: every column UpdateGoal writes except updated_at.
@@ -442,6 +470,9 @@ func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason,
 	}
 	defer tx.Rollback()
 	now := nowUTC()
+	if err := parkHeldTasks(ctx, tx, board, id); err != nil { // before the state changes: they are held only while it is proposed
+		return nil, 0, err
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE board_goals SET state = ?, blocked_on = '', closed_at = ?, closed_reason = ?, closed_by = ?, updated_at = ?
 		WHERE id = ? AND board_id = ? AND state NOT IN ('done', 'dropped')`, state, now, reason, strings.TrimSpace(by), now, id, board)
 	if err != nil {
@@ -490,6 +521,14 @@ func (s *Store) SetTaskGoal(ctx context.Context, board string, taskID int64, goa
 	if goalID != nil {
 		if err := s.checkGoalForTask(ctx, tx, board, *goalID); err != nil {
 			return err
+		}
+		var underWay int
+		if err := tx.GetContext(ctx, &underWay, `SELECT COUNT(*) FROM board_tasks t JOIN board_goals g ON g.id = ? AND g.board_id = t.board_id
+			WHERE t.id = ? AND t.board_id = ? AND g.state = 'proposed' AND t.status IN ('in_progress', 'review_pending') AND COALESCE(t.goal_id, 0) != g.id`, *goalID, taskID, board); err != nil {
+			return err
+		}
+		if underWay > 0 {
+			return ErrGoalTaskUnderWay
 		}
 	} else if on, err := s.requiresGoal(ctx, tx, board); err != nil {
 		return err
