@@ -17,6 +17,9 @@ const KEEP = [
     ['cloud_connect.js', 'On a server without a screen, run this on it (for example over SSH, as the user Coral runs as):'], // Operator's #21557 wording for a headless host, not a linked-computer label
     ['capture.js', 'capture poll: server not reachable'],            // a console line, not on screen
     ['mobile_connect.js', 'running server'],                          // this Coral's own process
+    ['server_ssh_setup.js', 'a scheduled task named Coral Server'],  // the task's own fixed name in Windows Task Scheduler (#24047)
+    ['server_ssh_setup.js', 'the Coral-server folder'],               // the install folder's own name on Windows, a path (#24047)
+    ['server_ssh_setup.js', 'Coral-server folder under'],
     ['server_ssh_setup.js', '~/.coral-server'],                       // the install folder's own name, a path (#12263)
     ['tmux_banner.js', 'The server returned an invalid response'],  // this Coral's own answer
     ['settings_machine.js', 'this server build'],                     // this Coral's build
