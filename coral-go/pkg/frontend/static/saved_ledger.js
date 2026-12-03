@@ -13,7 +13,7 @@ export const fileKind = (media = '', name = '') => /^image\//.test(media) ? 'ima
 const TONE = { blue: 'blue', green: 'green', red: 'red', amber: 'amber', purple: 'purple' };
 const MARK = { Approved: '✓ Approved', Denied: '× Denied' }; // the mark is part of the words, so a status never rests on its colour (spec section 3)
 /** "#12 Launch the store" -> { id: 12, title }: the goal as the Inbox names it. */
-const goalSeg = g => { const m = /^#(\d+)\s*(.*)$/.exec(g.text || ''); return m ? { goal: { id: Number(m[1]), title: m[2], run: g.open } } : { goal: { id: 0, title: g.text || '', run: g.open } }; };
+const goalSeg = g => { const m = /^#(\d+)\s*(.*)$/.exec(g.text || ''); return m ? { goal: { named: true, id: Number(m[1]), title: m[2], run: g.open } } : { goal: { named: true, id: 0, title: g.text || '', run: g.open } }; }; // named by its title, no #N (task #23888)
 
 /** Words that already wear quotation marks lose them: the row adds its own (no “"Ship it"”). */
 const unquote = t => String(t).trim().replace(/^(["“”'‘’])([\s\S]*)(["“”'‘’])$/, (m, a, mid) => mid.trim() || m);
