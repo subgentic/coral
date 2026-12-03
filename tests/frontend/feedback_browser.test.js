@@ -109,6 +109,19 @@ const EMAIL = 'feedback@example.com';
         s = await dialog();
         check('unticked: the email has no diagnostics either', !/Coral version/.test(new URL(s.href).searchParams.get('body') || '') && !s.diag, s.href);
 
+        // a long message is cut for the email link by character: an emoji across the cut stays whole (half of one used to throw on every keystroke)
+        const longMail = await ev(`(() => {
+            const errs = []; const onErr = e => errs.push(String(e.message || e.error)); window.addEventListener('error', onErr);
+            const box = document.getElementById('feedback-message'), keep = box.value;
+            box.value = 'x'.repeat(1799) + '\\u{1F600}' + 'rest of the message'; box.dispatchEvent(new Event('input', { bubbles: true }));
+            const href = document.getElementById('feedback-email').href;
+            box.value = keep; box.dispatchEvent(new Event('input', { bubbles: true }));
+            window.removeEventListener('error', onErr);
+            const body = new URL(href).searchParams.get('body') || '';
+            return { errs, cutWhole: body.startsWith('x'.repeat(1799) + '\\u{1F600}\\n[The message was cut'), restBack: document.getElementById('feedback-email').href !== href };
+        })()`);
+        check('a long message with an emoji at the cut: the email link keeps the emoji whole, says it was cut, and nothing throws', longMail.errs.length === 0 && longMail.cutWhole && longMail.restBack, JSON.stringify(longMail));
+
         await submit();
         await waitFor(`!!document.querySelector('#feedback-dialog .feedback-done')`, 'the sent state', 10000);
         s = await dialog();
