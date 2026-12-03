@@ -145,5 +145,12 @@ async function toReady(host, mode, extra) {
     assert.equal(host.querySelector('#ssh-backend-tmux').disabled, false, 'tmux stays open while it is not known');
     assert.ok(/Checked when you press Set up/.test(host.querySelector('.ssh-backend').textContent));
 }
+{ // a Mac's setup says before the start that Coral runs at each login and may use that user's keychain (task #23910)
+    const { macNote, MAC_NOTE } = await importUi('server_ssh_setup');
+    assert.equal(macNote('Darwin arm64'), MAC_NOTE);
+    assert.equal(macNote('Linux x86_64'), '');
+    assert.equal(macNote(undefined), '');
+    assert.ok(/each login/.test(MAC_NOTE) && /keychain/.test(MAC_NOTE) && /Stop and Remove turn this off/.test(MAC_NOTE), MAC_NOTE);
+}
 console.log('server_upgrade_page: ok');
 process.exit(0);

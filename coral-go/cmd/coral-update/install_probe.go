@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/subgentic/coral/internal/updater/status"
@@ -70,3 +71,9 @@ func sameFolder(a, b string) bool {
 	norm := func(p string) string { return strings.ToLower(strings.TrimRight(strings.ReplaceAll(p, "/", `\`), `\`)) }
 	return norm(a) != "" && norm(a) == norm(b)
 }
+
+// hubInstallRe is where a hub puts a release on a computer it set up over SSH: <home>/.coral-server/<version>/root/<program>.
+var hubInstallRe = regexp.MustCompile(`/\.coral-server/[0-9][0-9A-Za-z.-]*/root/[^/]+$`)
+
+// hubInstalled reports whether exe is in a hub's install folder. Such a copy has no self-update: the hub upgrades it (a Mac one is a tarball, not an app bundle the updater could replace).
+func hubInstalled(exe string) bool { return hubInstallRe.MatchString(filepath.ToSlash(exe)) }
