@@ -1,16 +1,21 @@
 import { importOnce } from './import_once.js';
-const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
+
 /* Versions of an artifact in the viewer (#6357, #6472 layout A): a bar under the title for an artifact that is one of several versions of a series: Previous and Next, "v3 of 3" opening the list of
  * every version (a listbox, newest first), and "Compare with v2". Compare draws the text's lines that were added and removed since the version before (Changes) or the two versions side by side. All
  * text is set with textContent. The server's list is GET /api/artifacts/{digest}/versions (an artifact in no series is a 404: no bar). A switch and a compare are said once in a polite line. */
 import { serverUrl, artifactPath } from './server_base.js';
-const { safeVersionRows } = await importOnce('./version_safety.js');
-const { readVersions } = await importOnce('./versions_read.js');
+
 import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
 
+// Independent lazy dependencies load together on first use.
+const [{ artifactThumbnail, thumbnailPath }, { safeVersionRows }, { readVersions }] = await Promise.all([
+    importOnce('./artifact_thumbnail.js'),
+    importOnce('./version_safety.js'),
+    importOnce('./versions_read.js')
+]);
 const btn = (cls, text, label) => { const b = el('button', 'btn btn-small ' + cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); return b; };
 const sr = (text) => el('span', 'sr-only', text);
 

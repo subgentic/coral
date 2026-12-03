@@ -30,7 +30,7 @@ const nativePolicy = fs.readFileSync(require('node:path').join(__dirname,'../../
     await ev(`window.__draftImage=document.querySelector('dialog.inbox-ask-dialog .ac-thumb-ready img').src;true`);
    }
    await ev(`(() => { const d=document.querySelector('dialog.inbox-ask-dialog');window.__originalQuestion=d;d.querySelector('textarea').value='Keep this draft unchanged.';const a=d.querySelector('a.mb-artifact-ref');a.focus();a.click();return true;})()`);
-   await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-body')?.textContent.includes('Question link preview.')`,at+': file loaded',10000);
+   await waitFor(`!document.querySelector('#artifact-viewer')?.hasAttribute('aria-busy') && document.querySelector('#artifact-viewer .artifact-viewer-body')?.textContent.includes('Question link preview.')`,at+': file loaded',10000);
    const state=await ev(`(() => {const v=document.querySelector('#artifact-viewer'),b=v.querySelector('.artifact-viewer-close'),r=b.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {questionOpen:window.__originalQuestion.open,questionVisible:window.__originalQuestion.getClientRects().length>0,focus:v.contains(document.activeElement),front:!!top&&v.contains(top),reads:window.__linkReads};})()`);
    if(state.questionOpen||state.questionVisible||!state.focus||!state.front)failures.push(at+': viewer must be usable in front '+JSON.stringify(state));
    if(server&&!state.reads.some(u=>u.includes('/api/remote/'+server+'/api/artifacts/')))failures.push(at+': lost remote computer '+JSON.stringify(state.reads));

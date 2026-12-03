@@ -1,0 +1,38 @@
+// Review-row setup from inbox_review_read; comment response shape from artifact_comment_send.
+function installReviewOpenFixture({team,kind,slowContent=false}) {
+    localStorage.removeItem('coral-inbox-needs-filters');
+    const hex='1'.padStart(64,'0'),old='9'.repeat(64);
+    const type=kind==='html'?'text/html':kind==='image'?'image/png':'text/markdown';
+    const name='Harbor plan.'+(kind==='html'?'html':kind==='image'?'png':'md');
+    const row={id:hex,name,media_type:type,size:120,created_at:'2026-12-01T10:00:00Z',source:'upload',available:true,session_id:'writer-a',produced_by:'Writer A',tags:['for review'],...(kind==='versions'?{version:2,opened_version:1,file_id:'f'.repeat(32)}:{})};
+    window.__reviewOpenRows=[row];
+    const original=window.fetch,json=(value,status=200)=>Promise.resolve(new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}}));
+    window.fetch=(input,opts={})=>{
+        const url=new URL(String(input),location.href),u=window.__reviewFixtureURL(String(input),location.origin);
+        if(url.pathname==='/api/team-artifacts')return json(window.__reviewFixturePage(url,location.href,{[team]:window.__reviewOpenRows}));
+        if(u.pathname===`/api/board/${team}/artifacts`)return json({project:team,artifacts:window.__reviewOpenRows,has_more:false});
+        if(u.pathname===`/api/board/${team}/artifacts/${hex}/tags`){row.tags=JSON.parse(opts.body).tags;return json({tags:row.tags});}
+        if(url.pathname.startsWith('/api/artifacts/'+hex)){
+            const tail=url.pathname.slice(('/api/artifacts/'+hex).length);
+            if(tail==='/comments')return json({comments:kind==='comments'?[{id:1,parent_id:null,anchor:{whole:true},body:'Keep the west pier accessible.',author:{kind:'owner',issuer:'local',subject:'Operator',name:'You'},created_at:'2026-12-01T10:00:00Z',deleted:false,mine:true,can:{reply:true,edit:true,delete:true,resolve:true}}]:[],locked:false,you:{can_comment:true,can_lock:true},limits:{}});
+            if(tail==='/review-drafts')return json({drafts_supported:false,drafts:[],count:0,revision:0,can_write:false,can_send:false});
+            if(tail==='/versions')return kind==='versions'?json([{digest:old,version:1,name,media_type:type,size:100,at:'2026-11-30T10:00:00Z'},{digest:hex,version:2,name,media_type:type,size:120,at:row.created_at,is_latest:true}]):json({},404);
+            if(tail==='/opened')return json({opened_version:kind==='versions'?2:1});
+            if(tail==='')return (slowContent ? new Promise(resolve=>setTimeout(resolve,250)) : Promise.resolve()).then(()=>new Response(kind==='image'?Uint8Array.from(atob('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'),c=>c.charCodeAt(0)):kind==='html'?'<!doctype html><style>body{font:20px system-ui;padding:32px;background:#eef7f4;color:#174039}</style><h1>Harbor journal</h1><p>A quiet morning by the pier.</p>':'# Harbor plan\n\n## Review steps\n\nBuild the west pier first.\n\n- Check the tide\n- Keep the lights low\n',{headers:{'Content-Type':type}})); // sleep-ok: controlled slow content response; comments deliberately arrive first
+            return json({},404);
+        }
+        return original(input,opts);
+    };
+    const fixtureFetch=window.fetch; window.__reviewOpenRequests=[];
+    window.fetch=(input,opts)=>{const start=performance.now();return fixtureFetch(input,opts).then(response=>{window.__reviewOpenRequests.push({url:String(input),start,duration:performance.now()-start});return response;});};
+    return name;
+}
+function recordReviewOpening(){
+ const s=window.__capture={start:0,frames:[]},ids=new WeakMap(),loadedFrames=new WeakSet();document.addEventListener('load',e=>{if(e.target.tagName==='IFRAME')loadedFrames.add(e.target);},true);let nextId=0;const nodeId=n=>{if(!n)return 0;if(!ids.has(n))ids.set(n,++nextId);return ids.get(n);};const rect=n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v));};
+ document.addEventListener('pointerdown',()=>{if(s.start)return;s.start=performance.now();const rows=[...document.querySelectorAll('.nl-file')];
+ const tick=()=>{const d=document.getElementById('artifact-viewer'),b=d?.querySelector('.artifact-viewer-body');const visible=!!d&&!d.hidden&&getComputedStyle(d).visibility!=='hidden',prepared=!!d&&!d.classList.contains('av-opening');
+ s.frames.push({htmlReady:!!b&&[...b.querySelectorAll('iframe[srcdoc]')].every(f=>loadedFrames.has(f)),at:Math.round(performance.now()-s.start),visible,prepared,body:visible&&prepared?b?.textContent||'':'',content:visible&&prepared?b?.firstElementChild?.className||'':'',toolbar:visible&&prepared?[...d.querySelectorAll('.artifact-viewer-header button')].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.textContent).join('|'):'',contentNode:visible&&prepared?nodeId(b?.firstElementChild):0,toolbarRects:visible&&prepared?[...d.querySelectorAll('.artifact-viewer-header button,.artifact-viewer-foot button,.vc-toolbar button,.vc-toolbar select')].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>[x.className,...rect(x)]):[],rect:visible&&prepared&&b?rect(b):[],rowsReplaced:rows.some(r=>!r.isConnected),focus:document.activeElement?.className||''});
+ if(performance.now()-s.start<1500)requestAnimationFrame(tick);};requestAnimationFrame(tick); // raf-ok: display-frame recording; the caller's wait is bounded even if frames stop
+ },{once:true,capture:true});
+}
+module.exports={installReviewOpenFixture,recordReviewOpening};

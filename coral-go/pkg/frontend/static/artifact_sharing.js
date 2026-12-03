@@ -42,8 +42,9 @@ export function artifactSharing(d, { preview = false } = {}) {
                 if (!valid() || !capability?.local_operator) return;
                 current = { hex, filename: opts.filename || '' };
                 finder.hidden = !capability.finder; draw();
-                importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {});
-                if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {});
+                const offers = [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
+                if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) offers.push(importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {}));
+                await Promise.all(offers);
             } catch { /* refusal or offline: no action is offered */ }
         }
     };

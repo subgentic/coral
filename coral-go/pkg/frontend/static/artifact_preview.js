@@ -235,7 +235,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
     const { url, externalURL } = source;
     const opened = CORAL_ARTIFACT_URI_RE.exec(uri);
     if (opened && options?.sourceNamed !== false) importOnce('./inbox_reviews.js').then(m => m.markOpenedReadVisibly(opened[1], undefined, options && options.board ? boardTeamKey(options.server, options.board) : '')).catch(() => {}); // inferred-source viewers never write review state
-    body.innerHTML = '<div class="inline-preview-loading">Loading...</div>';
+    if (!options?.quietLoading) body.innerHTML = '<div class="inline-preview-loading">Loading...</div>';
     if (externalURL) {
         if (ctx.isStale()) return;
         ctx.typeResolved?.({ mediaType: 'text/html', filename: options.filename || '' });

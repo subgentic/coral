@@ -7,14 +7,14 @@
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
 import { escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf, copyFileId } from './utils.js';
-import { serverUrl, artifactPath, isCloud, boardTeamKey, contextServer, normServer } from './server_base.js';
+import { serverUrl, artifactPath, isCloud, contextServer, normServer } from './server_base.js';
 import { manifestDownload } from './artifact_address.js';
-const { renderArtifact } = await importOnce('./artifact_preview.js');
+
 import { downloadArtifact, sanitizeDownloadName } from './artifact_download.js';
 import { trapTab } from './dialog_focus.js';
 import { visibleName } from './artifact_names.js';
 import { importOnce } from './import_once.js';
-const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in a rendered Markdown file is a link that opens that file here (#12361)
+
 import { pushOverlay, popOverlay } from './overlay_history.js';
 import { setDialogHide } from './modal_chrome.js';
 import { browserLocal } from './safe_storage.js';
@@ -22,22 +22,26 @@ import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 import { state } from './state.js';
 import { showToast } from './notifications.js';
-const { resolveArtifactSource, loadArtifactInventory } = await importOnce('./artifact_source.js');
 
-await loadStyles('artifact-comments.css'); // the comments panel's, the review form's and the header's from-line rules load with the viewer, not at start (page_weight)
-await loadStyles('detail_more.css'); // the Details menu's rules load with the viewer (#15273)
-await loadStyles('artifact_viewer_header.css'); // the one-row header's rules load with the viewer, not at start (page_weight)
-const { readersAllowed, readersBlock } = await importOnce('./artifact_readers.js'); // lazy: its failure is retried
-const { privateBlock } = await importOnce('./artifact_private.js'); // the owner's Private switch, beside it (#11457)
-const { dropboxBlock } = await importOnce('./artifact_dropbox.js'); // its place in the Dropbox backup (#14814): this computer's Operator only
-const { makeDetails } = await importOnce('./details_disclosure.js'); // "Who can read this" behind the one Details button (#7775)
 // Asked for when used, not imported: this module loads lazily and may only import startup modules statically.
-const { attachComments, commentBoard } = await importOnce('./artifact_comments.js');
-const { attachVersions } = await importOnce('./artifact_versions.js');
-const { attachFileNavigation } = await importOnce('./artifact_file_navigation.js');
-const { attachReview } = await importOnce('./artifact_review.js');
-const { attachVersionChanges } = await importOnce('./artifact_version_changes.js'); // the review dialog's Version picker and File / Changes (task #23425)
-const { artifactSharing } = await importOnce('./artifact_sharing.js'); // one header Share menu, loaded only with the viewer (#23712)
+
+// Viewer-only requests begin together; no serial import/style waterfall on the first row click.
+const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, loadArtifactInventory }, { readersAllowed, readersBlock }, { privateBlock }, { dropboxBlock }, { makeDetails }, { attachComments, commentBoard }, { attachVersions }, { attachFileNavigation }, { attachReview }, { attachVersionChanges }, { artifactSharing }] = await Promise.all([
+    importOnce('./artifact_preview.js'),
+    importOnce('./artifact_refs.js'),
+    importOnce('./artifact_source.js'),
+    importOnce('./artifact_readers.js'),
+    importOnce('./artifact_private.js'),
+    importOnce('./artifact_dropbox.js'),
+    importOnce('./details_disclosure.js'),
+    importOnce('./artifact_comments.js'),
+    importOnce('./artifact_versions.js'),
+    importOnce('./artifact_file_navigation.js'),
+    importOnce('./artifact_review.js'),
+    importOnce('./artifact_version_changes.js'),
+    importOnce('./artifact_sharing.js'),
+    Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css')])
+]);
 
 const HEX_RE = /^[a-f0-9]{64}$/;
 let _dialog = null;
@@ -233,6 +237,10 @@ function _build() {
     d.querySelector('.artifact-viewer-back').addEventListener('click', backInViewer);
     d.addEventListener('click', (e) => { if (e.target === d) closeArtifactViewer(); });
     d.querySelector('.artifact-viewer-close').addEventListener('click', closeArtifactViewer);
+    // Opening reads stay quiet behind the dialog; deliberate review actions
+    // may update the Inbox immediately, before this viewer closes.
+    const releaseReadHold = () => { delete d.dataset.holdInboxRead; };
+    d.addEventListener('click', releaseReadHold, true); d.addEventListener('keydown', releaseReadHold, true);
     // A Coral artifact linked inside the shown file opens here too (the strict renderer keeps
     // only web, mailto and coral://artifacts links, #3540).
     d.querySelector('.artifact-viewer-body').addEventListener('click', (e) => {
@@ -480,7 +488,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _layoutType = null;
     setFullScreen(d, false);
     d.querySelector('.artifact-viewer-fullscreen').disabled = true;
-    if (opts.sourceNamed) importOnce('./inbox_reviews.js').then(m => m.markOpenedReadVisibly(hex, undefined, opts.board ? boardTeamKey(opts.server, opts.board) : '')).catch(() => {}); // inferred-source viewers remain read only
+    // renderArtifact owns the read marker; opening must not start it twice.
     const url = serverUrl(artifactPath(hex), opts.server);
     const title = d.querySelector('.artifact-viewer-title');
     title.textContent = visibleName(opts.filename) || 'Artifact'; // the uploader's text, without what hides or reorders it (Security on #220)
@@ -492,7 +500,7 @@ export function openArtifactViewer(hex, opts = {}) {
     const dl = d.querySelector('.artifact-viewer-download');
     const newTab = d.querySelector('.artifact-viewer-newtab');
     newTab.hidden = true; newTab.removeAttribute('href');
-    d._sharing.open(hex, opts);
+    const sharingReady = d._sharing.open(hex, opts);
     d.classList.remove('is-image');
     dl.href = url;
     dl.hidden = false; // a manifest may have hidden it (below): this artifact is not that one
@@ -503,7 +511,20 @@ export function openArtifactViewer(hex, opts = {}) {
     // Through Coral Hub a link can't navigate to /api/remote/...: the bytes are fetched and saved (artifact_download.js).
     dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(url, sanitizeDownloadName(opts.filename || 'artifact')).catch(err => { title.textContent = err.message; }); } : null;
     const body = d.querySelector('.artifact-viewer-body');
+    const openSignal = _abort.signal, loadedFrames = new WeakSet();
+    const frameLoaded = event => { if (event.target.tagName === 'IFRAME') loadedFrames.add(event.target); };
+    body.addEventListener('load', frameLoaded, true); body.addEventListener('error', frameLoaded, true);
+    const stopFrameTracking = () => { body.removeEventListener('load', frameLoaded, true); body.removeEventListener('error', frameLoaded, true); };
+    openSignal.addEventListener('abort', stopFrameTracking, { once: true });
+    const waitForFrame = frame => loadedFrames.has(frame) ? Promise.resolve() : new Promise(resolve => {
+        const done = () => { frame.removeEventListener('load', done); frame.removeEventListener('error', done); openSignal.removeEventListener('abort', done); resolve(); };
+        frame.addEventListener('load', done, { once: true }); frame.addEventListener('error', done, { once: true }); openSignal.addEventListener('abort', done, { once: true });
+        if (openSignal.aborted) done();
+    });
     const wasOpen = !d.hidden;
+    if (!wasOpen || !opts.switched) d.dataset.holdInboxRead = '1';
+    d.classList.add('av-opening'); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
+    const waiting = setTimeout(() => { if (gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); if (!opts.switched) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true }); } }, 150);
     body.replaceChildren(Object.assign(document.createElement('div'), { className: 'inline-preview-loading', textContent: 'Loading...' })); // the title, the version and the review target are the new version's: the old text does not stay under them while the new bytes arrive (#15636)
     setContentPending(d, true);
     if (d._sandboxObserver) d._sandboxObserver.disconnect();
@@ -517,9 +538,9 @@ export function openArtifactViewer(hex, opts = {}) {
     syncTitleExpand(d);
     if (!wasOpen && isPhoneLayout()) document.querySelectorAll('#toast-host > .toast:not(.error):not(.has-action)').forEach(t => t.remove()); // a plain toast was announced and sat over the viewer's header and versions at the top of a phone (#11621)
     if (!wasOpen && isPhoneLayout() && !_overlay) _overlay = pushOverlay(viewerPopped); // Back closes it, above the preview's full screen, under its comments sheet
-    _comments.open(hex, opts.server, opts.board, true); // true: the comments of earlier versions of a series too (the server answers the plain list for an artifact in none)
-    _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '' });
-    _review.open(hex, opts);
+    const commentsReady = _comments.open(hex, opts.server, opts.board, true, /^(text\/|image\/)/.test(layoutType(opts) || '')); // true: the comments of earlier versions of a series too (the server answers the plain list for an artifact in none)
+    const versionsReady = _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '' });
+    const reviewReady = _review.open(hex, opts);
     // "Who can read this", for the Operator (the owner through Coral Hub): drawn only when the machine answers it; anyone else sees nothing.
     _details.clear();
     paintSnapshot(d, opts.createdAt);
@@ -547,11 +568,13 @@ export function openArtifactViewer(hex, opts = {}) {
     // Every open sets the line afresh: a caller's valid id and line (bound to its hex, computer and team), else NONE. An earlier open's line never survives into one that carries none (the same digest from another team, a plain reopen).
     _line = !opts.openLatest && fileIdOf({ file_id: opts.fileId }) && opts.versionLine ? { hex: opts.lineHex, fileId: opts.fileId, versionLine: opts.versionLine } : null; // openLatest: the caller's line is for the row's version, not the newest; the bar will set _barLine with the shown version's line (#16737)
     paintLine(d); syncMeta();
-    readersAllowed(hex, opts.server).then(ok => { if (ok && gen === _gen && !d.hidden) { _details.add(readersBlock(hex, opts.server, _details)); if (opts.sourceNamed) _details.add(privateBlock(hex, opts.server, _details)); _details.add(dropboxBlock(hex, opts.server, _details)); } }).catch(() => {});
-    if (!opts.switched) d.querySelector('.artifact-viewer-close').focus(); // a version chosen from the bar keeps the keyboard on the bar
+    const readersReady = readersAllowed(hex, opts.server).then(ok => { if (ok && gen === _gen && !d.hidden) { _details.add(readersBlock(hex, opts.server, _details)); if (opts.sourceNamed) _details.add(privateBlock(hex, opts.server, _details)); _details.add(dropboxBlock(hex, opts.server, _details)); } }).catch(() => {});
+    // Focus moves once the prepared document and toolbar are visible.
+
     const scrollBack = _restore; _restore = null; // the scroll of the document we came Back to
+    const editReady = [];
     let textShown = false; // the strict text view drew it: comments can point into it. Anything else (a frame, a picture, a PDF, a table, a video, a download) takes whole-document comments (#11444).
-    Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true }, {
+    const contentReady = Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true, quietLoading: true }, {
         signal: _abort.signal,
         isStale: () => gen !== _gen || d.hidden,
         opened: () => { if (opts.sourceNamed && gen === _gen && !d.hidden) importOnce('./inbox_reviews.js').then(m => m.recordOpenedVersion(hex, { server: opts.server, board: opts.board })).catch(() => {}); },
@@ -561,7 +584,7 @@ export function openArtifactViewer(hex, opts = {}) {
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); _comments.docRendered(content, true); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { offerMarkdownEdit(d, hex, opts, gen); offerEditSend(d, hex, opts, gen); } },
+        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); editReady.push(_comments.docRendered(content, true)); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { editReady.push(offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)); } },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');
@@ -582,7 +605,15 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.href = target.url; dl.setAttribute('download', target.name);
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
-    })).then(() => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) _comments.docWhole(); if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; setContentPending(d, false); }, () => { if (gen === _gen) setContentPending(d, false); }); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    Promise.allSettled([commentsReady, versionsReady, reviewReady, sharingReady, readersReady, contentReady.then(async () => { await Promise.allSettled(editReady); await Promise.allSettled([...body.querySelectorAll('img')].map(img => img.decode?.())); await Promise.allSettled([...body.querySelectorAll('iframe[srcdoc]')].map(waitForFrame)); })]).then(() => {
+        clearTimeout(waiting); stopFrameTracking(); openSignal.removeEventListener('abort', stopFrameTracking);
+        if (gen !== _gen || d.hidden) return;
+        setContentPending(d, false);
+        d.classList.remove('av-opening', 'av-opening-wait'); d.removeAttribute('aria-busy');
+        syncTitleExpand(d);
+        if (!opts.switched) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
+    });
     return true;
 }
 
@@ -594,6 +625,7 @@ export async function openBundledDocument({ title, url, name, onOpened }) {
     if (_editSend?.beforeLeave()) return false;
     stopEditSend(); stopMarkdownEdit();
     const d = _dialog || (_dialog = _build());
+    d.classList.remove('av-opening', 'av-opening-wait'); d.removeAttribute('aria-busy');
     if (d.hidden) _returnFocus = document.activeElement;
     d.style.display = ''; // display-ok: as openArtifactViewer: the viewer shows and hides with `hidden`
     _abort?.abort(); _abort = new AbortController();
@@ -660,6 +692,7 @@ export async function openBundledDocument({ title, url, name, onOpened }) {
     _abort = null;
     _gen++;
     _dialog.hidden = true;
+    _dialog.classList.remove('av-opening', 'av-opening-wait'); _dialog.removeAttribute('aria-busy'); delete _dialog.dataset.holdInboxRead;
     _comments?.close();
     if (_dialog._sandboxObserver) { _dialog._sandboxObserver.disconnect(); _dialog._sandboxObserver = null; }
     _dialog.querySelector('.artifact-viewer-body').replaceChildren(); // stop media, drop frames
@@ -667,6 +700,7 @@ export async function openBundledDocument({ title, url, name, onOpened }) {
     _returnFocus = null;
     const closed = _onClose; _onClose = null;
     if (closed) closed();
-    if (back && back.isConnected) back.focus();
+    if (back && back.isConnected) back.focus({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent('coral:artifact-viewer-closed'));
 }
 

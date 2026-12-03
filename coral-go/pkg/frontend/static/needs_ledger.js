@@ -22,6 +22,9 @@ const permission = r => r.waiting_kind === 'permission' && !question(r);
 // Keep the gesture outside individual ledger nodes: a refresh can replace them between press and lift.
 let goalPress = null, lastGoalTap = -Infinity, rejectedGoalTap = -Infinity, goalTapAt = null;
 const goalControl = node => node?.closest?.('[data-ledger-group]');
+const warmReviewViewer = e => { if (e.target.closest?.('.nl-file')) importOnce('./artifact_viewer.js').catch(() => {}); };
+document.addEventListener('pointerover', warmReviewViewer, { passive: true });
+document.addEventListener('pointerdown', warmReviewViewer, { passive: true });
 document.addEventListener('pointerdown', e => {
     const b = goalControl(e.target);
     goalPress = b && e.button === 0 && e.isPrimary !== false ? { key: b.dataset.ledgerGroup, x: e.clientX, y: e.clientY } : null;
