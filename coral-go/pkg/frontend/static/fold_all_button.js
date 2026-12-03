@@ -8,7 +8,7 @@ await loadStyles('fold_all_button.css');
 export function foldAllButton(what, { isOpen, setAll }) {
     const b = el('button', 'btn btn-quiet btn-icon fold-all'), icon = el('span', 'material-icons'); b.type = 'button'; icon.setAttribute('aria-hidden', 'true'); b.append(icon);
     b.sync = () => {
-        const open = isOpen(), words = `${open ? 'Collapse' : 'Expand'} all ${what}`;
+        const open = isOpen(), words = [open ? 'Collapse' : 'Expand', 'all', what].filter(Boolean).join(' ');
         b.hidden = open === null; icon.textContent = open ? 'unfold_less' : 'unfold_more'; b.title = words; b.setAttribute('aria-label', words);
     };
     b.addEventListener('click', () => { setAll(!isOpen()); b.sync(); });

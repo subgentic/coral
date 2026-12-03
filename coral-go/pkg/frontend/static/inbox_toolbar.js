@@ -9,6 +9,8 @@ import { serverField, syncServerField } from './inbox_servers.js';
 import { importOnce } from './import_once.js';
 const { buildListBar } = await importOnce('./list_bar.js');
 const Toolbar = await importOnce('./team_toolbar.js');
+const { mountFoldAll } = await importOnce('./inbox_fold_all.js');
+const FOLDS = new Set(['inbox-needs', 'inbox-activity', 'inbox-goals', 'ia']); // the Inbox views whose lists fold: Needs you (both tabs), Activity, Goals and Files ('ia'); Saved and Chats have none
 
 /** The state pills of a folder, in the row where the width permits, and the same choice as a select in the Filters panel for when it does not (css shows one or the other, #8700). Called on every draw; what an earlier draw put there goes first. */
 export function adoptPills(node, pills, action = null) {
@@ -41,6 +43,7 @@ export function folderToolbar(spec, onChange) {
             adoptPills(bar.node, pills, action);
             if (spec.idp === 'inbox-needs') importOnce('./inbox_kind_menu.js').then(m => m.mount(bar.node, pills)).catch(() => {});
             else if (spec.idp === 'inbox-activity') importOnce('./activity_kind_menu.js').then(m => m.mount(bar.node, pills, bar)).catch(() => {});
+            if (FOLDS.has(spec.idp)) mountFoldAll(bar.node); // Collapse all / Expand all after Filters, on every Inbox view whose list folds (task #24045)
             if (held) {
                 const next = held === 'select' ? bar.node.querySelector('.team-tb-select') : [...bar.node.querySelectorAll('[data-filter]')].find(e => e.dataset.filter === held);
                 next?.focus({ preventScroll: true });

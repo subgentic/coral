@@ -63,21 +63,19 @@ const GOALS = [
             check(`${label}: count is in the single toolbar/app row, with no old summary line`, await ev(`!document.querySelector('#group-table-view .gl-summary').getClientRects().length && /active/.test(document.querySelector('.inbox-folder-head .session-group-count').textContent)`));
             await pick('all'); // the rest of this suite includes open and finished goals
             await waitFor(`document.querySelectorAll('.goal-decision-title').length === 5`, 'all five goals including the finished one', 10000); await settle(300);
-            await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click();true`); await settle(200);
-            { // #22056: one expand-all / collapse-all icon beside New goal, named for what it does next; no robot on this toolbar
-                const fold = () => ev(`(() => { const b = document.querySelector('.inbox-folder-toolbar .goals-fold-all'), r = b && b.getBoundingClientRect(), tg = [...document.querySelectorAll('.goal-decision-toggle')].map(t => t.getAttribute('aria-expanded')); return { label: b && b.getAttribute('aria-label'), icon: b && b.querySelector('.material-icons').textContent, title: b && b.title, w: r && Math.round(r.width), h: r && Math.round(r.height), tg, robot: !!document.querySelector('.inbox-folder-toolbar .agent-copy'), beforeNew: !!(b && b.nextElementSibling && !!b.parentElement.querySelector('.goals-new')) }; })()`);
-                const press = async () => { await ev(`document.querySelector('.inbox-folder-toolbar .goals-fold-all').click(); true`); await settle(250); };
+            { // #22056, task #24045: the Inbox's one Collapse all / Expand all icon right after Filters, named for what it does next (any goal open: Collapse all); no robot on this toolbar
+                const fold = () => ev(`(() => { const b = document.querySelector('.inbox-folder-toolbar .inbox-fold-all'), r = b && b.getBoundingClientRect(), tg = [...document.querySelectorAll('.goal-decision-toggle')].map(t => t.getAttribute('aria-expanded')); return { label: b && b.getAttribute('aria-label'), icon: b && b.querySelector('.material-icons').textContent, title: b && b.title, w: r && Math.round(r.width), h: r && Math.round(r.height), tg, robot: !!document.querySelector('.inbox-folder-toolbar .agent-copy'), afterFilters: !!(b && (matchMedia('(max-width: 767px)').matches ? b.nextElementSibling : b.previousElementSibling)?.matches('.list-bar-toggle')) }; })()`);
+                const press = async () => { await ev(`document.querySelector('.inbox-folder-toolbar .inbox-fold-all').click(); true`); await settle(250); };
                 let f = await fold();
-                check(`${label}: some goals are open, so the icon says Expand all goals (unfold_more); no robot (mock v4, task #22678; was: the robot is present)`, f.label === 'Expand all goals' && f.icon === 'unfold_more' && f.title === f.label && f.tg.includes('true') && f.tg.includes('false') && !f.robot, JSON.stringify(f));
-                check(`${label}: expansion is reachable inside Filters`, f.w>0 && f.h>0, JSON.stringify(f));
+                check(`${label}: some goals are open, so the icon says Collapse all (unfold_less), right after Filters; no robot (task #24045; mock v4, task #22678)`, f.label === 'Collapse all' && f.icon === 'unfold_less' && f.title === f.label && f.tg.includes('true') && f.tg.includes('false') && f.afterFilters && !f.robot, JSON.stringify(f));
+                check(`${label}: the icon is on the bar's row`, f.w>0 && f.h>0, JSON.stringify(f));
                 if (mobile) check(`${label}: a 44 px target`, f.w >= 44 && f.h >= 44, `${f.w}x${f.h}`);
                 await press(); f = await fold();
-                check(`${label}: pressed, every goal is open and the icon says Collapse all goals (unfold_less)`, f.tg.length === 5 && f.tg.every(x => x === 'true') && f.label === 'Collapse all goals' && f.icon === 'unfold_less', JSON.stringify(f));
+                check(`${label}: pressed, every goal is folded and the icon says Expand all (unfold_more)`, f.tg.length === 5 && f.tg.every(x => x === 'false') && f.label === 'Expand all' && f.icon === 'unfold_more', JSON.stringify(f));
                 await press(); f = await fold();
-                check(`${label}: pressed again, every goal is folded and the icon says Expand all goals`, f.tg.every(x => x === 'false') && f.label === 'Expand all goals' && f.icon === 'unfold_more', JSON.stringify(f));
+                check(`${label}: pressed again, every goal is open and the icon says Collapse all (unfold_less)`, f.tg.every(x => x === 'true') && f.label === 'Collapse all' && f.icon === 'unfold_less', JSON.stringify(f));
             }
 
-            await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click();true`);
             check(`${label}: six state chips stay in the row without horizontal page overflow`, await ev(`document.querySelectorAll('.gc-states button').length===6 && document.documentElement.scrollWidth<=innerWidth`));
             await pick('blocked'); await settle(300);
             check(`${label}: the Blocked pill shows only the blocked goal`, JSON.stringify(await titles()) === JSON.stringify(['Cut the cold start']), JSON.stringify(await titles()));

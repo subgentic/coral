@@ -20,7 +20,6 @@ const { chip } = DT;
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
 
 const { readGoalJSON } = await importOnce('./goal_view.js');
-const { foldAllButton } = await importOnce('./fold_all_button.js');
 const { readableName, itemKey, managedHex } = await importOnce('./artifact_item.js');
 const { fileContext } = await importOnce('./artifact_file_context.js');
 await loadStyles('goal_decisions.css');
@@ -29,24 +28,13 @@ const Compact = await importOnce('./goal_compact.js');
 await loadStyles('goal_compact.css');
 const safe = t => markHidden(String(t || ''), { strict: true });
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
-const entries = new Map(), folds = new Map(), foldButtons = new Set();
+const entries = new Map(), folds = new Map();
 let backlogOpen = true; // the Backlog section, folded or not, for as long as this page lives
-const cardsOf = () => mounted?.cards || [];
 let flat = browserLocal.get('coral-goals-flat') === '1'; // a blocked store: the nested view
-const allOpen = () => (cardsOf().length ? cardsOf().every(c => folds.get(c.key)) : null); // the goals' own state for the toolbar's expand-all / collapse-all (#22056)
-const syncFoldButtons = () => { for (const b of foldButtons) { if (b.isConnected) b.dataset.live = '1'; else if (b.dataset.live) { foldButtons.delete(b); continue; } b.sync(); } };
-/** The toolbar's expand-all / collapse-all for the goals on the page. */
-export function goalFoldButton() {
-    const b = foldAllButton('goals', { isOpen: allOpen, setAll: open => { for (const c of cardsOf()) { folds.set(c.key, open); c.paint(); if (open) c.load(); } syncFoldButtons(); } });
-    const label = el('span', 'fold-all-label'), sync = b.sync; b.classList.remove('btn-quiet', 'btn-icon'); b.classList.add('btn-small'); b.append(label);
-    b.sync = () => { sync(); label.textContent = b.getAttribute('aria-label').startsWith('Collapse') ? 'Collapse all' : 'Expand all'; b.hidden = b.hidden || flat; }; // mock v4: a bordered control with its words; nothing folds in Flat tasks, so it is hidden there
-    b.classList.add('goals-fold-all'); foldButtons.add(b); b.sync();
-    return b;
-}
 /** The toolbar's View (task #22888, the Operator: "use the filter button to show the filters"): its own menu, Nested (goal > task > files and questions) or Flat tasks (every task in one list), and
  * nothing else. The filters, the State menu and their count are behind the list bar's Filters button, as on every Inbox view. Built once; each new bar takes the same menu. */
 const viewButtons = new Set();
-const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); syncFoldButtons(); if (mounted) mounted.setView(); };
+const setFlat = on => { flat = on; browserLocal.set('coral-goals-flat', flat ? '1' : '0'); for (const x of viewButtons) if (x.isConnected) x.sync(); if (mounted) mounted.setView(); };
 const VIEWS = [['nested', 'Nested', 'Nested (Goal > Task > Items)'], ['flat', 'Flat tasks', 'Flat ("Show tasks")']];
 let viewMenu = null;
 export function goalViewMenu() {
@@ -143,7 +131,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         if (backlog && index === working.length) section({ label: 'Backlog', count: waiting.length, note: Backlog.SECTION_NOTE, open: backlogOpen, onToggle: open => { backlogOpen = open; for (const c of list.querySelectorAll('.goal-backlog')) c.hidden = !open; } });
         if (backlog) { card.classList.add('goal-backlog'); card.hidden = !backlogOpen; }
         list.append(card);
-        const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); card.querySelector('.goal-decision-head')?.setAttribute('aria-expanded', String(open)); if (open) load(false); syncFoldButtons(); }; // the library flips the group and the button in place (setFold): no redraw
+        const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); card.querySelector('.goal-decision-head')?.setAttribute('aria-expanded', String(open)); if (open) load(false); }; // the library flips the group and the button in place (setFold): no redraw
         const teamModel = { text: safe(teamOf(g)), run: () => openTeam(g) };
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
@@ -228,7 +216,6 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
-    syncFoldButtons();
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.

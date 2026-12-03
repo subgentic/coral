@@ -69,9 +69,8 @@ for(const width of [1280,390]){
  if(width===1280){const r=await ev(`(()=>{const r=document.querySelector('.nl-group-head').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await Input.dispatchMouseEvent({type:'mouseMoved',...r});}else assert.ok(await ev(`[...document.querySelectorAll('.nl-group-head.nl-goal')].every(h=>!!h.querySelector('.ir-more')&&h.querySelector('.nl-group-toggle'))`),'a phone goal head shows its ▾ and a ⋯ menu that holds Open goal (#23846, was no ⋯ in mock v4 task #22535)');await capture('goal-hover',width);
  if(width===1280){const r=await ev(`(()=>{const r=document.querySelector('.nl-file').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await Input.dispatchMouseEvent({type:'mouseMoved',...r});await capture('file-hover',width);}
  await ev(`document.querySelector('.nl-group-toggle').click();true`);assert.equal(await ev(`document.querySelector('.nl-group-body').hidden`),true);await ev(`document.querySelector('.nl-group-toggle').click();true`);assert.equal(await ev(`document.querySelector('.nl-group-body').hidden`),false);
- await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`),'fold-all expands new goal groups');
- await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>n.hidden)`),'fold-all collapses new goal groups');
- await ev(`document.querySelector('.inbox-fold-all').click();true`);
+ await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>n.hidden)`),'a group is open, so fold-all collapses every goal group (task #24045: any fold open is Collapse all)');
+ await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`),'all shut, so fold-all expands every goal group');
  if(width===390) await ev(`document.querySelector('.nl-phone-count').click();true`);
  await setNeedsToggle(ev, waitFor, false);
  await waitFor(`document.querySelector('.needs-ledger')&&!document.querySelector('.nl-group-toggle')`,'None uses flat newest-first rows');

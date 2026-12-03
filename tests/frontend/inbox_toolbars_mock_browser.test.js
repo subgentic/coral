@@ -1,9 +1,9 @@
 // Task #22678 (UI/UX's sweep, task #22672, inbox mock v4): the Needs you and Goals toolbars are the mock's.
 // Needs you (Waiting on you): its Waiting tabs in the title slot, search, "Group by goal", "Show tasks", "Kind: All" saying its value, then Filters at the right edge (task #22925: Filters
 //   is in one spot on every Inbox view, the Orchestrator's ruling; mock v4 had Kind at the far right). The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
-//   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot, no Collapse all.
+//   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot. Collapse all / Expand all follows Filters when the list folds (the Operator, task #24045).
 // Goals: #23923 G1 replaces the older toolbar with state chips, New goal and Filters in one compact row.
-// Search, View (Nested or Flat tasks), and Collapse all are secondary controls inside Filters.
+// Search and View (Nested or Flat tasks) are secondary controls inside Filters; Collapse all is the Inbox's one icon after Filters (task #24045).
 // State, Team and Driver remain the first filter fields; no robot. This follows the approved compact Goals mock and #305183.
 // Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
 // Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
@@ -64,7 +64,7 @@ const GOALS = [
             const needs = await controls();
             const words = needs.list.map(c => c.name);
             assert.ok(!needs.chips, `${label}: the All/Unread/Questions chips are gone: ${JSON.stringify(words)}`);
-            assert.ok(!needs.robot && !needs.foldAll, `${label}: Waiting on you has no robot and no Collapse all (the Orchestrator's ruling): ${JSON.stringify(needs.list.map(c => c.aria || c.name))}`);
+            assert.ok(!needs.robot, `${label}: Waiting on you has no robot (the Orchestrator's ruling): ${JSON.stringify(needs.list.map(c => c.aria || c.name))}`);
             const kind = needs.list.find(c => /^Kind:/.test(c.name));
             assert.equal(kind?.name, 'Kind: All', `${label}: Kind says its value, "Kind: All": ${JSON.stringify(words)}`);
             const order = words.map(t => t === 'search' ? 'search' : (t === 'Group by goal' || /^Group by:/.test(t)) ? 'group' : t === 'Show tasks' ? 'tasks' : /Filters/.test(t) ? 'filters' : /^Kind:/.test(t) ? 'kind' : t);
@@ -107,7 +107,7 @@ const GOALS = [
             // Filters opens the panel: State, then the other filters (task #22888)
             await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
             await waitFor(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').getAttribute('aria-expanded') === 'true'`, `${label}: Filters opens its panel`, 5000);
-            assert.ok(await ev(`(() => { const panel = document.querySelector('#group-table-view .list-bar-menu'), view = panel.querySelector('.goals-view-switch'), search = panel.querySelector('input[type=search]'), fold = panel.querySelector('.goals-fold-all'); return [view, search, fold].every(e => e && e.getClientRects().length) && /^View: Nested/.test(view.textContent.trim()); })()`), `${label}: Filters exposes search, the named View and expansion controls`);
+            assert.ok(await ev(`(() => { const panel = document.querySelector('#group-table-view .list-bar-menu'), view = panel.querySelector('.goals-view-switch'), search = panel.querySelector('input[type=search]'), fold = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row :is(.list-bar-toggle + .inbox-fold-all, .inbox-fold-all:has(+ .list-bar-toggle))'); return [view, search, fold].every(e => e && e.getClientRects().length) && /^View: Nested/.test(view.textContent.trim()) && !panel.querySelector('.inbox-fold-all'); })()`), `${label}: Filters exposes search and the named View; Collapse all is the icon after Filters (task #24045)`);
             const fields = await ev(`[...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
             assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${label}: the panel starts with State, then the other filters: ${JSON.stringify(fields)}`);
             assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gl-state-menu > button')?.textContent || '')`), `${label}: State opens on Active in the panel`);

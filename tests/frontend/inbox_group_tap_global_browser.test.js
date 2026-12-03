@@ -57,8 +57,9 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key('Enter','Enter');await waitFor(`${expanded(1)}==='true'`,at+'Enter opens goal');
             await ev(`${goal(1)}.querySelector('.nl-group-toggle').focus();true`);await key(' ','Space');await waitFor(`${expanded(1)}==='false'`,at+'Space closes goal');
             if(mobile)await ev(`document.querySelector('.nl-phone-count').click();true`);
-            // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no Collapse all (was: a global fold control after the robot); each goal group keeps its own chevron
-            check(await ev(`![...document.querySelectorAll('.needs-ledger-toolbar .inbox-fold-all, .needs-ledger-toolbar .inbox-copy-for-agent')].some(b=>b.getClientRects().length)&&[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].length>=2`),at+'no global fold control and no robot; every goal group has its chevron');
+            await ev(require('./helpers/wait').framesJs(3)); // the phone's opened search and filters are drawn: the fold control moves beside Filters (task #24045)
+            // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot; each goal group keeps its own chevron. Task #24045 (the Operator): one Collapse all / Expand all for them all
+            check(await ev(`![...document.querySelectorAll('.needs-ledger-toolbar .inbox-copy-for-agent')].some(b=>b.getClientRects().length)&&[...document.querySelectorAll('#group-table-view .inbox-fold-all')].some(b=>b.getClientRects().length)&&[...document.querySelectorAll('.needs-ledger .nl-group-toggle')].length>=2`),at+'one global fold control and no robot; every goal group has its chevron');
             check(await ev(`document.documentElement.scrollWidth<=innerWidth`),at+'global ledger fits the viewport');
 
         }

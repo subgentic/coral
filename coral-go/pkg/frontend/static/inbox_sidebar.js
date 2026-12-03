@@ -92,7 +92,6 @@ const { quietFocus } = await importOnce('./quiet_focus.js');
 const GF = await importOnce('./goal_filters.js'); // the Goals folder's search, pills and Filters (#8596)
 const IT = await importOnce('./inbox_toolbar.js'); // the folders' toolbar on the shared list bar
 const { agentCopyButton, copyForAgent } = await importOnce('./agent_copy_button.js');
-const { foldAllButton } = await importOnce('./fold_all_button.js');
 const NF = await importOnce('./needs_filters.js'); // the Needs you folder's search, pills and Filters (#8604)
 const CF = await importOnce('./chat_filters.js'); // the chat folders' Filters (#8603)
 let AC = null, activityLoading = null, activityLoadError = false; // Activity's ledger and styles wait until its folder opens
@@ -548,8 +547,7 @@ function inboxNeedsToolbar() {
     if (!node.querySelector('.inbox-copy-for-agent')) {
         node.querySelectorAll('.needs-more').forEach(e => e.remove());
         const copy = agentCopyButton('needs_you', 'Coral’s Needs you list: what agents and the board wait on the Operator for.', { className: 'inbox-copy-for-agent', label: 'Copy Needs you for an agent' }); // the robot, as on every other page (#22056)
-        const fold = foldAllButton('goal groups', { isOpen: needsFoldState, setAll: open => needsTable?.setAll ? needsTable.setAll(open) : taskHeads.setAll(needsFolds.map(f => f[0]), open) }); fold.classList.add('inbox-fold-all');
-        const tools = DT.el('span', 'needs-more needs-tools'); tools.append(copy, fold); // one group: the icons sit together, apart from the heading (#22056)
+        const tools = DT.el('span', 'needs-more needs-tools'); tools.append(copy); // Collapse all / Expand all is the shared one after Filters (inbox_fold_all.js, task #24045) // one group: the icons sit together, apart from the heading (#22056)
         const filters = node.querySelector('#inbox-needs-toggle'); if (filters) filters.after(tools);
     }
     node.classList.toggle('needs-ledger-toolbar', true);
@@ -557,10 +555,10 @@ function inboxNeedsToolbar() {
     const ledger = true, extra = node.querySelector('.needs-tools');
     if (ledger) { // mock v4 (task #22678): search, Group by, Show tasks, then Filters (an intended difference, as on Activity) and Kind at the right; Kind holds All, Unread and the kinds, so the All/Unread/Questions chips are gone
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
-        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.insertBefore(control, tools.querySelector(':scope > .inbox-kind-control')); } // before Kind, which stays last and is not moved: its open menu stays open (task #22815)
+        for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle', '.inbox-fold-all']) { const control = node.querySelector(selector); if (control) tools.insertBefore(control, tools.querySelector(':scope > .inbox-kind-control')); } // before Kind, which stays last and is not moved: its open menu stays open (task #22815)
     }
     node.querySelector('.inbox-fold-all')?.sync();
-    if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent, .inbox-fold-all')); extra.hidden = ledger; } // no robot and no Collapse all on Waiting on you (the Orchestrator's ruling): each goal group keeps its own chevron
+    if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent')); extra.hidden = ledger; } // no robot on Waiting on you (the Orchestrator's ruling); Collapse all is back after Filters (the Operator, task #24045)
 
     return { node, signature: JSON.stringify([needsTab, agentState, agentGroup, agentGoal, all.filter(isAgentRow).map(s => AW.agentWaitState(refOf(s)).state), groupMode, needsFilters, teams, names, goalNames, counts, moreReviews, needsNewOnly, rows.length, rows.filter(needsUnread).length, needsFoldState()]) };
 }
@@ -1019,10 +1017,10 @@ function inboxGoalsToolbar() {
     node.classList.add('gc-toolbar');
     const row = node.querySelector('.list-bar-search-row'), panel = node.querySelector('.list-bar-menu');
     row.querySelector('.gc-states')?.remove();
-    panel.querySelectorAll('.goals-view-menu,.goals-fold-all').forEach(e => e.remove());
+    panel.querySelectorAll('.goals-view-menu').forEach(e => e.remove());
     const search = node.querySelector('.list-bar-search-wrap');
     if (search && search.parentElement !== panel) panel.prepend(search);
-    panel.append(GoalDecisions.goalViewMenu(), GoalDecisions.goalFoldButton());
+    panel.append(GoalDecisions.goalViewMenu()); // Collapse all is the Inbox's one icon after Filters (task #24045; was here, #23923)
     const chips = DT.el('div', 'gc-states'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Goal state');
     for (const choice of stateChoices.items) {
         const button = DT.el('button', 'group-chip', choice.label); button.type = 'button';
