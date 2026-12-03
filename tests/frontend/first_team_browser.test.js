@@ -8,6 +8,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
 const { coralReady } = require('./helpers/wait');
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 
+const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?']; // first_team.js GREETING
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const settingsGuard = await require('./helpers/settings_guard').guardSettings();
@@ -17,7 +18,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const card = `document.querySelector('#group-table-view .first-team')`;
     const text = () => ev(`(${card})?.innerText || ''`);
-    let started = [];
+    let started = [], mockPath;
     try {
         await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
@@ -115,6 +116,15 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inbox_welcome: 'on', inbox_welcome_done: '', inbox_welcome_setup: 'on', inbox_first_team: 'on' }) }).then(r => r.ok)`);
         await ev(`T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '', inbox_welcome_setup: 'on', inbox_first_team: 'on' }; window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
         await waitFor(`!!${card} && !!(${card}).querySelector('[data-state="ready"]')`, 'the card, ready', 10000);
+        // the stand-in Claude answers its first message as a real one does: the positional prompt is a turn, and the scripted reply is the introduction (mock-agent MOCK_AGENT_FIRST_TURN, #23976)
+        const settingsNow = await ev(`fetch('/api/settings').then(r => r.json()).then(d => d.settings || d)`);
+        mockPath = settingsNow.cli_path_claude; const nodeOs = require('node:os'), nodePath = require('node:path');
+        assert.match(nodePath.basename(mockPath || ''), /^mock-agent(?:\.exe)?$/, 'the runner configures its own mock-agent, never a real CLI');
+        const introDir = fs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'first-team-intro-'));
+        fs.writeFileSync(nodePath.join(introDir, 'replies.json'), JSON.stringify([{ text: GREETING.join('\n\n') }]));
+        const q = x => "'" + x.replace(/'/g, "'\\''") + "'";
+        fs.writeFileSync(nodePath.join(introDir, 'claude'), '#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=' + q(nodePath.join(introDir, 'replies.json')) + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
+        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(nodePath.join(introDir, 'claude'))} }) }).then(r => r.ok)`);
         const t0 = Date.now();
         await ev(`(${card}).querySelector('.first-team-go').click(); true`);
         await waitFor(`!!document.getElementById('first-team-ideas') && document.getElementById('first-team-ideas').getClientRects().length > 0`, 'the Orchestrator\'s chat with its suggestions', 40000);
@@ -125,6 +135,10 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         check(await ev(`T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(started[0]?.id)}`), 'its chat is the one open');
         check(await ev(`JSON.stringify([...document.querySelectorAll('#first-team-ideas button')].map(b => b.textContent))`) === JSON.stringify(['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works']), 'the three suggestions');
         await shot('first-team-chat-1280');
+        await waitFor(`/Orchestrator of your team/.test(document.body.innerText) && /What do you want to work on first\\?/.test(document.body.innerText)`, 'the Orchestrator\'s introduction rendered in its chat', 20000);
+        console.log(`one click to the rendered introduction: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        check(await ev(`!!document.getElementById('first-team-ideas') && [...document.querySelectorAll('#first-team-ideas button')].every(b => getComputedStyle(b).borderRadius !== '0px' && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)')`), 'the three suggestions are outlined pills as the mock draws them');
+        await shot('first-team-intro-1280');
         await ev(`document.querySelector('#first-team-ideas button').click(); true`);
         check(await ev(`document.getElementById('command-input').value === 'Build a small to-do web app' && !document.getElementById('first-team-ideas')`), 'a suggestion fills the box, to send or change');
         await ev(`const i = document.getElementById('command-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); true`);
@@ -139,6 +153,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         console.log('PASS first open: one item, one click, the Orchestrator\'s chat');
     } finally {
         try { await ev(`window.fetch = window.__realFetch || window.fetch; true`); } catch (e) {}
+        try { if (typeof mockPath === 'string') await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(mockPath)} }) }).then(r => r.ok)`); } catch (e) {}
         for (const a of started) { try { await ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(a.name)}) + '/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: ${JSON.stringify(a.type)}, session_id: ${JSON.stringify(a.id)} }) }).then(r => r.status)`); } catch (e) {} }
         await removeBoards(ev, [started[0]?.board]); await removeTeams(ev, [started[0]?.board]);
         try { await restoreLaunchNotice(ev); } catch (e) {} await settingsGuard.restore(); await client.close();
