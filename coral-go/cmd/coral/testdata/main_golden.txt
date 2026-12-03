@@ -69,6 +69,8 @@ Every server flag:
     	When --host names only network addresses, don't also listen on 127.0.0.1 (also CORAL_NO_AUTO_LOOPBACK=1)
   -no-browser
     	Don't open the browser on startup
+  -no-prompt
+    	Never ask a question at the terminal on startup, even with a console attached: the safe defaults hold and the log says how to change them (for a scheduled task or service that has a console nobody types in)
   -port int
     	Port to bind to
   -proof-file string

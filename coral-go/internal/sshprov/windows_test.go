@@ -262,7 +262,7 @@ func TestTheScheduledTaskIsLimitedMarkedAndActedOnOnlyWhenItIsOurs(t *testing.T)
 	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
 	for _, want := range []string{
 		"-RunLevel Limited", "-LogonType Interactive", "New-ScheduledTaskTrigger -AtLogOn", "-Execute $c", "-Description ('coral-instance:'+$id)",
-		"'--host 127.0.0.1 --port '+$port+' --no-browser --cloud-url off --backend pty --home \"'+$h+'\"'",
+		"'--host 127.0.0.1 --port '+$port+' --no-browser --no-prompt --cloud-url off --backend pty --home \"'+$h+'\"'",
 		"if($t -and -not $ours){exit 10}", "exit 8", "exit 9",
 	} {
 		if !strings.Contains(start, want) {

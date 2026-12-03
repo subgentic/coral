@@ -74,6 +74,7 @@ type serverFlags struct {
 	noAutoLoopback     *bool
 	port               *int
 	noBrowser          *bool
+	noPrompt           *bool
 	acceptTerms        *bool
 	hubOnly            *bool
 	backendFlag        *string
@@ -108,6 +109,7 @@ func defineServerFlags() *serverFlags {
 	sf.acceptTerms = flag.Bool("accept-terms", config.Truthy(os.Getenv("CORAL_ACCEPT_TERMS")), "The person installing Coral accepts the Terms of Service (read them with: coral terms); an agent must not set this for you. For a start with no terminal. Also CORAL_ACCEPT_TERMS=1")
 	sf.hubOnly = flag.Bool("hub-only", config.Truthy(os.Getenv(auth.HubOnlyEnv)), "Listen on this computer only, ask for a credential here too, and refuse every proxied request: reach this Coral only through Coral Hub. Saved until: coral hub-only off. Also CORAL_HUB_ONLY=1")
 	sf.noBrowser = flag.Bool("no-browser", false, "Don't open the browser on startup")
+	sf.noPrompt = flag.Bool("no-prompt", false, "Never ask a question at the terminal on startup, even with a console attached: the safe defaults hold and the log says how to change them (for a scheduled task or service that has a console nobody types in)")
 	// "" = not given: Settings > Defaults, else the built-in terminal, pty (#3634, #6064).
 	sf.backendFlag = flag.String("backend", "", "Terminal backend: pty or tmux (default: Settings > Defaults, else pty: agents stop when you quit Coral)")
 	sf.remoteAccess = flag.Bool("remote", false, "Allow remote (non-loopback) connections without requiring the saved setting")
@@ -237,7 +239,7 @@ func loadServerConfig(sf *serverFlags) (*config.Config, string) {
 	if *sf.allowHubUpdate {
 		cfg.AllowHubUpdate = true // the flag adds to the environment: neither turns the switch off
 	}
-	cloudMode, err := cloudStartupMode(cfg.EffectiveCloudConnect(), cfg.CloudURL != "", isTerminal(os.Stdin) && isTerminal(os.Stdout))
+	cloudMode, err := cloudStartupMode(cfg.EffectiveCloudConnect(), cfg.CloudURL != "", isTerminal(os.Stdin) && isTerminal(os.Stdout) && !*sf.noPrompt)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -369,7 +371,7 @@ func startupOptions(sf *serverFlags, instance *startup.Instance) startup.Options
 	// the remote access question then: remote access stays off, nothing is saved, the log
 	// says how to turn it on, and the next interactive start still asks (#3271, #4052).
 	var remotePrompt func() bool
-	if canAskAtTerminal(os.Stdin, os.Stdout) {
+	if !*sf.noPrompt && canAskAtTerminal(os.Stdin, os.Stdout) {
 		tlsOn := strings.TrimSpace(*sf.tlsCert) != "" && strings.TrimSpace(*sf.tlsKey) != ""
 		remotePrompt = func() bool { return promptRemoteAccess(os.Stdin, os.Stdout, tlsOn) }
 	}

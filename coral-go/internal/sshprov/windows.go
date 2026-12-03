@@ -210,7 +210,7 @@ var winSpecs = map[Command]spec{
 		winProcs + `if($procs.Count -gt 0){exit 0};` +
 		`$q=@(quser 2>$null);if(-not($q -match ('^[ >]*'+[regex]::Escape($env:USERNAME)+'\s'))){exit 8};` + winTask + `if($t -and -not $ours){exit 10};` +
 		`New-Item -ItemType Directory -Force -Path $h|Out-Null;[IO.File]::WriteAllText((Join-Path $I 'backend'),'pty');$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name;` +
-		`$act=New-ScheduledTaskAction -Execute $c -WorkingDirectory (Split-Path $c) -Argument ('--host 127.0.0.1 --port '+$port+' --no-browser --cloud-url off --backend pty --home "'+$h+'"');` +
+		`$act=New-ScheduledTaskAction -Execute $c -WorkingDirectory (Split-Path $c) -Argument ('--host 127.0.0.1 --port '+$port+' --no-browser --no-prompt --cloud-url off --backend pty --home "'+$h+'"');` +
 		`$trg=New-ScheduledTaskTrigger -AtLogOn -User $me;$pri=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited;` +
 		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;` +
 		`Register-ScheduledTask -TaskName $n -Action $act -Trigger $trg -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null;Start-ScheduledTask -TaskName $n;` +
