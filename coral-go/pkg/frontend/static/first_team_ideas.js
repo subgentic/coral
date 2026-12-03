@@ -8,8 +8,8 @@ let timer = 0;
 
 export async function offerIdeas(sessionId) {
     await loadStyles('first_team.css');
-    const input = document.getElementById('command-input');
-    if (!input) return;
+    const input = document.getElementById('command-input'), chat = document.getElementById('live-history-messages');
+    if (!input || !chat) return;
     clearInterval(timer);
     document.getElementById('first-team-ideas')?.remove();
     const row = document.createElement('div'); row.id = 'first-team-ideas'; row.className = 'first-team-ideas'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Suggestions');
@@ -19,10 +19,11 @@ export async function offerIdeas(sessionId) {
         b.addEventListener('click', () => { input.value = idea; input.dispatchEvent(new Event('input', { bubbles: true })); done(); input.focus(); });
         row.append(b);
     }
-    (input.closest('.command-editor') || input).before(row);
+    chat.append(row); // a trailing row of the chat (chat_content.js): it stays under the introduction, 12px below it, as the mock draws
     timer = setInterval(() => { // interval-ok: until a suggestion is tapped or the person writes; the chat's own message list has no event for the first one
         const mine = state.currentSession?.session_id === sessionId;
+        if (mine && !row.isConnected) document.getElementById('live-history-messages')?.append(row); // the chat was redrawn when its agent opened: the row goes back under the introduction
         if (mine && document.querySelector('#live-history-messages .chat-bubble.human')) { done(); return; } // they have written: the suggestions have done their work
-        if (row.hidden === mine) row.hidden = !mine; // another agent's chat does not show them
+        if (row.isConnected && row.hidden === mine) row.hidden = !mine; // another agent's chat does not show them
     }, 500);
 }
