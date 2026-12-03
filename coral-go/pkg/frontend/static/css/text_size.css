@@ -46,6 +46,9 @@ html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) 
 html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label.session-label-split { display: block; text-overflow: clip; line-height: var(--lh-ui); }
 html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label-split :is(.session-label-name, .sln-head, .sln-tail) { display: inline; white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
 
+/* a short name (or an agent that needs you: its name is never split) wraps like the split one: no ellipsis from 130% up (task #24020) */
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label:not(.session-label-split) .session-label-name { display: inline; white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: anywhere; }
+
 /* T1: the phone at the two largest sizes. The notice rows are one line (the sign-in notice opens on a tap), the agent's header is one row with the rest under its more button, so the conversation starts high on the screen. */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     html:is([data-text-size="150"], [data-text-size="175"]) #launch-disclosure-banner summary { flex-wrap: nowrap; }
