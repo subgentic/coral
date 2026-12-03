@@ -19,7 +19,7 @@ import (
 // #16716: OpenCode's `auth login` asks which provider, so the sign-in route opens a Coral terminal and types the login command into it. The command is built by the server from its fixed
 // shape (the binary, Coral's own XDG folder); nothing the caller sends reaches it. The refusals of #16714 hold for it too.
 
-type signinTerminalCall struct{ dir, command string }
+type signinTerminalCall struct{ dir, name, command string }
 
 func opencodeSignInHandler(t *testing.T) (*SystemHandler, *[]signinTerminalCall, string) {
 	t.Helper()
@@ -34,8 +34,8 @@ func opencodeSignInHandler(t *testing.T) (*SystemHandler, *[]signinTerminalCall,
 	signinStartMu.Unlock()
 	h := newSystemHandlerForTest(t)
 	var calls []signinTerminalCall
-	h.SetSigninTerminal(func(ctx context.Context, dir, command string) (map[string]any, error) {
-		calls = append(calls, signinTerminalCall{dir, command})
+	h.SetSigninTerminal(func(ctx context.Context, dir, name, command string) (map[string]any, error) {
+		calls = append(calls, signinTerminalCall{dir, name, command})
 		return map[string]any{"session_name": "terminal-abc", "session_id": "abc"}, nil
 	})
 	return h, &calls, bin
@@ -50,11 +50,12 @@ func TestOpencodeSignInOpensATerminalWithTheServersOwnCommand(t *testing.T) {
 	assert.Equal(t, "terminal-abc", out["session_name"])
 	require.Len(t, *calls, 1)
 	c := (*calls)[0]
-	assert.Equal(t, filepath.Join(h.cfg.CoralDir(), "opencode"), c.dir, "Coral's own folder for it, not a path from the request")
+	assert.Equal(t, filepath.Join(h.cfg.CoralDir(), "sign-in"), c.dir, "Coral's own sign-in folder, not a path from the request")
+	assert.Equal(t, "OpenCode sign-in", c.name)
 	assert.True(t, strings.HasSuffix(strings.Fields(c.command)[len(strings.Fields(c.command))-2], "auth") || strings.Contains(c.command, "auth login"), c.command)
 	bin, err := agent.FindCLI(nil, "opencode")
 	require.NoError(t, err)
-	assert.Equal(t, agent.OpencodeLoginCommand(bin, opencode.XDGVars(c.dir)), c.command, "built from the fixed shape")
+	assert.Equal(t, agent.OpencodeLoginCommand(bin, opencode.XDGVars(filepath.Join(h.cfg.CoralDir(), "opencode"))), c.command, "built from the fixed shape, with OpenCode's credentials in Coral's own opencode folder")
 	assert.NotContains(t, c.command, "rm -rf")
 }
 
@@ -100,7 +101,7 @@ func TestOpencodeSignInIsRateLimitedAndNeedsATerminal(t *testing.T) {
 func TestATerminalLaunchedForSignInTypesTheCommandAndAnOrdinaryOneDoesNot(t *testing.T) {
 	_, h, term, _ := setupSessionsTestServer(t)
 	dir := t.TempDir()
-	res, err := h.LaunchSigninTerminal(context.Background(), dir, "opencode auth login")
+	res, err := h.LaunchSigninTerminal(context.Background(), dir, "OpenCode sign-in", "opencode auth login")
 	require.NoError(t, err)
 	name, _ := res["session_name"].(string)
 	require.NotEmpty(t, name)

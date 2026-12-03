@@ -34,6 +34,13 @@ var signinTerminalTypes = map[string]bool{"opencode": true}
 // signinTerminalArgs are the types that sign in through a terminal when the page asks for one (terminal=1, the first-open item: the person sees the sign-in link there, #23922), with the fixed arguments typed after the CLI.
 var signinTerminalArgs = map[string][]string{"claude": {"auth", "login"}, "codex": {"login"}}
 
+// signinNames are the names a sign-in terminal goes by ("Claude Code sign-in" in the agent list, its header and its toasts), as the sign-in buttons name the CLIs (#24069: every one was "OpenCode sign-in").
+var signinNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
+
+// signinFolder is the folder every sign-in terminal runs in, under Coral's data folder: the agent list groups it as "sign-in", not as a folder named for the CLI (#24069: a "claude" group of data/claude).
+// OpenCode's credentials stay in Coral's own opencode folder: its command names that folder (opencode.XDGVars), whatever folder the terminal is in.
+const signinFolder = "sign-in"
+
 // signinStartGap is how often the same agent type's login may be started: once per gap, so a double-click or a script does not open two browsers.
 const signinStartGap = 10 * time.Second
 
@@ -103,7 +110,7 @@ func (h *SystemHandler) CLISignIn(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"started": true})
 }
 
-// signinInTerminal opens a Coral terminal that runs the type's login command (#16716). The folder is Coral's own, private one for that CLI; the command is built here.
+// signinInTerminal opens a Coral terminal that runs the type's login command (#16716). The folder is Coral's own sign-in folder; the command and the terminal's name are built here.
 func (h *SystemHandler) signinInTerminal(w http.ResponseWriter, r *http.Request, agentType string) {
 	if h.signinTerminal == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "a terminal can't be opened here"})
@@ -123,7 +130,7 @@ func (h *SystemHandler) signinInTerminal(w http.ResponseWriter, r *http.Request,
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "cli_not_found", "message": "the " + agentType + " CLI was not found; install it first"})
 		return
 	}
-	dir := filepath.Join(h.cfg.CoralDir(), agentType)
+	dir := filepath.Join(h.cfg.CoralDir(), signinFolder)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "could not make the sign-in folder"})
 		return
@@ -132,9 +139,18 @@ func (h *SystemHandler) signinInTerminal(w http.ResponseWriter, r *http.Request,
 	if args := signinTerminalArgs[agentType]; args != nil {
 		command = agent.LoginCommand(bin, args)
 	} else {
-		command = agent.OpencodeLoginCommand(bin, opencode.XDGVars(dir))
+		ocDir := filepath.Join(h.cfg.CoralDir(), "opencode")
+		if err := os.MkdirAll(ocDir, 0o700); err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "could not make the sign-in folder"})
+			return
+		}
+		command = agent.OpencodeLoginCommand(bin, opencode.XDGVars(ocDir))
 	}
-	reply, err := h.signinTerminal(r.Context(), dir, command)
+	name := signinNames[agentType]
+	if name == "" {
+		name = agentType
+	}
+	reply, err := h.signinTerminal(r.Context(), dir, name+" sign-in", command)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"started": false, "reason": "error", "message": "could not open the terminal"})
 		return

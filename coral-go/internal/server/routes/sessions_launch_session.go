@@ -683,8 +683,8 @@ func effectivePermissionMode(mode string) string {
 	return mode
 }
 
-// LaunchSigninTerminal opens a plain Coral terminal in dir and types command into it (#16716: OpenCode's `auth login` is interactive, so it needs a terminal the person can see).
-// The command is the caller's own: only the sign-in route calls this, with a command it built from a fixed shape, never from request text.
-func (h *SessionsHandler) LaunchSigninTerminal(ctx context.Context, dir, command string) (map[string]any, error) {
-	return h.launchSession(ctx, launchSpec{WorkDir: dir, AgentType: at.Terminal, DisplayName: "OpenCode sign-in", SigninCommand: command})
+// LaunchSigninTerminal opens a plain Coral terminal in dir, named name, and types command into it (#16716: OpenCode's `auth login` is interactive, so it needs a terminal the person can see).
+// The command and name are the caller's own: only the sign-in route calls this, with a command it built from a fixed shape and the CLI's name, never from request text (every sign-in was named "OpenCode sign-in", #24069).
+func (h *SessionsHandler) LaunchSigninTerminal(ctx context.Context, dir, name, command string) (map[string]any, error) {
+	return h.launchSession(ctx, launchSpec{WorkDir: dir, AgentType: at.Terminal, DisplayName: name, SigninCommand: command})
 }
