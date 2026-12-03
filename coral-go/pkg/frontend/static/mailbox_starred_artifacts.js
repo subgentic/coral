@@ -8,6 +8,7 @@ import { visibleName } from './artifact_names.js';
 const DT = await importOnce('./data_table.js');
 const { starControl } = await importOnce('./artifact_star.js');
 const NF = await importOnce('./needs_filters.js');
+const WA = await importOnce('./inbox_waiting_agent.js');
 
 const STALE_MS = 30000;
 const state = { rows: [], total: null, busy: false, error: '', at: 0 };
@@ -54,7 +55,8 @@ function folderItem(r, nameButton) {
     const box = DT.el('span', 'inbox-folder-item'), tile = NF.fileTile({ ...r, id: hexOf(r) }, splitKey(r.board_id).server), text = DT.el('span', 'inbox-folder-text'), meta = DT.el('span', 'inbox-folder-meta');
     const got = Object.entries(STATE).find(([t]) => (r.tags || []).includes(t)), who = String(r.produced_by || r.uploaded_by || '');
     meta.append(...[got && got[1], who].filter(Boolean).map(t => DT.el('span', 'inbox-folder-word', t)));
-    for (const [k, id] of [['Goal', r.goal_id], ['Task', r.task_id]]) if (id) meta.append(DT.el('span', 'chip chip-tag inbox-folder-chip', `${k} #${id}`));
+    if (r.goal_id && String(r.goal_title || '').trim()) meta.append(DT.el('span', 'chip chip-tag inbox-folder-chip', WA.pillWords(r.goal_title))); // the goal by its title, no #N (task #23888)
+    if (r.task_id) meta.append(DT.el('span', 'chip chip-tag inbox-folder-chip', `Task #${r.task_id}`));
     text.append(nameButton, ...(meta.childNodes.length ? [meta] : [])); box.append(tile, text);
     return box;
 }
