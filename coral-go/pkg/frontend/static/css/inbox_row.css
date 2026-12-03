@@ -230,6 +230,7 @@
 .ir-has-refs .ir-title > .ir-ver { flex: none; white-space: nowrap; } /* the version is whole: a long name gives way (its own ellipsis) before the version is cut to "ver…" or to nothing (task #23131) */
 .ir-title-meta { display: inline-flex; align-items: baseline; flex: 0 0 auto; max-width: calc(100% - 8px); min-width: 0; margin-left: 8px; gap: 8px; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); }
 .ir-refs { flex: none; white-space: nowrap; }
+.ir-refs .ir-goal-named { display: inline-block; max-width: 16em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } /* a goal named by its title, not its number (task #23888): a long title ends in an ellipsis, the whole one in its tooltip */
 .ir-title-meta > .ir-team { min-width: 0; max-width: var(--ir-team-w); flex: 0 100 auto; overflow: visible; white-space: nowrap; color: var(--text-secondary); }
 :root .ir-row .ir-numbered { color: var(--text-muted); text-decoration: none; }
 :root .ir-row .ir-numbered .ir-flag { color: inherit; }
@@ -243,6 +244,7 @@
     .ir-has-refs .ir-title-meta { gap: 4px; margin-left: 4px; max-width: calc(100% - var(--fs-lg) - 4px); font-size: var(--fs-sm); }
     .ir-title-meta > .ir-team { min-width: 2ch; }
     .ir-refs .ir-flag { display: none; } /* decorative: the goal number remains, leaving room for the team at 200% text */
+    .ir-refs .ir-goal-named { max-width: 9em; }
 }
 
 @container (max-width: 22.5rem) {

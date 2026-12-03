@@ -62,7 +62,7 @@ const q = { id: 7, at: ago(0), action: 'answer', item_kind: 'question', item_id:
     const box = mount(Ledger.ledger([q], x, { now })), ctx = [...box.querySelectorAll('.al-row .ir-context')].find(c => c.querySelector('.ir-reply'));
     assert.match(text(ctx.querySelector('.ir-reply')), /^to Orchestrator$/); assert.equal(text(ctx.previousElementSibling), '“Yes, it did”', 'the quote is its own line above the context (task #22609)'); assert.ok(!ctx.querySelector('.ir-quote'));
     const links = [...box.querySelectorAll('.al-row .ir-refs .ir-link')];
-    assert.deepEqual(links.map(text), ['#41', 'task #413']); assert.deepEqual(links.map(a => a.title), ['#41 Checkout redesign', 'task #413 One-page layout']); // only the numbers, the whole name on hover (task #22609)
+    assert.deepEqual(links.map(text), ['Checkout redesign', 'task #413']); assert.deepEqual(links.map(a => a.title), ['Checkout redesign', 'task #413 One-page layout']); // the goal by its title with no #N (task #23888), the task by its number, the whole name on hover (task #22609)
     links.forEach(click); assert.deepEqual([goals.at(-1), tasks.at(-1)], [41, 413]);
     assert.equal(text(box.querySelector('.al-row .ir-status')), 'Replied');
     assert.equal(modelOf(box.querySelector('.al-row')).actions[0].label, 'View thread');

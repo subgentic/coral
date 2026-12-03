@@ -31,7 +31,7 @@ const rows = GCI.closedGoalRows([agentClosed], teamOf, { reopen: noop, now });
 assert.equal(rows.length, 1, 'the agent-closed goal produces a row');
 assert.equal(rows[0].waiting_since, '', 'waiting_since is empty: no "waiting 1 min" on an informational notice');
 assert.ok(rows[0].waiting_kind === 'goal_done', 'it is a goal_done item (the Goal looks done pill)');
-assert.ok(rows[0].display_name.includes('Goal #1 closed as done by orch'), 'the title names the goal and agent');
+assert.ok(rows[0].display_name.startsWith('Goal closed as done by orch: ') && !/#1\b/.test(rows[0].display_name), 'the title names the agent and the goal by its title, no #N (task #23888): ' + rows[0].display_name);
 
 // a goal the Operator closed: no row
 const opClosed = closedGoal(2, 'Operator', now - 60000);

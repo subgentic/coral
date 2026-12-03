@@ -1,4 +1,4 @@
-// Removing a team and the team page's More menu (#16895, walk 39 step 4): (1) after Remove team the "Goal #N closed as done by <agent> ... Reopen" row of that team leaves the Inbox at once (it stayed for up to a minute,
+// Removing a team and the team page's More menu (#16895, walk 39 step 4): (1) after Remove team the "Goal closed as done by <agent>: <title> ... Reopen" row of that team leaves the Inbox at once (it stayed for up to a minute,
 // for a team that no longer exists, with a Reopen that could only fail); (2) the Remove dialog is short lines, not one paragraph, and says what happens to the files the team's agents uploaded; (3) in the More menu the
 // words "Agents stop receiving new messages until you resume" sit under Pause team, not under Save as template. Real server, a stood-in terminal session (removed again); 1280 px.
 const assert = require('node:assert/strict');
@@ -23,10 +23,10 @@ const { coralReady } = require('./helpers/wait');
         const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Closer QA' });
         sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name; assert.ok(sid, JSON.stringify(launch));
         assert.ok((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'orch', job_title: 'Orchestrator', session_name: sname })).status < 300);
-        const g = await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Habit tracker', outcome: 'A small app', done_when: 'It runs' }); assert.equal(g.status, 201); const id = g.body.id;
+        const g = await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: `Habit tracker ${B}`, outcome: 'A small app', done_when: 'It runs' }); assert.equal(g.status, 201); const id = g.body.id;
         assert.equal((await api('PATCH', `/api/board/${B}/goals/${id}`, { subscriber_id: 'Operator', state: 'active' })).status, 200);
         assert.equal((await api('POST', `/api/board/${B}/goals/${id}/close`, { subscriber_id: 'orch', state: 'done', reason: 'Code written' })).status, 200);
-        const rowText = `Goal #${id} closed as done by orch`;
+        const rowText = `Goal closed as done by orch: Habit tracker ${B}`; // no #N (task #23888)
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
         await waitFor(`[...document.querySelectorAll('#group-table-view .nl-title')].some(e => e.textContent.includes(${JSON.stringify(rowText)}))`, 'the agent-closed goal has its row', 20000);
 
