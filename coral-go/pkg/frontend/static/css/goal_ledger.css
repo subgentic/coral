@@ -80,8 +80,12 @@ button.goal-section { cursor: pointer; }
 .goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; align-items: center; }
 @media (max-width: 767px) {
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row { position: relative; min-height: 72px; }
-.goal-decision-card:not(.is-collapsed) .goal-backlog-row .goal-start-inline { display: inline-flex; position: absolute; top: 6px; right: 92px; z-index: 1; }
-.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-name { max-width: calc(100vw - 245px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .goal-start-inline { display: inline-flex; position: absolute; top: 6px; right: 12px; z-index: 1; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-name { max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row :is(.ir-more, .ir-fold) { position: absolute; top: auto; bottom: 4px; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-more { right: 108px; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-fold { right: 150px; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-time { display: none; }
 }
 @media (min-width: 768px) { :root .team-goals-tracker .ir-group .ir-agent { white-space: nowrap; } }
 @media (max-width: 767px), (pointer: coarse) { button.goal-section { min-height: 44px; } } /* the folding Backlog head is a control: a touch target (phone_targets_census) */
