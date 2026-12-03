@@ -295,7 +295,7 @@ export function rowList(o = {}) {
     return list;
 }
 const visibleRows = list => [...list.querySelectorAll('.ir-row')].filter(r => !r.closest('[hidden]'));
-function toggleFold(row, m, open = !m.fold.open) { setFold(row, open); m.fold.onToggle(open); }
+function toggleFold(row, m, open = !m.fold.open) { setFold(row, open); m.fold.onToggle(open); row.dispatchEvent(new CustomEvent('ir-fold', { bubbles: true })); } // ir-fold: the toolbar's Collapse all / Expand all redraws its icon (task #24045)
 function listClick(e) {
     const list = e.currentTarget, t = e.target instanceof Element ? e.target : null; if (!t || t.closest('[data-ir-own]')?.matches(':not([data-ir-pass])') || t.closest('.menu')) return; // a view's body and choices pass an empty click on to the row: only their controls are theirs (task #24162)
     const ctl = t.closest('[data-ir-ctl]'), c = ctl?.dataset.irCtl || '';

@@ -54,8 +54,8 @@ const team = 'walk2-' + Date.now().toString(36);
             await ev(`document.getElementById('inbox-goals-view').click(); true`);
 
             // 14: Expand all has its words at every width
-            assert.ok(await ev(`(() => { const l = document.querySelector('.goals-fold-all .fold-all-label'); return !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().width > 20 && /^(Expand|Collapse) all$/.test(l.textContent); })()`), `${at}Expand all shows its words`);
-            assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-menu') || document.body, b = bar.getBoundingClientRect(); return [...bar.querySelectorAll('.goals-view-switch, .goals-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().right <= b.right + 1); })()`), `${at}the toolbar still fits`);
+            assert.ok(await ev(`(() => { const b = document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-fold-all'); return !!b && b.getClientRects().length > 0 && /^(Expand|Collapse) all$/.test(b.getAttribute('aria-label')) && b.title === b.getAttribute('aria-label'); })()`), `${at}Expand all is the Inbox's icon, named and with its tooltip (task #24045; was a worded button in Filters)`);
+            assert.ok(await ev(`(() => { const bar = document.querySelector('.goals-view-switch').closest('.list-bar-menu') || document.body, b = bar.getBoundingClientRect(); return [...bar.querySelectorAll('.goals-view-switch, .inbox-fold-all, .team-tb-action')].every(n => n.getBoundingClientRect().right <= b.right + 1); })()`), `${at}the toolbar still fits`);
 
             // 3: an empty New goal says so under the title
             await ev(`document.querySelector('.goals-new').click(); true`);

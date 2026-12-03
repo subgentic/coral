@@ -22,7 +22,7 @@ assert.equal(await ev(`document.querySelector('.gl-goal-meta').textContent.inclu
 assert.equal(await ev(`[...document.querySelectorAll('.gl-subject.ir-item .ir-agent')].every(e=>!e.getClientRects().length)`),true,'producer shortcuts move to detail pages in approved v5');
 await waitFor(`document.querySelector('.gl-state-menu button')`,'State menu');
 assert.equal(await ev(`document.querySelector('.list-bar-search-row .team-tb-pills')===null`),true,'state tabs replaced by one menu');
-assert.equal(await ev(`document.querySelector('.goals-fold-all')!==null&&document.querySelector('.inbox-folder-toolbar .agent-copy')===null`),true,'toolbar has Collapse all and no robot (mock v4, task #22678; was: fold and robot)');
+assert.equal(await ev(`!!document.querySelector('.inbox-folder-toolbar .list-bar-search-row :is(.list-bar-toggle + .inbox-fold-all, .inbox-fold-all:has(+ .list-bar-toggle))')&&document.querySelector('.inbox-folder-toolbar .agent-copy')===null`),true,'toolbar has Collapse all beside Filters (after it; on a phone just before it) and no robot (task #24045: the one control of the Inbox; was in Filters, #23923)');
 await ev(framesJs(2));
 assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth`),true,'page fits');
 assert.equal(await ev(`(()=>{const b=document.querySelector('.goal-decision-card').getBoundingClientRect();return [...document.querySelectorAll('.goal-ledger-task-state')].every(e=>{const r=e.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right})})()`),true,'task tags stay inside goal');
@@ -61,12 +61,12 @@ if(width===1280){for(const [name,selector]of[['goal-hover','.gl-goal-name'],['ta
 await ev(`document.querySelector('.gl-task.gl-done').scrollIntoView({block:'center'})`);await shot('done-task');await ev(`document.querySelector('.gl-goal-name').scrollIntoView({block:'start'})`);
 console.log('Goals geometry '+width+' '+await ev(`JSON.stringify([...document.querySelectorAll('.inbox-folder-toolbar,.gl-summary,.group-table-node')].map(n=>({c:n.className,y:n.getBoundingClientRect().y,h:n.getBoundingClientRect().height,margin:getComputedStyle(n).margin,padding:getComputedStyle(n).padding})))`));
 }
-await ev(`document.querySelector('.goals-fold-all').click();true`);
+await ev(`document.querySelector('.inbox-folder-toolbar .inbox-fold-all').click();true`);
 assert.equal(await ev(`[...document.querySelectorAll('.goal-decision-toggle')].every(b=>b.getAttribute('aria-expanded')==='false')`),true,'fold all collapses goals');
 if(width===390)assert.equal(await ev(`(()=>{const h=document.querySelector('.gl-goal-row');return h.getBoundingClientRect().height>=52&&!h.querySelector('.goal-decision-toggle').getClientRects().length})()`),true,'phone goal is a row target without a chevron in v5');
 if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/goals-'+width+'-folded.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));
 if(width===390){await ev(`document.querySelector('.goal-decision-head').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'true','phone row tap expands');await ev(`document.querySelector('.goal-decision-head').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'false','phone row tap folds');}
-await ev(`document.querySelector('.goals-fold-all').click();true`);
+await ev(`document.querySelector('.inbox-folder-toolbar .inbox-fold-all').click();true`);
 assert.equal(await ev(`[...document.querySelectorAll('.goal-decision-toggle')].every(b=>b.getAttribute('aria-expanded')==='true')`),true,'fold all expands goals');
 if(process.env.CORAL_SCREENSHOT_DIR){
 await ev(`window.__fileMore=true;document.dispatchEvent(new Event('coral:reviews-changed'));true`);await waitFor(`[...document.querySelectorAll('.goal-decision-body button')].some(b=>b.textContent==='Load more files')`,'file cursor exposes paging');
