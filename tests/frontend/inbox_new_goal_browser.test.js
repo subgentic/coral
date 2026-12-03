@@ -36,10 +36,10 @@ const GOALS = [
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
             await waitFor(`!!document.querySelector('.inbox-folder-toolbar .goals-new') && !!document.querySelector('.inbox-folder-toolbar .gl-state-menu')`, `${label}: the goals toolbar and New goal`, 10000); await settle(300);
             await pickGoalState(ev,waitFor,'all');
-            const b = await ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-search-row') || document.querySelector('.inbox-folder-toolbar'), x = r.querySelector('.goals-new'), q = r.querySelector('input[type=search]'), bx = x.getBoundingClientRect(), qx = q.getBoundingClientRect();
+            const b = await ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-search-row') || document.querySelector('.inbox-folder-toolbar'), x = r.querySelector('.goals-new'), q = r.querySelector('.gc-states'), bx = x.getBoundingClientRect(), qx = q.getBoundingClientRect();
                 return { text: x.textContent.trim(), primary: x.classList.contains('btn-primary'), h: Math.round(bx.height), right: bx.left >= qx.right - 1, inside: bx.right <= innerWidth + 0.5 }; })()`);
             assert.equal(b.text, 'New goal', `${label}: the button says New goal: ${JSON.stringify(b)}`);
-            assert.ok(b.primary && b.right && b.inside, `${label}: primary, to the right of the search, on screen: ${JSON.stringify(b)}`);
+            assert.ok(b.primary && b.right && b.inside, `${label}: primary, to the right of the state chips, on screen: ${JSON.stringify(b)}`);
             if (mobile) assert.ok(b.h >= 44, `${label}: a 44 px target (${b.h})`);
             // with the Team filter on team-b (set above), the form opens on team-b
             const reads0 = await ev('window.__goalReads');
