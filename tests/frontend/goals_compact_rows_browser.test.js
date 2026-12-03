@@ -1,0 +1,62 @@
+// Approved Goals list v5 (#23923): fixed desktop columns, thin compact rows,
+// phone title/status lines, shared task/file navigation and accessible expansion.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { assertGoalColumns } = require('./helpers/goals_compact_assert');
+const { swapTheme } = require('./helpers/theme');
+const { coralReady, framesJs } = require('./helpers/wait');
+const BASE = require('./test_base').BASE;
+(async () => {
+ const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+ const shot = async (name, clip) => { if (!process.env.CORAL_SCREENSHOT_DIR) return; fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${name}.png`,Buffer.from((await Page.captureScreenshot({format:'png',captureBeyondViewport:true,...(clip?{clip}:{})})).data,'base64')); };
+ try {
+  await Page.enable();
+  if (process.env.CORAL_GOALS_MOCK) {
+   await Page.navigate({url:'about:blank'}); await Page.loadEventFired(); const {frameTree} = await Page.getFrameTree();
+   await Page.setDocumentContent({frameId:frameTree.frame.id,html:fs.readFileSync(process.env.CORAL_GOALS_MOCK,'utf8')});
+   await ev('document.fonts.ready.then(()=>true)');
+   for (const [kind,selector] of [['desktop','.pair .frame.d'],['phone','.pair .frame.p']]) { const clip=await ev(`(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return{x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1};})()`);await shot('mock-'+kind,clip); }
+  }
+  await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  for (const [width,height,mobile] of [[1280,1000,false],[390,1100,true]]) {
+   await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile}); await Emulation.setTouchEmulationEnabled({enabled:mobile});
+   await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await install(); await coralReady(ev);
+   await ev(`(async()=>{
+    const ago=d=>new Date(Date.now()-d*86400000).toISOString(), team='compact-fixture', titles=['Review sets let the person review a goal’s documents together','Live links show one team’s work without a sign-in','A reliable resource queue spreads tests across computers','Team settings explain the current working mode','Tasks keep their original author during review','A new goal tells the right Orchestrator','All previews use one safe file renderer','Windows updates preserve the person’s work','Several people work through a verified Hub','Search finds board posts, tasks and earlier work','Reminders reach the right agent once','A public live link shows one team’s current work'];
+    const goals=titles.map((title,i)=>({id:359+i,board_id:team,title,state:i===2?'blocked':'active',blocked_on:i===2?'QA':'',done_when:'The goal’s files can be reviewed together and each decision stays with its version.',created_at:ago(i+1),updated_at:ago(i/10),rollup:{done:1,active:1,blocked:0,queued:1},new_comments:i===0?2:0}));
+    const file={id:'a'.repeat(64),name:'review-set-layout.html',media_type:'text/html',uri:'coral://artifacts/'+'a'.repeat(64),tags:['for review'],task_id:91,goal_id:359,review_question:'Does this layout work on the phone?',version:3,created_at:ago(.1)};
+    window.__compactGoals=goals;window.__compactEmpty=false;
+    const real=window.fetch.bind(window),json=x=>Promise.resolve(new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}}));
+    window.fetch=(url,opts)=>{const u=new URL(String(url),location.href);if(u.pathname==='/api/goals'){const rows=window.__compactEmpty?[]:goals,closed=/done|dropped/.test(u.searchParams.get('state')||'');return json({goals:closed?[]:rows,state_counts:{active:rows.length?11:0,blocked:rows.length?1:0,proposed:0,done:0,dropped:0},next_cursor:''});}if(u.pathname==='/api/board/projects')return json([{project:team}]);if(u.pathname==='/api/board/'+team+'/goals/359')return json({goal:goals[0]});if(u.pathname==='/api/board/'+team+'/tasks')return json({tasks:u.searchParams.get('goal')==='359'?[{id:91,title:'Build the compact review list',status:'in_progress',assigned_to:'Frontend Dev',updated_at:ago(.1)},{id:92,title:'Review keyboard navigation',status:'completed',assigned_to:'QA',updated_at:ago(.2)}]:[],next_cursor:''});if(u.pathname==='/api/board/'+team+'/artifacts')return json({artifacts:u.searchParams.get('goal')==='359'?[file]:[],next_cursor:''});if(u.pathname==='/api/operator-asks')return json({asks:[],next_cursor:''});return real(url,opts);};
+    const host=document.createElement('main');host.id='compact-scene';host.style.cssText='position:fixed;inset:0;overflow:auto;background:var(--bg-primary);padding:16px;z-index:500';document.body.append(host);
+    const {goalTracker}=await import((window.__coralStatic||'/static/')+'goal_decisions.js');window.__compactCalls=[];
+    const root=goalTracker({goals,teamOf:()=>team,openGoal:g=>window.__compactCalls.push('goal:'+g.id),openTeam:()=>{},openFile:(g,f)=>window.__compactCalls.push('file:'+f.id),questions:()=>[]});host.append(root);return true;
+   })()`);
+   await waitFor(`document.querySelectorAll('#compact-scene .gl-task').length===2 && document.querySelector('#compact-scene .gl-subject')`, 'expanded fixture reads its tasks and file');
+   await ev('document.fonts.ready.then(()=>true)'); await ev(framesJs(3));
+   await shot('goals-'+width);
+   if(process.env.CORAL_GOALS_CAPTURE_ONLY) continue;
+   assert.equal(await ev(`document.querySelectorAll('#compact-scene .gc-heading > span').length`),7,'seven approved columns');
+   const g=await ev(`(()=>{const head=document.querySelector('#compact-scene .goal-decision-head'),task=document.querySelector('#compact-scene .gl-task'),file=document.querySelector('#compact-scene .gl-subject'),r=e=>e.getBoundingClientRect();return{height:r(head).height,taskHeight:r(task).height,fileHeight:r(file).height,overflow:document.querySelector('#compact-scene').scrollWidth>document.querySelector('#compact-scene').clientWidth,number:head.querySelector('.ir-title>.ir-id')?.textContent,foldVisible:!!head.querySelector('.ir-fold').getClientRects().length,age:head.querySelector('.gc-age')?.textContent};})()`);
+   assert.equal(g.number,'#G-359','approved grey goal number is beside title'); assert.equal(g.foldVisible,false,'no chevron in approved list'); assert.equal(g.overflow,false,'no horizontal overflow');
+   if(!mobile){assert.ok(g.height>=38&&g.height<=40,'38px goal row '+JSON.stringify(g));assert.ok(g.taskHeight>=34&&g.taskHeight<=36&&g.fileHeight<=36,'34px child rows '+JSON.stringify(g));assert.ok(g.age,'age is populated');assert.equal(await ev(`document.querySelector('.gl-task .gc-assignee').textContent`),'Frontend Dev','Team column names the assigned agent');assert.ok(await ev(`(()=>{const b=getComputedStyle(document.querySelector('.gc-row .ir-prog'),'::before');return b.backgroundImage!=='none'&&parseFloat(b.width)===56;})()`),'56px task progress bar is visible');
+    const cols=await ev(`[...document.querySelectorAll('#compact-scene .gc-row')].slice(0,3).map(r=>r.querySelector('.ir-status').getBoundingClientRect().left)`); assert.ok(Math.max(...cols)-Math.min(...cols)<=1,'status column aligns across goal task file');
+   }else {assert.ok(g.height>=52,'phone row touch target');assert.equal(await ev(`getComputedStyle(document.querySelector('.gc-heading')).display`),'none','phone drops column headers');assert.ok(await ev(`document.querySelector('.gc-phone-meta').textContent.includes('compact-fixture')`),'phone carries team and status line');}
+   await ev(`document.querySelector('#compact-scene .gl-subject .gc-review-action').click();true`); assert.equal(await ev('window.__compactCalls.at(-1)'),'file:'+'a'.repeat(64),'Review retains file identity');
+   await ev(`document.querySelector('#compact-scene .goal-decision-head .ir-name').click();true`); assert.equal(await ev('window.__compactCalls.at(-1)'),'goal:359','title opens goal page');
+   await ev(`document.querySelector('#compact-scene .goal-decision-head').click();true`);assert.equal(await ev(`document.querySelector('#compact-scene .goal-decision-head').getAttribute('aria-expanded')`),'false','row click collapses');
+   await ev(`document.querySelector('#compact-scene .goal-decision-head').focus();true`);await client.Input.dispatchKeyEvent({type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await client.Input.dispatchKeyEvent({type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});assert.equal(await ev(`document.querySelector('#compact-scene .goal-decision-head').getAttribute('aria-expanded')`),'true','keyboard expands without chevron');
+   await ev(`[...document.querySelectorAll('#compact-scene .goal-decision-head[aria-expanded=true]')].forEach(r=>r.click());true`);await shot('collapsed-'+width);
+   await ev(`import((window.__coralStatic||'/static/')+'goal_decisions.js').then(({goalTracker})=>{document.querySelector('#compact-scene').replaceChildren(goalTracker({goals:[],teamOf:()=>'',openGoal:()=>{},openTeam:()=>{},openFile:()=>{},newGoal:()=>window.__compactCalls.push('new')}));return true;})`);await shot('empty-'+width);assert.ok(await ev(`document.querySelector('#compact-scene .empty-state').textContent.includes('No goals yet.')`),'empty state explains goals');await ev(`document.querySelector('#compact-scene .empty-state button').click();true`);assert.equal(await ev('window.__compactCalls.at(-1)'),'new','empty New goal reuses create flow');
+   const centered=await ev(`(()=>{const b=document.querySelector('#compact-scene .empty-state button').getBoundingClientRect(),r=document.querySelector('#compact-scene .empty-state').getBoundingClientRect();return Math.abs((b.left+b.right-r.left-r.right)/2)<1})()`);assert.ok(centered,'empty action is centered as in mock');
+   await ev(`(async()=>{document.querySelector('#compact-scene').remove();window.switchNavTab('hub-inbox');await import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('goals'));const f=await import((window.__coralStatic||'/static/')+'goals_feed.js');f.publishGoalsBrief({'compact-fixture':{seq:901,open:12}});return true;})()`);
+   await waitFor(`document.querySelectorAll('#group-table-view .gc-row').length>=11`,'real Goals folder mounts compact rows',20000);
+   await assertGoalColumns(ev,'#group-table-view',width);await shot('page-'+width);
+   await swapTheme(ev,'light');await ev(framesJs(3));await assertGoalColumns(ev,'#group-table-view',width);await shot('page-light-'+width);await swapTheme(ev,'dark');
+   await ev(`import((window.__coralStatic||'/static/')+'goals_feed.js').then(f=>{window.__compactEmpty=true;f.publishGoalsBrief({'compact-fixture':{seq:902,open:0}});return true;})`);
+   await waitFor(`!!document.querySelector('#group-table-view .goals-compact .empty-state')`,'real folder retains header and empty action',20000);await shot('page-empty-'+width);
+
+  }
+ }finally{await client.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
