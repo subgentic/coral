@@ -253,7 +253,7 @@ export function sayApproved(rawName, out) {
 }
 
 /** The review bar of the viewer `d`: attachReview(d, { reload }) returns { open(hex, opts), close() }. */
-export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, approvalThreads = null, reviewTargets = null }) {
+export function attachReview(d, { reload, slots = {}, onApproved = null, approveLabel = '', inline = false, reviewTargets = null }) {
     const lifetime = new (d.ownerDocument.defaultView?.AbortController || AbortController)();
     const find = selector => slots[selector] || d.querySelector(selector);
     const bar = document.createElement('div');
@@ -397,30 +397,15 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
             if (next.state !== was.state || (next.newer?.hex || '') !== (was.newer?.hex || '')) show({ ...next, team: was.team, hex: was.hex, server: was.server, name: was.name });
         } catch { /* the viewer keeps what it shows; a decision the server refuses says so */ }
     }, { signal: lifetime.signal });
-    async function chooseThreads() {
-        const threads = approvalThreads?.();
-        if (!threads?.count) return false;
-        const choice = await new Promise(resolve => {
-            showConfirmModal('Approve this version?', `This version has ${threads.count} open thread${threads.count === 1 ? '' : 's'}. Earlier comments stay in their original version. You can resolve the open threads with this approval.`, (_, on) => resolve(on), () => resolve(null), { label: 'Approve and resolve', cancelLabel: 'Back to review', danger: false, choice: { label: `Resolve ${threads.count} open thread${threads.count === 1 ? '' : 's'}`, checked: true } });
-            document.querySelector('#confirm-modal-choice input')?.addEventListener('change', e => { document.getElementById('confirm-modal-yes').textContent = e.target.checked ? 'Approve and resolve' : 'Approve'; });
-        });
-        return choice === null ? null : choice ? threads : false;
-    }
-    async function resolveApprovedThreads(threads) {
-        if (!threads) return;
-        try { await threads.resolve(); } catch { showToast('Approved, but some comments could not be resolved. Check the open threads.', true); }
-    }
     approve.addEventListener('click', async () => {
         if (!cur || deciding || d.dataset.contentPending) return;
         const was = cur, generation = gen;
         const unsent = [...d.querySelectorAll('.ac-composer .ac-input')].find(t => t.value.trim()); // a comment typed and not sent: Approve says so once, and a second press approves without it (#16399)
         if (unsent && d.querySelector('.ac-review-drafts')) { showToast('Save or cancel the comment you are writing before approving this review.', true); unsent.focus(); return; }
         if (unsent && !draftWarned) { draftWarned = true; showToast('Your comment is not sent yet. Send it first, or press Approve again to approve without it.', true); unsent.focus(); return; }
-        draftWarned = false;
-        const threads = await chooseThreads();
-        if (threads === null || generation !== gen || cur?.hex !== was.hex) return;
+        draftWarned = false; // Approve approves: no question about the open threads, which stay as they are (task #23920, the Operator)
         deciding = true; syncHold();
-        try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); await resolveApprovedThreads(threads); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
+        try { const out = await approveRow(was.team, was.row); sayApproved(was.row.name || 'the artifact', out); if (generation !== gen || cur?.hex !== was.hex) return; show({ ...cur, state: 'approved', at: out.review?.at || new Date().toISOString() }); onApproved?.(was.row); }
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
     sendItem.addEventListener('click', async () => {
@@ -439,12 +424,9 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         const note = text.value.replace(/\s+/g, ' ').trim(), was = cur, generation = gen;
         if ([...note].length > NOTE_MAX) { error.textContent = `Keep the comment to ${NOTE_MAX} characters: it is ${[...note].length}. Your words are still here.`; return; }
         try { tray.assertReady?.(); } catch (e) { error.textContent = e.message; return; }
-        const threads = await chooseThreads();
-        if (threads === null || generation !== gen || cur?.hex !== was.hex) return;
         sending = true; syncSend(); error.textContent = '';
         try {
             const out = await approveRow(was.team, was.row, note, decisionPictures('note'));
-            await resolveApprovedThreads(threads);
             if (generation !== gen || cur?.hex !== was.hex) return;
             sayApproved(was.row.name || 'the artifact', out); announceNotice(`Approved ${shown(was.row.name || 'the artifact')}.`);
             text.value = ''; tray.clear(); openForm(false); show({ ...was, state: 'approved', at: out.review?.at || new Date().toISOString() });
