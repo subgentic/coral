@@ -102,6 +102,12 @@ func TestFeedbackFormIsCheckedBeforeAnythingIsSent(t *testing.T) {
 		{"a reply-to with a header after it", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com\r\nBcc: other@example.com"}, "reply_to"},
 		{"a reply-to with two addresses", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com,other@example.com"}, "reply_to"},
 		{"a reply-to with no dot in the domain", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@localhost"}, "reply_to"},
+		{"a reply-to with a line separator inside", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "a\u2028b@example.com"}, "reply_to"},
+		{"a reply-to with a bidi override at the end", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com\u202e"}, "reply_to"},
+		{"a reply-to with a zero-width space", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "per\u200bson@example.com"}, "reply_to"},
+		{"a reply-to with a no-break space", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "per\u00a0son@example.com"}, "reply_to"},
+		{"a reply-to with a C1 control", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "per\u0085son@example.com"}, "reply_to"},
+		{"a message of invisible characters only", map[string]any{"kind": "bug", "message": "\u202e\u200b\x00\x1b"}, "message"},
 		{"a reply-to over 254 characters", map[string]any{"kind": "feedback", "message": "hi", "reply_to": strings.Repeat("a", 250) + "@example.com"}, "reply_to"},
 	}
 	for _, c := range cases {
@@ -165,6 +171,12 @@ func TestFeedbackIsForwardedOnceWithOnlyWhatTheFormSays(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, map[string]any{"kind": "feedback", "message": "Nice", "client": "coral"}, hub.body, "unticked: no diagnostics; no reply-to when none is given")
 	assert.Equal(t, "Coral", hub.agent)
+
+	// Characters a person cannot see but a mail reader may act on are dropped before the Hub mails the message; newlines, tabs, emoji
+	// sequences (zero-width joiner) and ordinary text in any script are kept.
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "a\x00b\x1b[31mc\x07\r\nline\u202ed\u2066e\u200bf\ufeffg\u00adh\x7fi\u0085j\n\ttab \U0001F469\u200d\U0001F4BB k\u0101"})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "ab[31mc\nlinedefghij\n\ttab \U0001F469\u200d\U0001F4BB k\u0101", hub.body["message"])
 }
 
 func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {

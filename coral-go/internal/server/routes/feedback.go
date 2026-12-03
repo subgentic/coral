@@ -194,7 +194,7 @@ func validateFeedback(req feedbackRequest) (feedbackHubRequest, string, string) 
 	default:
 		return out, "kind", "kind must be bug or feedback"
 	}
-	msg := strings.TrimSpace(req.Message)
+	msg := strings.TrimSpace(cleanFeedbackText(req.Message))
 	if msg == "" {
 		return out, "message", "Write a message"
 	}
@@ -215,11 +215,26 @@ func validateFeedback(req feedbackRequest) (feedbackHubRequest, string, string) 
 	return out, "", ""
 }
 
-// plainEmailAddress is a bare address like name@example.com: no display name, no angle brackets, no spaces or control characters (a header
+// cleanFeedbackText drops what a person cannot see but a mail reader may act on: control characters other than newline and tab (NUL, ESC,
+// BEL, CR, DEL, C1) and format characters (Cf: bidi overrides and isolates, zero-width spaces, BOM, soft hyphen), except the zero-width
+// joiner and non-joiner, which emoji sequences and some scripts need. The message is passed on to Coral Hub, which mails it.
+func cleanFeedbackText(s string) string {
+	return strings.Map(func(c rune) rune {
+		switch {
+		case c == '\n' || c == '\t' || c == 0x200c || c == 0x200d:
+			return c
+		case unicode.IsControl(c) || unicode.Is(unicode.Cf, c):
+			return -1
+		}
+		return c
+	}, s)
+}
+
+// plainEmailAddress is a bare address like name@example.com: no display name, no angle brackets, no spaces, control or format characters (a header
 // cannot be added through it), with a dot in the domain.
 func plainEmailAddress(s string) bool {
 	for _, c := range s {
-		if c <= ' ' || c == 0x7f || c == '<' || c == '>' || c == ',' || c == ';' || c == '"' {
+		if c <= ' ' || unicode.IsControl(c) || unicode.IsSpace(c) || unicode.Is(unicode.Cf, c) || c == '<' || c == '>' || c == ',' || c == ';' || c == '"' {
 			return false
 		}
 	}

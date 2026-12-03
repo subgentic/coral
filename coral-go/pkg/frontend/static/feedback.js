@@ -40,7 +40,9 @@ export function mailtoHref(address, { kind, message, replyTo, diagnostics }) {
     if (!plainAddress(address)) return '';
     const subject = `Coral ${kindWord(kind)}`;
     let body = String(message || '').trim();
-    if (body.length > MAIL_BODY_MAX) body = body.slice(0, MAIL_BODY_MAX) + '\n[The message was cut to fit an email link; paste the rest here.]';
+    // cut by code point, not UTF-16 unit: half an emoji (a lone surrogate) makes encodeURIComponent throw
+    const points = Array.from(body);
+    if (points.length > MAIL_BODY_MAX) body = points.slice(0, MAIL_BODY_MAX).join('') + '\n[The message was cut to fit an email link; paste the rest here.]';
     const extra = [];
     if (replyTo) extra.push(`Reply to: ${replyTo}`);
     for (const [label, value] of diagnosticLines(diagnostics)) extra.push(`${label}: ${value}`);
