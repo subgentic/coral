@@ -1,0 +1,42 @@
+import { state } from './state.js';
+import { redrawLiveList } from './list_hooks.js';
+import { escapeAttr } from './utils.js';
+import { sessionTeamKey, sessionServer } from './server_base.js';
+import { SVGO } from './svg_open.js';
+
+// ── Pinned agents (task #23895) ───────────────────────────────────────
+// An agent pinned in the team view stays right under its team's orchestrator, above the On a task / No task groups, in the order it was pinned. The pins are the pinned_agents setting
+// (a JSON list of { team, id }, the team's key and the agent's session id), saved on the server so they hold in every browser, the Mac app and the phone; a restart moves a pin to the agent's new id
+// (the server does it, as for the saved order above). The row menu's Pin / Unpin and the team's draw (status_groups.js) read them here.
+function _pins() {
+    try { const v = JSON.parse(state.settings.pinned_agents || "[]"); return Array.isArray(v) ? v.filter(e => e && typeof e.team === "string" && typeof e.id === "string") : []; } catch { return []; }
+}
+/** The session ids pinned in a team, in the order they were pinned. */
+export const pinnedIds = team => _pins().filter(e => e.team === team).map(e => e.id);
+/** Whether this agent is pinned in its team. */
+export const isPinned = s => !!s.session_id && _pins().some(e => e.team === sessionTeamKey(s) && e.id === s.session_id);
+/** Pin the agent (at the end of its team's pins), or unpin it; saved at once. */
+export async function togglePin(s) {
+    const team = sessionTeamKey(s), id = s.session_id;
+    if (!team || !id) return;
+    const pins = _pins(), on = pins.some(e => e.team === team && e.id === id);
+    const next = on ? pins.filter(e => !(e.team === team && e.id === id)) : [...pins, { team, id }].slice(-200);
+    state.settings.pinned_agents = JSON.stringify(next);
+    redrawLiveList();
+    try {
+        await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned_agents: state.settings.pinned_agents }) });
+    } catch (e) { console.error("Failed to save the pinned agents:", e); }
+}
+
+/** Pin / Unpin in the row menu, before Move Up, when it opens (kebab_keys.js calls this): a team's agent that is not its orchestrator stays under the orchestrator, whatever its status (an asleep one too).
+ *  The menu is drawn by session_rows.js on the start path; the item is added here so the start path does not carry it. */
+export function addPin(btn, menu) {
+    const s = (state.liveSessions || []).find(x => x.session_id === btn.closest('.session-group-item')?.dataset.sessionId);
+    const up = menu.querySelector('[data-on-click="agent-move"][data-dir="up"]');
+    if (!s || s.archived || !s.board_project || /orchestrator/i.test(s.display_name || s.board_job_title || '') || !up || menu.querySelector('[data-on-click="agent-pin"]')) return;
+    const on = isPinned(s);
+    up.insertAdjacentHTML('beforebegin', `<button class="menu-item overflow-menu-item" data-on-click="agent-pin" data-session-id="${escapeAttr(s.session_id)}" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-server="${escapeAttr(sessionServer(s))}" title="${escapeAttr(on ? 'Back to its group' : 'Keep this agent under the orchestrator')}">
+                ${SVGO.o0}<path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>
+                ${on ? 'Unpin' : 'Pin to the orchestrator'}
+            </button>`);
+}
