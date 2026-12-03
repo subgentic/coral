@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const source = await readFile(new URL('../../coral-go/pkg/frontend/static/team_provider.js', import.meta.url), 'utf8');
+const { checkTeamProviders, selectTeamProvider, templateMemberProvider, TEAM_PROVIDER_TYPES } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const checks = Object.fromEntries(TEAM_PROVIDER_TYPES.map(type => [type, { found: ['codex', 'gemini'].includes(type) }]));
+assert.equal(selectTeamProvider(checks), 'codex');
+assert.equal(selectTeamProvider(checks, 'gemini'), 'agy');
+assert.equal(selectTeamProvider(checks, 'claude'), 'codex');
+const fallback = templateMemberProvider({ agent_type: 'claude', model: 'opus', flags: '--claude-only' }, { checks, type: 'codex' });
+assert.equal(fallback.agent_type, 'codex'); assert.equal(fallback.model, ''); assert.equal(fallback.flags, ''); assert.equal(fallback.permission_mode, 'acceptEdits'); assert.equal(fallback.fallback, true);
+assert.equal(templateMemberProvider({ agent_type: 'gemini' }, { checks, type: 'codex' }).agent_type, 'agy');
+const calls = [];
+const result = await checkTeamProviders('other-computer', async (server, url) => { calls.push([server, url]); const type = new URL(url, 'http://test').searchParams.get('type'); return { ok: true, json: async () => checks[type] }; });
+assert.equal(result.type, 'codex'); assert.equal(calls.length, 7); assert.ok(calls.every(([server]) => server === 'other-computer'));
+const failed = await checkTeamProviders('local', async () => { throw Error('offline'); });
+assert.equal(failed.type, ''); assert.equal(failed.unknown, true);
+assert.equal(selectTeamProvider({ codex: { found: true, refused: 'unsafe' } }), '');
+console.log('team_provider: installed default, fallback, aliases, all CLIs, target server and unknown checks pass');
