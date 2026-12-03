@@ -59,3 +59,7 @@ html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) 
     html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"])) .terminal-header-actions > :not(.agent-bar-more):not(.agent-reminders-open) { display: none !important; }
     html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"])) #popout-panel-toggle-btn { display: none !important; }
 }
+
+/* T2, round 2: a goal's title and a file's name in a list are two lines at most, then an ellipsis (the audit's two-line titles); the rest wrap as above. */
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(.ir-title > .ir-name, .gl-goal-name) { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden !important; line-height: var(--lh-ui); box-sizing: content-box; max-height: calc(2em * var(--lh-ui)); overflow-wrap: anywhere; white-space: normal; } /* a button keeps its lines past the clamp: the box is two lines tall, too */
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .ir-title:has(> .ir-name) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5em; row-gap: 0.3em; } /* the name is a box of up to two lines: what follows it goes beside it or under it, never over it */
