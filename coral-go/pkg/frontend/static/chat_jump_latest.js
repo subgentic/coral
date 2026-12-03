@@ -31,7 +31,9 @@ export function syncJumpToLatest() {
     const dist = container.scrollHeight - container.scrollTop - container.clientHeight;
     const atBottom = dist < JUMP_AT_BOTTOM_PX;
     if (atBottom && _jumpUnseen) setJumpUnseen(0);
-    p.btn.hidden = atBottom || !(dist > container.clientHeight || _jumpUnseen > 0);
+    // Pinned (state.autoScroll), the view follows the latest itself: a reply that lands before the pin scrolls is no reason to show the jump, whose lane
+    // (#16739) would shrink the chat for a frame and leave it that much short of the bottom when the jump goes again (chat_reading_position, task #24120).
+    p.btn.hidden = state.autoScroll || atBottom || !(dist > container.clientHeight || _jumpUnseen > 0);
 }
 
 function setJumpUnseen(n) {
