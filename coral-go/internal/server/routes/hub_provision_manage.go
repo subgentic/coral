@@ -328,6 +328,8 @@ func (pr *Provisioner) startSteps(ctx context.Context, p *provisionPlan) {
 		case errors.Is(err, sshprov.ErrNoTmux):
 			note.noTmux = true
 			pr.failRestart(ctx, p, "start", "Coral on that computer was set up to run its agents in tmux, but tmux is not installed there now, so Coral was not started. The last lines below start it without tmux.", err, note)
+		case macRefusalSentence(err, "start it again") != "":
+			pr.failRestart(ctx, p, "start", macRefusalSentence(err, "start it again"), err, note)
 		case errors.As(err, &se):
 			pr.failRestart(ctx, p, "start", fmt.Sprintf("Coral could not be started on that computer: its start command ended with code %d.", se.ExitCode), err, note)
 		case isConnectFailure(err):
@@ -481,6 +483,8 @@ func (pr *Provisioner) upgradeSteps(ctx context.Context, p *provisionPlan) {
 			pr.failRestart(ctx, p, "restart", portInUseSentenceFor(err), err, note)
 		case errors.Is(err, sshprov.ErrNoTmux):
 			pr.failRestart(ctx, p, "restart", "Coral on that computer was set up to run its agents in tmux, but tmux is not installed there now, so the new release was not started. The last lines below start it without tmux.", err, restartNote{port: farPort, noTmux: true})
+		case macRefusalSentence(err, "restart again") != "":
+			pr.failRestart(ctx, p, "restart", macRefusalSentence(err, "restart again"), err, restartNote{port: farPort})
 		case errors.As(err, &se):
 			pr.failRestart(ctx, p, "restart", fmt.Sprintf("The new release could not be started on that computer: its start command ended with code %d. The old release was stopped and the new one is installed.", se.ExitCode), err, restartNote{port: farPort})
 		case errors.Is(err, sshprov.ErrConnect) || errors.Is(err, sshprov.ErrHostKey) || errors.Is(err, sshprov.ErrHostKeyChanged):
