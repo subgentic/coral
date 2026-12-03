@@ -26,7 +26,7 @@ const BASE = require('./test_base').BASE;
             const got = await ev(`(() => { const l = document.querySelector('.team-no-cli'), d = window.__nt.dlg(${N.team});
                 return { inDialog: !!d && d.contains(l), text: l.textContent, rows: [...l.querySelectorAll('li')].map(li => ({ name: li.querySelector('b')?.textContent, cmd: li.querySelector('code')?.textContent, copy: !!li.querySelector('button') })),
                     toasts: window.__toasts, wide: document.documentElement.scrollWidth > innerWidth + 1, fits: l.scrollWidth <= l.clientWidth + 1 }; })()`);
-            const cmds = await ev(`import((window.__coralStatic || '/static/') + 'cli_check.js').then(m => ['claude', 'codex', 'agy', 'opencode', 'hermes', 'pi'].map(t => m.CLI_INSTALL_INSTRUCTIONS[t].cmd))`); // the Set up dialog's own commands (this runs on macOS or Linux: no Windows lines)
+            const cmds = await ev(`import((window.__coralStatic || '/static/') + 'cli_check.js').then(m => { const win = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || ''); return ['claude', 'codex', 'agy', 'opencode', 'hermes', 'pi'].map(t => { const info = m.CLI_INSTALL_INSTRUCTIONS[t]; return (win && info.winCmd) || info.cmd; }); })`); // the Set up dialog's own commands for this browser/server OS, including Windows' PowerShell installer
             assert.ok(got.inDialog, `${width}: the list is in the New team dialog`);
             assert.deepEqual(got.rows.map(r => r.name), ['Claude Code', 'Codex', 'Antigravity / Gemini', 'OpenCode', 'Hermes', 'Pi'], `${width}: the Set up dialog's six tools`);
             assert.deepEqual(got.rows.map(r => r.cmd), cmds, `${width}: each with its install command`);
