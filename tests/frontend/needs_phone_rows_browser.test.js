@@ -17,7 +17,7 @@ const { coralReady } = require('./helpers/wait');
     const team = 'phone-rows-' + Date.now().toString(36);
     const T = '#group-table-view .needs-ledger'; const late = [];
     try {
-        await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "try { localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1'); } catch (e) {}" }); // the alerts offer was made: its 45 px strip drops in above the list once the page has had no pointer or key for 1 s, and the ⋯ menu is closed here by a script click (no pointer event), so on a fresh page it landed 1 s after the More tap, just as the next tap aimed at the question, which then hit the file row above it (task #23971; needs_menu_scroll and needs_phone_proposals do the same)
         // [width, touch emulation]: the third pass is a phone-sized window whose pointer is not reported coarse (a driver that sets only the screen size, #11765): a swipe must work there too
         for (const [w, touchEmu] of [[390, true], [360, true], [390, false]]) {
             const at = `${w} px${touchEmu ? '' : ', pointer not coarse'}: `;
