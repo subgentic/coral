@@ -30,8 +30,8 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
         assert.equal(await label(), 'Stop', 'a working agent and an empty box: Stop, on a desktop too');
         const st = await ev(`(() => { const b = document.querySelector('#command-pane .btn-esc'), r = b.getBoundingClientRect(); return { shown: b.getClientRects().length > 0, name: b.getAttribute('aria-label'), text: (b.textContent + ' ' + getComputedStyle(b.querySelector('.esc-label-chat'), '::after').content).replace(/\\s+/g, ' '), bg: getComputedStyle(b).backgroundColor, w: Math.round(r.width) }; })()`);
         assert.ok(st.shown && /Stop/.test(st.name) && /"Stop"/.test(st.text) && st.bg !== 'rgba(0, 0, 0, 0)', 'the chat\'s Stop is red and says Stop while the agent works: ' + JSON.stringify(st));
-        const idle = await (async () => { await row({ working: false }); await sleep(200); return ev(`getComputedStyle(document.querySelector('#command-pane .btn-esc .esc-label-chat'), '::after').content`); })(); // sleep-ok: a frame for the page to learn the state, or the 3 s hold between two stops; there is no completion event
-        assert.ok(!/Stop/.test(idle), 'an idle agent has no Stop word: ' + idle);
+        const idle = await (async () => { await row({ working: false }); await sleep(200); return ev(`document.getElementById('command-pane').getAttribute('data-stop-now')`); })(); // sleep-ok: a frame for the page to learn the state, or the 3 s hold between two stops; there is no completion event
+        assert.equal(idle, 'false', 'an idle agent has no red Stop');
         await row({ working: true }); await sleep(200); // sleep-ok: a frame for the page to learn the state, or the 3 s hold between two stops; there is no completion event
         if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/chat-stop-desktop.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         // typing brings Send back, and Escape is then the box's own
