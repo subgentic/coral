@@ -130,7 +130,8 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
         await waitFor(`!!document.getElementById('first-team-ideas') && document.getElementById('first-team-ideas').getClientRects().length > 0`, 'the Orchestrator\'s chat with its suggestions', 40000);
         console.log(`one click to the Orchestrator's chat: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
         started = await ev(`fetch('/api/sessions/live').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.sessions || []).filter(s => s.board_label === 'demo-team').map(s => ({ name: s.name, id: s.session_id, type: s.agent_type, board: s.board_project, role: s.display_name })))`);
-        const rows = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), 'SELECT working_dir FROM live_sessions;').trim().split('\n').filter(Boolean);
+        // only the launched agent's own row: a shard's data dir also holds the sessions other suites started (#23999)
+        const rows = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT working_dir FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim().split('\n').filter(Boolean);
         check(started.length === 1 && started[0].role === 'Orchestrator' && rows.length >= 1 && rows.every(d => /coral-home[\/\\]demo-team$/.test(d)), 'one agent, the Orchestrator of demo-team, in ~/coral-home/demo-team: ' + JSON.stringify(started));
         check(await ev(`T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(started[0]?.id)}`), 'its chat is the one open');
         await waitFor(`document.querySelectorAll('#first-team-ideas button').length === 3`, 'the three suggestions in the chat', 10000);
