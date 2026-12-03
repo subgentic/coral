@@ -1,5 +1,5 @@
 // The phone's agent page (#9999, #9961 point 5, the beta tester: "no back arrow or agent list, the title bar still says Agents, the right-panel button is an unlabeled icon"): the agent's header has a back arrow
-// at the left, a 44 px target named Agents, that returns to the agent list; the panel button says what it opens (files, tasks and notes), in its name and its tooltip. 390 px with touch. A desktop has neither the arrow nor a change.
+// at the left, a 44 px target named Back to agents (Agents until task #24105), that returns to the agent list; the panel button says what it opens (files, tasks and notes), in its name and its tooltip. 390 px with touch. A desktop has neither the arrow nor a change.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { settle, coralReady } = require('./helpers/wait');
@@ -18,7 +18,7 @@ const { settle, coralReady } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await open(390, true);
         const b = await ev(`(() => { const e = document.querySelector('.terminal-header .terminal-back-btn'); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return { name: e.getAttribute('aria-label'), title: e.title, w: Math.round(r.width), h: Math.round(r.height), shown: c.display !== 'none' && r.width > 0, left: Math.round(r.left) }; })()`);
-        assert.ok(b && b.shown && b.w >= 44 && b.h >= 44 && b.name === 'Agents' && b.left <= 60, 'the agent header has a back arrow, a 44 px target named Agents, at its left edge (after the menu button, #11056): ' + JSON.stringify(b));
+        assert.ok(b && b.shown && b.w >= 44 && b.h >= 44 && b.name === 'Back to agents' && b.left <= 60, 'the agent header has a back arrow, a 44 px target named Back to agents (task #24105), at its left edge (after the menu button, #11056): ' + JSON.stringify(b));
         await ev(`document.getElementById('agent-bar-more').click(); true`); await waitFor(`document.getElementById('popout-panel-toggle-btn').getBoundingClientRect().width > 0`, 'the panel button under the row (behind ⋯ under 640 px, #11056)', 4000);
         const p = await ev(`(() => { const e = document.querySelector('.terminal-header #popout-panel-toggle-btn'); if (!e) return null; const r = e.getBoundingClientRect(); return { name: e.getAttribute('aria-label'), title: e.title, shown: r.width > 0 }; })()`);
         assert.ok(p && p.shown && /files, tasks and notes/i.test(p.name) && /files, tasks and notes/i.test(p.title), 'the panel button says what it opens: ' + JSON.stringify(p));
