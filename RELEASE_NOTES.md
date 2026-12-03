@@ -1,5 +1,66 @@
 # Release Notes
 
+## v2.1.26 — Dark by default, task preview cards everywhere, the goal page's Artifacts tab, and signed uploads over 1 MiB
+
+Built on v2.1.25. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Look and sidebar
+
+- With no saved choice, Coral opens in Dark; a saved Light, Dark or System is kept.
+- The sidebar has no Archived section: archived agents and teams are in the Inbox only.
+- Team children sit one 6 px step in from the team's chevron and name, with the status mark under the chevron.
+- An agent's name keeps at least 8 characters of room beside its chips or row buttons.
+- Every agent's initial circle in Inbox rows is one grey, with a thin ring in dark.
+
+#### Needs you and Inbox
+
+- Inbox goal rows show no #N, say "3 to review" without file names, and offer Open goal as a hover button (a row-menu item on a phone).
+- An item with no goal is a row of its own among the goals by time; there is no "Not tied to a goal" group.
+- Tapping a goal fold never lands on the row that slides under your finger.
+- Answer stays below a question's text, never over it.
+- The open question dialog has Dismiss beside Open agent for every kind of question.
+- Approve approves at once, with no question about open comments.
+
+#### Task links
+
+- Task #N links in the sidebar, goal page, artifact rows, Inbox and Activity show the chat's task preview card, with no browser tooltip drawn over it.
+
+#### Review dialog and files
+
+- Every file opens on File, a resubmission too; Changes shows only when you pick it, and your last pick is remembered.
+- An HTML page opens rendered, with no Changes or Compare.
+- The viewer and preview have a Share icon and, on this computer, Show in Finder.
+
+#### Goals
+
+- The goal page has an Artifacts tab: the team's Artifacts rows pinned to the goal, grouped by task, with Add files at the right of the toolbar.
+
+#### Chat
+
+- Typing in the chat box no longer moves the bar: Stop always says Stop and keeps its width.
+- An idle agent shows no Stop. A turn starting or ending can still change the bar's width, as before v2.1.25.
+
+#### New agent
+
+- A lone detected provider reads as a status ("Claude: ready (detected)"), not a button, with no Installed label under it.
+- Set up another provider opens Settings > Providers.
+
+#### Board and agents
+
+- An @mention names the longest member name at that place, so "@Frontend Dev 4" no longer also mentions "Frontend Dev".
+- The Orchestrator seat follows the Operator's restart of that seat.
+
+#### Hub and security
+
+- Signed uploads over 1 MiB work with the trusted-device switch on (stream-hash signing); an upload declaring more than its route allows is refused before any slot or signature check, and a busy refusal is a 429 action limit.
+
+#### Reliability
+
+- The Linux package check accepts Ubuntu's libssl3t64 3.0.13-0ubuntu3.18.
+- Several browser tests now wait for what they measure instead of timing.
+
 ## v2.1.25 — Shared rows on the goal page, a safer Live link, and agents that pick up after a restart
 
 Built on v2.1.24. A prerelease until the Operator promotes it.
