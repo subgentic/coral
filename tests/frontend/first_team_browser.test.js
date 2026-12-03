@@ -138,9 +138,14 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
         await waitFor(`/Orchestrator of your team/.test(document.body.innerText) && /What do you want to work on first\\?/.test(document.body.innerText)`, 'the Orchestrator\'s introduction rendered in its chat', 20000);
         console.log(`one click to the rendered introduction: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
         check(await ev(`!!document.getElementById('first-team-ideas') && [...document.querySelectorAll('#first-team-ideas button')].every(b => getComputedStyle(b).borderRadius !== '0px' && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)')`), 'the three suggestions are outlined pills as the mock draws them');
-        const geo = JSON.parse(await ev(`(() => { const row = document.getElementById('first-team-ideas'), prev = row.previousElementSibling, b = row.querySelector('button').getBoundingClientRect(); return JSON.stringify({ gap: Math.round(row.getBoundingClientRect().top - prev.getBoundingClientRect().bottom), h: Math.round(b.height * 10) / 10, inChat: !!row.closest('#live-history-messages'), pad: getComputedStyle(row).paddingTop, mb: getComputedStyle(prev).marginBottom, prev: prev.className }); })()`));
-        check(geo.inChat && geo.gap >= 8 && geo.gap <= 16 && geo.h >= 30 && geo.h <= 36, 'the suggestions sit in the chat right under the introduction (about 12px) and are about 33px high at 1280: ' + JSON.stringify(geo));
+        const measure = () => ev(`(() => { const row = document.getElementById('first-team-ideas'), prev = row.previousElementSibling, b = row.querySelector('button').getBoundingClientRect(); return JSON.stringify({ gap: Math.round(row.querySelector('button').getBoundingClientRect().top - prev.getBoundingClientRect().bottom), h: Math.round(b.height * 10) / 10, inChat: !!row.closest('#live-history-messages') }); })()`).then(JSON.parse);
+        const geo = await measure();
+        check(geo.inChat && geo.gap >= 11 && geo.gap <= 13 && geo.h >= 30 && geo.h <= 36, 'the suggestions sit in the chat 12px under the introduction and are about 33px high at 1280: ' + JSON.stringify(geo));
         await shot('first-team-intro-1280');
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await new Promise(r => setTimeout(r, 600));
+        const geoPhone = await measure();
+        check(geoPhone.gap >= 11 && geoPhone.gap <= 13 && geoPhone.h >= 44, 'the suggestions sit 12px under the introduction and are 44px high at 390: ' + JSON.stringify(geoPhone));
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await ev(`document.querySelector('#first-team-ideas button').click(); true`);
         check(await ev(`document.getElementById('command-input').value === 'Build a small to-do web app' && !document.getElementById('first-team-ideas')`), 'a suggestion fills the box, to send or change');
         await ev(`const i = document.getElementById('command-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); true`);
