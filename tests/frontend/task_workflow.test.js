@@ -50,11 +50,17 @@ const { removeBoards } = require('./helpers/board_cleanup');
             document.getElementById('task-artifact-content').value = '<img src=x onerror="window.artifactXSS=true">';
             document.getElementById('task-artifact-revision').value = 'rev-42'; true`);
         await clickBar('Complete');
-        await waitFor(`!document.getElementById('task-complete-message') && !!document.querySelector('#team-panel-item .team-task-extra') && document.querySelector('#team-panel-item .team-task-extra').textContent.includes('rev-42')`, 'the finished page shows the artifact revision', { timeout: 12000 });
+        // the finished page lists the text result as a Result row of its Linked list (task #23861); opened, its words are text
+        await waitFor(`!document.getElementById('task-complete-message') && [...document.querySelectorAll('#team-panel-item .team-task-linked .ir-row[data-linked-kind=Result] .ir-name')].some(n => n.textContent.trim() === 'build')`, 'the finished page lists the result', { timeout: 12000 });
+        await ev(`[...document.querySelectorAll('#team-panel-item .team-task-linked .ir-row[data-linked-kind=Result] .ir-name')].find(n => n.textContent.trim() === 'build').click(); true`);
+        await waitFor(`!!document.querySelector('dialog.linked-result-text[open] pre') && document.querySelector('dialog.linked-result-text[open] pre').textContent.includes('onerror')`, 'the result opens as text', { timeout: 5000 });
+        assert.equal(await ev(`document.querySelector('dialog.linked-result-text[open] pre img')`), null, 'the result is text, not markup');
+        await ev(`document.querySelector('dialog.linked-result-text[open]').close(); true`);
         assert.equal(await ev(`Boolean(window.artifactXSS)`), false, 'artifacts render as text');
         const result = await ev(`fetch('/api/board/workflow-browser/tasks/' + testTaskID).then(r => r.json())`);
         assert.equal(result.workflow.outcome, 'success');
         assert.equal(result.workflow.artifacts[0].name, 'build');
+        assert.equal(result.workflow.artifacts[0].revision, 'rev-42', 'the artifact keeps its revision');
         await ev(`(async()=>{
             const r=await fetch('/api/board/workflow-browser/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'Missing candidate consumer',created_by:'Operator',blocked_by:[{task_id:testTaskID,required_artifacts:['candidate']}]})});
             const error=await r.json(); window.invalidDependencyError=error.error || '';
