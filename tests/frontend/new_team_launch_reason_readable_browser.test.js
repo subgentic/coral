@@ -18,9 +18,12 @@ const BASE = require('./test_base').BASE;
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installNT(ev); await stubModels(ev);
-        await ev(`localStorage.setItem('coral-recent-dirs', JSON.stringify(['/work/payments-app'])); window.__cliFound = false; const real = window.fetch; window.fetch = (u, o = {}) => { const p = new URL(String(u), location.href); if (p.pathname === '/api/system/cli-check') return Promise.resolve(new Response(JSON.stringify((window.__cliFound || p.searchParams.get('type') !== 'claude') ? { found: true, version: '1', status: 'available' } : { found: false, status: 'missing', agent_type: p.searchParams.get('type') }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return real(u, o); }; true`);
+        await ev(`localStorage.setItem('coral-recent-dirs', JSON.stringify(['/work/payments-app'])); window.__cliFound = true; const real = window.fetch; window.fetch = (u, o = {}) => { const p = new URL(String(u), location.href); if (p.pathname === '/api/system/cli-check') return Promise.resolve(new Response(JSON.stringify(window.__cliFound ? { found: true, version: '1', status: 'available' } : { found: false, status: 'missing', agent_type: p.searchParams.get('type') }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return real(u, o); }; true`);
         await openNewTeam(ev, waitFor);
         await t.to(3, {});
+        // The selected CLI disappears after provider selection. Initially reporting another CLI
+        // installed correctly makes templates choose that provider instead of blocking launch.
+        await ev(`(async () => { window.__cliFound = false; const { _checkAgentCLI } = await import((window.__coralStatic || '/static/') + 'cli_check.js'); await Promise.all([...document.querySelectorAll('#launch-step-team .acf-cli-warning')].map(e => _checkAgentCLI('claude', e, true))); return true; })()`);
         await waitFor(`document.getElementById('launch-team-go').disabled`, 'Launch team is off while the CLI is missing', 8000);
         for (const [w, h, mobile] of [[1440, 900, false], [1280, 800, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await settle(500);
