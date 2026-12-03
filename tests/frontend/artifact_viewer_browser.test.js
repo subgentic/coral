@@ -106,7 +106,7 @@ const MD = [
             await new Promise(r => setTimeout(r, 100)); // sleep-ok: polls for the async render
             v = await ev(`(() => {
                 const d = document.querySelector('#artifact-viewer');
-                if (!d || d.hidden) return null;
+                if (!d || d.hidden || d.hasAttribute('aria-busy')) return null;
                 const body = d.querySelector('.artifact-viewer-body');
                 return {
                     title: d.querySelector('.artifact-viewer-title').textContent,
