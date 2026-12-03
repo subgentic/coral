@@ -24,6 +24,7 @@ type scriptedTool struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
 	Output  string `json:"output"`
+	Run     bool   `json:"run"` // Codex mode: run the command for real and use what it prints as the output (codex_rollout.go)
 }
 
 // loadScriptedReplies reads MOCK_AGENT_REPLIES; nil when the script is not in use or not usable.
@@ -55,20 +56,25 @@ func (t *transcript) scriptedFor(prompt string) *scriptedReply {
 		t.script = loadScriptedReplies()
 		t.scriptRead = true
 	}
+	return scriptedReplyFor(t.script, &t.unkeyed, prompt)
+}
+
+// scriptedReplyFor is the script's entry for prompt: the first keyed one it contains, else the next unkeyed one (unkeyed counts those handed out).
+func scriptedReplyFor(script []scriptedReply, unkeyed *int, prompt string) *scriptedReply {
 	lp := strings.ToLower(prompt)
-	for i := range t.script {
-		if w := strings.ToLower(strings.TrimSpace(t.script[i].When)); w != "" && strings.Contains(lp, w) {
-			return &t.script[i]
+	for i := range script {
+		if w := strings.ToLower(strings.TrimSpace(script[i].When)); w != "" && strings.Contains(lp, w) {
+			return &script[i]
 		}
 	}
 	n := 0
-	for i := range t.script {
-		if strings.TrimSpace(t.script[i].When) != "" {
+	for i := range script {
+		if strings.TrimSpace(script[i].When) != "" {
 			continue
 		}
-		if n == t.unkeyed {
-			t.unkeyed++
-			return &t.script[i]
+		if n == *unkeyed {
+			*unkeyed++
+			return &script[i]
 		}
 		n++
 	}

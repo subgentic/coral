@@ -175,7 +175,12 @@ func main() {
 	}
 
 	var tr *transcript
-	if writeTranscript {
+	var cx *codexRollout
+	if codexMode() { // the Codex CLI's rollout file, not Claude Code's transcript (codex_rollout.go)
+		if cx = newCodexRollout(os.Args[1:], model); cx != nil {
+			sayErrf("[mock-agent] codex mode, rollout: %s\n", cx.path)
+		}
+	} else if writeTranscript {
 		if tr = newTranscript(sessionID, model); tr != nil {
 			sayErrf("[mock-agent] writing a transcript: %s\n", tr.path)
 		}
@@ -185,6 +190,12 @@ func main() {
 		if os.Getenv("MOCK_AGENT_EXIT_ON_INPUT") == "1" && prompt != "ready" {
 			sayErrf("[mock-agent] exiting on input, no reply\n")
 			os.Exit(1)
+		}
+		if cx != nil {
+			if err := cx.Turn(prompt); err != nil {
+				sayErrf("[mock-agent] rollout: %v\n", err)
+			}
+			return
 		}
 		if err := tr.Turn(prompt); err != nil {
 			sayErrf("[mock-agent] transcript: %v\n", err)
