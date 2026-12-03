@@ -3,7 +3,7 @@
 // Pins: the tab is on the agent page and in its URL sub-tabs; the fields fill from the info route (the prompt and the message board only when there are some, the board as a link, the own-terminal note, an error answer says so);
 // the three sections fill from their routes and a file opens only on a click, as text; a refusal or a failure leaves a section out; an agent with no session id (the path a remote computer takes) has its fields and asks for no section;
 // a stale answer (another agent, the tab shown again) writes nothing; out-of-order files show the one clicked last; the Copy button copies the attach command; openInfoTab opens the dock on the tab; at 390 px with the root text at
-// 100% and 200%, in both themes, the buttons are 44 px, nothing runs past the panel or sideways, and a file opens from the keyboard. There is no Info dialog left in the page.
+// 100% and 200%, in both themes, the file buttons are 32 px, nothing runs past the panel or sideways, and a file opens from the keyboard. There is no Info dialog left in the page.
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -56,30 +56,31 @@ const PV = "document.getElementById('preview-body')";
         console.log('Switching to the tab fills it: the fields, then the three sections');
         await live('tab a', 'sid-1');
         await ev(`window.__answer.body = { agent_name: 'tab a', agent_type: 'claude', tmux_session_name: 'tm-1', tmux_command: 'tmux attach -t tm-1', working_directory: '/work/x', log_path: '/logs/x.log', pane_title: 'pane', git_repo: 'repo', git_branch: 'main', git_commit_hash: '0123456789abcdef', git_commit_subject: 'Fix it', prompt: 'You are a helper', board_name: 'team-a', board_label: 'Team A' }; window.switchAgenticTab('info', 'top'); true`);
-        await waitFor(`document.getElementById('info-mcp').hidden === false && document.getElementById('info-skills').hidden === false && document.getElementById('info-memory').hidden === false`, 'the three sections');
+        await waitFor(`document.getElementById('info-mcp-label').hidden === false && document.getElementById('info-skills-label').hidden === false && document.getElementById('info-memory-block').hidden === false`, 'the three sections');
         assert.equal(await ev(`document.getElementById('agentic-panel-info').classList.contains('active')`), true, 'switching to Info opens its panel');
         assert.match(await ev(`window.__reqs[0]`), /\/api\/sessions\/live\/tab%20a\/info\?agent_type=claude&session_id=sid-1$/);
-        assert.deepEqual(await Promise.all(['info-agent-name', 'info-agent-type', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-commit', 'info-prompt'].map(text)),
-            ['tab a', 'claude', 'tm-1', 'tmux attach -t tm-1', '/work/x', '/logs/x.log', 'pane', 'repo : main', '01234567 Fix it', 'You are a helper']);
-        assert.equal(await hidden('info-prompt-label'), false); assert.equal(await hidden('info-board'), false);
+        assert.deepEqual(await Promise.all(['info-agent-name', 'info-agent-type', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt'].map(text)),
+            ['tab a', 'Claude Code', 'tm-1', 'tmux attach -t tm-1', '/work/x', '/logs/x.log', 'pane', 'repo : main', '01234567', 'Fix it', 'You are a helper']);
+        assert.equal(await text('info-folder'), '/work/x', 'a folder outside the home folder is shown whole');
+        assert.equal(await hidden('info-prompt-block'), false); assert.equal(await hidden('info-row-board'), false);
         assert.equal(await ev(`document.querySelector('#info-board a').textContent`), 'Team A');
         await ev(`document.querySelector('#info-board a').click(); true`);
         assert.deepEqual(await ev(`window.__selected`), ['team-a'], 'the board link opens the board');
-        assert.equal(await hidden('info-attach-note'), true); assert.equal(await hidden('info-copy-btn'), false);
+        assert.equal(await hidden('info-attach-note'), true); assert.equal(await hidden('info-copy-btn'), false); assert.equal(await text('info-copy-btn'), 'Copy command');
 
         console.log('Copy: the attach command goes to the clipboard');
         await ev(`document.getElementById('info-copy-btn').click(); true`);
         await waitFor(`window.__copied.length === 1`, 'the copy'); assert.deepEqual(await ev(`window.__copied`), ['tmux attach -t tm-1']);
         assert.ok((await toasts()).includes('Copied to clipboard'));
 
-        console.log('A bare agent on Coral\'s own terminal: no prompt, no board, dashes for git, the note says why there is nothing to attach to');
+        console.log('A bare agent on Coral\'s own terminal: no prompt, no team, no commit row, the note says why there is nothing to attach to');
         await ev(`window.__answer.body = { agent_name: 'tab a', agent_type: 'claude', git_branch: 'dev' }; true`); await show();
-        assert.equal(await hidden('info-prompt-label'), true); assert.equal(await hidden('info-prompt'), true); assert.equal(await hidden('info-board-label'), true); assert.equal(await hidden('info-board'), true);
-        assert.equal(await text('info-git-branch'), 'dev'); assert.equal(await text('info-git-commit'), '—');
+        assert.equal(await hidden('info-prompt-block'), true); assert.equal(await hidden('info-row-board'), true);
+        assert.equal(await text('info-git-branch'), 'dev'); assert.equal(await hidden('info-row-commit'), true, 'no commit: no row, not a dash'); assert.equal(await text('info-task'), 'No task');
         assert.equal(await hidden('info-attach-note'), false); assert.equal(await hidden('info-copy-btn'), true); assert.equal(await hidden('info-tmux-command'), true);
         assert.match(await text('info-attach-note'), /nothing to attach to/);
         await ev(`window.__answer.body = { agent_name: 'x' }; true`); await show();
-        assert.equal(await text('info-git-branch'), '—');
+        assert.equal(await hidden('info-row-branch'), true, 'no git: no Branch row, not a dash');
         await ev(`window.__answer.body = { agent_name: 'tab a', agent_type: 'claude', tmux_command: 'tmux attach -t tm-1' }; true`);
 
         console.log('The info route refuses or fails: a toast and a line in the tab, no fields');
@@ -93,7 +94,8 @@ const PV = "document.getElementById('preview-body')";
         console.log('The sections: MCP servers, skills, memory files; a file opens only on a click, as text, read-only');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-mcp div')].map(d => d.textContent)`), ['github: http, user', 'files: stdio, project']);
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-skills div')].map(d => d.textContent)`), ['release-notes v2, loaded 3 times', 'old v1, loaded 1 time, removed']);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(d => d.textContent)`), ['CLAUDE.md: instructions, project']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(d => d.textContent)`), ['CLAUDE.md']);
+        assert.equal(await ev(`document.querySelector('#info-memory .info-meta').textContent`), 'Instructions · project');
         assert.equal(await ev(`!document.querySelector('.preview-tab, #preview-tabs [data-tab-id]') && !document.getElementById('info-memory-text')`), true, 'a file is opened only on a click, in the preview pane (task #23911), not inline');
         await ev(`document.querySelector('#info-memory button').click(); true`);
         await waitFor(`${PV}?.querySelector('.preview-pane-markdown')?.textContent.trim() === 'Be <b>brief</b>.'`, 'the file, rendered as Markdown, in the preview');
@@ -106,19 +108,19 @@ const PV = "document.getElementById('preview-body')";
         console.log('Refusals and failures: a section is left out and keeps nothing from the last look; an empty answer says none');
         await ev(`window.__mcp = { body: { error: 'no' }, status: 403 }; window.__sk = { body: { error: 'no' }, status: 403 }; window.__mem = { body: { error: 'no' }, status: 403 }; true`);
         await show();
-        assert.equal(await ev(`['info-mcp', 'info-skills', 'info-memory'].every(id => document.getElementById(id).hidden && document.getElementById(id).childElementCount === 0)`), true, 'a refusal shows no section');
+        assert.equal(await ev(`['info-mcp', 'info-skills', 'info-memory'].every(id => document.getElementById(id).childElementCount === 0) && ['info-mcp-label', 'info-skills-label', 'info-memory-block'].every(id => document.getElementById(id).hidden)`), true, 'a refusal shows no section');
         assert.equal(await hidden('info-tab-grid'), false, 'the fields stay');
         await ev(`window.__mcp = { body: { supported: false, servers: [] }, status: 200 }; window.__sk = { body: { skills: [] }, status: 200 }; window.__mem = { body: { files: [] }, status: 200 }; true`);
         await show();
-        assert.equal(await hidden('info-mcp'), true, 'a CLI Coral does not read has no MCP section');
-        assert.equal(await text('info-skills'), 'None loaded yet'); assert.equal(await text('info-memory'), 'None found');
+        assert.equal(await hidden('info-mcp-label'), true, 'a CLI Coral does not read has no MCP row');
+        assert.equal(await text('info-skills'), 'None yet'); assert.equal(await text('info-memory'), 'None found');
 
         console.log('No session id (what a remote computer\'s agent has): the fields, and no request for a section; no live agent: one line');
         await ev(`window.__mcp = { body: { supported: true, servers: [{ name: 'x', transport: 'stdio', scope: 'user' }] }, status: 200 }; window.__sk = { body: { skills: [{ name: 's', version: 1, loads: 1 }] }, status: 200 }; true`);
         const before = await sections();
         await live('tab remote', ''); await show();
         assert.equal(await sections(), before, 'no section request for an agent without a session id');
-        assert.equal(await hidden('info-tab-grid'), false); assert.equal(await text('info-agent-name'), 'tab a', 'its fields came from the info route'); assert.equal(await hidden('info-mcp'), true);
+        assert.equal(await hidden('info-tab-grid'), false); assert.equal(await text('info-agent-name'), 'tab a', 'its fields came from the info route'); assert.equal(await hidden('info-mcp-label'), true);
         await ev(`window.__state_.currentSession = null; true`); await show();
         assert.match(await text('info-tab-note'), /Pick an agent/); assert.equal(await hidden('info-tab-grid'), true);
 
@@ -131,7 +133,7 @@ const PV = "document.getElementById('preview-body')";
         await waitFor(`window.__reqs.filter(u => /loaded-skills/.test(u)).length > 0 && window.__reqs.length > ${held + 1}`, 'the held skills request'); // A's answer is still on its way
         await live('tab b', ''); await show(); // the tab shown for another agent that gets no sections
         await ev(`window.__releaseSk(); true`); await lookA; await turns();
-        assert.equal(await hidden('info-skills'), true, 'A\'s answer arrives after the look for B: no skills row');
+        assert.equal(await hidden('info-skills-label'), true, 'A\'s answer arrives after the look for B: no skills row');
         await ev(`window.__gateSk = new Promise(r => { window.__releaseSk = r; }); true`);
         await live('tab a', 'sid-1');
         const held2 = await askedCount();
@@ -157,7 +159,7 @@ const PV = "document.getElementById('preview-body')";
         await ev(`window.__held['sel-b'] = new Promise(r => { window.__releaseB = r; }); window.__gateSk = new Promise(r => { window.__releaseSkA = r; }); true`);
         await ev(`window.selectLiveSession('sel-b', 'claude', 'sid-b', 'local'); true`);
         await waitFor(`document.getElementById('info-agent-name').textContent === '' && document.getElementById('info-tab-grid').hidden`, 'A dropped the moment B is picked (the grid hidden, no field left)');
-        assert.equal(await ev(`['info-mcp', 'info-skills', 'info-memory'].every(id => document.getElementById(id).hidden && document.getElementById(id).childElementCount === 0)`), true, 'no section of A is left');
+        assert.equal(await ev(`['info-mcp', 'info-skills', 'info-memory'].every(id => document.getElementById(id).childElementCount === 0) && ['info-mcp-label', 'info-skills-label', 'info-memory-block'].every(id => document.getElementById(id).hidden)`), true, 'no section of A is left');
         assert.equal(await ev(`document.querySelector('#info-board a')`), null, 'A\'s board link is gone');
         await ev(`window.__sk = { body: { skills: [{ name: 'skill-of-b', version: 2, loads: 2, status: 'approved' }] }, status: 200 }; window.__mem = { body: { files: [{ id: 'b'.repeat(32), file: 'B-memory.md', kind: 'memory', level: 'user' }] }, status: 200 }; window.__releaseSkA(); window.__gateSk = null; true`);
         await turns();
@@ -165,7 +167,7 @@ const PV = "document.getElementById('preview-body')";
         await ev(`window.__releaseB(); true`);
         await waitFor(`document.getElementById('info-agent-name').textContent === 'sel-b' && document.querySelectorAll('#info-memory button').length === 1`, 'B\'s fields and memory file');
         assert.equal(await text('info-prompt'), 'prompt of sel-b'); assert.equal(await ev(`document.querySelector('#info-board a').textContent`), 'Board sel-b');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(b => b.textContent)`), ['B-memory.md: memory, user'], 'the memory files are B\'s');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(b => b.textContent)`), ['B-memory.md'], 'the memory files are B\'s');
         assert.equal(await text('info-skills'), 'skill-of-b v2, loaded 2 times');
         assert.equal(await ev(`!document.getElementById('preview-body')?.querySelector('.preview-pane-markdown, .preview-pane-code')`), true, 'no file of A is open under B');
         // A's own info answer, held and released after B is picked, is dropped too
@@ -212,6 +214,7 @@ const PV = "document.getElementById('preview-body')";
                 await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(rootPx || '')}; true`);
                 await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); true`); // the earlier cases' toasts are not part of this look
                 await show(); await waitFor(`document.querySelectorAll('#info-memory button').length === 2`, `${tag}: two files`);
+                await ev(`document.getElementById('info-sec-tech-toggle').getAttribute('aria-expanded') === 'true' || document.getElementById('info-sec-tech-toggle').click(); true`); // the long path is under Technical, closed until it is opened
                 if (rootPx) {
                     // A person's wheel must reach the long path and final section; scrollIntoView also scrolls overflow:hidden and hid this regression.
                     const wheel = await ev(`(() => {
@@ -230,7 +233,7 @@ const PV = "document.getElementById('preview-body')";
                     assert.equal(path.text, '/' + 'x'.repeat(80), `${tag}: the unbroken path is present`);
                     assert.ok(path.rects.length > 1 && path.rects.every(r => r.left >= path.box.left - 1 && r.right <= path.box.right + 1 && r.top >= path.box.top - 1 && r.bottom <= path.box.bottom + 1), `${tag}: every wrapped path line is reachable without clipping: ${JSON.stringify(path)}`);
                     await client.Input.dispatchMouseEvent({ type: 'mouseWheel', x: wheel.x, y: wheel.y, deltaX: 0, deltaY: 10000 });
-                    await waitFor(`(() => { const b = [...document.querySelectorAll('#info-memory button')].at(-1).getBoundingClientRect(), p = document.getElementById('agentic-panel-info').getBoundingClientRect(); return b.top >= p.top && b.bottom <= p.bottom; })()`, `${tag}: a wheel reaches the final Memory section`, 3000);
+                    await waitFor(`(() => { const b = document.getElementById('info-copy-btn').getBoundingClientRect(), p = document.getElementById('agentic-panel-info').getBoundingClientRect(); return b.top >= p.top && b.bottom <= p.bottom; })()`, `${tag}: a wheel reaches the last row of the Technical section`, 3000);
                 }
                 await ev(`document.querySelector('#info-memory button').focus(); true`);
                 assert.equal(await ev(`document.activeElement === document.querySelector('#info-memory button')`), true, `${tag}: the file button takes the focus (the sheet is open on the Info tab)`);
@@ -249,7 +252,7 @@ const PV = "document.getElementById('preview-body')";
                 await waitFor(`document.getElementById('agentic-panel-info').getBoundingClientRect().width > 0 && document.activeElement === document.querySelector('#info-memory button')`, `${tag}: Close returns to the Info tab with the file's button focused`);
                 {
                     const bs = await ev(`(() => { const panel = document.getElementById('agentic-panel-info'), box = panel.getBoundingClientRect(); const b = [...document.querySelectorAll('#info-memory button')]; return { h: b.map(x => Math.round(x.getBoundingClientRect().height)), inBox: b.every(x => { const r = x.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }), pressed: b.map(x => x.getAttribute('aria-pressed')) }; })()`);
-                    assert.ok(bs.h.length === 2 && bs.h.every(h => h >= 44) && bs.inBox, `${tag}: both file buttons are 44 px or taller and inside the panel: ${JSON.stringify(bs)}`);
+                    assert.ok(bs.h.length === 2 && bs.h.every(h => h >= 32) && bs.inBox, `${tag}: both file buttons are 32 px or taller (the approved mock) and inside the panel: ${JSON.stringify(bs)}`);
                 }
                 if (rootPx) assert.equal(m.fs, rootPx, `${tag}: the page really is at 200% text`);
                 if (process.env.INFO_TAB_SHOTS) require('node:fs').writeFileSync(`${process.env.INFO_TAB_SHOTS}/info-tab-390-${rootPx ? 'text200' : 'text100'}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); // evidence for a reviewer, not part of the check

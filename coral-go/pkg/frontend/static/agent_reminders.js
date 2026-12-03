@@ -21,7 +21,7 @@ export function whenWords(r) {
 const button = (text, fn, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 
 /** Mounts the section on host for the agent (its team key, session id and the name the board knows it by). Resolves when the first read is done. */
-export async function mountAgentReminders(host, team, agent) {
+export async function mountAgentReminders(host, team, agent, slots = null) { // slots: the Info tab's section head ({count, action, labelledBy}): the count and a small + Add go there, and the module draws no heading of its own (task #23924)
     if (isCloud()) return; // reminders are the person's own, on the computer: the Hub does not serve them (#19630)
     const { server, name: board } = splitKey(team);
     const list = serverUrl('/api/reminders', server);
@@ -35,16 +35,17 @@ export async function mountAgentReminders(host, team, agent) {
     const who = markHidden(agent.display_name || agent.name || 'This agent', { strict: true });
     const section = el('section', 'agent-rem');
     const title = el('h3', '', 'Reminders'); title.id = `agent-rem-title-${String(agent.session_id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
-    section.setAttribute('aria-labelledby', title.id);
+    section.setAttribute('aria-labelledby', slots ? slots.labelledBy : title.id);
     const say = el('p', 'chief-check-hint agent-rem-say'); say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
     const tools = el('div', 'chief-check-actions');
     const cards = el('div', 'agent-rem-list');
-    const add = button('New reminder', () => editor(), 'btn btn-primary agent-rem-new');
-    tools.append(add);
+    const add = slots ? button('+ Add', () => editor(), 'info-act agent-rem-new') : button('New reminder', () => editor(), 'btn btn-primary agent-rem-new');
+    if (slots) { slots.action.replaceChildren(add); add.setAttribute('aria-label', 'Add a reminder'); } else tools.append(add);
     function draw() {
         cards.replaceChildren();
         document.dispatchEvent(new CustomEvent('coral:reminders-changed', { detail: { session: agent.session_id, team: team || '', count: rows.filter(r => !r.paused && r.state !== 'off' && !(r.state === 'done' && r.schedule_kind === 'once')).length } }));
-        if (!rows.length) cards.append(el('p', 'chief-check-hint', 'No reminders yet. Add one to start.'));
+        if (slots) slots.count.textContent = String(rows.length);
+        if (!rows.length) cards.append(el('p', 'chief-check-hint', slots ? 'None. A reminder sends this agent a message at a time you choose.' : 'No reminders yet. Add one to start.'));
         for (const r of rows) {
             const card = el('section', 'chief-check-card'); card.append(el('h4', '', r.name));
             const when = el('p', 'chief-check-hint', `${whenWords(r)}${r.paused ? ' · Off' : ''} · ${who}`);
@@ -124,7 +125,7 @@ export async function mountAgentReminders(host, team, agent) {
         return dialog;
     }
     draw();
-    section.append(title, el('p', 'chief-check-hint', `What ${who} is reminded of, and when.`), tools, say, cards);
+    section.append(...(slots ? [say, cards] : [title, el('p', 'chief-check-hint', `What ${who} is reminded of, and when.`), tools, say, cards]));
     host.append(section);
     return section;
 }
