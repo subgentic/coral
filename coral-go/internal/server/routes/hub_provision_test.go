@@ -1033,3 +1033,40 @@ func TestProvEnvWaitsForARunBeforeItsFolderIsRemoved(t *testing.T) {
 	}
 	assert.True(t, finished.Load(), "the run was waited for before the test's folder went")
 }
+
+// A Mac's own refusals read as plain sentences, in setup, never "Could not start Coral" (task #23945). A wrapper around the fake ssh answers the Mac's port check and start with the exit code each refusal has.
+func TestProvisionMacStartRefusalsAreSentences(t *testing.T) {
+	for name, c := range map[string]struct{ match, code, want string }{
+		"nobody logged in": {"dev.coral.server", "8", "Log in on that Mac as this user, then run Set up again."},
+		"port unknown":     {"netstat", "3", "could not tell whether the port is free on that Mac"},
+		"not ours":         {"dev.coral.server", "10", "dev.coral.server.plist"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pe := newProvEnv(t, "known", "Darwin arm64", false)
+			real := filepath.Join(pe.dir, "ssh")
+			wrap := filepath.Join(pe.dir, "ssh-mac")
+			body := "#!/bin/sh\ncase \"$*\" in *'" + c.match + "'*) exit " + c.code + ";; esac\nexec '" + real + "' \"$@\"\n"
+			require.NoError(t, os.WriteFile(wrap, []byte(body), 0o755))
+			pe.p.runner.SSH = wrap
+			pe.p.version = "2.1.27"
+			_, v := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@box.example.com"})
+			plan := v["plan"].(string)
+			pe.do("POST", "/api/servers/provision/"+plan+"/connect", nil)
+			_, _, err := pe.p.realStartRemote(context.Background(), pe.p.plan(plan))
+			var ie *sshprov.ErrInstall
+			require.ErrorAs(t, err, &ie)
+			assert.Contains(t, ie.Msg, c.want)
+			assert.NotEqual(t, "Could not start Coral on that computer.", ie.Msg)
+		})
+	}
+}
+
+func TestMacRefusalSentenceOnlyForTheThree(t *testing.T) {
+	for _, e := range []error{sshprov.ErrNobodyLoggedIn, sshprov.ErrPortUnknown, sshprov.ErrNotOurs} {
+		s := macRefusalSentence(e, "start it again")
+		assert.NotEmpty(t, s, e)
+		assert.True(t, strings.HasSuffix(s, "start it again."), s)
+	}
+	assert.Equal(t, "", macRefusalSentence(errors.New("other"), "x"))
+	assert.Equal(t, "", macRefusalSentence(sshprov.ErrNoTmux, "x"))
+}

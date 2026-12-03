@@ -941,6 +941,9 @@ func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (s
 		if errors.Is(err, sshprov.ErrNoTmux) {
 			return "", "", fail("tmux is not installed on that computer.")
 		}
+		if sentence := macRefusalSentence(err, "run Set up again"); sentence != "" {
+			return "", "", fail(sentence)
+		}
 		return "", "", fail("Could not start Coral on that computer.")
 	}
 	id, err := pr.runner.EnsureInstanceID(ctx, p.Target)
@@ -1164,4 +1167,17 @@ func sameKeyFingerprints(held []sshprov.HostKey, echoed []string) bool {
 		want[f]--
 	}
 	return true
+}
+
+// macRefusalSentence is what a person reads when a Mac's start refused for one of its own reasons (task #23945); "" for any other error. again is how the sentence ends: what to do once it is fixed.
+func macRefusalSentence(err error, again string) string {
+	switch {
+	case errors.Is(err, sshprov.ErrNobodyLoggedIn):
+		return "Nobody is logged in at that Mac as this user, so Coral was not started: its agents need that login. Log in on that Mac as this user, then " + again + "."
+	case errors.Is(err, sshprov.ErrPortUnknown):
+		return "Coral could not tell whether the port is free on that Mac, so it was not started. Choose another port or check what is using this one, then " + again + "."
+	case errors.Is(err, sshprov.ErrNotOurs):
+		return "That Mac has a start-up file for Coral that this Coral did not write, so it was left alone and Coral was not started. Remove or rename ~/Library/LaunchAgents/dev.coral.server.plist on that Mac, then " + again + "."
+	}
+	return ""
 }
