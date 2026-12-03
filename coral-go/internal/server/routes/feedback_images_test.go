@@ -231,7 +231,7 @@ func TestFeedbackImagesLoseTheirMetadata(t *testing.T) {
 	w := hub.images[2]
 	assert.Equal(t, uint32(len(w)-8), binary.LittleEndian.Uint32(w[4:8]), "the WebP's RIFF size matches what is left")
 	assert.Equal(t, "VP8X", string(w[12:16]))
-	assert.Equal(t, byte(0x20), w[20], "the VP8X flags no longer claim EXIF or XMP; the ICC flag is kept")
+	assert.Equal(t, byte(0x00), w[20], "the VP8X flags no longer claim ICC, EXIF or XMP")
 	wd, ht, ok := webpSize(w)
 	assert.True(t, ok && wd == 8 && ht == 8, "still an 8 x 8 picture")
 }
@@ -261,4 +261,69 @@ func riffWebP(chunks ...[]byte) []byte {
 		body = append(body, c...)
 	}
 	return append(append([]byte("RIFF"), binary.LittleEndian.AppendUint32(nil, uint32(len(body)))...), body...)
+}
+
+// An animation frame keeps its picture and nothing else: an EXIF or unknown subchunk nested in an ANMF is dropped, and a frame with no
+// picture in it is refused (#620 security review).
+func TestFeedbackImageAnimationFramesKeepOnlyTheirPicture(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
+	h := feedbackHandlerFor(ts)
+	vp8l := append([]byte{0x2f, 0, 0, 0, 0}, make([]byte, 20)...)
+	binary.LittleEndian.PutUint32(vp8l[1:], uint32(7)|uint32(7)<<14)
+	frameHeader := []byte{0, 0, 0, 0, 0, 0, 7, 0, 0, 7, 0, 0, 100, 0, 0, 0} // at 0,0, 8 x 8, 100 ms
+	frame := func(subchunks ...[]byte) []byte {
+		p := append([]byte{}, frameHeader...)
+		for _, c := range subchunks {
+			p = append(p, c...)
+		}
+		return webpChunk("ANMF", string(p))
+	}
+	nested := frame(webpChunk("VP8L", string(vp8l)), webpChunk("EXIF", "GPS 51.5007,-0.1246 Jane Doe"), webpChunk("JUNK", "a marker in the frame"))
+	animated := webpExtended(0x02|0x10, webpChunk("ANIM", "\x00\x00\x00\x00\x00\x00"), nested)
+	rec := postFeedbackWithImages(h, bugReport, feedbackFile{"a.webp", "image/webp", animated})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Len(t, hub.images, 1)
+	w := hub.images[0]
+	for _, never := range []string{"GPS 51.5007", "Jane Doe", "a marker in the frame", "EXIF", "JUNK"} {
+		assert.NotContains(t, string(w), never, "the Hub never gets it")
+	}
+	assert.Equal(t, uint32(len(w)-8), binary.LittleEndian.Uint32(w[4:8]), "the RIFF size matches what is left")
+	at := bytes.Index(w, []byte("ANMF"))
+	require.Greater(t, at, 0)
+	kept := frame(webpChunk("VP8L", string(vp8l)))
+	assert.Equal(t, kept, w[at:at+len(kept)], "the frame keeps its header and its picture, with its size rewritten")
+	assert.Equal(t, byte(0x02|0x10), w[20], "the animation and alpha flags are kept")
+
+	empty := webpExtended(0x02, frame(webpChunk("EXIF", "only metadata")))
+	rec = postFeedbackWithImages(h, bugReport, feedbackFile{"b.webp", "image/webp", empty})
+	assert.Equal(t, http.StatusBadRequest, rec.Code, "a frame with no picture is refused: %s", rec.Body.String())
+}
+
+// Colour profiles are dropped from every format: one can name the device and carry free text (#620 security review).
+func TestFeedbackImagesLoseTheirColourProfile(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
+	h := feedbackHandlerFor(ts)
+	const marker = "desc Jane Doe's work laptop"
+	icc := "ICC_PROFILE\x00\x01\x01" + marker
+	app2 := append([]byte{0xFF, 0xE2, byte((len(icc) + 2) >> 8), byte(len(icc) + 2)}, icc...)
+	jpg := genJPEG(t)
+	jpg = append(append(append([]byte{}, jpg[:2]...), app2...), jpg[2:]...)
+	png := genPNG(t)
+	const afterIHDR = 8 + 12 + 13
+	png = append(append(append([]byte{}, png[:afterIHDR]...), pngChunk("iCCP", []byte("Display\x00\x00"+marker))...), png[afterIHDR:]...)
+	webp := webpExtended(0x20, webpChunk("ICCP", marker))
+	for _, img := range [][]byte{jpg, png, webp} {
+		require.Contains(t, string(img), marker, "the sample carries it")
+	}
+	rec := postFeedbackWithImages(h, bugReport, feedbackFile{"a.jpg", "image/jpeg", jpg}, feedbackFile{"b.png", "image/png", png}, feedbackFile{"c.webp", "image/webp", webp})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Len(t, hub.images, 3)
+	for i, img := range hub.images {
+		for _, never := range []string{marker, "ICC_PROFILE", "iCCP", "ICCP"} {
+			assert.NotContains(t, string(img), never, "image %d", i+1)
+		}
+	}
+	assert.Equal(t, genJPEG(t), hub.images[0], "the JPEG is its picture again")
+	assert.Equal(t, genPNG(t), hub.images[1], "the PNG is its picture again")
+	assert.Equal(t, byte(0x00), hub.images[2][20], "the VP8X ICC flag is cleared")
 }
