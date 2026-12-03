@@ -19,11 +19,7 @@ assert.equal(await ev(`(()=>{const t=document.querySelector('.gl-task .gl-name[d
 assert.equal(await ev(`[...document.querySelectorAll('.gl-subject.gl-done .gl-preview')].some(n=>n.textContent.includes('Use the short title'))`),true,'durable answer under its task');
 assert.equal(await ev(`(()=>{const r=[...document.querySelectorAll('.gl-subject[data-depth="1"] .gl-name')];return r.map(n=>n.textContent)[0]})()`),'05-launch-checklist.md'); // the goal's own file sits one level in, under no task
 assert.equal(await ev(`document.querySelector('.gl-goal-meta').textContent.includes('1 question · 3 to review')`),true);
-assert.equal(await ev(`Array.from(document.querySelectorAll('.gl-subject .ir-agent')).every(e=>e.textContent==='C'&&e.title==='Content Writer'&&e.getAttribute('aria-label')==='Open Content Writer')`),true);
-await ev(`(()=>{const nav=window.switchNavTab,select=window.selectLiveSession;window.__iconChats=[];window.switchNavTab=()=>{};window.selectLiveSession=(...args)=>window.__iconChats.push(args);for(const row of [document.querySelector('.gl-subject[data-file-key]'),document.querySelector('[data-subject-kind=question]')])row.querySelector('.ir-agent').click();window.__restoreNav=()=>{window.switchNavTab=nav;window.selectLiveSession=select};return true})()`);await waitFor(`window.__iconChats.length===2`,'both agent icons open their chat'); /* the shared row opens a chat through the app's own agent-link listener, a tick later */ await new Promise(r=>setTimeout(r,600)); /* sleep-ok: the app's agent-link listener may still call switchNavTab a tick after the chat opens; there is no event to wait for */ await ev(`window.__restoreNav();true`);
-assert.deepEqual(await ev(`window.__iconChats.map(a=>a[2])`),['writer-session','writer-session']);
-await ev(`(async()=>{window.switchNavTab('hub-inbox');await import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('goals'));})()`);
-await waitFor(`document.querySelector('.goal-decision-card')?.checkVisibility()`, 'Goals visible after agent navigation proof');
+assert.equal(await ev(`[...document.querySelectorAll('.gl-subject.ir-item .ir-agent')].every(e=>!e.getClientRects().length)`),true,'producer shortcuts move to detail pages in approved v5');
 await waitFor(`document.querySelector('.gl-state-menu button')`,'State menu');
 assert.equal(await ev(`document.querySelector('.list-bar-search-row .team-tb-pills')===null`),true,'state tabs replaced by one menu');
 assert.equal(await ev(`document.querySelector('.goals-fold-all')!==null&&document.querySelector('.inbox-folder-toolbar .agent-copy')===null`),true,'toolbar has Collapse all and no robot (mock v4, task #22678; was: fold and robot)');
@@ -33,17 +29,15 @@ assert.equal(await ev(`(()=>{const b=document.querySelector('.goal-decision-card
 if(width===390){
 const wrap=await ev(`(()=>{const n=document.querySelector('.gl-subject .gl-name'),t=n.textContent;n.textContent='a-long-file-name-for-the-phone-'.repeat(3)+'.md';const r=n.getBoundingClientRect(),line=parseFloat(getComputedStyle(n).lineHeight)||20,o={h:Math.round(r.height),line:Math.round(line),cut:n.scrollWidth>n.clientWidth+1,over:getComputedStyle(n).textOverflow,right:Math.round(r.right),card:Math.round(document.querySelector('.goal-decision-card').getBoundingClientRect().right)};n.textContent=t;return o})()`);
 assert.ok(wrap.h>=wrap.line*1.5&&!wrap.cut&&wrap.right<=wrap.card,'a long file name wraps to a second line on the phone, it is not cut (#22226): '+JSON.stringify(wrap));
-assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-subject .gl-preview')).display`),'inline'); // the quote stays on the context line of a phone row (the shared row, task #22407)
-assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-time')).display`),'flex'); // the time ends the strip under the lines
+assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-subject .gl-preview')).display`),'none'); // the quote stays on the context line of a phone row (the shared row, task #22407)
+assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-time')).display`),'none'); // the time ends the strip under the lines
 await ev(`document.querySelector('[data-subject-kind=question] .ir-more').click();true`);
 await waitFor(`document.querySelector('[data-subject-kind=question] [role=menu]:not([hidden])')`,'phone question menu');
 assert.deepEqual(await ev(`[...document.querySelectorAll('[data-subject-kind=question] [role=menuitem]')].map(b=>b.textContent)`),['Open','Dismiss','Answer']); // Dismiss follows Open, before the rest (task #22946)
 await ev(`document.querySelector('[data-subject-kind=question] .ir-more').click();true`); /* closes the menu: its own toggle (Escape belongs to the shared row's menu suite) */
 } else {
-assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-hover')).visibility`),'hidden'); // the shared row swaps its actions in by visibility (task #22407)
-await ev(`document.querySelector('.gl-task .gl-name').focus();true`);
-assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-hover')).visibility`),'visible','keyboard focus reveals task action');
-await ev(`document.activeElement.blur();true`);
+assert.equal(await ev(`getComputedStyle(document.querySelector('.gl-task .ir-hover')).display`),'none','v5 task shortcuts live on the task page');
+assert.ok(await ev(`document.querySelector('.gl-task .gc-assignee').textContent.length>0`),'Team column names the assignee');
 }
 console.log('Goals gap '+width+' '+await ev(`JSON.stringify([...document.querySelectorAll('.inbox-folder-toolbar,.gl-summary,.group-table-node')].map(n=>({c:n.className,y:n.getBoundingClientRect().y,h:n.getBoundingClientRect().height,margin:getComputedStyle(n).margin,padding:getComputedStyle(n).padding,children:[...n.children].map(c=>({c:c.className,h:c.getBoundingClientRect().height,hidden:c.hidden}))})))`));
 for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/goals-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}
@@ -69,9 +63,9 @@ console.log('Goals geometry '+width+' '+await ev(`JSON.stringify([...document.qu
 }
 await ev(`document.querySelector('.goals-fold-all').click();true`);
 assert.equal(await ev(`[...document.querySelectorAll('.goal-decision-toggle')].every(b=>b.getAttribute('aria-expanded')==='false')`),true,'fold all collapses goals');
-if(width===390)assert.equal(await ev(`(()=>{const h=document.querySelector('.gl-goal-row'),m=h.querySelector('.ir-more').getBoundingClientRect(),f=h.querySelector('.goal-decision-toggle').getBoundingClientRect();return m.width>=44&&m.height>=44&&f.width>=44&&f.height>=44&&m.right<=f.right&&h.getBoundingClientRect().height<=125})()`),true,'compact phone goal keeps 44px ⋯ beside its 44px fold (the shared row, task #22407)');
+if(width===390)assert.equal(await ev(`(()=>{const h=document.querySelector('.gl-goal-row');return h.getBoundingClientRect().height>=52&&!h.querySelector('.goal-decision-toggle').getClientRects().length})()`),true,'phone goal is a row target without a chevron in v5');
 if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/goals-'+width+'-folded.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));
-if(width===390){await ev(`document.querySelector('.gl-goal-meta').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'true','phone row tap expands');await ev(`document.querySelector('.gl-goal-meta').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'false','phone row tap folds');}
+if(width===390){await ev(`document.querySelector('.goal-decision-head').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'true','phone row tap expands');await ev(`document.querySelector('.goal-decision-head').click();true`);assert.equal(await ev(`document.querySelector('.goal-decision-toggle').getAttribute('aria-expanded')`),'false','phone row tap folds');}
 await ev(`document.querySelector('.goals-fold-all').click();true`);
 assert.equal(await ev(`[...document.querySelectorAll('.goal-decision-toggle')].every(b=>b.getAttribute('aria-expanded')==='true')`),true,'fold all expands goals');
 if(process.env.CORAL_SCREENSHOT_DIR){

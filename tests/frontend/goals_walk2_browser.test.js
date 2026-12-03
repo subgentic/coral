@@ -40,9 +40,9 @@ const team = 'walk2-' + Date.now().toString(36);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const m = await import(${S} + 'inbox_tab.js'); await m.selectInboxTab('goals'); return true; })()`);
             await waitFor(`document.querySelectorAll('#group-table-view .ir-goal').length >= 2`, `${at}the goals`, 20000);
 
-            // task #23346: a driver name with a hidden character is written out in a goal row (Nested), never drawn
-            const drv = `[...document.querySelectorAll('#group-table-view .ir-goal .ir-agent')].map(n => n.title)`;
-            assert.ok((await ev(drv)).some(t => t === 'Zed<U+202E>foo') && !(await ev(drv)).some(t => /\u202e/.test(t)), `${at}Nested goal row masks the driver: ` + JSON.stringify(await ev(drv)));
+            // v5 replaces Driver with Team; hidden-character masking remains
+            // exercised below on the unchanged Flat goal-only row.
+            assert.equal(await ev(`document.querySelectorAll('#group-table-view .goal-decision-head .ir-agent').length`),0,`${at}no driver in the compact columns`);
 
             // 11: the View menu marks the chosen view
             await ev(`document.getElementById('inbox-goals-view').click(); true`);

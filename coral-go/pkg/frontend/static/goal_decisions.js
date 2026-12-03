@@ -24,6 +24,8 @@ const { readableName, itemKey, managedHex } = await importOnce('./artifact_item.
 const { fileContext } = await importOnce('./artifact_file_context.js');
 await loadStyles('goal_decisions.css');
 await loadStyles('goal_ledger.css');
+const Compact = await importOnce('./goal_compact.js');
+await loadStyles('goal_compact.css');
 const safe = t => markHidden(String(t || ''), { strict: true });
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const entries = new Map(), folds = new Map(), foldButtons = new Set();
@@ -72,16 +74,18 @@ function counts(items) {
     return c;
 }
 /** Source-qualified cache: a failed refresh keeps the prior records with an error. */
-export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = () => {} }) {
+export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = () => {}, newGoal = () => {} }) {
     mounted?.dispose();
     const viewFlat = () => !teamPage && flat, table = teamPage && !isPhoneLayout();
-    const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ''}`), refreshers = [], visibleReads = new Map();
+    const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ' goals-compact'}`), refreshers = [], visibleReads = new Map();
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); visibleReads.get(item.target)?.(); } }, { rootMargin: '200px' }) : null;
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
-    mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => observer?.disconnect(), setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = ` · ${goals.filter(g => g.state === 'active').length} active`; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
-    const summary = el('p', 'gl-summary'); summary.append(el('strong', null, `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`), ` · ${goals.filter(g => g.state === 'active').length} active`); if (!teamPage) root.append(summary);
+    mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => observer?.disconnect(), setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active` : ''; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
+    const summary = el('p', 'gl-summary'); summary.append(el('strong', null, `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`), goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active` : ''); if (!teamPage) root.append(summary);
     const list = rowList({ kind: 'goal', label: `Goals, ${goals.length}`, fold: true, table, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ kind: 'task', label: 'Tasks of the goals, flat', cls: 'goal-decision-flat' });
     flatList.hidden = !viewFlat(); list.hidden = viewFlat(); root.append(list, flatList);
+    if (!teamPage) list.append(Compact.compactHeader());
+    if (!goals.length && !teamPage) { const empty = el('div', 'empty-state'); empty.append(el('p', 'empty-state-line', 'No goals yet. A goal says what the team is for and when it is done; tasks belong to it.'), button('btn btn-primary', 'New goal', newGoal)); list.append(empty); }
     if (table) {
         list.style.setProperty('--ir-cols', 'var(--ir-sel-cw) minmax(12rem,1fr) minmax(10rem,13rem) 100px 76px var(--ir-fold-cw)');
         list.append(rowHeader({ columns: [{ key: 'name', label: 'Goal', sort: true }, { key: 'progress', label: 'Progress', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'time', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }, { key: 'fold', label: 'Expand goal', hideLabel: true }], sort, onSort, select: selection?.all }));
@@ -121,7 +125,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const body = el('div', 'goal-decision-body'), groupId = `ir-g-${String(team).replace(/[^\w-]/g, '_')}-${g.id}`;
         const open = opener => openGoal(g, 'tasks', opener);
         card.append(body); list.append(card);
-        const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); if (open) load(false); syncFoldButtons(); }; // the library flips the group and the button in place (setFold): no redraw
+        const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); card.querySelector('.goal-decision-head')?.setAttribute('aria-expanded', String(open)); if (open) load(false); syncFoldButtons(); }; // the library flips the group and the button in place (setFold): no redraw
         const teamModel = { text: safe(teamOf(g)), run: () => openTeam(g) };
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
@@ -131,7 +135,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             const stamps = [g.updated_at || g.updatedAt, ...st.tasks.map(t => t.updated_at), ...st.items.map(a => a.review?.at || a.created_at), ...asks.map(a => a.answered_at || a.at)].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a));
             const total = allTasksOf(g.rollup || {}), tone = stateTone(g);
             const head = rowOf({ kind: 'goal', key: `g:${key}`, depth: 0, id: g.id, inheritTeam: teamPage, select: selection?.of(g), title: safe(g.title), cls: 'list-row gl-row gl-goal-row goal-decision-head', data: { 'goal-key': key, 'goal-id': String(g.id) },
-                open: { run: opener => !teamPage && opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total || teamPage ? { done: Number(g.rollup?.done) || 0, total, tone: tone === 'neutral' ? '' : tone } : undefined, team: teamModel, status: { text: safe(stateWord(g)), tone },
+                open: { run: opener => !teamPage && opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total || teamPage ? { done: Number(g.rollup?.done) || 0, total, tone: tone === 'neutral' ? '' : tone } : undefined, team: teamModel, status: { text: safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), tone },
                 context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : [])], agent: !teamPage && g.driver ? { name: safe(g.driver) } : undefined, time: (teamPage ? g.updated_at || g.updatedAt : stamps[0]) ? { at: teamPage ? g.updated_at || g.updatedAt : stamps[0] } : undefined,
                 actions: [{ label: 'Open goal', run: open }], more: [{ label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
                 fold: { open: expanded, controls: groupId, onToggle: fold, rowOpens: teamPage } }, { table }).row;
@@ -145,6 +149,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             const ctx = head.querySelector('.ir-context'); ctx?.classList.add('gl-goal-meta'); ctx?.querySelector('strong')?.classList.add('gl-waits');
             card.classList.toggle('is-collapsed', !expanded);
             const group = groupBody(groupId, expanded, `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body');
+            if (!teamPage) Compact.compactRow(head, { goal: g, reviews: c.review });
             const nodes = [head, group];
             {
                 group.append(goalBrief(safe(g.done_when || g.doneWhen || 'Not specified'), 1));
@@ -153,9 +158,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
                 group.append(...subjectRows(looseFiles, looseAsks, subject({})));
                 if (st.error) { const e = el('p', 'goal-decision-error', st.error); e.setAttribute('role', 'alert'); e.append(button('btn btn-small', 'Retry', () => load(false, true))); group.append(e); }
                 if (!st.loaded) group.append(el('p', 'goal-decision-note', st.error ? 'Decisions are unavailable.' : 'Loading…'));
-                else if (!st.tasks.length && !st.items.length && !asks.length) group.append(el('p', 'goal-decision-note', 'No tasks, review documents or questions on this goal.'));
+                else if (!st.tasks.length && !st.items.length && !asks.length) group.append(el('p', 'goal-decision-note', teamPage ? 'No tasks, review documents or questions on this goal.' : 'No tasks yet'));
                 if (st.cursor) { const more = button('btn btn-small', st.busy ? 'Loading…' : 'Load more files', () => load(true)); more.disabled = st.busy; group.append(more); }
             }
+            if (!teamPage) Compact.compactChildren(group);
             if (table) { const cell = el('div'); cell.setAttribute('role', 'cell'); cell.setAttribute('aria-colspan', selection ? '6' : '5'); cell.append(...group.childNodes); group.setAttribute('role', 'row'); group.append(cell); }
             swapRows(card, nodes);
             mounted?.paintFlat?.();
