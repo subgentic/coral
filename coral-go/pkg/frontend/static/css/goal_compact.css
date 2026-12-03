@@ -135,7 +135,7 @@
 @media (min-width: 1100px) {
  #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
  #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > .list-bar-search-wrap { grid-column: span 2; }
- #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > :is(.list-bar-search-wrap, .goals-view-switch, .goals-fold-all, .list-bar-kept, :not(.list-bar-field):not(.list-bar-sort)) { align-self: end; justify-self: start; } /* the fields line up by their labels' tops; the search box and the buttons sit on the boxes' line */
+ #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > :is(.list-bar-search-wrap, .goals-view-switch, .list-bar-kept, :not(.list-bar-field):not(.list-bar-sort)) { align-self: end; justify-self: start; } /* the fields line up by their labels' tops; the search box and the buttons sit on the boxes' line */
 }
 
 /* A narrow list gives the goal title the room (task #24032; the Inbox's own rule, #23923 G2: metadata yields first): under 40em of list (the Inbox at 1024 px with 200% text was
