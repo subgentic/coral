@@ -45,7 +45,7 @@ if (process.platform === 'win32') { console.log('agent_start_progress_browser: S
         const b = await words();
         const n1 = Number((b.title.match(/(\d+) s$/) || [])[1]);
         assert.ok(n1 >= n0 + 2, `the seconds count up: ${a.title} then ${b.title}`);
-        assert.match(b.hint, /first screen is not up yet|type below/i, 'the hint says it is coming up: ' + b.hint);
+        assert.match(b.hint, /first screen is not up\.|type below/i, 'the hint says it is coming up: ' + b.hint);
         assert.equal(await ev(`document.querySelector('#live-history-messages > .chat-empty .chat-empty-secs').getAttribute('aria-hidden')`), 'true', 'the seconds are not announced');
         // the CLI is up: Ready, then the ordinary words
         await waitFor(`((document.querySelector('#live-history-messages > .chat-empty .chat-empty-title') || {}).textContent || '') === 'Ready'`, 'Ready once the first event arrives', { timeout: 40000 }).catch(async e => { throw new Error(e.message + ' :: ' + JSON.stringify(await words())); });
