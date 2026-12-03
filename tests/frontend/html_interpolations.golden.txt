@@ -269,6 +269,7 @@
 1	list_card_parts.js	SVGO.o5
 4	list_card_parts.js	icon
 1	markdown.js	HL_MARK
+1	memory_tab.js	renderMarkdownStrict(text)
 2	message_board.js	p.message_count
 1	message_board.js	p.subscriber_count
 1	mobile.js	['summary', 'model', 'task'].map(k => switchRow({ label: `Show ${k}`, labelClass: 'list-display-option', label

@@ -153,7 +153,7 @@ function _renderToolbar(tab) {
     if (!bar) return;
     if (!tab) { bar._artifactSharing?.reset(); bar.innerHTML = ''; return; }
 
-    if (tab.kind === 'task') { bar._artifactSharing?.reset(); bar.replaceChildren(); return; }
+    if (tab.kind === 'task' || tab.mount) { bar._artifactSharing?.reset(); bar.replaceChildren(); return; }
     if (tab.kind === 'artifact') {
         bar._artifactSharing?.reset();
         for (const node of [...bar.children]) if (node.dataset.tabId !== String(tab.id)) node.remove();
@@ -258,6 +258,11 @@ export function openPreviewTab(filepath, line, opts = {}) {
     if (typeof opts.onClose === 'function') tab.onPreviewClose = opts.onClose;
     if (tab.mode === 'diff' && !tab.canDiff) tab.mode = 'preview';
     _activate(tab);
+}
+
+export function openMountedTab(filepath, mount, onPreviewClose) {
+    const tab = _newTab({ kind: 'mounted', filepath, mount, onPreviewClose });
+    _addTab(tab); _activate(tab);
 }
 
 /** Open a chat chip's image (its thumbnail was clicked, #5028, #5032) in a tab: `label` is the chip's name, `path` the server-relative route that serves the image
@@ -408,13 +413,9 @@ async function _render(tab) {
     const hex = tab.kind === 'artifact' ? (ARTIFACT_URI.exec(tab.filepath || '') || [])[1] : '';
     if (!hex) _comments?.close(); // this tab has no comments (a file, an image, a linked page)
 
-    if (tab.kind === 'task') {
-        body.replaceChildren();
-        const loading = document.createElement('p'); loading.className = 'goals-note'; loading.textContent = 'Loading task…'; body.append(loading);
-        try {
-            const { mountTaskPreview } = await importOnce('./task_preview.js');
-            if (current()) await mountTaskPreview(body, tab, { current, close: () => closeTab(tab.id), title: value => { tab.title = value; tab.filepath = value; _renderTabs(); } });
-        } catch { if (current()) loading.textContent = 'The task could not be loaded. Close it and try again.'; }
+    if (tab.kind === 'task' || tab.mount) {
+        const mount = tab.mount || (await importOnce('./task_preview.js')).mountTaskTab;
+        await mount(body, tab, { current, close: () => closeTab(tab.id), tabs: _renderTabs });
         return;
     }
 

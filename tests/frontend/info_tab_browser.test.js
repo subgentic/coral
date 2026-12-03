@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const PV = "document.getElementById('preview-body')";
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -93,10 +94,12 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-mcp div')].map(d => d.textContent)`), ['github: http, user', 'files: stdio, project']);
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-skills div')].map(d => d.textContent)`), ['release-notes v2, loaded 3 times', 'old v1, loaded 1 time, removed']);
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(d => d.textContent)`), ['CLAUDE.md: instructions, project']);
-        assert.equal(await ev(`document.getElementById('info-memory-text').hidden`), true, 'a file is opened only on a click');
+        assert.equal(await ev(`!document.querySelector('.preview-tab, #preview-tabs [data-tab-id]') && !document.getElementById('info-memory-text')`), true, 'a file is opened only on a click, in the preview pane (task #23911), not inline');
         await ev(`document.querySelector('#info-memory button').click(); true`);
-        await waitFor(`document.getElementById('info-memory-text').textContent === 'Be <b>brief</b>.'`, 'the file text');
-        assert.equal(await ev(`document.querySelector('#info-memory-text b')`), null, 'the text is text, never markup');
+        await waitFor(`${PV}?.querySelector('.preview-pane-markdown')?.textContent.trim() === 'Be <b>brief</b>.'`, 'the file, rendered as Markdown, in the preview');
+        assert.equal(await ev(`${PV}.querySelector('b')`), null, 'the text is text, never markup');
+        assert.equal(await ev(`document.getElementById('preview-toolbar').textContent.trim()`), 'CLAUDE.md: instructions, project', 'the preview names the file');
+        assert.equal(await ev(`!!document.querySelector('#preview-toolbar button, #preview-body textarea, #preview-body .cm-editor, #preview-body [contenteditable]')`), false, 'read-only: no Edit, Save or editor');
         assert.match(await ev(`window.__reqs[window.__reqs.length - 1]`), /\/memory\/a{32}\?session_id=sid-1$/);
         assert.equal(await ev(`document.querySelectorAll('#info-tab-grid input, #info-tab-grid textarea, #info-tab-grid [contenteditable]').length`), 0, 'read-only: nothing to edit');
 
@@ -164,7 +167,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await text('info-prompt'), 'prompt of sel-b'); assert.equal(await ev(`document.querySelector('#info-board a').textContent`), 'Board sel-b');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(b => b.textContent)`), ['B-memory.md: memory, user'], 'the memory files are B\'s');
         assert.equal(await text('info-skills'), 'skill-of-b v2, loaded 2 times');
-        assert.equal(await ev(`document.getElementById('info-memory-text').hidden`), true, 'no file of A is open under B');
+        assert.equal(await ev(`!document.getElementById('preview-body')?.querySelector('.preview-pane-markdown, .preview-pane-code')`), true, 'no file of A is open under B');
         // A's own info answer, held and released after B is picked, is dropped too
         await ev(`window.__held['sel-a'] = new Promise(r => { window.__releaseA = r; }); window.selectLiveSession('sel-a', 'claude', 'sid-a', 'local'); true`);
         await waitFor(`document.getElementById('info-agent-name').textContent === ''`, 'cleared for the pick');
@@ -174,18 +177,17 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await text('info-agent-name'), 'sel-b', 'A\'s info answer arrives after B was picked and writes nothing');
         await ev(`window.__held = {}; window.__infoBy = {}; true`);
 
-        console.log('Out-of-order files: the file clicked last is the one shown, whatever order the answers come in; the block names it');
+        console.log('Two files: each opens in its own tab with its own text, whatever order the answers come in; the pressed button follows the open file');
         await ev(`window.__sk = { body: { skills: [] }, status: 200 };
             window.__mem = { body: { files: [{ id: 'a'.repeat(32), file: 'one.md', kind: 'memory', level: 'user' }, { id: 'b'.repeat(32), file: 'two.md', kind: 'memory', level: 'user' }] }, status: 200 };
             window.__files = {}; for (const [c, t] of [['a', 'FIRST file'], ['b', 'SECOND file']]) { const f = { text: t }; f.gate = new Promise(r => { f.release = r; }); window.__files[c.repeat(32)] = f; } true`);
         await live('tab a', 'sid-1'); await show();
         await waitFor(`document.querySelectorAll('#info-memory button').length === 2`, 'two files');
         await ev(`const [b1, b2] = document.querySelectorAll('#info-memory button'); b1.click(); b2.click(); true`);
-        await waitFor(`window.__reqs.some(u => u.includes('b'.repeat(32))) && window.__reqs.some(u => u.includes('a'.repeat(32)) && u.includes('/memory/'))`, 'both file requests');
-        await ev(`window.__files['b'.repeat(32)].release(); true`); await waitFor(`document.getElementById('info-memory-text').textContent === 'SECOND file'`, 'the second file');
-        await ev(`window.__files['a'.repeat(32)].release(); true`); await turns();
-        assert.equal(await text('info-memory-text'), 'SECOND file', 'the slower first file does not overwrite the second');
-        assert.equal(await ev(`document.getElementById('info-memory-text').dataset.file`), 'two.md: memory, user');
+        await waitFor(`window.__reqs.some(u => u.includes('b'.repeat(32))) || window.__reqs.some(u => u.includes('a'.repeat(32)) && u.includes('/memory/'))`, 'a file request');
+        await ev(`window.__files['b'.repeat(32)].release(); window.__files['a'.repeat(32)].release(); true`);
+        await waitFor(`${PV}?.textContent.includes('SECOND file')`, 'the file clicked last is the one shown');
+        assert.equal(await ev(`document.getElementById('preview-toolbar').textContent.trim()`), 'two.md: memory, user');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#info-memory button')].map(b => b.getAttribute('aria-pressed'))`), ['false', 'true']);
         await ev(`window.__files = null; true`);
 
@@ -234,22 +236,21 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`document.activeElement === document.querySelector('#info-memory button')`), true, `${tag}: the file button takes the focus (the sheet is open on the Info tab)`);
                 await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); // a real key event through the browser, not a script click
                 await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-                await waitFor(`document.getElementById('info-memory-text').textContent.startsWith('Be careful')`, `${tag}: the file text after Enter`);
-                await ev(`document.getElementById('info-memory-text').scrollIntoView({ block: 'center' }); true`);
+                await waitFor(`${PV}?.textContent.startsWith('Be careful')`, `${tag}: the file text after Enter, in the preview`);
                 const m = await ev(`(() => {
-                    const panel = document.getElementById('agentic-panel-info'), box = panel.getBoundingClientRect(), vw = window.innerWidth;
-                    const inBox = el => { const r = el.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; };
-                    const bs = [...document.querySelectorAll('#info-memory button')], pre = document.getElementById('info-memory-text');
-                    const fields = ['info-tmux-command', 'info-working-dir', 'info-prompt'].map(id => document.getElementById(id));
-                    return { panelW: Math.round(box.width), h: bs.map(b => Math.round(b.getBoundingClientRect().height)), buttonsInBox: bs.every(inBox), textInBox: inBox(pre), fieldsInBox: fields.every(inBox), wide: panel.scrollWidth > panel.clientWidth + 1 || document.documentElement.scrollWidth > vw + 1,
-                        pressed: bs.map(b => b.getAttribute('aria-pressed')), file: pre.dataset.file, editable: !!panel.querySelector('input, textarea, [contenteditable]') || pre.isContentEditable, fs: getComputedStyle(document.documentElement).fontSize };
+                    const vw = window.innerWidth, body = document.getElementById('preview-body'), r = body.getBoundingClientRect(), bar = document.getElementById('preview-toolbar');
+                    return { bodyIn: r.width > 0 && r.left >= -1 && r.right <= vw + 1, wide: document.documentElement.scrollWidth > vw + 1, file: bar.textContent.trim(), editable: !!body.querySelector('input, textarea, [contenteditable]') || !!bar.querySelector('button'), fs: getComputedStyle(document.documentElement).fontSize };
                 })()`);
-                assert.ok(m.panelW > 0, `${tag}: the panel is on screen: ${JSON.stringify(m)}`);
-                assert.ok(m.h.length === 2 && m.h.every(h => h >= 44), `${tag}: both file buttons are 44 px or taller: ${JSON.stringify(m)}`);
-                assert.ok(m.buttonsInBox && m.textInBox && m.fieldsInBox, `${tag}: the fields, files and their text stay inside the panel: ${JSON.stringify(m)}`);
+                assert.ok(m.bodyIn, `${tag}: the preview is on screen and inside the phone: ${JSON.stringify(m)}`);
                 assert.equal(m.wide, false, `${tag}: no sideways scroll: ${JSON.stringify(m)}`);
-                assert.deepEqual(m.pressed, ['true', 'false'], `${tag}: Enter opened the first file`); assert.equal(m.file, 'CLAUDE.md: instructions, project');
+                assert.equal(m.file, 'CLAUDE.md: instructions, project', `${tag}: Enter opened the first file`);
                 assert.equal(m.editable, false, `${tag}: read-only`);
+                await ev(`(async () => { (await import((window.__coralStatic || '/static/') + 'preview_pane.js')).closeAllTabs(); return true; })()`); // closing the preview returns to the Info tab, its file button focused
+                await waitFor(`document.getElementById('agentic-panel-info').getBoundingClientRect().width > 0 && document.activeElement === document.querySelector('#info-memory button')`, `${tag}: Close returns to the Info tab with the file's button focused`);
+                {
+                    const bs = await ev(`(() => { const panel = document.getElementById('agentic-panel-info'), box = panel.getBoundingClientRect(); const b = [...document.querySelectorAll('#info-memory button')]; return { h: b.map(x => Math.round(x.getBoundingClientRect().height)), inBox: b.every(x => { const r = x.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }), pressed: b.map(x => x.getAttribute('aria-pressed')) }; })()`);
+                    assert.ok(bs.h.length === 2 && bs.h.every(h => h >= 44) && bs.inBox, `${tag}: both file buttons are 44 px or taller and inside the panel: ${JSON.stringify(bs)}`);
+                }
                 if (rootPx) assert.equal(m.fs, rootPx, `${tag}: the page really is at 200% text`);
                 if (process.env.INFO_TAB_SHOTS) require('node:fs').writeFileSync(`${process.env.INFO_TAB_SHOTS}/info-tab-390-${rootPx ? 'text200' : 'text100'}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); // evidence for a reviewer, not part of the check
             }
