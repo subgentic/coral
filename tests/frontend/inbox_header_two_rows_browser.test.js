@@ -1,3 +1,4 @@
+// Compact Goals exception #23923: its search is reachable inside Filters. Other folders retain #23103.
 // Task #23103 (the Operator: "the spacing is a bit off for all of these"): every Inbox view's header is two rows at a desktop width. Row 1 is the title (Needs you: its two tabs, on one line), row 2 is the search at the left with the view's filters right after it, left-aligned; nothing floats beside the title and the page never scrolls sideways. A view's own actions (New goal, Collapse all) keep the right edge. Same spots on every view. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
@@ -31,6 +32,14 @@ const AGENTS = [
             await Emulation.setDeviceMetricsOverride({ width: w, height: 820, deviceScaleFactor: 1, mobile: false });
             for (const key of ['needs', 'activity', 'saved', 'goals', 'artifacts', 'tasks']) {
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(key)})).then(() => true)`); await ev(framesJs(14));
+                if (key === 'goals') { // #23923 G1: search lives inside Filters, not under the title.
+                    await ev(`document.getElementById('inbox-goals-toggle').click();true`);
+                    await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens');
+                    const g = await ev(`(() => { const bar = document.querySelector('${T} .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), b = q.getBoundingClientRect(); return { title:bar.querySelector('h2')?.textContent, panelOpen:!panel.hidden, search:{l:b.left,r:b.right,w:b.width,h:b.height}, rowH:row.getBoundingClientRect().height, over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
+                    if (!(g.title === 'Goals' && g.panelOpen && g.search.w >= 158 && g.search.h > 0 && g.search.l >= 0 && g.search.r <= g.iw && g.rowH <= 64 && g.over <= 0)) failures.push(`${w} goals: compact row and reachable search must fit ` + JSON.stringify(g));
+                    await ev(`document.getElementById('inbox-goals-toggle').click();true`);
+                    continue;
+                }
                 const g = await ev(`(() => { const R = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; }; const bar = document.querySelector('${T} .inbox-folder-toolbar'); if (!bar) return null; const shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && R(e).r - R(e).l > 4;
                     const title = [...bar.querySelectorAll('.inbox-needs-tabs, .inbox-folder-head:not(.sr-only)')].find(shown), search = bar.querySelector('.list-bar-search-wrap'), tb = R(bar);
                     const ctl = [...bar.querySelectorAll('button, .goals-chip, input[type=checkbox], select')].filter(e => shown(e) && !e.closest('.list-bar-menu, .list-bar-search-wrap, .inbox-needs-tabs, .goals-new, .fold-all') && !e.matches('.goals-new, .fold-all, .inbox-needs-tab') && !e.parentElement.closest('button')).map(e => ({ ...R(e), n: String(e.className).slice(0, 24) })).sort((a, b) => a.l - b.l);
@@ -45,6 +54,6 @@ const AGENTS = [
             }
         }
         assert.equal(failures.length, 0, failures.join('\n'));
-        console.log('PASS every Inbox view header is a title row and a search + filters row');
+        console.log('PASS Inbox headers retain two rows; compact Goals exposes its bounded search through Filters');
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
