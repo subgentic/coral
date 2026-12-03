@@ -67,3 +67,13 @@
 .team-step-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--text-secondary); font-size: var(--fs-md); }
 .team-step-nav strong { color: var(--text-primary); }
 #launch-step-team .launch-stage-sub { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* No coding tool installed (task #23974): the tools and their install commands above the templates; a long command wraps, never runs sideways. */
+.team-no-cli { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.team-no-cli[hidden] { display: none; }
+.team-no-cli-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
+.team-no-cli-lead, .team-no-cli-status { margin: 0 0 8px; color: var(--text-secondary); font-size: var(--fs-md); }
+.team-no-cli-status:empty { display: none; }
+.team-no-cli .cli-install-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: var(--fs-md); line-height: var(--lh-body); }
+.team-no-cli .cli-install-list li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.team-no-cli .cli-install-list b { display: inline-block; min-width: 10rem; }
+.team-no-cli .cli-install-list code { overflow-wrap: anywhere; }
