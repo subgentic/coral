@@ -41,8 +41,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         // and a real click opens the row
         const r = await ev(`(() => { const b = document.querySelector('${T} .nl-row .nl-file-open').getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: r.x, y: r.y }); await client.Input.dispatchMouseEvent({ type: 'mousePressed', x: r.x, y: r.y, button: 'left', buttons: 1, clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x: r.x, y: r.y, button: 'left', buttons: 0, clickCount: 1 });
-        await ev(framesJs(10));
-        check(await ev(`!!document.querySelector('.artifact-viewer-close, .artifact-viewer')`), 'a real click on the row opens it after the selection and the redraw');
+        await waitFor(`!!document.querySelector('.artifact-viewer-close, .artifact-viewer')`, 'a real click on the row opens it after the selection and the redraw', 8000).then(() => check(true, 'a real click on the row opens it after the selection and the redraw'), () => check(false, 'a real click on the row opens it after the selection and the redraw')); // the viewer is a lazy module: its first open takes longer than a fixed count of frames on a cold Linux box
     } finally { await removeBoards(ev, ['sel']).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('inbox_row_selection_browser: ok');
