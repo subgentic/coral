@@ -126,7 +126,7 @@ func cmdGoalBrief(st *boardState, args []string) {
 		other.Project = board // the page's own team: the server decides whether this agent may read it
 		st = &other
 	}
-	data := goalCall("GET", goalPath(st, id, ""), nil, "reading the goal", http.StatusOK)
+	data := goalCall("GET", goalPath(st, id, "")+"?"+readsAs(), nil, "reading the goal", http.StatusOK)
 	var g map[string]any
 	if err := json.Unmarshal(data, &g); err != nil {
 		fmt.Fprintln(os.Stderr, err)

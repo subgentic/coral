@@ -20,6 +20,10 @@ import (
 // the "@" mentions in it are the ones the notice means.
 func (h *BoardHandler) buildAssignmentNotification(ctx context.Context, project string, task *board.Task, assignee string, reassigned bool) string {
 	title := h.noticeText(ctx, project, task.Title)
+	// A task held in a backlog goal (#23898) is announced to nobody: a path that must keep a board line about it keeps one that mentions no one.
+	if task.GoalHeld && task.GoalID != nil {
+		return fmt.Sprintf("[Task #%d held; %s] %s", task.ID, board.BacklogGoalWords(*task.GoalID), title)
+	}
 	if task.Status == "blocked" {
 		owner := "unassigned"
 		if assignee != "" {
@@ -210,6 +214,11 @@ func (h *BoardHandler) NudgeTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refusal := board.HeldRefusal(task); refusal != nil {
+		errBadRequest(w, refusal.Error())
+		return
+	}
+
 	var text string
 	switch task.Status {
 	case "pending":
@@ -304,7 +313,7 @@ func (h *BoardHandler) RemindTask(w http.ResponseWriter, r *http.Request) {
 				if getErr != nil || current == nil || current.AssignedTo == nil || (current.Status != "pending" && current.Status != "in_progress") {
 					return
 				}
-				if current.Parked(time.Now()) {
+				if current.Quiet(time.Now()) {
 					continue // parked: no reminder while it is (#4175 step 3)
 				}
 				_ = h.sendTaskNudge(ctx, project, *current.AssignedTo, typedPeriodicReminder(current.ID, current.Title))

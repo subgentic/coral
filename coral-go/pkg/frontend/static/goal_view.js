@@ -38,6 +38,7 @@ const linkedDd = (text, server, checklist = true, team = '') => { // checklist: 
     return d;
 }; // a coral://artifacts/<hex> in a goal's words is a link (#11416)
 const { openDetailPane, closeDetailPane } = await importOnce('./detail_pane.js'); // the one shared pane (#8914): a goal's task or artifact opens in it, beside the list
+const Backlog = await importOnce('./goal_backlog.js');
 const { moreMenu } = await importOnce('./more_menu.js'); // lazy: its failure is retried (the shared More menu, #13119)
 const DT = await importOnce('./data_table.js');
 const { el } = DT;
@@ -184,17 +185,21 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
             act.push({ key: 'move', cls: 'btn goals-move', label: 'Move to another team', aria: `Move to another team: ${g.title}`, run: () => importOnce('./goal_operator_dialogs.js').then(m => m.openMoveGoal({ project: model.project, goal: g, openTasks: W.openTasksOf(g.rollup), onClose: () => backToAction('.goals-move'),
                 onMoved: async (out, label) => { showToast(`Goal given to ${label} as goal #${out.goal.id}`); closeGoal(); await loadGoals(); } })) });
         }
-        if (W.isOpenGoal(g)) act.push({ key: 'close', cls: 'btn btn-primary goals-close', label: 'Mark done', aria: `Mark done: ${g.title}`, run: () => openClose(g) }); // named for its goal (#15166: the button says Mark done, as the task asks; its dialog is still the Close dialog)
+        const backlog = Backlog.isBacklog(g);
+        if (backlog) act.push({ key: 'start', cls: 'btn btn-primary goals-start', label: 'Start goal', aria: `Start goal: ${g.title}`, run: () => Backlog.startGoal(model.project, g, { onStarted: async () => { await loadGoals(); focusDetail(); } }) });
+        if (['active', 'blocked'].includes(g.state)) act.push({ key: 'backlog', cls: 'btn goals-to-backlog', label: 'Move to backlog', aria: `Move to backlog: ${g.title}`, run: () => Backlog.moveToBacklog(model.project, g, { onMoved: loadGoals, onClose: () => backToAction() }) });
+        if (W.isOpenGoal(g)) act.push({ key: 'close', cls: 'btn btn-primary goals-close', label: backlog ? 'Close goal' : 'Mark done', aria: `${backlog ? 'Close goal' : 'Mark done'}: ${g.title}`, run: () => openClose(g) }); // named for its goal (#15166: the button says Mark done, as the task asks; its dialog is still the Close dialog)
         else if (W.isClosedGoal(g)) act.push({ key: 'reopen', cls: 'btn goals-reopen', label: 'Reopen', run: () => reopenGoal(g) });
         if (W.isOpenGoal(g) && !(g.rollup && g.rollup.done > 0) && !act.some(a => a.key === 'notyet')) { // nothing done and the goal does not look done: the commonest next step is Add task, not Mark done (#16636, walk 27 F8)
             for (const a of act) { if (a.key === 'close') a.cls = 'btn goals-close'; if (a.key === 'add') a.cls = 'btn btn-primary goals-add-task'; }
         }
         const makeBtn = a => { const b = btn(a.cls, a.label, a.run); if (a.aria) b.setAttribute('aria-label', a.aria); if (a.title) b.title = a.title; return b; };
         // One header at every width (#15832, design G1): Add task and Mark done (Reopen for a closed goal) are the buttons, Mark done the one blue; the rest is in More (the way to the team page, Not yet, Edit goal, Change driver, Move to another team; on a phone Copy for an agent too).
-        for (const k of ['add', 'close', 'reopen']) { const a = act.find(x => x.key === k); if (a) acts.append(makeBtn(a)); }
+        if (backlog) for (const a of act) { if (a.key === 'add') a.cls = 'btn goals-add-task'; } // Start goal is the one blue button of a backlog goal (#23898)
+        for (const k of backlog ? ['start', 'add'] : ['add', 'close', 'reopen']) { const a = act.find(x => x.key === k); if (a) acts.append(makeBtn(a)); }
         const menuItems = [];
         if (teamLink) menuItems.push({ key: 'team', cls: 'goal-team-link', href: teamLink, label: 'Open on team page', aria: `Open ${keyLabel(team)} on team page`, run: () => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(team, id)) });
-        for (const k of ['notyet', 'edit', 'driver', 'move']) { const a = act.find(x => x.key === k); if (a) menuItems.push(a); }
+        for (const k of ['notyet', 'edit', 'driver', 'move', 'backlog', ...(backlog ? ['close'] : [])]) { const a = act.find(x => x.key === k); if (a) menuItems.push(a); }
         if (phone) menuItems.push({ key: 'copy', cls: 'goal-copy-agent', label: 'Copy for an agent', title: 'Copies a line to paste to an agent: it runs coral-board goal brief for this goal', run: () => { copyText(agentCopyText('goal', W.agentBriefLine(g))).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)); } });
         if (menuItems.length) acts.append(moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' }));
         row.append(acts); main.append(row);
@@ -209,6 +214,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         const copyBtn = agentCopyButton('goal', () => W.agentBriefLine(g), { className: 'goal-copy-agent' }); // the robot: copies the goal's line and where in the docs to read (#15063)
         if (!phone) line.append(copyBtn); // on a phone it is in the header's More menu (#13119)
         main.append(line);
+        const heldNote = backlog ? Backlog.pageNote(Backlog.heldCount(g.rollup)) : g.state === 'active' ? Backlog.startedNote(model.project, g.id) : '';
+        if (heldNote) { const note = el('p', `goals-note goal-backlog-note${backlog ? '' : ' goal-started-note'}`, heldNote); note.setAttribute('role', 'note'); main.append(note); }
         const startup = el('div'); main.append(startup); stopStartupWaits?.(); stopStartupWaits = bindStartupWaits(startup, model.project);
         const closedLine = C.closedByLine(g); // who closed it, so a goal an agent closed is not mistaken for one the person closed (#15244)
         if (closedLine) { const c = el('p', `goals-note goals-closed-by${g.closedBy && g.closedBy !== 'Operator' ? ' goals-closed-by-agent' : ''}`, closedLine); c.setAttribute('role', 'note'); main.append(c); }
@@ -358,7 +365,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         else {
             const ctx = { goalTitleOf: gid => (goalById(gid) || {}).title || `Goal ${gid}`, openGoal: () => {}, noGoal: '' };
             const tb = TR.taskBar(st, { contextKey: `${model.project}:goal:${g.id}`, actions: TB.taskBulkActions(model.project, () => { st.selected.clear(); st.anchor = null; loadTasks(g.id); }), ...(phone ? { iconBar: true, clearLabel: 'Cancel' } : {}) }, () => { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; drawPage(); });
-            const rowsEl = TR.taskRows(TR.sortTasks(shown, st.sort, ctx), { project: model.project, phone, st, ctx, scoped: true, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; drawPage(); },
+            const rowsEl = TR.taskRows(TR.sortTasks(shown, st.sort, ctx), { project: model.project, phone, st, ctx, scoped: true, held: Backlog.isBacklog(g) ? Backlog.heldRow : null, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; drawPage(); },
                 onSelect: () => { tb.draw(); Toolbar.mountSelection(bar, st.selected.size ? tb.bar : null); },
                 open: task => openPreviewTask(task, rowsEl.querySelector(`.ir-row[data-task-id="${task.id}"] .ir-name`)), openFiles: task => openPreviewTask(task, rowsEl.querySelector(`.ir-row[data-task-id="${task.id}"] .ir-name`)) });
             rowsEl.setAttribute('aria-label', `Tasks of ${g.title}, ${shown.length}`);

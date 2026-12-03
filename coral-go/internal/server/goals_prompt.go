@@ -16,7 +16,7 @@ func boardGoalsPromptBlock(bs *board.Store) func(boardName string) string {
 	return func(boardName string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		goals, err := bs.ListGoals(ctx, boardName, board.GoalListQuery{Limit: 6})
+		goals, err := bs.ListGoals(ctx, boardName, board.GoalListQuery{States: []string{board.GoalActive, board.GoalBlocked}, Limit: 6}) // never the backlog (#23898)
 		if err != nil || len(goals) == 0 {
 			return ""
 		}

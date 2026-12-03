@@ -58,7 +58,22 @@
 
 .goals-compact .gc-comments svg { width:12px;height:12px; }
 
+/* Backlog keeps the approved Start shortcut on hover/focus; a phone uses
+ * the visible Start goal bar inside the expanded group. */
+:root .goals-compact .list-row.gc-row .ir-side > .gc-start-action { display: none; grid-column: 7; justify-self: end; min-height: var(--gc-action-h); padding: 0 10px; }
+:root .goals-compact .goal-backlog-row:is(:hover,:focus-within) .ir-side > .gc-start-action { display: inline-flex; align-items: center; }
+:root .goals-compact .goal-backlog-row:is(:hover,:focus-within) .ir-side > .ir-time { display: none; }
+.goals-compact .goal-decision-list-rows .ir-prog.goal-held-count::before { display: none; }
+:root .goals-compact .list-row.gc-row.goal-backlog-row .ir-name { color: var(--text-secondary); font-weight: var(--fw-medium); }
+:root .goals-compact .list-row.gc-row.gl-held .ir-name { color: var(--text-secondary); }
+.goals-compact .goal-backlog-row .ir-kind-goal { --ir-tone: var(--text-secondary); }
+.goals-compact .goal-backlog-row .ir-kind-goal path { fill: none; stroke: currentColor; stroke-width: 1; }
+.goals-compact .gl-held .ir-kind-task { --ir-tone: var(--text-secondary); }
+.goals-compact .goal-section { font-size: var(--fs-base); }
 @media (max-width: 767px) {
+ :root .goals-compact .goal-backlog-row:is(:hover,:focus-within) .ir-side > .gc-start-action { display: none; }
+ .goals-compact .goal-section { flex-wrap: wrap; min-height: var(--control-touch-height); }
+ .goals-compact .goal-section-note { display: none; }
 .goals-compact .gc-heading { display: none; }
  :root .goals-compact .goal-decision-list-rows .list-row.gc-row { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 8px 12px 8px calc(14px + var(--ir-depth)*22px); min-height: 52px; }
  :root .goals-compact .list-row.gc-row .ir-title { grid-column: 1; display: flex; align-items: flex-start; min-height: 0; padding: 0; gap: 6px; overflow: visible; }

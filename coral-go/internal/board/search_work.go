@@ -20,6 +20,8 @@ type WorkQuery struct {
 	Limit    int
 	Relaxed  bool // a hit holds ANY of the words, best first (the near matches offered when nothing holds all of them, #19476)
 	Oldest   bool // oldest first (the limit then keeps the oldest); the default is the best match, then newest
+	// HideBacklog leaves out the goals in the backlog: a search by an agent that is not the Orchestrator (#23898).
+	HideBacklog bool
 }
 
 // WorkHit is one task or goal that matched, in the one shape every source of the search shares.
@@ -142,6 +144,9 @@ func (s *Store) SearchWork(ctx context.Context, q WorkQuery) (hits []WorkHit, mo
 		match, matchArgs := matcher(terms, "title", "outcome", "done_when", "closed_reason")
 		sqlText := `SELECT id, title, outcome, done_when, closed_reason, state, updated_at FROM board_goals WHERE board_id = ? AND ` + match
 		args := append([]any{q.Board}, matchArgs...)
+		if q.HideBacklog {
+			sqlText += " AND state != '" + GoalProposed + "'"
+		}
 		if q.State != "" {
 			cl, ca := stateClause("state", q.State, openGoalStates)
 			sqlText += cl

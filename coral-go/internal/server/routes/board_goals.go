@@ -43,7 +43,7 @@ func goalError(w http.ResponseWriter, err error) bool {
 	switch ge.Code {
 	case board.ErrGoalNotFound.Code, board.ErrGoalTaskNotFound.Code:
 		status = http.StatusNotFound
-	case board.ErrGoalClosed.Code, board.ErrGoalAlreadyClosed.Code, board.ErrGoalNotClosed.Code, "goal_limit":
+	case board.ErrGoalClosed.Code, board.ErrGoalAlreadyClosed.Code, board.ErrGoalNotClosed.Code, board.ErrGoalWorkUnderWay.Code, board.ErrGoalTaskUnderWay.Code, "goal_limit":
 		status = http.StatusConflict
 	}
 	writeError(w, status, ge.Code, ge.Message)
@@ -229,7 +229,7 @@ func (h *BoardHandler) CreateGoal(w http.ResponseWriter, r *http.Request) {
 // the goal is already written.
 func (h *BoardHandler) announceGoalDriver(project, actor string, g *board.Goal, before string) {
 	driver := strings.TrimSpace(g.Driver)
-	if driver == "" || board.SameIdentity(driver, before) || board.SameIdentity(driver, actor) {
+	if g.State == board.GoalProposed || driver == "" || board.SameIdentity(driver, before) || board.SameIdentity(driver, actor) {
 		return
 	}
 	id, title := g.ID, g.Title
@@ -312,6 +312,13 @@ func (h *BoardHandler) ListGoals(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		q.Limit = n
+	}
+	if h.backlogHidden(r, project) {
+		var nothingLeft bool
+		if q.States, nothingLeft = withoutBacklog(q.States); nothingLeft {
+			writeJSON(w, http.StatusOK, &board.GoalPage{Goals: []board.Goal{}})
+			return
+		}
 	}
 	page, err := h.bs.GoalPage(r.Context(), project, q)
 	if errors.Is(err, board.ErrBadTaskListQuery) {
@@ -447,6 +454,10 @@ func (h *BoardHandler) GetGoal(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if g.State == board.GoalProposed && h.backlogHidden(r, project) {
+		writeError(w, http.StatusForbidden, "goal_backlog", fmt.Sprintf("goal #%d is in the backlog: only the Operator and the team's Orchestrator read it", g.ID))
+		return
+	}
 	// The requests this goal sent that were accepted (#7361): where it asked, never what the other team made of it (no task, count or title). The cap is 20; the total says how many more.
 	h.markMadeByOrchestrator(r.Context(), project, g)
 	h.attachGoalNews(r, g)
@@ -523,16 +534,22 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 			g.Images = kept
 		}
 	}
-	if beforeState == board.GoalProposed && g.State == board.GoalActive {
-		h.announceGoalToOrchestrator(project, actor, g) // a proposed goal was not told; it is when it becomes one the team works on (#11866)
+	started := beforeState == board.GoalProposed && g.State != board.GoalProposed
+	if started {
+		h.announceStart(r.Context(), project, actor, g) // a proposed goal was not told; it is when it becomes one the team works on (#11866)
+		h.announceReleasedTasks(project, g.Released)    // and the owners of its held tasks, once (#23898)
+	} else if g.Backlog != nil && g.Backlog.ToBacklog && !g.Closed() {
+		h.announceToBacklog(r.Context(), project, actor, g)
 	}
 	if (beforeState == board.GoalDone || beforeState == board.GoalDropped) && g.State != beforeState && !g.Closed() { // reopened (#15244): the team reads it on the board, as it reads a close
 		h.postGoalLine(r, project, actor, "Goal #"+strconv.FormatInt(g.ID, 10)+" \""+g.Title+"\" is reopened: it is open again and its tasks carry on")
 	}
-	if body.Driver != nil {
+	if started {
+		h.announceGoalDriver(project, actor, g, "") // a backlog goal's driver was told nothing: it is now
+	} else if body.Driver != nil {
 		h.announceGoalDriver(project, actor, g, before)
 	}
-	if line := goalEditedLine(actor, g, wasTitle, wasOutcome, wasDoneWhen); line != "" { // the team reads who changed the goal's words, and the new words (#15284, walk 16 H1)
+	if line := goalEditedLine(actor, g, wasTitle, wasOutcome, wasDoneWhen); line != "" && g.State != board.GoalProposed { // a backlog goal's words are not put before the team (#23898)
 		h.postGoalLine(r, project, actor, line)
 	}
 	h.markMadeByOrchestrator(r.Context(), project, g)
@@ -586,6 +603,10 @@ func (h *BoardHandler) CloseGoal(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, refused)
 		return
 	}
+	wasBacklog := false
+	if cur, err := h.bs.GetGoal(r.Context(), project, id); err == nil {
+		wasBacklog = cur.State == board.GoalProposed
+	}
 	g, open, err := h.bs.CloseGoalBy(r.Context(), project, id, reason, body.State, actor)
 	if err != nil {
 		if !goalError(w, err) {
@@ -597,7 +618,9 @@ func (h *BoardHandler) CloseGoal(w http.ResponseWriter, r *http.Request) {
 	if open == 1 {
 		noun = "open task"
 	}
-	h.postGoalLine(r, project, actor, "Goal #"+strconv.FormatInt(g.ID, 10)+" \""+g.Title+"\" is closed as "+g.State+": "+g.ClosedReason+" ("+strconv.Itoa(open)+" "+noun+" left)")
+	if !wasBacklog { // a goal the team was never shown is closed without a line to it (#23898)
+		h.postGoalLine(r, project, actor, "Goal #"+strconv.FormatInt(g.ID, 10)+" \""+g.Title+"\" is closed as "+g.State+": "+g.ClosedReason+" ("+strconv.Itoa(open)+" "+noun+" left)")
+	}
 	h.retireGoalAsks(r, project, actor, g)
 	if actor == board.OperatorName && humanInputCaller(r) {
 		h.recordActivity(r, board.ActGoalDone, "goal", strconv.FormatInt(g.ID, 10), project, g.Title, g.State+": "+g.ClosedReason)
@@ -640,6 +663,7 @@ func (h *BoardHandler) SetTaskGoal(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.goalActor(w, r, project, body.SubscriberID); !ok {
 		return
 	}
+	was, _ := h.bs.GetTask(r.Context(), project, taskID)
 	if err := h.bs.SetTaskGoal(r.Context(), project, taskID, goal); err != nil {
 		if !goalError(w, err) {
 			errInternalServer(w, err.Error())
@@ -650,6 +674,9 @@ func (h *BoardHandler) SetTaskGoal(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errTaskStore(w, err)
 		return
+	}
+	if was != nil && was.GoalHeld && !task.GoalHeld && task.AssignedTo != nil && *task.AssignedTo != "" { // moved out of the backlog: its owner is told now (#23898)
+		h.announceReleasedTasks(project, []board.ReleasedTask{{TaskID: task.ID, Assignee: *task.AssignedTo}})
 	}
 	writeJSON(w, http.StatusOK, task)
 }
