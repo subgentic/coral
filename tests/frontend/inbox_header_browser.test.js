@@ -89,7 +89,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     await ev(`document.querySelector('.gl-state-menu>button').click();true`);
                     await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`,'Goals State menu replaces old quick-filter pills');
                     const states=await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(n=>n.textContent)`);
-                    check(`${name}: State menu preserves All and all five goal-state choices`,states.length===6&&['All','Active','Blocked','Proposed','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))),JSON.stringify(states));
+                    check(`${name}: State menu preserves All and all five goal-state choices`,states.length===6&&['All','Active','Blocked','Backlog','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))),JSON.stringify(states));
                     await ev(`document.querySelector('.gl-state-menu>button').click();true`);
                 }
                 if (key === 'tasks') {

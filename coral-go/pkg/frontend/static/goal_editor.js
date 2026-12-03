@@ -166,16 +166,19 @@ export function openGoalEditor(opts = {}) {
     for (const f of [t, desc, d]) f.addEventListener('input', refresh);
     if (edit) { t.value = edit.title || ''; desc.value = edit.outcome || ''; d.value = edit.doneWhen || ''; desc.dispatchEvent(new Event('input')); }
     refresh(); gSummary.textContent = edit ? '' : 'Nothing to look at';
-    const go = btn('btn btn-primary', edit ? 'Save changes' : 'Create goal'); go.type = 'submit';
+    const go = btn('btn btn-primary', edit ? 'Save changes' : 'Start goal'); go.type = 'submit';
+    let toBacklog = false; // which of the two the person pressed: Start goal (and Enter), or Add to backlog (#23898)
+    const later = edit ? null : btn('btn goal-add-backlog', 'Add to backlog', () => { toBacklog = true; form.requestSubmit(go); });
     const cancel = btn('btn', 'Cancel', () => dlg.close());
     const previewBtn = btn('btn btn-quiet goal-preview-toggle', 'Preview', () => togglePreview()); previewBtn.setAttribute('aria-pressed', 'false'); previewBtn.title = 'See how the goal will read on its page';
-    const actions = el('div', 'goals-actions'); actions.append(previewBtn, cancel, go);
+    const actions = el('div', 'goals-actions'); actions.append(previewBtn, cancel, ...(later ? [later] : []), go);
+    if (later) main.append(el('p', 'goals-note goal-backlog-hint', 'In the backlog you can add tasks and name agents for them. Nobody is told until you start the goal.'));
     // the Preview: the goal as its page will show it (the title, the state, the driver, the description as Markdown-lite, done when, the pictures), drawn the same way (goal_text.js); Edit goes back
     const pane = el('section', 'goal-preview'); pane.hidden = true; pane.setAttribute('aria-label', 'Preview of the goal'); let previewUrls = [];
     const drawPreview = async () => {
         for (const u of previewUrls) URL.revokeObjectURL(u); previewUrls = [];
         const who = dr.selectedOptions[0] && dr.value ? dr.selectedOptions[0].textContent : '', teamName = keyLabel(project);
-        const state = el('span', 'goal-preview-state', 'Proposed'), h = el('h2', 'goal-preview-title', t.value.trim() || 'Untitled goal'); h.tabIndex = -1; if (!t.value.trim()) h.classList.add('goal-preview-blank');
+        const state = el('span', 'goal-preview-state', 'New'), h = el('h2', 'goal-preview-title', t.value.trim() || 'Untitled goal'); h.tabIndex = -1; if (!t.value.trim()) h.classList.add('goal-preview-blank');
         const meta = el('p', 'goal-preview-meta', [who ? `Driver: ${who}` : 'No driver yet', teamName].join(' \u00b7 '));
         const dl = el('dl', 'facts goals-facts');
         const dd = el('dd'); dl.append(el('dt', null, 'Description'), dd);
@@ -214,7 +217,7 @@ export function openGoalEditor(opts = {}) {
         if (!r.ok || !/^[0-9a-f]{64}$/.test(String(j.hex || ''))) throw new Error((j && typeof j.error === 'string' && j.error) || `The picture was not stored (HTTP ${r.status}).`);
         return { hex: j.hex, name: String(j.name || ''), contentType: String(j.content_type || blob.type), size: Number(j.size) || blob.size };
     };
-    const sync = () => { go.disabled = !!tray && (tray.busy() || tray.failed()); picLab.textContent = tray && tray.items().length ? `Pictures \u00b7 ${tray.items().length}` : 'Pictures'; }; // Create waits for a picture going up, and for a failed one to be removed
+    const sync = () => { go.disabled = !!tray && (tray.busy() || tray.failed()); if (later) later.disabled = go.disabled; picLab.textContent = tray && tray.items().length ? `Pictures \u00b7 ${tray.items().length}` : 'Pictures'; }; // Create waits for a picture going up, and for a failed one to be removed
     if (edit) {
         tray = createFieldPictures({ project, field: 'description', initial: edit.images || [], uploadPicture: uploadImage, includeDraft: false, hintWhenAdded: true });
         tray.attach(pics, desc); tray.listen(sync); pics.append(tray.node);
@@ -230,6 +233,7 @@ export function openGoalEditor(opts = {}) {
     pick.addEventListener('change', () => { if (tray) tray.clear('The pictures were taken out: they were stored on the other team.'); project = pick.value; dr.disabled = true; dr.replaceChildren(new Option('Loading this board\'s agents…', '')); loadDrivers(); });
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const backlog = toBacklog; toBacklog = false;
         err.textContent = tErr.textContent = '';
         if (!t.value.trim()) { tErr.textContent = 'A goal needs a title.'; t.setAttribute('aria-invalid', 'true'); t.setAttribute('aria-describedby', tErr.id); t.focus(); return; }
         t.removeAttribute('aria-invalid'); t.removeAttribute('aria-describedby');
@@ -253,15 +257,16 @@ export function openGoalEditor(opts = {}) {
             return;
         }
         try {
-            const gw = await importOnce('./goal_wake.js').catch(() => null), sleeper = gw && await gw.sleepingOrchestrator(project, { fresh: true }); // a sleeping team's Orchestrator reads nothing: ask before the goal goes in (task #22812)
+            const gw = backlog ? null : await importOnce('./goal_wake.js').catch(() => null), sleeper = gw && await gw.sleepingOrchestrator(project, { fresh: true }); // a sleeping team's Orchestrator reads nothing: ask before the goal goes in (task #22812)
             if (sleeper) await gw.askWake(dlg, project, sleeper); // Wake, or Not now: the goal is created either way, and its page says the team is asleep
-            const r = await goalWrite(project, 'goal_create', 0, '/goals', 'POST', createBody({ title: t.value, description: desc.value, doneWhen: d.value, driver: dr.value, images: tray ? tray.hexes() : [], by: OPERATOR_ID }));
+            const r = await goalWrite(project, 'goal_create', 0, '/goals', 'POST', createBody({ title: t.value, description: desc.value, doneWhen: d.value, driver: dr.value, images: tray ? tray.hexes() : [], by: OPERATOR_ID, backlog }));
             if (!r.ok) throw await failure(r);
             dlg.close();
             const made = await r.json().catch(() => null), told = !!(made && made.orchestrator_told_at && !made.orchestrator_waiting); // a board notice can wait for a stopped Orchestrator (#16372)
-            const toast = showToast(told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.', false, undefined, opts.openGoal && made && made.id ? { action: { label: 'Open goal', onClick: () => opts.openGoal(project, made.id) } } : {}); // a view that lists no new goal (Flat tasks) still gets the person to it
+            const words = backlog ? 'Added to the backlog. Nobody is told until you start the goal.' : told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.';
+            const toast = showToast(words, false, undefined, opts.openGoal && made && made.id ? { action: { label: 'Open goal', onClick: () => opts.openGoal(project, made.id) } } : {}); // a view that lists no new goal (Flat tasks) still gets the person to it
             if (!told) toast.classList.add('expanded'); // keep the delivery timing visible on a phone (#16372)
-            if (opts.onCreated) await opts.onCreated(project, told);
+            if (opts.onCreated) await opts.onCreated(project, told, backlog);
         } catch (ex) { err.textContent = `The goal was not created: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false; sync(); }
     });
     dlg.addEventListener('close', () => { clearTimeout(summaryTimer); for (const u of previewUrls) URL.revokeObjectURL(u); if (tray) tray.destroy(); dlg.remove(); if (opts.onClose) opts.onClose(); });

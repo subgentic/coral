@@ -28,7 +28,7 @@ func (s *Store) DueTaskReminders(ctx context.Context, now time.Time) ([]Task, er
 		FROM board_tasks
 		WHERE remind_at IS NOT NULL AND reminded_at IS NULL AND remind_at <= ?
 		  AND status IN ('pending', 'in_progress', 'blocked', 'review_pending')
-		  AND NOT `+parkedSQL+`
+		  AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
 		ORDER BY remind_at, id`, now.UTC().Format(time.RFC3339))
 	return tasks, err
 }

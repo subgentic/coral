@@ -9,7 +9,9 @@ export const FILTERS = ['All', ...STATES].map(w => w.toLowerCase());
 const word = (s) => { const t = String(s || '').trim(); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''; };
 
 /** The chip's label for a filter: "All", "Active", ... */
-export const filterLabel = (f) => word(f);
+export const filterLabel = (f) => (f === 'proposed' ? BACKLOG : word(f));
+/** A proposed goal is the Operator's backlog (task #23898): a person reads "Backlog" wherever the state is shown. */
+const BACKLOG = 'Backlog';
 
 /** A goal's state as the card says it: "Blocked on the Operator" when the routes name who or what it waits for, "Blocked" alone when they do not, else the state's word. Unknown states come back as sent, capitalised. */
 export function stateWord(goal) {
@@ -18,7 +20,7 @@ export function stateWord(goal) {
         const on = String((goal && goal.blockedOn) || '').trim();
         return on ? `Blocked: ${on}` : 'Blocked';
     }
-    return s;
+    return s === 'Proposed' ? BACKLOG : s;
 }
 
 /** Unknown Hub states keep a neutral pill, including names inherited from Object.prototype. */
@@ -57,12 +59,13 @@ export const statusClass = (w) => `goal-state-task-${({ 'In progress': 'active',
 
 /** What the page's status region says once after a chip is pressed: "Showing all 5 goals", "Showing 1 blocked goal", "No dropped goals". */
 export function filterAnnouncement(which, count) {
+    if (which === 'proposed') return count ? `Showing ${count} backlog ${count === 1 ? 'goal' : 'goals'}` : 'No goals in the backlog';
     if (!count) return which === 'all' ? 'No goals yet' : `No ${which} goals`;
     return which === 'all' ? `Showing all ${plural(count, 'goal', 'goals')}` : `Showing ${count} ${which} ${count === 1 ? 'goal' : 'goals'}`;
 }
 
 /** The list's line when a filter shows nothing, and the button that clears it: { text: "No dropped goals", action: "Show all 4" }. */
-export const filteredEmpty = (which, total) => ({ text: `No ${which} goals`, action: `Show all ${total}` });
+export const filteredEmpty = (which, total) => ({ text: which === 'proposed' ? 'No goals in the backlog' : `No ${which} goals`, action: `Show all ${total}` });
 
 /** The list's line when the board has no goals at all. */
 export const noGoalsText = 'No goals yet. A goal says what the team is for and when it is done; tasks belong to it.';
@@ -148,19 +151,3 @@ export function agentBriefLine(goal) {
 export const waitingReviewsHead = n => `${n} ${n === 1 ? 'file' : 'files'} for review on this goal ${n === 1 ? 'is' : 'are'} still waiting for you.`;
 export const waitingReviewsStay = n => `${n === 1 ? 'It stays' : 'They stay'} in Needs you after the goal is closed.`;
 export const waitingReviewsLine = n => `${n} ${n === 1 ? 'file' : 'files'} for this goal ${n === 1 ? 'is' : 'are'} waiting for your review.`;
-
-/** What the Hub's goal preview says, by its word (#13503, coral-hub's contract): one plain sentence for each, in the editor's own error line. The word is the Hub's (`{error: word}`); the sentence is ours. */
-export const PREVIEW_WORDS = {
-    preview_required: 'The Hub needs to check this change first. Reload the page and try again.',
-    preview_invalid: 'This was not the change the Hub checked, so nothing was changed. Try again.',
-    preview_expired: 'The Hub\'s check of this change ran out. Try again.',
-    preview_used: 'This change was already made.',
-    outcome_unknown: 'The computer restarted before this was sent, so nothing was changed. Refresh the list and try again.',
-    mode_too_low: 'Coral Hub\'s access to this computer is below Interact, so nothing was changed. The owner of the computer can raise it.',
-    bad_request: 'The Hub did not accept this change. Check the text and try again.',
-    busy: 'The Hub is busy with other changes. Try again in half a minute.',
-    too_many_requests: 'Too many changes in a minute. Try again in half a minute.',
-    preview_unavailable: 'This computer has not finished starting, so the Hub cannot check changes yet. Try again in a moment.',
-    unreachable: 'The Hub cannot reach this computer right now. Try again in a moment.',
-    too_large: 'That text is too long for the Hub to check.',
-};

@@ -130,7 +130,9 @@ func (h *BoardHandler) MoveGoal(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "close_failed", fmt.Sprintf("the goal was copied to the other team as goal #%d, but this one could not be closed: close it by hand", fresh.ID))
 		return
 	}
-	h.announceMove(ctx, project, to, old, fresh, open)
+	if old.State != board.GoalProposed { // a goal in the backlog moves without a line to either team (#23898)
+		h.announceMove(ctx, project, to, old, fresh, open)
+	}
 	h.announceGoalToOrchestrator(to, "Operator", fresh)
 	h.announceGoalDriver(to, "Operator", fresh, "")
 	h.markMadeByOrchestrator(ctx, to, fresh)

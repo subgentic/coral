@@ -4,7 +4,7 @@ import * as W from '../../coral-go/pkg/frontend/static/goal_words.js';
 assert.deepEqual(W.FILTERS, ['all', 'active', 'blocked', 'proposed', 'done', 'dropped']);
 assert.equal(W.filterLabel('blocked'), 'Blocked'); assert.equal(W.filterLabel('all'), 'All');
 assert.equal(W.stateWord({ state: 'active' }), 'Active');
-assert.equal(W.stateWord({ state: 'proposed' }), 'Proposed');
+assert.equal(W.stateWord({ state: 'proposed' }), 'Backlog');
 assert.equal(W.stateWord({ state: 'done' }), 'Done'); assert.equal(W.stateWord({ state: 'dropped' }), 'Dropped');
 assert.equal(W.stateWord({ state: 'blocked', blockedOn: 'the Operator' }), 'Blocked: the Operator', 'named: on whom');
 assert.equal(W.stateWord({ state: 'blocked', blockedOn: '  ' }), 'Blocked', 'nothing named: Blocked alone');

@@ -1,4 +1,4 @@
-// A goal for a sleeping team (task #22812, the Inbox-only walk, High): Create goal asks "Wake <team>'s Orchestrator?" with Wake / Not now when the team's Orchestrator is asleep (the shared confirm dialog, drawn
+// A goal for a sleeping team (task #22812, the Inbox-only walk, High): Start goal asks "Wake <team>'s Orchestrator?" with Wake / Not now when the team's Orchestrator is asleep (the shared confirm dialog, drawn
 // over the New goal dialog), Wake uses the wake route and the goal is created as before, Not now creates it without waking, an awake team is never asked, and the open goal's page says "Team asleep" with a Wake
 // button until it wakes. Real board and goals on the isolated dev server; the Orchestrator's live row and its wake route are a stub (no agent is started). 1280 and 390, dark and light.
 const assert = require('node:assert/strict');

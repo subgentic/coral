@@ -87,7 +87,7 @@ func (h *BoardHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 	})
 	warning := ""
 	if edit.AssignedTo != nil {
-		warning = h.assigneeRestWarning(r.Context(), project, *edit.AssignedTo) // a task given to a member that will not read it now says so (#17657)
+		warning = h.heldOrRestWarning(r.Context(), project, task, *edit.AssignedTo)
 	}
 	writeJSON(w, http.StatusOK, withWarning(task, warning))
 }
@@ -191,6 +191,9 @@ func (h *BoardHandler) announceTaskEdit(ctx context.Context, project string, rea
 	h.postNotice(ctx, project, fmt.Sprintf("[Task #%d edited] %s", task.ID, h.noticeText(ctx, project, task.Title)))
 	assignee := taskAssignee(task)
 	nudged := false
+	if task.GoalHeld {
+		return // held in a backlog goal (#23898): the edit line is all the board hears
+	}
 	parked := task.Parked(time.Now()) // a parked task is set aside: nobody is nudged to start it (#5183)
 	switch {
 	case prevStatus == "pending" && task.Status == "blocked":
@@ -291,7 +294,7 @@ func (h *BoardHandler) AmendTask(w http.ResponseWriter, r *http.Request) {
 			h.announceTaskTextEdit(context.Background(), project, body.SubscriberID, beforeTextTask, task)
 		}
 		notice := fmt.Sprintf("[Task #%d amended to revision %d] %s", task.ID, task.Revision, h.noticeText(context.Background(), project, task.Title))
-		if task.AssignedTo != nil && *task.AssignedTo != "" {
+		if task.AssignedTo != nil && *task.AssignedTo != "" && !task.GoalHeld {
 			notice += fmt.Sprintf(" — @%s reread task detail before acting", *task.AssignedTo)
 		}
 		h.postNotice(context.Background(), project, notice)
@@ -371,11 +374,13 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			}
 			notification = fmt.Sprintf("%s[Task #%d reassigned — now unassigned] %s — run 'coral-board task claim' to pick it up", tag, task.ID, h.noticeText(ctx, project, task.Title))
 		}
-		h.postNotice(ctx, project, notification)
+		if !task.GoalHeld { // held in a backlog goal (#23898): its new owner is told when the goal starts
+			h.postNotice(ctx, project, notification)
+		}
 		if movedReview && current != "" && !strings.EqualFold(current, body.Assignee) {
 			h.postNotice(ctx, project, fmt.Sprintf("@%s Review task #%d (the review of #%d) moved to %s: you are off that review, and your verdict on it is no longer asked for.", current, task.ID, task.Workflow.ReviewOf, body.Assignee))
 		}
-		if body.Assignee != "" && task.Status == "pending" && !task.Parked(time.Now()) {
+		if body.Assignee != "" && task.Status == "pending" && !task.Quiet(time.Now()) {
 			if hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, body.Assignee, task.ID); !hasActive {
 				h.sendTaskNudge(ctx, project, body.Assignee, taskClaimNudge(task.ID))
 			}
@@ -385,7 +390,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 		reblocked, _ := h.bs.ReblockDownstreamTasks(ctx, project, task.ID)
 		for _, t := range reblocked {
 			assignee := ""
-			if t.AssignedTo != nil {
+			if t.AssignedTo != nil && !t.GoalHeld {
 				assignee = *t.AssignedTo
 			}
 			msg := fmt.Sprintf("[Task #%d blocked] %s", t.ID, h.noticeText(ctx, t.BoardID, t.Title))
@@ -406,7 +411,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, withWarning(task, h.assigneeRestWarning(r.Context(), project, body.Assignee))) // a task given to a member that will not read it now says so (#17657)
+	writeJSON(w, http.StatusOK, withWarning(task, h.heldOrRestWarning(r.Context(), project, task, body.Assignee)))
 }
 
 // PublishTask transitions a draft task to pending or blocked.
@@ -446,7 +451,9 @@ func (h *BoardHandler) PublishTask(w http.ResponseWriter, r *http.Request) {
 	if task.AssignedTo != nil {
 		assignee = *task.AssignedTo
 	}
-	if task.Status == "blocked" {
+	if task.GoalHeld {
+		// published into a goal in the backlog (#23898): nobody is told until the goal starts
+	} else if task.Status == "blocked" {
 		h.goBG(func() {
 			deps, _ := h.bs.GetTaskDependencies(context.Background(), task.ID)
 			blockerList := formatBlockerList(deps)

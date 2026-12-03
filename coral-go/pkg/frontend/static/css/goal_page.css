@@ -3,3 +3,9 @@
 /* The goal's progress line over its tabs is the goal rows' own (task #23710); here it has a line of room under the details. The Tasks tab's toolbar keeps the team toolbar's look with a gap under it. */
 .goal-main > .ir-prog { display: flex; align-items: center; margin: 14px 0 6px; --ir-track: color-mix(in srgb, var(--text-primary) 16%, transparent); } /* out of a row list: the list's track colour */
 .goal-tasks-bar { margin-bottom: 8px; }
+/* The backlog (task #23898): the note at the top of a goal's page, the line a start leaves there, and what Move to backlog says. */
+.goal-main .goal-backlog-note { border: 1px solid var(--border); border-left: 3px solid var(--text-secondary); border-radius: var(--radius-md); background: var(--bg-secondary); padding: 9px 12px; }
+.goal-main .goal-started-note { border-color: color-mix(in srgb, var(--success) 35%, var(--border)); border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.goal-backlog-dialog .goal-backlog-moved { border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border)); border-left: 3px solid var(--success); border-radius: var(--radius-md); padding: 9px 12px; }
+.goal-backlog-refused ul { margin: 6px 0; padding-left: 18px; }
+.goal-backlog-refused p { margin: 0; }

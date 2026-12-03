@@ -20,7 +20,7 @@ func (h *SessionsHandler) restartNote(ctx context.Context, p *restartPlan) strin
 	}
 	var mine []board.Task
 	for _, t := range tasks {
-		if t.AssignedTo != nil && *t.AssignedTo == p.subscription.SubscriberID && heldStatus[t.Status] {
+		if t.AssignedTo != nil && *t.AssignedTo == p.subscription.SubscriberID && ownsOpen(t) {
 			mine = append(mine, t)
 		}
 	}
@@ -29,6 +29,9 @@ func (h *SessionsHandler) restartNote(ctx context.Context, p *restartPlan) strin
 
 // heldStatus are the states of a task its assignee still owns: one waiting on review or blocked is not "no task" (#17478).
 var heldStatus = map[string]bool{"in_progress": true, "pending": true, "blocked": true, "review_pending": true}
+
+// ownsOpen is a task the note and the handoff name as its assignee's: not finished, and not held in a backlog goal (#23898), which is nobody's to carry on.
+func ownsOpen(t board.Task) bool { return heldStatus[t.Status] && !t.GoalHeld }
 
 // restartNoteText is the words of the note; tasks are the ones assigned to the agent that are not finished.
 func restartNoteText(name, subscriber string, tasks []board.Task) string {

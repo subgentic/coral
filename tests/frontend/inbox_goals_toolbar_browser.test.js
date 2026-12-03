@@ -63,11 +63,11 @@ const GOALS = [
             { // task #22851 (Codex Designer MUST on review #22847): at 390 the Goals count is the header's capsule beside the title, as Activity and Saved (task #22711, the shared pill), not a line under the toolbar; 1280 keeps its line
                 const sum = await ev(`(() => { const s = document.querySelector('#group-table-view .gl-summary'); return { line: !!s && s.getClientRects().length > 0, text: s ? s.textContent.replace(/\\s+/g, ' ').trim() : '', pill: [...document.querySelectorAll('.phone-count-pill')].some(p => p.getClientRects().length) }; })()`);
                 if (mobile) {
-                    await waitFor(`/^2 goals$/.test(document.querySelector('#top-phone-bar .phone-count-pill')?.textContent.trim() || '')`, `${label}: the header's count pill says 2 goals`, 8000).catch(() => {});
-                    let err = ''; try { await assertCountPill(ev, `${label} Goals`, /^2 goals$/); } catch (e) { err = e.message; }
-                    check(`${label}: the count is the header's capsule beside "Goals" ("2 goals", the shared pill of task #22711)`, !err, err);
+                    await waitFor(`/^3 goals$/.test(document.querySelector('#top-phone-bar .phone-count-pill')?.textContent.trim() || '')`, `${label}: the header's count pill says 3 goals`, 8000).catch(() => {});
+                    let err = ''; try { await assertCountPill(ev, `${label} Goals`, /^3 goals$/); } catch (e) { err = e.message; }
+                    check(`${label}: the count is the header's capsule beside "Goals" ("3 goals", the shared pill of task #22711)`, !err, err);
                     check(`${label}: no count line under the toolbar (the header says it)`, !sum.line, JSON.stringify(sum));
-                } else check(`${label}: 1280 is unchanged: the line under the toolbar says "2 goals · 2 active" and there is no header pill`, sum.line && sum.text === '2 goals · 2 active' && !sum.pill, JSON.stringify(sum));
+                } else check(`${label}: 1280 is unchanged: the line under the toolbar says "3 goals · 2 active · 1 in the backlog" and there is no header pill`, sum.line && sum.text === '3 goals · 2 active · 1 in the backlog' && !sum.pill, JSON.stringify(sum));
             }
             await pick('all'); // the rest of this suite includes open and finished goals
             await waitFor(`document.querySelectorAll('.goal-decision-title').length === 5`, 'all five goals including the finished one', 10000); await settle(300);
@@ -87,7 +87,7 @@ const GOALS = [
             const g = await geometry();
             check(`${label}: the Goals page has a search box named "Search goals" and the Filters icon in the same row, to its right`, g && g.qName === 'Search goals' && (mobile ? g.searchW === 0 : g.sameRow && g.right) && /Filters/.test(g.toggleName), JSON.stringify(g));
             if (mobile) check(`${label}: the pills are not in the row (one select in the Filters sheet since #8700), the page's box is not drawn (the top pill is the search, #13591), nothing is wider than the screen`, g && !g.select && !g.pills && g.searchW === 0 && g.over <= 0, JSON.stringify(g));
-            else check(`${label}: the state pills are in the row (All, Active, Blocked, Proposed, Done, Dropped) with their counts`, g && !g.pills && (await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(b => b.textContent.trim()).join('|')`)) === 'All 5|Active 2|Blocked 1|Proposed 1|Done 1|Dropped 0');
+            else check(`${label}: the state pills are in the row (All, Active, Blocked, Backlog, Done, Dropped) with their counts`, g && !g.pills && (await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(b => b.textContent.trim()).join('|')`)) === 'All 5|Active 2|Blocked 1|Backlog 1|Done 1|Dropped 0');
 
             await pick('blocked'); await settle(300);
             check(`${label}: the Blocked pill shows only the blocked goal`, JSON.stringify(await titles()) === JSON.stringify(['Cut the cold start']), JSON.stringify(await titles()));
@@ -127,7 +127,7 @@ const GOALS = [
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
             await waitFor(`/Close the old board/.test(document.body.innerText)`, `${label}: the saved Done pill lists the finished goal`, 10000); await settle(600);
             const saved = await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(b=>b.textContent.trim()).join('|')`);
-            check(`${label}: after a reload with Done saved, the other pills still count every goal (#14663)`, /All 5/.test(saved) && /Active 2/.test(saved) && /Blocked 1/.test(saved) && /Proposed 1/.test(saved) && /Done 1/.test(saved), saved);
+            check(`${label}: after a reload with Done saved, the other pills still count every goal (#14663)`, /All 5/.test(saved) && /Active 2/.test(saved) && /Blocked 1/.test(saved) && /Backlog 1/.test(saved) && /Done 1/.test(saved), saved);
             await pick('all'); await settle(600);
         }
     } finally { await client.close(); }

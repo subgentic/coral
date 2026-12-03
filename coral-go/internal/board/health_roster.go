@@ -284,7 +284,7 @@ func (s *Store) AutoAsleepNeeds(ctx context.Context, boards map[string]bool) ([]
 				need = true
 			}
 			for _, t := range tasks {
-				if t.Status == "pending" && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
+				if t.Status == "pending" && !t.GoalHeld && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
 					need = true
 				}
 			}
