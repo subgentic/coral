@@ -45,6 +45,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
             await load({ claude: 'in' });
             check(/Launch your first team\s+A team is a group of AI agents that work together on this computer\. You talk to one of them, the Orchestrator, and it brings in the others\.\s+Launch your first team\s+✓\s*Claude Code found on this computer\.\s+Coral makes a new folder for the team, .*coral-home[\/\\]demo-team\. You can change all of this later\./.test(await text()), `${tag}: the card's words: ` + await text());
             check(await ev(`!document.querySelector('#group-table-view .nl-row') && ![...document.querySelectorAll('#group-table-view .gt-toolbar, #group-table-view .list-bar, #group-table-view .view-tabs')].some(e => e.getClientRects().length)`), `${tag}: no toolbar, tabs or list over the one item`);
+            check(await ev(`!document.querySelector('#group-table-view .group-table-head')`), `${tag}: no page heading above the card (the mock has none)`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '1'`, `${tag}: the Inbox counts one`, 8000);
             check(await ev(`(() => { const a = document.getElementById('alerts-offer-banner') || document.querySelector('.alerts-offer-banner'); return !a || !a.getClientRects().length; })()`), `${tag}: no alerts offer yet`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: nothing scrolls sideways`);
