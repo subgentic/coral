@@ -7,16 +7,18 @@ import { registerActions, tokenOf, textOf } from './actions.js';
 import { redrawLiveList } from './list_hooks.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { sessionTeamKey } from './server_base.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { sessionStateInfo } from './session_state.js';
 import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 import { isRowLineShown, inView } from './session_rows.js';
-// (loaded with importOnce, so kebab_keys.js finds it with loadedModule when a row menu opens)
 import { state } from './state.js';
 const { taskLabel } = await importOnce('./task_label.js');
-const { pinnedIds, isPinned, togglePin } = await importOnce('./pins.js');
+// Pinned agents (task #23895): pins.js is fetched only when there is a pin to draw (the pinned_agents setting is not empty), or when a row menu opens (kebab_keys.js) or Pin is chosen: a fresh install never requests it (task #23991).
+const pinsMod = () => { const v = state.settings.pinned_agents; if (!v || v === '[]') return null; const m = loadedModule('./pins.js'); if (!m) importOnce('./pins.js').then(redrawLiveList); return m; };
+const pinnedIds = team => pinsMod()?.pinnedIds(team) || [];
+const isPinned = s => !!pinsMod()?.isPinned(s);
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
 const KEYS = { server: 'coral-group-computer', team: 'coral-group-team', task: 'coral-group-task' }; // 'true' / 'false' per box; one not set = the old choices (below) if the browser made one, else the default (DEFAULTS)
@@ -120,7 +122,7 @@ registerActions({
         const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType);
         if (name && type) window.selectLiveSession(name, type, textOf(el.dataset.sessionId) || '', textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 });
     },
-    'agent-pin': (el, event) => { event.stopPropagation(); window.closeSidebarKebabs(); const sid = textOf(el.dataset.sessionId), s = (state.liveSessions || []).find(x => x.session_id === sid); if (s) togglePin(s); }, // Pin / Unpin in a row's menu (task #23895)
+    'agent-pin': (el, event) => { event.stopPropagation(); window.closeSidebarKebabs(); const sid = textOf(el.dataset.sessionId), s = (state.liveSessions || []).find(x => x.session_id === sid); if (s) importOnce('./pins.js').then(m => m.togglePin(s)); }, // Pin / Unpin in a row's menu (task #23895)
     'row-task-open': (el, event) => { event.stopPropagation(); importOnce('./task_navigation.js').then(m => m.openTask(el.dataset.board, el.dataset.task, el)); }, // the row's #N (#22105): opens the task, never the agent
 });
 
