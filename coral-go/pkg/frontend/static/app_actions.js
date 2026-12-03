@@ -99,7 +99,7 @@ registerActions({
     'm-confirm-restart': el => { window.confirmRestart(); },
     'm-confirm-save-template': el => { window._confirmSaveTemplate(); },
     'agent-reminders-open': () => importOnce('./info_tab.js').then(m => m.openReminders()),
-    'm-copy-info-command': () => { importOnce('./info_tab.js').then(m => m.copyInfoCommand()); },
+    'm-info-act': el => { importOnce('./info_tab.js').then(m => m.infoAction(el)); },
     'm-export-personas': el => { window.exportPersonas(); },
     'm-generate-team-from-wizard': el => { window.generateTeamFromWizard(); },
     'm-handle-team-folder-import': el => { _handleTeamFolderImport(el); },

@@ -33,7 +33,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await text('info-prompt'), 'prompt from m1'); assert.equal(await text('info-working-dir'), '/work/m1');
         await turns();
         assert.deepEqual(await ev(`window.__sectionReqs`), [], 'the MCP, skills and memory routes are never asked for a remote computer\'s agent');
-        assert.equal(await ev(`['info-mcp', 'info-skills', 'info-memory'].every(id => document.getElementById(id).hidden)`), true, 'no section shows');
+        assert.equal(await ev(`['info-mcp-label', 'info-skills-label', 'info-memory-block'].every(id => document.getElementById(id).hidden)`), true, 'no section shows');
 
         console.log('Picking an agent on computer m2 with Info open: m1\'s fields are gone at once, m2\'s come in; a held m1 answer released later writes nothing');
         await ev(`window.__held.m1 = new Promise(r => { window.__releaseM1 = r; }); window.selectLiveSession('hub-agent-1', 'claude', 'hub-agent-1', 'm1'); true`); // the next m1 agent: its answer is held

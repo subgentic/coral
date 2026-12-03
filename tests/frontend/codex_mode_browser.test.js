@@ -106,9 +106,8 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         console.log('The Info tab says it plainly with a one-click Off (a refusal keeps it; Off turns it off and says so)');
         await ev(`window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
         await waitFor(`!document.getElementById('info-keep').hidden`, 'the Info tab line');
-        assert.equal(await ev(`document.getElementById('info-mode').textContent`), 'Full access', 'the Info tab says the mode (task #23707)');
-        assert.match(await ev(`document.getElementById('info-keep-label').textContent`), /Full access on restart/);
-        assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^Kept: every restart/);
+        assert.equal(await ev(`document.getElementById('info-mode').textContent`), 'Works without asking', 'the Info tab says the mode in words (tasks #23707, #23924)');
+        assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^kept on restart/);
         assert.equal(await ev(`document.getElementById('info-keep-off').hidden`), false, 'the Off button');
         await ev(`window.__writes.length = 0; document.getElementById('info-keep-off').click(); true`);
         await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the Info tab Off post (refused)');
@@ -122,7 +121,7 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         await ev(`window.__keepReply = 'ok'; window.__writes.length = 0; document.getElementById('info-keep-off').click(); true`);
         await waitFor(`window.__writes.some(w => w.u.includes('/keep-full-access'))`, 'the Info tab Off post');
         assert.deepEqual((await keepWrites()).map(w => JSON.parse(w.b)), [{ session_id: 'cx-keep-id', agent_type: 'codex', on: false }], 'one keep write, the exact target');
-        await waitFor(`document.getElementById('info-keep-off').hidden && /^Not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line says Not kept after Off');
+        await waitFor(`document.getElementById('info-keep-off').hidden && /^not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line says Not kept after Off');
         assert.equal(await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access`), false);
         await ev(`window.toggleAgenticPanel(false); true`);
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
@@ -150,14 +149,14 @@ const NARROWS = { live: 'Full access', launch: 'Workspace write, asks when neede
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
         await pick('cx-narrow', 'codex', 'cx-narrow-id'); await pick('cx-keep', 'codex', 'cx-keep-id');
         await ev(`window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
-        await waitFor(`!document.getElementById('info-keep').hidden && /^Kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line on the agent');
+        await waitFor(`!document.getElementById('info-keep').hidden && /^kept/.test(document.getElementById('info-keep-text').textContent)`, 'the Info line on the agent');
                 const cur = await ev(`(async () => { const sb = await import((window.__coralStatic || '/static/') + 'server_base.js'); return sb.normServer(sb.currentServer()); })()`);
         await ev(`document.dispatchEvent(new CustomEvent('coral:keep-full-access-changed', { detail: { sessionId: 'cx-keep-id', on: false, server: ${JSON.stringify(cur + '-other-computer')} } })); true`);
         await new Promise(r => setTimeout(r, 200)); // sleep-ok: proving a negative (no change follows an answer for another computer); the positive case just below waits on its condition
-        assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^Kept/, 'an answer for another computer leaves the line');
+        assert.match(await ev(`document.getElementById('info-keep-text').textContent`), /^kept/, 'an answer for another computer leaves the line');
         await ev(`window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = false; true`); // the row the answer changed, as the keep route's own reply does
         await ev(`document.dispatchEvent(new CustomEvent('coral:keep-full-access-changed', { detail: { sessionId: 'cx-keep-id', on: false, server: ${JSON.stringify(cur)} } })); true`);
-        await waitFor(`/^Not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the same computer\'s answer changes the line');
+        await waitFor(`/^not kept/.test(document.getElementById('info-keep-text').textContent)`, 'the same computer\'s answer changes the line');
         await ev(`window.toggleAgenticPanel(false); true`);
         await ev(`window.__rows['cx-keep-id'] = { ...window.__rows['cx-keep-id'], keep_full_access: true }; window.__state_.liveSessions.find(x => x.session_id === 'cx-keep-id').keep_full_access = true; true`);
 
