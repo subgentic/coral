@@ -20,7 +20,7 @@ const timeOf = r => Date.parse(r.waiting_since || r.operatorAsk?.at || r.review?
 const question = r => !!r.operatorAsk || r.waiting_kind === 'ask' || r.waiting_kind === 'question' || /^Wants to know:/i.test(r.waiting_summary || '');
 const permission = r => r.waiting_kind === 'permission' && !question(r);
 // Keep the gesture outside individual ledger nodes: a refresh can replace them between press and lift.
-let goalPress = null, lastGoalTap = -Infinity, rejectedGoalTap = -Infinity;
+let goalPress = null, lastGoalTap = -Infinity, rejectedGoalTap = -Infinity, goalTapAt = null;
 const goalControl = node => node?.closest?.('[data-ledger-group]');
 document.addEventListener('pointerdown', e => {
     const b = goalControl(e.target);
@@ -32,11 +32,12 @@ document.addEventListener('pointerup', e => {
     if (!pressed) return;
     const b = goalControl(document.elementFromPoint(e.clientX, e.clientY));
     if (e.button !== 0 || e.isPrimary === false || !b || b.dataset.ledgerGroup !== pressed.key || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 12) { rejectedGoalTap = e.timeStamp; return; }
-    lastGoalTap = e.timeStamp;
+    lastGoalTap = e.timeStamp; goalTapAt = { x: e.clientX, y: e.clientY };
     b.click();
 }, true);
 document.addEventListener('click', e => {
-    if (goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const trailing = e.detail > 0 && e.timeStamp - lastGoalTap < 600 && goalTapAt && Math.hypot(e.clientX - goalTapAt.x, e.clientY - goalTapAt.y) <= 12; // the tap's own click, wherever it lands: a fold that shrinks the list can slide another row's control under the finger (task #23894)
+    if (trailing || goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group', tintWhenGrouped = false } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
     if (modes.length === 2) {
