@@ -34,20 +34,38 @@ type fakeFeedbackHub struct {
 	path   string
 	method string
 	agent  string
-	body   map[string]any
+	body   map[string]any // the "report" part
+	parts  []string       // every part, in order: "report application/json" or "image <file name> <type>"
+	images [][]byte
 	status int
 	reply  string
 }
 
+// newFakeFeedbackHub reads each send as the contract says (feedback_hub_contract.go): multipart, a "report" JSON part, then "image" parts.
 func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHub, *httptest.Server) {
 	hub := &fakeFeedbackHub{status: status, reply: reply}
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
 		hub.mu.Lock()
 		hub.calls++
 		hub.path, hub.method, hub.agent = r.URL.Path, r.Method, r.UserAgent()
-		hub.body = nil
-		_ = json.Unmarshal(raw, &hub.body)
+		hub.body, hub.parts, hub.images = nil, nil, nil
+		if mr, err := r.MultipartReader(); err == nil {
+			for {
+				part, err := mr.NextPart()
+				if err != nil {
+					break
+				}
+				raw, _ := io.ReadAll(part)
+				switch part.FormName() {
+				case "report":
+					_ = json.Unmarshal(raw, &hub.body)
+					hub.parts = append(hub.parts, "report "+part.Header.Get("Content-Type"))
+				default:
+					hub.parts = append(hub.parts, part.FormName()+" "+part.FileName()+" "+part.Header.Get("Content-Type"))
+					hub.images = append(hub.images, raw)
+				}
+			}
+		}
 		hub.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(hub.status)

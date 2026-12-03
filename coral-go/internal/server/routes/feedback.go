@@ -6,8 +6,10 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/mail"
@@ -26,43 +28,24 @@ import (
 // In-app feedback and bug reports (#620, the Operator's request): the dashboard's feedback icon opens a dialog whose Send posts here, and this Coral
 // forwards it to its Coral Hub, which mails it to Coral's makers. The browser never calls the Hub itself. It is a person's explicit action, apart from
 // telemetry: it is sent with CORAL_TELEMETRY_DISABLED=1 too, and only when Send is pressed. Nothing else about this computer goes with it: the
-// diagnostics are five named values, and only when the person leaves "Include diagnostics" ticked.
+// diagnostics are five named values, and only when the person leaves "Include diagnostics" ticked; images only when the person attaches them
+// (feedback_images.go). What the Hub receives is in feedback_hub_contract.go.
 
 // FeedbackEmail is the address the dialog's "Email us instead" link writes to (a mailto: the person's own mail app sends). Empty hides the link.
-const FeedbackEmail = ""
-
-// The Hub's side of the contract, in one place (proposed to coral-hub, #620): POST {hub}/api/v1/feedback with feedbackHubRequest as JSON;
-// 202 {"id": "<reference>"} when it is taken, 429 when the Hub's limit is reached, another 4xx with {"error": "<why>"} otherwise.
-const feedbackHubPath = "/api/v1/feedback"
-
-type feedbackHubRequest struct {
-	Kind        string               `json:"kind"`
-	Message     string               `json:"message"`
-	ReplyTo     string               `json:"reply_to,omitempty"`
-	Diagnostics *feedbackDiagnostics `json:"diagnostics,omitempty"`
-	Client      string               `json:"client"`
-}
-
-// feedbackDiagnostics is everything "Include diagnostics" sends, and the dialog's "What's included" names each field: no install id, no paths, no
-// session or board content, no logs.
-type feedbackDiagnostics struct {
-	Version string `json:"version"`
-	Tier    string `json:"tier"`
-	OS      string `json:"os"`
-	Arch    string `json:"arch"`
-	Backend string `json:"backend"`
-}
+const FeedbackEmail = "support@subgentic.ai"
 
 const (
-	feedbackMaxMessage  = 10000     // characters, as the dialog counts them
-	feedbackMaxReplyTo  = 254       // an email address's longest
-	feedbackMaxBody     = 64 << 10  // the request: a 10,000-character message in JSON escapes fits
-	feedbackRateLimit   = 5         // sends that reach the Hub ...
-	feedbackRateWindow  = time.Hour // ... per hour, from this Coral
-	feedbackHubTimeout  = 15 * time.Second
-	feedbackMaxHubReply = 4 << 10
-	feedbackMaxHubWords = 200     // characters of the Hub's own error shown to the person
-	feedbackUserAgent   = "Coral" // no version or platform: those go only in the diagnostics, when ticked
+	feedbackMaxMessage        = 10000                                                              // characters, as the dialog counts them
+	feedbackMaxReplyTo        = 254                                                                // an email address's longest
+	feedbackMaxBody           = 64 << 10                                                           // the form as JSON (the request, or its "form" part): a 10,000-character message in JSON escapes fits
+	feedbackMaxUpload         = feedbackMaxImages*feedbackMaxImageBytes + feedbackMaxBody + 64<<10 // the multipart request: the form, three images and the parts' headers
+	feedbackRateLimit         = 5                                                                  // sends that reach the Hub ...
+	feedbackRateWindow        = time.Hour                                                          // ... per hour, from this Coral
+	feedbackHubTimeout        = 15 * time.Second
+	feedbackHubBytesPerSecond = 128 << 10 // the slowest upload allowed for: a send with images gets a second more for each 128 KiB
+	feedbackMaxHubReply       = 4 << 10
+	feedbackMaxHubWords       = 200     // characters of the Hub's own error shown to the person
+	feedbackUserAgent         = "Coral" // no version or platform: those go only in the diagnostics, when ticked
 )
 
 // FeedbackHandler serves GET and POST /api/feedback.
@@ -106,7 +89,7 @@ func newFeedbackHTTPClient() *http.Client {
 	tr.ResponseHeaderTimeout = feedbackHubTimeout
 	return &http.Client{
 		Transport:     tr,
-		Timeout:       feedbackHubTimeout,
+		Timeout:       feedbackHubTimeout + feedbackMaxUpload/feedbackHubBytesPerSecond*time.Second, // each send's own deadline is shorter (forward)
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
@@ -114,7 +97,9 @@ func newFeedbackHTTPClient() *http.Client {
 // Info is GET /api/feedback: whether Send can reach a Hub, the email address for the link ("" hides it), and the diagnostics exactly as
 // "Include diagnostics" would send them, for the dialog's "What's included".
 func (h *FeedbackHandler) Info(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"available": h.hubURL != "", "email": FeedbackEmail, "diagnostics": h.diagnostics()})
+	types := []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
+	writeJSON(w, http.StatusOK, map[string]any{"available": h.hubURL != "", "email": FeedbackEmail, "diagnostics": h.diagnostics(),
+		"images": map[string]any{"max": feedbackMaxImages, "max_bytes": feedbackMaxImageBytes, "types": types}})
 }
 
 func (h *FeedbackHandler) diagnostics() *feedbackDiagnostics {
@@ -128,24 +113,47 @@ type feedbackRequest struct {
 	IncludeDiagnostics bool   `json:"include_diagnostics"`
 }
 
-// Send is POST /api/feedback {"kind": "bug"|"feedback", "message", "reply_to"?, "include_diagnostics"}. 200 {"ok": true, "id"} when the Hub took
+// Send is POST /api/feedback {"kind": "bug"|"feedback", "message", "reply_to"?, "include_diagnostics"} as JSON, or, with images, as
+// multipart/form-data: that JSON in a "form" part and up to three "image" parts (the Hub gets it as its "report" part). 200 {"ok": true, "id"} when the Hub took
 // it; 400 for a bad form; 503 feedback_unavailable with no Hub; 429 rate_limited (this Coral's limit) or hub_rate_limited; 502 hub_unreachable or
 // hub_refused. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
 func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req feedbackRequest
-	if err := decodeJSONMax(w, r, &req, feedbackMaxBody); err != nil {
+	var raw [][]byte
+	var err error
+	if isMultipartForm(r) {
+		req, raw, err = readFeedbackMultipart(w, r)
+	} else {
+		err = decodeJSONMax(w, r, &req, feedbackMaxBody)
+	}
+	if err != nil {
 		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
+		var refused feedbackFormError
+		switch {
+		case errors.As(err, &tooBig):
 			writeError(w, http.StatusRequestEntityTooLarge, "body_too_large", "the feedback is too long")
-			return
+		case errors.As(err, &refused):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": refused.why, "code": "invalid", "field": refused.field})
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "the feedback could not be read")
 		}
-		writeError(w, http.StatusBadRequest, "bad_request", "the feedback could not be read")
 		return
 	}
 	out, field, why := validateFeedback(req)
 	if why != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": why, "code": "invalid", "field": field})
 		return
+	}
+	images := make([]feedbackImage, 0, len(raw))
+	imageBytes := 0
+	for _, data := range raw {
+		img, why := cleanFeedbackImage(data)
+		if why != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": why, "code": "invalid", "field": "images"})
+			return
+		}
+		images = append(images, img)
+		imageBytes += len(img.data)
 	}
 	if h.hubURL == "" {
 		writeError(w, http.StatusServiceUnavailable, "feedback_unavailable", "This Coral has no Coral Hub to send feedback through")
@@ -159,9 +167,11 @@ func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	if req.IncludeDiagnostics {
 		out.Diagnostics = h.diagnostics()
 	}
-	status, id, hubWords, err := h.forward(r.Context(), out)
-	// The log names the kind, the length and the outcome; never the message or the reply-to address.
-	attrs := []any{"kind", out.Kind, "chars", utf8.RuneCountInString(out.Message), "reply_to", out.ReplyTo != "", "diagnostics", out.Diagnostics != nil, "hub_status", status}
+	status, id, hubWords, err := h.forward(r.Context(), out, images)
+	// The log names the kind, the length and the outcome, and for images their count and total size; never the message, the reply-to address,
+	// an image or a file name.
+	attrs := []any{"kind", out.Kind, "chars", utf8.RuneCountInString(out.Message), "reply_to", out.ReplyTo != "", "diagnostics", out.Diagnostics != nil,
+		"images", len(images), "image_bytes", imageBytes, "hub_status", status}
 	switch {
 	case err != nil:
 		slog.Warn("[feedback] the Coral Hub could not be reached", append(attrs, "error", err)...)
@@ -267,18 +277,22 @@ func (h *FeedbackHandler) take() (time.Duration, bool) {
 
 // forward posts the feedback to the Hub once and reads its answer: the status, the reference id on success, and the Hub's own words on a refusal
 // (cut short and stripped of control characters, as the dialog shows them as text).
-func (h *FeedbackHandler) forward(ctx context.Context, body feedbackHubRequest) (int, string, string, error) {
-	data, err := json.Marshal(body)
+func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest, images []feedbackImage) (int, string, string, error) {
+	data, contentType, err := feedbackHubBody(report, images)
 	if err != nil {
 		return 0, "", "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, feedbackHubTimeout)
+	timeout := feedbackHubTimeout
+	if len(images) > 0 {
+		timeout += time.Duration(len(data)/feedbackHubBytesPerSecond) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.hubURL+feedbackHubPath, bytes.NewReader(data))
 	if err != nil {
 		return 0, "", "", err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", feedbackUserAgent)
 	resp, err := h.client.Do(req)
@@ -310,4 +324,72 @@ func feedbackHubText(s string, n int) string {
 		count++
 	}
 	return b.String()
+}
+
+// feedbackFormError is a form the person can fix, for the field it names.
+type feedbackFormError struct{ field, why string }
+
+func (e feedbackFormError) Error() string { return e.field + ": " + e.why }
+
+func isMultipartForm(r *http.Request) bool {
+	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && mt == "multipart/form-data"
+}
+
+// readFeedbackMultipart reads a send with images: one "form" part (the form as JSON) and up to feedbackMaxImages "image" parts, read as they
+// stream (nothing is written to disk) with the whole request held to feedbackMaxUpload and each image to feedbackMaxImageBytes. A part's file
+// name and declared type are ignored: cleanFeedbackImage decides from the bytes. Any other part, or a second form, is refused.
+func readFeedbackMultipart(w http.ResponseWriter, r *http.Request) (feedbackRequest, [][]byte, error) {
+	var req feedbackRequest
+	r.Body = http.MaxBytesReader(w, r.Body, feedbackMaxUpload)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return req, nil, err
+	}
+	var images [][]byte
+	reports := 0
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return req, nil, err
+		}
+		switch part.FormName() {
+		case "form":
+			if reports++; reports > 1 {
+				return req, nil, errors.New("a second form part")
+			}
+			data, err := io.ReadAll(io.LimitReader(part, feedbackMaxBody+1))
+			if err != nil {
+				return req, nil, err
+			}
+			if len(data) > feedbackMaxBody {
+				return req, nil, &http.MaxBytesError{Limit: feedbackMaxBody}
+			}
+			if err := json.Unmarshal(data, &req); err != nil {
+				return req, nil, err
+			}
+		case "image":
+			if len(images) == feedbackMaxImages {
+				return req, nil, feedbackFormError{"images", fmt.Sprintf("Up to %d images can be attached", feedbackMaxImages)}
+			}
+			data, err := io.ReadAll(io.LimitReader(part, feedbackMaxImageBytes+1))
+			if err != nil {
+				return req, nil, err
+			}
+			if len(data) > feedbackMaxImageBytes {
+				return req, nil, feedbackFormError{"images", fmt.Sprintf("Each image can be at most %d MB", feedbackMaxImageBytes>>20)}
+			}
+			images = append(images, data)
+		default:
+			return req, nil, errors.New("an unknown part")
+		}
+		_ = part.Close()
+	}
+	if reports == 0 {
+		return req, nil, errors.New("no form part")
+	}
+	return req, images, nil
 }

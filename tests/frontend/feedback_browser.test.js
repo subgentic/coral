@@ -3,6 +3,8 @@
 //   2. The real server (a dev build, which has no Coral Hub): the dialog says sending needs Coral Hub, and shows no Send.
 //   3. With a Hub (GET and POST /api/feedback answered in the page, so nothing leaves this computer): the form, the diagnostics' "What's included"
 //      list, the email link built from the form, a blank message refused before any send, a send and its reference, and the errors that offer email.
+//   3b. Images: the picker, paste, drop, Remove, the count, type and size limits said in the dialog, the email link's words with images, and a
+//      send with images (multipart: the form, then the images).
 //   4. On a phone the icon is hidden and the menu lists Send feedback.
 // The server's own checks and its forwarding to a Hub are internal/server/routes/feedback_test.go (a fake Hub).
 // CORAL_SCREENSHOT_DIR set: the icon and the dialog are saved there as PNGs.
@@ -31,10 +33,25 @@ const EMAIL = 'feedback@example.com';
     let stub = null; const posts = [];
     // A 429 carries X-Coral-Limit: action, as the server's (httputil.WriteActionLimit): the action's own limit, not a busy Coral.
     const reply = (e, code, body) => Fetch.fulfillRequest({ requestId: e.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, ...(code === 429 ? [{ name: 'X-Coral-Limit', value: 'action' }] : [])], body: Buffer.from(JSON.stringify(body)).toString('base64') });
+    // A post as the server would read it: JSON, or multipart with the "form" part's JSON and each image's name, type and size.
+    const postOf = r => {
+        const raw = r.postDataEntries ? Buffer.concat(r.postDataEntries.map(x => Buffer.from(x.bytes || '', 'base64'))) : Buffer.from(r.postData || '', 'latin1');
+        const ct = Object.entries(r.headers || {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] || '';
+        const boundary = /boundary=(.+)$/.exec(ct)?.[1];
+        if (!boundary) return JSON.parse(raw.toString('utf8') || '{}');
+        const out = { multipart: true, form: null, images: [] };
+        for (const chunk of raw.toString('latin1').split('--' + boundary).slice(1, -1)) {
+            const cut = chunk.indexOf('\r\n\r\n'), head = chunk.slice(0, cut), body = chunk.slice(cut + 4, -2);
+            const name = /name="([^"]*)"/.exec(head)?.[1], file = /filename="([^"]*)"/.exec(head)?.[1], type = /Content-Type: (\S+)/i.exec(head)?.[1];
+            if (name === 'form') out.form = JSON.parse(Buffer.from(body, 'latin1').toString('utf8'));
+            else out.images.push({ name, file, type, size: body.length });
+        }
+        return out;
+    };
     safePaused(client, async e => {
         if (!stub) return Fetch.continueRequest({ requestId: e.requestId });
         if (e.request.method === 'GET') return reply(e, 200, { available: true, email: EMAIL, diagnostics: DIAG });
-        posts.push(JSON.parse(e.request.postData || '{}'));
+        posts.push(postOf(e.request));
         if (stub.post === 'fail') return Fetch.failRequest({ requestId: e.requestId, errorReason: 'ConnectionRefused' });
         return reply(e, stub.post.code, stub.post.body);
     });
@@ -46,7 +63,9 @@ const EMAIL = 'feedback@example.com';
             included: [...d.querySelectorAll('.feedback-included-list li')].map(li => li.textContent), includedText: q('.feedback-included')?.textContent || '',
             send: shown(q('#feedback-send')), sendLabel: q('#feedback-send')?.textContent || '', mail: shown(q('#feedback-email')), href: q('#feedback-email')?.getAttribute('href') || '',
             note: shown(q('.feedback-unavailable')) ? q('.feedback-unavailable').textContent : '', status: q('.feedback-status')?.textContent || '', statusRole: q('.feedback-status')?.getAttribute('role') || '',
-            done: q('.feedback-done')?.textContent || '', invalid: [...d.querySelectorAll('[aria-invalid="true"]')].map(n => n.id) }; })()`;
+            done: q('.feedback-done')?.textContent || '', invalid: [...d.querySelectorAll('[aria-invalid="true"]')].map(n => n.id),
+            images: shown(q('.feedback-images-box')), thumbs: [...d.querySelectorAll('.feedback-thumb img')].map(i => i.alt), addOff: !!q('#feedback-add-image')?.disabled,
+            mailText: q('#feedback-email')?.textContent || '', imagesMsg: shown(q('#feedback-images-msg')) ? q('#feedback-images-msg').textContent : '' }; })()`;
     const dialog = () => ev(DIALOG);
     const open = async () => {
         await ev(`document.getElementById('feedback-btn').click(), true`);
@@ -77,7 +96,7 @@ const EMAIL = 'feedback@example.com';
         await open();
         let s = await dialog();
         check('no Coral Hub (the real dev server): the dialog says sending needs Coral Hub, and has no Send', s.open && /needs Coral Hub/.test(s.note) && !s.send, JSON.stringify(s));
-        check('no email address set: no Email us instead link', !s.mail, JSON.stringify(s));
+        check('no Coral Hub: Email us instead goes to the support address, and there is nothing to attach images to', s.mail && /^mailto:support@subgentic\.ai\?/.test(s.href) && !s.images, JSON.stringify(s));
         await close();
         check('closing gives focus back to the icon', await ev(`document.activeElement?.id`) === 'feedback-btn');
 
@@ -128,6 +147,58 @@ const EMAIL = 'feedback@example.com';
         check('Send posts the form as it stands, once', posts.length === 1 && JSON.stringify(posts[0]) === JSON.stringify({ kind: 'feedback', message: 'The new layout & search are great?', reply_to: 'person@example.com', include_diagnostics: false }), JSON.stringify(posts));
         check('sent: thanks, and the Hub\'s reference', /Thank you\. Your feedback was sent\./.test(s.done) && /Reference: FB-1234/.test(s.done) && !s.send && !s.mail && s.focus !== 'feedback-send', JSON.stringify(s));
         await shot('sent');
+        await close();
+
+        // 3b. images
+        stub = { post: { code: 200, body: { ok: true, id: 'FB-5678' } } };
+        posts.length = 0;
+        await open(); await type('feedback-message', 'Screenshot of the frozen terminal');
+        // Files made in the page: a real small PNG, or any bytes of a given size and type.
+        const MAKE = `(async (name, type, size) => { if (size || type !== 'image/png') return new File([new Uint8Array(size || 10)], name, { type });
+            const c = document.createElement('canvas'); c.width = 40; c.height = 30; const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 40, 30); g.fillStyle = '#fff'; g.fillRect(6, 6, 20, 4);
+            return new File([await new Promise(r => c.toBlob(r, 'image/png'))], name, { type }); })`;
+        const files = list => `(async () => { const mk = ${MAKE}; const dt = new DataTransfer(); for (const f of ${JSON.stringify(list)}) dt.items.add(await mk(...f)); return dt; })()`;
+        const pick = list => ev(`(async () => { const dt = await ${files(list)}; const input = document.getElementById('feedback-image-input'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        const paste = list => ev(`(async () => { const dt = await ${files(list)}; const ok = document.getElementById('feedback-message').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return !ok; })()`);
+        const drop = list => ev(`(async () => { const dt = await ${files(list)}; const d = document.getElementById('feedback-dialog');
+            d.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true })); const over = d.classList.contains('feedback-dropping');
+            d.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); return over && !d.classList.contains('feedback-dropping'); })()`);
+        s = await dialog();
+        check('images: an Add images button, the limits and a reminder to check them for anything private', s.images && /Up to 3 PNG, JPEG, GIF or WebP images, 5 MB each/.test(await ev(`document.getElementById('feedback-images-hint').textContent`))
+            && /anything private/.test(await ev(`document.querySelector('.feedback-images-note').textContent`)), JSON.stringify(s));
+        await pick([['first shot.png', 'image/png']]);
+        s = await dialog();
+        check('the picker adds a thumbnail, and the email link says to attach the screenshot in the mail app', JSON.stringify(s.thumbs) === '["Image 1: first shot.png"]'
+            && /attach your screenshots in your mail app/.test(s.mailText) && /\[Attach your screenshot here, in your mail app\.\]/.test(new URL(s.href).searchParams.get('body') || ''), JSON.stringify(s));
+        const pasted = await paste([['image.png', 'image/png']]);
+        s = await dialog();
+        check('pasting an image adds it (and keeps it out of the message box)', pasted && s.thumbs.length === 2 && s.count === '33 / 10,000', JSON.stringify(s));
+        const dropped = await drop([['dropped.png', 'image/png']]);
+        s = await dialog();
+        check('dropping an image on the dialog adds it, with a drop outline while over it; at three, Add images is off', dropped && s.thumbs.length === 3 && s.addOff, JSON.stringify(s));
+        await paste([['fourth.png', 'image/png']]);
+        s = await dialog();
+        check('a fourth image is refused, and the dialog says why under the images', s.thumbs.length === 3 && s.imagesMsg === 'Up to 3 images can be attached.', JSON.stringify(s));
+        await shot('images');
+        await ev(`document.querySelector('#feedback-thumbs li:nth-child(2) .feedback-remove-image').click(), true`);
+        s = await dialog();
+        check('Remove takes that image away, clears the message, keeps focus on a Remove button and turns Add images on again', JSON.stringify(s.thumbs) === '["Image 1: first shot.png","Image 2: dropped.png"]' && !s.addOff && !s.imagesMsg
+            && /Remove image/.test(await ev(`document.activeElement?.getAttribute('aria-label') || ''`)), JSON.stringify(s));
+        await pick([['notes.txt', 'text/plain'], ['huge.png', 'image/png', 5 * 1048576 + 1]]);
+        s = await dialog();
+        check('a file that is not an image, and an image over 5 MB, are refused with both reasons', s.thumbs.length === 2 && s.imagesMsg === 'Only PNG, JPEG, GIF and WebP images can be attached. Each image can be at most 5 MB.', JSON.stringify(s));
+        await submit();
+        await waitFor(`!!document.querySelector('#feedback-dialog .feedback-done')`, 'the sent state with images', 10000);
+        const sent = posts[0] || {};
+        check('Send with images posts multipart: the form, then the two images as attached', posts.length === 1 && sent.multipart && sent.form?.message === 'Screenshot of the frozen terminal' && sent.form?.kind === 'bug'
+            && JSON.stringify(sent.images.map(i => [i.name, i.file, i.type])) === '[["image","first shot.png","image/png"],["image","dropped.png","image/png"]]' && sent.images.every(i => i.size > 50), JSON.stringify(sent));
+        await close();
+        stub = { post: { code: 400, body: { error: 'An image has other data after the picture; save it again as PNG or JPEG and attach that', code: 'invalid', field: 'images' } } };
+        await open(); await type('feedback-message', 'Another one'); await pick([['odd.png', 'image/png']]);
+        await submit();
+        await waitFor(`/other data after the picture/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the refused-image error', 10000);
+        s = await dialog();
+        check('an image the server refuses: its words, the way out (remove it, or email), focus on Add images, the image kept', /other data after the picture.*Remove it, or email us instead\./.test(s.status) && s.focus === 'feedback-add-image' && s.thumbs.length === 1, JSON.stringify(s));
         await close();
 
         // the errors offer the email link
