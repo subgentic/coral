@@ -424,3 +424,31 @@ func TestAnUnidentifiedProgramNeedsTheAcknowledgementAndBulkLeavesIt(t *testing.
 	assert.Equal(t, http.StatusOK, code)
 	assert.Contains(t, term.recorded, nameA)
 }
+
+// Task #23887: a record Coral makes by itself is in the agent's history, with the program and why, and no one has to press anything.
+func TestAnAutoRecordIsInTheAgentsHistory(t *testing.T) {
+	_, handler, mock, ss := setupSessionsTestServer(t)
+	term := &recordTerminal{fgSessionTerminal: newFGTerminal(mock), cand: map[string]ptymanager.AgentCandidate{}, why: map[string]string{}, recorded: map[string]ptymanager.AgentCandidate{}, paused: map[string]bool{}}
+	handler.terminal = term
+	ctx := context.Background()
+	cli := stubCLI(t)
+	require.NoError(t, ss.SetSetting(ctx, "cli_path_claude", cli))
+	require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: recordSIDa, AgentType: "claude", AgentName: "repo-claude", WorkingDir: t.TempDir()}))
+	name := naming.SessionName("claude", recordSIDa)
+	term.paused[name] = true
+	term.cand[name] = ptymanager.AgentCandidate{PID: 77, Start: "s", Program: "claude", Image: cli, Args: []string{"claude", "--resume", recordSIDa}}
+	ptymanager.SetAutoRecorder(handler.AutoRecorder())
+	t.Cleanup(func() { ptymanager.SetAutoRecorder(nil) })
+
+	blocked, why := ptymanager.NoticeBlocked(ctx, term, name, "claude", recordSIDa, "board message")
+	require.False(t, blocked, why)
+	require.Contains(t, term.recorded, name)
+	sid := recordSIDa
+	events, err := handler.ts.ListAgentEvents(ctx, "repo-claude", 20, &sid)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, EventAgentRecorded, events[0].EventType)
+	assert.Contains(t, events[0].Summary, "keeps delivering messages")
+	require.NotNil(t, events[0].DetailJSON)
+	assert.Contains(t, *events[0].DetailJSON, `"pid":77`)
+}

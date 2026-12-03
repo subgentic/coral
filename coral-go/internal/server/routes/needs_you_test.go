@@ -65,7 +65,7 @@ func TestNeedsYouCountsEverySourceAndCleansAndCutsTheLines(t *testing.T) {
 	assert.EqualValues(t, 1, counts["wait"])
 	assert.EqualValues(t, 1, counts["proposal"])
 	assert.EqualValues(t, 0, counts["review"])
-	assert.Equal(t, []any{"failed_runs", "welcome", "unrecorded_agents"}, out["not_included"], "what the Inbox counts and this read cannot see is named")
+	assert.Equal(t, []any{"failed_runs", "welcome"}, out["not_included"], "what the Inbox counts and this read cannot see is named")
 	byKind := map[string]map[string]any{}
 	for _, it := range needsYouItems(out) {
 		byKind[it["kind"].(string)] = it

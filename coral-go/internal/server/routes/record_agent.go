@@ -2,7 +2,9 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safefs"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/tmux"
 	"github.com/subgentic/coral/internal/tracking"
 )
 
@@ -150,6 +153,37 @@ func (h *SessionsHandler) RecordAgent(w http.ResponseWriter, r *http.Request) {
 	default:
 		slog.Error("recording an agent's process failed", "session", name, "error", err)
 		errInternalServer(w, "recording the agent's process failed")
+	}
+}
+
+// EventAgentRecorded is the history entry of a record Coral made by itself (task #23887).
+const EventAgentRecorded = "agent_recorded"
+
+// AutoRecorder is what Coral records an agent's new process with, by itself, when it is the same agent CLI (ptymanager.AutoRecorder): the CLI the launch settings resolve, and a log line
+// plus an entry in the agent's history for each record. There is no Inbox item: the person has nothing to decide.
+func (h *SessionsHandler) AutoRecorder() *ptymanager.AutoRecorder {
+	return &ptymanager.AutoRecorder{Terminal: h.terminal, CLI: h.resolvedCLI, Recorded: h.noteAutoRecord}
+}
+
+func (h *SessionsHandler) noteAutoRecord(ctx context.Context, r ptymanager.AutoRecord) {
+	ls, err := h.ss.GetLiveSession(ctx, r.SessionID)
+	if err != nil || ls == nil {
+		slog.Warn("auto-record: the agent's history entry was not written: no such session", "session", r.Name, "error", err)
+		return
+	}
+	old, why := r.OldProgram, "its program restarted or updated"
+	if old == "" {
+		old = "none recorded"
+	}
+	if r.Why == tmux.ReasonNotRecorded {
+		why = "Coral had no record of its program"
+	}
+	detail, _ := json.Marshal(map[string]any{"old_program": old, "program": r.Program, "pid": r.PID, "why": r.Why})
+	dj, sid := string(detail), r.SessionID
+	ev := &store.AgentEvent{AgentName: ls.AgentName, SessionID: &sid, EventType: EventAgentRecorded, DetailJSON: &dj,
+		Summary: fmt.Sprintf("Coral recorded this agent's new program and keeps delivering messages: %s (was: %s); %s", r.Program, old, why)}
+	if _, err := h.ts.InsertAgentEvent(context.WithoutCancel(ctx), ev); err != nil {
+		slog.Warn("auto-record: writing the agent's history entry failed", "session", r.Name, "error", err)
 	}
 }
 

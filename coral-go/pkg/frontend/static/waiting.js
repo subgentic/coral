@@ -31,18 +31,8 @@ export function noticesPaused(row) {
     return !!k && /^notices paused\b/i.test(k.why);
 }
 
-/** The line for an agent whose notices are held because its program is not the one Coral recorded (#11415). */
-export const PAUSED_LINE = 'Paused: this agent was running before the update, or its process changed';
-
-/** Agents of this Coral whose notices are held because their program is not the recorded one (#11415): the live rows, awake only. */
-export const unrecordedAgents = rows => (rows || []).filter(r => r && !r.sleeping && !r.archived && sessionServer(r) === 'local' && noticesPaused(r));
-
-/** The ONE Needs you item for them, or null: a row the Inbox draws like a failed run, whose action is the Record for all agents confirm. */
-export function unrecordedItem(rows) {
-    const n = unrecordedAgents(rows).length;
-    if (!n) return null;
-    return { unrecorded: { count: n }, session_id: 'unrecorded-agents', display_name: "Coral's messages", board_project: '', server: '', waiting_kind: 'record', waiting_summary: `${n} agent${n === 1 ? " isn't" : "s aren't"} receiving Coral's messages`, waiting_since: '' };
-}
+/** The line for an agent whose notices are held because its program is not the one Coral recorded (#11415). A restarted or updated agent CLI is recorded by itself (task #23887), so this stays only for something else. */
+export const PAUSED_LINE = 'Paused: something other than this agent is running in its terminal';
 
 /** The agent view's line: '' when no board message waits and its notices are not paused (another skipped send alone says nothing here). */
 export function waitingText(row) {
@@ -76,8 +66,8 @@ export function syncWaitingNotice(row) {
     if (send && send.hidden === canSend) send.hidden = !canSend;
     const dismiss = document.getElementById('composer-waiting-dismiss');
     if (dismiss && dismiss.hidden === canSend) dismiss.hidden = !canSend;
-    const paused = on && noticesPaused(row); // Record as agent and Record for all agents, the Operator's way to end the pause (#391)
-    for (const id of ['composer-waiting-record-line', 'composer-waiting-record', 'composer-waiting-record-all']) {
+    const paused = on && noticesPaused(row); // Record as agent, the Operator's way to end a pause Coral could not end by itself (#391, task #23887)
+    for (const id of ['composer-waiting-record-line', 'composer-waiting-record']) {
         const b = document.getElementById(id);
         if (b && b.hidden === paused) b.hidden = !paused;
     }
@@ -220,24 +210,6 @@ function recordConfirmText(c, agentName) {
 /** The box a nested or unidentified candidate needs ticked before it is recorded (#391). */
 const NESTED_ACK = "I know this is the agent, not something I started by hand";
 
-/** What is said after Record for all agents, from the server's answer: how many were recorded, and each one left paused with why. */
-function recordAllText(r) {
-    const done = Array.isArray(r && r.recorded) ? r.recorded.length : 0;
-    const left = Array.isArray(r && r.left) ? r.left : [];
-    let t = `Recorded ${done} agent${done === 1 ? '' : 's'}.`;
-    if (left.length) t += ` Left paused: ${left.map(l => `${plain(l.session, 64)} (${plain(l.reason, 200) || 'no reason given'})`).join('; ')}.`;
-    return t;
-}
-
-/** What Record for all agents asks, from the server's preview (#11415): each agent and the program and pid it will be recorded as, so the Operator can check every one, and the ones that stay paused. */
-export function recordAllConfirmText(r) {
-    const rows = Array.isArray(r && r.recorded) ? r.recorded : [], left = Array.isArray(r && r.left) ? r.left : [];
-    const who = x => `${plain(x.session, 64)}: ${plain(x.program, 64) || 'unknown program'} (pid ${Number(x.pid)})`;
-    let t = `Coral will type messages into these programs, recorded as each agent: ${rows.map(who).join('; ')}. Check that each is the agent you expect.`;
-    if (left.length) t += ` Not recorded here: ${left.map(l => plain(l.session, 64)).join(', ')} (use Record as agent on each).`;
-    return t;
-}
-
 const recordUrl = (s, tail) => `/api/sessions/live/${encodeURIComponent(s.session_id)}/${tail}`;
 
 /** Record as agent (#391): read the one candidate the server offers, ask, and record it with the start it gave; a candidate that changed
@@ -277,33 +249,9 @@ async function postRecord(s, c, acknowledged) {
     }
 }
 
-/** Record for all agents (#391, after an update): the server records every agent whose program is its resolved CLI and leaves the rest
- *  paused, each with why; nothing is guessed. */
-export async function recordAllAgents() {
-    if (busy) return;
-    busy = true;
-    try {
-        const look = await serverFetch(currentServer(), '/api/sessions/record-agents?dry_run=1', { method: 'POST' }); // what it would record, before anything is
-        if (!look.ok) { showToast(await responseErrorText(look, currentServer(), `The agents could not be read (HTTP ${look.status}).`)); return; }
-        const preview = await look.json();
-        if (!Array.isArray(preview.recorded) || preview.recorded.length === 0) { showToast(recordAllText(preview).replace(/^Recorded 0 agents\./, 'Nothing to record here.')); return; }
-        showConfirmModal('Record for all agents', recordAllConfirmText(preview), async () => {
-            try {
-                const shown = preview.recorded.map(x => ({ session: String(x.session), pid: Number(x.pid) })); // what the Operator was shown: the server records an agent only while its program still has that pid
-                const resp = await serverFetch(currentServer(), '/api/sessions/record-agents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agents: shown }) });
-                if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `Not recorded (HTTP ${resp.status}).`)); return; }
-                showToast(recordAllText(await resp.json()));
-            } catch (e) { showToast('Not recorded: ' + (e && e.message ? e.message : 'the server did not answer.')); }
-        }, undefined, { label: 'Record all', danger: false });
-    } catch (e) {
-        showToast('Not recorded: ' + (e && e.message ? e.message : 'the server did not answer.'));
-    } finally { busy = false; }
-}
-
 registerActions({
     'waiting-toggle': () => toggleList(),
     'waiting-send-now': () => importOnce('./waiting_send.js').then(m => m.sendNow()),
     'waiting-dismiss': () => dismissNow(),
     'agent-record': () => recordAgent(),
-    'agent-record-all': () => recordAllAgents(),
 });

@@ -24,6 +24,8 @@ type AgentCandidate struct {
 	// Script is the absolute script path of `interpreter script ...` (see ScriptIsCLI): only for the bulk match, never shown, logged or kept.
 	Script string `json:"-"`
 	Image  string `json:"-"`
+	// Args are the program's arguments (auto-record reads the first to refuse a one-off command): compared and dropped, never shown, logged or kept.
+	Args []string `json:"-"`
 	// AcknowledgeNested, on a candidate passed to RecordAgent, is the Operator's "I know this is the agent, not something I started by hand" for a program under a nested shell.
 	AcknowledgeNested bool `json:"-"`
 	// Folder is the image's folder, cleaned and capped (visibleName), shown next to Program so the Operator sees WHERE the program is from. Unidentified: the image could not be read; Program then says so, recording needs the acknowledgement, and bulk leaves it.
@@ -65,12 +67,9 @@ type AgentRecorder interface {
 
 func fromTmux(c tmux.Candidate) AgentCandidate {
 	image := tmux.ProgramImage(c.PID)
-	var args []string
-	if interpreterName(image) != "" {
-		args = tmux.ProgramArgs(c.PID) // read for one comparison (ScriptIsCLI) and dropped
-	}
+	args := tmux.ProgramArgs(c.PID) // compared (ScriptIsCLI, a one-off command) and dropped
 	program, folder, unidentified := describeImage(c.PID, image)
-	return AgentCandidate{PID: c.PID, Start: c.Start, Program: program, Folder: folder, Unidentified: unidentified, Under: c.Under, Image: image, Script: interpreterScript(image, args)}
+	return AgentCandidate{PID: c.PID, Start: c.Start, Program: program, Folder: folder, Unidentified: unidentified, Under: c.Under, Image: image, Args: args, Script: interpreterScript(image, args)}
 }
 
 // AgentCandidate implements AgentRecorder for tmux.

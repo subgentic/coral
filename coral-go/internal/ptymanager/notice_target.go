@@ -141,6 +141,16 @@ func noticeCheck(ctx context.Context, term any, name, agentType, sessionID, what
 	if wait {
 		return true, true, why // held by the caller, or paused by it when the wait runs out: nothing is logged for a launch moments ago
 	}
+	if tryAutoRecord(ctx, name, agentType, sessionID, why) { // the same agent CLI in a new process: recorded by itself, then asked again
+		if ok, wait, why2, known := c.AgentNoticeTarget(ctx, name, agentType, sessionID); ok {
+			return false, false, ""
+		} else if known {
+			why = why2
+			if wait {
+				return true, true, why
+			}
+		}
+	}
 	b, w := noticePaused(name, what, why, false)
 	return b, false, w
 }
