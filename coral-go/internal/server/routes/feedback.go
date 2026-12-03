@@ -103,7 +103,8 @@ func (h *FeedbackHandler) Info(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FeedbackHandler) diagnostics() *feedbackDiagnostics {
-	return &feedbackDiagnostics{Version: config.ReportedVersion(), Tier: config.TierName, OS: runtime.GOOS, Arch: runtime.GOARCH, Backend: h.backend()}
+	d := feedbackHubDiagnostic
+	return &feedbackDiagnostics{Version: d(config.ReportedVersion()), Tier: d(config.TierName), OS: d(runtime.GOOS), Arch: d(runtime.GOARCH), Backend: d(h.backend())}
 }
 
 type feedbackRequest struct {
@@ -115,8 +116,9 @@ type feedbackRequest struct {
 
 // Send is POST /api/feedback {"kind": "bug"|"feedback", "message", "reply_to"?, "include_diagnostics"} as JSON, or, with images, as
 // multipart/form-data: that JSON in a "form" part and up to three "image" parts (the Hub gets it as its "report" part). 200 {"ok": true, "id"} when the Hub took
-// it; 400 for a bad form; 503 feedback_unavailable with no Hub; 429 rate_limited (this Coral's limit) or hub_rate_limited; 502 hub_unreachable or
-// hub_refused. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
+// it; 400 for a bad form; 503 feedback_unavailable with no Hub; 429 rate_limited (this Coral's limit) or hub_rate_limited, with Retry-After when
+// known; 502 with the Hub's answer as a code (feedbackHubAnswer: hub_feedback_off, hub_images_off, hub_too_large, hub_unsupported,
+// hub_mail_failed, hub_refused) or hub_unreachable. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
 func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req feedbackRequest
 	var raw [][]byte
@@ -167,31 +169,27 @@ func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	if req.IncludeDiagnostics {
 		out.Diagnostics = h.diagnostics()
 	}
-	status, id, hubWords, err := h.forward(r.Context(), out, images)
+	status, id, hubWords, retryAfter, err := h.forward(r.Context(), out, images)
 	// The log names the kind, the length and the outcome, and for images their count and total size; never the message, the reply-to address,
 	// an image or a file name.
 	attrs := []any{"kind", out.Kind, "chars", utf8.RuneCountInString(out.Message), "reply_to", out.ReplyTo != "", "diagnostics", out.Diagnostics != nil,
 		"images", len(images), "image_bytes", imageBytes, "hub_status", status}
-	switch {
-	case err != nil:
+	if err != nil {
 		slog.Warn("[feedback] the Coral Hub could not be reached", append(attrs, "error", err)...)
 		writeError(w, http.StatusBadGateway, "hub_unreachable", "Coral Hub could not be reached")
-	case status == http.StatusTooManyRequests:
-		slog.Info("[feedback] the Coral Hub's limit was reached", attrs...)
-		httputil.WriteActionLimit(w, 0, "hub_rate_limited", "Coral Hub is taking no more feedback from here for now; try again later")
-	case status >= 200 && status < 300:
+		return
+	}
+	answer := feedbackHubAnswer(status, hubWords, len(images), retryAfter, h.now())
+	switch answer.code {
+	case "ok":
 		slog.Info("[feedback] sent", attrs...)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
-	case status >= 400 && status < 500:
-		slog.Warn("[feedback] the Coral Hub refused it", attrs...)
-		msg := "Coral Hub did not take the feedback"
-		if hubWords != "" {
-			msg += ": " + hubWords
-		}
-		writeError(w, http.StatusBadGateway, "hub_refused", msg)
+	case "hub_rate_limited":
+		slog.Info("[feedback] the Coral Hub's limit was reached", attrs...)
+		httputil.WriteActionLimit(w, answer.retryAfter, answer.code, answer.words)
 	default:
-		slog.Warn("[feedback] the Coral Hub failed", attrs...)
-		writeError(w, http.StatusBadGateway, "hub_unreachable", "Coral Hub could not take the feedback just now")
+		slog.Warn("[feedback] the Coral Hub did not take it", append(attrs, "outcome", answer.code)...)
+		writeError(w, answer.status, answer.code, answer.words)
 	}
 }
 
@@ -217,6 +215,9 @@ func validateFeedback(req feedbackRequest) (feedbackHubRequest, string, string) 
 	out.Message = msg
 	reply := strings.TrimSpace(req.ReplyTo)
 	if reply != "" {
+		if !feedbackReplyToASCII(reply) {
+			return out, "reply_to", "The reply-to email can use only plain ASCII letters, digits and symbols: no spaces, accents or other scripts"
+		}
 		if len(reply) > feedbackMaxReplyTo || !plainEmailAddress(reply) {
 			return out, "reply_to", "The reply-to email is not an email address"
 		}
@@ -227,13 +228,14 @@ func validateFeedback(req feedbackRequest) (feedbackHubRequest, string, string) 
 
 // cleanFeedbackText drops what a person cannot see but a mail reader may act on: control characters other than newline and tab (NUL, ESC,
 // BEL, CR, DEL, C1) and format characters (Cf: bidi overrides and isolates, zero-width spaces, BOM, soft hyphen), except the zero-width
-// joiner and non-joiner, which emoji sequences and some scripts need. The message is passed on to Coral Hub, which mails it.
+// joiner and non-joiner, which emoji sequences and some scripts need, and the line and paragraph separators U+2028 and U+2029, which the Hub
+// removes too (so what the person is told matches what the Hub takes). The message is passed on to Coral Hub, which mails it.
 func cleanFeedbackText(s string) string {
 	return strings.Map(func(c rune) rune {
 		switch {
 		case c == '\n' || c == '\t' || c == 0x200c || c == 0x200d:
 			return c
-		case unicode.IsControl(c) || unicode.Is(unicode.Cf, c):
+		case unicode.IsControl(c) || unicode.Is(unicode.Cf, c) || c == 0x2028 || c == 0x2029:
 			return -1
 		}
 		return c
@@ -275,12 +277,13 @@ func (h *FeedbackHandler) take() (time.Duration, bool) {
 	return 0, true
 }
 
-// forward posts the feedback to the Hub once and reads its answer: the status, the reference id on success, and the Hub's own words on a refusal
-// (cut short and stripped of control characters, as the dialog shows them as text).
-func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest, images []feedbackImage) (int, string, string, error) {
+// forward posts the feedback to the Hub once and reads its answer: the status, the reference id on success, the Hub's own words on a refusal
+// (cut short and stripped of control characters, as the dialog shows them as text) and its Retry-After. The request carries no Hub auth and no
+// Origin header (feedback_hub_contract.go).
+func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest, images []feedbackImage) (int, string, string, string, error) {
 	data, contentType, err := feedbackHubBody(report, images)
 	if err != nil {
-		return 0, "", "", err
+		return 0, "", "", "", err
 	}
 	timeout := feedbackHubTimeout
 	if len(images) > 0 {
@@ -290,14 +293,14 @@ func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.hubURL+feedbackHubPath, bytes.NewReader(data))
 	if err != nil {
-		return 0, "", "", err
+		return 0, "", "", "", err
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", feedbackUserAgent)
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return 0, "", "", err
+		return 0, "", "", "", err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, feedbackMaxHubReply))
@@ -306,7 +309,7 @@ func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest
 		Error string `json:"error"`
 	}
 	_ = json.Unmarshal(raw, &reply)
-	return resp.StatusCode, feedbackHubText(reply.ID, 100), feedbackHubText(reply.Error, feedbackMaxHubWords), nil
+	return resp.StatusCode, feedbackHubText(reply.ID, 100), feedbackHubText(reply.Error, feedbackMaxHubWords), resp.Header.Get("Retry-After"), nil
 }
 
 // feedbackHubText is a string from the Hub fit to show: printable characters only, at most n of them.

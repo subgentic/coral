@@ -37,8 +37,11 @@ type fakeFeedbackHub struct {
 	body   map[string]any // the "report" part
 	parts  []string       // every part, in order: "report application/json" or "image <file name> <type>"
 	images [][]byte
+	header http.Header // the last request's headers
+	cte    []string    // any part's Content-Transfer-Encoding
 	status int
 	reply  string
+	answer map[string]string // headers on the Hub's answer
 }
 
 // newFakeFeedbackHub reads each send as the contract says (feedback_hub_contract.go): multipart, a "report" JSON part, then "image" parts.
@@ -48,7 +51,8 @@ func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHu
 		hub.mu.Lock()
 		hub.calls++
 		hub.path, hub.method, hub.agent = r.URL.Path, r.Method, r.UserAgent()
-		hub.body, hub.parts, hub.images = nil, nil, nil
+		hub.body, hub.parts, hub.images, hub.cte = nil, nil, nil, nil
+		hub.header = r.Header.Clone()
 		if mr, err := r.MultipartReader(); err == nil {
 			for {
 				part, err := mr.NextPart()
@@ -56,6 +60,9 @@ func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHu
 					break
 				}
 				raw, _ := io.ReadAll(part)
+				if v := part.Header.Get("Content-Transfer-Encoding"); v != "" {
+					hub.cte = append(hub.cte, v)
+				}
 				switch part.FormName() {
 				case "report":
 					_ = json.Unmarshal(raw, &hub.body)
@@ -65,6 +72,9 @@ func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHu
 					hub.images = append(hub.images, raw)
 				}
 			}
+		}
+		for k, v := range hub.answer {
+			w.Header().Set(k, v)
 		}
 		hub.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -131,6 +141,9 @@ func TestFeedbackFormIsCheckedBeforeAnythingIsSent(t *testing.T) {
 		{"a reply-to with a no-break space", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "per\u00a0son@example.com"}, "reply_to"},
 		{"a reply-to with a C1 control", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "per\u0085son@example.com"}, "reply_to"},
 		{"a message of invisible characters only", map[string]any{"kind": "bug", "message": "\u202e\u200b\x00\x1b"}, "message"},
+		{"a reply-to with an accent", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "p\u00e9rson@example.com"}, "reply_to"},
+		{"a reply-to in another script", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "\u0438\u043c\u044f@example.com"}, "reply_to"},
+		{"a reply-to with an internationalised domain", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@b\u00fccher.de"}, "reply_to"},
 		{"a reply-to over 254 characters", map[string]any{"kind": "feedback", "message": "hi", "reply_to": strings.Repeat("a", 250) + "@example.com"}, "reply_to"},
 	}
 	for _, c := range cases {
@@ -185,6 +198,12 @@ func TestFeedbackIsForwardedOnceWithOnlyWhatTheFormSays(t *testing.T) {
 	assert.Equal(t, http.MethodPost, hub.method)
 	assert.Equal(t, "/api/v1/feedback", hub.path)
 	assert.Equal(t, "Coral", hub.agent, "the User-Agent names Coral only: no version or platform outside the diagnostics")
+	for _, name := range []string{"Authorization", "Cookie", "Origin", "Referer", "X-Coral-Install-Id"} {
+		assert.Empty(t, hub.header.Get(name), "anonymous at launch: no %s goes to the Hub (the Hub refuses any Origin)", name)
+	}
+	assert.True(t, strings.HasPrefix(hub.header.Get("Content-Type"), "multipart/form-data; boundary="), "multipart even without images: the Hub answers anything else with 415")
+	assert.Equal(t, []string{"report application/json"}, hub.parts, "exactly one report part, first")
+	assert.Empty(t, hub.cte, "no part has a Content-Transfer-Encoding (the Hub refuses one)")
 	assert.Equal(t, map[string]any{
 		"kind": "bug", "message": "The terminal froze", "reply_to": "person@example.com", "client": "coral",
 		"diagnostics": map[string]any{"version": config.ReportedVersion(), "tier": config.TierName, "os": runtime.GOOS, "arch": runtime.GOARCH, "backend": "pty"},
@@ -197,6 +216,10 @@ func TestFeedbackIsForwardedOnceWithOnlyWhatTheFormSays(t *testing.T) {
 
 	// Characters a person cannot see but a mail reader may act on are dropped before the Hub mails the message; newlines, tabs, emoji
 	// sequences (zero-width joiner) and ordinary text in any script are kept.
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "one\u2028two\u2029three"})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "onetwothree", hub.body["message"], "the line and paragraph separators go, as the Hub removes them")
+
 	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "a\x00b\x1b[31mc\x07\r\nline\u202ed\u2066e\u200bf\ufeffg\u00adh\x7fi\u0085j\n\ttab \U0001F469\u200d\U0001F4BB k\u0101"})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, "ab[31mc\nlinedefghij\n\ttab \U0001F469\u200d\U0001F4BB k\u0101", hub.body["message"])
@@ -212,8 +235,13 @@ func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {
 	}{
 		{http.StatusTooManyRequests, `{"error":"slow down"}`, http.StatusTooManyRequests, "hub_rate_limited", ""},
 		{http.StatusInternalServerError, `oops`, http.StatusBadGateway, "hub_unreachable", ""},
-		{http.StatusServiceUnavailable, ``, http.StatusBadGateway, "hub_unreachable", ""},
+		{http.StatusServiceUnavailable, `{"error":"the mail could not be sent"}`, http.StatusBadGateway, "hub_mail_failed", "could not pass the feedback on"},
 		{http.StatusBadRequest, `{"error":"message\u0007 too\nlong"}`, http.StatusBadGateway, "hub_refused", "message toolong"},
+		{http.StatusNotFound, `404 page not found`, http.StatusBadGateway, "hub_feedback_off", "not taking feedback yet"},
+		{http.StatusRequestEntityTooLarge, `{"error":"too large"}`, http.StatusBadGateway, "hub_too_large", "too large"},
+		{http.StatusUnsupportedMediaType, `{"error":"multipart only"}`, http.StatusBadGateway, "hub_unsupported", "do not agree"},
+		{http.StatusForbidden, `{"error":"no Origin"}`, http.StatusBadGateway, "hub_refused", "no Origin"},
+		{http.StatusOK, `{"id":"x"}`, http.StatusBadGateway, "hub_unreachable", ""},
 		{http.StatusFound, ``, http.StatusBadGateway, "hub_unreachable", ""},
 	}
 	for _, c := range cases {
@@ -230,6 +258,20 @@ func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {
 		if c.wantCode == http.StatusTooManyRequests {
 			assert.Equal(t, "action", rec.Header().Get(httputil.ActionLimitHeader), "the Hub's limit is not a busy Coral either")
 		}
+	}
+
+	// The Hub's Retry-After reaches the dialog, as seconds, whether the Hub gave seconds or a date; without one, none is invented.
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	for _, c := range []struct{ hub, want string }{{"120", "120"}, {now.Add(90 * time.Minute).Format(http.TimeFormat), "5400"}, {"", ""}, {"soon", ""}, {"9999999", "172800"}} {
+		hub, ts := newFakeFeedbackHub(t, http.StatusTooManyRequests, `{"error":"Too many reports"}`)
+		if c.hub != "" {
+			hub.answer = map[string]string{"Retry-After": c.hub}
+		}
+		h := feedbackHandlerFor(ts)
+		h.now = func() time.Time { return now }
+		rec := postFeedback(h, map[string]any{"kind": "bug", "message": "it broke"})
+		assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+		assert.Equal(t, c.want, rec.Header().Get("Retry-After"), "the Hub's Retry-After %q", c.hub)
 	}
 
 	_, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{}`)
@@ -329,4 +371,46 @@ func TestFeedbackRoutesRefuseAnAgentToken(t *testing.T) {
 	rec := send(http.MethodPost, "")
 	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, 1, hub.calls, "and sends")
+}
+
+// The Hub takes a reply-to of printable ASCII only, and says so; the dialog shows these words, so they must say what to change.
+func TestFeedbackReplyToOutsideASCIIIsRefusedClearly(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"x"}`)
+	h := feedbackHandlerFor(ts)
+	rec := postFeedback(h, map[string]any{"kind": "feedback", "message": "hi", "reply_to": "jos\u00e9@example.com"})
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	out := feedbackReply(t, rec)
+	assert.Equal(t, "reply_to", out["field"])
+	assert.Contains(t, out["error"], "plain ASCII")
+	assert.Zero(t, hub.calls, "not sent without it, and not sent for the Hub to refuse")
+	rec = postFeedback(h, map[string]any{"kind": "feedback", "message": "hi", "reply_to": "first.last+tag@sub.example.co.uk"})
+	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+// Each diagnostic is sent as the Hub checks it: at most 64 characters of [A-Za-z0-9 ._+-], or left out, and the dialog's list shows the same.
+func TestFeedbackDiagnosticsFitTheHubsRule(t *testing.T) {
+	for in, want := range map[string]string{
+		"1.4.148":               "1.4.148",
+		"2.0.61-rc1+build.7":    "2.0.61-rc1+build.7",
+		"windows":               "windows",
+		"pty\x1b[0m<b>":         "pty0mb",
+		"  dev  ":               "dev",
+		"caf\u00e9 \u202e":      "caf",
+		"\u202e\u200b":          "",
+		strings.Repeat("v", 64): strings.Repeat("v", 64),
+		strings.Repeat("v", 65): "",
+	} {
+		assert.Equal(t, want, feedbackHubDiagnostic(in), "%q", in)
+	}
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"x"}`)
+	h := feedbackHandlerFor(ts)
+	h.SetBackend(func() string { return "\u202e" })
+	rec := httptest.NewRecorder()
+	h.Info(rec, httptest.NewRequest(http.MethodGet, "/api/feedback", nil))
+	diag := feedbackReply(t, rec)["diagnostics"].(map[string]any)
+	assert.NotContains(t, diag, "backend", "a value with nothing left is not shown")
+	require.Equal(t, http.StatusOK, postFeedback(h, map[string]any{"kind": "bug", "message": "hi", "include_diagnostics": true}).Code)
+	sent := hub.body["diagnostics"].(map[string]any)
+	assert.NotContains(t, sent, "backend", "... nor sent")
+	assert.Equal(t, diag, sent, "the dialog shows exactly what is sent")
 }

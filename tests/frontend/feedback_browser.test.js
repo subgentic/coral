@@ -3,6 +3,8 @@
 //   2. The real server (a dev build, which has no Coral Hub): the dialog says sending needs Coral Hub, and shows no Send.
 //   3. With a Hub (GET and POST /api/feedback answered in the page, so nothing leaves this computer): the form, the diagnostics' "What's included"
 //      list, the email link built from the form, a blank message refused before any send, a send and its reference, and the errors that offer email.
+//   3c. Coral Hub's answers (#624): its limit with a time to try again, feedback or images switched off on the Hub (Send without images), and a
+//       reply-to outside ASCII refused before any send.
 //   3b. Images: the picker, paste, drop, Remove, the count, type and size limits said in the dialog, the email link's words with images, and a
 //      send with images (multipart: the form, then the images).
 //   4. On a phone the icon is hidden and the menu lists Send feedback.
@@ -32,7 +34,7 @@ const EMAIL = 'feedback@example.com';
     // The Hub is played in the page: stub = null lets the request reach the real server.
     let stub = null; const posts = [];
     // A 429 carries X-Coral-Limit: action, as the server's (httputil.WriteActionLimit): the action's own limit, not a busy Coral.
-    const reply = (e, code, body) => Fetch.fulfillRequest({ requestId: e.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, ...(code === 429 ? [{ name: 'X-Coral-Limit', value: 'action' }] : [])], body: Buffer.from(JSON.stringify(body)).toString('base64') });
+    const reply = (e, code, body, headers = []) => Fetch.fulfillRequest({ requestId: e.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, ...(code === 429 ? [{ name: 'X-Coral-Limit', value: 'action' }] : []), ...headers], body: Buffer.from(JSON.stringify(body)).toString('base64') });
     // A post as the server would read it: JSON, or multipart with the "form" part's JSON and each image's name, type and size.
     const postOf = r => {
         const raw = r.postDataEntries ? Buffer.concat(r.postDataEntries.map(x => Buffer.from(x.bytes || '', 'base64'))) : Buffer.from(r.postData || '', 'latin1');
@@ -53,7 +55,8 @@ const EMAIL = 'feedback@example.com';
         if (e.request.method === 'GET') return reply(e, 200, { available: true, email: EMAIL, diagnostics: DIAG });
         posts.push(postOf(e.request));
         if (stub.post === 'fail') return Fetch.failRequest({ requestId: e.requestId, errorReason: 'ConnectionRefused' });
-        return reply(e, stub.post.code, stub.post.body);
+        const next = stub.then && posts.length > 1 ? stub.then : stub.post; // a second send in the same case (Send without images)
+        return reply(e, next.code, next.body, next.headers);
     });
 
     const DIALOG = `(() => { const d = document.getElementById('feedback-dialog'); if (!d) return null;
@@ -219,6 +222,35 @@ const EMAIL = 'feedback@example.com';
         await submit();
         await waitFor(`/Coral Hub could not be reached\\. Try again/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the Hub error', 10000);
         check('the Hub not reached: said, with the email offered', /You can also email us instead\./.test((await dialog()).status));
+
+        // 3c. Coral Hub's answers (#624)
+        stub = { post: { code: 429, body: { error: 'Coral Hub is taking no more feedback from here for now', code: 'hub_rate_limited' }, headers: [{ name: 'Retry-After', value: '5400' }] } };
+        await submit();
+        await waitFor(`/Try again after/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the Hub limit with a time', 10000);
+        s = await dialog();
+        check("the Hub's limit: the time to try again, with the email offered", /Too much feedback was sent from here for now\. Try again after \d{1,2}:\d{2}.*\. You can also email us instead\./.test(s.status), s.status);
+        stub = { post: { code: 502, body: { error: 'Coral Hub is not taking feedback yet', code: 'hub_feedback_off' } } };
+        await submit();
+        await waitFor(`/not taking feedback yet/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'feedback off on the Hub', 10000);
+        check('feedback off on the Hub: said, with the email offered', /Coral Hub is not taking feedback yet\. You can also email us instead\./.test((await dialog()).status));
+        let before = posts.length;
+        await ev(`(() => { const r = document.getElementById('feedback-reply'); r.value = 'josé@example.com'; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        await submit();
+        await waitFor(`/plain ASCII/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the reply-to refusal', 10000);
+        s = await dialog();
+        check('a reply-to outside ASCII: refused in the dialog, focused, nothing sent', s.focus === 'feedback-reply' && posts.length === before, JSON.stringify({ focus: s.focus, sent: posts.length - before }));
+        await ev(`(() => { const r = document.getElementById('feedback-reply'); r.value = ''; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        await close();
+        stub = { post: { code: 502, body: { error: 'Coral Hub did not take the feedback with images: Images are not accepted', code: 'hub_images_off' } }, then: { code: 200, body: { ok: true, id: 'fb-noimg' } } };
+        posts.length = 0;
+        await open(); await type('feedback-message', 'With a picture'); await pick([['shot.png', 'image/png']]);
+        await submit();
+        await waitFor(`(() => { const b = document.getElementById('feedback-without-images'); return !!b && !b.hidden; })()`, 'Send without images', 10000);
+        s = await dialog();
+        check('images off on the Hub: said, with Send without images focused and the email offered; nothing resent by itself', /Images are not accepted\. You can send it without the images\. You can also email us instead\./.test(s.status) && s.focus === 'feedback-without-images' && posts.length === 1 && s.thumbs.length === 1, JSON.stringify({ status: s.status, focus: s.focus, posts: posts.length }));
+        await ev(`document.getElementById('feedback-without-images').click(), true`);
+        await waitFor(`!!document.querySelector('#feedback-dialog .feedback-done')`, 'the send without images', 10000);
+        check('Send without images: sent once more, as JSON with no images, and thanked', posts.length === 2 && !posts[1].multipart && posts[1].message === 'With a picture', JSON.stringify(posts[1]));
         await ev(`document.getElementById('feedback-dialog').close(), true`);
         await waitFor(`!document.getElementById('feedback-dialog')`, 'the dialog to close', 5000);
 

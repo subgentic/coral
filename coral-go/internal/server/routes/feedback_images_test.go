@@ -327,3 +327,18 @@ func TestFeedbackImagesLoseTheirColourProfile(t *testing.T) {
 	assert.Equal(t, genPNG(t), hub.images[1], "the PNG is its picture again")
 	assert.Equal(t, byte(0x00), hub.images[2][20], "the VP8X ICC flag is cleared")
 }
+
+// A Hub with images switched off answers 400 to any image part; the dialog is told so it can offer to send without them.
+func TestFeedbackImagesRefusedByTheHubOfferToSendWithout(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusBadRequest, `{"error":"Images are not accepted"}`)
+	h := feedbackHandlerFor(ts)
+	rec := postFeedbackWithImages(h, map[string]any{"kind": "bug", "message": "look"}, feedbackFile{"shot.png", "image/png", genPNG(t)})
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	out := feedbackReply(t, rec)
+	assert.Equal(t, "hub_images_off", out["code"])
+	assert.Contains(t, out["error"], "Images are not accepted", "the Hub's own words go with it")
+	assert.Equal(t, 1, hub.calls, "not retried without the images: the person decides")
+	assert.Equal(t, []string{"report application/json", "image image-1.png image/png"}, hub.parts)
+	assert.Empty(t, hub.cte)
+	assert.Empty(t, hub.header.Get("Origin"))
+}
