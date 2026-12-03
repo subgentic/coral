@@ -76,9 +76,12 @@ button.goal-section { cursor: pointer; }
 :root .team-goals-tracker .ir-group .ir-trow { min-height: 34px; }
 :root .team-goals-tracker .ir-group .ir-trow .ir-name-cell { min-height: 33px; }
 }
-/* A phone's Start goal is one 36 px button in the open goal's row, no bar of its own. */
-.goal-decision-card:not(.is-collapsed) .goal-start-inline { display: inline-flex; }
-.goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; position: relative; align-items: center; }
-.goal-start-inline::before { content: ""; position: absolute; inset: -4px; }
+/* A phone's Start goal is one 36 px button in the open goal's own row, beside its title at the right and no bar of its own (task #23898, the backlog mock): the title and metadata leave it room, the more and fold controls sit under it. */
+.goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; align-items: center; }
+@media (max-width: 767px) {
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row { position: relative; min-height: 72px; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .goal-start-inline { display: inline-flex; position: absolute; top: 6px; right: 92px; z-index: 1; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-name { max-width: calc(100vw - 245px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (min-width: 768px) { :root .team-goals-tracker .ir-group .ir-agent { white-space: nowrap; } }
 @media (max-width: 767px), (pointer: coarse) { button.goal-section { min-height: 44px; } } /* the folding Backlog head is a control: a touch target (phone_targets_census) */
