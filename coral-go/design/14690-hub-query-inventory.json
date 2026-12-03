@@ -905,6 +905,11 @@
       "first_release_verified_route_contract": "v1.4.167",
       "query": [
         {
+          "key": "as",
+          "shape_in_generated_table": "as",
+          "first_release_verified_query_contract": null
+        },
+        {
           "key": "cursor",
           "shape_in_generated_table": "cursor",
           "first_release_verified_query_contract": "v1.4.167"
@@ -925,7 +930,13 @@
       "route": "GET /api/board/{}/goals/{}",
       "tier": "view",
       "first_release_verified_route_contract": "v1.4.167",
-      "query": []
+      "query": [
+        {
+          "key": "as",
+          "shape_in_generated_table": "as",
+          "first_release_verified_query_contract": null
+        }
+      ]
     },
     {
       "route": "GET /api/board/{}/guide-asks",
