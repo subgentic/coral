@@ -94,6 +94,7 @@ var settingRows = map[string]struct{ good, bad string }{
 	"saved_team_templates":        {`"[]"`, `"{}"`},
 	"session_order":               {`"[\"a\",\"b\"]"`, `"a,b"`},
 	"group_order":                 {`"[]"`, `"x"`},
+	"pinned_agents":               {`"[{\"team\":\"t\",\"id\":\"a\"}]"`, `"{}"`},
 }
 
 var validatedElsewhere = []string{"agent_priority", "auto_goals", "auto_resume_after_api_error", "auto_wake_after_restart", "auto_wake_cap", "auto_sleep", "auto_sleep_idle_minutes",

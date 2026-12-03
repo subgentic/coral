@@ -355,7 +355,7 @@
 1	session_header_updates.js	_whereBack
 2	session_rows.js	!instructionsOffered(s, isCloud()) ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-i
 1	session_rows.js	MORE_DOTS_SVG
-18	session_rows.js	SVGO.o0
+19	session_rows.js	SVGO.o0
 8	session_rows.js	SVGO.o1
 4	session_rows.js	SVGO.o2
 1	session_rows.js	SVGO.o4
@@ -427,6 +427,7 @@
 1	sidebar_rail.js	g.kind
 1	sidebar_rail.js	style
 1	sidebar_rail.js	unread > 9 ? '9+' : unread
+1	status_groups.js	PIN_MARK
 1	status_groups.js	sum
 1	subagents.js	_formatTokenCount(n || 0)
 1	subagents.js	extraClass
@@ -495,6 +496,7 @@
 1	task_detail_html.js	depStatusLabel
 1	task_detail_html.js	depTitle
 1	task_detail_html.js	depsHtml
+1	task_detail_html.js	done.map(artifactHtml).join('')
 1	task_detail_html.js	fields
 1	task_detail_html.js	formatCost(lc.cost_usd, { nullAsZero: true, zeroAsTwo: true, subCent: 'lt', precise: true })
 1	task_detail_html.js	formatCost(task.cost_usd, { nullAsZero: true, zeroAsTwo: true, subCent: 'lt', precise: true })
@@ -513,7 +515,6 @@
 1	task_detail_html.js	uriDisplay
 1	task_detail_html.js	uriDisplay ? `<div>${uriDisplay}</div>` : ''
 2	task_detail_html.js	warningClass
-1	task_detail_html.js	done.map(artifactHtml).join('')
 1	team_availability.js	(data.health_report || []).map(item => `<li>${escapeHtml(item)}</li>`).join('')
 1	team_availability.js	Object.entries(labels).filter(([key]) => data.summary[key] || key === 'available').map(([key,label]) => `<div 
 1	team_availability.js	a.tasks.length ? `<ul>${tasks(a.tasks)}</ul>` : ''

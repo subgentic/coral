@@ -13,6 +13,8 @@ import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 import { isRowLineShown, inView } from './session_rows.js';
+import { pinnedIds, isPinned, togglePin } from './list_order.js';
+import { state } from './state.js';
 const { taskLabel } = await importOnce('./task_label.js');
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
@@ -117,6 +119,7 @@ registerActions({
         const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType);
         if (name && type) window.selectLiveSession(name, type, textOf(el.dataset.sessionId) || '', textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 });
     },
+    'agent-pin': (el, event) => { event.stopPropagation(); window.closeSidebarKebabs(); const sid = textOf(el.dataset.sessionId), s = (state.liveSessions || []).find(x => x.session_id === sid); if (s) togglePin(s); }, // Pin / Unpin in a row's menu (task #23895)
     'row-task-open': (el, event) => { event.stopPropagation(); importOnce('./task_navigation.js').then(m => m.openTask(el.dataset.board, el.dataset.task, el)); }, // the row's #N (#22105): opens the task, never the agent
 });
 
@@ -135,6 +138,9 @@ function withTaskLine(html, s) {
     return html.replace('<span class="session-name-spacer"></span>', `<span class="session-name-spacer"></span>${queued ? `<span class="status-queued" title="Task #${Number(id)} is queued: not started yet">queued</span>` : ''}`)
         .replace(ROW_END, m => `<span class="session-task-line"><button type="button" class="task-id-link" role="link" data-on-click="row-task-open" data-board="${escapeAttr(sessionTeamKey(s) || '')}" data-task="${Number(lab.target)}" title="Open task #${Number(lab.target)}">${escapeHtml(lab.before + lab.head)}</button>${escapeHtml(lab.review ? lab.tail : String(t.title || ''))}</span>` + m); // inside the row's info column, after its last line
 }
+/** A pinned agent's row (task #23895): the shared row with a small pin mark after its name; it stays under the orchestrator whatever its status, so it has no status heading of its own. */
+const PIN_MARK = '<svg class="row-pin-mark" role="img" aria-label="Pinned" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><title>Pinned</title><path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>';
+const pinMark = html => html.replace('<span class="session-name-spacer"></span>', () => `${PIN_MARK}<span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
 /** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows; asleep agents stay in their group, last (#22105). rows(list) draws agents as that scope always does. */
@@ -185,7 +191,8 @@ export function lay(regular, archived, renderRow, wrap) {
     if (g.team) return null;
     const all = [...regular, ...archived.filter(doneToday)];
     const rows = list => list.map(s => withTaskLine(rowHtml(s, renderRow), s)).join('');
-    const view = own => (g.task ? rows(own.filter(isOrch)) + taskSplit(own.filter(s => !isOrch(s)).sort((a, b) => age(a) - age(b)), '*', rows) : renderStatusGroups(own, renderRow)); // the Task box without Team: the orchestrators are the first rows of the list (or of their computer), above the split and in neither group
+    const pinnedRows = list => list.map(s => pinMark(withTaskLine(rowHtml(s, renderRow), s))).join('').replace(/<li /g, '<li data-in="1" '); // task #23895: the pinned agents follow the orchestrators, in the order they were pinned
+    const view = own => { if (!g.task) return renderStatusGroups(own, renderRow); const pins = own.filter(s => !isOrch(s) && !s.archived && isPinned(s)).sort((a, b) => pinnedIds(sessionTeamKey(a)).indexOf(a.session_id) - pinnedIds(sessionTeamKey(b)).indexOf(b.session_id)); return rows(own.filter(isOrch)) + pinnedRows(pins) + taskSplit(own.filter(s => !isOrch(s) && !pins.includes(s)).sort((a, b) => age(a) - age(b)), '*', rows); }; // the Task box without Team: the orchestrators are the first rows of the list (or of their computer), above the split and in neither group
     return { h: wrap(all, view), a: archived.filter(s => !doneToday(s)) };
 }
 
@@ -198,17 +205,23 @@ const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAtt
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
 export function teamList(saved, board, drawRows, row) {
     const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line
-    const all = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator pinned to the top
-    const [orch, ...rest] = all, workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
+    const ordered = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator first
+    const [orch, ...others] = ordered;
+    // Pinned agents (task #23895): right under the orchestrator, above every group, in the order they were pinned, whatever their status (asleep ones too; an archived one is not in this list).
+    const pinned = isOrch(orch) ? pinnedIds(sessionTeamKey(orch)).map(id => others.find(s => s.session_id === id && !s.archived)).filter(Boolean) : [];
+    const rest = pinned.length ? others.filter(s => !pinned.includes(s)) : others, all = [orch, ...pinned, ...rest];
+    const drawPinned = () => { const h = pinned.map(s => pinMark(withTaskLine(startupLine(row(s), s), s))).join(''); return task ? h.replace(/<li /g, '<li data-in="1" ') : h; }; // each pinned agent is its own row, an asleep one too (it is not folded into a sleeping line)
+    const workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
     const split = list => taskSplit(list, board, draw); // the Task box: the team's workers split On a task / No task
     if (task && !isOrch(orch)) return split(saved);
-    if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return draw(all);
+    if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return pinned.length ? draw([orch]) + drawPinned() + draw(rest) : draw(all);
     const fold = workers.length >= WORKERS_MIN; // a small team has no fold button (with the Task box its workers are split under the orchestrator all the same)
     const key = 'w:' + board, folded = task ? !!foldedMap()[key] : isFolded(key), // with the Task box the split is the point: the workers start open (the button still folds them)
          n = g => workers.filter(s => groupOf(s) === g).length;
     const sum = [`${n('working')} working`, n('needs') ? `<span class="status-shape st-needs" aria-hidden="true"></span>${Number(n('needs'))} needs you` : '', `${n('idle')} ready`].filter(x => x && !x.startsWith('0 ')).join(' · ');
     let html = draw([orch]); // the orchestrator is the team's first row, whatever the grouping (with the Task box it is in neither split group)
     if (fold) { const end = html.indexOf('>') + 1; html = html.slice(0, end).replace(/( aria-label="[^"]*)"/, `$1, ${Number(workers.length)} workers" aria-expanded="${escapeAttr(String(!folded))}"`).replace(' data-on-click="session-open"', ` data-on-click="status-orch-open" data-fold="${escapeAttr(key)}"`) + html.slice(end); } // no fold button (#22045): a click (or Enter) on the row once it is selected opens or closes its workers; the first click selects it
+    html += drawPinned(); // under the orchestrator, folded or not
     if (task && !(fold && folded)) return html + split(rest);
     if (folded) return html + `<li class="status-workers-sum"><button type="button" class="row-btn" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="false">${sum}</button></li>`; // the line opens the workers as the selected row does, by click or key; folded, the team's sleeping line waits with them (the Operator, task #22409)
     const done = arch.filter(x => x.board_project === board && doneToday(x)), dkey = 'd:' + board, dOpen = !isFolded(dkey);

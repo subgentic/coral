@@ -261,6 +261,7 @@ func init() {
 	list(SavedTeamTemplates, "Saved team templates.")
 	list("session_order", "Order of the session list.")
 	list("group_order", "Order of the groups.")
+	list("pinned_agents", "Agents pinned under their team's orchestrator: a JSON list of {team, id} in the order pinned (the session id).")
 
 	// Set only with their own routes.
 	register(Spec{Key: TerminalBackend, Kind: KindEnum, Values: []string{"pty", "tmux"}, Class: ClassOwnRoute, Apply: ApplyRestart, Doc: "Terminal backend."})

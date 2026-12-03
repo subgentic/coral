@@ -40,6 +40,7 @@
 #live-sessions-list .session-name-row:has(> .status-queued) .session-label.session-label-split { display: block; text-overflow: ellipsis; }
 #live-sessions-list .session-name-row:has(> .status-queued) .session-label-split :is(.session-label-name, .sln-head, .sln-tail, .session-label-tags) { display: inline; overflow: visible; white-space: nowrap; }
 :is(#live-sessions-list, #mobile-session-list) .session-name-row:has(> .status-queued) > .session-name-spacer { display: none; }
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .row-pin-mark { flex: none; margin-inline-start: 5px; color: var(--text-muted); opacity: 0.75; } /* a pinned agent (task #23895): a small pin after the name */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .status-queued { margin-inline-start: auto; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-wrapper { display: none; flex: none; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .sidebar-kebab-btn { width: 26px; height: 22px; min-width: 0; border-radius: var(--radius-sm); opacity: 1; color: var(--text-primary); background: var(--bg-tertiary); }
