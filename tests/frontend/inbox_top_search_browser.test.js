@@ -15,7 +15,7 @@ const FOLDERS = [['needs', 'Search Needs you'], ['tasks', 'Search tasks'], ['goa
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     const state = () => ev(`(() => { const vis = e => !!e && e.getClientRects().length > 0, t = document.querySelector('header.top-bar .phone-bar-search'), q = document.querySelector('#group-table-view .list-bar-search'), tog = document.querySelector('#group-table-view .list-bar-toggle');
         const r = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) }; };
-        return { top: vis(t), topName: t && t.getAttribute('aria-label'), topPh: t && t.placeholder, topRect: vis(t) ? r(t) : null, find: vis(document.querySelector('header.top-bar .phone-bar-find')), findName: document.querySelector('header.top-bar .phone-bar-find')?.getAttribute('aria-label'), box: vis(q), boxName: q && q.getAttribute('aria-label'), toggle: vis(tog), menu: vis(document.querySelector('header.top-bar .phone-menu-btn')), over: document.documentElement.scrollWidth - innerWidth }; })()`);
+        return { top: vis(t), topName: t && t.getAttribute('aria-label'), topPh: t && t.placeholder, topRect: vis(t) ? r(t) : null, find: vis(document.querySelector('header.top-bar .phone-bar-find')), findName: document.querySelector('header.top-bar .phone-bar-find')?.getAttribute('aria-label'), box: vis(q), boxName: q && q.getAttribute('aria-label'), inPanel: !!q && !!q.closest('.list-bar-menu'), toggle: vis(tog), menu: vis(document.querySelector('header.top-bar .phone-menu-btn')), over: document.documentElement.scrollWidth - innerWidth }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['390', 390, 844, true], ['432', 432, 700, true], ['620', 620, 800, true], ['700', 700, 800, true], ['1280', 1280, 800, false]]) {
@@ -38,6 +38,8 @@ const FOLDERS = [['needs', 'Search Needs you'], ['tasks', 'Search tasks'], ['goa
                     const head = await ev(`(() => { const h = document.querySelector('#top-phone-bar'); return h ? h.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
                     check(`${label}/needs: the v19 phone page has no search field (the mock's phone has a title bar), the hamburger (under 640 px) is there, nothing is wider than the screen`, !s.top && !s.box && (w >= 640 || s.menu) && s.over <= 0, JSON.stringify(s)); // 640-767 px: the view dropdown is the pill, not the hamburger
                     check(`${label}/needs: the title bar says Needs you`, /Needs you/.test(head), head);
+                } else if (key === 'goals' && (!mobile || w === 700)) { // the compact Goals mock v5 (task #23923): the row is the count, the state chips and New goal; Goals' own search box is in its Filters panel
+                    check(`${label}/goals: the top bar has no search field and Goals' own box "${name}" is in its Filters panel, not on the row`, !s.top && !s.box && s.inPanel && s.boxName === name && s.toggle, JSON.stringify(s));
                 } else if (mobile && w === 700) {
                     check(`${label}/${key}: between 640 and 767 px the view dropdown is still the pill: the page keeps its own box named "${name}", the pill has no search`, !s.top && s.box && s.boxName === name, JSON.stringify(s));
                 } else if (mobile) {

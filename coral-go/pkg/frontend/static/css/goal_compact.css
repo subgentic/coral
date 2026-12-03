@@ -1,7 +1,7 @@
 /* Goals-page mock v5 (#23923): one grid, thin separators, shared controls.
  * The approved compact status and desktop Review action are 20/26 px; phone
  * actions retain the shared 44 px target. These sizes belong to this view. */
-.goals-compact { --gc-status-h: 20px; --gc-action-h: 26px; --gc-cols: minmax(0,1fr) 168px 132px 84px 140px 64px 92px; font-size: var(--fs-md); }
+.goals-compact { container: gc-list / inline-size; --gc-status-h: 20px; --gc-action-h: 26px; --gc-cols: minmax(0,1fr) 168px 132px 84px 140px 64px 92px; font-size: var(--fs-md); }
 .goals-compact .goal-decision-list-rows { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
 .goals-compact .goal-decision-card, .goals-compact .goal-decision-body { border: 0; border-radius: 0; background: none; margin: 0; padding: 0; }
 .goals-compact .gc-heading { display: grid; grid-template-columns: var(--gc-cols); align-items: center; min-height: 30px; padding: 0 16px 0 8px; border-bottom: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-strong); text-transform: uppercase; letter-spacing: var(--ls-caps); }
@@ -116,18 +116,34 @@
  #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .inbox-folder-head { flex:none; width:auto; }
  .gc-toolbar .gc-states { flex:1; }
 }
-#group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] > .gc-toolbar { padding:0; }
+@media(min-width:768px) { #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] > .gc-toolbar { padding:0; } } /* a phone keeps the shared Inbox bar's padding: its row and list start where every view's do (task #22925) */
 #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar { flex-wrap:nowrap; margin:0; }
 #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar::before { display:none; }
 #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head:not(.sr-only) { flex:none; height:auto; min-width:0; position:static; width:auto; overflow:visible; clip-path:none; }
 #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar > .gc-states { order:1; }
+@media(max-width:767px) { #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar { padding-block:0; } } /* one 44 px row (the mock v5's phone bar), its top where every Inbox view's row is */
 .gc-toolbar .gc-states::-webkit-scrollbar { display:none; }
-@media(max-width:767px) {
- #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar { padding-block:0; }
-}
 
 @media(max-width:767px) {
  #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head:not(.sr-only) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 
 .gc-toolbar .list-bar-menu > .list-bar-search-wrap.phone-searched { display:block; }
+
+/* The Inbox's Goals Filters panel keeps to two lines (task #24032; #8681's limit, the list moves down at most 150 px): with search, View and Collapse all moved in (#23923)
+   it was State, search, the filters and the buttons on four lines, 280 px. Five to a line, bottoms aligned: State, search (two cells), Team, Driver; then Updated, Sort, archived, View, Collapse all. */
+@media (min-width: 1100px) {
+ #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
+ #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > .list-bar-search-wrap { grid-column: span 2; }
+ #group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-menu.list-bar-menu-grid > :is(.list-bar-search-wrap, .goals-view-switch, .goals-fold-all, .list-bar-kept, :not(.list-bar-field):not(.list-bar-sort)) { align-self: end; justify-self: start; } /* the fields line up by their labels' tops; the search box and the buttons sit on the boxes' line */
+}
+
+/* A narrow list gives the goal title the room (task #24032; the Inbox's own rule, #23923 G2: metadata yields first): under 40em of list (the Inbox at 1024 px with 200% text was
+   462 px, where the six columns' minimums left the Goal column 26 px and the title none), To review, Team, Age and Updated step out and Status and Tasks take what they need.
+   A Review or Start button keeps the last column. Desktop only: a phone has its own two-line rows. The list is the gc-list container (its first rule). */
+@media (min-width: 768px) {
+ @container gc-list (max-width: 40em) {
+  .goals-compact .gc-heading, :root .goals-compact .goal-decision-list-rows .list-row.gc-row { grid-template-columns: minmax(0, 1fr) auto auto 0 0 0 auto; }
+  .goals-compact .gc-heading > :nth-child(n+4), :root .goals-compact .list-row.gc-row .ir-side > :is(.gc-review, .ir-team, .gc-assignee, .gc-age, .ir-time) { display: none; }
+ }
+}

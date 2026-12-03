@@ -36,10 +36,10 @@ const {setupHubWorld,BASE}=require('./helpers/hub_world');
    const text=await ev(`document.querySelector(${JSON.stringify(selector)}).textContent`);
    if(!empty)await shot(`${width}-${name}-held`);console.log(width+' '+name+' held: '+text.slice(0,140));
    if(name==='analytics'&&await ev(`document.querySelector('#cost-total-cost').textContent`)!=='—')failed.push(width+' pending usage looks like a measured zero');
-   if(!/Loading (computers|goals|skills|automations|usage)/i.test(text)||/No open goals|Link a computer|No computer is linked|No skills yet/.test(text))failed.push(width+' '+name+' held: '+text.slice(0,350));
+   if(!/Loading (computers|goals|skills|automations|usage)/i.test(text)||/No open goals|No goals yet|Link a computer|No computer is linked|No skills yet/.test(text))failed.push(width+' '+name+' held: '+text.slice(0,350));
    await ev(`window.__releaseInventory();true`);
    await waitFor(`import((window.__coralStatic||'/static/')+'state.js').then(m=>m.state.serversKnown)`,name+' known inventory');
-   const expected=empty?({goals:'No open goals',analytics:'Link a computer to see usage',skills:'No computer is linked',automations:'Link a computer to see automations'}[name]):done;
+   const expected=empty?({goals:'No goals yet',analytics:'Link a computer to see usage',skills:'No computer is linked',automations:'Link a computer to see automations'}[name]):done;
    try { await waitFor(name==='analytics'&&!empty?`document.querySelector('#cost-total-cost').textContent.includes('7.00')`:`document.querySelector(${JSON.stringify(selector)}).textContent.includes(${JSON.stringify(expected)})`,name+' content after inventory',15000); } catch(e) { failed.push(width+' '+name+': '+e.message); }
    if(!empty)await shot(`${width}-${name}-loaded`);
    assert.equal(await ev(`document.documentElement.scrollWidth>innerWidth+1`),false,width+' '+name+' page overflow');

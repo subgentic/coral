@@ -31,7 +31,8 @@ const { coralReady } = require('./helpers/wait');
                 const a = await ev(`(() => { const e = document.activeElement; return e ? { tag: e.tagName, search: !!(e.classList && (e.classList.contains('list-bar-search') || e.classList.contains('gt-search'))), type: e.type || '' } : null; })()`);
                 const text = !!a && (a.tag === 'INPUT' || a.tag === 'TEXTAREA' || a.tag === 'SELECT');
                 if (mobile && text) problems.push(`${w}: opening ${folder} raises the keyboard (focus is on a ${a.tag} ${a.type}), it starts at the first row or the heading`);
-                if (!mobile && !(a && a.search)) problems.push(`${w}: opening ${folder} no longer puts the keyboard on the search box: ${JSON.stringify(a)}`);
+                if (!mobile && folder === 'goals' && (!a || text)) problems.push(`${w}: opening goals starts at the heading or the first row (its search is in Filters, the compact Goals mock v5, task #23923), not a field: ${JSON.stringify(a)}`);
+                else if (!mobile && folder !== 'goals' && !(a && a.search)) problems.push(`${w}: opening ${folder} no longer puts the keyboard on the search box: ${JSON.stringify(a)}`);
             }
         }
     } finally { await client.close(); }

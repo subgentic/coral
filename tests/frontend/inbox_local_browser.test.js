@@ -197,8 +197,8 @@ const hex = i => i.toString(16).padStart(20, '0');
         await settle(`/permission prompts appear here\\.( Tasks assigned to you live under Tasks\\.)?$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`, 'the hint under the empty line'); // the line is drawn first and the hint a frame later on a loaded machine (1 run in 30): wait for it, bounded, as for the line (#14786)
         check('and says what puts something there (a hint under the line, as Tasks and Saved have)', await ev(`/permission prompts appear here\.( Tasks assigned to you live under Tasks\.)?$/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`), await ev(`(document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || ''`));
         await ev(tabBtn('goals'));
-        await settle(`/No open goals/.test(document.getElementById('group-table-view').textContent)`, 'the Goals empty line');
-        check('an empty Goals says where one is made', await ev(`/Press New goal/.test((document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || '')`), await ev(`(document.querySelector('#group-table-view .empty-state-hint') || {}).textContent || ''`));
+        await settle(`/No goals yet/.test(document.getElementById('group-table-view').textContent)`, 'the Goals empty line'); // the compact Goals mock v5's empty state (task #23923): "No goals yet. A goal says what the team is for…" and New goal
+        check('an empty Goals says where one is made (its New goal button, the mock v5 empty state)', await ev(`[...document.querySelectorAll('#group-table-view .empty-state button')].some(b => b.textContent.trim() === 'New goal' && b.getClientRects().length)`), await ev(`(document.querySelector('#group-table-view .empty-state') || {}).textContent || ''`));
         await ev(tabBtn('needs'));
         await settle(`/You’re all caught up/.test(document.getElementById('group-table-view').textContent)`, 'Needs you again');
         s = await state();

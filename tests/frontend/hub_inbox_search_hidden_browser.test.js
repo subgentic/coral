@@ -23,7 +23,7 @@ const { showTasksTab } = require('./helpers/tasks_tab.js');
         await ev(framesJs(8));
     };
     const tapFind = async (mobile, where) => { if (!mobile) return; assert.ok(await ev(`!!document.querySelector('.phone-bar-find')?.getClientRects().length && [...document.querySelectorAll('input[type=search]')].every(e => !e.getClientRects().length)`), `${where}: a phone shows the magnifier, no box, until it is tapped (task #22717)`); await ev(`document.querySelector('.phone-bar-find').click(); true`); await ev(framesJs(2)); };
-    const want = (mobile, group, own) => mobile ? ['phone-bar-search'] : ['inbox-search', own]; // on a phone the pill (behind the magnifier, task #22717) is the page's search and the page's box is not drawn; on a desktop the sidebar's box is back beside the page's (#15912)
+    const want = (mobile, group, own) => mobile ? ['phone-bar-search'] : group === 'goals' ? ['inbox-search'] : ['inbox-search', own]; // Goals' own box is in its Filters panel (the approved compact Goals mock v5, task #23923: the row is the count, the state chips and New goal), so at 1280 only the sidebar's is drawn // on a phone the pill (behind the magnifier, task #22717) is the page's search and the page's box is not drawn; on a desktop the sidebar's box is back beside the page's (#15912)
     const OWN = { needs: 'inbox-needs-search', tasks: 'inbox-tk-search', goals: 'inbox-goals-search', artifacts: 'ia-search', saved: 'inbox-saved-search', chats: 'inbox-chats-search', 'chats-active': 'inbox-chats-search' };
     try {
         await Page.enable(); await showTasksTab(Page); // the kept Tasks page is shown for this suite (#22109)
