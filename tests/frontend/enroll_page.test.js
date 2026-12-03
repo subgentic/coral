@@ -120,7 +120,7 @@ async function runEnroll(search, hookSrc, replyOf, lateHookSrc) {
     // #21976: the Hub's 409 server_limit gets its own line; any other 409 keeps the older one
     const confirmStatus = async reply => (await confirmBody(null, reply)).r.statuses.filter(x => x && x !== 'Approving…').at(-1);
     assert.strictEqual(await confirmStatus({ status: 409, ok: false, data: { error: 'server_limit' } }),
-        'This account has reached its computer limit. During the beta each account can connect 2 computers; contact support to raise it.', 'server_limit: the account limit line');
+        'This account has reached its computer limit; contact support to raise it.', 'server_limit: the account limit line');
     for (const data of [{ error: 'machine_limit' }, {}, undefined, null]) {
         assert.strictEqual(await confirmStatus({ status: 409, ok: false, data }), 'You have reached the limit of connected machines. Revoke one first.', `another 409 (${JSON.stringify(data)}): the older line`);
     }
