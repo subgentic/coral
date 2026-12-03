@@ -3,7 +3,7 @@
             <div id="live-session-view" class="session-view" style="display:none">
                 <h2 id="session-name" class="sr-only" tabindex="-1"></h2><!-- the page's heading: the agent's name, for a screen reader and for the focus after Open chat (a phone hides the header below) -->
                 <div class="session-header">
-                    <button class="mobile-back-btn" data-on-click="mobile-back" title="Back to agents">&larr;</button>
+                    <button class="mobile-back-btn" data-on-click="mobile-back" title="Back to agents" aria-label="Back to agents">&larr;</button>
                     <div class="session-title">
                         <div id="session-summary" class="summary-line summary-inline" style="display:none">
                             <span class="goal-label">Goal</span>
@@ -38,7 +38,7 @@
                                 <button class="btn btn-quiet btn-icon terminal-header-btn agent-bar-menu" id="agent-bar-menu" type="button" data-on-click="m-top-menu" data-hamburger aria-haspopup="menu" aria-expanded="false" aria-controls="nav-more-menu" aria-label="Menu"><span class="material-icons" aria-hidden="true">menu</span></button>
                                                                 <div class="terminal-header-left" id="popout-header-identity" aria-live="polite">
                                     <!-- A phone's way back to the agent list (#9999): the page's own header is hidden there, so the arrow lives in this one -->
-<button class="btn btn-quiet btn-icon terminal-header-btn terminal-back-btn" type="button" data-on-click="mobile-back" title="Agents" aria-label="Agents"><span aria-hidden="true">&larr;</span></button>
+<button class="btn btn-quiet btn-icon terminal-header-btn terminal-back-btn" type="button" data-on-click="mobile-back" title="Back to agents" aria-label="Back to agents"><span aria-hidden="true">&larr;</span></button>
                                     <span class="terminal-status-dot" id="terminal-status-dot"></span><!-- a phone's word for the dot (#10885): real text, so find-in-page and zoom see it; the dot carries the name for a screen reader, so this is not read twice -->
                                     <span class="terminal-identity" id="terminal-header-identity" tabindex="0">
                                         <span class="terminal-session-label" id="terminal-header-label"></span>
