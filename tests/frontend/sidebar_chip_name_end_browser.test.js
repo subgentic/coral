@@ -8,7 +8,7 @@ const { framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const NAME = 'Frontend Developer'; // Fable's shot: "Fron…Developer"
+    const NAME = 'Frontend Developer Teams', PHONE_NAME = 'Frontend Developer'; // Fable's shot: "Fron…Developer"; the 1280 name is long enough to overrun the line since the rows' indent shrank (task #23884)
     const row = (id, extra = {}) => ({ session_id: id, name: 'harbor-' + id, display_name: NAME, agent_type: 'claude', board_project: 'harbor-web', working_directory: '/work/harbor', repo_name: 'harbor', working: true, ...extra });
     const ROWS = [
         row('q', { board_task: { id: 2, title: 'Build the pricing page layout', status: 'pending' } }), // queued: the chip
@@ -20,7 +20,7 @@ const { framesJs } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`try { localStorage.removeItem('coral-show-task'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'true'); } catch (e) {} true`);
-            await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(mobile ? ROWS.map(r => ({ ...r, display_name: PHONE_NAME })) : ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="q"] .status-queued')`, `${tag}: the queued row and its chip`, 8000);
             await ev(framesJs(3));
