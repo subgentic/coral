@@ -31,6 +31,7 @@ const { waitFor } = require('./helpers/wait');
         'noscript re-parse': `<noscript><p title="</noscript><link rel=prerender href=${U('reparse-noscript')}>"></p></noscript>`,
         'math/form re-parse': `<form><math><mtext></form><form><mglyph><style></math><link rel=prerender href=${U('reparse-math')}>`,
         'object/embed': `<object data="${U('object')}"></object><embed src="${U('embed')}">`,
+        'svg and math template': `<svg><template></template></svg><math><template></template></math><link rel="prerender" href="${U('svg-template')}">`,
     };
     const names = Object.keys(files);
     const page = n => `<h1>${n}</h1>${files[n]}<p>after</p>`;

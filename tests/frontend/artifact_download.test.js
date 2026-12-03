@@ -136,6 +136,16 @@ const { JSDOM } = require('jsdom');
     const src = pd.sandboxedDoc('<link rel=preconnect href="http://127.0.0.1:9/"><p>a & b</p>');
     globalThis.DOMParser = P;
     assert.ok(src.includes('<pre style="white-space:pre-wrap">&lt;link rel=preconnect') && src.includes('a &amp; b') && !/<link/.test(src), src);
+    // An SVG or MathML <template> has no .content (Security, #627): it is cleaned like the rest, never a blank preview.
+    for (const h of ['<svg><template></template></svg>', '<math><template></template></math>', '<svg><template><link rel=prefetch href="http://127.0.0.1:9/"></template></svg>']) {
+        const d = docBody(pd.sandboxedDoc(`<p>kept</p>${h}<link rel=preconnect href="http://127.0.0.1:9/">`));
+        assert.ok(d.includes('<p>kept</p>') && !/<link rel="?preconnect/.test(d), `${h}: cleaned, not blank: ${d}`);
+    }
+    // A cleaner that throws shows the source, as one that does not settle does.
+    globalThis.DOMParser = class { parseFromString() { throw new TypeError('boom'); } };
+    const thrown = pd.sandboxedDoc('<link rel=preconnect href="http://127.0.0.1:9/"><p>x</p>');
+    globalThis.DOMParser = P;
+    assert.ok(thrown.includes('<pre style="white-space:pre-wrap">&lt;link') && !/<link/.test(thrown), thrown);
     assert.strictEqual(pd.cleanPreviewHTML('<p>x</p>'), pd.cleanPreviewHTML(pd.cleanPreviewHTML('<p>x</p>')), 'a clean page is stable');
 
     console.log('artifact_download.test.js: ok');

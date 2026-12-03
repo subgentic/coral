@@ -88,7 +88,7 @@ function _renderGate(panel, view) {
     const title = document.createElement('strong');
     title.textContent = view.name || 'Custom view';
     const note = document.createElement('p');
-    note.textContent = 'This view was created by an automated caller (an agent or a script), not in this dashboard. If you run it, it will be able to read ' + API_VIEW_SEES + ', and nothing else: it cannot change anything, read terminal output, files or notes, or reach the network. Review its source before you run it.';
+    note.textContent = 'This view was created by an automated caller (an agent or a script), not in this dashboard. If you run it, it will be able to read ' + API_VIEW_SEES + ', and nothing else: it cannot change anything or read terminal output, files or notes. Its script can still send what it reads out of this computer. Review its source before you run it.'; // #627: no page policy stops WebRTC (#626)
     const src = document.createElement('pre');
     src.className = 'custom-view-gate-source';
     src.textContent = String(view.html || '').slice(0, 4000) + (String(view.html || '').length > 4000 ? '\n…' : '');

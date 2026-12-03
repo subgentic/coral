@@ -14,7 +14,7 @@ const CLEAN_ROUNDS = 4;
 function removeLoaders(root) {
     let n = 0;
     for (const el of root.querySelectorAll(LOADS_ALONE)) { el.remove(); n++; }
-    for (const t of root.querySelectorAll('template')) n += removeLoaders(t.content);
+    for (const t of root.querySelectorAll('template')) if (t.content) n += removeLoaders(t.content); // an SVG or MathML <template> has no content
     return n;
 }
 
@@ -26,7 +26,7 @@ export function cleanPreviewHTML(html) {
     if (typeof Parser !== 'function') return null;
     let text = String(html);
     for (let i = 0; i < CLEAN_ROUNDS; i++) {
-        const doc = new Parser().parseFromString(text, 'text/html');
+        const doc = new Parser().parseFromString('<!doctype html>' + text, 'text/html'); // parsed as the frame parses it (no quirks mode)
         const removed = removeLoaders(doc);
         const out = doc.documentElement.outerHTML;
         if (!removed && out === text) return text;
@@ -37,10 +37,11 @@ export function cleanPreviewHTML(html) {
 
 const escapeSource = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-/** The srcdoc for artifact HTML: a CSP <meta> first, then the content cleaned by cleanPreviewHTML. Content that does not settle
- * is shown as its source instead (#627). */
+/** The srcdoc for artifact HTML: a CSP <meta> first, then the content cleaned by cleanPreviewHTML. Content that does not settle,
+ * or that the cleaner cannot read, is shown as its source instead (#627). */
 export function sandboxedDoc(content) {
-    const clean = cleanPreviewHTML(content);
+    let clean = null;
+    try { clean = cleanPreviewHTML(content); } catch { clean = null; }
     const body = clean === null ? `<pre style="white-space:pre-wrap">${escapeSource(content)}</pre>` : clean;
     return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${DOC_CSP}">${body}`;
 }
