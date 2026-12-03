@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -624,6 +625,33 @@ func TestUnblockFileIsInTheUnpackOnlyAndOnlyOnItsOwnFolder(t *testing.T) {
 		}
 		if has {
 			t.Errorf("command %d unblocks files", c)
+		}
+	}
+}
+
+func TestWinBase64Lines(t *testing.T) {
+	for _, n := range []int{0, 1, 6143, 6144, 6145, 20000} {
+		src := bytes.Repeat([]byte{0, 255, 10, 13, 26, 7}, n/6+1)[:n]
+		out, err := io.ReadAll(winBase64Lines(bytes.NewReader(src)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []byte
+		for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if len(l) > 8192 || len(l)%4 != 0 {
+				t.Fatalf("n=%d: bad line length %d", n, len(l))
+			}
+			if l == "" {
+				continue
+			}
+			b, err := base64.StdEncoding.DecodeString(l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, b...)
+		}
+		if !bytes.Equal(got, src) {
+			t.Fatalf("n=%d: round trip differs", n)
 		}
 	}
 }
