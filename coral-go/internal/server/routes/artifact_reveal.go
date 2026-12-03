@@ -3,18 +3,18 @@ package routes
 import (
 	"encoding/json"
 	"net/http"
-	"os/exec"
 	"runtime"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/executil"
 )
 
 // Only the person on this computer may ask its desktop to reveal a stored file.
 // Never accept a path or execute a shell. Other platforms offer no reveal action.
 func (h *SessionsHandler) artifactReveal(w http.ResponseWriter, r *http.Request) {
 	h.artifactRevealWith(w, r, runtime.GOOS, func(path string) error {
-		return exec.CommandContext(r.Context(), "/usr/bin/open", "-R", path).Run()
+		return executil.Command(r.Context(), "/usr/bin/open", "-R", path).Run()
 	})
 }
 

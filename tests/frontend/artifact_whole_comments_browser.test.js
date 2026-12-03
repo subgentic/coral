@@ -60,7 +60,7 @@ const WIDTHS = [{ label: '1280', width: 1280, height: 800, mobile: false }, { la
             for (const k of KINDS) {
                 const tag = `${w.label} ${k.name}`;
                 await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${k.hex}', { filename: ${JSON.stringify(k.name)}, mediaType: ${JSON.stringify(k.mediaType)} })).then(() => true)`);
-                await waitFor(`(() => { const d = document.querySelector('#artifact-viewer'); return !!d && !d.hidden && d.dataset.contentPending !== '1' && d.querySelector('.artifact-viewer-dropbox-share')?.dataset.hex === '${k.hex}' && ${k.mediaType.startsWith('video/') ? "d.classList.contains('avc-video')" : 'true'}; })()`, `${tag}: this file is rendered`, 10000);
+                await waitFor(`(() => { const d = document.querySelector('#artifact-viewer'); return !!d && !d.hidden && d.dataset.contentPending !== '1' && d.querySelector('.artifact-viewer-download')?.getAttribute('href')?.includes('/api/artifacts/${k.hex}') && ${k.mediaType.startsWith('video/') ? "d.classList.contains('avc-video')" : 'true'}; })()`, `${tag}: this file is rendered`, 10000);
                 // the panel loads its threads, so the toggle is there once the comments are known
                 await waitFor(`(() => { const t = document.querySelector('.ac-toggle'); return !!t && !t.hidden; })()`, `${tag}: the Comments button`, 10000);
                 check(`${tag}: the Comments button is offered`, await ev(`!document.querySelector('.ac-toggle').hidden`));
