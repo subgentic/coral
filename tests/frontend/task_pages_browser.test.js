@@ -49,15 +49,15 @@ const S = `(window.__coralStatic || '/static/')`;
             assert.equal(fin.dark.line, 'none', `${tag}: the status chip distinguishes a finished task`);
             // the review task's detail is the team page's task page: the row's name opens it (#7644)
             await ev(`(() => { const rows = [...document.querySelectorAll('#agentic-panel-tasks .board-task-item:not(.board-task-header)')]; rows.find(x => /Review the Goals view/.test(x.textContent)).click(); return true; })()`);
-            await waitFor(`!!document.querySelector('#preview-pane #team-task-title') && /Review the Goals view/.test(document.querySelector('#team-task-title').textContent) && !!document.querySelector('#preview-pane .team-task-extra')`, 'the task page', 12000); await sleep(400); // sleep-ok: layout settles after the page draws
-            const d = await ev(`(() => { const m = document.querySelector('#preview-pane'); const text = m.innerText; const a = m.querySelector('.team-task-extra a[data-artifact-uri]');
+            await waitFor(`!!document.querySelector('#preview-pane #team-task-title') && /Review the Goals view/.test(document.querySelector('#team-task-title').textContent) && !!document.querySelector('#preview-pane .team-task-linked .ir-row[data-linked-kind="File"]')`, 'the task page', 12000); await sleep(400); // sleep-ok: layout settles after the page draws
+            const d = await ev(`(() => { const m = document.querySelector('#preview-pane'); const text = m.innerText; const a = m.querySelector('.team-task-linked .ir-row[data-linked-kind="File"]'); // the file sent with the review is a File row of the Linked list (task #23861)
                 return { text, life: (m.querySelector('.goals-detail-line') || {}).textContent, iso: /\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d/.test(text), sideways: [...m.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).map(e => e.className.toString()).filter(c => !/team-table-scroll/.test(c)),
-                    overflowRight: [...m.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && e.getBoundingClientRect().width > 0).map(e => e.className.toString().slice(0, 40)).slice(0, 5), link: a && a.textContent, tip: a && a.title }; })()`);
+                    overflowRight: [...m.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && e.getBoundingClientRect().width > 0).map(e => e.className.toString().slice(0, 40)).slice(0, 5), link: a && a.querySelector('.ir-name').textContent, tip: a && a.dataset.rowKey.replace(/^a:/, ''), review: a && (a.querySelector('.ir-status') || {}).textContent }; })()`);
             assert.match(d.life, /In review/, `${tag}: the state is "In review": ` + d.life);
             assert.ok(!/slot|candidate/i.test(d.text) && !d.iso, `${tag}: no "slot", no "candidate", no ISO time: ` + d.text.slice(0, 400));
             assert.match(d.text, /Submitted by qa, /, `${tag}: Submitted by qa, <when>`);
             assert.match(d.text, /Waiting for the Orchestrator to pick reviewers/, `${tag}: says what it waits for`);
-            assert.equal(d.link, 'goals.patch', `${tag}: the artifact link is its name: ` + d.link); assert.match(d.tip || '', /^coral:\/\/artifacts\/a{64}$/, `${tag}: the address is its title`);
+            assert.equal(d.link, 'goals.patch', `${tag}: the artifact link is its name: ` + d.link); assert.match(d.tip || '', /^a{64}$/, `${tag}: the row is that stored file (its key is the file's digest): ` + d.tip); assert.equal(d.review, 'For review', `${tag}: the file sent with the review says For review: ` + d.review);
             assert.deepEqual(d.sideways, [], `${tag}: nothing on the page scrolls sideways: ` + JSON.stringify(d.sideways));
             assert.deepEqual(d.overflowRight, [], `${tag}: nothing runs past the screen: ` + JSON.stringify(d.overflowRight));
         }

@@ -23,10 +23,10 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
-        for (const [id, jt] of [['orch', 'Orchestrator'], ['dev', 'Developer']]) assert.equal((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: jt })).status, 200);
+        for (const [id, jt] of [['orch', 'Orchestrator'], ['dev', 'Developer'], ['designer', 'Designer']]) assert.equal((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: jt })).status, 200);
         const goal = (await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Release 2.4', outcome: 'Notes out.', done_when: 'Posted.' })).body.id;
         const mk = async (title, extra = {}) => (await api('POST', `/api/board/${B}/tasks`, { title, body: 'Text of ' + title, created_by: 'orch', priority: 'medium', goal_id: goal, ...extra })).body.id;
-        const main = await mk('Ship the release notes', { assigned_to: 'dev' }), dep = await mk('Tag the release'), f1 = await mk('Fix the typo the review found', { assigned_to: 'dev' }), f2 = await mk('Add the changelog link'), inp = await mk('Draft notes');
+        const main = await mk('Ship the release notes', { assigned_to: 'dev' }), dep = await mk('Tag the release'), f1 = await mk('Fix the typo the review found', { assigned_to: 'dev' }), f2 = await mk('Add the changelog link'), inp = await mk('Draft notes', { assigned_to: 'designer' });
         const at = h => new Date(Date.UTC(2026, 11, 1, h)).toISOString();
         const FILES = ['notes-draft.md', 'release-shot.png'].map((name, i) => ({ id: HEX(i + 1), name, media_type: i ? 'image/png' : 'text/markdown', size: (i + 1) * 2048, tags: i ? ['for review'] : [], task_id: main, task_title: 'Ship the release notes', goal_id: goal, goal_title: 'Release 2.4',
             created_at: at(2 + i), uri: 'coral://artifacts/' + HEX(i + 1), available: true, inline: false, reference_count: 1, source: 'task', produced_by: 'dev', board_id: B }));
@@ -57,6 +57,9 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
                     foreign: (() => { const r = rows.find(x => /Sign the build/.test(x.textContent)); const c = r && r.querySelector('[data-ir-ctl=select]'); return r ? { badges: [...r.querySelectorAll('.ir-badge')].map(b => b.textContent), disabled: c ? c.disabled : null } : null; })(),
                     cols: [...l.querySelectorAll('.ir-head .ir-hcell')].filter(c => c.getClientRects().length).map(c => c.dataset.col), heads: l.querySelectorAll('.ir-head').length,
                     group: [...l.querySelectorAll('button')].map(b => b.textContent.trim()).find(t => /^Group/.test(t)) || '', heights: rows.map(r => Math.round(r.getBoundingClientRect().height)),
+                    icons: rows.flatMap(r => [...r.querySelectorAll('.ir-kind')]).filter(i => i.getClientRects().length).length,
+                    avatars: rows.filter(r => { const c = r.querySelector('[data-col=agent]'); return c && !!c.querySelector('*'); }).length,
+                    inputAgent: (() => { const r = rows.find(x => x.dataset.linkedKind === 'Input'); return r ? (${mobile} ? r.textContent : (r.querySelector('[data-col=agent]') || {}).textContent || '') : null; })(),
                     sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             const r = await read();
             console.log(at + JSON.stringify(r));
@@ -73,6 +76,9 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
             check(mobile ? r.heads === 0 : r.heads === 1 && JSON.stringify(r.cols) === JSON.stringify(['sel', 'name', 'kind', 'agent', 'status', 'time']), `${at}${mobile ? 'a phone has no column row' : 'one column row: Name, Kind, Agent, Status, Updated'}: ${JSON.stringify([r.heads, r.cols])}`);
             check(mobile || r.heights.every(x => x <= 48), `${at}a row is one line tall: ${JSON.stringify(r.heights)}`);
             check(!r.sideways, `${at}the page does not scroll sideways`);
+            check(r.icons === 0, `${at}a row starts at its box and its name, no kind or state icon (the mock): ${r.icons} icons drawn`);
+            check(mobile || r.avatars === 0, `${at}the Agent cell is the name as plain text, no avatar (the mock): ${r.avatars} cells with an avatar`);
+            check(/designer/.test(r.inputAgent || ''), `${at}the Input row names the agent of the task the input came from: ${JSON.stringify(r.inputAgent)}`);
             await ev(`document.querySelector('.team-task-linked').scrollIntoView({ block: 'start' }); true`); await new Promise(r => setTimeout(r, 200)); // sleep-ok: the scroll settles before a screenshot
             await shot(`task-linked-${w}`);
             // Group by Kind puts the rows under one head per kind, and None takes them back to one flat list

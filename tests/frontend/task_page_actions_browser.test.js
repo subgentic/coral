@@ -94,8 +94,8 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#task-edit-deps input[type=checkbox][value="${dep}"]').click(); true`);
         check('the chosen dependency shows as a tag that can be removed', await ev(`!!document.querySelector('#task-edit-deps .dep-tag .dep-tag-remove[aria-label^="Remove dependency"]')`));
         await click('Save');
-        await waitFor(`!document.getElementById('task-edit-title') && !!document.querySelector('#team-panel-item .task-dep-link')`, 'Blocked by on the page', 8000);
-        check('the task waits for it: Blocked by lists it, as a link to its page', (await task(doomed)).blocked_by?.[0]?.task_id === dep && await ev(`!!document.querySelector('#team-panel-item .task-dep-link[data-task-id="${dep}"]')`));
+        await waitFor(`!document.getElementById('task-edit-title') && !!document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"]')`, 'Blocked by on the page', 8000); // a Blocked by row of the Linked list (task #23861)
+        check('the task waits for it: Blocked by lists it, as a link to its page', (await task(doomed)).blocked_by?.[0]?.task_id === dep && await ev(`!!document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"][data-task-id="${dep}"] .ir-name')`));
 
         console.log('4. Cancel asks in the bar');
         await click('Cancel task');
