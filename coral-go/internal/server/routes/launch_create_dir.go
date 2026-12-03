@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/cloud"
-	"github.com/subgentic/coral/internal/executil"
+	"github.com/subgentic/coral/internal/gitutil"
 )
 
 // suggestedDirName is the one folder name a launch may ask Coral to create: letters, digits, dot, dash and underscore, no leading dot (#11258 item 3).
@@ -82,8 +82,7 @@ func createSuggestedDirReport(dir string, create bool, roots ...string) (msg str
 func startGit(dir string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := executil.Command(ctx, "git", "init", "--quiet", "--template=", "--", dir) // an empty template: the person's own template hooks are not copied into a folder Coral trusts
-	cmd.Dir = dir
+	cmd := gitutil.Command(ctx, dir, "init", "--quiet", "--template=") // an empty template: the person's own template hooks are not copied into a folder Coral trusts
 	if err := cmd.Run(); err != nil {
 		slog.Warn("[launch] git was not started in the new team folder", "error", err)
 	}
