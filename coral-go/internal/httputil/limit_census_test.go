@@ -56,7 +56,7 @@ var tooManyRequestsSites = map[string]struct {
 	"internal/server/routes/orchestrator_restart.go":    {1, "a restart refused by the hourly cap is returned as a value; orchRefusal, the caller, sends every 429 marked with WriteActionLimitBody (#15112)"},
 	"internal/server/routes/hub_revoke.go":              {1, "client side: reads Coral Hub's 429 on a link's revoke as Retry, waiting what Retry-After says (at most hubRevokeMaxAfter); never writes one"},
 	"internal/server/routes/cross_team_send.go":         {2, "a relayed send's per-sender limit, and Coral Hub's 429 passed on: relayError writes every 429 with WriteActionLimitBody (marked), the other mention is that check (#3489)"},
-	"internal/server/routes/feedback.go":                {1, "client side: reads Coral Hub's 429 on a feedback send and answers hub_rate_limited with WriteActionLimit (marked); this Coral's own per-hour feedback limit is sent with WriteActionLimit too (#620)"},
+	"internal/server/routes/feedback_hub_contract.go":   {2, "client side: feedbackHubAnswer reads Coral Hub's 429 on a feedback send (with its Retry-After); feedback.go answers hub_rate_limited, and this Coral's own per-hour feedback limit, with WriteActionLimit (#620, #624)"},
 }
 
 func TestEveryTooManyRequestsIsAccountedFor(t *testing.T) {
