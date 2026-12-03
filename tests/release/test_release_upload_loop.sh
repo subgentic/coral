@@ -94,34 +94,46 @@ run_case() {
 
 LINUX=artifacts/coral-linux-amd64/coral-linux-amd64-1.tar.gz
 LINUX_ARM=artifacts/coral-linux-arm64/coral-linux-arm64-1.tar.gz
+MAC_ARM=artifacts/coral-macos-server-arm64/coral-darwin-arm64-1.tar.gz
+MAC_AMD=artifacts/coral-macos-server-amd64/coral-darwin-amd64-1.tar.gz
 DMG=artifacts/coral-macos-dmg/Coral.dmg
 MSI=artifacts/coral-windows-msi/Coral-1-x64.msi
 ZIP=artifacts/coral-windows-portable/Coral-1-x64-portable.zip
-ALL=("$LINUX" "$LINUX_ARM" "$DMG" "$MSI" "$ZIP")
+ALL=("$LINUX" "$LINUX_ARM" "$MAC_ARM" "$MAC_AMD" "$DMG" "$MSI" "$ZIP")
 
-# Every package present: 5 package uploads + one call with the 5 stable-name copies (#5333) + SHA256SUMS.txt
-# + one call with the 5 bundles (3, and the 2 copied for the stable Linux tarballs); 3 signatures (the checksums
-# and both Linux tarballs: the copies reuse the bundles and sign nothing).
-run_case all-present 0 8 3 "${ALL[@]}"
+# Every package present: 7 package uploads + one call with the 7 stable-name copies (#5333) + SHA256SUMS.txt
+# + one call with the bundles (5, and the 4 copied for the stable Linux and Mac server tarballs); 5 signatures (the checksums
+# and the two Linux and two Mac server tarballs: the copies reuse the bundles and sign nothing).
+run_case all-present 0 10 5 "${ALL[@]}"
 # Every package is required (Windows is built on every tag; both Linux arches):
 # a missing one stops the step before anything is signed.
-run_case arm64-missing nonzero 1 0 "$LINUX" "$DMG" "$MSI" "$ZIP"
-run_case amd64-missing nonzero 0 0 "$LINUX_ARM" "$DMG" "$MSI" "$ZIP"
-run_case windows-missing nonzero 3 0 "$LINUX" "$LINUX_ARM" "$DMG"
+run_case arm64-missing nonzero 1 0 "$LINUX" "$MAC_ARM" "$MAC_AMD" "$DMG" "$MSI" "$ZIP"
+run_case amd64-missing nonzero 0 0 "$LINUX_ARM" "$MAC_ARM" "$MAC_AMD" "$DMG" "$MSI" "$ZIP"
+# The two Mac server tarballs are required too (task #23910): there is no release without them.
+run_case mac-arm64-missing nonzero 2 0 "$LINUX" "$LINUX_ARM" "$MAC_AMD" "$DMG" "$MSI" "$ZIP"
+run_case mac-amd64-missing nonzero 3 0 "$LINUX" "$LINUX_ARM" "$MAC_ARM" "$DMG" "$MSI" "$ZIP"
+run_case windows-missing nonzero 5 0 "$LINUX" "$LINUX_ARM" "$MAC_ARM" "$MAC_AMD" "$DMG"
 # A failed upload fails the step, before signing.
-FAIL_UPLOAD=Coral.dmg run_case upload-fails nonzero 3 0 "${ALL[@]}"
+FAIL_UPLOAD=Coral.dmg run_case upload-fails nonzero 5 0 "${ALL[@]}"
 
 # #3855: the release is created only when gh release view says it doesn't exist; a re-run keeps it.
 # A failed create fails the step at once (it used to be "|| true", and the upload failed later).
 creates() { grep -c '^gh release create' "$WORK/case-$1/gh.log" || true; }
 [[ "$(creates all-present)" == 0 ]] || { echo "FAIL all-present: an existing release was created again" >&2; failures=$((failures + 1)); }
-NO_RELEASE=1 run_case new-release 0 8 3 "${ALL[@]}"
+NO_RELEASE=1 run_case new-release 0 10 5 "${ALL[@]}"
 # Every release is created as a pre-release that is not "latest" (#5551: the operator approves it later), whatever PRERELEASE says.
 [[ "$(creates new-release)" == 1 ]] && grep -q -- '^gh release create .*--prerelease --latest=false' "$WORK/case-new-release/gh.log" || { echo "FAIL new-release: want one create, as a pre-release that is not latest" >&2; failures=$((failures + 1)); }
-NO_RELEASE=1 PRERELEASE=true run_case new-prerelease 0 8 3 "${ALL[@]}"
+NO_RELEASE=1 PRERELEASE=true run_case new-prerelease 0 10 5 "${ALL[@]}"
 grep -q -- '^gh release create .*--prerelease --latest=false' "$WORK/case-new-prerelease/gh.log" || { echo "FAIL new-prerelease: created without --prerelease --latest=false" >&2; failures=$((failures + 1)); }
 NO_RELEASE=1 FAIL_CREATE=1 run_case create-fails nonzero 0 0 "${ALL[@]}"
 
+# The Mac server tarballs (task #23910) are listed in SHA256SUMS.txt under both names and get a Sigstore bundle under both.
+for n in coral-darwin-arm64-1.tar.gz coral-darwin-amd64-1.tar.gz coral-darwin-arm64.tar.gz coral-darwin-amd64.tar.gz; do
+  grep -q "  $n\$" "$WORK/case-all-present/SHA256SUMS.txt" || { echo "FAIL all-present: SHA256SUMS.txt does not list $n" >&2; failures=$((failures + 1)); }
+done
+for n in coral-darwin-arm64-1.tar.gz.sigstore.json coral-darwin-arm64.tar.gz.sigstore.json coral-darwin-amd64.tar.gz.sigstore.json; do
+  [ -e "$WORK/case-all-present/$n" ] || { echo "FAIL all-present: no bundle $n" >&2; failures=$((failures + 1)); }
+done
 # install.sh is a release asset (#14097): listed in SHA256SUMS.txt under its own name and uploaded with the stable-name copies; a checkout without it stops the step like any missing package (windows-missing).
 grep -q '  install.sh$' "$WORK/case-all-present/SHA256SUMS.txt" || { echo "FAIL all-present: SHA256SUMS.txt does not list install.sh" >&2; failures=$((failures + 1)); }
 grep -q '^gh release upload .*stable/install.sh' "$WORK/case-all-present/gh.log" || { echo "FAIL all-present: install.sh was not uploaded" >&2; failures=$((failures + 1)); }
@@ -132,7 +144,7 @@ grep -q '^gh release create .*--notes-file' "$WORK/case-new-release/gh.log" || {
 ! grep -q -e '--generate-notes' "$WORK/case-new-release/gh.log" || { echo "FAIL new-release: the release was created with --generate-notes" >&2; failures=$((failures + 1)); }
 
 # The Coral For Dropbox tier is gone (#15075): a stale dropboxers build tag no longer drops the MSI, so a release with no MSI in the artifacts stops the step like any missing package (windows-missing).
-BUILD_TAGS=fts5,dropboxers NO_RELEASE=1 PRERELEASE=true run_case old-tier-needs-msi nonzero 3 0 "$LINUX" "$LINUX_ARM" "$DMG" "$ZIP"
+BUILD_TAGS=fts5,dropboxers NO_RELEASE=1 PRERELEASE=true run_case old-tier-needs-msi nonzero 5 0 "$LINUX" "$LINUX_ARM" "$MAC_ARM" "$MAC_AMD" "$DMG" "$ZIP"
 
 if [[ "$failures" -ne 0 ]]; then
   echo "$failures case(s) failed" >&2

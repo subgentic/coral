@@ -101,3 +101,20 @@ func TestOnlyAProgramNamedCoralUpdateIsAnInstall(t *testing.T) {
 	require.NoError(t, os.Rename(filepath.Join(dir, "coral-update"), filepath.Join(dir, "coral-update.real")))
 	assert.Nil(t, describeInstall(&apply.Linux{Exe: filepath.Join(dir, "coral-update.real"), Uid: os.Getuid()}, "linux", yes), "renamed, it is not coral-update: not an install at all")
 }
+
+// A Mac server set up over SSH lives in <home>/.coral-server/<version>/root and offers no self-update (task #23910, Security's MUST 7 of #23896).
+func TestHubInstalledTarballIsRecognised(t *testing.T) {
+	for exe, want := range map[string]bool{
+		"/Users/me/.coral-server/2.1.27/root/coral-update":    true,
+		"/Users/me/.coral-server/2.1.27-rc1/root/coral":       true,
+		"/Users/me/.coral-server/../root/coral":               false,
+		"/Users/me/.coral-server/2.1.27/root/sub/coral":       false,
+		"/Applications/Coral.app/Contents/MacOS/coral-update": false,
+		"/Users/me/work/.coral-server-copy/2.1.27/root/coral": false,
+		"/Users/me/.coral-server/2.1.27/rootkit/coral":        false,
+	} {
+		if got := hubInstalled(exe); got != want {
+			t.Errorf("%s: %v, want %v", exe, got, want)
+		}
+	}
+}

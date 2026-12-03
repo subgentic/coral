@@ -847,6 +847,37 @@ jobs:
           done
           hdiutil detach "$MNT"
 
+      # The Mac SERVER tarballs a hub unpacks over SSH (task #23910): made here, where the certificate is, ONLY from files signed in this job and accepted by Apple's
+      # notary service (installers/build-macos-server.sh stops on a missing secret or a status other than Accepted: there is no unsigned Mac tarball). The smoke job
+      # below gets no secret.
+      - name: Make the Mac server tarballs (signed, notarized)
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          COMMANDS: ${{ needs.resolve.outputs.commands }}
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 amd64; do
+            installers/build-macos-server.sh "$arch" "$VERSION" "dist/macos-$arch" dist/server
+          done
+
+      - name: Upload the Mac server tarball (arm64)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coral-macos-server-arm64
+          path: dist/server/coral-darwin-arm64-*.tar.gz
+          if-no-files-found: error
+
+      - name: Upload the Mac server tarball (amd64)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coral-macos-server-amd64
+          path: dist/server/coral-darwin-amd64-*.tar.gz
+          if-no-files-found: error
+
       - name: Cleanup keychain
         if: always() && env.KEYCHAIN_PATH != ''
         run: security delete-keychain "$KEYCHAIN_PATH" || true
@@ -866,6 +897,35 @@ jobs:
           name: coral-macos-unstapled
           path: dist/unstapled.txt
 
+  # Each Mac server tarball is started on its own native runner (macos-15 is arm64, macos-15-intel is Intel) and checked as a hub would meet it (task #23910). No
+  # environment and no secret: the files were signed and notarized in build-macos, and this job only reads them.
+  smoke-macos-server:
+    name: smoke-macos-server (${{ matrix.arch }})
+    needs: [resolve, build-macos]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: amd64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coral-macos-server-${{ matrix.arch }}
+          path: dist
+      - name: Smoke test the Mac server tarball
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: tests/release/smoke_macos_server.sh "dist/coral-darwin-${{ matrix.arch }}-${VERSION}.tar.gz" --version "$VERSION"
+
   # ── Create GitHub Release with all assets ──────────────────────
   release:
     if: always() && !failure() && !cancelled()
@@ -873,7 +933,7 @@ jobs:
       contents: write
       id-token: write      # Sigstore keyless signing: this job's GitHub OIDC identity
       attestations: write  # GitHub artifact attestations (build provenance)
-    needs: [resolve, build-linux, build-windows, build-macos]
+    needs: [resolve, build-linux, build-windows, build-macos, smoke-macos-server]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -926,6 +986,8 @@ jobs:
           # step.
           for f in artifacts/coral-linux-amd64/*.tar.gz \
                    artifacts/coral-linux-arm64/*.tar.gz \
+                   artifacts/coral-macos-server-arm64/*.tar.gz \
+                   artifacts/coral-macos-server-amd64/*.tar.gz \
                    artifacts/coral-macos-dmg/*.dmg \
                    "${MSI[@]}" \
                    artifacts/coral-windows-portable/*.zip; do
@@ -949,6 +1011,8 @@ jobs:
           }
           stable_copy artifacts/coral-linux-amd64/*.tar.gz coral-linux-amd64.tar.gz
           stable_copy artifacts/coral-linux-arm64/*.tar.gz coral-linux-arm64.tar.gz
+          stable_copy artifacts/coral-macos-server-arm64/*.tar.gz coral-darwin-arm64.tar.gz
+          stable_copy artifacts/coral-macos-server-amd64/*.tar.gz coral-darwin-amd64.tar.gz
           stable_copy artifacts/coral-macos-dmg/*.dmg Coral.dmg
           if [ "${#MSI[@]}" -gt 0 ]; then stable_copy "${MSI[0]}" Coral-x64.msi; fi
           stable_copy artifacts/coral-windows-portable/*.zip Coral-x64-portable.zip
@@ -956,9 +1020,9 @@ jobs:
           gh release upload "$TAG" "${STABLE[@]}" --clobber
           # Checksums for every published package, under both names. Linux has no OS-level code
           # signing, so users verify the tarball against this file.
-          (cd artifacts && sha256sum coral-linux-amd64/*.tar.gz coral-linux-arm64/*.tar.gz coral-macos-dmg/*.dmg \
+          (cd artifacts && sha256sum coral-linux-amd64/*.tar.gz coral-linux-arm64/*.tar.gz coral-macos-server-arm64/*.tar.gz coral-macos-server-amd64/*.tar.gz coral-macos-dmg/*.dmg \
             "${MSI_SUM[@]}" coral-windows-portable/*.zip | sed 's#  [^ ]*/#  #') > SHA256SUMS.txt
-          (cd stable && sha256sum coral-linux-amd64.tar.gz coral-linux-arm64.tar.gz Coral.dmg "${MSI_STABLE[@]}" Coral-x64-portable.zip install.sh) >> SHA256SUMS.txt
+          (cd stable && sha256sum coral-linux-amd64.tar.gz coral-linux-arm64.tar.gz coral-darwin-arm64.tar.gz coral-darwin-amd64.tar.gz Coral.dmg "${MSI_STABLE[@]}" Coral-x64-portable.zip install.sh) >> SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt --clobber
           # Keyless signatures (Sigstore bundles: certificate, signature and
@@ -966,7 +1030,7 @@ jobs:
           # no OS-level signing. They prove the files were built by this workflow from
           # this tag of this repository. If Sigstore is unreachable the step fails, so
           # a release never claims signatures it lacks; re-run the job (--clobber).
-          LINUX_TGZS=(artifacts/coral-linux-amd64/*.tar.gz artifacts/coral-linux-arm64/*.tar.gz)
+          LINUX_TGZS=(artifacts/coral-linux-amd64/*.tar.gz artifacts/coral-linux-arm64/*.tar.gz artifacts/coral-macos-server-arm64/*.tar.gz artifacts/coral-macos-server-amd64/*.tar.gz) # the Mac server tarballs are bare binaries (no .dmg to notarize as a whole), so they get a bundle like the Linux ones (task #23910)
           cosign sign-blob --yes --bundle SHA256SUMS.txt.sigstore.json SHA256SUMS.txt
           for tgz in "${LINUX_TGZS[@]}"; do
             cosign sign-blob --yes --bundle "$(basename "$tgz").sigstore.json" "$tgz"
@@ -989,6 +1053,12 @@ jobs:
               --certificate-identity "$ID" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com
             bundles+=("coral-linux-$arch.tar.gz.sigstore.json")
+            vb=(artifacts/coral-macos-server-$arch/*.tar.gz); vb="$(basename "${vb[0]}").sigstore.json"
+            cp "$vb" "coral-darwin-$arch.tar.gz.sigstore.json"
+            cosign verify-blob "stable/coral-darwin-$arch.tar.gz" --bundle "coral-darwin-$arch.tar.gz.sigstore.json" \
+              --certificate-identity "$ID" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            bundles+=("coral-darwin-$arch.tar.gz.sigstore.json")
           done
           gh release upload "$TAG" "${bundles[@]}" --clobber
 
@@ -1021,6 +1091,8 @@ jobs:
           subject-path: |
             artifacts/coral-linux-amd64/*.tar.gz
             artifacts/coral-linux-arm64/*.tar.gz
+            artifacts/coral-macos-server-arm64/*.tar.gz
+            artifacts/coral-macos-server-amd64/*.tar.gz
             artifacts/coral-macos-dmg/*.dmg
             artifacts/coral-windows-msi/*.msi
             artifacts/coral-windows-portable/*.zip
