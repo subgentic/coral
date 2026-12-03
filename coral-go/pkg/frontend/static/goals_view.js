@@ -92,7 +92,7 @@ export async function loadGoals() {
 const goalById = (id) => model.goals.find(g => g.id === id);
 /** Finished goals remain available through Done and All. */
 const doneBelow = () => []; // Active means active only (#17625); finished goals are in Done or All.
-const visible = () => model.goals.filter(g => W.keepsGoal(model.filter, g) && (!model.goalSearch.trim() || String(g.title || '').toLowerCase().includes(model.goalSearch.trim().toLowerCase())));
+const visible = () => model.goals.filter(g => (W.keepsGoal(model.filter, g) || (model.filter === 'active' && W.keepsGoal('proposed', g))) && (!model.goalSearch.trim() || String(g.title || '').toLowerCase().includes(model.goalSearch.trim().toLowerCase())));
 
 // ── drawing ──────────────────────────────────────────────────────────────
 
@@ -261,9 +261,9 @@ export async function openCreate(opts = {}) {
         const { openGoalEditor } = await importOnce('./goal_editor.js'); // lazy: its sheet and code load when New goal is pressed
         openGoalEditor({
             project: opts.project || model.project, teams: opts.teams, openGoal: opts.openGoal,
-            onCreated: async (project, told) => {
+            onCreated: async (project, told, backlog) => {
                 if (opts.onCreated) { await opts.onCreated(project); return; }
-                say(told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.');
+                say(backlog ? 'Goal added to the backlog.' : told ? 'Goal created. The Orchestrator was told.' : 'Goal created. The Orchestrator will see it when it starts.');
                 await loadGoals();
                 root.querySelector('.goals-new')?.focus(); // the list was drawn again: focus goes back to the button that opened the screen
             },
@@ -310,5 +310,6 @@ function watchGoals() {
     pollEvery(() => { if (root && root.isConnected && !root.closest('[hidden]')) draw(); }, 60000); // "just now" and the times on the cards move on by the minute, without a read
     pollEvery(refresh, 30000); // a slow safety read: a claim or a review of a linked task does not move the board's seq (QA's #7236), and a read that finds the same draws nothing
     window.addEventListener('focus', refresh);
+    document.addEventListener('coral:goals-changed', refresh); // Start goal and Move to backlog (#23898)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }

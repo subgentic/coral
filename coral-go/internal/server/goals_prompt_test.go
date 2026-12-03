@@ -46,3 +46,19 @@ func TestBoardGoalsPromptBlock(t *testing.T) {
 	assert.Equal(t, 5, strings.Count(busy, "— done when: d"), "five goals")
 	assert.Contains(t, busy, "and more: coral-board goal list")
 }
+
+// #23898: a goal in the backlog is not in the launch prompt's goals.
+func TestBoardGoalsPromptBlockLeavesTheBacklogOut(t *testing.T) {
+	bs, err := boardtest.Open(t.TempDir() + "/b.db")
+	require.NoError(t, err)
+	t.Cleanup(func() { bs.Close() })
+	ctx := context.Background()
+	_, err = bs.CreateGoal(ctx, "team", board.GoalInput{Title: "Someday", State: board.GoalProposed, CreatedBy: "Operator"})
+	require.NoError(t, err)
+	assert.Empty(t, boardGoalsPromptBlock(bs)("team"), "only the backlog: no block")
+	_, err = bs.CreateGoal(ctx, "team", board.GoalInput{Title: "Now", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	got := boardGoalsPromptBlock(bs)("team")
+	assert.Contains(t, got, "Now")
+	assert.NotContains(t, got, "Someday")
+}

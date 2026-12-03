@@ -52,7 +52,7 @@ export const sortTasks = (rows, sort, ctx) => {
 
 /**
  * rows: the tasks to show, already filtered; o: { project, st (the table state), ctx (rowCtx), sort, onSort(key, dir), group (a function task -> { key, label } or null), collapsed (Set of group keys), onToggle(key),
- *   goalCount(goalKey) -> { done, total }, open(task), bulk (the selection bar's actions), onSelect() (the selection changed: draw the bar), grouped, scoped (the rows of one goal, on its page: no Goal column or fact, task #23710) }.
+ *   goalCount(goalKey) -> { done, total }, open(task), held (a function task -> { word, noOne } for a task that waits for its goal's start), bulk (the selection bar's actions), onSelect() (the selection changed: draw the bar), grouped, scoped (the rows of one goal, on its page: no Goal column or fact, task #23710) }.
  * Returns the list element.
  */
 export function taskRows(rows, o) {
@@ -94,13 +94,15 @@ export function taskRows(rows, o) {
     const goalLink = (t) => { if (!t.goal_id) return null; const l = document.createElement('button'); l.type = 'button'; l.className = 'ir-link'; l.dataset.goalLink = String(t.goal_id); numbered(l, 'goal', t.goal_id, goalTitleOf(t)); l.prepend(parts.goalFlag()); l.addEventListener('click', e => { e.stopPropagation(); o.ctx.openGoal?.(t.goal_id); }); return l; };
     const filesNode = (t) => { const n = filesOf(t); if (!n) return el('span', null, '—'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(clip(), el('span', null, String(n))); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
     const taskModel = (t, child) => {
-        const s = stateOf(t), who = TV.doerOf(t), n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
+        const s = stateOf(t), wait = o.held?.(t), who = TV.doerOf(t) || wait?.noOne || '', n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
         const agent = who ? { name: who } : null;
         const m = { kind: 'task', kindLabel: 'Task', key: keyOf(t), id: t.id, state: s.key, cls: 'tasks-row', title: t.title, status: { text: archived && s.key === 'in_progress' ? 'Team archived' : s.word, tone: archived ? 'neutral' : tone }, time: { at: t.updated_at || t.created_at }, done: s.key === 'completed', data: { 'task-id': String(t.id) },
             open: { run: () => o.open(t) }, actions: [{ label: 'Open', title: `Open task #${t.id}`, primary: s.word === 'In review', run: () => o.open(t) }],
             select: { checked: st.selected.has(keyOf(t)), onChange: (on, e) => pick(t, on, e) } };
-        if (table) m.cols = [...(noGoal ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
-        else { m.agent = agent ? { node: parts.agentNode({ name: who }, true) } : null; m.context = [!o.scoped && t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
+        if (wait) { m.status = { text: wait.word, tone: 'neutral' }; m.state = 'parked'; m.cls += ' tasks-held'; } // a task of a backlog goal waits for its start (#23898)
+        const nobody = who && who === wait?.noOne ? () => el('span', 'ir-no-one', who) : null;
+        if (table) m.cols = [...(noGoal ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: nobody ? nobody() : agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
+        else { m.agent = agent ? { node: nobody ? nobody() : parts.agentNode({ name: who }, true) } : null; m.context = [!o.scoped && t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
         if (archived && s.key === 'in_progress') m.context = [...(m.context || []), 'Saved task state: In progress'];
         if (child) m.depth = 1;
         return m;

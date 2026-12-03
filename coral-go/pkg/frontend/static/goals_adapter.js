@@ -84,12 +84,13 @@ export function toDrivers(json) {
 }
 
 /** The body the create route takes; `by` is the writer (the dashboard writes as the Operator). */
-export function createBody({ title, description, doneWhen, driver, images, by }) {
+export function createBody({ title, description, doneWhen, driver, images, by, backlog = false }) {
     const body = { title: String(title || '').trim() };
     if (String(description || '').trim()) body.outcome = String(description).trim(); // the Description is the goal's outcome (#11653)
     if (Array.isArray(images) && images.length) body.images = images.slice();
     if (by) body.subscriber_id = by;
     if (String(doneWhen || '').trim()) body.done_when = String(doneWhen).trim();
     if (String(driver || '').trim()) body.driver = String(driver).trim();
+    if (backlog) body.state = 'proposed'; // straight into the backlog (#23898)
     return body;
 }

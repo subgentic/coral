@@ -2,12 +2,27 @@
  *   1. POST /api/remote/{server}/api/hub/goal-preview {board, action, goal?, body}: `body` is the EXACT text of the write (a JSON object as a string); the answer is {token, expires, tier}.
  *   2. The ordinary write, through the same computer, with X-Hub-Goal-Preview: <token> and the SAME bytes that were previewed (the Hub hashes them: one different byte is preview_invalid).
  * Before EVERY write, never once per page: one token, one write (a close or an update token works once). A preview that has run out (preview_expired) is asked for again, once, and the write sent again; anything else
- * is said in the Hub's word as one plain sentence (goal_words.js PREVIEW_WORDS) in the editor's own error line. With the flag off (the self-hosted Hub, a computer's own dashboard) this is boardFetch, the write as it always was.
+ * is said in the Hub's word as one plain sentence (PREVIEW_WORDS below) in the editor's own error line. With the flag off (the self-hosted Hub, a computer's own dashboard) this is boardFetch, the write as it always was.
  * The task add is not previewed: the Hub leaves it alone without a token. goalWrite answers a Response like boardFetch does, so a caller keeps its `if (!r.ok)` and its error line. */
 import { boardFetch, goalPreviewOn, serverFetch, splitKey, isCloud, isHub, LOCAL_SERVER } from './server_base.js';
 import { importOnce } from './import_once.js';
-import { PREVIEW_WORDS } from './goal_words.js';
 const { serverEntry, serverVersion, compareVersions } = await importOnce('./server_status.js');
+
+/** What the Hub's goal preview says, by its word (#13503, coral-hub's contract): one plain sentence for each, in the editor's own error line. The word is the Hub's (`{error: word}`); the sentence is ours. */
+export const PREVIEW_WORDS = {
+    preview_required: 'The Hub needs to check this change first. Reload the page and try again.',
+    preview_invalid: 'This was not the change the Hub checked, so nothing was changed. Try again.',
+    preview_expired: 'The Hub\'s check of this change ran out. Try again.',
+    preview_used: 'This change was already made.',
+    outcome_unknown: 'The computer restarted before this was sent, so nothing was changed. Refresh the list and try again.',
+    mode_too_low: 'Coral Hub\'s access to this computer is below Interact, so nothing was changed. The owner of the computer can raise it.',
+    bad_request: 'The Hub did not accept this change. Check the text and try again.',
+    busy: 'The Hub is busy with other changes. Try again in half a minute.',
+    too_many_requests: 'Too many changes in a minute. Try again in half a minute.',
+    preview_unavailable: 'This computer has not finished starting, so the Hub cannot check changes yet. Try again in a moment.',
+    unreachable: 'The Hub cannot reach this computer right now. Try again in a moment.',
+    too_large: 'That text is too long for the Hub to check.',
+};
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 export const PREVIEW_HEADER = 'X-Hub-Goal-Preview';

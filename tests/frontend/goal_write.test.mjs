@@ -1,8 +1,7 @@
 // #13503: a goal create, close or update through the Coral Hub carries the Hub's preview token. With the Hub's boot value goal_preview off (a computer's own dashboard, the self-hosted Hub) the write is exactly what it always was;
 // with it on, the preview comes first, the write carries X-Hub-Goal-Preview and the SAME bytes, every write is previewed again, a token that ran out is asked for once more, and each of the Hub's words is one plain sentence.
 import assert from 'node:assert/strict';
-import { reopenGoal, goalWrite, PREVIEW_HEADER, checkGoalBody, writeEach, BULK_GAP_MS, computerHasOperatorRoutes, offersOperatorChanges, operatorChangesNeedNewer, operatorChangesNote, OPERATOR_ROUTES_SINCE } from '../../coral-go/pkg/frontend/static/goal_write.js';
-import { PREVIEW_WORDS } from '../../coral-go/pkg/frontend/static/goal_words.js';
+import { reopenGoal, goalWrite, PREVIEW_HEADER, checkGoalBody, writeEach, BULK_GAP_MS, computerHasOperatorRoutes, offersOperatorChanges, operatorChangesNeedNewer, operatorChangesNote, OPERATOR_ROUTES_SINCE, PREVIEW_WORDS } from '../../coral-go/pkg/frontend/static/goal_write.js';
 import { LOCAL_SERVER } from '../../coral-go/pkg/frontend/static/server_base.js';
 
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
