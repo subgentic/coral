@@ -140,6 +140,7 @@ const GOLDEN = path.join(__dirname, 'fixtures', 'dialog_requests_golden.json');
         n = await last();
         await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.settings = { ...(m.state.settings || {}), launch_in_worktree: 'true' }; return true; })`); // the experimental switch is on (#12746): the option is offered only then
         await openTeam();
+        await waitFor(`document.querySelectorAll('#team-agents-list .team-agent-row').length > 0`, 'the default members (the dialog has finished opening: its tool check is in)', 8000); // they come after the installed-tools check (task #23897): cleared before then, they and its team type came back over the fields below
         await ev(`document.getElementById('team-agents-list').innerHTML = ''; true`);
         await fill('team-board-name', 'alpha-team');
         await fill('launch-team-dir', '/work/repo');

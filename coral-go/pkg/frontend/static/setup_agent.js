@@ -72,6 +72,28 @@ function pathField(type, label, recheck, settings) {
     return box;
 }
 
+const onWindows = () => /^Win/i.test((navigator.userAgentData?.platform || navigator.platform) || '');
+// A tool's install command and its Copy button: the Set up dialog's step 1, and each line of installList.
+function commandAndCopy(info, win) {
+    const cmd = (win && info.winCmd) || info.cmd || '', code = el('code', null, cmd), copy = el('button', 'btn', 'Copy'); copy.type = 'button';
+    copy.onclick = () => { navigator.clipboard?.writeText(cmd).then(() => { copy.textContent = 'Copied'; }).catch(() => {}); };
+    return [code, copy];
+}
+
+/** The six tools and how to install each, as a list another dialog shows: the New team dialog when none is installed (task #23974). The same tools,
+ * names and commands as this dialog; a name, the command with Copy, and the tool's page. */
+export async function installList() {
+    const { CLI_INSTALL_INSTRUCTIONS } = await importOnce('./cli_check.js');
+    const win = onWindows(), list = el('ul', 'cli-install-list');
+    for (const [type, label] of PROVIDERS) {
+        const info = CLI_INSTALL_INSTRUCTIONS[type] || {}, li = el('li');
+        li.append(el('b', null, label), ' ', ...commandAndCopy(info, win));
+        if (info.url) { const a = el('a', null, info.url.replace(/^https?:\/\//, '')); a.href = info.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; li.append(' ', a); }
+        list.append(li);
+    }
+    return list;
+}
+
 /** The dialog. `onReady` runs when the person continues with a provider that is ready (the launch they clicked, or nothing from the Inbox). */
 export async function openSetupDialog({ onReady, onSkip } = {}) {
     const { CLI_INSTALL_INSTRUCTIONS } = await importOnce('./cli_check.js');
@@ -80,17 +102,16 @@ export async function openSetupDialog({ onReady, onSkip } = {}) {
     const box = el('div', 'modal-content dlg-confirm'), head = el('div', 'modal-header'), body = el('div', 'modal-body'), actions = el('div', 'modal-actions modal-footer');
     const title = el('h3', null, 'Get an agent ready'); title.id = 'setup-agent-title'; head.append(title);
     body.append(el('p', 'text-secondary-sm', 'Coral runs agents through one of these. Set one up, then check again.'));
-    const win = /^Win/i.test((navigator.userAgentData?.platform || navigator.platform) || '');
+    const win = onWindows();
     const rows = {};
     for (const [type, label] of PROVIDERS) {
-        const info = CLI_INSTALL_INSTRUCTIONS[type] || {}, cmd = (win && info.winCmd) || info.cmd || '';
+        const info = CLI_INSTALL_INSTRUCTIONS[type] || {};
         const row = el('div', 'setup-agent-row'), top = el('div', 'setup-agent-top'), status = el('span', 'setup-agent-status', 'Checking…'), more = el('button', 'btn', 'Show steps');
         more.type = 'button'; top.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0'; row.style.cssText = 'border-top:1px solid var(--border)';
         const name = el('b', null, label); name.style.minWidth = '7rem'; status.style.cssText = 'flex:1;font-size:var(--fs-md);opacity:.8';
         more.type = 'button'; top.append(name, status, more);
         const steps = el('div', 'setup-agent-steps'); steps.hidden = true; steps.style.cssText = 'padding:0 0 10px 4px;font-size:var(--fs-md);line-height:var(--lh-body);overflow-wrap:anywhere';
-        const line = el('p'), code = el('code', null, cmd), copy = el('button', 'btn', 'Copy'); copy.type = 'button';
-        copy.onclick = () => { navigator.clipboard?.writeText(cmd).then(() => { copy.textContent = 'Copied'; }).catch(() => {}); };
+        const line = el('p'), [code, copy] = commandAndCopy(info, win);
         line.append('1. Run this in a terminal: ', code, ' ', copy);
         const signin = el('p', null, `2. Run ${info.name || type} once and sign in.`), help = el('p');
         if (info.url) { const a = el('a', null, info.url.replace(/^https?:\/\//, '')); a.href = info.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; help.append('More: ', a); }

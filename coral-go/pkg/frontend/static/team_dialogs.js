@@ -501,6 +501,35 @@ function _renderTeamDirRecents() {
 let _teamProviders = null;
 let _teamProviderGeneration = 0;
 
+/* No coding tool installed (task #23974): above the templates, the six tools with their install commands (the Set up dialog's list, setup_agent.js) and
+   Check again, in place of a toast that sent the person to Settings > Providers. A tool found on Check again becomes the team's, and the list goes. */
+async function _showNoCli(show, server, preferred, generation) {
+    const box = document.getElementById('team-no-cli');
+    if (!box) return;
+    box.hidden = !show;
+    if (!show) { box.replaceChildren(); return; }
+    const { installList } = await importOnce('./setup_agent.js');
+    if (generation !== _teamProviderGeneration) return;
+    const title = document.createElement('h3'), lead = document.createElement('p'), check = document.createElement('button'), status = document.createElement('p');
+    title.id = 'team-no-cli-title'; title.className = 'team-no-cli-title'; title.textContent = 'No coding tool is installed';
+    lead.className = 'team-no-cli-lead'; lead.textContent = 'Coral runs agents through one of these. Install one in a terminal, run it once and sign in, then check again.';
+    check.type = 'button'; check.className = 'btn'; check.textContent = 'Check again';
+    status.className = 'team-no-cli-status'; status.setAttribute('role', 'status');
+    check.onclick = async () => {
+        check.disabled = true; status.textContent = 'Checking…';
+        const found = await checkTeamProviders(server, serverFetch, preferred, true);
+        check.disabled = false;
+        if (generation !== _teamProviderGeneration) return;
+        if (!found.type) { status.textContent = found.unknown ? 'Could not check. Check the connection and try again.' : 'Still none found.'; return; }
+        _teamProviders = found;
+        const typeSelect = document.getElementById('team-agent-type');
+        if (typeSelect) { typeSelect.value = found.type; typeSelect.dispatchEvent(new Event('change')); }
+        _showNoCli(false);
+    };
+    box.replaceChildren(title, lead, await installList(), check, status);
+    document.querySelector('#launch-modal .team-template-row')?.before(box); // above the templates' heading, wherever team_form.js mounted it (moved here, not there: that file is on the start path)
+}
+
 async function _initTeamForm() {
     const providerGeneration = ++_teamProviderGeneration;
     _teamProviders = null;
@@ -567,7 +596,8 @@ async function _initTeamForm() {
     else if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
     _applyTeamDefaultMode();
     if (typeSelect?.value === 'codex') document.getElementById('team-permission-mode').value = 'acceptEdits';
-    if (!providers.type) showToast(providers.unknown ? 'Could not check installed providers. Check the connection and try again.' : 'No supported CLI found. Open Settings > Providers for install steps.', true);
+    if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
+    _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
     if (typeSelect) {
         typeSelect.onchange = () => {
             _followTeamType(); // the members with no provider of their own take the team's (#6440)
