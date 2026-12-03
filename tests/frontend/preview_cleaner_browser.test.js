@@ -1,0 +1,103 @@
+// #627 (#626): an HTML preview with scripts off makes no connection. A CSP does not cover <link rel=preconnect>, prerender,
+// dns-prefetch or prefetch, and meta refresh, nested frames, <object> and <noscript> can load on their own, so preview_doc.js
+// cleans the file first (cleanPreviewHTML: inert DOMParser, remove, repeat until it settles, else show the source).
+// Real Chrome against an isolated Coral (see run_cdp_suites.mjs). A collector on 127.0.0.1 counts TCP CONNECTIONS as well as
+// requests: a preconnect opens a socket and sends nothing. Three real paths are checked: sandboxedDoc() in preview_doc.js (the artifact preview,
+// version compare, version history and custom views' source), preview_content.js (the Files tab), and the artifact viewer.
+// A CONTROL frame gets the same files without the cleaner and must reach the collector, so a run that sees nothing proves something.
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const CDP = require('chrome-remote-interface');
+const base = require('./test_base').BASE;
+const { waitFor } = require('./helpers/wait');
+
+(async () => {
+    let conns = 0; const hits = [];
+    const collector = http.createServer((req, res) => { hits.push(req.method + ' ' + req.url); res.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>reached</h1>'); });
+    collector.on('connection', () => { conns++; });
+    await new Promise(r => collector.listen(0, '127.0.0.1', r));
+    const P = collector.address().port, U = p => `http://127.0.0.1:${P}/${p}`;
+
+    // Each file is static: no script needs to run for any of these to load (Security, #626 and #622 revision 4).
+    const files = {
+        'preconnect': `<link rel="preconnect" href="${U('')}">`,
+        'prerender': `<link rel="prerender" href="${U('prerender')}">`,
+        'prefetch': `<link rel="prefetch" href="${U('prefetch')}">`,
+        'dns-prefetch': `<link rel="dns-prefetch" href="${U('')}">`,
+        'meta refresh': `<meta http-equiv="refresh" content="0;url=${U('refresh')}">`,
+        'iframe srcdoc': `<iframe srcdoc="<link rel=preconnect href=${U('')}><link rel=prerender href=${U('nested')}>"></iframe>`,
+        'template shadowrootmode': `<div><template shadowrootmode="open"><link rel="preconnect" href="${U('')}"><link rel="prerender" href="${U('shadow')}"></template></div>`,
+        'noscript': `<noscript><link rel="prerender" href="${U('noscript')}"></noscript>`,
+        'noscript re-parse': `<noscript><p title="</noscript><link rel=prerender href=${U('reparse-noscript')}>"></p></noscript>`,
+        'math/form re-parse': `<form><math><mtext></form><form><mglyph><style></math><link rel=prerender href=${U('reparse-math')}>`,
+        'object/embed': `<object data="${U('object')}"></object><embed src="${U('embed')}">`,
+        'svg and math template': `<svg><template></template></svg><math><template></template></math><link rel="prerender" href="${U('svg-template')}">`,
+    };
+    const names = Object.keys(files);
+    const page = n => `<h1>${n}</h1>${files[n]}<p>after</p>`;
+
+    const c = await CDP({ port: Number(process.env.CDP_PORT || 9222) });
+    const ev = async expression => {
+        const r = await c.Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true });
+        if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+        return r.result.value;
+    };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const settle = async () => { let last = -1; for (let i = 0; i < 20 && last !== conns + hits.length; i++) { last = conns + hits.length; await sleep(500); } await sleep(1500); }; // sleep-ok: the check is that NOTHING arrives, so there is no event to wait for: wait until the counts stop moving, then a little longer
+    const reset = () => { conns = 0; hits.length = 0; };
+    try {
+        await c.Page.enable();
+        await c.Page.navigate({ url: base }); await c.Page.loadEventFired();
+        await ev(`(async () => { const S = window.__coralStatic || '/static/'; window.sf = await import(S + 'sandbox_frame.js'); window.pd = await import(S + 'preview_doc.js'); window.pc = await import(S + 'preview_content.js'); return true; })()`);
+
+        // CONTROL: the same files in the same locked frame and policy, without the cleaner. The collector must see them.
+        reset();
+        await ev(`(() => { const DOC = ${JSON.stringify(names.map(page))};
+            for (const html of DOC) { const f = sf.lockFrame(document.createElement('iframe')); f.className = 'probe';
+                f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \\'none\\'; style-src \\'unsafe-inline\\'; img-src data:; font-src data:; base-uri \\'none\\'; form-action \\'none\\'">' + html; document.body.append(f); }
+            return true; })()`);
+        await settle();
+        const control = { conns, hits: [...hits] };
+        assert.ok(control.conns > 0, `CONTROL: the uncleaned files reach the collector in this Chrome, so the checks below can see a leak: ${JSON.stringify(control)}`);
+        await ev(`document.querySelectorAll('iframe.probe').forEach(f => f.remove()); true`);
+        await sleep(500); // sleep-ok: late connections from the removed control frames land before the counts are reset
+
+        // 1. sandboxedDoc(): the artifact preview, version compare, version history, custom views' source.
+        reset();
+        await ev(`(() => { for (const html of ${JSON.stringify(names.map(page))}) { const f = sf.lockFrame(document.createElement('iframe')); f.className = 'probe'; f.srcdoc = pd.sandboxedDoc(html); document.body.append(f); } return true; })()`);
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'sandboxedDoc: no connection and no request from any static file');
+        const kept = await ev(`[...document.querySelectorAll('iframe.probe')].map(f => f.srcdoc).filter(d => !/<h1>/.test(d)).length`);
+        assert.equal(kept, 0, 'each cleaned file keeps its own text');
+        await ev(`document.querySelectorAll('iframe.probe').forEach(f => f.remove()); true`);
+
+        // 2. preview_content.js: the Files tab's HTML preview.
+        reset();
+        await ev(`(() => { for (const html of ${JSON.stringify(names.map(page))}) { const d = document.createElement('div'); d.className = 'probe'; document.body.append(d); pc._renderContentView(d, html, 'x.html', 0, true); } return true; })()`);
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'Files tab preview: no connection and no request');
+        assert.equal(await ev(`document.querySelectorAll('div.probe iframe').length`), names.length, 'each file was drawn in a frame');
+        await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
+
+        // 3. the artifact viewer, scripts off (the default): the real viewer with the file's bytes stubbed in the page.
+        reset();
+        const all = names.map(page).join('\n');
+        await ev(`(() => { window.__body = ${JSON.stringify(all)}; const orig = window.fetch.bind(window);
+            const json = (o, status = 200) => Promise.resolve(new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } }));
+            window.fetch = (u, o) => { const url = String(u);
+                if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/trust-preview/.test(url)) return json({ trusted: false });
+                if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : []);
+                if (/\\/api\\/artifacts\\/[a-f0-9]{64}/.test(url)) return Promise.resolve(new Response(window.__body, { status: 200, headers: { 'Content-Type': 'text/html' } }));
+                return orig(u, o); };
+            return true; })()`);
+        await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(v => v.openArtifactViewer('${'ab'.repeat(32)}', { filename: 'probe.html', mediaType: 'text/html', sourceNamed: false })).then(() => true)`);
+        await waitFor(ev, `!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe')`, 'the viewer drew the preview', { timeout: 10000 });
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'artifact viewer, scripts off: no connection and no request');
+
+        console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; cleaned: none)`);
+    } finally {
+        await c.close().catch(() => {});
+        collector.close();
+    }
+})().catch(e => { console.error(e); process.exit(1); });

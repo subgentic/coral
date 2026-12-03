@@ -9,7 +9,7 @@ const { renderJSONReport } = await importOnce('./artifact_report.js'); // lazy, 
 import { serverUrl, isCloud, artifactPath, boardTeamKey } from './server_base.js';
 import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
-import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { lockFrame, fillFrame } from './sandbox_frame.js';
 import { visibleName } from './artifact_names.js';
 const { kindWord } = await importOnce('./artifact_kinds.js');
 const { responseFilename: contentDispositionName } = await importOnce('./content_disposition.js'); // Content-Disposition describes the stored file; the artifact label may be extensionless or entirely different. Keep it independent of the UI title.
@@ -172,7 +172,7 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
         wrapper.append(status);
         frame.src = url;
     } else {
-        frame.srcdoc = sandboxedDoc(content);
+        fillFrame(frame, content);
     }
     wrapper.append(frame);
     body.replaceChildren(wrapper);

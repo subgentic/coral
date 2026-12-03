@@ -4,7 +4,7 @@ import { state } from './state.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { registerActions, idOf, tokenOf } from './actions.js';
 import { isCloud, serverFetch, contextServer } from './server_base.js';
-import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { lockFrame, fillFrame } from './sandbox_frame.js';
 import { lockViewFrame, viewDocument, attachViewBridge, API_VIEW_SEES } from './view_sandbox.js';
 import { loadCodeMirror } from './vendor_loader.js';
 import { ensureBuilt } from './lazy_dom.js';
@@ -88,7 +88,7 @@ function _renderGate(panel, view) {
     const title = document.createElement('strong');
     title.textContent = view.name || 'Custom view';
     const note = document.createElement('p');
-    note.textContent = 'This view was created by an automated caller (an agent or a script), not in this dashboard. If you run it, it will be able to read ' + API_VIEW_SEES + ', and nothing else: it cannot change anything, read terminal output, files or notes, or reach the network. Review its source before you run it.';
+    note.textContent = 'This view was created by an automated caller (an agent or a script), not in this dashboard. If you run it, it will be able to read ' + API_VIEW_SEES + ', and nothing else: it cannot change anything or read terminal output, files or notes. Its script can still send what it reads out of this computer. Review its source before you run it.'; // #627: no page policy stops WebRTC (#626)
     const src = document.createElement('pre');
     src.className = 'custom-view-gate-source';
     src.textContent = String(view.html || '').slice(0, 4000) + (String(view.html || '').length > 4000 ? '\n…' : '');
@@ -108,7 +108,7 @@ function _mountViewFrame(panel, view) {
         // A saved view is text an account stored on the hub: it is only ever shown inert (empty sandbox, no scripts, no
         // same-origin access, CSP), never run on the hub's origin and never given the page's context.
         lockFrame(iframe);
-        iframe.srcdoc = sandboxedDoc(view.html);
+        fillFrame(iframe, view.html);
     } else {
         // Scripts only, an opaque origin and no network: the view reads Coral through the allowlisted bridge
         // (view_sandbox.js), never as the dashboard. It runs in a child frame of a trusted host frame whose CSP refuses any

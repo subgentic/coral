@@ -3,6 +3,7 @@ import { escapeHtml, DOMPURIFY_CONFIG, sanitizeHtml, keepFragmentsInside } from 
 import { getLangFromPath } from './cm_util.js';
 import { loadHighlight } from './vendor_loader.js';
 import { importOnce } from './import_once.js';
+import { fillFrame } from './sandbox_frame.js';
 
 
 export function _fileName(filepath) {
@@ -39,7 +40,7 @@ function _renderSandboxedPreview(body, content, filepath) {
     frame.setAttribute('aria-label', `Preview of ${_fileName(filepath)}`); // the frame's name for a screen reader; a title would show as a tooltip over the content (a ghost tooltip)
     frame.setAttribute('sandbox', '');
     frame.referrerPolicy = 'no-referrer';
-    frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">${content}`;
+    fillFrame(frame, content); // the shared policy and cleaner (#627): link hints, meta refresh and nested frames removed
     body.replaceChildren(frame);
 }
 

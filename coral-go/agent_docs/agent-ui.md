@@ -58,8 +58,10 @@ coral-agent ui remove --id architecture
 Use a stable ID to update a panel; each publish increments its revision. HTML,
 inline SVG, PNG, JPEG, GIF, and WebP files are supported. Content is limited to
 2 MiB after image embedding; use small images. HTML must be self-contained:
-inline CSS/JavaScript and embedded images work, external libraries/network calls
-do not. Prefer responsive layouts with accessible labels and keyboard controls.
+inline CSS/JavaScript and embedded images work, external libraries and `fetch`
+do not load. A panel is not cut off from the network, though: it runs as soon as
+the agent's page is open, with no click, and its script can still send data out
+of the person's computer over WebRTC, which no page policy covers. Prefer responsive layouts with accessible labels and keyboard controls.
 Expanding a panel currently reloads it; save important responses before expanding.
 
 A session has at most **20 panels** and **32 MiB of HTML** in all (the HTML of the
