@@ -18,7 +18,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const card = `document.querySelector('#group-table-view .first-team')`;
     const text = () => ev(`(${card})?.innerText || ''`);
-    let started = [], mockPath;
+    let started = [], mockPath, introDir;
     try {
         await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
@@ -137,11 +137,23 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
         const settingsNow = await ev(`fetch('/api/settings').then(r => r.json()).then(d => d.settings || d)`);
         mockPath = settingsNow.cli_path_claude; const nodeOs = require('node:os'), nodePath = require('node:path');
         assert.match(nodePath.basename(mockPath || ''), /^mock-agent(?:\.exe)?$/, 'the runner configures its own mock-agent, never a real CLI');
-        const introDir = fs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'first-team-intro-'));
+        introDir = fs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'first-team-intro-'));
         fs.writeFileSync(nodePath.join(introDir, 'replies.json'), JSON.stringify([{ text: GREETING.join('\n\n') }]));
         const q = x => "'" + x.replace(/'/g, "'\\''") + "'";
-        fs.writeFileSync(nodePath.join(introDir, 'claude'), '#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=' + q(nodePath.join(introDir, 'replies.json')) + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
-        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(nodePath.join(introDir, 'claude'))} }) }).then(r => r.ok)`);
+        const introCLI = nodePath.join(introDir, process.platform === 'win32' ? 'claude.cmd' : 'claude');
+        if (process.platform === 'win32') {
+            // Coral unwraps npm-style batch shims to their executable and script before passing the
+            // first message. Put the mock's environment in that script, not in batch SET lines it skips.
+            const script = nodePath.join(introDir, 'intro.cjs');
+            fs.writeFileSync(script, `const { spawnSync } = require(${JSON.stringify(require.resolve('./helpers/child_process.js'))});
+const r = spawnSync(${JSON.stringify(mockPath)}, process.argv.slice(2), { stdio: 'inherit', env: { ...process.env, MOCK_AGENT_FIRST_TURN: '1', MOCK_AGENT_READY: '1', MOCK_AGENT_TRANSCRIPT: '1', MOCK_AGENT_QUIET: '1', MOCK_AGENT_REPLIES: ${JSON.stringify(nodePath.join(introDir, 'replies.json'))} } });
+if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status ?? 1);
+`);
+            fs.writeFileSync(introCLI, '@echo off\r\n"' + process.execPath + '" "' + script + '" %*\r\n');
+        } else {
+            fs.writeFileSync(introCLI, '#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=' + q(nodePath.join(introDir, 'replies.json')) + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
+        }
+        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(introCLI)} }) }).then(r => r.ok)`);
         const t0 = Date.now();
         await ev(`(${card}).querySelector('.first-team-go').click(); true`);
         await waitFor(`!!document.getElementById('first-team-ideas') && document.getElementById('first-team-ideas').getClientRects().length > 0`, 'the Orchestrator\'s chat with its suggestions', 40000);
@@ -182,6 +194,6 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
         try { if (typeof mockPath === 'string') await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(mockPath)} }) }).then(r => r.ok)`); } catch (e) {}
         for (const a of started) { try { await ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(a.name)}) + '/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: ${JSON.stringify(a.type)}, session_id: ${JSON.stringify(a.id)} }) }).then(r => r.status)`); } catch (e) {} }
         await removeBoards(ev, [started[0]?.board]); await removeTeams(ev, [started[0]?.board]);
-        try { await restoreLaunchNotice(ev); } catch (e) {} await settingsGuard.restore(); await client.close();
+        try { await restoreLaunchNotice(ev); } catch (e) {} await settingsGuard.restore(); if (introDir) fs.rmSync(introDir, { recursive: true, force: true }); await client.close();
     }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
