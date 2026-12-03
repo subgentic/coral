@@ -40,6 +40,7 @@ type agentRec struct {
 	adopted  bool
 	adopting bool
 	launchAt time.Time          // when the session was created for a launch whose line is not typed yet (zero once the watch has begun)
+	program  string             // the recorded program's name, for the log when another takes its place
 	gen      int                // a newer launch line supersedes the watch of an older one
 	stop     context.CancelFunc // ends the watch of this launch
 }
@@ -106,6 +107,24 @@ func AdoptedAgentProc(session string) (AgentProc, bool) {
 		return r.proc, true
 	}
 	return AgentProc{}, false
+}
+
+// RecordedProgram is the name of the program last recorded as the session's agent ("" when none was, or its image could not be read). It outlives the process.
+func RecordedProgram(session string) string {
+	agentRecs.Lock()
+	defer agentRecs.Unlock()
+	if r, ok := agentRecs.m[session]; ok {
+		return r.program
+	}
+	return ""
+}
+
+// programName is the base name of a process's image, as the kernel gives it.
+func programName(pid int) string {
+	if img := ProgramImage(pid); img != "" {
+		return ProgramBase(img)
+	}
+	return ""
 }
 
 // AdoptAgentAfterLaunch starts the watch of a pane after a launch line was typed into it: the session's agent process is recorded when it appears. target is the pane (session or
@@ -193,6 +212,10 @@ func (c *Client) loadAgentProc(ctx context.Context, agentName, agentType, sessio
 
 func watchForAgent(ctx context.Context, session string, findShell func(context.Context) (int, error), persist func(context.Context, AgentProc), gen int) {
 	finish := func(p AgentProc, got bool, why string) {
+		program := ""
+		if got {
+			program = programName(p.PID)
+		}
 		agentRecs.Lock()
 		r := agentRecs.m[session]
 		if r == nil || r.gen != gen {
@@ -201,7 +224,7 @@ func watchForAgent(ctx context.Context, session string, findShell func(context.C
 		}
 		r.adopting = false
 		if got {
-			r.proc, r.adopted = p, true
+			r.proc, r.adopted, r.program = p, true, program
 		}
 		agentRecs.Unlock()
 		if got {
@@ -411,6 +434,7 @@ func noticeVerdict(procs *procTable, shell int, session string, load func() (Age
 	// Nothing in memory (a Coral restart): the process kept in the tmux session is checked, that exact one, never guessed from what the pane runs now.
 	if load != nil {
 		if kept, ok := load(); ok {
+			program := programName(kept.PID)
 			v := decideNotice(procs, shell, kept)
 			if v.Reason != ReasonGone {
 				agentRecs.Lock()
@@ -419,7 +443,7 @@ func noticeVerdict(procs *procTable, shell int, session string, load func() (Age
 						r = &agentRec{}
 						agentRecs.m[session] = r
 					}
-					r.proc, r.adopted = kept, true
+					r.proc, r.adopted, r.program = kept, true, program
 				}
 				agentRecs.Unlock()
 				slog.Info("took up the agent's process kept in the tmux session", "session", session, "pid", kept.PID, "start", kept.Start)

@@ -434,7 +434,7 @@ export function promptCell(s, answer, more, name, phone) {
     const cell = answer(s, { dismiss: false }), box = mk('span', 'inbox-answers-with-more'); box.append(...(cell ? [cell] : []), more(acts, name(s))); // beside the answers, not in them: they are drawn again when the choices are read
     return box;
 }
-export const promptCanSelect = s => !!(!(s.review || s.autorun || s.proposal || s.goalDone || s.skillReview || s.operatorAsk || s.unrecorded || s.welcome) && s.agent_type && s.waiting_for_input && canDismissWait(s, s.waiting_kind));
+export const promptCanSelect = s => !!(!(s.review || s.autorun || s.proposal || s.goalDone || s.skillReview || s.operatorAsk || s.welcome) && s.agent_type && s.waiting_for_input && canDismissWait(s, s.waiting_kind));
 export const promptDismiss = s => dismissWait(s, null);
 
 /** N7 (#17451): the wait is grey and short ("2 h"); the amber triangle only past the limit (a day), and the words say so too (never colour alone). */

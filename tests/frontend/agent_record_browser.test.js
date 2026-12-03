@@ -1,12 +1,10 @@
-// Record as agent (#391): since the notice-target check, Coral types board notices only into the program it recorded as an agent's CLI,
-// so an agent that was running before an update has its notices paused (its row's skipped_send says "notices paused ...") until it is
-// recorded, woken or restarted. The agent view says so even with nothing unread; behind Options are Record as agent (reads the one
-// candidate the server offers, asks with its program and pid, records it with the start it was given; a program that changed meanwhile
-// records nothing) and Record for all agents (the server records every agent whose program is its resolved CLI and lists the rest, with
-// why). Backend Dev's routes are answered by the test. At 1280 and 390 px, through agent_view_harness.js against the isolated dev server.
+// Record as agent (#391): Coral types board notices only into the program it recorded as an agent's CLI. A CLI that restarted or updated is recorded by Coral itself (task #23887); when something else runs in
+// the terminal the agent's notices stay paused (its row's skipped_send says "notices paused ..."). The agent view says so even with nothing unread; behind Options is Record as agent (reads the one candidate
+// the server offers, asks with its program and pid, records it with the start it was given; a program that changed meanwhile records nothing). There is no Needs you item and no Record for all agents.
+// The routes are answered by the test. At 1280 and 390 px, through agent_view_harness.js against the isolated dev server.
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -32,9 +30,9 @@ const { coralReady } = require('./helpers/wait');
             check(`${tag}: another skipped send with nothing unread says nothing, and offers no Record`, (await ev(`document.getElementById('composer-waiting-text').textContent`)) === '' && !(await ev(vis('composer-waiting-record'))));
             await feed({ skipped_send: { why: 'notices paused: the foreground program is not the recorded agent', what: 'board message' } });
             const line = await ev(`document.getElementById('composer-waiting-text').textContent`);
-            check(`${tag}: paused notices are said on the agent view even with nothing unread, with Record as agent on the line itself`, line === 'Paused: this agent was running before the update, or its process changed' && (await ev(vis('composer-waiting-record-line'))), line);
+            check(`${tag}: paused notices are said on the agent view even with nothing unread, with Record as agent on the line itself`, line === 'Paused: something other than this agent is running in its terminal' && (await ev(vis('composer-waiting-record-line'))), line);
             await ev(`document.getElementById('composer-waiting-list').hidden = false; document.getElementById('composer-waiting-detail').hidden = false; true`);
-            check(`${tag}: behind Options, Record as agent and Record for all agents`, (await ev(vis('composer-waiting-record'))) && (await ev(vis('composer-waiting-record-all'))));
+            check(`${tag}: behind Options, Record as agent and no Record for all agents`, (await ev(vis('composer-waiting-record'))) && !(await ev(`!!document.getElementById('composer-waiting-record-all')`)));
 
             // the routes, answered here: one candidate, then a record that succeeds; later a 409 and a bulk answer
             await ev(`window.__calls = []; window.__answer = { record: 200 }; window.__realFetch = window.__realFetch || window.fetch; window.fetch = (u, o) => { const s = String(u), json = (b, st = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: st, headers: { 'Content-Type': 'application/json' } }));
@@ -112,32 +110,16 @@ const { coralReady } = require('./helpers/wait');
             check(`${tag}: ticked, it records with acknowledge_nested`, JSON.stringify(JSON.parse(urec.body)) === JSON.stringify({ pid: 4242, start: 'opaque-start-1', acknowledge_nested: true }), JSON.stringify(urec));
             await ev(`window.__cand = null; true`);
 
-            // Record for all agents (#11415): the operator is shown each agent's program and pid first; nothing is recorded until Record all is pressed
-            await ev(`window.__calls = []; document.getElementById('composer-waiting-record-all').click(); true`);
-            await waitFor(`/Coral will type messages into these programs/.test(document.getElementById('confirm-modal-message').textContent) && getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, `${tag}: the bulk confirm`, 5000);
-            const bulkAsk = await ev(`({ msg: document.getElementById('confirm-modal-message').textContent, title: document.getElementById('confirm-modal-title').textContent, calls: window.__calls.map(c => c.u) })`);
-            check(`${tag}: Record for all agents first reads a preview (dry_run) and records nothing`, bulkAsk.calls.length === 1 && /record-agents\?dry_run=1$/.test(bulkAsk.calls[0]), JSON.stringify(bulkAsk.calls));
-            check(`${tag}: the confirm names each agent with its program and pid, says to check, and lists the ones it leaves`, bulkAsk.title === 'Record for all agents' && bulkAsk.msg.includes('claude-a: claude (pid 1)') && /Check that each is the agent you expect/.test(bulkAsk.msg) && /Not recorded here: codex-b/.test(bulkAsk.msg), bulkAsk.msg);
-            await ev(`window.hideConfirmModal(); true`);
-            check(`${tag}: cancelling records nothing`, (await ev(`window.__calls.filter(c => /record-agents$/.test(c.u)).length`)) === 0);
-            await ev(`document.getElementById('composer-waiting-record-all').click(); true`);
-            await waitFor(`/Coral will type messages/.test(document.getElementById('confirm-modal-message').textContent) && getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, `${tag}: the bulk confirm again`, 5000);
-            await ev(`document.getElementById('confirm-modal-yes').click(); true`);
-            await toastSeen(/Recorded 1 agent\. Left paused: codex-b \(ambiguous/);
-            const bulk = await ev(`window.__calls.find(c => /record-agents$/.test(c.u))`);
-            check(`${tag}: confirmed, Record for all agents posts once, with the session-to-pid pairs it showed, and says what was recorded and what was left, with why`, !!bulk && bulk.method === 'POST' && JSON.stringify(JSON.parse(bulk.body)) === JSON.stringify({ agents: [{ session: 'claude-a', pid: 1 }] }), JSON.stringify(bulk));
             const help = await ev(`(() => { const h = document.getElementById('composer-waiting-record-help'); return { shown: !!h && !h.hidden, text: h ? h.textContent : '' }; })()`);
             check(`${tag}: one help line in Options says what recording does and what to check`, help.shown && /only into the agent process it recorded \(its PID and start time\)/.test(help.text) && /first check that the program running in this terminal is the agent you expect/.test(help.text), JSON.stringify(help));
-            // the Needs you item (#11415): ONE item for all the held agents, which opens the same confirm
-            const item = await ev(`import(${S} + 'waiting.js').then(m => { const rows = window._coralGetLiveSessions(); const it = m.unrecordedItem(rows); return it ? { summary: it.waiting_summary, count: it.unrecorded.count } : null; })`);
-            check(`${tag}: after an update the held agents are ONE Needs you item that counts them`, !!item && item.count === 1 && item.summary === "1 agent isn't receiving Coral's messages", JSON.stringify(item));
+            // task #23887 (the Operator: "log it happening, but then just auto record"): paused notices make no Needs you item and offer no bulk record anywhere; an agent CLI that restarted is recorded by Coral itself
+            await feed({ skipped_send: { why: 'notices paused: this terminal is not running the agent', what: 'board message' } });
             await ev(`window.__calls = []; window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
-            await waitFor(`/receiving Coral's messages/.test(document.body.innerText)`, `${tag}: the Needs you item is listed`, 8000);
-            await ev(`[...document.querySelectorAll('button')].filter(b => b.textContent === 'Record for all agents' && b.offsetParent && !b.closest('#composer-waiting-detail'))[0].click(); true`);
-            await waitFor(`/Coral will type messages/.test(document.getElementById('confirm-modal-message').textContent) && getComputedStyle(document.getElementById('confirm-modal')).display !== 'none'`, `${tag}: the item opens the Record for all agents confirm`, 5000);
-            check(`${tag}: the Needs you item opens the same confirm`, true);
-            await ev(`window.hideConfirmModal(); true`);
+            await coralReady(ev);
+            await ev(framesJs(6));
+            const inbox = await ev(`import(${S} + 'inbox_tab.js').then(m => ({ text: document.body.innerText, waiting: m.waitingCount(), bulk: [...document.querySelectorAll('button')].filter(b => /Record for all agents/.test(b.textContent)).length }))`);
+            check(`${tag}: no "Coral's messages" item in Needs you, nothing counted for it, and no Record for all agents button`, !/Coral's messages|receiving Coral's messages/.test(inbox.text) && inbox.waiting === 0 && inbox.bulk === 0, JSON.stringify({ waiting: inbox.waiting, bulk: inbox.bulk }));
             await ev(`window.fetch = window.__realFetch; true`);
         }
     } finally { await client.close(); }
