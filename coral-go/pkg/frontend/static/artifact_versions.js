@@ -9,7 +9,7 @@ const { readVersions } = await importOnce('./versions_read.js');
 import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { lockFrame, fillFrame } from './sandbox_frame.js';
 
 const btn = (cls, text, label) => { const b = el('button', 'btn btn-small ' + cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); return b; };
 const sr = (text) => el('span', 'sr-only', text);
@@ -286,7 +286,7 @@ export function attachVersions(dialog, hooks) {
         [[before, st.texts[0]], [row, st.texts[1]]].forEach(([v, html]) => {
             const col = el('div', 'av-col');
             col.append(el('h4', 'av-colhead', `v${v.version} · ${whenOf(v.at).label}`));
-            const frame = document.createElement('iframe'); lockFrame(frame); frame.className = 'av-page-frame'; frame.setAttribute('aria-label', `Page as of v${v.version}`); frame.srcdoc = sandboxedDoc(html);
+            const frame = document.createElement('iframe'); lockFrame(frame); frame.className = 'av-page-frame'; frame.setAttribute('aria-label', `Page as of v${v.version}`); fillFrame(frame, html);
             col.append(frame); grid.append(col);
         });
         return grid;

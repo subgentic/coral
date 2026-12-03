@@ -295,9 +295,11 @@
 1	notifications.js	linkHtml
 2	pending_messages.js	label
 1	pending_messages.js	renderMarkdown(markHidden(lead.rest), CHAT_MARKDOWN, 'chat')
-1	preview_content.js	content
 1	preview_content.js	lang
 1	preview_content.js	safe
+1	preview_doc.js	DOC_CSP
+1	preview_doc.js	body
+1	preview_doc.js	escapeSource(content)
 1	preview_pane.js	_fileIcon(tab)
 1	preview_pane.js	active
 1	preview_pane.js	buttons
@@ -330,8 +332,6 @@
 1	registered_server_view.js	warningHtml(s)
 1	render.js	emptyListHtml(unfilteredCount)
 1	render.js	unfilteredCount ? '' : phoneWelcome()
-1	sandbox_frame.js	DOC_CSP
-1	sandbox_frame.js	content
 2	saved_marks.js	BOOKMARK_SVG
 1	scheduler.js	doesHtml
 1	scheduler.js	failBanner

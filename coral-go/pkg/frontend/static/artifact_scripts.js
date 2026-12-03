@@ -86,7 +86,7 @@ export async function readTrust(hex, server, fetchFn = serverFetch) {
 
 /** PUT (on) or DELETE (off) the trust of this digest; the answer is the stored state, or null when the call failed. */
 /** What a trusted page can and cannot do, said once: the question before scripts run and the bar while they do read the same words (task #23603; the saved data is task #23398's). */
-const SCRIPT_LIMITS = 'Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.';
+const SCRIPT_LIMITS = 'Scripts can send data out of this computer. Coral blocks ordinary web requests, cookies and files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.'; // #627: no policy stops WebRTC (Security, #626), so the words do not promise that nothing leaves
 
 export async function writeTrust(hex, server, on, fetchFn = serverFetch) {
     if (!HEX_RE.test(hex)) return null;

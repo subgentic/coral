@@ -4,7 +4,7 @@ import { state } from './state.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { registerActions, idOf, tokenOf } from './actions.js';
 import { isCloud, serverFetch, contextServer } from './server_base.js';
-import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { lockFrame, fillFrame } from './sandbox_frame.js';
 import { lockViewFrame, viewDocument, attachViewBridge, API_VIEW_SEES } from './view_sandbox.js';
 import { loadCodeMirror } from './vendor_loader.js';
 import { ensureBuilt } from './lazy_dom.js';
@@ -108,7 +108,7 @@ function _mountViewFrame(panel, view) {
         // A saved view is text an account stored on the hub: it is only ever shown inert (empty sandbox, no scripts, no
         // same-origin access, CSP), never run on the hub's origin and never given the page's context.
         lockFrame(iframe);
-        iframe.srcdoc = sandboxedDoc(view.html);
+        fillFrame(iframe, view.html);
     } else {
         // Scripts only, an opaque origin and no network: the view reads Coral through the allowlisted bridge
         // (view_sandbox.js), never as the dashboard. It runs in a child frame of a trusted host frame whose CSP refuses any

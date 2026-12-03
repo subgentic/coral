@@ -8,11 +8,12 @@ const { JSDOM } = require('jsdom');
 (async () => {
     const dir = path.resolve(__dirname, '../../coral-go/pkg/frontend/static');
     const dom = new JSDOM('<!doctype html><body><script type="application/json" id="coral-boot">{"mode":"cloud"}</script></body>', { url: 'https://hub.example/' });
-    for (const k of ['window', 'document', 'location', 'Blob', 'URL', 'HTMLElement', 'Event']) {
+    for (const k of ['window', 'document', 'location', 'Blob', 'URL', 'HTMLElement', 'Event', 'DOMParser']) {
         Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     }
     const m = await import(pathToFileURL(path.join(dir, 'artifact_download.js')).href);
     const f = await import(pathToFileURL(path.join(dir, 'sandbox_frame.js')).href);
+    const pd = await import(pathToFileURL(path.join(dir, 'preview_doc.js')).href);
 
     // ── file names ──
     const s = m.sanitizeDownloadName;
@@ -109,9 +110,33 @@ const { JSDOM } = require('jsdom');
     assert.strictEqual(fr.getAttribute('sandbox'), '');
     for (const bad of ['allow-scripts', 'allow-same-origin', 'allow-top-navigation', 'allow-forms', 'allow-popups']) assert.ok(!fr.getAttribute('sandbox').includes(bad));
     assert.strictEqual(fr.getAttribute('csp'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"); // #3593
-    const doc = f.sandboxedDoc('<h1>x</h1><script>alert(1)</script>');
+    const doc = pd.sandboxedDoc('<h1>x</h1><script>alert(1)</script>');
     assert.ok(doc.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\''));
     assert.ok(doc.includes("form-action 'none'") && doc.includes("base-uri 'none'"));
+
+    // ── #627: what loads with no script is removed before the preview is shown (the browser cases are in preview_cleaner_browser.test.js) ──
+    const docBody = d => d.slice(d.indexOf('>', d.indexOf('<meta')) + 1);
+    const hostile = [
+        '<link rel="preconnect" href="http://127.0.0.1:9/">', '<link rel=prerender href="http://127.0.0.1:9/pr">', '<link rel=dns-prefetch href="//x.example">',
+        '<meta http-equiv="refresh" content="0;url=http://127.0.0.1:9/">', '<iframe srcdoc="<link rel=preconnect href=http://127.0.0.1:9/>"></iframe>',
+        '<template shadowrootmode="open"><link rel="preconnect" href="http://127.0.0.1:9/"></template>', '<template><template><link rel=prefetch href="http://127.0.0.1:9/"></template></template>',
+        '<noscript><link rel=preconnect href="http://127.0.0.1:9/"></noscript>', '<object data="http://127.0.0.1:9/o"></object>', '<embed src="http://127.0.0.1:9/e">',
+        '<frameset><frame src="http://127.0.0.1:9/f"></frameset>',
+    ];
+    for (const h of hostile) {
+        const out = docBody(pd.sandboxedDoc(`<h1>kept</h1>${h}<p>after</p>`));
+        assert.ok(!/<(link|iframe|frame|frameset|object|embed|noscript)\b|http-equiv/i.test(out), `${h} is removed: ${out}`);
+        assert.ok(!/127\.0\.0\.1|x\.example/.test(out), `${h}: no address is left: ${out}`);
+    }
+    const kept = docBody(pd.sandboxedDoc('<h1>Title</h1><p>Some <b>bold</b> text</p><img src="data:image/png;base64,AA=="><style>p{color:red}</style>'));
+    assert.ok(kept.includes('<h1>Title</h1>') && kept.includes('<b>bold</b>') && kept.includes('<style>p{color:red}</style>') && kept.includes('data:image/png'), kept);
+    // A file that does not settle within the rounds, or a browser with no DOMParser, is shown as its source, never as it came.
+    const P = globalThis.DOMParser;
+    globalThis.DOMParser = undefined;
+    const src = pd.sandboxedDoc('<link rel=preconnect href="http://127.0.0.1:9/"><p>a & b</p>');
+    globalThis.DOMParser = P;
+    assert.ok(src.includes('<pre style="white-space:pre-wrap">&lt;link rel=preconnect') && src.includes('a &amp; b') && !/<link/.test(src), src);
+    assert.strictEqual(pd.cleanPreviewHTML('<p>x</p>'), pd.cleanPreviewHTML(pd.cleanPreviewHTML('<p>x</p>')), 'a clean page is stable');
 
     console.log('artifact_download.test.js: ok');
 })().catch(e => { console.error(e); process.exit(1); });
