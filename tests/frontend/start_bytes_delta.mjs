@@ -49,7 +49,11 @@ function weighTree(root) {
 
 function main() {
     const git = (...a) => execFileSync('git', a, { cwd: process.cwd(), encoding: 'utf8' }).trim(); // the repository you are in, whichever worktree runs the script
-    const top = git('rev-parse', '--show-toplevel');
+    let top;
+    try { top = git('rev-parse', '--show-toplevel'); } catch {
+        console.log('start bytes: skipped, this copy has no git history (a remote run ships files only, #22974); run it in your worktree'); // the author's own test:cloud and the gate still check it
+        return;
+    }
     const ref = baseRefFrom(process.argv[2]);
     if (ref && ref.startsWith('-')) { console.error('usage: start_bytes_delta.mjs [base-ref]'); process.exit(2); }
     let base;
