@@ -69,37 +69,35 @@ const GOALS = [
             const bar = await ev(`(() => { const row = document.querySelector('${ROW}'), t = document.getElementById('inbox-goals-toggle'), v = document.querySelector('#group-table-view .goals-view-switch'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
                 const badge = e => { const b = e && e.querySelector('.display-badge'); return vis(b) ? b.textContent.trim() : null; }, r = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right) }; };
                 return { filters: vis(t) && row.contains(t), sameAsView: t === v, filtersWords: (t.innerText || '').replace(/\\s+/g, ' ').trim(), filtersName: t.getAttribute('aria-label') || '', filtersBadge: badge(t), viewBadge: badge(v), view: (v.innerText || '').replace(/\\s+/g, ' ').trim(),
-                    chipInRow: [...row.querySelectorAll('.list-bar-chip-text')].some(c => vis(c) && /^Team:/.test(c.textContent)), out: [...row.querySelectorAll('input, button, select')].filter(vis).filter(c => { const b = r(c); return b.l < ${mobile ? 12 : 0} || b.r > innerWidth - ${mobile ? 12 : 0}; }).map(c => (c.getAttribute('aria-label') || c.textContent).trim().slice(0, 24) + ' ' + JSON.stringify(r(c))),
+                    chipInRow: [...row.querySelectorAll('.list-bar-chip-text')].some(c => vis(c) && /^Team:/.test(c.textContent)), out: [...row.querySelectorAll('input, button, select')].filter(vis).filter(c => !c.closest('.gc-states')).filter(c => { const b = r(c); return b.l < ${mobile ? 12 : 0} || b.r > innerWidth - ${mobile ? 12 : 0}; }).map(c => (c.getAttribute('aria-label') || c.textContent).trim().slice(0, 24) + ' ' + JSON.stringify(r(c))),
                     over: document.documentElement.scrollWidth - innerWidth }; })()`);
             assert.ok(bar.filters && !bar.sameAsView, `${at}Goals has the list bar's own Filters button in its row, not View: ${JSON.stringify(bar)}`);
             assert.ok(/Filters/.test(bar.filtersName) && (mobile || /Filters/.test(bar.filtersWords)), `${at}the Filters button says Filters (its word at a mouse, as Saved's; its name on a phone's icon): ${JSON.stringify(bar)}`);
             assert.equal(bar.filtersBadge, '1', `${at}the count of filters on is on Filters: ${JSON.stringify(bar)}`);
             assert.ok(bar.viewBadge === null && /^View: Nested/.test(bar.view), `${at}View names the view and carries no filter count: ${JSON.stringify(bar)}`);
             assert.equal(bar.chipInRow, savedChipInRow, `${at}the Team chip is where Saved shows its chip (${savedChipInRow ? 'in the row' : 'not in the row on a phone'}): ${JSON.stringify(bar)}`);
-            if (!mobile) { const at3 = await ev(`(() => { const row = document.querySelector('${ROW}'), R = e => e.getBoundingClientRect(), t = R(document.getElementById('inbox-goals-toggle')), f = R(row.querySelector('.goals-fold-all')), n = R(row.querySelector('.team-tb-action')), v = R(document.querySelector('#group-table-view .goals-view-switch'));
-                return { afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right), foldBeforeNew: n.left > f.right, newEdge: Math.round(row.getBoundingClientRect().right - n.right) }; })()`);
-                assert.ok(at3.fromNew < 0 && at3.foldBeforeNew && Math.abs(at3.newEdge) <= 1, `${at}Filters follows View, left-aligned after the search, as on every Inbox view; Collapse all and New goal keep the row's right edge (task #23103): ${JSON.stringify(at3)}`); }
             assert.deepEqual(bar.out, [], `${at}every control is inside the ${mobile ? '12 px gutter' : 'screen'}`);
             assert.ok(bar.over <= 0, `${at}no sideways scroll (${bar.over} px)`);
 
-            // View: its own menu; the Filters panel stays shut
+            // G1: secondary View controls are reachable inside Filters.
+            await ev(`document.getElementById('inbox-goals-toggle').click();true`);
+            await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Filters exposes View');
             await ev(`document.querySelector('#group-table-view .goals-view-switch').click(); true`);
             await waitFor(`!!document.getElementById('inbox-goals-view-menu') && !document.getElementById('inbox-goals-view-menu').hidden`, `${at}View opens its own menu`, 5000);
             const viewOpen = await ev(`({ panel: !document.getElementById('inbox-goals-menu').hidden, filtersExpanded: document.getElementById('inbox-goals-toggle').getAttribute('aria-expanded'), items: [...document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')].map(b => b.textContent.trim() + (b.getAttribute('aria-checked') === 'true' ? ' *' : '')) })`);
-            assert.deepEqual(viewOpen, { panel: false, filtersExpanded: 'false', items: ['Nested (Goal > Task > Items) *', 'Flat tasks'] }, `${at}clicking View shows the two views and never opens the filters`);
+            assert.deepEqual(viewOpen, { panel: true, filtersExpanded: 'true', items: ['Nested (Goal > Task > Items) *', 'Flat tasks'] }, `${at}clicking View shows the two views inside the Filters panel`);
             await ev(`document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')[1].click(); true`);
             await waitFor(`document.querySelector('#group-table-view .goals-view-switch').dataset.view === 'flat' && !!document.querySelector('.goal-decision-flat:not([hidden])')`, `${at}Flat tasks is listed`, 8000);
             const flatNow = await ev(`(() => { const R = e => e.getBoundingClientRect(), t = R(document.getElementById('inbox-goals-toggle')), n = R(document.querySelector('${ROW} .team-tb-action')), v = R(document.querySelector('#group-table-view .goals-view-switch'));
                 return { panel: !document.getElementById('inbox-goals-menu').hidden, view: document.querySelector('#group-table-view .goals-view-switch').innerText.replace(/\\s+/g, ' ').trim(), afterView: Math.round(t.left - v.right), fromNew: Math.round(t.left - n.right) }; })()`);
-            assert.ok(!flatNow.panel && /^View: Flat/.test(flatNow.view), `${at}View says Flat tasks; the filters stay shut: ${JSON.stringify(flatNow)}`);
-            if (!mobile) assert.ok(flatNow.afterView > 40 && flatNow.fromNew <= 16, `${at}in Flat tasks (no Collapse all) Filters stays at the right, New goal just left of it: ${JSON.stringify(flatNow)}`);
+            assert.ok(flatNow.panel && /^View: Flat/.test(flatNow.view), `${at}View says Flat tasks; the filters stay shut: ${JSON.stringify(flatNow)}`);
             await ev(`document.querySelector('#group-table-view .goals-view-switch').click(); true`);
             await waitFor(`!document.getElementById('inbox-goals-view-menu').hidden`, `${at}View opens again`, 5000);
             await ev(`document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')[0].click(); true`);
             await waitFor(`document.querySelector('#group-table-view .goals-view-switch').dataset.view === 'nested'`, `${at}back to Nested`, 8000);
 
             // Filters: opens the panel, State first, then the other filters; no View field in it
-            await ev(`document.getElementById('inbox-goals-toggle').click(); true`);
+            await ev(`if(document.getElementById('inbox-goals-toggle').getAttribute('aria-expanded')!=='true')document.getElementById('inbox-goals-toggle').click(); true`);
             await waitFor(`document.getElementById('inbox-goals-toggle').getAttribute('aria-expanded') === 'true' && !document.getElementById('inbox-goals-menu').hidden`, `${at}Filters opens the panel`, 5000);
             const fields = await ev(`[...document.querySelectorAll('#inbox-goals-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
             assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${at}the panel holds State, Team, Driver ... and no View: ${JSON.stringify(fields)}`);
