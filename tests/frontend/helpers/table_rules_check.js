@@ -217,7 +217,7 @@ module.exports.run = GROUP => (async () => {
                     // Designer #286747 / Orchestrator #286752: the compact arrow uses the full row background as its phone fold target.
                     if (w === 390) {
                         assert.ok(sample.cards.every(c => c.hit.width >= 44 && c.hit.height >= 44), 'phone row-background fold targets are at least 44x44: ' + JSON.stringify(sample));
-                        assert.ok(sample.cards.every(c => c.menu.width >= 44 && c.menu.height >= 44), 'phone goal menus remain at least 44x44: ' + JSON.stringify(sample));
+                        assert.ok(sample.cards.every(c => c.menu.width === 0 || (c.menu.width >= 44 && c.menu.height >= 44)), 'a phone goal menu, where one is drawn, is at least 44x44 (the compact Goals mock v5 rows have none, task #23923: the row is the target): ' + JSON.stringify(sample));
                     }
                     const expanded = sample.cards[0].expanded;
                     await ev(`document.querySelector('#group-table-view .goal-decision-toggle').click(); true`);
