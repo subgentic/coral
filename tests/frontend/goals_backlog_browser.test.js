@@ -116,6 +116,16 @@ const panel = '#team-panel-goals';
             await waitFor(`${row('Kept for later')}?.querySelector('.ir-status .chip')?.textContent.trim() === 'Backlog'`, `${w}: it is in the backlog`, 10000);
             const listed = await api('GET', '/goals?state=proposed');
             assert.ok(listed.json.goals.some(g => g.title === 'Kept for later'), JSON.stringify(listed.json));
+            if (mobile) { // a long title beside Start wraps to two lines with an ellipsis, as the approved mock draws it (round 5)
+                const long = 'Make every deploy start from one reviewed approval so that nobody has to ask which release is the one that was checked last';
+                await made({ title: long, state: 'proposed' });
+                await ev(`window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('coral:goals-changed')); true`);
+                await waitFor(`!!${row(long)}`, `${w}: the long goal is listed`, 10000);
+                await ev(`${row(long)}.querySelector('.ir-fold').click(); true`);
+                await waitFor(`${row(long)}.closest('.goal-decision-card')?.classList.contains('is-collapsed') === false`, `${w}: it is open`, 5000);
+                const lines = await ev(`(() => { const n = ${row(long)}.querySelector('.ir-name'), one = ${row('Reviews read cleanly')}.querySelector('.ir-name').getBoundingClientRect().height; return { lines: Math.round(n.getBoundingClientRect().height / one), clipped: n.scrollHeight > n.clientHeight + 1 }; })()`);
+                assert.deepEqual(lines, { lines: 2, clipped: true }, `${w}: the long title is two lines with the rest cut off: ${JSON.stringify(lines)}`);
+            }
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true, `${w}: nothing runs off the side`);
             console.log(`PASS ${w}: the backlog section, held tasks, Start goal, Move to backlog, Add to backlog`);
         }

@@ -81,7 +81,7 @@ button.goal-section { cursor: pointer; }
 @media (max-width: 767px) {
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row { position: relative; min-height: 72px; }
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row .goal-start-inline { display: inline-flex; position: absolute; top: 6px; right: 12px; z-index: 1; }
-.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-name { max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-name { max-width: calc(100vw - 150px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; } /* a short title is one line, a long one wraps to two with the ellipsis on the second (the approved mock) */
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row :is(.ir-more, .ir-fold) { position: absolute; top: auto; bottom: 4px; }
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-more { right: 108px; }
 .goal-decision-card:not(.is-collapsed) .goal-backlog-row .ir-fold { right: 150px; }
