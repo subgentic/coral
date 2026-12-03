@@ -33,6 +33,7 @@ async function run() {
   const ev = async (x) => { const r = await Runtime.evaluate({ expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error('page eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result.value; };
   const { waitFor } = require('./helpers/wait').bind((x) => ev(x));
   const until = (expression, what, timeout = 6000) => waitFor(expression, what, { soft: true, timeout });
+  const shot = require('./helpers/scene_shots')(Page, 'agent-pin');
   const guard = await require('./helpers/settings_guard').guardSettings();
   const put = (body) => ev(`window.__origFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(r => r.status)`);
   const boot = async (w, h, mobile) => {
@@ -55,12 +56,14 @@ async function run() {
     await boot(1280, 900, false);
     let o = await order(false);
     check('1 no pins: the orchestrator, then On a task (DevOps, FD), then No task (QA, Sleeper); nothing changed', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]), JSON.stringify(o));
+    await shot('1280-before');
     const m0 = await menuText(D, false);
     check('2 a worker\'s row menu offers Pin; the orchestrator\'s does not', m0.some(t => /^Pin/.test(t)) && !(await menuText(O, false)).some(t => /^Pin|^Unpin/.test(t)), JSON.stringify(m0));
     await menuText(D, false); await clickItem(D, false);
     await until(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .row-pin-mark')`, 'the pin mark');
     o = await order(false);
     check('3 Pin: DevOps sits right under the orchestrator, above On a task, with a pin mark; its task line still shows', JSON.stringify(o) === JSON.stringify([O, D, 'head:On a task', F, 'head:No task', Q, S]) && await hasMark(D, false) && await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${D}"] .session-task-line')`), JSON.stringify(o));
+    await until(`window.__origFetch('/api/settings').then(r => r.json()).then(j => JSON.parse((j.settings || j).pinned_agents || '[]').length > 0)`, 'the pin saved on the server'); // the save is sent after the list redraws
     const pins = await savedPins();
     check('4 the pin is saved on the server: one { team, id } for DevOps', pins.length === 1 && pins[0].id === D && typeof pins[0].team === 'string' && pins[0].team.includes(TEAM), JSON.stringify(pins));
     await ev(`(() => { const f = JSON.parse(JSON.stringify(window.__fixture)); f.find(s => s.session_id === '${D}').working = false; f.find(s => s.session_id === '${D}').board_task = null; f.find(s => s.session_id === '${D}').waiting_for_input = true; window._coralSetLiveSessions(f); return true; })()`);
@@ -75,6 +78,7 @@ async function run() {
     await boot(1280, 900, false);
     o = await order(false);
     check('7 after a reload both stay pinned, in that order', JSON.stringify(o.slice(0, 3)) === JSON.stringify([O, D, F]) && await hasMark(D, false) && await hasMark(F, false), JSON.stringify(o));
+    await shot('1280-after');
     const m1 = await menuText(D, false);
     check('8 a pinned agent\'s menu says Unpin', m1.some(t => t === 'Unpin'), JSON.stringify(m1));
     await clickItem(D, false);
@@ -95,6 +99,7 @@ async function run() {
     await boot(390, 800, true);
     const mo = await order(true);
     check('12 390 px: the saved pins are under the orchestrator on the phone, with their marks', JSON.stringify(mo.slice(0, 3)) === JSON.stringify([O, D, F]) && await hasMark(D, true) && await hasMark(F, true), JSON.stringify(mo));
+    await shot('390-after');
     const mm = await menuText(D, true);
     check('13 390 px: a pinned agent\'s row menu says Unpin', mm.some(t => t === 'Unpin'), JSON.stringify(mm));
     const tap = await ev(`(() => { const b = document.querySelector('#mobile-session-list [data-session-id="${D}"] .sidebar-kebab-btn').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })()`);
