@@ -3,7 +3,7 @@
  * kept in inbox_welcome_done (comma-separated ids) with the Coral's settings, so another browser agrees; when all five are done, or the person hides them, the setting goes off for good.
  * Detection is the step itself: an agent exists, a team exists, a computer or the Hub is connected. They are not alarms: not in the Inbox badge, no toast, no alert, and they sit under real work. */
 import { state } from './state.js';
-import { serverFetch, currentServer } from './server_base.js';
+import { serverFetch, currentServer, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 let _shown = -1; // the open items drawn last: Needs you redraws when their number changes (they are listed, not counted: #19274)
@@ -19,6 +19,20 @@ export const WELCOME = {
     setup: { title: 'Get set up with Claude, Codex or Antigravity', text: 'Coral runs agents through one of these. Set one up and the rest of this guide works.', go: 'Set up an agent', dismiss: false }, // #18752: shown first while none is ready, and clears itself
     guide: { title: 'Read the Coral guide', text: 'A short tour of the Inbox, launching your first agent, and teams and goals.', go: 'Open guide', dismiss: true },
 };
+
+let _launching = false;
+export const holdFirstTeam = on => { _launching = on; };
+/** Launch your first team (#23922): the one item of a new install, due while the setting is on and there is no team and no agent (a sign-in terminal is not an agent). */
+export function firstTeamDue() {
+    if ((state.settings || {}).inbox_first_team !== 'on' || isCloud()) return false;
+    if (_launching) return true; // its own agent shows in the list before the launch has answered
+    if ((state.liveSessions || []).some(s => s.agent_type !== 'terminal') || _teams > 0) { save({ inbox_first_team: 'off' }, { auto: true }); return false; } // they started something another way: the ordinary Getting started items
+    return true;
+}
+/** After the launch the guide comes from the team's Orchestrator (#23922). */
+const FROM_ORCHESTRATOR = { guide: { title: 'Getting started guide', text: 'A 3-minute tour: your Inbox, giving me goals, and adding agents.', go: 'Open guide', dismiss: true, from: 'Orchestrator \u00b7 demo-team' } };
+const itemOf = id => ({ ...WELCOME[id], ...((state.settings || {}).inbox_first_team === 'launched' ? FROM_ORCHESTRATOR[id] : null) });
+const row = (id, w) => ({ welcome: { id, ...w }, session_id: `welcome:${id}`, display_name: w.title, board_project: '', server: '', waiting_kind: 'welcome', waiting_summary: w.text, waiting_since: '' });
 
 export const welcomeOn = () => (state.settings || {}).inbox_welcome === 'on';
 const doneList = () => new Set(String((state.settings || {}).inbox_welcome_done || '').split(',').map(s => s.trim()).filter(id => WELCOME_IDS.includes(id) || id === 'setup'));
@@ -55,12 +69,13 @@ export const finished = () => { const d = doneList(); for (const id of WELCOME_I
 
 /** The welcome rows of Needs you (the Inbox draws them like a failed run: an item with its own actions), none when they are off. */
 export function welcomeRows() {
+    if ((state.settings || {}).inbox_first_team === 'on') { readTeams(); if (firstTeamDue()) return [row('first', { title: 'Launch your first team', text: 'A team is a group of AI agents that work together on this computer.', go: 'Launch your first team', dismiss: false })]; }
     if (!welcomeOn()) return [];
     if (!finished().has('team')) readTeams();
     probeSetup();
     const d = finished();
     if (_setupNone && (state.settings || {}).inbox_welcome_setup === 'on') _setupShown = true;
-    return [...(_setupNone && (state.settings || {}).inbox_welcome_setup === 'on' ? ['setup'] : []), ...WELCOME_IDS.filter(id => !d.has(id))].map(id => ({ welcome: { id, ...WELCOME[id] }, session_id: `welcome:${id}`, display_name: WELCOME[id].title, board_project: '', server: '', waiting_kind: 'welcome', waiting_summary: WELCOME[id].text, waiting_since: '' }));
+    return [...(_setupNone && (state.settings || {}).inbox_welcome_setup === 'on' ? ['setup'] : []), ...WELCOME_IDS.filter(id => !d.has(id))].map(id => row(id, itemOf(id)));
 }
 
 /** Existing saved completion ids supply the counter; no new goal or migration is needed. */
@@ -84,7 +99,7 @@ export function save(values, { auto = false } = {}) { // auto: the page keeping 
 export function syncWelcome({ quiet = false } = {}) {
     const hadOpen = _shown > 0;
     setWelcomeCount(welcomeRows().length); // before anything else
-    if (!welcomeOn()) return;
+    if (!welcomeOn() || (state.settings || {}).inbox_first_team === 'on') return;
     if (!finished().has('team')) readTeams();
     const have = doneList(), now = finished();
     if (WELCOME_IDS.every(id => now.has(id)) && ((state.settings || {}).inbox_welcome_setup !== 'on' || _setupNone === false)) { save({ inbox_welcome_done: [...now].join(','), inbox_welcome: 'off' }, { auto: true }); if (hadOpen && !quiet) importOnce('./notifications.js').then(m => m.showToast('Getting started is done.')); return; }
@@ -102,6 +117,7 @@ function mark(id) {
 
 /** An item's own action. */
 export async function runWelcome(id) {
+    if (id === 'first') { window.switchNavTab?.('hub-inbox'); return; } // the card is Needs you itself
     if (id === 'welcome') { mark('welcome'); return; }
     if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off', inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') }); syncWelcome(); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
     if (id === 'agent' || id === 'team') { return importOnce('./welcome_launch.js').then(m => m.openWelcomeLaunch(id)); }
@@ -119,7 +135,7 @@ function bareStart() {
 
 /** A new install opens on the Inbox while it has welcome items, once per tab, only for the bare start (no link, no query). */
 export function landOnWelcome() {
-    if (!welcomeOn() || !welcomeRows().length) return;
+    if (!welcomeRows().length) return;
     if (!bareStart()) return;
     if (browserSession.get('coral-welcome-landed')) return; // storage that is blocked reads as empty: every start lands, and the items are short-lived
     browserSession.set('coral-welcome-landed', '1');

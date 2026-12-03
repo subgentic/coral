@@ -202,6 +202,7 @@ func init() {
 	register(Spec{Key: "welcome_choice", Kind: KindEnum, Values: []string{"skipped", "connected", "own-hub"}, Apply: ApplyClient, Doc: "What was chosen on the first-launch screen."})
 	boolOff("welcome_pending", ApplyClient, "The first-launch screen is still to be shown.")
 	register(Spec{Key: "inbox_welcome", Kind: KindEnum, Values: []string{"on", "off"}, Default: "off", Apply: ApplyClient, Doc: "The Inbox's welcome items for a new install (on until they are hidden or all done)."})
+	register(Spec{Key: "inbox_first_team", Kind: KindEnum, Values: []string{"on", "launched", "off"}, Default: "off", Apply: ApplyClient, Doc: "The Inbox's one item on a new install, Launch your first team: on for a new install, launched once that team was started from it (the guide then comes from its Orchestrator), off once there is a team or an agent started another way."})
 	register(Spec{Key: "inbox_welcome_setup", Kind: KindEnum, Values: []string{"on", "off"}, Default: "off", Apply: ApplyClient, Doc: "The Inbox row that walks a new install through setting up Claude, Codex or Antigravity (on for a new install; the dashboard turns it off once one is ready)."})
 	text("inbox_welcome_done", ApplyClient, "The welcome items already done, read or dismissed (comma-separated ids).")
 	text("inbox_welcome_dismissed", ApplyClient, "The welcome items the Operator dismissed (comma-separated ids): the Inbox section of Settings lists them with Restore, and the Activity row names them.")
