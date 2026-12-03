@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/httputil"
 )
 
 // Task #21917: the spool of a signed upload over 1 MiB, Security's conditions (private folder, swept at start, every exit cleans up, a full disk refuses, a stalled sender frees its slot, a slot at once or never).
@@ -120,6 +121,16 @@ func TestASlotIsGivenAtOnceOrRefusedAtOnce(t *testing.T) {
 	for _, f := range []func(){r2, r3, r4} {
 		f()
 	}
+}
+
+// The busy answer limits one upload: it is marked, so the dashboard does not take it for an overloaded computer (#23915).
+func TestTheBusyRefusalOfASpoolIsMarkedAsAnActionLimit(t *testing.T) {
+	w := httptest.NewRecorder()
+	refuseSpoolBusy(w)
+	assert.Equal(t, http.StatusTooManyRequests, w.Code)
+	assert.Equal(t, "action", w.Header().Get(httputil.ActionLimitHeader))
+	assert.Equal(t, "5", w.Header().Get("Retry-After"))
+	assert.JSONEq(t, `{"error":"busy"}`, w.Body.String())
 }
 
 // A sender that stops sending frees its slot after the idle limit, however long the total allows.
