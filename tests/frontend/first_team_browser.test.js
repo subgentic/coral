@@ -64,7 +64,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
             await button('Launch your first team');
-            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && window.__launched.agents[0].permission_mode === 'acceptEdits'`, `${tag}: it launches on Codex, in the mode that asks ("default" is unattended there)`, 8000);
+            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--permission-mode', 'acceptEdits'])`, `${tag}: it launches on Codex, in the mode that asks ("default" is unattended there)`, 8000);
 
             // none: how to install, and Check again finds it
             await load({});

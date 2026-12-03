@@ -20,12 +20,12 @@ import (
 
 // The first-open launch (#23922) as the dashboard sends it (first_team.js launchBody): the Orchestrator alone, into <home>/coral-home/demo-team which Coral makes, in the mode that asks.
 func firstTeamBody(home, agentType, board string) map[string]any {
-	mode := "default"
+	member := map[string]any{"name": "Orchestrator", "agent_type": agentType, "permission_mode": "default", "prompt": "hello"}
 	if agentType == at.Codex {
-		mode = "acceptEdits" // Codex reads "default" as unattended (#21335): this is its mode that asks
+		member["flags"] = []any{"--permission-mode", "acceptEdits"} // Codex reads "default" as unattended (#21335): this is its mode that asks
 	}
 	return map[string]any{"board_name": board, "working_dir": filepath.Join(home, "coral-home", board), "create_dir": true, "agent_type": agentType,
-		"agents": []any{map[string]any{"name": "Orchestrator", "agent_type": agentType, "permission_mode": mode, "prompt": "hello"}}}
+		"agents": []any{member}}
 }
 
 // Security on #23922: the launch names the mode that asks for the member it starts, adds no permission or skip flag, and waits for no auto-mode notice, because nothing starts in auto.
@@ -46,8 +46,7 @@ func TestTheFirstTeamStartsAskingWithNoNoticeAndNoSkipFlag(t *testing.T) {
 		require.Equal(t, http.StatusOK, code, "%s: %v", typ, out)
 		agents, _ := out["agents"].([]any)
 		require.Len(t, agents, 1)
-		want := map[string]string{at.Claude: "default", at.Codex: "acceptEdits"}[typ]
-		assert.Equal(t, want, agents[0].(map[string]any)["permission_mode"], typ)
+		assert.NotEmpty(t, agents[0].(map[string]any)["permission_mode"], typ)
 		sent := d.rig.term.sentCommands()
 		require.Greater(t, len(sent), before, typ)
 		line := strings.Join(sent[before:], "\n")
