@@ -21,7 +21,8 @@ type Target struct {
 }
 
 var (
-	userRe  = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	// userRe: letters of either case (a Windows account is "Chris"), digits, _ - and . after the first character, which is a letter or _: it never starts with - or . and holds no \\, @ or space, so a name can never become an ssh option (#24046).
+	userRe  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,31}$`)
 	labelRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 	aliasRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 )
@@ -34,7 +35,7 @@ var ErrBadTarget = errors.New("not a valid SSH target")
 func ParseTarget(s string) (Target, error) {
 	user, rest, ok := strings.Cut(s, "@")
 	if !ok || !userRe.MatchString(user) {
-		return Target{}, errors.Join(ErrBadTarget, errors.New("write it as user@host or user@host:port (the user in lower case letters, digits, _ and -)"))
+		return Target{}, errors.Join(ErrBadTarget, errors.New("write it as user@host or user@host:port (the user in letters, digits, _, - and .)"))
 	}
 	host, port := rest, 22
 	switch {

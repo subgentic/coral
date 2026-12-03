@@ -148,3 +148,19 @@ func TestVerifySumsReturnsTheSignedHashWithNoPackage(t *testing.T) {
 	assert.Equal(t, 1, code)
 	assert.Equal(t, verify.StageAssetMissing, o.FailedStage, "an asset the signed sums do not name has no hash")
 }
+
+// The Windows portable ZIP is a package the verifier takes (#24046), by its exact release name and nothing near it.
+func TestVerifySumsTakesTheWindowsZipByItsExactName(t *testing.T) {
+	asset := "Coral-2.0.10-x64-portable.zip"
+	dir := packageDir(t, []byte("zip bytes"), asset)
+	require.NoError(t, os.Remove(filepath.Join(dir, asset)))
+	code, o := runVerifySumsCmd(t, "--tag", "v2.0.10", "--asset", asset, "--dir", dir)
+	require.Equal(t, 0, code, "%+v", o)
+	sum := sha256.Sum256([]byte("zip bytes"))
+	assert.Equal(t, hex.EncodeToString(sum[:]), o.SHA256)
+	for _, bad := range []string{"Coral-2.0.10-x64.msi", "Coral-2.0.10-x64-portable.zip.exe", "coral-2.0.10-x64-portable.zip", "Coral-2.0-x64-portable.zip", "../Coral-2.0.10-x64-portable.zip", "Coral-2.0.10-arm64-portable.zip", "Coral-2.0.10-x64-portable.zip\n"} {
+		code, o = runVerifySumsCmd(t, "--tag", "v2.0.10", "--asset", bad, "--dir", dir)
+		assert.Equal(t, 1, code, bad)
+		assert.Equal(t, "arguments", o.FailedStage, "%q is not a name the verifier takes", bad)
+	}
+}

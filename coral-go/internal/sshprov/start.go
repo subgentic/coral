@@ -205,7 +205,13 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if !ValidPort(port) {
 		return ErrNotAllowed
 	}
-	if dataDir == "" {
+	if t.OS == OSWindows { // the data folder there is the install folder's own `data`: the person's choice is not taken yet
+		if dataDir == "" || winDataDirRe.MatchString(dataDir) {
+			dataDir = "@keep"
+		} else {
+			return ErrNotAllowed
+		}
+	} else if dataDir == "" {
 		dataDir = "@keep"
 	} else if !ValidDataDir(dataDir) {
 		return ErrNotAllowed
@@ -221,6 +227,10 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 		return pe
 	} else if chk.ExitCode == 3 && t.OS == OSDarwin {
 		return ErrPortUnknown // on a Mac the check is what keeps a second Coral off the port: when it cannot tell, nothing is started
+	} else if chk.ExitCode == 3 && t.OS == OSWindows {
+		return ErrWinPortUnknown // the same on a Windows PC (Security's MUST 7 of #23907): the listing could not be read, so nothing is started
+	} else if chk.ExitCode != 0 && t.OS == OSWindows {
+		return &StartError{ExitCode: chk.ExitCode} // a check that failed some other way is not a go-ahead
 	}
 	res, err := r.Run(ctx, t, CmdStartDaemon, version, backend, dataDir, strconv.Itoa(port))
 	if err != nil {
@@ -228,6 +238,11 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	}
 	if res.ExitCode == 7 {
 		return ErrNoTmux
+	}
+	if t.OS == OSWindows {
+		if err := winStartError(res.ExitCode); err != nil {
+			return err
+		}
 	}
 	if t.OS == OSDarwin && res.ExitCode == 8 {
 		return ErrNobodyLoggedIn
