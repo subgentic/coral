@@ -34,12 +34,13 @@ async function check(type, signin, recheck) {
 }
 
 /** What this computer can run: { kind: 'ready', type, found: [types] } | { kind: 'signin', type } | { kind: 'none', commands } | { kind: 'unknown' }. A check that could not be made never blocks the launch. */
-export async function detect(recheck = false) {
-    const answers = await Promise.all(PROVIDERS.map(([type]) => check(type, false, recheck)));
+export async function detect(recheck = false, types = PROVIDERS.map(p => p[0]), preferred = '') {
+    types = preferred && types.includes(preferred) ? [preferred, ...types.filter(t => t !== preferred)] : types; // the person's own default first (#23897), else the order given
+    const answers = await Promise.all(types.map(type => check(type, false, recheck)));
     const found = [], signedOut = [], commands = {};
     let unknown = 0;
-    for (let i = 0; i < PROVIDERS.length; i++) {
-        const [type] = PROVIDERS[i], d = answers[i];
+    for (let i = 0; i < types.length; i++) {
+        const type = types[i], d = answers[i];
         if (!d) { unknown++; continue; }
         if (typeof d.install_command === 'string') commands[type] = d.install_command;
         if (d.found !== true || d.supported === false) continue;
@@ -48,8 +49,8 @@ export async function detect(recheck = false) {
         (s && s.signed_in === false ? signedOut : found).push(type);
     }
     if (found.length) return { kind: 'ready', type: found[0], found };
-    if (signedOut.length) return { kind: 'signin', type: signedOut[0] };
-    return unknown === PROVIDERS.length ? { kind: 'unknown' } : { kind: 'none', commands };
+    if (signedOut.length) return { kind: 'signin', type: signedOut[0], signedOut };
+    return unknown === types.length ? { kind: 'unknown' } : { kind: 'none', commands };
 }
 
 let view = { kind: 'checking' }, host = null, checking = false, poll = 0;
