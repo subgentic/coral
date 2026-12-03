@@ -193,6 +193,7 @@ GET /api/dropbox/share-contacts never
 GET /api/dropbox/share/{digest} never
 GET /api/dropbox/shares never
 GET /api/dropbox/status never
+GET /api/feedback never
 GET /api/filesystem/is-git launch
 GET /api/filesystem/list launch
 GET /api/filesystem/trust-probe never
@@ -534,6 +535,7 @@ POST /api/dropbox/switch never
 POST /api/dropbox/takeover never
 POST /api/dropbox/undo/{digest} never
 POST /api/dropbox/upload-anyway/{digest} never
+POST /api/feedback never
 POST /api/field-images never
 POST /api/folder-tags/{folderName} never
 POST /api/google/connect never

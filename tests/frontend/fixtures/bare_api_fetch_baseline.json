@@ -41,6 +41,10 @@
       "count": 1,
       "reason": "Share via Dropbox (#14944): the Dropbox status, read only for this computer's own file or board outside Coral Hub, to show the share entries; Dropbox is this computer's alone"
     },
+    "feedback.js": {
+      "count": 2,
+      "reason": "feedback goes through this computer's own Coral to its Coral Hub (#620): the dialog is not drawn through a Hub (isCloud returns first), and it has no computer switch"
+    },
     "job_form.js": {
       "count": 6,
       "reason": "Automations (scheduled jobs and workflows) run on this computer: the page has no server for them"

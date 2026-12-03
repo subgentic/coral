@@ -524,6 +524,7 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 
 	s.registerResources(r, sessHandler) // the resource queue (#13613) and its shell hook (#13645)
 	s.registerLimitWaits(r)             // the limit waits of the agents on the cost page (#21020)
+	s.registerFeedback(r)               // the top bar's feedback and bug reports, sent on through Coral Hub (#620)
 	// Agent tasks
 	sessHandler.RegisterAgentArtifacts(r)
 	sessHandler.RegisterArtifactComments(r)                                                 // #5176
