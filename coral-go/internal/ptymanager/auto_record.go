@@ -202,17 +202,33 @@ func claudeSiblingVersion(agentType, image, cli string) bool {
 	return samePath(filepath.Dir(img), dir) && v != "" && v[0] >= '0' && v[0] <= '9'
 }
 
-// oneShotCommands are the first words after the program that make a CLI do one thing and end.
+// oneShotCommands are the words and flags that make a CLI do one thing and end.
 var oneShotCommands = map[string]map[string]bool{
 	at.Claude: {"-p": true, "--print": true, "-v": true, "--version": true, "update": true, "upgrade": true, "doctor": true, "install": true, "mcp": true, "config": true, "auth": true, "login": true, "logout": true, "plugin": true, "setup-token": true, "agents": true},
 	at.Codex:  {"exec": true, "e": true, "login": true, "logout": true, "mcp": true, "update": true, "apply": true, "completion": true, "doctor": true, "--version": true, "-V": true},
 }
 
-// oneShotCommand reads only the first argument after the program (after the script, under an interpreter): Coral's own launch lines start with flags, and a later word can be a prompt's.
+// oneShotCommand reads every argument after the program (after the script, under an interpreter): a flag can come before the subcommand ('claude --model x -p ...', 'codex -c k=v exec ...').
+// A word that is only part of a longer argument (a prompt, "fix the login page") never matches; "--" ends the options, so what follows is a prompt; "--print=..." is "--print".
 func oneShotCommand(agentType string, c AgentCandidate) bool {
 	i := 1
 	if c.Script != "" {
 		i = 2
 	}
-	return len(c.Args) > i && oneShotCommands[agentType][c.Args[i]]
+	if len(c.Args) <= i {
+		return false
+	}
+	words := oneShotCommands[agentType]
+	for _, a := range c.Args[i:] {
+		if a == "--" {
+			return false
+		}
+		if words[a] {
+			return true
+		}
+		if name, _, ok := strings.Cut(a, "="); ok && strings.HasPrefix(name, "--") && words[name] {
+			return true
+		}
+	}
+	return false
 }
