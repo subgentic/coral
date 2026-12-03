@@ -101,6 +101,13 @@ function startsOn() {
         b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(type === view.type)); b.tabIndex = type === view.type ? 0 : -1;
         group.append(b);
     }
+    group.addEventListener('keydown', e => { // a radio group: Tab reaches the chosen one, the arrow keys move the choice (Home and End to the ends)
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], at = view.found.indexOf(view.type);
+        const to = e.key === 'Home' ? 0 : e.key === 'End' ? view.found.length - 1 : step ? (at + step + view.found.length) % view.found.length : -1;
+        if (to < 0) return;
+        e.preventDefault(); chosen = view.found[to]; view = { ...view, type: chosen }; draw();
+        host.querySelector('[role=radio][aria-checked=true]')?.focus({ preventScroll: true });
+    });
     row.append(name, group);
     return row;
 }
