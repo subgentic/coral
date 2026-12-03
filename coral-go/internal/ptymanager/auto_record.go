@@ -75,12 +75,12 @@ func tryAutoRecord(ctx context.Context, name, agentType, sessionID, why string) 
 	if agentType == "" || agentType == at.Terminal || sessionID == "" {
 		return false
 	}
-	key := naming.SessionName(agentType, sessionID) // the terminal records under the session's own name, not the name a sender knows the agent by
-	l, _ := autoRecordLocks.LoadOrStore(key, &sync.Mutex{})
+	sessKey := naming.SessionName(agentType, sessionID) // the terminal records under the session's own name, not the name a sender knows the agent by
+	l, _ := autoRecordLocks.LoadOrStore(sessKey, &sync.Mutex{})
 	mu := l.(*sync.Mutex)
 	mu.Lock()
 	defer mu.Unlock()
-	if ok, _, _, known := NoticeState(ctx, a.Terminal, key, agentType, sessionID); known && ok {
+	if ok, _, _, known := NoticeState(ctx, a.Terminal, sessKey, agentType, sessionID); known && ok {
 		return true // another sender recorded it while this one waited
 	}
 	cli := ""
@@ -88,15 +88,15 @@ func tryAutoRecord(ctx context.Context, name, agentType, sessionID, why string) 
 		cli = a.CLI(ctx, agentType)
 	}
 	refuse := func(reason string) bool {
-		if _, seen := autoRefused.LoadOrStore(key+"\x00"+reason, true); !seen {
-			slog.Warn("board notices held: the program in the agent's terminal was not recorded by itself", "session", key, "why", reason)
+		if _, seen := autoRefused.LoadOrStore(sessKey+"\x00"+reason, true); !seen {
+			slog.Warn("board notices held: the program in the agent's terminal was not recorded by itself", "session", sessKey, "why", reason)
 		}
 		return false
 	}
 	if cli == "" {
 		return refuse("the agent's CLI could not be resolved")
 	}
-	first, whyNot, err := rec.AgentCandidate(ctx, key, agentType, sessionID, cli)
+	first, whyNot, err := rec.AgentCandidate(ctx, sessKey, agentType, sessionID, cli)
 	if err != nil {
 		return refuse("the terminal could not be read")
 	}
@@ -111,21 +111,21 @@ func tryAutoRecord(ctx context.Context, name, agentType, sessionID, why string) 
 		return false
 	case <-time.After(time.Duration(autoRecordStable.Load())):
 	}
-	cand, whyNot, err := rec.AgentCandidate(ctx, key, agentType, sessionID, cli)
+	cand, whyNot, err := rec.AgentCandidate(ctx, sessKey, agentType, sessionID, cli)
 	if err != nil || whyNot != "" || cand.PID != first.PID || cand.Start != first.Start {
 		return refuse("the program in the terminal did not stay")
 	}
 	if reason := notSessionCLI(agentType, cand, cli); reason != "" {
 		return refuse(reason)
 	}
-	old := tmux.RecordedProgram(key)
+	old := tmux.RecordedProgram(sessKey)
 	cand.CLIPath = cli
-	got, err := rec.RecordAgent(ctx, key, agentType, sessionID, cand) // refused when the foreground changed, or moved under a nested shell, since the reads above
+	got, err := rec.RecordAgent(ctx, sessKey, agentType, sessionID, cand) // refused when the foreground changed, or moved under a nested shell, since the reads above
 	if err != nil {
 		return refuse("the foreground changed while recording")
 	}
 	autoRefused.Range(func(k, _ any) bool {
-		if strings.HasPrefix(k.(string), key+"\x00") {
+		if strings.HasPrefix(k.(string), sessKey+"\x00") {
 			autoRefused.Delete(k)
 		}
 		return true
@@ -137,8 +137,8 @@ func tryAutoRecord(ctx context.Context, name, agentType, sessionID, why string) 
 		return true
 	})
 	clearSkipped(name)
-	r := AutoRecord{Name: key, AgentType: agentType, SessionID: sessionID, OldProgram: old, Program: got.Program, PID: got.PID, Why: why}
-	slog.Info("recorded the agent's new process by itself: board notices go on", "session", key, "old_program", old, "program", got.Program, "pid", got.PID, "why", why)
+	r := AutoRecord{Name: sessKey, AgentType: agentType, SessionID: sessionID, OldProgram: old, Program: got.Program, PID: got.PID, Why: why}
+	slog.Info("recorded the agent's new process by itself: board notices go on", "session", sessKey, "old_program", old, "program", got.Program, "pid", got.PID, "why", why)
 	if a.Recorded != nil {
 		a.Recorded(ctx, r)
 	}
