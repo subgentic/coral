@@ -25,10 +25,10 @@ const BASE = require('./test_base').BASE;
         const all = await titles();
         assert.ok(all.some(t => /Get set up with Claude, Codex or Antigravity/.test(t)), 'the set-up row is one of the welcome rows (the ledger orders them, no first-row slot): ' + JSON.stringify(all));
         assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row .nl-actions').length`), 6, 'the five welcome rows and the set-up row');
-        // The row's button opens the dialog: three providers, none installed, and the install line of each.
+        // The row's button opens the dialog: six supported providers, none installed, and the install line of each.
         await ev(`[...document.querySelectorAll('#group-table-view .nl-row .nl-actions button')].find(b => b.textContent === 'Set up an agent').click(); true`);
         await waitFor(`!!document.getElementById('setup-agent-modal') && [...document.querySelectorAll('#setup-agent-modal .setup-agent-status')].every(s => s.textContent === 'Not installed')`, 'the dialog says none is installed');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-top b')].map(b => b.textContent)`), ['Claude Code', 'Codex', 'Antigravity']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-top b')].map(b => b.textContent)`), ['Claude Code', 'Codex', 'Antigravity / Gemini', 'OpenCode', 'Hermes', 'Pi']);
         await ev(`document.querySelector('#setup-agent-modal .setup-agent-top button').click(); true`);
         assert.match(await ev(`document.querySelector('#setup-agent-modal .setup-agent-steps code').textContent`), /npm install -g @anthropic-ai\/claude-code/, 'Claude\'s own install line');
         // #583: installed somewhere else, the path is entered here. A refused one says the server's reason and what to do; an accepted one is saved and checked again.
@@ -42,13 +42,13 @@ const BASE = require('./test_base').BASE;
         await typePath('D:\\tools\\claude.exe');
         await waitFor(`document.querySelector('#setup-agent-modal .setup-agent-path-note').textContent === 'Saved.'`, 'an accepted path is saved and checked again');
         assert.ok((await ev(`window.__puts`)).some(p => p.cli_path_claude === 'D:\\tools\\claude.exe'), 'saved as cli_path_claude');
-        assert.deepEqual(await ev(`window.__sources`), ['cli_recheck', 'cli_recheck', 'cli_recheck'], 'the check after a saved path is a re-check');
+        assert.deepEqual(await ev(`window.__sources`), Array(6).fill('cli_recheck'), 'the check after a saved path is a re-check');
         assert.ok(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-steps p')].some(p => /standalone installer from github\\.com\\/openai\\/codex/.test(p.textContent))`), 'Codex\'s steps name its standalone installer');
         // Codex gets installed: Check again says so, Continue ends it, the row goes and the default follows the agent that is ready.
         await ev(`window.__sources = []; window.__ready.codex = true; [...document.querySelectorAll('#setup-agent-modal .modal-actions button')].find(b => b.textContent === 'Check again').click(); true`);
         await waitFor(`/Codex is ready/.test(document.querySelector('#setup-agent-modal .setup-agent-result').textContent)`, 'Check again finds Codex');
         // #582: the dialog's Check again is a re-check, so the server re-reads the Path Windows keeps (a CLI installed after Coral started is found without a restart).
-        assert.deepEqual(await ev(`window.__sources`), ['cli_recheck', 'cli_recheck', 'cli_recheck'], 'each of the three checks is sent as a re-check');
+        assert.deepEqual(await ev(`window.__sources`), Array(6).fill('cli_recheck'), 'each of the six checks is sent as a re-check');
         await ev(`[...document.querySelectorAll('#setup-agent-modal .modal-actions button')].find(b => b.textContent === 'Continue').click(); true`);
         await waitFor(`!document.getElementById('setup-agent-modal') && ![...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].some(h => /Get set up/.test(h.textContent))`, 'the dialog closes and the row is gone');
         const puts = await ev(`window.__puts`);

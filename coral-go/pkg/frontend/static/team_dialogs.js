@@ -3,6 +3,7 @@ import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { scrollBehavior } from './motion.js';
+const { checkTeamProviders, templateMemberProvider } = await importOnce('./team_provider.js');
 import { showToast, escapeHtml, escapeAttr, boardNameProblem, OPERATOR_ID } from './utils.js';
 import { loadLiveSessions } from './api.js';
 import { state } from './state.js';
@@ -497,7 +498,12 @@ function _renderTeamDirRecents() {
     }));
 }
 
+let _teamProviders = null;
+let _teamProviderGeneration = 0;
+
 async function _initTeamForm() {
+    const providerGeneration = ++_teamProviderGeneration;
+    _teamProviders = null;
     // Hide generated-team banner on normal opens
     const banner = document.getElementById('generated-team-banner');
     if (banner) banner.style.display = 'none';
@@ -554,7 +560,14 @@ async function _initTeamForm() {
     _checkTeamGitDir(); // initial check
     _renderTeamDirRecents();
     const typeSelect = document.getElementById("team-agent-type");
-    if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
+    const providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
+    if (providerGeneration !== _teamProviderGeneration) return;
+    _teamProviders = providers;
+    if (typeSelect && providers.type) typeSelect.value = providers.type;
+    else if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
+    _applyTeamDefaultMode();
+    if (typeSelect?.value === 'codex') document.getElementById('team-permission-mode').value = 'acceptEdits';
+    if (!providers.type) showToast(providers.unknown ? 'Could not check installed providers. Check the connection and try again.' : 'No supported CLI found. Open Settings > Providers for install steps.', true);
     if (typeSelect) {
         typeSelect.onchange = () => {
             _followTeamType(); // the members with no provider of their own take the team's (#6440)
@@ -603,14 +616,18 @@ function _loadTeamTemplate(name) {
     document.getElementById("team-agents-list").innerHTML = "";
     _clearTeamUndo();
 
-    for (const agent of tmpl.agents) {
+    let fallbacks = 0;
+    for (const original of tmpl.agents) {
+        const agent = _teamProviders?.type ? templateMemberProvider(original, _teamProviders) : original;
+        if (agent.fallback) fallbacks++;
         const agentName = agent.name || agent.role || '';
         const agentPrompt = agent.prompt || agent.description || '';
-        const row = _addTeamAgent(agentName, agentPrompt, agent.capabilities, agent.agent_type, agent.model, agent.flags, { thinking: agent.thinking, reminders: agent.reminders, capsAreDefaults: !!tmpl.builtin });
+        const row = _addTeamAgent(agentName, agentPrompt, agent.capabilities, original.agent_type ? agent.agent_type : undefined, agent.model, agent.flags, { thinking: agent.thinking, reminders: agent.reminders, capsAreDefaults: !!tmpl.builtin });
         if (!tmpl.builtin) row.dataset.permissionExplicit = '1'; // existing saved templates retain their confirm-mode meaning
         const modeSel = agent.permission_mode && document.getElementById(row.dataset.acfId)?.querySelector('.acf-permission-mode');
         if (modeSel && [...modeSel.options].some(o => o.value === agent.permission_mode)) { modeSel.value = agent.permission_mode; modeSel.dataset.pickedByPerson = '1'; }
     }
+    if (fallbacks) showToast(`${fallbacks} template ${fallbacks === 1 ? 'member uses' : 'members use'} the installed ${_teamProviders.type} provider because the requested CLI is unavailable.`);
     if (tmpl.flags) {
         const tfEl = document.getElementById("team-flags");
         if (tfEl) { tfEl.value = tmpl.flags; _syncFlagButtons("team-flags"); }
@@ -659,6 +676,7 @@ function _addTeamAgent(defaultName, defaultPrompt, defaultCapabilities, defaultA
         capabilities: caps,
         capabilitiesAreDefaults: capsAreDefaults || (!defaultCapabilities && !!caps), // a shipped template's or a role's tools, not a saved member's (#21363)
     };
+    if (acfValue.agentType === 'codex' && !defaultFlags) acfValue.autoPermissions = 'acceptEdits';
     if (thinking) acfValue.thinking = thinking;
     acfValue.flags = defaultFlags || ''; // a member with no mode of its own starts at Default and follows the saved default Mode (#6397)
     renderAgentConfigForm(acfId, {
@@ -1022,7 +1040,8 @@ async function launchTeam() {
     const server = _effectiveServer(launch.server);
     if (_launchBlocked(server)) return;
     const agentType = document.getElementById("team-agent-type").value;
-    const teamPermMode = document.getElementById("team-permission-mode")?.value || 'default';
+    const rawTeamPermMode = document.getElementById("team-permission-mode")?.value || 'default';
+    const teamPermMode = agentType === 'codex' && rawTeamPermMode === 'default' ? 'acceptEdits' : rawTeamPermMode;
 
     // Build agent-native flags from the permission mode dropdown.
     const flags = _getPermissionFlagsForAgentMode(agentType, teamPermMode).split(/\s+/).filter(Boolean);
@@ -1065,6 +1084,10 @@ async function launchTeam() {
         }
         const own = rowSkills(row);
         if (own.length) agent.skills = own; // this member's own skills, besides the team's (#18657; the server unions them)
+        if ((agent.agent_type || agentType) === 'codex' && (!agent.permission_mode || agent.permission_mode === 'default') && !(config.flags && _hasPermFlag(config.flags))) {
+            delete agent.permission_mode;
+            agent.flags = [...(agent.flags || []), ..._getPermissionFlagsForAgentMode('codex', 'acceptEdits').split(/\s+/).filter(Boolean)];
+        }
         agents.push(agent);
     }
 

@@ -4,7 +4,7 @@ import { importOnce } from './import_once.js';
 import { serverFetch, currentServer } from './server_base.js';
 import { state } from './state.js';
 
-const PROVIDERS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['agy', 'Antigravity']];
+const PROVIDERS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['agy', 'Antigravity / Gemini'], ['opencode', 'OpenCode'], ['hermes', 'Hermes'], ['pi', 'Pi']];
 const FRESH_MS = 20000;
 let _last = null, _at = 0;
 
