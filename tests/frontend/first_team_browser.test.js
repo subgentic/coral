@@ -50,6 +50,12 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
             check(await ev(`(() => { const a = document.getElementById('alerts-offer-banner') || document.querySelector('.alerts-offer-banner'); return !a || !a.getClientRects().length; })()`), `${tag}: no alerts offer yet`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: nothing scrolls sideways`);
             if (mobile) check(await ev(`(() => { const c = ${card}, b = c.querySelector('.first-team-go').getBoundingClientRect(); return b.height >= 44 && b.width >= c.clientWidth - 48; })()`), `${tag}: a full-width button`);
+            { // the approved v6 card (Codex Designer F1/F2): its width, padding, type sizes, button height and colours
+                const g = await ev(`(() => { const c = ${card}, cs = x => getComputedStyle(x), r = c.getBoundingClientRect(), b = c.querySelector('.first-team-go'), br = b.getBoundingClientRect(); return { w: Math.round(r.width), pad: cs(c).paddingLeft, title: cs(c.querySelector('.first-team-title')).fontSize, body: cs(c.querySelector('.first-team-what')).fontSize, bh: Math.round(br.height), bbg: cs(b).backgroundColor, bfg: cs(b).color, card: cs(c).backgroundColor, left: Math.round(r.left) }; })()`);
+                check(g.title === '18px' && g.body === '14px', `${tag}: 18px title and 14px text as the mock: ` + JSON.stringify(g));
+                check(mobile ? g.pad === '14px' && g.bh >= 44 && g.w >= 350 : g.pad === '20px' && g.bh === 40 && g.w === 560, `${tag}: the mock's padding, button height and width: ` + JSON.stringify(g));
+                check(g.bbg === 'rgb(138, 180, 248)' && g.bfg === 'rgb(11, 22, 38)' && g.card === 'rgb(27, 28, 33)', `${tag}: dark: pale-blue button with dark text on the mock's card: ` + JSON.stringify(g));
+            }
             await shot(`first-team-found-${w}`);
             await button('Launch your first team');
             await waitFor(`window.__launched && /Stopped here by the test\./.test((${card}).querySelector('[role=alert]')?.textContent || '')`, `${tag}: a refused launch says why and leaves the button`, 8000);
