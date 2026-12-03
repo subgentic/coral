@@ -2,10 +2,9 @@
 // Needs you (Waiting on you): its Waiting tabs in the title slot, search, "Group by goal", "Show tasks", "Kind: All" saying its value, then Filters at the right edge (task #22925: Filters
 //   is in one spot on every Inbox view, the Orchestrator's ruling; mock v4 had Kind at the far right). The All/Unread/Questions chips are gone: Unread and Questions are in Kind.
 //   Intended differences (Orchestrator's rulings): the Waiting on you / Waiting on an agent tabs stay (navigation); the Filters icon stays, left of Kind, as on Activity (task #22621); no robot, no Collapse all.
-// Goals: search, "View: Nested (Goal > Task > Items)", then Collapse all and New goal, then the shared Filters button at the right edge (task #22925: Filters is in one spot on every Inbox view, the
-//   Orchestrator's ruling; mock v4 had Filters before them). View says it in full when the bar's row has room for it (63 rem) and "View: Nested" when not (1280 with the sidebar open, a phone), so the
-//   search never moves (the Orchestrator, task #22925). No State button, no robot. View is its own menu
-//   (Nested or Flat tasks); Filters opens the panel, State first, then the other filters (task #22888, the Operator: was View opening the panel, task #22678).
+// Goals: #23923 G1 replaces the older toolbar with state chips, New goal and Filters in one compact row.
+// Search, View (Nested or Flat tasks), and Collapse all are secondary controls inside Filters.
+// State, Team and Driver remain the first filter fields; no robot. This follows the approved compact Goals mock and #305183.
 // Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
 // Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
 const assert = require('node:assert/strict');
@@ -98,22 +97,17 @@ const GOALS = [
             const gw = goals.list.map(c => c.name);
             assert.ok(!goals.robot, `${label}: Goals has no robot: ${JSON.stringify(gw)}`);
             assert.ok(!gw.some(t => /^State:/.test(t)) && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: no State button; the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
-            const gorder = goals.list.map(c => c.name === 'search' ? 'search' : /^View:/.test(c.name) ? 'view' : /list-bar-toggle/.test(c.cls) ? 'filters' : /^(Collapse|Expand) all$/.test(c.name) ? 'fold' : /New goal/.test(c.name) || /^\+$|^add$/.test(c.name) ? 'new' : c.name);
-            const view = goals.list.find(c => /^View:/.test(c.name));
-            const roomy = await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .gt-toolbar').getBoundingClientRect().width >= 63 * parseFloat(getComputedStyle(document.documentElement).fontSize)`);
-            assert.equal(view?.name, roomy ? 'View: Nested (Goal > Task > Items)' : 'View: Nested', `${label}: View says the view as the mock does, in full when the row has room (${roomy}): ${JSON.stringify(gw)}`);
-            if (!mobile) {
-                assert.deepEqual(gorder, ['search', 'view', 'filters', 'fold', 'new'], `${label}: search, View, Filters, then Collapse all and New goal at the right edge (task #23103): ${JSON.stringify(gw)}`);
-                const nw = goals.list.find(c => /New goal/.test(c.name)), fold = goals.list.find(c => /all$/.test(c.name)), search = goals.list.find(c => c.name === 'search'), filt = goals.list.find(c => /list-bar-toggle/.test(c.cls));
-                assert.ok(Math.abs(nw.right - goals.rowRight) <= 2 && filt.left - view.right < 16 && view.left - search.right < 16 && nw.left > fold.right && fold.left > filt.right, `${label}: View sits beside the search with Filters after it; Collapse all and New goal are at the right edge (task #23103): ${JSON.stringify(goals.list)}`);
-                assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goals-fold-all .material-icons')].filter(i => i.getClientRects().length).length`), 0, `${label}: Collapse all is its words, no icon, as the mock shows`);
-            }
-            for (const c of goals.list) assert.ok(Math.abs(c.h - tall(mobile)) < 0.6, `${label}: ${c.name} is ${tall(mobile)} px tall: ${JSON.stringify(c)}`);
+            // #23923 G1 supersedes the older search/View/fold toolbar mock:
+            // the compact row exposes states, New goal and Filters; secondary controls stay reachable.
+            assert.ok(!gw.some(t => t === 'search' || /^View:|^(Collapse|Expand) all$/.test(t)), `${label}: secondary controls are inside Filters: ${JSON.stringify(gw)}`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .gc-states button')].map(b => b.textContent.trim())`), ['All', 'Active', 'Blocked', 'Backlog', 'Done', 'Dropped'], `${label}: compact row exposes the six state choices`);
+            assert.ok(goals.list.some(c => /New goal/.test(c.name) || /^\+$|^add$/.test(c.name)), `${label}: New goal remains directly available`);
             assert.ok(goals.over <= 0, `${label}: no sideways scroll (${goals.over} px)`);
             await shot(`toolbars-goals-${label}`);
             // Filters opens the panel: State, then the other filters (task #22888)
             await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
             await waitFor(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').getAttribute('aria-expanded') === 'true'`, `${label}: Filters opens its panel`, 5000);
+            assert.ok(await ev(`(() => { const panel = document.querySelector('#group-table-view .list-bar-menu'), view = panel.querySelector('.goals-view-switch'), search = panel.querySelector('input[type=search]'), fold = panel.querySelector('.goals-fold-all'); return [view, search, fold].every(e => e && e.getClientRects().length) && /^View: Nested/.test(view.textContent.trim()); })()`), `${label}: Filters exposes search, the named View and expansion controls`);
             const fields = await ev(`[...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
             assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${label}: the panel starts with State, then the other filters: ${JSON.stringify(fields)}`);
             assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gl-state-menu > button')?.textContent || '')`), `${label}: State opens on Active in the panel`);
