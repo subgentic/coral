@@ -51,7 +51,7 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);
                 await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, `${tag}: More opens`, 4000);
                 const m = (await read()).menu;
-                const want = ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team'].concat(mobile ? ['Copy for an agent'] : []);
+                const want = ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog'].concat(mobile ? ['Copy for an agent'] : []);
                 ok(JSON.stringify(m) === JSON.stringify(want), `${tag}: More holds the rest`, m);
                 if (['1440 dark', '1440 light', '390 dark'].includes(tag)) await shot('goal-header-' + tag.replace(/ /g, '-'));
                 await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);

@@ -34,7 +34,7 @@ const { coralReady } = require('./helpers/wait');
         await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Idea for later', state: 'proposed' }); // a goal the default list does not show: the badge is not the count of all goals
         await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 1`);
         await ev(`document.querySelector('#team-panel-goals [data-filter="active"]').click(); true`); // the All the person chose above is remembered in this browser: Active is chosen again here (#17625)
-        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 2`, 'Active lists the two active goals: a task added to the closed goal reopens it (c8b19f6bc6)');
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'Active lists the two active goals, a task added to the closed goal reopens it (c8b19f6bc6), and the backlog goal under them (task #23898)');
         await ev(`document.querySelector('#team-panel-goals [data-filter="all"]').click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'All includes all three goals');
         r = await rows();
