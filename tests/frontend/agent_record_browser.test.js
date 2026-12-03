@@ -23,7 +23,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`window.selectLiveSession('rec-agent', 'claude', 'rec-agent-id', 'local'); true`);
             await coralReady(ev, 'agentSelected', 'rec-agent-id');
             const feed = extra => ev(`(() => { const rows = window._coralGetLiveSessions().map(r => r.session_id === 'rec-agent-id' ? { ...r, board_unread: 0, skipped_send: null, ...${JSON.stringify(extra)} } : r); window._coralSetLiveSessions(rows);
-                return import(${S} + 'waiting.js').then(m => { m.syncWaitingNotice(rows.find(r => r.session_id === 'rec-agent-id')); return true; }); })()`);
+                return import(${S} + 'waiting.js').then(m => { return Promise.resolve(m.syncWaitingNotice(rows.find(r => r.session_id === 'rec-agent-id'))).then(() => true); /* the first notice loads its module (task #24022) */ }); })()`);
             const vis = id => `(() => { const b = document.getElementById(${JSON.stringify(id)}); return !!b && !b.hidden; })()`;
 
             await feed({ skipped_send: { why: 'the screen could not be read', what: 'board message' } });
