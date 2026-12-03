@@ -17,6 +17,7 @@ import (
 
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -174,6 +175,11 @@ func spoolBody(w http.ResponseWriter, r *http.Request, want int64, signed string
 	return &spoolFile{f: f, name: keepName}, nil
 }
 
+// refuseSpoolBusy is the answer when no slot is free: a limit on this one upload, not an overloaded computer, so it is marked and the dashboard does not pause its pollers (#3434).
+func refuseSpoolBusy(w http.ResponseWriter) {
+	httputil.WriteActionLimitBody(w, 5, map[string]string{"error": "busy"})
+}
+
 // relayedStream is the guard's path for a signed body it streams: only the generic hub-write, only a route with a raised body limit, a declared length within that limit, a slot at once; then the signature on the
 // header's hash, then the spool, then the handler (reading the file with the route's own limit still applied).
 func relayedStream(w http.ResponseWriter, r *http.Request, next http.Handler, v *devicekey.Verifier, via cloud.Via, target string, kind devicekey.Kind, key, hash, certHeader string, on bool,
@@ -193,10 +199,7 @@ func relayedStream(w http.ResponseWriter, r *http.Request, next http.Handler, v 
 	}
 	release, ok := spools.acquire(via.LinkID)
 	if !ok { // at once, nothing read: a queued upload would hold a Hub connection
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Retry-After", "5")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":"busy"}`))
+		refuseSpoolBusy(w)
 		return
 	}
 	defer release()
