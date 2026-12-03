@@ -56,10 +56,11 @@ state.hub = false;
 document.body.setAttribute('data-nav-tab', 'hub-inbox');
 const IS = await importUi('inbox_sidebar');
 
-// no goals at all: "No open goals."
+// No goals at all: the approved v5 explanation and create action.
 goalsReply = [];
 await IS.showInbox({ folder: 'goals' });
-await waitForText('.empty-state-line', 'No open goals.', 'the empty Goals folder says "No open goals." when there are none', { scope: '#group-table-view' });
+await waitForText('.empty-state-line', 'No goals yet. A goal says what the team is for and when it is done; tasks belong to it.', 'the empty Goals folder explains goals when there are none', { scope: '#group-table-view' });
+assert.equal(document.querySelector('#group-table-view .empty-state button').textContent, 'New goal');
 
 // A goal change invalidates the reused read, as a real websocket frame does.
 // Only done goals (the default Active view excludes them): "All goals are done."

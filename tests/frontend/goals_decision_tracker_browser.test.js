@@ -5,10 +5,11 @@ const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Emulation.setTimezoneOverride({timezoneId:'UTC'});
 // #22184: hit the actual right-hand chevron, then use native button keyboard activation.
 const checkChevron=async(selector,body,label)=>{
+ const rowControl=selector.includes('goal-decision-head');
  const read=()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}),p=document.querySelector(${JSON.stringify(body)});return {expanded:b?.getAttribute('aria-expanded'),hidden:p?.hidden,name:b?.getAttribute('aria-label'),tag:b?.tagName}})()`);
- const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
- assert.equal((await read()).tag,'BUTTON',label+' is a real button');assert.match((await read()).name,/Collapse/);
- await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');assert.match((await read()).name,/Expand/);
+ const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.right-4,y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
+ assert.equal((await read()).tag,rowControl?'ARTICLE':'BUTTON',label+' is focusable');if(!rowControl)assert.match((await read()).name,/Collapse/);
+ await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');if(!rowControl)assert.match((await read()).name,/Expand/);
  await ev(`document.querySelector(${JSON.stringify(selector)}).focus();true`);
  for(const [key,code,n,want]of[['Enter','Enter',13,false],[' ','Space',32,true]]){for(const type of ['keyDown','keyUp'])await client.Input.dispatchKeyEvent({type,key,code,windowsVirtualKeyCode:n,...(type==='keyDown'?{text:key==='Enter'?'\r':' '}:{})});assert.equal((await read()).hidden,want,label+' '+code+' toggles');assert.equal((await read()).expanded,String(!want));assert.equal(await ev(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`),true,label+' retains keyboard focus');}
  await click();assert.equal((await read()).hidden,false,label+' mouse reopens');
@@ -24,7 +25,7 @@ assert.equal(await ev(`document.querySelectorAll('.goal-decision-task').length`)
 assert.match(await ev(`document.querySelector('.goal-decision-task-progress').textContent`),/0\/1 tasks done/);
 assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'),true);
 for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/tracker-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}
-await checkChevron('.goal-decision-toggle','.goal-decision-body','Goals chevron');
+await checkChevron('.goal-decision-head','.goal-decision-body','Goals chevron');
 await ev(`document.querySelector('.goal-decision-toggle').click()`);assert.equal(await ev(`document.querySelector('.goal-decision-body').hidden`),true);await ev(`document.querySelector('.goal-decision-toggle').click()`);assert.equal(await ev(`document.querySelector('.goal-decision-body').hidden`),false);
 await ev(`(async()=>{localStorage.setItem('coral-inbox-group-mode','goal');await import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs'));const select=document.querySelector('.inbox-group-mode');if(select){select.value='goal';select.dispatchEvent(new Event('change'));}await import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.refreshReviews(true));})()`);
 await waitFor(`document.querySelector('.nl-group-head .nl-group-toggle')`,'real Needs-you Goal header',12000);
