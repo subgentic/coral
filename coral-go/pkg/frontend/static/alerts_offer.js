@@ -44,6 +44,7 @@ const firstRunDialogOpen = () => !!document.getElementById('set-password-modal')
  *  No time cap (#22632): an 8 s cap showed it under a person who kept clicking, and the page moved down 45 px between their aim and their click (task #22585). The offer can wait; the person's click cannot. */
 export const STILL_MS = 1000;
 function showWhenStill() {
+    loadStyles('alerts_offer.css'); // the strip's rules load while it waits (they are in by the time it shows), not at start (page_weight)
     let last = Date.now(); const mark = () => { last = Date.now(); };
     const ev = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
     ev.forEach(e => document.addEventListener(e, mark, { passive: true, capture: true }));
@@ -51,7 +52,7 @@ function showWhenStill() {
         const now = Date.now();
         if (now - last < STILL_MS) return;
         clearInterval(timer); ev.forEach(e => document.removeEventListener(e, mark, { capture: true }));
-        if (!document.hidden) showOfferBanner(); else document.addEventListener('visibilitychange', () => showOfferBanner(), { once: true });
+        if (!document.hidden) void showOfferBanner(); else document.addEventListener('visibilitychange', () => void showOfferBanner(), { once: true });
     }, 100); // pollEvery: it waits while the tab is hidden, so the strip is never drawn unseen
 }
 
@@ -59,9 +60,9 @@ const OFFER = 'Get an alert when an agent needs you or finishes a reply while yo
 const OFFER_SHORT = 'Get an alert when an agent needs you?'; // a phone's one line (#15164, walk 6 M9)
 
 /** The offer as a strip in the page's flow, after the sign-in banner and before the views: it takes its own height, so nothing under it is covered. Gone for good on either button. */
-function showOfferBanner() {
+async function showOfferBanner() {
+    await loadStyles('alerts_offer.css'); // drawn only once its rules apply: a strip drawn before them showed about 61 px tall and then shrank to 45, moving the page twice (task #23993); a sheet that never answers gives up after 3 s
     document.getElementById('alerts-offer-banner')?.remove();
-    loadStyles('alerts_offer.css'); // the strip's rules load with it, not at start (page_weight)
     const banner = document.createElement('div');
     banner.id = 'alerts-offer-banner'; banner.className = 'notice notice-info notice-bar alerts-offer-banner'; banner.setAttribute('role', 'status');
     const text = document.createElement('div'); text.className = 'alerts-offer-text'; text.textContent = window.matchMedia?.('(max-width: 600px)').matches ? OFFER_SHORT : OFFER;

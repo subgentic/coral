@@ -17,6 +17,8 @@ const BASE = require('./test_base').BASE;
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${MOD} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`!!document.getElementById('group-table-view') && document.getElementById('group-table-view').getClientRects().length > 0`, 'the Inbox', { timeout: 8000 });
+            // the strip's height when it is added, before the page paints it (a MutationObserver runs before the frame): drawn only once its rules apply, it lands at its final height and does not shrink after (task #23993: it was drawn before alerts_offer.css and showed about 61 px, then 45)
+            await ev(`window.__firstH = null; new MutationObserver((ms, mo) => { const b = document.getElementById('alerts-offer-banner'); if (b) { window.__firstH = Math.round(b.getBoundingClientRect().height); mo.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); true`);
             await ev(`import(${MOD} + 'alerts_offer.js').then(m => m.offerAlertsAfterLaunch())`);
             await waitFor(`[...document.querySelectorAll('#alerts-offer-banner, .toast')].some(e => /Get an alert when an agent/.test(e.textContent))`, 'the offer', { timeout: 8000 });
             await settle(800); // the offer may slide in; its place is read once it has stopped
@@ -29,6 +31,7 @@ const BASE = require('./test_base').BASE;
                 const cs = text ? getComputedStyle(text) : null;
                 return { inFlow: getComputedStyle(offer).position !== 'fixed' && getComputedStyle(offer).position !== 'absolute', covered, cut: !!text && (text.scrollWidth > text.clientWidth + 1 || cs.textOverflow === 'ellipsis' || cs.whiteSpace === 'nowrap'), lines: text ? Math.round(text.getBoundingClientRect().height / (parseFloat(cs.lineHeight) || 20)) : 0, off: box.right > innerWidth + 1, h: Math.round(box.height), xw: Math.round((offer.querySelector('.btn-icon') || { getBoundingClientRect: () => ({ width: 0, height: 0 }) }).getBoundingClientRect().width), xh: Math.round((offer.querySelector('.btn-icon') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height) };
             })()`);
+            { const first = await ev('window.__firstH'), now = await ev(`Math.round(document.getElementById('alerts-offer-banner').getBoundingClientRect().height)`); assert.ok(first !== null && Math.abs(first - now) <= 1, `${w}: the strip is first drawn at its final height (${now} px), not ${first} px and then shrunk`); }
             assert.deepEqual(r.covered, [], `${w}: the offer covers nothing on the page: ${JSON.stringify(r)}`);
             assert.equal(r.inFlow, true, `${w}: the offer is in the page's flow, so the page starts below it: ${JSON.stringify(r)}`);
             assert.equal(r.cut, false, `${w}: its sentence is not cut: ${JSON.stringify(r)}`);
