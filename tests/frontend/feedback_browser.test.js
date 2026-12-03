@@ -222,6 +222,22 @@ const EMAIL = 'feedback@example.com';
         await ev(`document.getElementById('feedback-dialog').close(), true`);
         await waitFor(`!document.getElementById('feedback-dialog')`, 'the dialog to close', 5000);
 
+        // 3c. a tight tab row (768 px with a Hub's Computers tab): the icon gives way first (nav_tabs.js layoutRow), and the Menu's Send feedback opens the dialog
+        await Emulation.setDeviceMetricsOverride({ width: 768, height: 860, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup');
+        await ev(`document.getElementById('nav-tab-servers').hidden = false; window.dispatchEvent(new Event('resize')); true`);
+        await waitFor(`document.getElementById('feedback-btn').getClientRects().length === 0`, 'the icon to give way', 5000);
+        check('768 px, a tight row: the icon gives way (nav_tabs_browser checks the row then fits)', true);
+        await ev(`document.querySelector('[data-on-click="m-toggle-top-bar-settings"]').click(); true`);
+        await waitFor(`[...document.querySelectorAll('#top-bar-settings-menu [data-on-click="m-feedback"]')].some(b => b.getClientRects().length > 0)`, 'the Menu', 5000);
+        await ev(`document.querySelector('#top-bar-settings-menu [data-on-click="m-feedback"]').click(); true`);
+        await waitFor(`!!document.getElementById('feedback-dialog')?.open && !!document.querySelector('#feedback-dialog .feedback-included-list li')`, 'the dialog from the Menu', 10000);
+        check('the Menu lists Send feedback, which opens the dialog and closes the Menu', (await ev(`document.getElementById('top-bar-settings-menu').getClientRects().length === 0`)), 'the Menu stayed open');
+        await close();
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup');
+        check('a wide window shows the icon again', await ev(`document.getElementById('feedback-btn').getClientRects().length > 0`));
+
         // 4. a phone: the icon is hidden, and the menu lists Send feedback, which opens the same dialog
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup');
