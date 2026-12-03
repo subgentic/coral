@@ -11,7 +11,9 @@ import (
 //   - A PNG, GIF or WebP must end where its picture ends (IEND, the trailer, the RIFF size): one with something appended (a ZIP or a page after
 //     the picture, a polyglot) is refused. A JPEG is cut at the end of its picture instead (stripJPEG keeps nothing after the EOI): phones
 //     write a second picture there, so refusing it would refuse ordinary phone photos, and what was appended never reaches the Hub.
-//   - Its size in pixels is read from the header only and held to the auto-attach limits (pixelsOK), so nothing ever decodes a bomb.
+//   - Its size in pixels is read from the header only, so nothing ever decodes a bomb, and held to Coral Hub's limits (feedbackPixelsOK: at
+//     most 10,000 on a side and 20 megapixels), which are tighter than auto-attach's, so the dialog says "too large in pixels" rather than
+//     sending a picture the Hub would refuse with a 400 (#624).
 //   - Metadata is stripped without decoding or re-encoding (the auto-attach strippers): EXIF and GPS, XMP, IPTC, comments, text chunks,
 //     JPEG thumbnails; for WebP the EXIF and XMP chunks are dropped and the VP8X flags say so, and an animation frame keeps only its picture.
 //   - Colour profiles are dropped too (JPEG APP2 ICC, PNG iCCP, WebP ICCP): a profile can name the device and carry free text, and a
@@ -21,7 +23,14 @@ const (
 	feedbackMaxImages     = 3
 	feedbackMaxImageBytes = 5 << 20 // each, as the person attached it
 	feedbackWebPMaxChunks = 1 << 16
+	feedbackMaxImageSide  = 10000      // Coral Hub refuses an image above 10,000 on a side (#624)
+	feedbackMaxImagePix   = 20_000_000 // and above 20 megapixels
 )
+
+// feedbackPixelsOK reports whether a w x h picture is within Coral Hub's limits for a feedback image.
+func feedbackPixelsOK(w, h int) bool {
+	return w > 0 && h > 0 && w <= feedbackMaxImageSide && h <= feedbackMaxImageSide && int64(w)*int64(h) <= feedbackMaxImagePix
+}
 
 // feedbackImageTypes are the types an attached image may be, with the extension of the name Coral gives it for the Hub.
 var feedbackImageTypes = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
@@ -73,7 +82,7 @@ func cleanFeedbackImage(data []byte) (feedbackImage, string) {
 	if !ok {
 		return feedbackImage{}, feedbackImageUnread
 	}
-	if !pixelsOK(w, h) {
+	if !feedbackPixelsOK(w, h) {
 		return feedbackImage{}, feedbackImageTooBig
 	}
 	return feedbackImage{mediaType: mediaType, ext: ext, data: out}, ""
