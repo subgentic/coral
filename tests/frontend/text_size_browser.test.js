@@ -118,18 +118,26 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
             { name: 'goals', root: 'body', open: async () => { await go('/'); await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`); await imp('inbox_tab.js', "m.selectInboxTab('goals')"); await waitFor(`document.querySelector('#group-table-view')?.textContent.includes('New users finish a first request')`, 'the goal is listed', 6000); } },
             { name: 'chat', root: 'body', open: async () => { await go('/'); await ev(`window.selectLiveSession(${JSON.stringify(agent.name)}, 'claude', ${JSON.stringify(agent.session_id)}).then(()=>true)`); await waitFor(`!!document.querySelector('#live-session-view') && document.body.textContent.includes('getting started guide for new users')`, 'the chat is open', 6000); } },
             { name: 'agents', root: 'body', open: async () => { await go('/'); } },
+            { name: 'files', root: 'body', open: async () => { await go('/'); await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`); await imp('inbox_tab.js', "m.selectInboxTab('artifacts')"); await waitFor(`!!document.querySelector('#group-table-view .goals-chips-row')`, 'the Files chip row is drawn', 6000); } },
             { name: 'settings', root: '#settings-modal', open: async () => { await go('/'); await ev(`window.showSettingsModal('general'); true`); await waitFor(`document.querySelectorAll('#settings-modal .text-size-btn').length === 6`, 'Settings is open'); } },
         ];
-        const sizes = process.env.TEXT_SIZE_SHOTS ? [100, 130, 175] : [175];
-        for (const [width, height, mobile] of [[1280, 860, false], [390, 844, true]]) {
+        const sizes = process.env.TEXT_SIZE_SHOTS ? [100, 130, 175] : [130, 175];
+        for (const [width, height, mobile] of [[1280, 860, false], [390, 844, true], [1920, 1000, false]]) { // 1920: the Files chips fold into the folder's select below about 46rem of room, which at 175% is more than 1280 has (task #23980)
             await screen(width, height, mobile);
             for (const size of sizes) {
                 await ev(`localStorage.setItem('coral-text-size', '${size}'); true`);
                 for (const s of scenes) {
+                    if (width === 1920 && s.name !== 'files') continue;
                     const at = `${width} ${size}% ${s.name}`;
                     try {
                         await s.open(); await settle(900);
                         await shot(`${width}-${size}-${s.name}`);
+                        // task #23980: the Files tab's All / For review control grows with the text. Chips (it was a 32 px row at every size) or, where they do not fit, the select that stands for them: whichever is on show is as tall as 32px scaled by the text size and as its tallest chip (the row folds away when there is no room for it)
+                        if (s.name === 'files') {
+                            const c = await ev(`(() => { const h = e => Math.round(e.getBoundingClientRect().height); const t = document.querySelector('#group-table-view'); const r = t.querySelector('.goals-chips-row'); const sel = t.querySelector('.team-tb-select'); const row = r && r.checkVisibility() ? { kind: 'chips', row: h(r), tallest: Math.max(...[...r.querySelectorAll('.goals-chip')].map(h)) } : sel && sel.checkVisibility() ? { kind: 'select', row: h(sel), tallest: 0 } : null; return row; })()`);
+                            if (width === 1920 && size === 175 && !c) problems.push(`${at}: the Files chips are not on show in a wide window`);
+                            if (c && (c.row < Math.floor(32 * size / 100) - 1 || c.row < c.tallest)) problems.push(`${at}: the Files ${c.kind} are ${c.row}px (chips ${c.tallest}px): a 32px row at 100% grows with the text`);
+                        }
                         if (size !== 175) continue;
                         await ev(`window.__scanRoot = ${JSON.stringify(s.root === 'body' ? '' : s.root)}; true`);
                         const r = await ev(SCAN);
