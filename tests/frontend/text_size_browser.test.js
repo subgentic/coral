@@ -31,6 +31,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
     await Promise.all([Page.enable(), Runtime.enable()]);
     const ev = async expression => { const r = await Runtime.evaluate({ expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails)); return r.result.value; };
     const { waitFor, coralReady, settle } = require('./helpers/wait').bind(ev);
+    const { framesJs } = require('./helpers/wait');
     const shot = require('./helpers/scene_shots')(Page, 'text-size');
     const httpApi = async (method, p, body, headers = {}) => { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
     const api = (method, p, body) => ev(`fetch(${JSON.stringify(p)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,data:await r.json().catch(()=>null)}))`);
@@ -165,7 +166,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                         }
                         // task #24007: where the Goals table scrolls sideways, its right edge fades while more columns follow, and is clear at the end
                         if (s.name === 'goals' && width === 1280) {
-                            const f = await ev(`(async () => { const t = document.querySelector('.goals-compact'); if (!t) return null; const out = { scrolls: t.scrollWidth > t.clientWidth + 1 }; const fade = () => parseFloat(getComputedStyle(t).getPropertyValue('--ts-fade')) || 0; t.scrollLeft = 0; await new Promise(r => setTimeout(r, 200)); out.start = Math.round(fade()); t.scrollLeft = t.scrollWidth; await new Promise(r => setTimeout(r, 200)); out.end = Math.round(fade()); t.scrollLeft = 0; return out; })()`);
+                            const f = await ev(`(async () => { const t = document.querySelector('.goals-compact'); if (!t) return null; const out = { scrolls: t.scrollWidth > t.clientWidth + 1 }; const frames = () => ${framesJs(3)}; const fade = () => parseFloat(getComputedStyle(t).getPropertyValue('--ts-fade')) || 0; t.scrollLeft = 0; await frames(); out.start = Math.round(fade()); t.scrollLeft = t.scrollWidth; await frames(); out.end = Math.round(fade()); t.scrollLeft = 0; return out; })()`);
                             if (!f || !f.scrolls) problems.push(`${at}: the Goals table does not scroll sideways at 175% (${JSON.stringify(f)}); the cue is not needed or the table is gone`);
                             else if (!(f.start > 20 && f.end === 0)) problems.push(`${at}: the Goals table has no cue that more columns follow: fade ${f.start}px at the start, ${f.end}px at the end`);
                         }
