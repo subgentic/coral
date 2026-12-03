@@ -469,8 +469,14 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 		tm, terr := pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux) // what the page needs to say which backends are open; a failure here only leaves it unknown
 		p.mu.Lock()
 		p.phase, p.keys, p.system = phaseConnected, nil, knownSystem(res.Stdout)
+		if osName, _, ok := sshprov.PlatformOf(res.Stdout); ok {
+			p.Target.OS = osName // the commands of a Mac are not those of Linux (a manage run knows its server's system from here on)
+		}
 		if terr == nil {
 			p.tmux = map[bool]string{true: "yes", false: "no"}[tm.ExitCode == 0]
+		}
+		if p.Target.OS == sshprov.OSDarwin {
+			p.tmux = "yes" // the Mac package carries its own tmux
 		}
 		p.mu.Unlock()
 		if p.Kind == kindUpgrade && terr == nil { // what a restart for the upgrade does to that computer's agents, said before the person presses Upgrade
@@ -684,7 +690,7 @@ func provisionPersonOnly(w http.ResponseWriter) {
 	writeError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard can set a server up")
 }
 
-var linuxSystemRe = regexp.MustCompile(`^Linux (x86_64|aarch64)$`)
+var linuxSystemRe = regexp.MustCompile(`^(Linux (x86_64|aarch64)|Darwin (x86_64|arm64))$`)
 
 // knownSystem is the remote's system text only when it is one we support, else empty: nothing else the far computer printed is kept or shown.
 func knownSystem(s string) string {
@@ -764,19 +770,34 @@ func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Ar
 		return "", false
 	}
 	sys := strings.TrimSpace(res.Stdout)
-	if sys != "Linux x86_64" && sys != "Linux aarch64" {
-		pr.fail(p, "detect", "This computer is not supported yet (Linux x86_64 or arm64 only).")
+	osName, _, supported := sshprov.PlatformOf(sys)
+	if !supported {
+		pr.fail(p, "detect", "This computer is not supported yet (Linux x86_64 or arm64, or a Mac with macOS 13 or later).")
 		return "", false
 	}
-	tm, err := pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux)
-	if err != nil {
-		pr.failConnect(p, "detect", err)
-		return "", false
+	p.mu.Lock()
+	p.Target.OS = osName
+	p.mu.Unlock()
+	hasBundledTmux := false
+	if osName == sshprov.OSDarwin {
+		if !pr.detectMac(ctx, p) {
+			return "", false
+		}
+		hasBundledTmux = true // the Mac package carries its own tmux
+	}
+	tm := sshprov.Result{}
+	if !hasBundledTmux {
+		var err error
+		tm, err = pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux)
+		if err != nil {
+			pr.failConnect(p, "detect", err)
+			return "", false
+		}
 	}
 	p.mu.Lock()
 	p.system = knownSystem(sys)
 	p.mu.Unlock()
-	hasTmux := tm.ExitCode == 0
+	hasTmux := hasBundledTmux || tm.ExitCode == 0
 	p.mu.Lock()
 	p.tmux = map[bool]string{true: "yes", false: "no"}[hasTmux]
 	p.mu.Unlock()
@@ -793,8 +814,31 @@ func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Ar
 	default:
 		p.setStep("detect", stepOK, sys+". Coral will run in the background with the pty backend: its agents end when Coral restarts or is upgraded.")
 	}
-	arch, _ := sshprov.ArchOf(sys)
+	_, arch, _ := sshprov.PlatformOf(sys)
 	return arch, true
+}
+
+// macTooOld is the sentence for a Mac below macOS 13: the Mac package and its tmux are built for 13. The way that works there is the Mac app with remote access, added here by its address and API key (that is plain HTTP unless
+// the Mac serves TLS, so use a trusted network or a tailnet).
+const macTooOld = "That Mac runs a macOS older than 13, which the Mac package does not support. Instead, install Coral for Mac on it if its macOS allows, turn on remote access there and restart it, then choose Add computer here and enter its address and API key. That connection is plain HTTP unless the Mac serves TLS, so use a trusted network or a tailnet."
+
+// detectMac checks that a Mac runs macOS 13 or later (its version is read with a fixed pattern, anything else is a refusal); on a refusal it has failed the plan and says false.
+func (pr *Provisioner) detectMac(ctx context.Context, p *provisionPlan) bool {
+	res, err := pr.runner.Run(ctx, p.Target, sshprov.CmdMacVersion)
+	if err != nil {
+		pr.failConnect(p, "detect", err)
+		return false
+	}
+	ok, known := sshprov.MacVersionOK(res.Stdout)
+	switch {
+	case !known:
+		pr.fail(p, "detect", "Coral could not read that Mac's macOS version, so nothing was installed.")
+	case !ok:
+		pr.fail(p, "detect", macTooOld)
+	default:
+		return true
+	}
+	return false
 }
 
 // setupSteps is the rest of a setup: install, start, register.
