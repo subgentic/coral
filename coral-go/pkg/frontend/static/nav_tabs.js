@@ -183,8 +183,12 @@ function layoutRow() {
     nav.querySelectorAll('.nav-more-wrap').forEach(n => n.remove());
     for (const t of all) t.el.classList.remove('nav-overflowed');
     _more = [];
+    const fb = document.getElementById('feedback-btn'), fbShow = v => { if (fb) fb.style.display = v ? '' : 'none'; }; // display-ok: #620 the feedback icon gives way before a tab does (the Menu has Send feedback); .btn-icon's display beats [hidden]
+    fbShow(true);
     if (isPhone()) return;
     const fits = () => nav.scrollWidth <= nav.clientWidth + 1;
+    if (fits()) return;
+    fbShow(false);
     if (fits()) return;
     const wrap = document.createElement('span');
     wrap.className = 'nav-more-wrap';

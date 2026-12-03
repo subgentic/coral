@@ -167,7 +167,7 @@ registerActions({
     'm-close-top-bar-settings-then-show-settings-modal': () => { window.__coral.closeTopBarSettings(); window.showSettingsModal(); },
     'm-close-top-bar-settings-then-show-shortcuts': () => { window.__coral.closeTopBarSettings(); importOnce('./shortcuts.js').then(m => m.showShortcuts()); },
     'm-computer-status': () => { window.__coral.closeTopBarSettings(); importOnce('./computer_status.js').then(m => m.showComputerStatus()); },
-    'm-feedback': () => { importOnce('./feedback.js').then(m => m.showFeedback()); }, // #620
+    'm-feedback': () => { window.__coral.closeTopBarSettings(); importOnce('./feedback.js').then(m => m.showFeedback()); }, // #620
     'm-appearance': () => { window.__coral.closeTopBarSettings(); window.showSettingsModal('general'); },
     'm-close-top-bar-settings-then-stop-all-auto-accept': () => { window.__coral.closeTopBarSettings(); window.stopAllAutoAccept(); },
     'm-dismiss-auto-wake': () => { window.dismissAutoWake(); },
