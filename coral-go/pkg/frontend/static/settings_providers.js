@@ -2,6 +2,8 @@
  * is on this computer and, when it is not, folds that card to its title and one line, "Set up Codex", which opens the card's rows again (and the CLI path) for a person who has it somewhere else. A card
  * the server could not answer for stays open, and a card never moves under a person: the state is set once, when the answer comes. Loaded when the section is first shown. */
 import { loadStyles } from './lazy_styles.js';
+import { importOnce } from './import_once.js';
+import { LOCAL_SERVER } from './server_base.js';
 
 const NAMES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', pi: 'Pi', opencode: 'OpenCode' };
 
@@ -25,7 +27,7 @@ function setStatus(card, text) {
 function drawCard(card, type, res) {
     if (res.found === null || card.dataset.state === 'setup') return; // not known, or a person already opened it: the card stays as it is
     const name = NAMES[type] || type;
-    if (res.found) { card.dataset.state = 'installed'; setStatus(card, 'Installed'); return; }
+    if (res.found) { card.dataset.state = 'installed'; setStatus(card, 'Installed'); askSignin(card, type); return; }
     card.dataset.state = 'missing';
     setStatus(card, res.unsupported ? 'Not offered on this computer' : 'Not installed');
     if (res.unsupported) return;
@@ -42,6 +44,21 @@ function drawCard(card, type, res) {
         line.append(a);
     }
     card.querySelector('.prov-card-head').after(line);
+}
+
+/** Installed is not ready: Claude and Codex are asked whether they are signed in, as the first-team card and New agent ask (task #24057). Signed out, the card says "Not signed in" and shows the same notice
+ * with Sign in; an answer that does not come leaves "Installed". */
+async function askSignin(card, type) {
+    const { SIGNIN_TYPES, askSignedIn, signinNotice } = await importOnce('./provider_signin.js');
+    if (!SIGNIN_TYPES.includes(type)) return;
+    const show = v => {
+        if (v === undefined || !card.isConnected) return;
+        card.querySelector('.provider-signout')?.remove();
+        card.dataset.state = v ? 'installed' : 'signed-out';
+        setStatus(card, v ? 'Installed' : 'Not signed in');
+        if (!v) card.querySelector('.prov-card-head').after(signinNotice({ server: LOCAL_SERVER, type, onAnswer: show }));
+    };
+    show(await askSignedIn(LOCAL_SERVER, type));
 }
 
 /** Folds the cards of providers this computer does not have. Safe to call twice. */

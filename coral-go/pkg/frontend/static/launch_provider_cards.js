@@ -12,6 +12,7 @@ import { el } from './dom_el.js';
 
 await loadStyles('provider_cards.css'); // the cards' rules are not in the start's stylesheet: they arrive before the first card is drawn (#11403)
 const { _getDefaultModels } = await importOnce('./launch_models.js');
+const { SIGNIN_TYPES, askSignedIn, signinNotice } = await importOnce('./provider_signin.js'); // ready is installed and signed in, as the first-team card says it (task #24057)
 
 const TYPES = [['claude', 'Claude'], ['codex', 'Codex'], ['agy', 'Antigravity'], ['pi', 'Pi'], ['opencode', 'OpenCode'], ['hermes', 'Hermes']];
 const ALIAS = { gemini: 'agy', antigravity: 'agy' };
@@ -112,7 +113,7 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
         return box;
     }
 
-    const statusOf = type => { const s = state.get(type); if (s.found === null) return 'Checking\u2026'; /* not known yet, or the check did not answer: never 'Installed' (#12053) */ const d = defaults[type]; return d ? `Installed · default ${modelName(type, d, server)}` : 'Installed'; };
+    const statusOf = type => { const s = state.get(type); if (s.found === null) return 'Checking\u2026'; if (s.found === true && s.signedIn === false) return 'Not signed in'; /* the CLI said so (task #24057) */ /* not known yet, or the check did not answer: never 'Installed' (#12053) */ const d = defaults[type]; return d ? `Installed · default ${modelName(type, d, server)}` : 'Installed'; };
     const noThinking = (card, label) => { const body = bodies.get(card.dataset.type), p = body && body.querySelector('.provider-no-thinking'); if (!p) return; const wrap = thinkingWrap(), known = Array.isArray(form._thinkingLevels); p.hidden = !(card.classList.contains('is-open') && known && wrap && wrap.hidden); p.textContent = `${label} has no thinking levels, so there is nothing to set.`; };
 
     /** Moving a row blurs what has the focus inside it (the Model field's add form, its select): the provider checks answer late, redraw the cards and move the rows, and Escape then went to the page and not to the form. The focus goes back to what had it. */
@@ -168,10 +169,11 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
             const mark = el('span', 'provider-mark', MARKS[type] || label[0]); mark.setAttribute('aria-hidden', 'true');
             const st = el('span', 'provider-status', statusOf(type)); st.id = `${group.id}-st-${type}`;
             head.append(input, mark, el('span', 'provider-name', label), st);
+            const out = state.get(type).signedIn === false; // installed, and the CLI says it is signed out: not ready (task #24057)
             if (sole && state.get(type).found === true) { // the one provider this computer has, found: nothing to pick, so it reads as a status and not as a button (#23842)
-                head.classList.add('is-sole-ready'); head.setAttribute('role', 'status'); input.hidden = true; // the radio stays checked for the form, out of the tab order and the reading order
-                const tick = el('span', 'provider-ready-tick', '\u2713'); tick.setAttribute('aria-hidden', 'true');
-                head.prepend(tick); head.append(el('span', 'provider-ready', ': ready (detected)'));
+                head.classList.add('is-sole-ready'); head.classList.toggle('is-signed-out', out); head.setAttribute('role', 'status'); input.hidden = true; // the radio stays checked for the form, out of the tab order and the reading order
+                const tick = el('span', 'provider-ready-tick', out ? '!' : '\u2713'); tick.setAttribute('aria-hidden', 'true');
+                head.prepend(tick); head.append(el('span', 'provider-ready', out ? ': not signed in' : ': ready (detected)'));
                 strip.classList.add('is-sole-ready');
             }
             const body = el('div', 'provider-card-body'); body.dataset.type = type; body.hidden = true;
@@ -180,6 +182,7 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
             const none = el('p', 'provider-no-thinking sv-hint'); none.hidden = true; none.setAttribute('role', 'status');
             body.append(line, none);
             if (type === signin.type) body.prepend(signinBox());
+            if (out) body.prepend(signinNotice({ server, type, onAnswer: v => { if (group._pickToken !== gen || v === undefined) return; state.get(type).signedIn = v; draw(); } })); // the first-team card's words and Sign in action
             strip.append(head); panel.append(body); cards.set(type, head); bodies.set(type, body);
         }
         group.append(strip, panel);
@@ -223,11 +226,17 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
     else paintStatus();
     group.dataset.probed = '1';
     if (state.get(signin.type).found === true) askSignin();
+    const asks = SIGNIN_TYPES.filter(t => state.get(t)?.found === true); // installed is not ready: is it signed in? (task #24057; an answer that does not come says nothing)
+    if (asks.length) Promise.all(asks.map(t => askSignedIn(server, t))).then(said => {
+        if (group._pickToken !== gen || !group.isConnected) return;
+        asks.forEach((t, i) => { state.get(t).signedIn = said[i]; });
+        if (said.includes(false)) { if (!group.contains(document.activeElement)) draw(); else paintStatus(); }
+    });
     // a later check of a CLI (Check again, or after Set path and Save) draws its card again from the fresh answer (#10161)
     const onChecked = e => {
         if (!group.isConnected || group._pickToken !== gen) { document.removeEventListener('cli-checked', onChecked); return; } // an older build of this group (the dialog opened again since) draws nothing: its rows are the form's OLD ones, and drawing them put a second Model field into the dialog, which the form's own reads then missed (#16404)
         const type = ALIAS[e.detail.type] || e.detail.type; if (!state.has(type)) return;
-        state.set(type, { found: !!e.detail.found, url: state.get(type).url, why: state.get(type).why, refused: e.detail.refused || '' });
+        state.set(type, { found: !!e.detail.found, url: state.get(type).url, why: state.get(type).why, refused: e.detail.refused || '', signedIn: state.get(type).signedIn });
         if (!group.contains(document.activeElement)) draw();
     };
     document.addEventListener('cli-checked', onChecked);
