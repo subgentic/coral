@@ -13,3 +13,5 @@ windows|chocolatey|openssl|4.0|3|patched|https://openssl-library.org/news/vulner
 linux|ubuntu|libssl3t64|3.0.13-0ubuntu3.16|-|vendor-backport|https://ubuntu.com/security/CVE-2026-35189
 # Ubuntu Noble's libssl3t64 3.0.13-0ubuntu3.17 (noble-updates, 2026-10-23) is built on top of -0ubuntu3.16, so it keeps the CVE-2026-35189 fix (USN-8847-1); its only change is a PKCS#11 engine use-after-free fix (LP: #2158304). The old entry stays.
 linux|ubuntu|libssl3t64|3.0.13-0ubuntu3.17|-|vendor-backport|https://ubuntu.com/security/CVE-2026-35189
+# Ubuntu Noble's libssl3t64 3.0.13-0ubuntu3.18 (noble-security, 2026-12-01) sits directly on -0ubuntu3.17 and .16 (same 3.0.13 base; the changelog keeps the .16 CVE-2026-35189 entry); it adds only four denial-of-service fixes: CVE-2026-107493, CVE-2026-107496, CVE-2026-121482, CVE-2026-84786. No USN yet: the reference is Ubuntu's changelog. The older entries stay.
+linux|ubuntu|libssl3t64|3.0.13-0ubuntu3.18|-|vendor-backport|https://changelogs.ubuntu.com/changelogs/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.18/changelog
