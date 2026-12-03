@@ -53,6 +53,9 @@ export const portProblem = (v) => {
 export const portOk = (v) => portProblem(v) === '';
 export const dataDirOk = (v) => dataDirProblem(v) === '';
 
+/** What a Mac's setup says before the start (task #23910, Security's MUST 5 of #23896): Coral there runs as a login item of that user. "" for any other computer. */
+export const MAC_NOTE = 'Coral on a Mac starts again at each login of that user. Its agents can use that user\'s login keychain (saved sign-ins). Stop and Remove turn this off.';
+export const macNote = system => (/^Darwin /.test(String(system || '')) ? MAC_NOTE : '');
 export const backendChoice = (current, tmux) => (tmux === false && current === 'tmux' ? 'pty' : (current === 'tmux' ? 'tmux' : 'pty'));
 
 /** What each kind of plan is called and does, in the words the person confirms. */
@@ -466,6 +469,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     function drawReady(root) {
         const p = st.plan;
         root.append(el('p', 'ssh-intro', `Connected to ${p.target}. ${p.system ? p.system + '.' : ''}`.trim()));
+        if (macNote(p.system)) root.append(el('p', 'ssh-note ssh-mac-note', macNote(p.system)));
         const keys = p.host_keys || [];
         if (keys.length) {
             root.append(el('h5', 'ssh-subhead', 'Check the host key'));
