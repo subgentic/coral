@@ -42,6 +42,9 @@ type fakeFeedbackHub struct {
 	status int
 	reply  string
 	answer map[string]string // headers on the Hub's answer
+	// imageReply, when set, is the Hub refusing an image it cannot take (#628: too large for it, or a progressive JPEG, WebP or
+	// 16-bit PNG it cannot read, well under 20 MP): a send with an image part gets 400 and this reply, one without gets status and reply.
+	imageReply string
 }
 
 // newFakeFeedbackHub reads each send as the contract says (feedback_hub_contract.go): multipart, a "report" JSON part, then "image" parts.
@@ -82,10 +85,14 @@ func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHu
 		for k, v := range hub.answer {
 			w.Header().Set(k, v)
 		}
+		status, reply := hub.status, hub.reply
+		if hub.imageReply != "" && len(hub.images) > 0 {
+			status, reply = http.StatusBadRequest, hub.imageReply
+		}
 		hub.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(hub.status)
-		_, _ = w.Write([]byte(hub.reply))
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(reply))
 	}))
 	t.Cleanup(ts.Close)
 	return hub, ts
@@ -239,7 +246,7 @@ func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {
 		code     string
 		words    string
 	}{
-		{http.StatusTooManyRequests, `{"error":"slow down"}`, http.StatusTooManyRequests, "hub_rate_limited", ""},
+		{http.StatusTooManyRequests, `{"error":"slow down"}`, http.StatusTooManyRequests, "hub_rate_limited", "taking no more feedback for now"},
 		{http.StatusInternalServerError, `oops`, http.StatusBadGateway, "hub_unreachable", ""},
 		{http.StatusServiceUnavailable, `{"error":"the mail could not be sent"}`, http.StatusBadGateway, "hub_mail_failed", "could not pass the feedback on"},
 		{http.StatusBadRequest, `{"error":"message\u0007 too\nlong"}`, http.StatusBadGateway, "hub_refused", "message toolong"},

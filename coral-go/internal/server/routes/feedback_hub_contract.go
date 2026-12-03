@@ -30,10 +30,13 @@ import (
 // The Hub's answers (feedbackHubAnswer turns each into what the dialog says; nothing is retried):
 //
 //	202 {"id": "<16 hex>"}  sent: the Hub's mail provider took it
-//	400 {"error"}           a refused report; with image parts, images are switched off on that Hub (CORAL_HUB_FEEDBACK_IMAGES)
+//	400 {"error"}           a refused report; with image parts, usually an image the Hub cannot take: too large for it, or one it cannot
+//	                        read (it refuses some progressive JPEGs from about 5.6 MP, and WebP and 16-bit PNG from about 11 MP, well
+//	                        under the 20 MP Coral checks), or images switched off on that Hub (CORAL_HUB_FEEDBACK_IMAGES)
 //	404                     feedback is switched off on that Hub (CORAL_HUB_FEEDBACK)
 //	413, 415                too large; not multipart
-//	429 + Retry-After       the Hub's limits (5 an hour and 20 a day per address, and its own totals)
+//	429 + Retry-After       the Hub's limits, totals for all its users: 5 reports an hour, 15 a day and 10 images a day; a person may
+//	                        have to wait until the next day, so the dialog never promises a quick retry
 //	503 {"error"}           the Hub's mail provider failed
 //
 // The message, the reply-to and the diagnostics are cleaned here to the Hub's own rules, so a person sees a refusal in the dialog rather than
@@ -112,11 +115,11 @@ func feedbackHubAnswer(status int, hubWords string, images int, retryAfter strin
 	case status == http.StatusAccepted:
 		return feedbackHubOutcome{status: http.StatusOK, code: "ok"}
 	case status == http.StatusTooManyRequests:
-		return feedbackHubOutcome{status: http.StatusTooManyRequests, code: "hub_rate_limited", words: "Coral Hub is taking no more feedback from here for now", retryAfter: parseRetryAfter(retryAfter, now)}
+		return feedbackHubOutcome{status: http.StatusTooManyRequests, code: "hub_rate_limited", words: "Coral Hub is taking no more feedback for now", retryAfter: parseRetryAfter(retryAfter, now)}
 	case status == http.StatusNotFound:
 		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_feedback_off", words: "Coral Hub is not taking feedback yet"}
 	case status == http.StatusBadRequest && images > 0:
-		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_images_off", words: with("Coral Hub did not take the feedback with images")}
+		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_image_refused", words: with("Coral Hub could not take an attached image: it may be too large or unreadable")}
 	case status == http.StatusRequestEntityTooLarge:
 		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_too_large", words: "Coral Hub found the feedback too large"}
 	case status == http.StatusUnsupportedMediaType:

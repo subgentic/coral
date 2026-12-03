@@ -33,13 +33,17 @@ const sentence = s => { const t = String(s || '').trim(); return t && !/[.!?]$/.
 export function errorWords(code, serverWords, hasEmail, retryAfter) {
     const email = hasEmail ? ' You can also email us instead.' : '';
     switch (code) {
-        case 'rate_limited': case 'hub_rate_limited': {
+        case 'rate_limited': {
             const when = retryWords(retryAfter);
             return 'Too much feedback was sent from here for now. ' + (when ? `Try again after ${when}.` : 'Try again later.') + email;
         }
+        case 'hub_rate_limited': { // the Hub's limits are totals for all its users, a day's as well as an hour's: no quick retry is promised
+            const when = retryWords(retryAfter);
+            return 'Coral Hub is taking no more feedback for now. ' + (when ? `Try again after ${when}.` : 'Try again later; it may be tomorrow.') + email;
+        }
         case 'feedback_unavailable': return 'This Coral has no Coral Hub to send feedback through.' + email;
         case 'hub_feedback_off': return 'Coral Hub is not taking feedback yet.' + email;
-        case 'hub_images_off': return sentence(serverWords || 'Coral Hub did not take the feedback with images') + ' You can send it without the images.' + email;
+        case 'hub_image_refused': return sentence(serverWords || 'Coral Hub could not take an attached image: it may be too large or unreadable') + ' You can send the feedback without the images.' + email;
         case 'hub_too_large': return 'Coral Hub found the feedback too large. Try fewer or smaller images.' + email;
         case 'hub_unsupported': return 'This Coral and Coral Hub do not agree on how feedback is sent. Updating Coral may fix it.' + email;
         case 'hub_mail_failed': return 'Coral Hub could not pass the feedback on just now. Try again later.' + email;
@@ -145,7 +149,7 @@ export async function showFeedback(opener = document.activeElement) {
         el('p', 'feedback-hint', 'Feedback is sent only when you press Send. It is separate from usage analytics, and is sent even when telemetry is turned off.'));
 
     const status = el('p', 'feedback-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-    // Coral Hub refused the images (its images switch is off): the person may send the rest without them, never automatically
+    // Coral Hub refused an image (too large or unreadable for it, or images off there): the person may send the rest without them, never automatically
     const without = el('button', 'btn feedback-without-images', 'Send without images'); without.type = 'button'; without.id = 'feedback-without-images'; without.hidden = true;
     const unavailable = !info.available;
     const note = el('p', 'feedback-hint feedback-unavailable', infoFailed
@@ -254,7 +258,7 @@ export async function showFeedback(opener = document.activeElement) {
             box.setAttribute('aria-invalid', 'true'); say(data.error || 'Check this field.', true); box.focus(); return;
         }
         say(errorWords(res ? data.code : 'offline', data.error, !!email, res?.headers.get('Retry-After')), true);
-        if (data.code === 'hub_images_off' && pics.length) { without.hidden = false; without.focus(); return; }
+        if (data.code === 'hub_image_refused' && pics.length) { without.hidden = false; without.focus(); return; }
         if (email) mail.focus();
     });
     without.addEventListener('click', () => {
