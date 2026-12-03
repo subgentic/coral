@@ -68,6 +68,9 @@ const BASE = require('./test_base').BASE;
         w = await words();
         assert.equal(w.title, 'Waiting for Claude to start');
         assert.match(w.hint, /first screen is not up yet/);
+        // and it says what the composer's hint says (agent_starting.js): a message can be sent now and waits for it, not "type below once it is" (task #24082: the first team's suggestions already fill the box)
+        assert.match(w.hint, /write below now: a message sent now waits a few seconds for it\.$/, 'the chat agrees with the composer: ' + w.hint);
+        assert.doesNotMatch(w.hint, /once it is/, 'not "type below once it is": ' + w.hint);
         await shot('starting');
 
         console.log('1c. An agent started hours ago with no output on record is not "starting": the 25 s counts from its own start (created_at), not from this page opening it');

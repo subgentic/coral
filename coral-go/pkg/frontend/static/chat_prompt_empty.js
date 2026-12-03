@@ -59,6 +59,9 @@ function worksIn(row) {
     return [folder ? `Working in ${folder}.` : '', how].filter(Boolean).join(' ');
 }
 
+// While the CLI starts, the chat says what the composer's hint says (agent_starting.js): a message can be written and sent now and waits a few seconds for it (task #24082: it said "type below once it is"
+// while the first team's three suggestions were already offered to fill the box).
+const STARTING_WORDS = "Its first screen is not up yet. You can write below now: a message sent now waits a few seconds for it.";
 // What a brand-new agent's empty chat says, by what the agent is doing: a title, and a hint on what to do next.
 function emptyStateWords(session) {
     const row = (state.liveSessions || []).find(s => s.session_id === session?.session_id) || session;
@@ -68,11 +71,11 @@ function emptyStateWords(session) {
         readyAt.set(row.session_id, 0); // a count in progress: its end is Ready
         return secs >= CHECK_AFTER_S
             ? [`Starting ${cli}...`, `Still not ready after ${CHECK_AFTER_S} s. Check that ${cli} is installed and signed in, then open the terminal to see what it says.`, secs]
-            : [`Starting ${cli}...`, "Its first screen is not up yet. You can type below once it is.", secs];
+            : [`Starting ${cli}...`, STARTING_WORDS, secs];
     }
     if (row && readyAt.get(row.session_id) === 0) readyAt.set(row.session_id, Date.now()); // the count just ended
     if (row && readyAt.get(row.session_id) > 0 && Date.now() - readyAt.get(row.session_id) < READY_MS && deriveSessionState(row) !== "sleeping") return ["Ready", `${cli} is up. Type below to start.`];
-    if (isStarting(row) && deriveSessionState(row) === "idle") return [`Waiting for ${cli} to start`, "Its first screen is not up yet. You can type below once it is."];
+    if (isStarting(row) && deriveSessionState(row) === "idle") return [`Waiting for ${cli} to start`, STARTING_WORDS];
     switch (deriveSessionState(row)) {
         case 'sleeping': if (row.archived) return ["This agent is archived", ""]; // archived says archived only: the bar above has Unarchive; 'asleep, use Wake' is not what it is (#10784)
             if (isStartFailed(row)) return ["This agent failed to start", startFailedSentence(row).replace(/^failed to start: /, "")];
