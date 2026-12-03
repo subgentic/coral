@@ -219,6 +219,8 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 		pe := &PortInUseError{Port: port}
 		pe.Pid, pe.Command = r.PortHolder(ctx, t, port)
 		return pe
+	} else if chk.ExitCode == 3 && t.OS == OSDarwin {
+		return ErrPortUnknown // on a Mac the check is what keeps a second Coral off the port: when it cannot tell, nothing is started
 	}
 	res, err := r.Run(ctx, t, CmdStartDaemon, version, backend, dataDir, strconv.Itoa(port))
 	if err != nil {
@@ -227,11 +229,26 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if res.ExitCode == 7 {
 		return ErrNoTmux
 	}
+	if t.OS == OSDarwin && res.ExitCode == 8 {
+		return ErrNobodyLoggedIn
+	}
+	if t.OS == OSDarwin && res.ExitCode == 10 {
+		return ErrNotOurs
+	}
 	if res.ExitCode != 0 {
 		return &StartError{ExitCode: res.ExitCode}
 	}
 	return nil
 }
+
+// ErrPortUnknown is a Mac whose listeners could not be listed (no netstat answer), so the start is refused (the design of #23896, Security's MUST 2).
+var ErrPortUnknown = errors.New("sshprov: could not tell whether the port is free on that Mac")
+
+// ErrNobodyLoggedIn is a Mac with no login session of the SSH user (the launchd user domain does not exist): Coral there needs one for its agents to use the login keychain.
+var ErrNobodyLoggedIn = errors.New("sshprov: nobody is logged in to that Mac as this user")
+
+// ErrNotOurs is a launchd file of the Coral name that is a link or does not carry this install's marker: nothing is changed.
+var ErrNotOurs = errors.New("sshprov: a file of that name is not this install's")
 
 // ErrStartFailed is a start command that ended with a code other than 0 (and 7, which is ErrNoTmux).
 var ErrStartFailed = errors.New("sshprov: could not start Coral")

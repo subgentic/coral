@@ -16,6 +16,8 @@ type Target struct {
 	User  string
 	Host  string
 	Port  int
+	// OS is the far computer's system as detect found it: "" for Linux, OSDarwin for a Mac. It picks the command templates (specFor) and the package; it is never typed by a person.
+	OS string
 }
 
 var (
