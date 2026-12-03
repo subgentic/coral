@@ -56,6 +56,12 @@ export const dataDirOk = (v) => dataDirProblem(v) === '';
 /** What a Mac's setup says before the start (task #23910, Security's MUST 5 of #23896): Coral there runs as a login item of that user. "" for any other computer. */
 export const MAC_NOTE = 'Coral on a Mac starts again at each login of that user. Its agents can use that user\'s login keychain (saved sign-ins). Stop and Remove turn this off.';
 export const macNote = system => (/^Darwin /.test(String(system || '')) ? MAC_NOTE : '');
+/** What a Windows PC's setup says before the start (task #24047, Security's MUST 7 of #23907): Coral there runs as a scheduled task of that user. "" for any other computer. */
+export const WINDOWS_NOTE = 'Coral on Windows runs as a scheduled task named Coral Server, as that user, and starts at each logon of that user. Its agents can use that user\'s saved sign-ins. No administrator is needed. Stop and Remove turn this off.';
+export const isWindows = system => /^Windows_NT /.test(String(system || ''));
+export const windowsNote = system => (isWindows(system) ? WINDOWS_NOTE : '');
+/** The system as the person reads it: the answer the hub read ("Windows_NT AMD64") is not a name. */
+export const systemLabel = system => (isWindows(system) ? (/ ARM64$/.test(system) ? 'Windows (Arm)' : 'Windows (x64)') : String(system || ''));
 export const backendChoice = (current, tmux) => (tmux === false && current === 'tmux' ? 'pty' : (current === 'tmux' ? 'tmux' : 'pty'));
 
 /** What each kind of plan is called and does, in the words the person confirms. */
@@ -340,7 +346,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             { source: 'hub', title: 'The hub downloads it and sends it', text: 'This hub downloads and verifies the release, then copies it to that computer over SSH. That computer needs no access to GitHub, and checks the hash again before installing.' },
             { source: 'upload', title: 'Upload a package', text: 'Choose a release file you already downloaded. This hub checks it against the signed list for its own version, and refuses one that does not match.' },
         ];
-        for (const { source: value, title, text } of choices) {
+        if (isWindows(st.plan && st.plan.system) && st.source === 'far') st.source = 'hub'; // the ZIP is read on this hub before anything is sent (#24046): the PC never downloads it
+        for (const { source: value, title, text } of choices.filter(c => !(isWindows(st.plan && st.plan.system) && c.source === 'far'))) {
             const label = el('label', 'ssh-backend-opt');
             const r = el('input', 'check'); r.type = 'radio'; r.name = 'ssh-source'; r.value = value; r.id = `ssh-source-${value}`; r.checked = st.source === value;
             r.addEventListener('change', () => { if (r.checked) { st.source = value; st.error = ''; draw(); } });
@@ -384,7 +391,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         grid.append(
             opt('pty', 'Background process (pty), the default', 'Coral holds each terminal itself, so there is no shared socket for one agent to use against another. The price: agents end whenever Coral restarts, upgrades or crashes (Coral puts them to sleep first when it stops cleanly).'),
             opt('tmux', 'Keep agents running when Coral restarts (tmux)', 'Agents keep running when Coral restarts, upgrades or crashes, and Coral picks them up again. Coral keeps its terminals in tmux, whose socket sits in its data folder on that computer: any agent, and any other program running as that user, can find it and read or type into other agents\' terminals.',
-                noTmux ? 'tmux is not installed on that computer.' : (p.tmux === undefined ? 'Checked when you press Set up.' : ''), noTmux));
+                noTmux ? (isWindows(p.system) ? 'Windows has no tmux: Coral uses its own terminals there.' : 'tmux is not installed on that computer.') : (p.tmux === undefined ? 'Checked when you press Set up.' : ''), noTmux));
         box.append(grid);
         root.append(box);
     }
@@ -468,8 +475,9 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
 
     function drawReady(root) {
         const p = st.plan;
-        root.append(el('p', 'ssh-intro', `Connected to ${p.target}. ${p.system ? p.system + '.' : ''}`.trim()));
+        root.append(el('p', 'ssh-intro', `Connected to ${p.target}. ${p.system ? systemLabel(p.system) + '.' : ''}`.trim()));
         if (macNote(p.system)) root.append(el('p', 'ssh-note ssh-mac-note', macNote(p.system)));
+        if (windowsNote(p.system)) root.append(el('p', 'ssh-note ssh-windows-note', windowsNote(p.system)));
         const keys = p.host_keys || [];
         if (keys.length) {
             root.append(el('h5', 'ssh-subhead', 'Check the host key'));
@@ -488,7 +496,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             row.append(cb, el('span', '', ' These fingerprints are the computer I mean to set up.'));
             root.append(row);
         }
-        if (kind() === SETUP) { drawBackend(root); drawDataDir(root); drawPort(root); drawSource(root); }
+        if (kind() === SETUP) { drawBackend(root); if (isWindows(p.system)) root.append(el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.')); else drawDataDir(root); drawPort(root); drawSource(root); }
         if (kind() === UPGRADE) {
             const v = versions();
             const dl = el('dl', 'facts servers-facts');
