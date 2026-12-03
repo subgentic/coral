@@ -73,8 +73,8 @@ button.goal-section { cursor: pointer; }
 :root .team-goals-tracker .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto; padding-bottom: 0; }
 :root .team-goals-tracker .ir-trow > .ir-side > .ir-actions { grid-row: 1; grid-column: 4 / 6; justify-self: end; margin-right: 0; background: var(--bg-hover, var(--bg-secondary)); }
 :root .team-goals-tracker .ir-trow .ir-name-cell { min-height: 37px; }
-:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) { min-height: 34px; padding-block: 6px; grid-template-rows: auto; }
-:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 1; align-self: center; margin-block: 0; background: var(--bg-hover, var(--bg-secondary)); }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) { min-height: 34px; padding-block: 0; grid-template-rows: minmax(34px, auto); }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 1; align-self: center; margin-block: 0; min-height: 0; height: 22px; background: var(--bg-hover, var(--bg-secondary)); }
 :root .team-goals-tracker .ir-group .ir-trow { min-height: 34px; }
 :root .team-goals-tracker .ir-group .ir-trow .ir-name-cell { min-height: 33px; }
 }
@@ -82,3 +82,4 @@ button.goal-section { cursor: pointer; }
 .goal-decision-card:not(.is-collapsed) .goal-start-inline { display: inline-flex; }
 .goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; position: relative; align-items: center; }
 .goal-start-inline::before { content: ""; position: absolute; inset: -4px; }
+@media (min-width: 768px) { :root .team-goals-tracker .ir-group .ir-agent { white-space: nowrap; } }
