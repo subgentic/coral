@@ -1,4 +1,4 @@
-// A click anywhere on a goal row but its checkbox, buttons and links toggles the goal, as the title does (#22230).
+// In Goals v5 the background/status strip folds the row; title and detail controls retain navigation (#23923).
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {connect}=require('./agent_view_harness'),{coralReady,framesJs}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
@@ -20,11 +20,11 @@ await waitFor(`document.querySelectorAll('.gl-subject').length===5`,'five decisi
 const state=()=>ev(`(()=>{const t=document.querySelector('.goal-decision-toggle'),b=document.querySelector('.goal-decision-body');return {expanded:t.getAttribute('aria-expanded'),hidden:b.hidden}})()`);
 const clickAt=async sel=>{const r=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'center'});const q=e.getBoundingClientRect();return{x:q.left+10,y:q.top+8}})()`);for(const type of ['mouseMoved','mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});await ev(framesJs(2));};
 const before=await state();
-await clickAt('.gl-goal-meta');
+await clickAt(width===390?'.goal-decision-head .gc-phone-meta':'.goal-decision-head .ir-status');
 const after=await state();
 assert.notEqual(after.hidden,before.hidden,width+': a click on the meta line toggles the goal: '+JSON.stringify({before,after}));
-assert.notEqual(after.expanded,before.expanded,width+': its chevron follows');
-await clickAt('.gl-goal-meta');
+assert.notEqual(after.expanded,before.expanded,width+': its expansion state follows');
+await clickAt(width===390?'.goal-decision-head .gc-phone-meta':'.goal-decision-head .ir-status');
 assert.deepEqual(await state(),before,width+': a second click toggles it back');
 }
 console.log('PASS goal row meta click 1280/390');}finally{await client.close()}})().catch(e=>{console.error(e);process.exit(1)});
