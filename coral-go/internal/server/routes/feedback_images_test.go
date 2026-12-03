@@ -133,6 +133,10 @@ func TestFeedbackImagesAreJudgedByTheirBytes(t *testing.T) {
 		{"a WebP whose first chunk is not a picture", feedbackFile{"x.webp", "image/webp", riffWebP(webpChunk("EXIF", "GPS 37.7"))}, feedbackImageUnread},
 		{"a JPEG with no end", feedbackFile{"x.jpg", "image/jpeg", genJPEG(t)[:40]}, feedbackImageUnread},
 		{"a PNG larger in pixels than the limit", feedbackFile{"x.png", "image/png", append(pngHeader(20000, 20000), pngChunk("IEND", nil)...)}, feedbackImageTooBig},
+		// Coral Hub's limits (#624): above 10,000 on a side, or above 20 megapixels, though auto-attach would take them.
+		{"a PNG 10,001 wide", feedbackFile{"x.png", "image/png", append(pngHeader(10001, 100), pngChunk("IEND", nil)...)}, feedbackImageTooBig},
+		{"a PNG 10,001 high", feedbackFile{"x.png", "image/png", append(pngHeader(100, 10001), pngChunk("IEND", nil)...)}, feedbackImageTooBig},
+		{"a PNG of 20,000,001 pixels", feedbackFile{"x.png", "image/png", append(pngHeader(5000, 4001), pngChunk("IEND", nil)...)}, feedbackImageTooBig},
 	}
 	for _, c := range cases {
 		rec := postFeedbackWithImages(h, bugReport, c.file)
@@ -341,4 +345,14 @@ func TestFeedbackImagesRefusedByTheHubOfferToSendWithout(t *testing.T) {
 	assert.Equal(t, []string{"report application/json", "image image-1.png image/png"}, hub.parts)
 	assert.Empty(t, hub.cte)
 	assert.Empty(t, hub.header.Get("Origin"))
+}
+
+// An image exactly at Coral Hub's limits (#624), 10,000 on a side and 20 megapixels in all, is sent.
+func TestFeedbackImageAtTheHubsPixelLimitsIsSent(t *testing.T) {
+	for _, wh := range [][2]int{{10000, 2000}, {2000, 10000}, {5000, 4000}} {
+		hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
+		rec := postFeedbackWithImages(feedbackHandlerFor(ts), bugReport, feedbackFile{"x.png", "image/png", append(pngHeader(wh[0], wh[1]), pngChunk("IEND", nil)...)})
+		require.Equal(t, http.StatusOK, rec.Code, "%dx%d: %s", wh[0], wh[1], rec.Body.String())
+		assert.Len(t, hub.images, 1, "%dx%d", wh[0], wh[1])
+	}
 }
