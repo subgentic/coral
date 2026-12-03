@@ -29,7 +29,7 @@ const COMMENTS = [
                     if (url.includes('/api/artifacts/${HEX}')) return Promise.resolve(new Response(${JSON.stringify(MD)}, { status: 200, headers: { 'Content-Type': 'text/markdown' } }));
                     return real(u, o); }; return true; })()`);
             await ev(`(async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer(${JSON.stringify(HEX)}, { filename: 'plan.md', board: 'ask-team' }); return true; })()`);
-            await waitFor(`!!document.querySelector('.ac-toggle')`, `${at}the comments toggle`, 8000);
+            await waitFor(`!document.querySelector('#artifact-viewer')?.hasAttribute('aria-busy') && !!document.querySelector('.ac-toggle')?.getClientRects().length`, `${at}the prepared comments toggle`, 8000);
             await ev(`(() => { const t = document.querySelector('.ac-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return true; })()`);
             await waitFor(`document.querySelectorAll('#artifact-viewer .ac-card').length >= 2`, `${at}the comments`, 8000);
             const select = () => ev(`(() => { const p = document.querySelector('#artifact-viewer .ac-card[data-id="1"] .ac-body'); const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString(); })()`);
