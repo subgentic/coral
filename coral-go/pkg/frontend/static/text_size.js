@@ -42,7 +42,7 @@ export function drawPicker(slot) {
 /** The menu's row: smaller, the size now, larger. The menu stays open while it is used. */
 export function fillMenuRow(row) {
     const button = (words, name, by) => {
-        const b = el('button', `btn menu-item text-size-step ${row.closest('#top-bar-settings-menu') ? 'overflow-menu-item' : 'nav-more-item'}`, words); b.type = 'button';
+        const b = el('button', `btn menu-item text-size-step ${row.closest('#top-bar-settings-menu') ? 'overflow-menu-item' : 'nav-more-item'}`); b.type = 'button'; b.append(el('span', '', words)); // a menu item's label is its last child element (the menus' code and tests read it so)
         b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', name); b.dataset.keepOpen = '';
         b.addEventListener('click', e => { e.stopPropagation(); size().step(by); }); // the menu stays open: its own close-on-click never hears this one
         return b;
