@@ -1,5 +1,5 @@
 // After Approve inside an open review file, the viewer keeps saying "Approved <date>" (#24101, Codex walk 3). From Needs you a real file is opened by a real click, Approve is pressed in the viewer, the toast says
-// "Approved. <agent> was told.", the row leaves Needs you, and 1.5 s after the toast the status chip still reads Approved with a date and the Approve controls are gone: the same on 1280 and on 390 (same spot style).
+// "Approved. <agent> was told.", and 2.5 s after the toast the status chip still reads Approved with a date and the Approve controls are gone: the same on 1280 and on 390 (same spot style).
 const os = require('node:os');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -35,14 +35,13 @@ const sceneShots = require('./helpers/scene_shots');
             const rowEl = `[...document.querySelectorAll('${T} .ir-name')].find(r => r.textContent.includes(${JSON.stringify(name)}))`;
             await waitFor(`!!(${rowEl})`, at + 'the review row', 20000);
             await ev(`(${rowEl}).click(); true`);
-            await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden])')`, at + 'the viewer shows Approve', 10000);
+            await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden]) .artifact-review-approve:not([hidden]):not(:disabled)')`, at + 'the viewer shows Approve, enabled (it waits for the content to render)', 10000);
             await ev(`document.querySelector('#artifact-viewer .artifact-review-approve').click(); true`);
             const confirm = await waitFor(`(() => { const m = document.getElementById('confirm-modal'); if (m && getComputedStyle(m).display !== 'none') { document.getElementById('confirm-modal-yes').click(); } return /Approved/.test(document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || ''); })()`, at + 'approved in the viewer', 10000).then(() => true, () => false);
             check(confirm, at + 'the viewer said Approved at first');
             const look = () => ev(`(() => { const v = document.querySelector('#artifact-viewer'), s = v.querySelector('.artifact-review-state'), r = s && s.getBoundingClientRect(); return JSON.stringify({ hidden: v.hidden, text: s && s.textContent, shown: !!s && !s.hidden && r.width > 0 && r.height > 0, inHeader: !!s && !!s.closest('.artifact-viewer-header'), approve: [...v.querySelectorAll('.artifact-review-approve, .artifact-review-changes')].filter(b => b.offsetParent).length, x: r && Math.round(r.left), y: r && Math.round(r.top) }); })()`).then(JSON.parse);
             const first = await look();
-            await waitFor(`!(${rowEl})`, at + 'the row leaves Needs you', 15000);
-            await new Promise(r => setTimeout(r, 1800)); // sleep-ok: the toast and the redraws after the answer settle
+            await new Promise(r => setTimeout(r, 2500)); // sleep-ok: the toast (its words vary with delivery) and the Inbox's redraws after the answer settle; the row's own leaving is #24040's test
             const later = await look();
             await shot(`w${w}`);
             console.log(at + 'right after: ' + JSON.stringify(first) + ' later: ' + JSON.stringify(later));
