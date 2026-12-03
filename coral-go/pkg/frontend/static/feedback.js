@@ -2,6 +2,7 @@
  * this Coral (POST /api/feedback), which passes it on to its Coral Hub, and the Hub mails it to Coral's makers; the page never calls the Hub itself.
  *   GET  /api/feedback  -> { available, email, diagnostics }   available: this Coral has a Coral Hub to send through; email: the "Email us instead" address ('' hides the link)
  *   POST /api/feedback  { kind, message, reply_to?, include_diagnostics } -> { ok, id } | { error, code[, field] }
+ *                       with images: multipart, that JSON as the "form" part and up to three "image" parts
  * "Email us instead" opens the person's own mail app with the same text (a mailto: link): nothing goes through Coral. Lazy: loaded on the first click. */
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
@@ -11,6 +12,7 @@ const MAX = 10000;          // characters, as the server counts them
 const MAIL_BODY_MAX = 1800; // a mailto: link longer than about 2,000 characters is cut or refused by some mail apps
 const KIND_WORDS = { bug: 'Bug report', feedback: 'Feedback' }; // the form's two types (the server takes the keys), Bug report first
 const KINDS = Object.entries(KIND_WORDS);
+const IMAGE_LIMITS = { max: 3, max_bytes: 5 * 1048576, types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] }; // GET /api/feedback's, when it answers
 const kindWord = kind => (KIND_WORDS[kind] || KIND_WORDS.feedback).toLowerCase();
 
 /** The words the dialog shows for a failed send, by the server's code. */
@@ -35,8 +37,9 @@ export function diagnosticLines(d) {
 /** A plain address only, so the link cannot carry a second recipient or a header. */
 export const plainAddress = s => typeof s === 'string' && /^[^\s@<>"',;:?&%()\\]+@[^\s@<>"',;:?&%()\\]+\.[^\s@<>"',;:?&%()\\]+$/.test(s);
 
-/** The mailto: link for the form as it stands: the same type, message and reply-to, and the diagnostics only when ticked. A long message is cut to fit a link. */
-export function mailtoHref(address, { kind, message, replyTo, diagnostics }) {
+/** The mailto: link for the form as it stands: the same type, message and reply-to, and the diagnostics only when ticked. A long message is cut to fit a link.
+ *  A link cannot carry files: with images attached, the body asks for them to be attached in the mail app. */
+export function mailtoHref(address, { kind, message, replyTo, diagnostics, images = 0 }) {
     if (!plainAddress(address)) return '';
     const subject = `Coral ${kindWord(kind)}`;
     let body = String(message || '').trim();
@@ -46,6 +49,7 @@ export function mailtoHref(address, { kind, message, replyTo, diagnostics }) {
     const extra = [];
     if (replyTo) extra.push(`Reply to: ${replyTo}`);
     for (const [label, value] of diagnosticLines(diagnostics)) extra.push(`${label}: ${value}`);
+    if (images > 0) extra.unshift(`[Attach your ${images > 1 ? images + ' ' : ''}screenshot${images > 1 ? 's' : ''} here, in your mail app.]`);
     if (extra.length) body += '\n\n' + extra.join('\n');
     return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
@@ -91,6 +95,22 @@ export async function showFeedback(opener = document.activeElement) {
     const replyHint = el('p', 'feedback-hint', 'Only sent if you fill it in, so we can answer you.'); replyHint.id = 'feedback-reply-hint';
     reply.setAttribute('aria-describedby', 'feedback-reply-hint');
 
+    // Images (#620 revision 2): a picker, drop and paste; the server checks each one from its bytes and removes its metadata.
+    const limits = { ...IMAGE_LIMITS, ...(info.images || {}) };
+    const pics = []; // { file, url }
+    const picsBox = el('div', 'feedback-images-box');
+    const picsLabel = el('p', 'feedback-label', 'Images (optional)'); picsLabel.id = 'feedback-images-label';
+    const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = limits.types.join(','); picker.hidden = true; picker.id = 'feedback-image-input';
+    const addBtn = el('button', 'btn feedback-add-image', 'Add images'); addBtn.type = 'button'; addBtn.id = 'feedback-add-image';
+    addBtn.setAttribute('aria-describedby', 'feedback-images-hint');
+    const thumbs = el('ul', 'feedback-thumbs'); thumbs.id = 'feedback-thumbs'; thumbs.setAttribute('aria-labelledby', 'feedback-images-label');
+    const picsHint = el('p', 'feedback-hint', `Up to ${limits.max} PNG, JPEG, GIF or WebP images, ${Math.floor(limits.max_bytes / 1048576)} MB each. You can also paste or drop them here.`); picsHint.id = 'feedback-images-hint';
+    const picsNote = el('p', 'feedback-hint feedback-images-note', 'Images are sent as you attach them, with their location and camera details removed. Check them for anything private (names, addresses, keys) before you send.');
+    const picsMsg = el('p', 'feedback-hint feedback-error feedback-images-msg'); picsMsg.id = 'feedback-images-msg'; picsMsg.setAttribute('role', 'alert'); // why a file was not added, next to the images
+    const picsRow = el('div', 'feedback-images-row'); picsRow.append(addBtn, picker);
+    picsBox.append(picsLabel, picsRow, thumbs, picsMsg, picsHint, picsNote);
+    picsBox.hidden = !info.available; // a mail link cannot carry them: with no Hub there is nothing to attach them to
+
     const diagRow = el('label', 'feedback-check'), diag = el('input', 'check'); diag.type = 'checkbox'; diag.id = 'feedback-diagnostics'; diag.checked = true;
     diagRow.append(diag, document.createTextNode(' Include diagnostics'));
     const what = el('details', 'feedback-included'), summary = el('summary', null, "What's included");
@@ -108,7 +128,7 @@ export async function showFeedback(opener = document.activeElement) {
         ? 'Coral could not be reached, so feedback cannot be sent from here right now.' + (email ? ' You can email us instead.' : '')
         : 'Sending from Coral needs Coral Hub, which is off on this Coral.' + (email ? ' You can email us instead.' : ''));
     note.hidden = !unavailable;
-    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, diagRow, what, note, status);
+    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, picsBox, diagRow, what, note, status);
 
     const foot = el('div', 'modal-footer feedback-footer');
     const mail = el('a', 'btn btn-quiet feedback-email', 'Email us instead'); mail.id = 'feedback-email'; mail.hidden = !email; mail.rel = 'noopener';
@@ -120,9 +140,50 @@ export async function showFeedback(opener = document.activeElement) {
     d.append(head, body, foot);
 
     const kind = () => body.querySelector('input[name="feedback-kind"]:checked')?.value || 'bug';
-    const form = () => ({ kind: kind(), message: msg.value, replyTo: reply.value.trim(), diagnostics: diag.checked ? info.diagnostics : null });
-    const refreshMail = () => { mail.href = email ? mailtoHref(email, form()) : ''; };
+    const form = () => ({ kind: kind(), message: msg.value, replyTo: reply.value.trim(), diagnostics: diag.checked ? info.diagnostics : null, images: pics.length });
+    const refreshMail = () => {
+        mail.href = email ? mailtoHref(email, form()) : '';
+        mail.textContent = pics.length ? 'Email us instead (attach your screenshots in your mail app)' : 'Email us instead';
+    };
     const say = (text, isError) => { status.textContent = text; status.classList.toggle('feedback-error', !!isError); status.setAttribute('role', isError ? 'alert' : 'status'); };
+
+    const drawPics = () => {
+        thumbs.replaceChildren(...pics.map((p, i) => {
+            const li = el('li', 'feedback-thumb'), img = el('img');
+            img.src = p.url; img.alt = `Image ${i + 1}: ${p.file.name || 'pasted'}`;
+            const rm = el('button', 'btn btn-quiet feedback-remove-image', 'Remove'); rm.type = 'button';
+            rm.setAttribute('aria-label', `Remove image ${i + 1}`);
+            rm.addEventListener('click', () => {
+                const [gone] = pics.splice(i, 1); URL.revokeObjectURL(gone.url); drawPics(); refreshMail(); picsMsg.textContent = '';
+                (thumbs.querySelectorAll('.feedback-remove-image')[Math.min(i, pics.length - 1)] || addBtn).focus();
+            });
+            li.append(img, rm); return li;
+        }));
+        addBtn.disabled = pics.length >= limits.max;
+    };
+    // Adds what fits and says why the rest did not: the count, the type (as the browser names it; the server checks the bytes) and the size.
+    const addFiles = list => {
+        const problems = new Set();
+        for (const file of Array.from(list || [])) {
+            if (pics.length >= limits.max) { problems.add(`Up to ${limits.max} images can be attached.`); continue; }
+            if (!limits.types.includes(file.type)) { problems.add('Only PNG, JPEG, GIF and WebP images can be attached.'); continue; }
+            if (file.size > limits.max_bytes) { problems.add(`Each image can be at most ${Math.floor(limits.max_bytes / 1048576)} MB.`); continue; }
+            pics.push({ file, url: URL.createObjectURL(file) });
+        }
+        drawPics(); refreshMail();
+        picsMsg.textContent = [...problems].join(' ');
+    };
+    addBtn.addEventListener('click', () => picker.click());
+    picker.addEventListener('change', () => { addFiles(picker.files); picker.value = ''; });
+    if (info.available) {
+        d.addEventListener('paste', e => {
+            const files = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/'));
+            if (files.length) { e.preventDefault(); addFiles(files); }
+        });
+        d.addEventListener('dragover', e => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) { e.preventDefault(); d.classList.add('feedback-dropping'); } });
+        d.addEventListener('dragleave', e => { if (e.target === d) d.classList.remove('feedback-dropping'); });
+        d.addEventListener('drop', e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); d.classList.remove('feedback-dropping'); addFiles(e.dataTransfer.files); });
+    }
     msg.addEventListener('input', () => { count.textContent = `${msg.value.length.toLocaleString('en-US')} / ${MAX.toLocaleString('en-US')}`; msg.removeAttribute('aria-invalid'); refreshMail(); });
     reply.addEventListener('input', () => { reply.removeAttribute('aria-invalid'); refreshMail(); });
     diag.addEventListener('change', refreshMail);
@@ -139,7 +200,15 @@ export async function showFeedback(opener = document.activeElement) {
         sending = true; send.disabled = true; send.textContent = 'Sending…'; say('Sending…', false);
         let res = null, data = {};
         try {
-            res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: f.kind, message: f.message, reply_to: f.replyTo, include_diagnostics: diag.checked }) });
+            const report = JSON.stringify({ kind: f.kind, message: f.message, reply_to: f.replyTo, include_diagnostics: diag.checked });
+            if (pics.length) { // multipart: the form as a "form" part, then the images (the browser sets the boundary)
+                const fd = new FormData();
+                fd.append('form', new Blob([report], { type: 'application/json' }));
+                for (const p of pics) fd.append('image', p.file, p.file.name || 'pasted');
+                res = await fetch('/api/feedback', { method: 'POST', body: fd });
+            } else {
+                res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: report });
+            }
             data = await res.json().catch(() => ({}));
         } catch { res = null; }
         if (!d.open) return;
@@ -153,6 +222,7 @@ export async function showFeedback(opener = document.activeElement) {
             send.remove(); mail.remove(); cancel.textContent = 'Close'; cancel.focus();
             return;
         }
+        if (data.code === 'invalid' && data.field === 'images') { say((data.error || 'An image could not be sent.') + (email ? ' Remove it, or email us instead.' : ' Remove it and try again.'), true); (addBtn.disabled ? thumbs.querySelector('button') : addBtn)?.focus(); return; }
         if (data.code === 'invalid' && (data.field === 'message' || data.field === 'reply_to')) {
             const box = data.field === 'message' ? msg : reply;
             box.setAttribute('aria-invalid', 'true'); say(data.error || 'Check this field.', true); box.focus(); return;
@@ -161,7 +231,7 @@ export async function showFeedback(opener = document.activeElement) {
         if (email) mail.focus();
     });
     cancel.addEventListener('click', () => d.close());
-    d.addEventListener('close', () => { d.remove(); if (dialog === d) dialog = null; if (opener?.isConnected) opener.focus({ preventScroll: true }); }, { once: true });
+    d.addEventListener('close', () => { for (const p of pics) URL.revokeObjectURL(p.url); d.remove(); if (dialog === d) dialog = null; if (opener?.isConnected) opener.focus({ preventScroll: true }); }, { once: true });
     document.body.append(d);
     d.showModal();
     msg.focus();
