@@ -269,6 +269,9 @@
     .av-draft-document[data-document-review] .artifact-viewer-header > .ac-toggle,
     .av-draft-document[data-document-review] .artifact-viewer-actions > .ac-toggle,
     .av-draft-document[data-document-review] .artifact-viewer-chips { display: none; }
+    /* Once the decision is made (no Approve waiting) the header says so, as the phone's does (#24101): the status chip stays, beside the name; the version and script chips stay out of a review's header. */
+    .av-draft-document[data-document-review]:not([data-review-pending]) .artifact-viewer-chips { display: inline-flex; }
+    .av-draft-document[data-document-review] .artifact-viewer-chips > :not(.artifact-review-state) { display: none; }
 
 
     .av-draft-document[data-document-review] .artifact-review-refuse { display: none; }
