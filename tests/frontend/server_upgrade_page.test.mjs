@@ -35,7 +35,7 @@ assert.equal(compareVersions('not a version', '2.0.34'), null);
 const options = { hosts: ['build-box'], acceptance_label: 'hub-owner@my-mac', records_acceptance: true };
 const steps = () => ['connect', 'detect', 'install', 'start', 'register'].map(n => ({ name: n, title: `Step ${n}`, state: 'pending', detail: '' }));
 let runBody;
-function hub({ kind, remote = '2.0.33', hubV = '2.0.34', agentsSurvive, tmux } = {}) {
+function hub({ kind, remote = '2.0.33', hubV = '2.0.34', agentsSurvive, tmux, system = 'Linux x86_64' } = {}) {
     runBody = null;
     const view = (phase, extra = {}) => ({ plan: 'p1', target: 'user@box.example.com:22', server_id: 'ssh-box', label: 'Build box', kind, phase, steps: steps(), ...(kind === 'upgrade' ? { hub_version: hubV, remote_version: remote, downgrade: remote !== '' && compareVersions(remote, hubV) === 1 } : {}), ...extra });
     globalThis.fetch = async (url, init = {}) => {
@@ -43,7 +43,7 @@ function hub({ kind, remote = '2.0.33', hubV = '2.0.34', agentsSurvive, tmux } =
         const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json' } });
         if (url === '/api/servers/provision/options') return json(options);
         if (url === '/api/servers/provision/plan') return json(view('planned'), 201);
-        if (url === '/api/servers/provision/p1/connect') return json(view('connected', { system: 'Linux x86_64', ...(agentsSurvive === undefined ? {} : { agents_survive: agentsSurvive }), ...(tmux === undefined ? {} : { tmux }) }));
+        if (url === '/api/servers/provision/p1/connect') return json(view('connected', { system, ...(agentsSurvive === undefined ? {} : { agents_survive: agentsSurvive }), ...(tmux === undefined ? {} : { tmux }) }));
         if (url === '/api/servers/provision/p1/run') { runBody = body; return json(view('running'), 202); }
         if (url === '/api/servers/provision/p1') return json(view('done'));
         return json({}, 404);
@@ -151,6 +151,38 @@ async function toReady(host, mode, extra) {
     assert.equal(macNote('Linux x86_64'), '');
     assert.equal(macNote(undefined), '');
     assert.ok(/each login/.test(MAC_NOTE) && /keychain/.test(MAC_NOTE) && /Stop and Remove turn this off/.test(MAC_NOTE), MAC_NOTE);
+}
+{ // a Windows PC's setup (task #24047): the note before the start, the system by name, no tmux, a fixed data folder, and no download by the PC itself (Security's MUST 7 of #23907)
+    const { windowsNote, WINDOWS_NOTE, systemLabel, isWindows } = await importUi('server_ssh_setup');
+    assert.equal(windowsNote('Windows_NT AMD64'), WINDOWS_NOTE);
+    assert.equal(windowsNote('Linux x86_64'), '');
+    assert.equal(windowsNote(undefined), '');
+    assert.ok(/each logon/.test(WINDOWS_NOTE) && /saved sign-ins/.test(WINDOWS_NOTE) && /Stop and Remove turn this off/.test(WINDOWS_NOTE) && /No administrator/.test(WINDOWS_NOTE), WINDOWS_NOTE);
+    assert.equal(systemLabel('Windows_NT AMD64'), 'Windows (x64)');
+    assert.equal(systemLabel('Linux x86_64'), 'Linux x86_64');
+    assert.equal(isWindows('Windows_NTX'), false);
+    hub({ kind: 'setup', system: 'Windows_NT AMD64', tmux: false });
+    const host = fresh();
+    await toReady(host, 'setup');
+    const text = host.textContent;
+    assert.ok(/Windows \(x64\)\./.test(text) && !/Windows_NT/.test(text), 'the system is named: ' + text);
+    assert.equal(host.querySelector('.ssh-windows-note').textContent, WINDOWS_NOTE, 'said before the start');
+    assert.ok(/Windows has no tmux/.test(host.querySelector('.ssh-backend').textContent));
+    assert.equal(host.querySelector('#ssh-backend-tmux').disabled, true);
+    assert.equal(host.querySelector('#ssh-datadir-input'), null, 'no data folder field: it is fixed there');
+    assert.ok(/Coral-server folder/.test(host.querySelector('.ssh-windows-data').textContent));
+    assert.equal(host.querySelector('#ssh-source-far'), null, 'the PC never downloads the package itself');
+    assert.ok(host.querySelector('#ssh-source-hub') && host.querySelector('#ssh-source-upload'));
+    host.querySelector('[data-ssh-go]').click();
+    await until(() => runBody, 'the run');
+    assert.equal(runBody.backend, 'pty');
+    assert.equal(runBody.data_dir, undefined, 'no data folder is sent');
+    // a Linux computer has none of this
+    hub({ kind: 'setup', system: 'Linux x86_64', tmux: true });
+    const lin = fresh();
+    await toReady(lin, 'setup');
+    assert.equal(lin.querySelector('.ssh-windows-note'), null);
+    assert.ok(lin.querySelector('#ssh-datadir-input') && lin.querySelector('#ssh-source-far'));
 }
 console.log('server_upgrade_page: ok');
 process.exit(0);
