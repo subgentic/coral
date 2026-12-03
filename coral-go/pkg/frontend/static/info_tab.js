@@ -10,32 +10,39 @@ import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServ
 import { importOnce } from './import_once.js';
 import { keepInfo, keepEventMatches, modeLine } from './codex_mode.js';
 import { revealTab } from './tab_customize.js';
+import { loadStyles } from './lazy_styles.js';
+import { sessionStateInfo, terminalDotClass } from './render.js';
+import { modelDisplayName } from './model_names.js';
+import { typeName } from './model_labels.js';
+import { browserLocal } from './safe_storage.js';
+await loadStyles('info_tab.css'); // not at start (page_weight): the tab's module loads when it is first shown, before it draws
 
 /** The lines the Info tab shows for an agent's MCP servers (#9769): one per server, "name: transport, scope"; [] when the CLI is not one Coral reads, and one line saying none when it reads it and finds none. */
 export function mcpLines(result) {
     if (!result || result.supported !== true || !Array.isArray(result.servers)) return [];
-    if (!result.servers.length) return ['None configured'];
+    if (!result.servers.length) return ['None set up'];
     const lines = result.servers.map(s => `${String(s.name)}: ${String(s.transport)}, ${String(s.scope)}`);
     if (result.truncated) lines.push('and more');
     return lines;
 }
 
-const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label', 'info-skills'], memory: ['info-memory-label', 'info-memory'] };
+const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label', 'info-skills'] };
 const $ = id => document.getElementById(id);
 let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
 const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
-const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-commit', 'info-prompt'];
-/** Nothing of an earlier agent stays on screen while the next one is read: every field emptied and the whole grid hidden (UI Reviewer, #13917). */
+const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-folder', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt', 'info-mode', 'info-keep-text', 'info-reminders-count', 'info-reminders-action', 'info-instr-sub'];
+const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-prompt-block', 'info-memory-block', 'info-prompt-more', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];
+/** Nothing of an earlier agent stays on screen while the next one is read: every field emptied and the whole body hidden (UI Reviewer, #13917). */
 function clearFields() {
     $('info-reminders')?.replaceChildren(); // the reminders of the agent before
     for (const id of FIELD_IDS) { const el = $(id); if (el) el.textContent = ''; }
-    $('info-board')?.replaceChildren();
-    for (const id of ['info-prompt-label', 'info-prompt', 'info-board-label', 'info-board', 'info-attach-note', 'info-keep-label', 'info-keep', 'info-keep-off', 'info-mode-label', 'info-mode']) setHidden($(id), true);
+    for (const id of ROW_IDS) setHidden($(id), true);
+    $('info-board')?.replaceChildren(); $('info-task')?.replaceChildren(); $('info-memory')?.replaceChildren();
     setHidden($('info-tab-grid'), true);
 }
 function clearRows() {
-    for (const [label, val] of Object.values(ROWS)) { $(val)?.replaceChildren(); setHidden($(label), true); setHidden($(val), true); }
+    for (const [label, val] of Object.values(ROWS)) { $(val)?.replaceChildren(); setHidden($(label), true); }
 }
 function say(words) { const note = $('info-tab-note'); if (note) { setText(note, words); setHidden(note, !words); } }
 const showGrid = () => setHidden($('info-tab-grid'), false);
@@ -47,49 +54,101 @@ async function loadMcp(name, sid, server, current) {
     if (!lines.length) return;
     const [label, val] = ROWS.mcp;
     $(val).replaceChildren(...lines.map(l => Object.assign(document.createElement('div'), { textContent: l })));
-    setHidden($(label), false); setHidden($(val), false);
+    setHidden($(label), false);
 }
 
-/** The Operator's "keep Full access when this agent restarts" (#14061): a Codex agent's row says it, and the one-click Off is here. The row is the list's (the Operator's: an agent or a Hub viewer never gets the key, so nothing shows). */
+/** A Claude agent's mode as the Permissions row says it: the hook's own report, else the launch mode. Auto and bypass work without asking, the rest ask first. Null when the row has neither. */
+function claudeMode(row) {
+    const raw = row && row.agent_type === 'claude' && [row.live_permission_mode, row.permission_mode].find(v => typeof v === 'string' && v);
+    return raw ? { text: /^(auto|bypass|dontask)/i.test(raw) ? 'Works without asking' : 'Asks before commands', title: `Permission mode: ${raw}` } : null;
+}
+
+/** The Operator's "keep Full access when this agent restarts" (#14061): the Permissions row says the mode in words and whether it is kept, and the one-click Off is here. The row is the list's (the Operator's: an agent or a Hub viewer never gets the key, so nothing shows). */
 function fillKeep(s, server) {
     const row = s && state.liveSessions.find(x => x.session_id === s.session_id && sessionServer(x) === server);
     const k = keepInfo(row);
-    const m = modeLine(row); // the chat bar no longer draws the plain mode (#23707): it is read here
-    for (const id of ['info-mode-label', 'info-mode']) setHidden($(id), !m);
-    if (m) { setText($('info-mode'), m.text); $('info-mode').title = m.title; }
-    for (const id of ['info-keep-label', 'info-keep']) setHidden($(id), !k);
+    const m = modeLine(row) || claudeMode(row); // the chat bar no longer draws the plain mode (#23707): it is read here
+    setHidden($('info-row-perm'), !m && !k);
+    setText($('info-mode'), m ? (/full access|works without/i.test(m.text) ? 'Works without asking' : /^(read|default|plan|ask)/i.test(m.text) ? 'Asks before commands' : m.text) : '');
+    if (m) $('info-mode').title = m.title;
+    setHidden($('info-keep'), !k); setHidden($('info-keep-sep'), !m);
     const btn = $('info-keep-off');
     setHidden(btn, !k || !k.button);
     if (!k) return;
-    setText($('info-keep-text'), k.text);
+    setText($('info-keep-text'), k.on ? 'kept on restart' : 'not kept on restart'); $('info-keep').title = k.text;
     if (k.button) { setText(btn, k.button.label); btn.setAttribute('aria-label', k.button.aria); btn.dataset.mode = k.button.mode; btn.dataset.name = s.name; btn.dataset.agentType = s.agent_type || ''; btn.dataset.sessionId = s.session_id || ''; }
 }
 document.addEventListener('coral:keep-full-access-changed', e => { const s = state.currentSession; if ($('agentic-panel-info')?.classList.contains('active') && s && s.type === 'live' && keepEventMatches(e.detail, s.session_id, normServer(currentServer()))) fillKeep(s, currentServer()); }); // listener-ok: one for the page's life, like the agent-selected one below
 
-function fillFields(info, server) {
-    const set = (id, v) => { $(id).textContent = v; };
-    set('info-agent-name', info.agent_name || ''); set('info-agent-type', info.agent_type || '');
+const HOME = /^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(?=[/\\]|$)/;
+/** A folder as a person writes it: the home folder is "~". The whole path stays on hover and under Technical. */
+export const shortPath = p => String(p || '').replace(HOME, '~');
+/** "4 min": how long the agent has been in its state (the list row's staleness); '' when the row has none. */
+export function sinceWords(sec) {
+    const n = Number(sec);
+    if (!Number.isFinite(n) || n < 0) return '';
+    return n < 60 ? 'under a minute' : n < 3600 ? `${Math.floor(n / 60)} min` : n < 86400 ? `${Math.floor(n / 3600)} h` : `${Math.floor(n / 86400)} d`;
+}
+function link(text, onClick) {
+    const a = Object.assign(document.createElement('a'), { href: '#', className: 'info-link', textContent: text });
+    a.addEventListener('click', e => { e.preventDefault(); onClick(a); }); // listener-ok: a link this tab makes for one value, gone when the fields are filled again
+    return a;
+}
+
+function fillFields(info, server, s) {
+    const row = (s && state.liveSessions.find(x => x.session_id === s.session_id && sessionServer(x) === server)) || s || {};
+    const set = (id, v) => { $(id).textContent = v; }, show = (id, on) => setHidden($(id), !on);
+    set('info-agent-name', info.agent_name || '');
+    const st = sessionStateInfo(row), since = sinceWords(row.staleness_seconds);
+    $('info-dot').className = `${terminalDotClass(row)} info-dot`; $('info-dot').setAttribute('aria-label', st.label); set('info-state', since ? `${st.label} · ${since}` : st.label);
+    const model = modelDisplayName(info.model || row.model, row.model_display);
+    set('info-agent-type', [info.agent_type === 'claude' ? 'Claude Code' : typeName(info.agent_type) || info.agent_type || '', model].filter(Boolean).join(' · '));
     set('info-tmux-session', info.tmux_session_name || ''); set('info-tmux-command', info.tmux_command || '');
     // Coral's own terminal (pty) has no tmux session to attach to: an empty code box says nothing, so the row says why and where tmux is chosen (#10291)
     const hasAttach = !!info.tmux_command;
     $('info-tmux-command').hidden = !hasAttach; $('info-copy-btn').hidden = !hasAttach; $('info-attach-note').hidden = hasAttach;
     set('info-working-dir', info.working_directory || ''); set('info-log-path', info.log_path || ''); set('info-pane-title', info.pane_title || '');
-    set('info-git-branch', info.git_repo && info.git_branch ? `${info.git_repo} : ${info.git_branch}` : (info.git_branch || '—'));
+    show('info-row-folder', !!info.working_directory); set('info-folder', shortPath(info.working_directory)); $('info-folder').title = info.working_directory || '';
+    const branch = info.git_repo && info.git_branch ? `${info.git_repo} : ${info.git_branch}` : (info.git_branch || '');
+    show('info-row-branch', !!branch); set('info-git-branch', branch); // no git: no row, not a dash
     const hash = info.git_commit_hash ? info.git_commit_hash.substring(0, 8) : '';
-    set('info-git-commit', hash ? `${hash} ${info.git_commit_subject || ''}` : '—');
-    const promptShown = !!info.prompt;
-    $('info-prompt').textContent = promptShown ? info.prompt : ''; setHidden($('info-prompt-label'), !promptShown); setHidden($('info-prompt'), !promptShown);
+    show('info-row-commit', !!hash); set('info-git-hash', hash); set('info-git-commit', hash ? (info.git_commit_subject || '') : '');
+    const promptShown = !!info.prompt, pr = $('info-prompt');
+    pr.textContent = promptShown ? info.prompt : ''; pr.classList.add('info-clamp'); setHidden($('info-prompt-block'), !promptShown);
+    const more = $('info-prompt-more'); more.setAttribute('aria-expanded', 'false'); setText(more, 'Show more'); setHidden(more, true);
+    if (promptShown) requestAnimationFrame(() => { if (pr.isConnected && pr.scrollHeight > pr.clientHeight + 1) setHidden(more, false); }); // only a prompt that is cut has Show more
     const boardShown = !!info.board_name, boardVal = $('info-board');
-    setHidden($('info-board-label'), !boardShown); setHidden(boardVal, !boardShown);
-    boardVal.replaceChildren();
-    if (boardShown) {
-        const link = document.createElement('a');
-        link.href = '#'; link.textContent = info.board_label || keyLabel(identityKey(server, info.board_name));
-        link.style.cssText = 'color:var(--accent);cursor:pointer;text-decoration:underline';
-        link.addEventListener('click', e => { e.preventDefault(); if (window.selectBoardProject) window.selectBoardProject(identityKey(server, info.board_name)); }); // listener-ok: a link this tab makes for one board, gone when the fields are filled again
-        boardVal.append(link);
-    }
+    show('info-row-board', boardShown); boardVal.replaceChildren();
+    if (boardShown) boardVal.append(link(info.board_label || keyLabel(identityKey(server, info.board_name)), () => { if (window.selectBoardProject) window.selectBoardProject(identityKey(server, info.board_name)); }));
+    const t = row.board_task, taskBoard = sessionTeamKey(row);
+    show('info-row-task', true); $('info-task').replaceChildren();
+    if (t && t.id) $('info-task').append(link(t.title || `Task ${t.id}`, a => importOnce('./task_navigation.js').then(m => m.openTask(taskBoard, String(t.id), a))), Object.assign(document.createElement('span'), { className: 'info-quiet', textContent: ` task #${Number(t.id)}` }));
+    else $('info-task').textContent = 'No task';
+    updateInstrSub();
 }
+
+/** "1 prompt · 4 files" for the Instructions and memory heading, from what is shown. */
+function updateInstrSub() {
+    const files = $('info-memory')?.querySelectorAll('li').length || 0, prompt = !$('info-prompt-block')?.hidden;
+    const parts = [prompt ? '1 prompt' : '', files && $('info-memory').querySelector('button') ? `${files} file${files === 1 ? '' : 's'}` : ''].filter(Boolean);
+    if ($('info-instr-sub')) $('info-instr-sub').textContent = parts.join(' · ');
+}
+
+const FOLD_KEY = 'coral.info-sections', FOLD_DEFAULT = { reminders: true, instr: true, tools: true, tech: false };
+const folds = () => { try { return { ...FOLD_DEFAULT, ...JSON.parse(browserLocal.getItem(FOLD_KEY) || '{}') }; } catch { return { ...FOLD_DEFAULT }; } };
+function setFold(sec, open) {
+    const btn = $(`info-sec-${sec}-toggle`); if (!btn) return;
+    btn.setAttribute('aria-expanded', String(open)); setHidden($(`info-sec-${sec}-body`), !open);
+}
+/** Each section remembers whether it was open, for every agent (Technical starts closed, the others open). */
+function applyFolds() { for (const [k, v] of Object.entries(folds())) setFold(k, v); }
+document.addEventListener('click', e => { // listener-ok: one lazy listener for the tab's section heads
+    const btn = e.target.closest?.('.info-sec-toggle'); if (!btn || !btn.closest('#info-tab')) return;
+    const sec = btn.closest('.info-sec').dataset.sec, open = btn.getAttribute('aria-expanded') !== 'true';
+    setFold(sec, open);
+    try { browserLocal.setItem(FOLD_KEY, JSON.stringify({ ...folds(), [sec]: open })); } catch { /* storage off: the fold still works for this look */ }
+});
+applyFolds();
 
 /** Fills the tab for the agent on screen. Called when the tab is shown and when another agent is picked while it is open. */
 export async function showInfoTab() {
@@ -110,7 +169,7 @@ export async function showInfoTab() {
         const info = await resp.json();
         if (!current()) return;
         if (info.error) { showToast(info.error, true); say(info.error); return; }
-        say(''); fillFields(info, server); fillKeep(s, server); showGrid();
+        say(''); fillFields(info, server, s); fillKeep(s, server); showGrid();
     } catch (e) {
         if (!current()) return;
         showToast('Failed to load session info', true); say('Could not load this agent\'s info.');
@@ -122,17 +181,19 @@ export async function showInfoTab() {
     if (!current()) return;
     if (s.agent_type !== 'terminal') await importOnce('./agent_reminders.js').then(async m => {
         const host = $('info-reminders'); if (!host || !current()) return;
-        const box = document.createElement('div'); await m.mountAgentReminders(box, sessionTeamKey(s), { ...s, subscriber_id: s.board_subscriber_id || s.subscriber_id }).catch(() => null);
+        const box = document.createElement('div'); await m.mountAgentReminders(box, sessionTeamKey(s), { ...s, subscriber_id: s.board_subscriber_id || s.subscriber_id }, { count: $('info-reminders-count'), action: $('info-reminders-action'), labelledBy: 'info-sec-reminders-toggle' }).catch(() => null);
         if (current() && box.firstChild) {
             host.replaceChildren(box.firstChild);
             if (focusRemindersFor === s) {
                 focusRemindersFor = null;
-                const title = host.querySelector('h3');
-                title.tabIndex = -1; title.scrollIntoView({ block: 'start' }); title.focus({ preventScroll: true });
+                setFold('reminders', true);
+                const title = $('info-sec-reminders-toggle');
+                title.scrollIntoView({ block: 'start' }); title.focus({ preventScroll: true });
             }
         }
     }).catch(() => {});
-    await Promise.all([loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills, memory: ROWS.memory } })]);
+    await Promise.all([loadMcp(name, sid, server, current), loadAgentSections({ name, sid, server, current, fetchJson: getJson, rows: { skills: ROWS.skills } })]);
+    if (current()) { updateInstrSub(); showFiles(false); }
 }
 
 /** Another agent (or computer) was picked: what is on screen or still on its way belongs to the one before, so it is dropped now, and the tab, when it is the open one, reads the new agent. showInfoTab is not called only by switching to the tab (UI Reviewer, #13917). */
@@ -149,13 +210,24 @@ export function openInfoTab() {
     window.switchAgenticTab?.('info', 'top');
 }
 
-export function copyInfoCommand() {
-    const text = $('info-tmux-command').textContent;
-    navigator.clipboard.writeText(text).then(() => {
-        showToast('Copied to clipboard');
-    }).catch(() => {
-        showToast('Failed to copy', true);
-    });
+const copy = text => navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard')).catch(() => showToast('Failed to copy', true));
+/** The tab's small actions (data-act on a button): Copy command, Copy folder, Copy log path, Open log, and the two Show more / Show all toggles. */
+export function infoAction(el) {
+    const act = el.dataset.act, text = id => $(id).textContent;
+    if (act === 'command') copy(text('info-tmux-command'));
+    else if (act === 'folder') copy($('info-working-dir').textContent);
+    else if (act === 'log') copy(text('info-log-path'));
+    else if (act === 'open-log') importOnce('./preview_pane.js').then(m => m.openPreviewTab(text('info-log-path')));
+    else if (act === 'prompt') { const open = el.getAttribute('aria-expanded') !== 'true'; $('info-prompt').classList.toggle('info-clamp', !open); el.setAttribute('aria-expanded', String(open)); el.textContent = open ? 'Show less' : 'Show more'; }
+    else if (act === 'files') { const open = el.getAttribute('aria-expanded') !== 'true'; el.setAttribute('aria-expanded', String(open)); showFiles(open); }
+}
+const FILES_SHOWN = 6;
+/** More than six files: the first six, then "Show all N". */
+function showFiles(all) {
+    const lis = [...$('info-memory').children], more = $('info-memory-more');
+    lis.forEach((li, i) => { li.hidden = !all && i >= FILES_SHOWN; });
+    setHidden(more, lis.length <= FILES_SHOWN); more.textContent = all ? 'Show fewer' : `Show all ${lis.length}`;
+    more.setAttribute('aria-expanded', String(all));
 }
 
 /** The header and /reminders open the same shared section, including team agents. */
