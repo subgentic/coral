@@ -15,7 +15,7 @@ for(const [width,theme] of [[1280,'light'],[390,'light'],[320,'light'],[1280,'da
  await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
  await waitFor(`document.querySelectorAll('.nl-file').length===12`,'ten producer files, its starred file and the replied file are loaded');
  const headings=await ev(`[...document.querySelectorAll('.nl-group-head .nl-title')].map(n=>n.textContent)`);
- assert.ok(headings.some(t=>/Update reliability/.test(t))&&headings.some(t=>/Accessibility/.test(t))&&headings.includes('Not tied to a goal'),JSON.stringify(headings));
+ assert.ok(headings.some(t=>/Update reliability/.test(t))&&headings.some(t=>/Accessibility/.test(t))&&!headings.some(t=>/not tied to a goal/i.test(t)),JSON.stringify(headings)); // a file with no goal is its own row, no group for it (task #23894)
  assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>n.hidden)`),'review-only groups start folded');
  await ev(`document.querySelector('.inbox-fold-all').click();true`);
  assert.ok(await ev(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`),'fold-all reveals every review group');

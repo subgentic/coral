@@ -122,7 +122,7 @@ function goalHead(key, rs, x, open, onToggle, own = null) {
     const note = own ? String(x.parts(own).detail || '').replace(/^from [^·]+(?: · |$)/, '').trim() : ''; // the goal's own record (its close) is the head, not a row under it: its words join the head's line (Gemini's MUST-3 on task #22405)
     const reopen = own?.action === 'goal_close' ? (x.moreFor ? x.moreFor(own) : []).find(m => m.label === 'Reopen goal') : null;
     return { kind: 'goal', key: `g:${key}`, cls: 'al-row al-group-head', data: { groupKey: key },
-        id: linked ? r.goal_id : undefined, title: linked ? r.goal_title || `Goal #${r.goal_id}` : 'Not tied to a goal',
+        id: linked ? r.goal_id : undefined, title: r.goal_title || `Goal #${r.goal_id}`,
         open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words (#id and title), as a task head is
         context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, ...(note ? [{ quote: note }] : [])], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
         status: linked && st ? { text: st[0], tone: st[1] } : undefined, agent: linked && driver ? { name: String(driver), run: x.openAgent ? () => x.openAgent(String(driver)) : undefined } : undefined,
@@ -160,8 +160,9 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
     const goalKey = r => (r.goal_id ? `${goalTeamOf(r)}|${r.goal_id}` : 'none'); // a goal is its team's
     const goals = new Map();
     for (const r of rows) { const k = goalKey(r); if (!goals.has(k)) goals.set(k, []); goals.get(k).push(r); }
-    const list = rowList({ tag: 'div', label: x.label || 'Activity', fold: true, cls: 'al-list' }), nodes = [];
+    const list = rowList({ tag: 'div', label: x.label || 'Activity', fold: true, cls: 'al-list' }), units = [];
     for (const [k, rs] of goals) {
+        if (k === 'none') { for (const r of rs) units.push({ at: r.at, nodes: [build(toRow(r, x, { depth: 0, links: 'all' }))] }); continue; } // an action with no goal is a row of its own among the goals, not a "Not tied to a goal" group (task #23894)
         const id = k.replace(/[^\w-]/g, '_'), open = !folds.has(k), body = groupBody(`al-g-${id}`, open), goalTeam = goalTeamOf(rs[0]);
         const isOwn = r => r.goal_id && r.item_kind === 'goal' && String(r.item_id) === String(r.goal_id), own = rs.filter(isOwn).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] || null;
         const head = build(goalHead(id, rs, x, open, on => { if (on) folds.delete(k); else folds.add(k); }, own));
@@ -174,8 +175,9 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
                 return { at: newest, nodes: out }; })];
         kids.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); // newest first; a task sorts by its newest child (spec section 8)
         body.append(...kids.flatMap(c => c.nodes));
-        nodes.push(head, body);
+        units.push({ at: rs.reduce((a, b) => (Date.parse(b.at) > Date.parse(a) ? b.at : a), rs[0].at), nodes: [head, body] });
     }
-    swapRows(list, nodes);
+    units.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); // goals and loose actions newest first, a goal by its newest action
+    swapRows(list, units.flatMap(u => u.nodes));
     return list;
 }

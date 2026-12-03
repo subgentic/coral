@@ -1,6 +1,6 @@
 const { setNeedsToggle } = require('./helpers/needs_toggle');
 // #22094 approved v19, on the shared row library since task #22474 (mock v4): real Inbox mounts; invented sources, asks and files. One list with no sections or subheads: goal heads newest first
-// (items not tied to a goal last), each folding its rows; the permission prompts sit under their goal, with a task's items under its row (Show tasks On). Kind icons, New, source links, bulk read,
+// (an item with no goal a row of its own among them by time, task #23894), each folding its rows; the permission prompts sit under their goal, with a task's items under its row (Show tasks On). Kind icons, New, source links, bulk read,
 // fold all, Group by None (flat, newest first), the library's ⋯ menu on a phone, both themes and 200% text.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {connect}=require('./agent_view_harness'),{coralReady,framesJs}=require('./helpers/wait');
@@ -35,7 +35,9 @@ for(const width of [1280,390]){
  assert.match(await ev(`document.querySelector('.nl-summary').textContent`),/9 items.*4 new/,'summary keeps both unanswered permissions New despite an attempted read mark');
  assert.equal(await ev(`document.querySelectorAll('.needs-ledger .nl-section, .needs-ledger .nl-subhead').length`),0,'one list: no sections and no subheads');
  const heads=await ev(`[...document.querySelectorAll('.nl-group-head')].map(h=>h.querySelector('.nl-title').textContent.replace(/^(#\\d+)/,'$1 ')+'|'+h.querySelector('.nl-group-toggle').getAttribute('aria-expanded'))`);
- assert.deepEqual(heads,['Checkout redesign: one page, guest checkout first|true','Checkout redesign: one page, guest checkout first|true','Spring sale emails (three sends)|false','Not tied to a goal|true'],'goal heads newest first, items not tied to a goal last; a group with a prompt or a question opens, the files-only one folds: '+JSON.stringify(heads));
+ assert.deepEqual(heads,['Checkout redesign: one page, guest checkout first|true','Checkout redesign: one page, guest checkout first|true','Spring sale emails (three sends)|false'],'goal heads newest first; a group with a prompt or a question opens, the files-only one folds: '+JSON.stringify(heads));
+ const top=await ev(`[...new Set([...document.querySelector('.nl-list').querySelectorAll('.nl-group-head, .nl-row')].filter(n=>!n.closest('.nl-group-body')))].map(n=>n.classList.contains('nl-group-head')?'goal':/Two image questions/.test(n.textContent)?'loose ask':'?')`);
+ assert.deepEqual(top,['goal','goal','loose ask','goal'],'the ask with no goal (20 h old) is a row of its own between the goals by time, no "Not tied to a goal" group (task #23894): '+JSON.stringify(top));
  assert.ok(await ev(`[...document.querySelectorAll('.nl-permission')].length===2&&[...document.querySelectorAll('.nl-permission')].every(r=>/Checkout redesign/.test(r.closest('.nl-group-body')?.previousElementSibling?.querySelector('.nl-title')?.textContent||''))`),'each permission prompt sits under its goal head');
  assert.equal(await ev(`document.querySelector('.nl-permission .ir-kind').getAttribute('aria-label')`),'Permission');assert.equal(await ev(`document.querySelector('.nl-question .ir-kind').getAttribute('aria-label')`),'Question');
  assert.ok(await ev(`[...document.querySelectorAll('.nl-question-box')].every(n=>!n.textContent.includes('@Operator'))`));

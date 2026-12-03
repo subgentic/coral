@@ -52,7 +52,7 @@ const PLAN = 'Plan for the Reading List app (task #1) — OK to proceed? 1) Scop
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 6`, `${w}: six rows (two agents, four questions)`, 8000);
 
             // Board questions now show their complete body immediately. There is no
-            // Show all/less control to hide words; keyboard folding belongs to the group.
+            // Show all/less control to hide words.
             const askRow = who => `[...document.querySelectorAll('#group-table-view .nl-question')].find(row => row.querySelector('.nl-meta .agent-link, .nl-meta .agent-name')?.textContent.trim() === ${JSON.stringify(who)})`;
             const words = who => ev(`(() => { const row = ${askRow(who)}; return row.querySelector('.nl-title').textContent + (row.querySelector('.nl-question-box') ? '\\n' + row.querySelector('.nl-question-box').textContent : ''); })()`);
             const designer = await words('Designer'), tester = await words('Tester');
@@ -63,14 +63,7 @@ const PLAN = 'Plan for the Reading List app (task #1) — OK to proceed? 1) Scop
             assert.equal(await ev(`${askRow('Dev')}.querySelector('.inbox-ask-expand')`), null, w + ': short board questions need no expansion control');
             const cap = await ev(`(() => { const row = ${askRow('Designer')}, q = row.querySelector('.nl-question-box'), p = document.createElement('span'); p.style.cssText = 'position:absolute;visibility:hidden;width:90ch;font:' + getComputedStyle(q).font; q.append(p); const ninety = p.getBoundingClientRect().width; p.remove(); const r = row.getBoundingClientRect(), next = row.nextElementSibling?.getBoundingClientRect(); return { width:q.getBoundingClientRect().width,ninety,overlap:!!next&&r.bottom>next.top+1,overflow:document.documentElement.scrollWidth>innerWidth+1 }; })()`);
             assert.ok(cap.width <= cap.ninety + 1 && !cap.overlap && !cap.overflow, w + ': full body stays readable and does not overlap the next row: ' + JSON.stringify(cap));
-            const key = async (name,code,num) => { await client.Input.dispatchKeyEvent({type:'keyDown',key:name,code,windowsVirtualKeyCode:num,text:name==='Enter'?'\r':' '}); await client.Input.dispatchKeyEvent({type:'keyUp',key:name,code,windowsVirtualKeyCode:num}); };
-            await ev(`document.querySelector('.nl-group-toggle').focus(); true`);
-            await key('Enter','Enter',13);
-            assert.equal(await ev(`document.activeElement.getAttribute('aria-expanded')`),'false',w + ': Enter folds the group while focus stays on its toggle');
-            await key(' ','Space',32);
-            assert.equal(await ev(`document.activeElement.getAttribute('aria-expanded')`),'true',w + ': Space reopens it without moving focus');
-            assert.equal(await words('Designer'),designer,w + ': folding never changes the full question');
-            assert.equal(await words('Tester'),tester,w + ': the other question stays complete');
+            assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .nl-question')].filter(r => r.closest('.nl-group-body')).length + document.querySelectorAll('#group-table-view .nl-group-toggle').length`), 0, w + ': questions with no goal are rows of their own, no group to fold (task #23894)');
             await shot(`ask-complete-${w}`);
         }
         console.log('needs_ask_expand: ok');

@@ -1,5 +1,5 @@
-// The Needs you list by keyboard alone (#17226, walk 56 and walk 79; the approved list of #22094 on the row library, task #22474: article.nl-row rows under the "Not tied to a goal" group head, itself a library row
-// .nl-group-head that is a stop of the list): Up and Down, Home and End move between the rows and the group head, a Dismiss by keyboard (the row's More menu Dismiss) leaves the keyboard on the next row (the previous at the end), never the page, and the focus ring of that button is drawn in full, not
+// The Needs you list by keyboard alone (#17226, walk 56 and walk 79; the approved list of #22094 on the row library, task #22474: article.nl-row rows; with no goal they have no group head
+// over them since task #23894): Up and Down, Home and End move between the rows, a Dismiss by keyboard (the row's More menu Dismiss) leaves the keyboard on the next row (the previous at the end), never the page, and the focus ring of that button is drawn in full, not
 // clipped by the row or the list. 1280 and 390 px; the agents are mocked (inbox_answer_keyboard's setup, two agents asking a question: a permission prompt has no Dismiss in the approved list, needs_ledger_browser).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,12 +42,12 @@ const { coralReady } = require('./helpers/wait');
             const where = () => ev(`(() => { const a = document.activeElement; if (!a || a === document.body) return 'the page (nothing)'; if (a.matches('.nl-row')) return 'row ' + (/qa-id/.test(a.dataset.needsKey) ? 'qa' : /dev-id/.test(a.dataset.needsKey) ? 'dev' : a.dataset.needsKey); if (a.matches('.nl-group-head')) return 'group ' + a.querySelector('.ir-title').textContent.trim(); return (a.getAttribute('aria-label') || a.textContent.trim()).slice(0, 40); })()`);
             await ev(`import((window.__coralStatic||'/static/')+'menu_button.js').then(()=>true)`);
             const stops = await ev(`[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view .nl-group-head')].filter(n => n.getClientRects().length).map(n => n.matches('.nl-row') ? 'row ' + (/qa-id/.test(n.dataset.needsKey) ? 'qa' : 'dev') : 'group ' + n.querySelector('.ir-title').textContent.trim())`);
-            if (JSON.stringify(stops.slice(0, 1)) !== JSON.stringify(['group Not tied to a goal']) || stops.length !== 3 || !stops.includes('row qa') || !stops.includes('row dev')) problems.push(`${w}: the list is the group head and the two rows (it is ${JSON.stringify(stops)})`);
+            if (stops.length !== 2 || !stops.includes('row qa') || !stops.includes('row dev')) problems.push(`${w}: the list is the two rows, no "Not tied to a goal" head over them (task #23894; it is ${JSON.stringify(stops)})`);
             await ev(`document.querySelector('#group-table-view .nl-row').focus(); true`);
             // (1) the arrows move between the rows and the group's button, Home and End to the ends
             const walk = [];
             for (const [k, code] of [['ArrowDown', 40], ['ArrowUp', 38], ['End', 35], ['Home', 36]]) { await key(k, code); walk.push(await where()); }
-            if (JSON.stringify(walk) !== JSON.stringify([stops[2], stops[1], stops[2], stops[0]])) problems.push(`${w}: Down, Up, End, Home move between the rows (the keyboard went ${JSON.stringify(walk)}, the stops are ${JSON.stringify(stops)})`);
+            if (JSON.stringify(walk) !== JSON.stringify([stops[1], stops[0], stops[1], stops[0]])) problems.push(`${w}: Down, Up, End, Home move between the rows (the keyboard went ${JSON.stringify(walk)}, the stops are ${JSON.stringify(stops)})`);
             if (!mobile) {
                 // (2) the focus ring of the row's Dismiss is drawn whole: an outline of 2 px or more, inside every box that clips
                 // Tab reaches More; Enter and ArrowDown reach its Dismiss

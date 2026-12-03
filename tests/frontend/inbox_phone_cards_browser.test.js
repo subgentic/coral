@@ -36,8 +36,8 @@ const { coralReady, nextFrame } = require('./helpers/wait');
             await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-file').length===2`,at+'two ledger files');
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge')?.textContent==='2'`,at+'two unread files count');
-            await ev(`document.querySelector('.nl-phone-count').click();document.querySelector('.inbox-fold-all').click();true`);
-            await waitFor(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`,at+'both review groups open');
+            await ev(`document.querySelector('.nl-phone-count').click();if([...document.querySelectorAll('.nl-group-body')].some(n=>n.hidden))document.querySelector('.inbox-fold-all').click();true`); // the one goal group opens by itself: the file with no goal is a row of its own beside it (task #23894)
+            await waitFor(`[...document.querySelectorAll('.nl-group-body')].every(n=>!n.hidden)`,at+'the goal group open');
             const tools=await ev(`(() => {const n=document.querySelector('.nl-visible-group > button'),r=n.getBoundingClientRect();return{left:r.left,right:r.right,w:r.width,h:r.height};})()`);
             check(tools.left>=0&&tools.right<=w+1&&tools.w>=44&&tools.h>=44,at+'Group by stays a reachable 44px control inside the tools: '+JSON.stringify(tools));
             await ev(`document.querySelector('.nl-phone-count').click();true`);
