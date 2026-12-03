@@ -94,47 +94,76 @@
                 </div>
                 <!-- Info tab (#13917): the agent's session info (it was the Info dialog), then its MCP servers, skills and memory, read-only (info_tab.js) -->
                 <div id="agentic-panel-info" class="agentic-panel">
-                    <div class="agent-sections" id="info-tab" role="region" aria-label="Info: session, MCP servers, skills and memory">
+                    <div class="agent-sections" id="info-tab" role="region" aria-label="Info: summary, reminders, instructions and memory, skills and tools, technical details">
                         <p class="agent-sections-note" id="info-tab-note" role="status" hidden></p>
-                        <div id="info-reminders"></div>
-                        <dl class="info-grid session-info-grid" id="info-tab-grid">
-                            <dt>Agent Name</dt>
-                            <dd id="info-agent-name" class="info-value-emphasis"></dd>
-                            <dt>Agent Type</dt>
-                            <dd id="info-agent-type"></dd>
-                            <dt>Tmux Session</dt>
-                            <dd id="info-tmux-session" class="info-value-mono"></dd>
-                            <dt>Attach Command</dt>
-                            <dd class="info-command-row">
-                                <code id="info-tmux-command" class="info-code-block"></code>
-                                <button class="btn btn-small copy-btn" id="info-copy-btn" data-on-click="m-copy-info-command" title="Copy to clipboard">Copy</button>
-                                <span id="info-attach-note" hidden>This agent runs in Coral's own terminal, so there is nothing to attach to. <button type="button" class="cni-link" data-on-click="m-open-terminal-settings">Use tmux in Settings</button> to attach from your own terminal.</span>
-                            </dd>
-                            <dt>Working Directory</dt>
-                            <dd id="info-working-dir" class="info-value-path"></dd>
-                            <dt>Log Path</dt>
-                            <dd id="info-log-path" class="info-value-path"></dd>
-                            <dt>Pane Title</dt>
-                            <dd id="info-pane-title"></dd>
-                            <dt>Branch</dt>
-                            <dd id="info-git-branch"></dd>
-                            <dt>Latest Commit</dt>
-                            <dd id="info-git-commit"></dd>
-                            <dt id="info-prompt-label" hidden>Prompt</dt>
-                            <dd id="info-prompt" class="info-text-block" hidden></dd>
-                            <dt id="info-board-label" hidden>Message Board</dt>
-                            <dd id="info-board" hidden></dd>
-                            <dt id="info-mode-label" hidden>Mode</dt>
-                            <dd id="info-mode" hidden></dd>
-                            <dt id="info-keep-label" hidden>Full access on restart</dt>
-                            <dd id="info-keep" hidden><span id="info-keep-text"></span> <button type="button" id="info-keep-off" data-on-click="agent-keep-full-access" data-mode="off" hidden>Turn off</button></dd>
-                            <dt id="info-mcp-label" hidden>MCP servers</dt>
-                            <dd id="info-mcp" class="info-text-block" hidden></dd>
-                            <dt id="info-skills-label" hidden>Skills loaded</dt>
-                            <dd id="info-skills" class="info-text-block" hidden></dd>
-                            <dt id="info-memory-label" hidden>Memory and instructions</dt>
-                            <dd id="info-memory" class="info-text-block" hidden></dd>
-                        </dl>
+                        <div id="info-tab-grid" class="info-body" hidden>
+                            <div class="info-sum">
+                                <div class="info-top"><span id="info-dot" class="info-dot" role="img"></span><h2 id="info-agent-name" class="info-name"></h2><span id="info-state" class="info-state"></span></div>
+                                <dl class="info-kvs">
+                                    <div class="info-kv" id="info-row-type"><dt>Runs on</dt><dd id="info-agent-type"></dd></div>
+                                    <div class="info-kv" id="info-row-board" hidden><dt>Team</dt><dd id="info-board"></dd></div>
+                                    <div class="info-kv" id="info-row-task" hidden><dt>Task</dt><dd id="info-task"></dd></div>
+                                    <div class="info-kv" id="info-row-folder" hidden><dt>Folder</dt><dd><span id="info-folder" class="info-path"></span><button type="button" class="info-ico-act" id="info-copy-folder" data-on-click="m-info-act" data-act="folder" aria-label="Copy the folder path"><svg viewBox="0 0 16 16" class="info-ic" aria-hidden="true"><rect x="5" y="5" width="8" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></dd></div>
+                                    <div class="info-kv" id="info-row-branch" hidden><dt>Branch</dt><dd id="info-git-branch" class="info-path"></dd></div>
+                                    <div class="info-kv" id="info-row-commit" hidden><dt>Last commit</dt><dd><span id="info-git-hash" class="info-path"></span> <span id="info-git-commit" class="info-clip"></span></dd></div>
+                                    <div class="info-kv" id="info-row-perm" hidden><dt>Permissions</dt><dd><span id="info-mode"></span><span id="info-keep" class="info-quiet" hidden><span id="info-keep-sep"> · </span><span id="info-keep-text"></span></span> <button type="button" id="info-keep-off" class="info-act" data-on-click="agent-keep-full-access" data-mode="off" hidden>Turn off</button></dd></div>
+                                </dl>
+                            </div>
+                        <section class="info-sec" id="info-sec-reminders" data-sec="reminders">
+                            <div class="info-sec-head">
+                                <h3 class="info-sec-title"><button type="button" class="info-sec-toggle" id="info-sec-reminders-toggle" aria-expanded="true" aria-controls="info-sec-reminders-body"><svg viewBox="0 0 16 16" class="info-chev" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reminders</span><span class="info-count" id="info-reminders-count"></span></button></h3><span class="info-sec-action" id="info-reminders-action"></span>
+                            </div>
+                            <div class="info-sec-body" id="info-sec-reminders-body">
+                                <div id="info-reminders"></div>
+                            </div>
+                        </section>
+                        <section class="info-sec" id="info-sec-instr" data-sec="instr">
+                            <div class="info-sec-head">
+                                <h3 class="info-sec-title"><button type="button" class="info-sec-toggle" id="info-sec-instr-toggle" aria-expanded="true" aria-controls="info-sec-instr-body"><svg viewBox="0 0 16 16" class="info-chev" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Instructions and memory</span><span class="info-sub" id="info-instr-sub"></span></button></h3>
+                            </div>
+                            <div class="info-sec-body" id="info-sec-instr-body">
+                                <div id="info-prompt-block" hidden>
+                                    <div class="info-lab">Prompt</div>
+                                    <p id="info-prompt" class="info-prompt info-clamp"></p>
+                                    <button type="button" class="info-act" id="info-prompt-more" data-on-click="m-info-act" data-act="prompt" aria-expanded="false" hidden>Show more</button>
+                                </div>
+                                <div id="info-memory-block" hidden>
+                                    <div class="info-lab" id="info-memory-label">Files it reads</div>
+                                    <ul id="info-memory" class="info-files"></ul>
+                                    <button type="button" class="info-act" id="info-memory-more" data-on-click="m-info-act" data-act="files" hidden></button>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="info-sec" id="info-sec-tools" data-sec="tools">
+                            <div class="info-sec-head">
+                                <h3 class="info-sec-title"><button type="button" class="info-sec-toggle" id="info-sec-tools-toggle" aria-expanded="true" aria-controls="info-sec-tools-body"><svg viewBox="0 0 16 16" class="info-chev" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Skills and tools</span></button></h3>
+                            </div>
+                            <div class="info-sec-body" id="info-sec-tools-body">
+                                <dl class="info-kvs">
+                                    <div class="info-kv" id="info-skills-label" hidden><dt>Skills loaded</dt><dd id="info-skills"></dd></div>
+                                    <div class="info-kv" id="info-mcp-label" hidden><dt>MCP servers</dt><dd id="info-mcp"></dd></div>
+                                </dl>
+                            </div>
+                        </section>
+                        <section class="info-sec" id="info-sec-tech" data-sec="tech">
+                            <div class="info-sec-head">
+                                <h3 class="info-sec-title"><button type="button" class="info-sec-toggle" id="info-sec-tech-toggle" aria-expanded="false" aria-controls="info-sec-tech-body"><svg viewBox="0 0 16 16" class="info-chev" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Technical</span><span class="info-sub">session, log, attach command</span></button></h3>
+                            </div>
+                            <div class="info-sec-body" id="info-sec-tech-body" hidden>
+                                <dl class="info-kvs info-kvs-stack">
+                                    <div class="info-kv"><dt>Session</dt><dd id="info-tmux-session" class="info-path"></dd></div>
+                                    <div class="info-kv"><dt>Terminal title</dt><dd id="info-pane-title"></dd></div>
+                                    <div class="info-kv"><dt>Folder, full path</dt><dd id="info-working-dir" class="info-path"></dd></div>
+                                    <div class="info-kv"><dt>Log</dt><dd><span id="info-log-path" class="info-path"></span><span class="info-acts"><button type="button" class="info-act" id="info-open-log" data-on-click="m-info-act" data-act="open-log">Open log</button><button type="button" class="info-act" id="info-copy-log" data-on-click="m-info-act" data-act="log">Copy path</button></span></dd></div>
+                                    <div class="info-kv"><dt>Attach from your own terminal</dt><dd>
+                                        <code id="info-tmux-command" class="info-cmd"></code>
+                                        <span class="info-acts"><button type="button" class="info-act" id="info-copy-btn" data-on-click="m-info-act" data-act="command">Copy command</button></span>
+                                        <span id="info-attach-note" hidden>This agent runs in Coral's own terminal, so there is nothing to attach to. <button type="button" class="cni-link" data-on-click="m-open-terminal-settings">Use tmux in Settings</button> to attach from your own terminal.</span>
+                                    </dd></div>
+                                </dl>
+                            </div>
+                        </section>
+                        </div>
                     </div>
                 </div>
                 <!-- Board chat panel -->

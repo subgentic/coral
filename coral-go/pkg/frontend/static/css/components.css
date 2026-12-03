@@ -823,73 +823,7 @@ input.check.mb-select-checkbox { margin-right: 8px; } /* the page class that pla
     font-size: var(--fs-base);
 }
 
-.session-info-grid {
-    grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
-    gap: 16px 24px;
-    align-items: start;
-}
-
-.session-info-grid dt {
-    padding-top: 8px;
-    line-height: var(--lh-ui);
-}
-
-.session-info-grid dd {
-    min-width: 0;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-    word-break: normal;
-    overflow-wrap: anywhere;
-}
-
-.session-info-grid > dt:first-child,
-.session-info-grid > dt:first-child + dd,
-.session-info-grid > dt:nth-child(3),
-.session-info-grid > dt:nth-child(3) + dd,
-.session-info-grid > dt:nth-child(5),
-.session-info-grid > dt:nth-child(5) + dd {
-    padding-top: 0;
-}
-
-.info-value-emphasis {
-    font-size: var(--fs-lg);
-    font-weight: var(--fw-strong);
-}
-
-.info-value-mono,
-.info-value-path {
-    font-family: var(--font-mono);
-    font-size: var(--fs-base);
-    line-height: var(--lh-ui);
-}
-
-.info-command-row {
-    flex-direction: row !important;
-    align-items: center !important;
-    gap: 12px !important;
-}
-
-.info-code-block {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: 100%;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    padding: 10px 12px !important;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary) !important;
-}
-
-.info-text-block {
-    white-space: pre-wrap;
-    line-height: var(--lh-ui);
-}
-
 /* The Info dialog's Memory row (#13209): one file per line, opened read-only on a click into a scrolling block under the list */
-.info-memory-open { display: block; width: 100%; min-height: 36px; padding: 6px 0; background: none; border: 0; font: inherit; text-align: left; color: var(--accent); text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
-@media (max-width: 767px), (pointer: coarse) { .info-memory-open { min-height: 44px; } } /* a touch size, as the shared buttons have (UI Reviewer, #13245) */
-.info-memory-open[aria-pressed="true"] { font-weight: var(--fw-strong); }
 
 .info-token-grid {
     display: grid;
@@ -938,24 +872,6 @@ input.check.mb-select-checkbox { margin-right: 8px; } /* the page class that pla
 }
 
 @media (max-width: 760px) {
-    .session-info-grid {
-        grid-template-columns: 1fr;
-        gap: 8px;
-    }
-
-    .session-info-grid dt {
-        padding-top: 0;
-    }
-
-    .session-info-grid dd {
-        margin-bottom: 6px;
-    }
-
-    .info-command-row {
-        flex-direction: column !important;
-        align-items: stretch !important;
-    }
-
     .info-token-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -979,9 +895,6 @@ input.check.mb-select-checkbox { margin-right: 8px; } /* the page class that pla
         text-align: left;
     }
 }
-
-/* The info dialog's Copy: a small .btn beside the command; .btn-small's own margin is for a button on its own line (#9313). */
-.copy-btn { margin: 0; flex: none; }
 
 /* ── Toast Notification ────────────────────────────────────── */
 
@@ -4067,13 +3980,6 @@ dialog.team-link-dialog::backdrop { background: rgba(var(--black-rgb), 0.5); }
 /* The dock panel clips its children; let long Info content scroll, including at 200% text. */
 .agent-sections { padding: 12px; min-width: 0; overflow-y: auto; }
 .agent-sections-note { margin: 0; color: var(--text-secondary); line-height: var(--lh-ui); }
-.agent-sections .session-info-grid { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
-.agent-sections .session-info-grid dt { padding-top: 12px; }
-.agent-sections .session-info-grid > dt:first-child { padding-top: 0; }
-.agent-sections .session-info-grid dd { margin: 0; }
-.agent-sections .info-command-row { flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; }
-.agent-sections .info-command-row .copy-btn { width: auto; align-self: flex-start; opacity: 1; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--control-border); }
-@media (max-width: 767px), (pointer: coarse) { .agent-sections .info-command-row .copy-btn { min-height: 44px; } } /* a touch size, as the shared buttons have */
 
 /* Phone Chat reserves Reply beside the head, before rows arrive (#23155). The fixed
    column prevents a late lazy button/style from changing row heights after bottom-pin. */

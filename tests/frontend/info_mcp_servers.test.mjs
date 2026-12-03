@@ -10,7 +10,7 @@ const dlg = await importUi('info_tab');
 
 assert.deepEqual(dlg.mcpLines(null), [], 'no answer: no row');
 assert.deepEqual(dlg.mcpLines({ supported: false, servers: [] }), [], 'a CLI Coral does not read: no row');
-assert.deepEqual(dlg.mcpLines({ supported: true, servers: [] }), ['None configured']);
+assert.deepEqual(dlg.mcpLines({ supported: true, servers: [] }), ['None set up']);
 assert.deepEqual(dlg.mcpLines({ supported: true, servers: [{ name: 'github', transport: 'http', scope: 'user' }, { name: 'files', transport: 'stdio', scope: 'project' }] }),
     ['github: http, user', 'files: stdio, project']);
 assert.deepEqual(dlg.mcpLines({ supported: true, truncated: true, servers: [{ name: 'a', transport: 'stdio', scope: 'user' }] }), ['a: stdio, user', 'and more']);
