@@ -144,6 +144,8 @@ Exit codes: `0` connected, `2` a permanent problem (no Coral Hub configured, a b
 
 Alternatively, forward the dashboard and use it as if you were on the server: `ssh -L 8420:localhost:8420 server`, then open `http://localhost:8420` (Settings > Coral Hub and remote access).
 
+**Setting up a Mac from a self-hosted Hub (SSH).** The set-up page takes a Mac with macOS 13 or later (Intel or Apple silicon) as well as Linux. The Hub installs the signed, notarized Mac server package of its own release under `~/.coral-server` and runs Coral as a launchd user agent (`dev.coral.server`): it needs the SSH user to be logged in at the Mac, it starts again at each login, its agents can use that user's login keychain, and **Stop** and **Remove** turn it off. Nothing runs at boot, and the installation never asks for a password. A Mac with macOS 12 or older is refused with the way that works instead: the Mac app with remote access, added by its address and API key (plain HTTP unless the Mac serves TLS, so use a trusted network or a tailnet). A Mac install is upgraded by the Hub, never by itself.
+
 ### At startup
 
 With only the build's default URL, Coral does not offer Coral Hub on its own (#3459): no **Connect to Coral Hub** screen in the dashboard (or the macOS and Windows apps, which show the dashboard) after the terms, no prompt in the terminal and no enrollment code in the log. The offer is on, for a server that has a Coral Hub URL and is not connected yet, when a URL is **given explicitly** (`--cloud-url <url>` or `CORAL_CLOUD_URL=<url>`: like `prompt`) or with `--cloud-connect` (or `CORAL_CLOUD_CONNECT`):
