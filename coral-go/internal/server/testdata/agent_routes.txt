@@ -749,6 +749,8 @@ b POST /api/member-grants
 b GET /api/relayed-grant-notices
 b POST /api/relayed-grant-notices/{id}/revoke
 b GET /api/cloud/devices/{kid}/signed-grants
+b GET /api/feedback
+b POST /api/feedback
 b GET /api/live/links
 b POST /api/live/links
 b PUT /api/live/links/{id}/views

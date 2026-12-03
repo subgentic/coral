@@ -31,6 +31,8 @@ func isAgentTool(r *http.Request) bool {
 // an API key, the signed command line). Each agent call is recorded in the identity report.
 var operatorOnlyRoutes = map[string]string{
 	"GET /api/live/links":                           "read the Coral Live links",
+	"GET /api/feedback":                             "read whether feedback can be sent through Coral Hub (#620)",
+	"POST /api/feedback":                            "send feedback or a bug report to Coral's makers through Coral Hub (#620)",
 	"POST /api/live/links":                          "create a Coral Live link",
 	"PUT /api/live/links/{id}/views":                "change a Coral Live link's views",
 	"GET /api/live/links/{id}/preview":              "read a Coral Live preview",

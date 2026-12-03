@@ -2220,6 +2220,15 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     markReady('inboxListDrawn'); // window.__coralReady (#12124)
 }
 
+/** The sidebar's search words, as a search of every chat (#10050, #10263): Inbox > All chats with the words in its box and the list read with them. Moved here from app_actions.js (#620), so it loads with the click. */
+export async function searchAllChats(q) {
+    rememberGroup('chats'); // asked for by name: the Inbox's reopen rule (Needs you first when something waits, the phone's landing) does not move it
+    window.switchNavTab('hub-inbox', { folder: 'chats' });
+    await openInboxGroup('chats');
+    await setInboxSearch(q);
+    const box = document.getElementById('agent-search-input');
+    if (box) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); } // the words moved to the chats search: the Agents box is empty again when the person goes back (#10512)
+}
 /** The group the Inbox opens on the next time it is shown, with nothing drawn (the Saved button names it before it switches to the tab, so the last group is not on screen first). */
 export function rememberGroup(name) { if (groupMeta(name)) { group = name; _asked = true; browserLocal.set(GROUP_KEY, name); } } // a folder asked for by name (Saved, Back to Saved) is the one the next show opens on, with something waiting or not
 

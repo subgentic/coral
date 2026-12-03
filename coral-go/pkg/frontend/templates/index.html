@@ -98,6 +98,8 @@
         <div class="top-bar-actions">
             <!-- #5275: the auto-update control, hidden until update_ui.js finds an update staged and verified (and only with the flag on) -->
             <button type="button" class="update-pill" id="update-pill" aria-haspopup="dialog" hidden><span class="update-dot" aria-hidden="true"></span><span class="update-long">Update and relaunch</span><span class="update-age"></span></button>
+            <!-- #620: feedback and bug reports (feedback.js, loaded on the first click); this computer's own Coral sends them on through Coral Hub. Not at a Hub's dashboard. -->
+            <button class="btn btn-quiet btn-icon btn-small top-bar-btn" id="feedback-btn" data-local-only data-on-click="m-feedback" title="Send feedback or report a bug" aria-label="Send feedback"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7l-3 2.5v-2.5H2.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/><path d="M8 5v2.5M8 9.5h.01"/></svg></button>
             <button class="btn btn-quiet btn-icon btn-small top-bar-btn" data-on-click="m-go-home" title="Home" aria-label="Home"><span class="material-icons top-bar-icon" aria-hidden="true">home</span></button>
             <button class="btn btn-quiet btn-icon btn-small top-bar-btn" id="panel-toggle-btn" data-on-click="m-toggle-agentic-panel" title="Files, tasks and notes" aria-label="Files, tasks and notes"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="1.5"/><line x1="10" y1="2" x2="10" y2="14"/></svg></button>
             <div class="top-bar-settings-wrapper">
@@ -117,6 +119,7 @@
                     </button>
                     <hr class="overflow-menu-divider" hidden>
                     <button class="menu-item overflow-menu-item" data-local-only data-on-click="m-computer-status">Computer status</button>
+                    <button class="menu-item overflow-menu-item" data-local-only data-on-click="m-feedback">Send feedback</button>
                     <button class="menu-item overflow-menu-item" data-on-click="m-appearance">
                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 1.5v13M1.5 8h13"/><path d="M3 3l10 10M13 3L3 13"/></svg>
                         Appearance

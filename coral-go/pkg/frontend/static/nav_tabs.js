@@ -109,6 +109,7 @@ function menuEntries(viewLabels = new Set(), phoneNav = false) {
     }
     out.push(settingsEntry, entry('palette', 'Appearance', { action: 'm-appearance' }));
     if (!cloud) out.push(entry('dns', 'Computer status', { action: 'm-computer-status' }));
+    if (!cloud) out.push(entry('rate_review', 'Send feedback', { action: 'm-feedback' })); // #620: the top bar's feedback icon is hidden on a phone
     if (!cloud) out.push(entry('system_update', 'Check for updates', { action: 'm-close-top-bar-settings-then-check-for-updates' }));
     if ((isHub() || cloud) && !viewLabels.has('Computers')) out.push(entry('dns', 'Computers', { action: 'm-close-top-bar-settings-then-show-servers-modal' })); // not twice: when the Servers view is one of the views above, two entries are named alike
     const account = document.getElementById('cloud-account-menu');
@@ -182,8 +183,12 @@ function layoutRow() {
     nav.querySelectorAll('.nav-more-wrap').forEach(n => n.remove());
     for (const t of all) t.el.classList.remove('nav-overflowed');
     _more = [];
+    const fb = document.getElementById('feedback-btn'), fbShow = v => { if (fb) fb.style.display = v ? '' : 'none'; }; // display-ok: #620 the feedback icon gives way before a tab does (the Menu has Send feedback); .btn-icon's display beats [hidden]
+    fbShow(true);
     if (isPhone()) return;
     const fits = () => nav.scrollWidth <= nav.clientWidth + 1;
+    if (fits()) return;
+    fbShow(false);
     if (fits()) return;
     const wrap = document.createElement('span');
     wrap.className = 'nav-more-wrap';

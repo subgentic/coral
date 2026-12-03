@@ -167,6 +167,7 @@ registerActions({
     'm-close-top-bar-settings-then-show-settings-modal': () => { window.__coral.closeTopBarSettings(); window.showSettingsModal(); },
     'm-close-top-bar-settings-then-show-shortcuts': () => { window.__coral.closeTopBarSettings(); importOnce('./shortcuts.js').then(m => m.showShortcuts()); },
     'm-computer-status': () => { window.__coral.closeTopBarSettings(); importOnce('./computer_status.js').then(m => m.showComputerStatus()); },
+    'm-feedback': () => { window.__coral.closeTopBarSettings(); importOnce('./feedback.js').then(m => m.showFeedback()); }, // #620
     'm-appearance': () => { window.__coral.closeTopBarSettings(); window.showSettingsModal('general'); },
     'm-close-top-bar-settings-then-stop-all-auto-accept': () => { window.__coral.closeTopBarSettings(); window.stopAllAutoAccept(); },
     'm-dismiss-auto-wake': () => { window.dismissAutoWake(); },
@@ -192,7 +193,7 @@ registerActions({
     'launch-chooser-show': () => { window.showLaunchModal(); },
     'launch-show': () => { window.showLaunchModal(); window._selectLaunchType('agent'); }, // New agent opens the one-page form, not the four cards (#15888)
     'agent-search-filter': el => window.filterLiveAgents(el.value),
-    'search-all-chats': () => { const q = (document.getElementById('agent-search-input')?.value || document.querySelector('#mobile-search-row input')?.value || '').trim(); /* the sidebar's box, or the phone's pill (the sidebar's is empty there) */ if (q) importOnce('./inbox_tab.js').then(async m => { (await importOnce('./inbox_sidebar.js')).rememberGroup('chats'); /* asked for by name: the Inbox's reopen rule (Needs you first when something waits, the phone's landing) does not move it */ window.switchNavTab('hub-inbox', { folder: 'chats' }); await m.selectInboxTab('chats'); await m.searchInboxFolder(q); const box = document.getElementById('agent-search-input'); if (box) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); } /* the words moved to the chats search: the Agents box is empty again when the person goes back (#10512) */ }); }, // the sidebar's search words, as a search of every chat: Inbox > All chats with the words in its box and the list read with them (#10050, #10263)
+    'search-all-chats': () => { const q = (document.getElementById('agent-search-input')?.value || document.querySelector('#mobile-search-row input')?.value || '').trim(); /* the sidebar's box, or the phone's pill (the sidebar's is empty there) */ if (q) importOnce('./inbox_sidebar.js').then(m => m.searchAllChats(q)); }, // the sidebar's search words, as a search of every chat (#10050, #10263); the rest is inbox_sidebar.js's searchAllChats, loaded on the click (#620: the start path stays the same size)
     'agent-search-key': (el, event) => window.agentSearchKey(event),
     'groups-toggle-all': el => { const kind = el.closest('.sidebar-pane')?.dataset.pane; if (kind && kind !== 'agents') toggleAllGroupFolds(kind); else toggleAllGroups(); }, // each tab's header folds its own groups (#7443)
     'display-panel-toggle': el => toggleDisplayPanel(el),

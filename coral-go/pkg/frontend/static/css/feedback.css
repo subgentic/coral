@@ -1,0 +1,40 @@
+/* The Send feedback dialog (#620, feedback.js): loaded with the dialog, not at start. */
+.feedback-dialog { max-height: calc(100dvh - 24px); margin: auto; padding: 0; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--dlg-radius); }
+.feedback-dialog::backdrop { background: var(--modal-backdrop); }
+.feedback-dialog .modal-body { display: flex; flex-direction: column; gap: 6px; max-height: 70dvh; overflow: auto; min-width: 0; overflow-wrap: anywhere; }
+.feedback-kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; padding: 0; border: 0; }
+.feedback-kinds legend { padding: 0; margin-bottom: 4px; font-weight: var(--fw-medium); }
+/* .modal-content label and input are blocks with a 12 px margin: a radio or tick box and its words are one row here */
+.feedback-dialog label.feedback-kind, .feedback-dialog label.feedback-check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 32px; margin: 0; cursor: pointer; color: var(--text-primary); font-weight: var(--fw-regular, 400); }
+.feedback-dialog label.feedback-kind input, .feedback-dialog label.feedback-check input { display: inline-block; width: auto; margin: 0; flex: none; }
+.feedback-dialog label.feedback-label { margin: 8px 0 0; color: var(--text-primary); }
+.feedback-dialog .feedback-message, .feedback-dialog .feedback-reply { margin-top: 0; }
+.feedback-message { width: 100%; min-height: 9em; resize: vertical; }
+.feedback-reply { width: 100%; }
+.feedback-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.feedback-count { text-align: end; }
+.feedback-included { margin: 0 0 4px 26px; font-size: var(--fs-md); }
+.feedback-included summary { cursor: pointer; color: var(--text-secondary); min-height: 28px; display: list-item; }
+.feedback-included-list { margin: 4px 0 6px; padding-inline-start: 1.2em; font-size: var(--fs-md); }
+.feedback-included-list li { margin: 2px 0; }
+.feedback-included-name { color: var(--text-secondary); }
+.feedback-status { margin: 4px 0 0; min-height: 1.4em; font-size: var(--fs-md); }
+.feedback-status.feedback-error { color: var(--error-text); }
+.feedback-unavailable { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.feedback-done-title { margin: 0; font-weight: var(--fw-medium); }
+.feedback-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.feedback-footer .feedback-email { margin-inline-end: auto; }
+.feedback-dialog .btn { min-height: 44px; }
+.feedback-dialog [aria-invalid="true"] { border-color: var(--error-text); }
+/* Images (#620 revision 2): the add button, the thumbnails with their Remove, and the dialog while a file is dragged over it */
+.feedback-images-box { display: flex; flex-direction: column; gap: 6px; }
+.feedback-dialog p.feedback-label { margin: 8px 0 0; font-weight: var(--fw-medium); }
+.feedback-images-row { display: flex; align-items: center; gap: 8px; }
+.feedback-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.feedback-thumbs:empty { display: none; }
+.feedback-thumb { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; }
+.feedback-thumb img { width: 96px; height: 72px; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-primary); }
+.feedback-dialog .feedback-thumb .btn { min-height: 32px; padding: 2px 10px; }
+.feedback-images-msg { color: var(--error-text); }
+.feedback-images-msg:empty { display: none; }
+.feedback-dialog.feedback-dropping { outline: 2px dashed var(--accent, var(--border)); outline-offset: -6px; }
