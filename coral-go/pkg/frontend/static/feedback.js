@@ -1,7 +1,7 @@
 /* Send feedback or a bug report (#620, the Operator's request): the top bar's feedback icon (and the phone menu's entry) opens this dialog. Send posts it to
  * this Coral (POST /api/feedback), which passes it on to its Coral Hub, and the Hub mails it to Coral's makers; the page never calls the Hub itself.
  *   GET  /api/feedback  -> { available, email, diagnostics }   available: this Coral has a Coral Hub to send through; email: the "Email us instead" address ('' hides the link)
- *   POST /api/feedback  { kind, message, reply_to?, include_diagnostics } -> { ok, id } | { error, code[, field] }
+ *   POST /api/feedback  { kind, message, reply_to?, include_diagnostics } -> { ok, id } | { error, code[, field] }, a limit with Retry-After when known
  *                       with images: multipart, that JSON as the "form" part and up to three "image" parts
  * "Email us instead" opens the person's own mail app with the same text (a mailto: link): nothing goes through Coral. Lazy: loaded on the first click. */
 import { el } from './dom_el.js';
@@ -15,13 +15,35 @@ const KINDS = Object.entries(KIND_WORDS);
 const IMAGE_LIMITS = { max: 3, max_bytes: 5 * 1048576, types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] }; // GET /api/feedback's, when it answers
 const kindWord = kind => (KIND_WORDS[kind] || KIND_WORDS.feedback).toLowerCase();
 
-/** The words the dialog shows for a failed send, by the server's code. */
-export function errorWords(code, serverWords, hasEmail) {
+/** When a limit ends, as the person reads a time: "3:45 PM", or with the day when it is not within the next 20 hours. */
+export function retryWords(seconds, now = Date.now()) {
+    const secs = Number(seconds);
+    if (!Number.isFinite(secs) || secs <= 0) return '';
+    const at = new Date(now + Math.ceil(secs) * 1000);
+    return secs > 20 * 3600 ? at.toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) : at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** The ASCII the Hub takes in a reply-to (printable, no space): the server says the same words when it refuses one. */
+export const REPLY_ASCII_WORDS = 'The reply-to email can use only plain ASCII letters, digits and symbols: no spaces, accents or other scripts.';
+export const replyToASCII = s => /^[!-~]*$/.test(s);
+
+const sentence = s => { const t = String(s || '').trim(); return t && !/[.!?]$/.test(t) ? t + '.' : t; };
+
+/** The words the dialog shows for a failed send, by the server's code; retryAfter is the limit's seconds (Retry-After), when known. */
+export function errorWords(code, serverWords, hasEmail, retryAfter) {
     const email = hasEmail ? ' You can also email us instead.' : '';
     switch (code) {
-        case 'rate_limited': case 'hub_rate_limited': return 'Too much feedback was sent from here in the last hour. Try again later.' + email;
+        case 'rate_limited': case 'hub_rate_limited': {
+            const when = retryWords(retryAfter);
+            return 'Too much feedback was sent from here for now. ' + (when ? `Try again after ${when}.` : 'Try again later.') + email;
+        }
         case 'feedback_unavailable': return 'This Coral has no Coral Hub to send feedback through.' + email;
-        case 'hub_refused': return (serverWords || 'Coral Hub did not take the feedback.') + email;
+        case 'hub_feedback_off': return 'Coral Hub is not taking feedback yet.' + email;
+        case 'hub_images_off': return sentence(serverWords || 'Coral Hub did not take the feedback with images') + ' You can send it without the images.' + email;
+        case 'hub_too_large': return 'Coral Hub found the feedback too large. Try fewer or smaller images.' + email;
+        case 'hub_unsupported': return 'This Coral and Coral Hub do not agree on how feedback is sent. Updating Coral may fix it.' + email;
+        case 'hub_mail_failed': return 'Coral Hub could not pass the feedback on just now. Try again later.' + email;
+        case 'hub_refused': return sentence(serverWords || 'Coral Hub did not take the feedback') + email;
         case 'offline': return 'Coral could not be reached. Check that it is running, then try again.' + email;
         default: return 'Coral Hub could not be reached. Try again in a moment.' + email;
     }
@@ -123,12 +145,14 @@ export async function showFeedback(opener = document.activeElement) {
         el('p', 'feedback-hint', 'Feedback is sent only when you press Send. It is separate from usage analytics, and is sent even when telemetry is turned off.'));
 
     const status = el('p', 'feedback-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+    // Coral Hub refused the images (its images switch is off): the person may send the rest without them, never automatically
+    const without = el('button', 'btn feedback-without-images', 'Send without images'); without.type = 'button'; without.id = 'feedback-without-images'; without.hidden = true;
     const unavailable = !info.available;
     const note = el('p', 'feedback-hint feedback-unavailable', infoFailed
         ? 'Coral could not be reached, so feedback cannot be sent from here right now.' + (email ? ' You can email us instead.' : '')
         : 'Sending from Coral needs Coral Hub, which is off on this Coral.' + (email ? ' You can email us instead.' : ''));
     note.hidden = !unavailable;
-    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, picsBox, diagRow, what, note, status);
+    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, picsBox, diagRow, what, note, status, without);
 
     const foot = el('div', 'modal-footer feedback-footer');
     const mail = el('a', 'btn btn-quiet feedback-email', 'Email us instead'); mail.id = 'feedback-email'; mail.hidden = !email; mail.rel = 'noopener';
@@ -196,7 +220,9 @@ export async function showFeedback(opener = document.activeElement) {
         if (sending || unavailable) return;
         const f = form();
         if (!f.message.trim()) { msg.setAttribute('aria-invalid', 'true'); say('Write a message to send.', true); msg.focus(); return; }
+        if (f.replyTo && !replyToASCII(f.replyTo)) { reply.setAttribute('aria-invalid', 'true'); say(REPLY_ASCII_WORDS, true); reply.focus(); return; }
         if (f.replyTo && !reply.checkValidity()) { reply.setAttribute('aria-invalid', 'true'); say('The reply-to email is not an email address.', true); reply.focus(); return; }
+        without.hidden = true;
         sending = true; send.disabled = true; send.textContent = 'Sending…'; say('Sending…', false);
         let res = null, data = {};
         try {
@@ -227,8 +253,14 @@ export async function showFeedback(opener = document.activeElement) {
             const box = data.field === 'message' ? msg : reply;
             box.setAttribute('aria-invalid', 'true'); say(data.error || 'Check this field.', true); box.focus(); return;
         }
-        say(errorWords(res ? data.code : 'offline', data.error, !!email), true);
+        say(errorWords(res ? data.code : 'offline', data.error, !!email, res?.headers.get('Retry-After')), true);
+        if (data.code === 'hub_images_off' && pics.length) { without.hidden = false; without.focus(); return; }
         if (email) mail.focus();
+    });
+    without.addEventListener('click', () => {
+        for (const p of pics.splice(0)) URL.revokeObjectURL(p.url);
+        drawPics(); refreshMail(); picsMsg.textContent = '';
+        body.requestSubmit();
     });
     cancel.addEventListener('click', () => d.close());
     d.addEventListener('close', () => { for (const p of pics) URL.revokeObjectURL(p.url); d.remove(); if (dialog === d) dialog = null; if (opener?.isConnected) opener.focus({ preventScroll: true }); }, { once: true });
