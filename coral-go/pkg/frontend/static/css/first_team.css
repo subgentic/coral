@@ -16,7 +16,7 @@
 .first-team-title { font-size: var(--ft-title); }
 .first-team-what { line-height: var(--lh-ui); }
 .first-team-state { display: flex; flex-direction: column; gap: 8px; }
-.first-team-status { display: flex; gap: 8px; line-height: var(--lh-ui); }
+.first-team-status { font-size: var(--fs-md); display: flex; gap: 8px; line-height: var(--lh-ui); }
 .first-team-mark { flex: none; width: 1em; font-weight: var(--fw-strong); }
 .first-team-mark.is-ok { color: var(--success); }
 .first-team-mark.is-warn { color: var(--warning); }
@@ -24,16 +24,18 @@
 .first-team .btn { margin: 0; }
 .first-team .first-team-go { min-height: 40px; padding-inline: 18px; font-size: var(--fs-lg); font-weight: var(--fw-strong); background: var(--ft-accent); color: var(--ft-accent-ink); border-color: var(--ft-accent); }
 .first-team .first-team-go:disabled { opacity: .45; }
-.first-team-note { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-ui); }
+.first-team-note { font-size: var(--fs-base); color: var(--text-muted); line-height: var(--lh-ui); }
 .first-team-error { color: var(--error); line-height: var(--lh-ui); overflow-wrap: anywhere; }
 .first-team-install { align-self: stretch; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .first-team-install h3 { font-size: var(--fs-base); }
-.first-team-command { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.first-team-command code { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-primary); overflow-wrap: anywhere; }
+.first-team-steps { padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--border); }
+.first-team-command { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.first-team-command code { flex: 0 1 auto; min-width: 0; font-size: var(--fs-base); padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-primary); overflow-wrap: anywhere; }
 .first-team-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 8px; }
 .first-team-ideas .btn { margin: 0; min-height: var(--control-touch-height, 44px); }
 @media (max-width: 600px) {
-    .first-team { margin: 0; padding: 14px; max-width: none; align-items: stretch; }
+    .first-team { margin: 0 2px; padding: 14px; max-width: none; align-items: stretch; }
     .first-team .first-team-go { width: 100%; min-height: var(--control-touch-height, 44px); }
+    .first-team-command .btn { min-height: var(--control-touch-height, 44px); }
     .first-team .first-team-again, .first-team .cni-link { align-self: flex-start; }
 }
