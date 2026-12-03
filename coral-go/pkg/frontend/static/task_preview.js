@@ -16,3 +16,11 @@ export async function mountTaskPreview(body, tab, hooks) {
         openGoal: id => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(tab.project, id)),
     });
 }
+
+/** A task's tab in the preview pane: "Loading task…" while it is read, a line when it cannot be (moved here from preview_pane.js, which every page loads). */
+export async function mountTaskTab(body, tab, hooks) {
+    body.replaceChildren();
+    const loading = document.createElement('p'); loading.className = 'goals-note'; loading.textContent = 'Loading task…'; body.append(loading);
+    const title = value => { tab.title = tab.filepath = value; hooks.tabs(); };
+    try { if (hooks.current()) await mountTaskPreview(body, tab, { ...hooks, title }); } catch { if (hooks.current()) loading.textContent = 'The task could not be loaded. Close it and try again.'; }
+}
