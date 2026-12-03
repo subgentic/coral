@@ -245,14 +245,6 @@
     background: var(--table-surface, var(--bg-elevated));
     opacity: 1;
 }
-.nl-direct-icon {
-    border: 1px dashed var(--text-muted);
-    border-radius: var(--radius-xl);
-    width: 10px;
-    height: 10px;
-    flex: 0 0 10px;
-    margin: 5px 4px 0;
-}
 .nl-phone-summary { display: none; }
 .nl-phone-chips { display: none; }
 @media(max-width:767px) {

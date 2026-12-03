@@ -1,7 +1,7 @@
 const { setNeedsToggle } = require('./helpers/needs_toggle');
 // #20101 (final walk, mock S2): Waiting on you is ordered by how long each row has waited, across kinds (a file for review, a question), newest first by default; it was grouped by kind. Failing-first.
 // #22094 / task #22474: the list is Needs you on the shared row library (needs_ledger.js, one .ir-list, rows .nl-row). Grouped by Goal (the default) there are no sections or subheads: the permission prompt
-// sits under its goal head like any other item (here the "Not tied to a goal" head, which counts it), and the rows read newest first across kinds; Group by: None gives the same rows flat, newest first.
+// sits under its goal head like any other item (here no goal: since task #23894 each such row is its own, no head over them), and the rows read newest first across kinds; Group by: None gives the same rows flat, newest first.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -34,7 +34,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.deepEqual(await order(), ['Q-newest', 'plan-newer', 'Q-perm', 'Q-middle', 'plan-oldest'], 'grouped: the prompt is not pinned; it sits under its goal head with the questions and files, newest first: ' + JSON.stringify(await order()));
         assert.equal(await ev(`document.querySelectorAll('${T} .nl-section, ${T} .nl-subhead').length`), 0, 'grouped: no sections and no subheads');
         const head = await ev(`(() => { const h = [...document.querySelectorAll('${T} .nl-group-head')]; return h.map(n => ({ title: n.querySelector('.nl-title')?.textContent.trim(), counts: n.querySelector('.ir-context')?.textContent.trim(), holds: [...(document.getElementById(n.querySelector('[data-ir-ctl=fold]')?.getAttribute('aria-controls')) || { querySelectorAll: () => [] }).querySelectorAll('.nl-row')].length })); })()`);
-        assert.deepEqual(head, [{ title: 'Not tied to a goal', counts: '1 permission · 2 questions · 2 to review · 5 new', holds: 5 }], 'grouped: one head over every row, counting the prompt with the questions and files: ' + JSON.stringify(head));
+        assert.deepEqual(head, [], 'grouped: rows with no goal have no head over them, no "Not tied to a goal" group (task #23894): ' + JSON.stringify(head));
+        assert.equal(await ev(`[...document.querySelectorAll('${T} .needs-ledger .nl-row')].filter(r => r.closest('.nl-group-body')).length`), 0, 'grouped: each row with no goal is a row of its own');
         await setNeedsToggle(ev, waitFor, false);
         await waitFor(`!!document.querySelector('${T} .needs-ledger') && !document.querySelector('${T} .nl-group-toggle') && document.querySelectorAll('${T} .needs-ledger .nl-row').length >= 5`, 'the flat list', 8000);
         assert.deepEqual(await order(), ['Q-newest', 'plan-newer', 'Q-perm', 'Q-middle', 'plan-oldest'], 'rows read by time waiting, newest first, across kinds: ' + JSON.stringify(await order()));
