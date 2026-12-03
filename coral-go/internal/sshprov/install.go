@@ -132,8 +132,19 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 	if arch != ArchAMD64 && arch != ArchARM64 {
 		return "", fail("install", "This computer's architecture is not supported yet.")
 	}
+	if t.OS == OSWindows && arch != ArchAMD64 {
+		return "", fail("install", "A Windows on Arm computer is not supported yet.")
+	}
+	if t.OS == OSWindows && in.Source != SourceUpload {
+		in.Source = SourceHub // the ZIP's members are read on this hub, from the bytes whose hash is the signed one, before anything is sent (#24046); the far computer never downloads it
+	}
 	tag := "v" + in.Version
 	asset := AssetName(t.OS, arch, in.Version)
+	pkgName := "package.tar.gz"
+	if t.OS == OSWindows {
+		pkgName = "package.zip"
+	}
+	var zipNames map[string]bool // the files a Windows package must unpack to
 	in.say("install", "running", "Installing the release this hub runs ("+tag+"), not another version.")
 
 	dir, err := os.MkdirTemp(in.TempDir, "coral-install-")
@@ -224,7 +235,13 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 			}
 			return "", fail("install", "The package this computer downloaded is not the one that was verified, so nothing was installed.")
 		}
-		if _, err := checkLocalPackage(pkgPath); err != nil {
+		if t.OS == OSWindows {
+			names, err := checkLocalZip(pkgPath)
+			if err != nil {
+				return "", fail("install", "The package holds paths that are not allowed, so nothing was installed.")
+			}
+			zipNames = names
+		} else if _, err := checkLocalPackage(pkgPath); err != nil {
 			return "", fail("install", "The package holds paths that are not allowed, so nothing was installed.")
 		}
 		local = f
@@ -270,7 +287,7 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 
 	// (d) the far side hashes what it received with sha256sum, and the hub compares.
 	in.say("install", "running", "Checking the package on the other computer.")
-	r, err := in.Runner.Run(ctx, t, CmdSha256, in.Version+"/package.tar.gz")
+	r, err := in.Runner.Run(ctx, t, CmdSha256, in.Version+"/"+pkgName)
 	if err != nil {
 		return "", connectErr(err)
 	}
@@ -281,7 +298,11 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 	if err != nil {
 		return "", connectErr(err)
 	}
-	if err := checkMemberNames(strings.Split(strings.TrimRight(lr.Stdout, "\n"), "\n")); err != nil || lr.ExitCode != 0 {
+	if t.OS == OSWindows { // the names tar.exe reads must be the names the hub read from the same bytes
+		if got, err := WindowsListNames(lr.Stdout); err != nil || lr.ExitCode != 0 || !sameNames(got, zipNames) {
+			return "", fail("install", "The package holds paths that are not allowed, so nothing was unpacked.")
+		}
+	} else if err := checkMemberNames(strings.Split(strings.TrimRight(lr.Stdout, "\n"), "\n")); err != nil || lr.ExitCode != 0 {
 		return "", fail("install", "The package holds paths that are not allowed, so nothing was unpacked.")
 	}
 	in.say("install", "running", "Unpacking.")
@@ -290,6 +311,16 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 			return "", connectErr(err)
 		}
 		return "", fail("install", "Could not unpack the package on the other computer.")
+	} else if t.OS == OSWindows {
+		// what is now in the folder is exactly what the ZIP holds: no more, no less, and no link or junction
+		if got, err := WindowsListNames(ur.Stdout); err != nil || !sameNames(got, zipNames) {
+			_, _ = in.Runner.Run(ctx, t, CmdRemoveInstalls) // the unpacked folder is not trusted: take the releases off again (the data and the key stay)
+			return "", fail("install", "What was unpacked is not what the package holds, so it was removed and nothing was installed.")
+		}
+	}
+	if t.OS == OSWindows {
+		in.say("install", "ok", "Installed "+tag+" under %LOCALAPPDATA%\\"+WindowsInstallFolder+".")
+		return sum, nil
 	}
 	in.say("install", "ok", "Installed "+tag+" under ~/"+InstallDir+".")
 	return sum, nil

@@ -19,6 +19,7 @@ func TestParseTargetAccepts(t *testing.T) {
 		"_svc-1@10.0.0.7":           {User: "_svc-1", Host: "10.0.0.7", Port: 22},
 		"u@[2001:db8::1]:2200":      {User: "u", Host: "2001:db8::1", Port: 2200},
 		"u@[2001:db8::1]":           {User: "u", Host: "2001:db8::1", Port: 22},
+		"Chris.Smith@pc.example":    {User: "Chris.Smith", Host: "pc.example", Port: 22}, // a Windows account (#24046)
 	} {
 		got, err := ParseTarget(in)
 		if err != nil || got != want {
@@ -30,8 +31,8 @@ func TestParseTargetAccepts(t *testing.T) {
 func TestParseTargetRefusesWhatSSHOrAShellCouldRead(t *testing.T) {
 	for _, in := range []string{
 		"", "host", "@host", "user@", "user@-oProxyCommand=x", "-oProxyCommand=x@host", "user@host;rm", "user@host name", "user@host\n", "user@$(id)", "user@`id`",
-		"user@host:0", "user@host:65536", "user@host:22x", "user@host:", "RICH@host", "user@ho_st", "user@-host", "user@host-", "user@2001:db8::1", "user@[fe80::1%eth0]",
-		"user@[::1", "user@[1.2.3.4]", "user@host..com", "a b@host", "user@host/path", "user@host\x00", strings.Repeat("a", 40) + "@host", "user@" + strings.Repeat("a", 300),
+		"user@host:0", "user@host:65536", "user@host:22x", "user@host:", "user@ho_st", "user@-host", "user@host-", "user@2001:db8::1", "user@[fe80::1%eth0]",
+		"user@[::1", "user@[1.2.3.4]", "user@host..com", "a b@host", ".dot@host", "-oBad@host", "dom\\user@host", "user@dom@host", "user@host/path", "user@host\x00", strings.Repeat("a", 40) + "@host", "user@" + strings.Repeat("a", 300),
 	} {
 		if got, err := ParseTarget(in); err == nil {
 			t.Errorf("ParseTarget(%q) accepted %+v", in, got)

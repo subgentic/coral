@@ -45,12 +45,17 @@ func PlatformOf(uname string) (osName string, arch Arch, ok bool) {
 		return OSDarwin, ArchAMD64, true
 	case "Darwin arm64":
 		return OSDarwin, ArchARM64, true
+	case "Windows_NT AMD64":
+		return OSWindows, ArchAMD64, true
 	}
 	return "", "", false
 }
 
 // AssetName is the release package for a system and architecture: the only source of the name that is downloaded, verified and sent.
 func AssetName(osName string, arch Arch, version string) string {
+	if osName == OSWindows {
+		return WindowsAssetName(version)
+	}
 	if osName == OSDarwin {
 		return "coral-darwin-" + string(arch) + "-" + version + ".tar.gz"
 	}
@@ -59,6 +64,10 @@ func AssetName(osName string, arch Arch, version string) string {
 
 // specFor is the template of c for the far computer's system.
 func specFor(osName string, c Command) (spec, bool) {
+	if osName == OSWindows { // a Windows PC runs only what winSpecs lists: a command it has no template for is refused, never run as a POSIX text
+		s, ok := winSpecs[c]
+		return s, ok
+	}
 	if osName == OSDarwin {
 		if s, ok := darwinSpecs[c]; ok {
 			return s, true

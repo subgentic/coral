@@ -119,6 +119,8 @@ type spec struct {
 	args     []*regexp.Regexp
 	// timeout overrides the runner's (a package upload takes longer than a question).
 	timeout time.Duration
+	// raw is a Windows command sent as it is, not as an encoded PowerShell script: only the detect line, which has no variable part (windows.go).
+	raw bool
 }
 
 // versionRe is a release version as the hub names it: numbers and an optional suffix, never a path.
@@ -256,7 +258,15 @@ func remoteTextFor(osName string, c Command, args ...string) (string, error) {
 		}
 		vals[i] = a
 	}
-	out := fmt.Sprintf(s.template, vals...)
+	if osName == OSWindows {
+		if err := winCheckValues(args); err != nil {
+			return "", err
+		}
+	}
+	out := s.template
+	if !s.raw { // a raw line (the Windows detect line, which holds %OS%) is sent as it is: it has no slot
+		out = fmt.Sprintf(s.template, vals...)
+	}
 	if strings.Contains(out, "%!") { // a stray % verb in a template (QA Engineer's MUST on #11429: %!s(MISSING) made the stop check always say "stopped"): never sent
 		return "", fmt.Errorf("%w: the template for command %d is not well formed", ErrNotAllowed, c)
 	}
@@ -483,7 +493,12 @@ func (r Runner) RunInput(ctx context.Context, t Target, input io.Reader, c Comma
 		ssh = "ssh"
 	}
 	argv := r.baseArgv(t)
-	argv = append(argv, "--", t.Destination(), "sh -c "+shQuote(text))
+	sp, _ := specFor(t.OS, c)
+	line, err := remoteLine(t.OS, sp, text)
+	if err != nil {
+		return Result{}, err
+	}
+	argv = append(argv, "--", t.Destination(), line)
 	cmd := executil.Command(ctx, ssh, argv...)
 	var out, errOut capped
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &out, &errOut, input

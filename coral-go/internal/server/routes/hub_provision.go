@@ -463,7 +463,7 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	p.setStep("connect", stepRunning, "")
-	res, err := pr.runner.Run(ctx, p.Target, sshprov.CmdUname)
+	res, err := pr.runner.Uname(ctx, p.Target)
 	switch {
 	case err == nil:
 		tm, terr := pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux) // what the page needs to say which backends are open; a failure here only leaves it unknown
@@ -478,6 +478,10 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 		if p.Target.OS == sshprov.OSDarwin {
 			p.tmux = "yes" // the Mac package carries its own tmux
 		}
+		if p.Target.OS == sshprov.OSWindows {
+			p.tmux = "no" // Coral on Windows uses its own terminal backend (pty)
+		}
+		isWindows := p.Target.OS == sshprov.OSWindows
 		p.mu.Unlock()
 		if p.Kind == kindUpgrade && terr == nil { // what a restart for the upgrade does to that computer's agents, said before the person presses Upgrade
 			rb, berr := pr.runner.Run(ctx, p.Target, sshprov.CmdReadBackend)
@@ -491,7 +495,11 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 				p.mu.Unlock()
 			}
 		}
-		p.setStep("connect", stepOK, "Connected; the host key is already known.")
+		if isWindows {
+			p.setStep("connect", stepOK, "Connected; the host key is already known. "+windowsNotice)
+		} else {
+			p.setStep("connect", stepOK, "Connected; the host key is already known.")
+		}
 	case errors.Is(err, sshprov.ErrHostKeyChanged):
 		p.mu.Lock()
 		p.keyChanged = true
@@ -690,7 +698,7 @@ func provisionPersonOnly(w http.ResponseWriter) {
 	writeError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard can set a server up")
 }
 
-var linuxSystemRe = regexp.MustCompile(`^(Linux (x86_64|aarch64)|Darwin (x86_64|arm64))$`)
+var linuxSystemRe = regexp.MustCompile(`^(Linux (x86_64|aarch64)|Darwin (x86_64|arm64)|Windows_NT (AMD64|ARM64))$`)
 
 // knownSystem is the remote's system text only when it is one we support, else empty: nothing else the far computer printed is kept or shown.
 func knownSystem(s string) string {
@@ -764,7 +772,7 @@ func (pr *Provisioner) detectSteps(ctx context.Context, p *provisionPlan) {
 // detect checks the far computer's system and tmux; on a failure it has failed the plan and says false.
 func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Arch, bool) {
 	p.setStep("detect", stepRunning, "")
-	res, err := pr.runner.Run(ctx, p.Target, sshprov.CmdUname)
+	res, err := pr.runner.Uname(ctx, p.Target)
 	if err != nil {
 		pr.failConnect(p, "detect", err)
 		return "", false
@@ -772,12 +780,19 @@ func (pr *Provisioner) detect(ctx context.Context, p *provisionPlan) (sshprov.Ar
 	sys := strings.TrimSpace(res.Stdout)
 	osName, _, supported := sshprov.PlatformOf(sys)
 	if !supported {
-		pr.fail(p, "detect", "This computer is not supported yet (Linux x86_64 or arm64, or a Mac with macOS 13 or later).")
+		if sshprov.IsWindowsArm(sys) {
+			pr.fail(p, "detect", "A Windows on Arm computer is not supported yet.")
+			return "", false
+		}
+		pr.fail(p, "detect", "This computer is not supported yet (Linux x86_64 or arm64, a Mac with macOS 13 or later, or Windows 10 or later on x64).")
 		return "", false
 	}
 	p.mu.Lock()
 	p.Target.OS = osName
 	p.mu.Unlock()
+	if osName == sshprov.OSWindows {
+		return pr.detectWindows(ctx, p, sys)
+	}
 	hasBundledTmux := false
 	if osName == sshprov.OSDarwin {
 		if !pr.detectMac(ctx, p) {
@@ -841,6 +856,41 @@ func (pr *Provisioner) detectMac(ctx context.Context, p *provisionPlan) bool {
 	return false
 }
 
+// windowsNotice is said to the person before the start (Security's MUST 6 of #23907): what runs on that PC, as whom, and how to turn it off.
+const windowsNotice = "On Windows, Coral runs as a scheduled task named Coral Server, as this user, from the moment this user logs on. Its agents can use this user's saved sign-ins. No administrator is needed, and Stop and Remove turn it off."
+
+// windowsTooOld is the sentence for a Windows without what the package needs (Windows 10 version 1809 or later, with tar.exe).
+const windowsTooOld = "That Windows is older than Windows 10 version 1809 (or has no tar.exe), which the Windows package does not support."
+
+// detectWindows checks a Windows PC: its build (1809 or later, with tar.exe) is read with a fixed pattern, anything else is a refusal. There is no tmux on Windows: Coral uses its own terminal backend, so the
+// choice of tmux is refused. On a refusal it has failed the plan and says false.
+func (pr *Provisioner) detectWindows(ctx context.Context, p *provisionPlan, sys string) (sshprov.Arch, bool) {
+	res, err := pr.runner.Run(ctx, p.Target, sshprov.CmdWinInfo)
+	if err != nil {
+		pr.failConnect(p, "detect", err)
+		return "", false
+	}
+	ok, known, _, _ := sshprov.WindowsInfoOK(res.Stdout)
+	switch {
+	case !known:
+		pr.fail(p, "detect", "Coral could not read that Windows PC's version, so nothing was installed.")
+		return "", false
+	case !ok:
+		pr.fail(p, "detect", windowsTooOld)
+		return "", false
+	}
+	p.mu.Lock()
+	p.system = knownSystem(sys)
+	p.tmux = "no"
+	p.mu.Unlock()
+	if p.kind() == kindSetup && p.backendOrDefault() == sshprov.BackendTmux {
+		pr.fail(p, "detect", "tmux is not available on Windows. Choose the background process (pty), which is what Coral uses there.")
+		return "", false
+	}
+	p.setStep("detect", stepOK, "Windows (x64). Coral will run in the background with the pty backend: its agents end when Coral restarts or is upgraded. "+windowsNotice)
+	return sshprov.ArchAMD64, true
+}
+
 // setupSteps is the rest of a setup: install, start, register.
 func (pr *Provisioner) setupSteps(ctx context.Context, p *provisionPlan, arch sshprov.Arch) {
 	if err := pr.install(ctx, p, arch); err != nil {
@@ -880,7 +930,11 @@ func (pr *Provisioner) finish(ctx context.Context, p *provisionPlan) error {
 	if err != nil {
 		return err
 	}
-	p.setStep("start", stepOK, "Coral is running in the background (its log is ~/.coral-server/coral.log).")
+	if p.Target.OS == sshprov.OSWindows {
+		p.setStep("start", stepOK, "Coral is running in the background as the scheduled task Coral Server.")
+	} else {
+		p.setStep("start", stepOK, "Coral is running in the background (its log is ~/.coral-server/coral.log).")
+	}
 
 	p.setStep("register", stepRunning, "Connecting it to this hub over SSH.")
 	rs := &store.RemoteServer{ID: p.ServerID, SSHTarget: p.Target.Stored(), RemotePort: p.portOrDefault()}
@@ -936,6 +990,9 @@ func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (s
 	}
 	if err := pr.runner.StartOn(ctx, p.Target, pr.version, p.backendOrDefault(), p.dataDir, p.portOrDefault()); err != nil {
 		if errors.Is(err, sshprov.ErrPortInUse) {
+			if p.Target.OS == sshprov.OSWindows {
+				return "", "", fail(windowsPortInUse(err))
+			}
 			return "", "", fail(portInUseSentenceFor(err))
 		}
 		if errors.Is(err, sshprov.ErrNoTmux) {
@@ -1169,9 +1226,17 @@ func sameKeyFingerprints(held []sshprov.HostKey, echoed []string) bool {
 	return true
 }
 
-// macRefusalSentence is what a person reads when a Mac's start refused for one of its own reasons (task #23945); "" for any other error. again is how the sentence ends: what to do once it is fixed.
+// macRefusalSentence is what a person reads when a Mac's or a Windows PC's start refused for one of its own reasons (tasks #23945, #24046); "" for any other error. again is how the sentence ends: what to do once it is fixed.
 func macRefusalSentence(err error, again string) string {
 	switch {
+	case errors.Is(err, sshprov.ErrWinNobodyLoggedIn):
+		return "Nobody is logged on at that Windows PC as this user, so Coral was not started: it runs in that user's own session, where its agents' sign-ins are. Log on to that PC as this user, then " + again + "."
+	case errors.Is(err, sshprov.ErrWinPortUnknown):
+		return "Coral could not tell whether the port is free on that Windows PC, so it was not started. Choose another port or check what is using this one, then " + again + "."
+	case errors.Is(err, sshprov.ErrWinNotOurs):
+		return "That Windows PC has a scheduled task named Coral Server that this Coral did not make, so it was left alone and Coral was not started. Rename or delete that task in Task Scheduler on that PC, then " + again + "."
+	case errors.Is(err, sshprov.ErrWinFolderOpen):
+		return "The Coral folder on that Windows PC (in this user's AppData\\Local) is not private to this user, or its path is not one Coral can use, so nothing was started. Delete the folder Coral-server there, then " + again + "."
 	case errors.Is(err, sshprov.ErrNobodyLoggedIn):
 		return "Nobody is logged in at that Mac as this user, so Coral was not started: its agents need that login. Log in on that Mac as this user, then " + again + "."
 	case errors.Is(err, sshprov.ErrPortUnknown):
@@ -1180,4 +1245,14 @@ func macRefusalSentence(err error, again string) string {
 		return "That Mac has a start-up file for Coral that this Coral did not write, so it was left alone and Coral was not started. Remove or rename ~/Library/LaunchAgents/dev.coral.server.plist on that Mac, then " + again + "."
 	}
 	return ""
+}
+
+// windowsPortInUse is the sentence for a port another program holds on a Windows PC: the lines the page shows to stop a process are for Linux and Mac, so it names the port and says to choose another.
+func windowsPortInUse(err error) string {
+	var pe *sshprov.PortInUseError
+	port := sshprov.DefaultPort
+	if errors.As(err, &pe) && pe.Port != 0 {
+		port = pe.Port
+	}
+	return fmt.Sprintf("Port %d is already in use on that Windows PC, so Coral was not started. Nothing was stopped. Choose another port.", port)
 }

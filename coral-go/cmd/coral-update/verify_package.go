@@ -26,7 +26,8 @@ import (
 const verifyPackageMax = 300 << 20
 
 var (
-	verifyAssetRe = regexp.MustCompile(`^coral-(linux|darwin)-(amd64|arm64)-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?\.tar\.gz$`)
+	// A release package: a Linux or Mac tarball, or the Windows portable ZIP (#24046: its entry is in the signed SHA256SUMS.txt, which covers it as it covers the Mac package).
+	verifyAssetRe = regexp.MustCompile(`^(coral-(linux|darwin)-(amd64|arm64)-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?\.tar\.gz|Coral-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?-x64-portable\.zip)$`)
 	verifyTagRe   = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?$`)
 )
 
@@ -72,7 +73,7 @@ func verifyRelease(args []string, stdout io.Writer, withPackage bool) int {
 		}
 	}
 	if len(args) != 6 || !verifyTagRe.MatchString(tag) || !verifyAssetRe.MatchString(asset) || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
-		return fail("arguments", "usage: coral-update verify-package --tag vX.Y.Z --asset coral-<linux|darwin>-<arch>-X.Y.Z.tar.gz --dir /absolute/folder")
+		return fail("arguments", "usage: coral-update verify-package --tag vX.Y.Z --asset coral-<linux|darwin>-<arch>-X.Y.Z.tar.gz or Coral-X.Y.Z-x64-portable.zip --dir /absolute/folder")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

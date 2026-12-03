@@ -21,7 +21,7 @@ func TestMacPlatformAndAssetNames(t *testing.T) {
 			t.Errorf("%q gave %q %q %v, want %s", in, osName, arch, ok, want)
 		}
 	}
-	for _, bad := range []string{"Darwin", "Darwin ppc", "Windows_NT AMD64", "FreeBSD amd64", "Darwin arm64 extra", "", "darwin arm64"} {
+	for _, bad := range []string{"Darwin", "Darwin ppc", "Windows_NT x86", "Windows_NT ARM64", "FreeBSD amd64", "Darwin arm64 extra", "", "darwin arm64"} {
 		if _, _, ok := PlatformOf(bad); ok {
 			t.Errorf("%q was accepted", bad)
 		}

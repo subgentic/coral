@@ -74,6 +74,13 @@ func newProvEnv(t *testing.T, mode, uname string, tmux bool) *provEnv {
 	}
 	script := `#!/bin/sh
 for a in "$@"; do last="$a"; echo "$a" >> '` + log + `'; done
+if [ -e '` + filepath.Join(dir, "winhost") + `' ]; then
+  case "$last" in
+    *"uname -sm"*) echo "'sh' is not recognized as an internal or external command," >&2; exit 1;;
+    *"cmd /d /c"*) cat '` + filepath.Join(dir, "windetect") + `'; exit 0;;
+    *"-EncodedCommand"*) cat '` + filepath.Join(dir, "wininfo") + `' 2>/dev/null; exit 0;;
+  esac
+fi
 case "$last" in
   *"uname -sm"*)
     case "` + mode + `" in
@@ -1069,4 +1076,63 @@ func TestMacRefusalSentenceOnlyForTheThree(t *testing.T) {
 	}
 	assert.Equal(t, "", macRefusalSentence(errors.New("other"), "x"))
 	assert.Equal(t, "", macRefusalSentence(sshprov.ErrNoTmux, "x"))
+}
+
+// A Windows PC (task #24046): its default shell cannot run sh, so the hub asks the one fixed Windows line, reads the answer with a closed pattern, and checks the build; a Windows on Arm, an old build and a
+// hostile answer are refused with their own sentences, and tmux is refused (Windows has its own terminal backend). The scripts are not run here (no Windows): the real run is the Operator's yes.
+func TestProvisionDetectWindows(t *testing.T) {
+	for name, c := range map[string]struct{ detect, info, backend, phase, want string }{
+		"x64":             {"Windows_NT AMD64 %PROCESSOR_ARCHITEW6432%", "build=26300 admin=0 tar=1", "", "done", "scheduled task named Coral Server"},
+		"x64 from 32-bit": {"Windows_NT x86 AMD64", "build=22631 admin=1 tar=1", "pty", "done", "Windows (x64)"},
+		"arm":             {"Windows_NT ARM64 ", "build=26300 admin=0 tar=1", "", "failed", "Windows on Arm computer is not supported yet"},
+		"old build":       {"Windows_NT AMD64 ", "build=17134 admin=0 tar=1", "", "failed", "older than Windows 10 version 1809"},
+		"no tar":          {"Windows_NT AMD64 ", "build=26300 admin=0 tar=0", "", "failed", "older than Windows 10 version 1809"},
+		"info not read":   {"Windows_NT AMD64 ", "who knows", "", "failed", "could not read that Windows PC's version"},
+		"hostile detect":  {"Windows_NT AMD64; calc", "build=26300 admin=0 tar=1", "", "failed", "not supported yet"},
+		"tmux chosen":     {"Windows_NT AMD64 ", "build=26300 admin=0 tar=1", "tmux", "failed", "tmux is not available on Windows"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pe := newProvEnv(t, "known", "Linux x86_64", true)
+			require.NoError(t, os.WriteFile(filepath.Join(pe.dir, "winhost"), nil, 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(pe.dir, "windetect"), []byte(c.detect+"\r\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(pe.dir, "wininfo"), []byte(c.info), 0o600))
+			_, v := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "Chris@box.example.com"})
+			plan := v["plan"].(string)
+			_, v = pe.do("POST", "/api/servers/provision/"+plan+"/connect", nil)
+			require.Equal(t, "connected", v["phase"], "%v", v)
+			if strings.HasPrefix(c.detect, "Windows_NT AMD64") && !strings.Contains(c.detect, ";") || strings.Contains(c.detect, "x86 AMD64") {
+				assert.Equal(t, false, v["tmux"], "no tmux on Windows")
+				assert.Contains(t, fmt.Sprint(v["steps"]), "scheduled task named Coral Server", "the person is told what runs, as whom, before the start")
+				assert.Contains(t, fmt.Sprint(v["steps"]), "No administrator is needed")
+			}
+			body := map[string]any{"accept_terms": true, "terms_sha256": terms.EULADigest()}
+			if c.backend != "" {
+				body["backend"] = c.backend
+			}
+			code, _ := pe.do("POST", "/api/servers/provision/"+plan+"/run", body)
+			require.Equal(t, 202, code)
+			got := pe.waitPhase(t, plan, c.phase)
+			if c.phase == "failed" {
+				assert.Contains(t, got["error"], c.want)
+			} else {
+				assert.Contains(t, fmt.Sprint(got["steps"]), c.want)
+			}
+		})
+	}
+}
+
+func TestWindowsRefusalSentences(t *testing.T) {
+	for _, e := range []error{sshprov.ErrWinNobodyLoggedIn, sshprov.ErrWinPortUnknown, sshprov.ErrWinNotOurs, sshprov.ErrWinFolderOpen} {
+		s := macRefusalSentence(e, "start it again")
+		assert.NotEmpty(t, s, e)
+		assert.Contains(t, s, "Windows")
+		assert.NotContains(t, s, "Mac")
+		assert.True(t, strings.HasSuffix(s, "start it again."), s)
+	}
+	assert.Equal(t, "Windows_NT AMD64", knownSystem("Windows_NT AMD64\r\n"))
+	assert.Equal(t, "", knownSystem("Windows_NT x86"))
+	assert.Equal(t, "", knownSystem("Windows_NT AMD64; calc"))
+	s := windowsPortInUse(&sshprov.PortInUseError{Port: 9500, Pid: 4, Command: "x"})
+	assert.Contains(t, s, "Port 9500")
+	assert.NotContains(t, s, "pid", "the lines that stop a process are not for Windows")
 }
