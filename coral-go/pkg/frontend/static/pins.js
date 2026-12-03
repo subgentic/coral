@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { redrawLiveList } from './list_hooks.js';
-import { escapeAttr } from './utils.js';
+import { escapeAttr, showToast } from './utils.js';
 import { sessionTeamKey, sessionServer } from './server_base.js';
 import { SVGO } from './svg_open.js';
 
@@ -15,12 +15,21 @@ function _pins() {
 export const pinnedIds = team => _pins().filter(e => e.team === team).map(e => e.id);
 /** Whether this agent is pinned in its team. */
 export const isPinned = s => !!s.session_id && _pins().some(e => e.team === sessionTeamKey(s) && e.id === s.session_id);
-/** Pin the agent (at the end of its team's pins), or unpin it; saved at once. */
-export async function togglePin(s) {
+const MAX_PINS = 200;
+let _saving = Promise.resolve(); // one change at a time in this window: two quick clicks do not read the same list
+/** Pin the agent (at the end of its team's pins), or unpin it; saved at once. The list is read from the server first (task #23981): another browser's pin is kept, not written over. A 201st pin is refused with a sentence. */
+export const togglePin = s => (_saving = _saving.then(() => _toggle(s)));
+async function _toggle(s) {
     const team = sessionTeamKey(s), id = s.session_id;
     if (!team || !id) return;
+    try {
+        const r = await fetch("/api/settings");
+        const v = r.ok ? ((await r.json()).settings || {}).pinned_agents : undefined;
+        if (typeof v === "string") state.settings.pinned_agents = v;
+    } catch { /* offline: the list this window has */ }
     const pins = _pins(), on = pins.some(e => e.team === team && e.id === id);
-    const next = on ? pins.filter(e => !(e.team === team && e.id === id)) : [...pins, { team, id }].slice(-200);
+    if (!on && pins.length >= MAX_PINS) { showToast(`${MAX_PINS} agents are pinned already. Unpin one to pin another.`, true); return; }
+    const next = on ? pins.filter(e => !(e.team === team && e.id === id)) : [...pins, { team, id }];
     state.settings.pinned_agents = JSON.stringify(next);
     redrawLiveList();
     try {

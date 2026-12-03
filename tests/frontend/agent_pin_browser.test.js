@@ -109,6 +109,20 @@ async function run() {
     await boot(1280, 900, false);
     o = await order(false);
     check('15 with no pins the list is as it was', JSON.stringify(o) === JSON.stringify([O, 'head:On a task', D, F, 'head:No task', Q, S]) && !(await ev(`!!document.querySelector('.row-pin-mark')`)), JSON.stringify(o));
+    // task #23981: another browser pinned an agent since this page loaded: pinning here keeps it; and the 201st pin is refused with a sentence
+    await put({ pinned_agents: '' });
+    await boot(1280, 900, false);
+    await put({ pinned_agents: JSON.stringify([{ team: pins[0].team, id: F }]) }); // "the other browser"
+    await menuText(D, false); await clickItem(D, false);
+    await until(`window.__origFetch('/api/settings').then(r => r.json()).then(j => JSON.parse((j.settings || j).pinned_agents || '[]').length === 2)`, 'both pins saved');
+    const both = await savedPins();
+    check('16 a pin made in another browser is kept when this one pins: the saved list has both, theirs first', both.length === 2 && both[0].id === F && both[1].id === D, JSON.stringify(both));
+    const full = Array.from({ length: 200 }, (_, i) => ({ team: 'other-team', id: 'filler-' + i }));
+    await put({ pinned_agents: JSON.stringify(full) });
+    await menuText(S, false); await clickItem(S, false);
+    await until(`!!Array.from(document.querySelectorAll('#toast-host .toast')).find(t => /200 agents are pinned already/.test(t.textContent))`, 'the full-list sentence');
+    const still = await savedPins();
+    check('17 the 201st pin is refused with a plain sentence and the saved list is unchanged', still.length === 200 && !still.some(e => e.id === S) && !(await hasMark(S, false)), String(still.length));
   } finally {
     await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message)));
     await client.close();
