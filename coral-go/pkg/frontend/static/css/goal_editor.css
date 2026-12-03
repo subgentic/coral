@@ -36,7 +36,7 @@
 .goal-gap { flex: none; height: 8px; }
 .goal-editor .goals-form-body > input#goal-new-done { min-height: 40px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: var(--fs-xl); }
 @media (max-width: 767px) {
-    .goal-editor .goals-actions { order: 3; flex-wrap: wrap; } /* the bar, the writing, then the actions pinned at the bottom (the DOM has the actions second so a desktop's bar can hold them) */
+    .goal-editor .goals-actions { order: 3; flex-wrap: nowrap; gap: 6px; } /* the bar, the writing, then the actions pinned at the bottom (the DOM has the actions second so a desktop's bar can hold them) */
     .goal-editor .goals-form-head { flex-wrap: wrap; padding-block: 6px; }
     .goal-editor .goals-form-head h3 { flex: 1 1 auto; }
     .goal-scopes { flex: none; }
@@ -118,6 +118,5 @@
 .goal-editor .goal-backlog-hint { margin-top: 12px; } /* under the fields: what Add to backlog means (task #23898) */
 /* The new goal's actions are one 32 px row on a phone (task #23898, the backlog mock). */
 @media (max-width: 767px) {
-    .goal-editor .goals-actions { flex-wrap: nowrap; gap: 6px; }
     .goal-editor .goals-actions .btn { min-height: 32px; height: 32px; padding-inline: 10px; flex: 0 1 auto; white-space: nowrap; }
 }

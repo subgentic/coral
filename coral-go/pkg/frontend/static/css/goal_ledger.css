@@ -65,8 +65,6 @@ button.goal-section { cursor: pointer; }
 :is(.gl-held, .tasks-held) .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
 .gl-held .ir-name { color: var(--text-secondary); }
 .ir-no-one { color: var(--text-secondary); }
-.goal-backlog-start { padding: 8px 12px; }
-.goal-backlog-start .btn { min-height: 44px; }
 /* The team Goals list keeps the approved row density (task #23898, the backlog mock): a goal row is 38 px and a task under it 34 px; the hover bar sits over the status and time cells, not on a second line. */
 @media (min-width: 768px) and (pointer: fine) {
 :root .team-goals-tracker .ir-trow { padding-block: 0; min-height: 38px; grid-template-rows: auto; }
