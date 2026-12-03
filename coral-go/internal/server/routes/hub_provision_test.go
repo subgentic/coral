@@ -1136,3 +1136,23 @@ func TestWindowsRefusalSentences(t *testing.T) {
 	assert.Contains(t, s, "Port 9500")
 	assert.NotContains(t, s, "pid", "the lines that stop a process are not for Windows")
 }
+
+// A failed restart on a Windows PC gets PowerShell lines about its scheduled task, never the shell lines of a Linux or a Mac (#24047); and the data folder there is fixed, so an upgrade reads and records none.
+func TestWindowsRestartHelpIsPowerShellAboutTheTask(t *testing.T) {
+	pr := NewProvisioner(nil)
+	pr.version = "2.1.28"
+	win := &provisionPlan{}
+	win.Target.OS = sshprov.OSWindows
+	text := strings.Join(pr.restartHelpFor(win, restartNote{stoppedAgain: true, holderPid: 4, port: 9500}), "\n")
+	for _, want := range []string{"Get-ScheduledTask -TaskName 'Coral Server'", "Stop-ScheduledTask -TaskName 'Coral Server'", "Start-ScheduledTask -TaskName 'Coral Server'", "Get-NetTCPConnection -State Listen -LocalPort 9500", "PowerShell"} {
+		assert.Contains(t, text, want)
+	}
+	for _, bad := range []string{"nohup", "kill ", "tmux", "~/.coral-server", "$HOME", "ps -u"} {
+		assert.NotContains(t, text, bad)
+	}
+	assert.Contains(t, strings.Join(pr.restartHelpFor(&provisionPlan{}, restartNote{}), "\n"), "nohup", "a Linux keeps its shell lines")
+
+	kept, ok := pr.keepRunningDataDir(context.Background(), win)
+	assert.True(t, ok)
+	assert.Empty(t, kept)
+}
