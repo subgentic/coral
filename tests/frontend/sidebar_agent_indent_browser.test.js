@@ -1,5 +1,6 @@
-// Task #23884 (Operator, from shots: "we are probably giving too much of an indent on our agents"): in the agent sidebar the status mark sits under the team's chevron and the agent's name starts where the
-// team's name starts; the "On a task" / "No task" heads and the sleeping-agents line line up with the names, not further in. 1280 (sidebar 290, 200 and the default) and 390. Drives Chrome over CDP.
+// Task #23884 (Operator, from shots: "we are probably giving too much of an indent on our agents"; on the first shots: "give me sligthly more spacing"): in the agent sidebar the status mark sits one small step
+// (6 px) in from the team's chevron and the agent's name the same step in from the team's name; the "On a task" / "No task" heads and the sleeping-agents line line up with the names. 1280 (sidebar 290,
+// 200 and the default) and 390. Drives Chrome over CDP.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -30,18 +31,18 @@ const { framesJs } = require('./helpers/wait');
                 return { chevron: mid(chev), chevronW: chev.getBoundingClientRect().width, team: left(team), rows: shown('.session-group-item').map(r => { const d = r.querySelector('.session-dot'), n = r.querySelector('.session-label-name, .sln-head'), b = r.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { name: left(n), dot: mid(d), dotL: dr.left - b.left, h: b.height }; }),
                     heads: shown('.status-sub .status-name, .status-head .status-name').map(left), sleeping: shown('.sleeping-summary-row:not(.archived-summary-row) .sleeping-summary-label').map(left), moon: shown('.sleeping-summary-row:not(.archived-summary-row) svg').map(mid) }; })()`);
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/indent-${w}-${width || 'default'}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
-            const near = (a, b, by = 2) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(g);
+            const STEP = 6, near = (a, b, by = 2) => Math.abs(a - b) <= by, say = ' ' + JSON.stringify(g);
             assert.ok(g.rows.length >= 2, at + ': rows' + say);
             for (const r of g.rows) {
-                assert.ok(near(r.name, g.team), `${at}: an agent's name starts where the team's name starts` + say);
-                assert.ok(near(r.dot, g.chevron), `${at}: the status mark sits under the team's chevron` + say);
+                assert.ok(near(r.name, g.team + STEP), `${at}: an agent's name starts one small step in from the team's name` + say);
+                assert.ok(near(r.dot, g.chevron + STEP), `${at}: the status mark sits the same step in from the team's chevron` + say);
                 assert.ok(r.dotL >= 3, `${at}: the mark stays inside the row` + say);
                 if (mobile) assert.ok(r.h >= 44, `${at}: a phone row is a 44 px target` + say);
             }
-            assert.ok(g.heads.length >= 1 && g.heads.every(x => near(x, g.team)), `${at}: "On a task" and "No task" line up with the names` + say);
-            assert.ok(g.sleeping.length >= 1 && g.sleeping.every(x => near(x, g.team)) && g.moon.every(x => near(x, g.chevron)), `${at}: the sleeping-agents line's words line up with the names, its moon under the chevron` + say);
+            assert.ok(g.heads.length >= 1 && g.heads.every(x => near(x, g.team + STEP)), `${at}: "On a task" and "No task" line up with the names` + say);
+            assert.ok(g.sleeping.length >= 1 && g.sleeping.every(x => near(x, g.team + STEP)) && g.moon.every(x => near(x, g.chevron + STEP)), `${at}: the sleeping-agents line's words line up with the names, its moon under the chevron` + say);
         }
         await ev(`localStorage.removeItem('coral-sidebar-width'); true`);
-        console.log('PASS agent rows are indented only to the team name');
+        console.log('PASS agent rows are indented one small step past the team name');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
