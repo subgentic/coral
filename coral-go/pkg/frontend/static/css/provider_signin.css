@@ -1,0 +1,8 @@
+/* The signed-out notice of New agent's provider cards and Settings > Providers (provider_signin.js, task #24057). Lazy: loaded with that module. */
+.provider-signout { margin: 12px 0 0; }
+.provider-signout-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); min-width: 0; }
+.provider-signout-body p { margin: 0; overflow-wrap: anywhere; }
+.provider-signout-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.provider-signout-status:empty { display: none; }
+.provider-card-head.is-signed-out .provider-ready-tick { color: var(--warning-text); }
+.prov-card[data-state="signed-out"] .prov-card-status { color: var(--warning-text); }
