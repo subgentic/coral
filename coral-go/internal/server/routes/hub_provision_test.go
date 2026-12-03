@@ -518,7 +518,9 @@ func TestProvisionTwoRunsAtOnceStartOne(t *testing.T) {
 func TestKnownSystemKeepsOnlyWhatWeSupport(t *testing.T) {
 	assert.Equal(t, "Linux x86_64", knownSystem("Linux x86_64\n"))
 	assert.Equal(t, "Linux aarch64", knownSystem("Linux aarch64"))
-	for _, s := range []string{"", "Darwin arm64", "Linux x86_64; rm -rf ~", "Linux x86_64\nwelcome to box", "\x1b[31mLinux x86_64", "Linux armv7l"} {
+	assert.Equal(t, "Darwin arm64", knownSystem("Darwin arm64\n"), "a Mac (task #23910)")
+	assert.Equal(t, "Darwin x86_64", knownSystem("Darwin x86_64"))
+	for _, s := range []string{"", "Darwin ppc", "Darwin arm64; reboot", "Darwin arm64\nwelcome", "Linux x86_64; rm -rf ~", "Linux x86_64\nwelcome to box", "\x1b[31mLinux x86_64", "Linux armv7l"} {
 		assert.Equal(t, "", knownSystem(s), "%q", s)
 	}
 }
