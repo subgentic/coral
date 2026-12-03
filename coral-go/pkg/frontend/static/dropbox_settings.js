@@ -339,11 +339,13 @@ export function saveDropboxFilters() {
     return filterQueue;
 }
 
-// The app key (#15638): Coral ships no Dropbox app key, so each person makes their own Dropbox app and pastes its key here. The form is built on first use (this
+// The app key (#15638, #24003): a release build carries Coral's own app key, so Connect Dropbox works with nothing entered; the person's own key is the fallback, behind a quiet
+// "Use your own Dropbox app" link (a build without Coral's key shows the field as it always did). The form is built on first use (this
 // module loads only when Settings is opened), so it adds nothing to the page at start. The key is a public client id, not a secret, but nothing logs it.
 const KEY_SHAPE = /^[A-Za-z0-9]{12,20}$/; // the server checks the same shape
 const KEY_SCOPES = 'files.content.write, files.content.read, files.metadata.read, files.metadata.write, account_info.read, sharing.write, sharing.read';
 let keyPending = null; // a changed key waiting for the confirm that disconnects the old account
+let keyOpen = false; // the own-key form opened from the "Use your own Dropbox app" link (a build with Coral's key keeps it closed)
 
 function keyForm() {
     let f = $('settings-dropbox-key');
@@ -387,7 +389,20 @@ function keyForm() {
     no.type = 'button'; no.className = 'btn btn-small'; no.id = 'settings-dropbox-key-no'; no.textContent = 'Keep the current key';
     confirm.append(ctext, ' ', yes, ' ', no);
     f.append(label, ' ', input, ' ', save, steps, knote, confirm);
-    anchor.after(f);
+    const row = document.createElement('div');
+    row.id = 'settings-dropbox-key-row'; row.className = 'settings-hint sv-help'; row.hidden = true;
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'settings-dropbox-quiet'; toggle.id = 'settings-dropbox-key-toggle';
+    const why = document.createElement('span');
+    why.id = 'settings-dropbox-key-why';
+    why.textContent = 'You would want this if your Dropbox admin requires your own app, or you would rather not use Coral’s.';
+    const coral = document.createElement('button');
+    coral.type = 'button'; coral.className = 'settings-dropbox-quiet'; coral.id = 'settings-dropbox-key-coral'; coral.textContent = 'Use Coral’s app'; coral.hidden = true;
+    row.append(toggle, ' ', why, ' ', coral);
+    ($('settings-dropbox-connect') || anchor).after(row); // under Connect Dropbox: the main action stays first
+    row.after(f);
+    toggle.addEventListener('click', () => { keyOpen = !keyOpen; showKey(lastStatus); if (keyOpen) $('settings-dropbox-key-input')?.focus(); });
+    coral.addEventListener('click', () => { keyOpen = true; showKey(lastStatus); const i = $('settings-dropbox-key-input'); if (i) i.value = ''; saveAppKey(false, false); }); // clears the own key; while connected the server asks first (it disconnects)
     save.addEventListener('click', () => { saveAppKey(false, true); });
     yes.addEventListener('click', () => { saveAppKey(true, true); });
     no.addEventListener('click', () => { keyPending = null; confirm.hidden = true; knote.textContent = ''; input.value = lastStatus && lastStatus.app_key || ''; input.focus(); });
@@ -408,6 +423,13 @@ function showKey(st) {
     keyPending = null;
     const c = $('settings-dropbox-key-confirm');
     if (c) c.hidden = true;
+    const row = $('settings-dropbox-key-row'), builtin = !!st?.builtin_key && !st.app_key_from_env, own = st?.key_source === 'own';
+    if (row) { // Coral's app is there: the own key is a quiet fallback
+        row.hidden = !builtin;
+        $('settings-dropbox-key-toggle').textContent = own ? 'You use your own Dropbox app' : keyOpen ? 'Hide your own Dropbox app' : 'Use your own Dropbox app';
+        $('settings-dropbox-key-coral').hidden = !own;
+        if (!builtin) keyOpen = false;
+    }
     if (st && st.app_key_from_env) {
         for (const el of f.children) if (el.id !== 'settings-dropbox-key-note') el.hidden = true;
         keyNote('The app key comes from CORAL_DROPBOX_APP_KEY in this Coral’s environment.');
@@ -418,8 +440,8 @@ function showKey(st) {
     if (c) c.hidden = true;
     if (input && document.activeElement !== input) input.value = (st && st.app_key) || '';
     const connectKey = $('settings-dropbox-key-save');
-    if (connectKey) connectKey.hidden = !!st?.app_key_set;
-    f.hidden = !st || (!!st.connected && !st.paused_no_key);
+    if (connectKey) { connectKey.hidden = builtin ? false : !!st?.app_key_set; connectKey.textContent = builtin ? 'Use this key' : 'Connect'; } // with Coral's app a typed key is a choice to save, not the only way in
+    f.hidden = !st || (builtin ? !keyOpen : !!st.connected && !st.paused_no_key);
 }
 
 const keyErrors = {
