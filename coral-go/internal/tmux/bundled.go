@@ -50,6 +50,8 @@ func bundledTmux() (bin, terminfoDir string) {
 	}
 	if ti := filepath.Join(dir, "..", "Resources", "terminfo"); dirExists(ti) {
 		terminfoDir = filepath.Clean(ti)
+	} else if ti := filepath.Join(dir, "terminfo"); dirExists(ti) { // the Mac server tarball (task #23910): flat, with terminfo beside the executable
+		terminfoDir = filepath.Clean(ti)
 	}
 	return candidate, terminfoDir
 }

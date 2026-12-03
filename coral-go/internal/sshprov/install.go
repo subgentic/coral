@@ -133,7 +133,7 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 		return "", fail("install", "This computer's architecture is not supported yet.")
 	}
 	tag := "v" + in.Version
-	asset := "coral-linux-" + string(arch) + "-" + in.Version + ".tar.gz"
+	asset := AssetName(t.OS, arch, in.Version)
 	in.say("install", "running", "Installing the release this hub runs ("+tag+"), not another version.")
 
 	dir, err := os.MkdirTemp(in.TempDir, "coral-install-")

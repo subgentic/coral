@@ -83,6 +83,7 @@ case "$last" in
       unknown) if grep -q 'box.example.com' '` + known + `' 2>/dev/null; then echo '` + uname + `'; exit 0; fi; echo 'Host key verification failed.' >&2; exit 255;;
     esac;;
   *"command -v tmux"*) exit ` + tm + `;;
+  *"sw_vers -productVersion"*) cat '` + filepath.Join(dir, "macver") + `' 2>/dev/null || echo 14.6.1; exit 0;;
   *"%04X"*) [ -e '` + filepath.Join(dir, "portheld") + `' ] && exit 2; exit 0;;
 esac
 exit 0
@@ -331,7 +332,8 @@ func TestProvisionDetectStopsOnAnUnsupportedSystem(t *testing.T) {
 		tmux  bool
 		want  string
 	}{
-		"macos": {"Darwin arm64", true, "not supported"},
+		"freebsd":        {"FreeBSD amd64", true, "not supported"},
+		"mac on powerpc": {"Darwin ppc", true, "not supported"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pe := newProvEnv(t, "known", c.uname, c.tmux)
@@ -343,6 +345,36 @@ func TestProvisionDetectStopsOnAnUnsupportedSystem(t *testing.T) {
 			require.Equal(t, 202, code)
 			failed := pe.waitPhase(t, plan, "failed")
 			assert.Contains(t, failed["error"], c.want)
+		})
+	}
+}
+
+// A Mac (task #23910): macOS 13 or later is set up; an older one stops at the check with the sentence that points to the Mac app and says plain HTTP; a version that is not one is refused too (Security's SHOULD 8 and 9).
+func TestProvisionDetectMac(t *testing.T) {
+	for name, c := range map[string]struct{ ver, phase, want string }{
+		"macOS 14":       {"14.6.1", "done", "Darwin arm64"},
+		"macOS 13":       {"13.0", "done", "Darwin arm64"},
+		"macOS 12":       {"12.7.6", "failed", "older than 13"},
+		"plain HTTP":     {"12.7.6", "failed", "plain HTTP unless the Mac serves TLS"},
+		"not a version":  {"macOS Sonoma", "failed", "could not read that Mac's macOS version"},
+		"hostile answer": {"14.0; reboot", "failed", "could not read that Mac's macOS version"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pe := newProvEnv(t, "known", "Darwin arm64", false) // the Mac package carries its own tmux, so none there is no obstacle
+			require.NoError(t, os.WriteFile(filepath.Join(pe.dir, "macver"), []byte(c.ver+"\n"), 0o600))
+			_, v := pe.do("POST", "/api/servers/provision/plan", map[string]any{"target": "user@box.example.com"})
+			plan := v["plan"].(string)
+			_, v = pe.do("POST", "/api/servers/provision/"+plan+"/connect", nil)
+			require.Equal(t, "connected", v["phase"], "%v", v)
+			assert.Equal(t, true, v["tmux"], "a Mac has the bundled tmux")
+			code, _ := pe.do("POST", "/api/servers/provision/"+plan+"/run", map[string]any{"accept_terms": true, "terms_sha256": terms.EULADigest(), "backend": "tmux"})
+			require.Equal(t, 202, code)
+			got := pe.waitPhase(t, plan, c.phase)
+			if c.phase == "failed" {
+				assert.Contains(t, got["error"], c.want)
+			} else {
+				assert.Contains(t, fmt.Sprint(got["steps"]), c.want)
+			}
 		})
 	}
 }

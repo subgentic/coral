@@ -241,8 +241,11 @@ var linkKeyNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$`)
 var ErrNotAllowed = errors.New("sshprov: that remote command is not allowed")
 
 // remoteText is the shell text of c with its arguments, or ErrNotAllowed. An argument must match the template's pattern for its slot and so has no quote, space or "..".
-func remoteText(c Command, args ...string) (string, error) {
-	s, ok := specs[c]
+func remoteText(c Command, args ...string) (string, error) { return remoteTextFor("", c, args...) }
+
+// remoteTextFor is remoteText for the far computer's system (Target.OS): a Mac has its own template for the commands that differ (darwinSpecs).
+func remoteTextFor(osName string, c Command, args ...string) (string, error) {
+	s, ok := specFor(osName, c)
 	if !ok || len(args) != len(s.args) {
 		return "", ErrNotAllowed
 	}
@@ -462,7 +465,7 @@ func (r Runner) Run(ctx context.Context, t Target, c Command, args ...string) (R
 
 // RunInput is Run with input on the command's stdin (the package for CmdReceive).
 func (r Runner) RunInput(ctx context.Context, t Target, input io.Reader, c Command, args ...string) (Result, error) {
-	text, err := remoteText(c, args...)
+	text, err := remoteTextFor(t.OS, c, args...)
 	if err != nil {
 		return Result{}, err
 	}
@@ -470,8 +473,8 @@ func (r Runner) RunInput(ctx context.Context, t Target, input io.Reader, c Comma
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	if st := specs[c].timeout; st > timeout {
-		timeout = st
+	if sp, _ := specFor(t.OS, c); sp.timeout > timeout {
+		timeout = sp.timeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

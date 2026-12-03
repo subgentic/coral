@@ -18,7 +18,7 @@ import (
 // verify-package is how a self-hosted hub checks a release it downloaded, before it puts that release on another computer over SSH (#11370). The hub does not link the Sigstore verifier (this is
 // the only program that does), so it runs this one:
 //
-//	coral-update verify-package --tag vX.Y.Z --asset coral-linux-<arch>-X.Y.Z.tar.gz --dir /abs/folder
+//	coral-update verify-package --tag vX.Y.Z --asset coral-<linux|darwin>-<arch>-X.Y.Z.tar.gz --dir /abs/folder
 //
 // The folder holds exactly three plain files the hub fetched: SHA256SUMS.txt, SHA256SUMS.txt.sigstore.json and the asset. The checks are verify.ReleaseFiles': the sums against the release signer of
 // exactly that tag (the compiled-in repository and id), the asset's entry, the package's hash. It reads no other file, fetches nothing but the Sigstore trusted root (as check does), and prints one
@@ -26,7 +26,7 @@ import (
 const verifyPackageMax = 300 << 20
 
 var (
-	verifyAssetRe = regexp.MustCompile(`^coral-linux-(amd64|arm64)-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?\.tar\.gz$`)
+	verifyAssetRe = regexp.MustCompile(`^coral-(linux|darwin)-(amd64|arm64)-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?\.tar\.gz$`)
 	verifyTagRe   = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?$`)
 )
 
@@ -72,7 +72,7 @@ func verifyRelease(args []string, stdout io.Writer, withPackage bool) int {
 		}
 	}
 	if len(args) != 6 || !verifyTagRe.MatchString(tag) || !verifyAssetRe.MatchString(asset) || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
-		return fail("arguments", "usage: coral-update verify-package --tag vX.Y.Z --asset coral-linux-<arch>-X.Y.Z.tar.gz --dir /absolute/folder")
+		return fail("arguments", "usage: coral-update verify-package --tag vX.Y.Z --asset coral-<linux|darwin>-<arch>-X.Y.Z.tar.gz --dir /absolute/folder")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
