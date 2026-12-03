@@ -1,13 +1,42 @@
 #!/bin/sh
-# Runs one package's tests as N processes at once (task #23485): the package is compiled once, its top-level tests are dealt out
+# Runs each package's tests as N processes at once (task #23485): the package is compiled once, its top-level tests are dealt out
 # round-robin, and each shard runs its share in its own process (its own globals, its own private temp folder). internal/server/routes
 # takes 25 to 33 minutes run as one process, mostly one test after another on a machine that is a quarter used.
-#   tools/test_pkg_sharded.sh <package> <shards> [go test build flags, e.g. -tags fts5]
+#   tools/test_pkg_sharded.sh "<package ...>" <shards> [go test build flags, e.g. -tags fts5]
 # Run from coral-go. -test.paniconexit0 is what go test passes and what makes testtemp give each process its private temp, home and data folder: without it the shards share the real ones. Exit 0 only when every shard passed. SHARD_TIMEOUT (default 40m) is each shard's own test timeout. SHARD_ONLY=<n> runs only shard n (not the alone phase), to look at one failing shard again.
 set -u
+if [ "$#" -lt 2 ]; then
+ echo 'usage: test_pkg_sharded.sh "<package ...>" <shards> [go test build flags]' >&2
+ exit 2
+fi
 pkg=$1
 n=$2
 shift 2
+case "$n" in ''|*[!0-9]*|0) echo 'shards must be a positive integer' >&2; exit 2 ;; esac
+# Package patterns are expanded by Go, never by the shell. Preserve the remaining
+# arguments verbatim so a multi-word tag value reaches every package unchanged.
+set -f
+packages=$(go list "$@" $pkg) || exit 2
+set +f
+count=$(printf '%s\n' "$packages" | grep -c .)
+[ "$count" -gt 0 ] || { echo 'no packages selected' >&2; exit 2; }
+if [ "$count" -gt 1 ]; then
+ rc=0
+ for target in $packages; do
+  started=$(date +%s)
+  sh "$0" "$target" "$n" "$@"
+  code=$?
+  echo "package $target: exit $code after $(( $(date +%s) - started )) s"
+  [ "$code" = 0 ] || rc=1
+ done
+ exit "$rc"
+fi
+pkg=$packages
+files=$(go list -f '{{len .TestGoFiles}} {{len .XTestGoFiles}}' "$@" "$pkg") || exit 2
+if [ "$files" = '0 0' ]; then
+ echo "package $pkg: no test files"
+ exit 0
+fi
 dir=$(mktemp -d) || exit 2
 trap 'rm -rf "$dir"' EXIT
 go test -c "$@" -o "$dir/t.test" "$pkg" || exit 2

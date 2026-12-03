@@ -1,10 +1,10 @@
 name: go-tests
 # The Linux go test of a release batch on GitHub-hosted runners (#4997), so the proof does not wait on one shared host: epoch's
 # go test of both tag sets took about 60 minutes of wall time on v1.4.102 and v1.4.103 (a loaded machine, and routes alone is about
-# 20 minutes of it). Same two tag sets as the epoch gate (the default build, and 'dev fts5'), every package, in three shards each:
-# internal/server/routes alone (the longest), pkg/tunnel alone (its throughput tests measure bytes per second and fail next to
-# other packages' load, as on Windows: windows-tests.yml), and every other package. Each package runs in exactly one shard: the
-# "rest" shard is `go list` minus the two, and a step fails when one of those names no longer exists.
+# 20 minutes of it). Same two tag sets as the epoch gate (the default build, and 'dev fts5'), every package, with dedicated and rest shards:
+# internal/server/routes and each rest package measured over ~60s on mini have dedicated jobs; pkg/tunnel stays alone (its
+# throughput tests measure bytes per second). Remaining packages are dealt alphabetically into three rest jobs. Test processes
+# within each package use test_pkg_sharded.sh, preserving the alone phase. Each package belongs to exactly one matrix shard.
 #
 # Trust: it runs only on pushes to ci/** (branches the landing agent pushes) and by manual dispatch, never on pull_request, so a
 # fork's code never runs here; the job has no secrets and read-only contents; actions are pinned by SHA; nothing is cached (a
@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         tagname: [default, dev-fts5]
-        shard: [routes, tunnel, rest]
+        shard: [routes, tunnel, background, machinelaunch, board, coral, server, store, secrets, ptymanager, startup, rest-0, rest-1, rest-2]
         include:
           - { tagname: default, tags: "" }
           - { tagname: dev-fts5, tags: "dev fts5" }
@@ -68,27 +68,39 @@ jobs:
           mkdir -p "$TMPDIR"
           root=$(go list -m)
           all=(); while IFS= read -r p; do all+=("${p#"$root"/}"); done < <(go list ${TAGS:+-tags "$TAGS"} ./...)
-          for need in "$ROUTES_PKG" "$TUNNEL_PKG"; do
+          for need in "$ROUTES_PKG" "$TUNNEL_PKG" internal/background internal/machinelaunch internal/board cmd/coral internal/server internal/store internal/secrets internal/ptymanager internal/startup; do
             printf '%s\n' "${all[@]}" | grep -qxF "$need" || { echo "::error::package $need no longer exists: update go-tests.yml"; exit 1; }
           done
           pkgs=()
+          rest_index=0
           for p in "${all[@]}"; do
-            case "$SHARD" in
-              routes) [ "$p" = "$ROUTES_PKG" ] || continue ;;
-              tunnel) [ "$p" = "$TUNNEL_PKG" ] || continue ;;
-              rest) { [ "$p" = "$ROUTES_PKG" ] || [ "$p" = "$TUNNEL_PKG" ]; } && continue ;;
+            case "$p" in
+              "$ROUTES_PKG") bucket=routes ;;
+              "$TUNNEL_PKG") bucket=tunnel ;;
+              internal/background) bucket=background ;;
+              internal/machinelaunch) bucket=machinelaunch ;;
+              internal/board) bucket=board ;;
+              cmd/coral) bucket=coral ;;
+              internal/server) bucket=server ;;
+              internal/store) bucket=store ;;
+              internal/secrets) bucket=secrets ;;
+              internal/ptymanager) bucket=ptymanager ;;
+              internal/startup) bucket=startup ;;
+              *) bucket=rest-$((rest_index % 3)); rest_index=$((rest_index + 1)) ;;
             esac
+            [ "$SHARD" = "$bucket" ] || continue
             pkgs+=("./$p")
           done
           echo "go test (${TAGS:-default tags}), shard $SHARD: ${#pkgs[@]} of ${#all[@]} packages"
           [ "${#pkgs[@]}" -gt 0 ] || { echo "::error::an empty shard"; exit 1; }
-          if [ "$SHARD" = routes ]; then
-            # routes (5000+ tests) runs as one process per core, tests dealt out round-robin, the clock-bound ones last and alone (tools/test_pkg_sharded.sh, task #23485). Not a
-            # go test run, so no -count: each test runs once in its own process.
-            SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh "./$ROUTES_PKG" "$(nproc)" ${TAGS:+-tags "$TAGS"}
-          else
+          if [ "$SHARD" = tunnel ]; then
             go test -count=1 -p 4 -timeout 45m ${TAGS:+-tags "$TAGS"} "${pkgs[@]}"
+          else
+            # The helper accepts the package list, compiles each once, and gives
+            # every test kind exactly one process. Clock-bound tests run alone.
+            SHARD_TIMEOUT=45m sh tools/test_pkg_sharded.sh "${pkgs[*]}" "$(nproc)" ${TAGS:+-tags "$TAGS"}
           fi
+
 
   # The updater's relaunch fixture build (#6290): the tests that only exist under -tags relaunchfixture (the full relaunch path over the fixture, the build
   # flavor and the guard that keeps the fixture out of a release) are run by the gate, not just written. Same trust and runner as the jobs above.
