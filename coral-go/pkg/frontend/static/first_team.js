@@ -53,7 +53,7 @@ export async function detect(recheck = false, types = PROVIDERS.map(p => p[0]), 
     return unknown === types.length ? { kind: 'unknown' } : { kind: 'none', commands };
 }
 
-let view = { kind: 'checking' }, host = null, checking = false, poll = 0;
+let view = { kind: 'checking' }, host = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
 
 async function refresh(recheck = false) {
     if (checking || view.kind === 'launching') return;
@@ -62,6 +62,7 @@ async function refresh(recheck = false) {
     checking = false;
     if (view.kind === 'launching') return;
     view = { ...got, error: view.error };
+    if (view.kind === 'ready' && chosen && view.found.includes(chosen)) view.type = chosen;
     draw();
 }
 
@@ -91,6 +92,19 @@ function draw() {
     if (had) [...host.querySelectorAll('button')].find(b => b.textContent === had && !b.disabled)?.focus({ preventScroll: true });
 }
 
+/** "Starts on": with more than one provider ready, the person picks which one runs the team; the one Coral would pick (their own default first) is chosen to begin with. */
+function startsOn() {
+    const row = el('div', 'first-team-starts'), group = el('div', 'btn-seg'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'first-team-starts-label');
+    const name = el('span', 'first-team-starts-label', 'Starts on'); name.id = 'first-team-starts-label';
+    for (const type of view.found) {
+        const b = button(label(type), 'btn', () => { chosen = type; view = { ...view, type }; draw(); });
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(type === view.type)); b.tabIndex = type === view.type ? 0 : -1;
+        group.append(b);
+    }
+    row.append(name, group);
+    return row;
+}
+
 function drawChoice() {
     host.append(el('p', 'first-team-what', 'A team is a group of AI agents that work together on this computer. You talk to one of them, the Orchestrator, and it brings in the others.'));
     if (view.error) { const e = el('p', 'first-team-error', view.error); e.setAttribute('role', 'alert'); host.append(e); }
@@ -101,8 +115,8 @@ function drawChoice() {
         go.disabled = true; live.append(statusLine('◌', 'wait', 'Looking for Claude Code and Codex…')); host.append(go, live, note());
     } else if (view.kind === 'ready') {
         const names = view.found.map(label);
-        live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found. The team starts on ${label(view.type)}.` : `${names[0]} found on this computer.`));
-        host.append(go, live, note());
+        live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
+        host.append(...(view.found.length > 1 ? [startsOn(), go] : [go]), live, note());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         host.append(go, live, button('Check again', 'btn', () => refresh(true)), note());
