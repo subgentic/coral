@@ -1,0 +1,255 @@
+package routes
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/config"
+	"github.com/subgentic/coral/internal/httputil"
+)
+
+// #620: in-app feedback and bug reports. The dialog posts to this Coral, which passes it on to its Coral Hub once. These tests use a fake Hub
+// (an httptest TLS server); none reaches a real one.
+
+type fakeFeedbackHub struct {
+	mu     sync.Mutex
+	calls  int
+	path   string
+	method string
+	agent  string
+	body   map[string]any
+	status int
+	reply  string
+}
+
+func newFakeFeedbackHub(t *testing.T, status int, reply string) (*fakeFeedbackHub, *httptest.Server) {
+	hub := &fakeFeedbackHub{status: status, reply: reply}
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		hub.mu.Lock()
+		hub.calls++
+		hub.path, hub.method, hub.agent = r.URL.Path, r.Method, r.UserAgent()
+		hub.body = nil
+		_ = json.Unmarshal(raw, &hub.body)
+		hub.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(hub.status)
+		_, _ = w.Write([]byte(hub.reply))
+	}))
+	t.Cleanup(ts.Close)
+	return hub, ts
+}
+
+// feedbackHandlerFor is the handler pointed at the fake Hub, with the fake Hub's certificate trusted.
+func feedbackHandlerFor(ts *httptest.Server) *FeedbackHandler {
+	h := NewFeedbackHandler(ts.URL)
+	client := ts.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	h.client = client
+	h.SetBackend(func() string { return "pty" })
+	return h
+}
+
+func postFeedback(h *FeedbackHandler, body any) *httptest.ResponseRecorder {
+	var raw []byte
+	switch b := body.(type) {
+	case string:
+		raw = []byte(b)
+	default:
+		raw, _ = json.Marshal(b)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/feedback", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.Send(rec, req)
+	return rec
+}
+
+func feedbackReply(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var out map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out), rec.Body.String())
+	return out
+}
+
+func TestFeedbackFormIsCheckedBeforeAnythingIsSent(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
+	h := feedbackHandlerFor(ts)
+	cases := []struct {
+		name  string
+		body  any
+		field string
+	}{
+		{"no kind", map[string]any{"message": "hi"}, "kind"},
+		{"another kind", map[string]any{"kind": "praise", "message": "hi"}, "kind"},
+		{"no message", map[string]any{"kind": "bug"}, "message"},
+		{"a blank message", map[string]any{"kind": "bug", "message": " \n\t "}, "message"},
+		{"over 10,000 characters", map[string]any{"kind": "bug", "message": strings.Repeat("é", feedbackMaxMessage+1)}, "message"},
+		{"a reply-to that is not an address", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "someone"}, "reply_to"},
+		{"a reply-to with a display name", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "A Person <person@example.com>"}, "reply_to"},
+		{"a reply-to with a header after it", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com\r\nBcc: other@example.com"}, "reply_to"},
+		{"a reply-to with two addresses", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com,other@example.com"}, "reply_to"},
+		{"a reply-to with no dot in the domain", map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@localhost"}, "reply_to"},
+		{"a reply-to over 254 characters", map[string]any{"kind": "feedback", "message": "hi", "reply_to": strings.Repeat("a", 250) + "@example.com"}, "reply_to"},
+	}
+	for _, c := range cases {
+		rec := postFeedback(h, c.body)
+		assert.Equal(t, http.StatusBadRequest, rec.Code, c.name)
+		out := feedbackReply(t, rec)
+		assert.Equal(t, "invalid", out["code"], c.name)
+		assert.Equal(t, c.field, out["field"], c.name)
+	}
+	rec := postFeedback(h, `{"kind": "bug", "message": `)
+	assert.Equal(t, http.StatusBadRequest, rec.Code, "a body that is not JSON")
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": strings.Repeat("x", feedbackMaxBody)})
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code, "a body over the cap is refused before it is read to the end")
+	assert.Zero(t, hub.calls, "nothing reaches the Hub for a form that is refused")
+
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": strings.Repeat("é", feedbackMaxMessage)})
+	assert.Equal(t, http.StatusOK, rec.Code, "exactly 10,000 characters is taken: %s", rec.Body.String())
+	rec = postFeedback(h, map[string]any{"kind": "feedback", "message": "hi", "reply_to": "person@example.com"})
+	assert.Equal(t, http.StatusOK, rec.Code, "a plain address is taken: %s", rec.Body.String())
+}
+
+func TestFeedbackWithNoHubSaysSoAndSendsNothing(t *testing.T) {
+	for _, url := range []string{"", "  ", "http://hub.example.com", "https://hub.example.com/path"} {
+		h := NewFeedbackHandler(url)
+		rec := httptest.NewRecorder()
+		h.Info(rec, httptest.NewRequest(http.MethodGet, "/api/feedback", nil))
+		info := feedbackReply(t, rec)
+		assert.Equal(t, false, info["available"], "%q: no usable Hub", url)
+		assert.Equal(t, FeedbackEmail, info["email"])
+		rec = postFeedback(h, map[string]any{"kind": "bug", "message": "it broke"})
+		assert.Equal(t, http.StatusServiceUnavailable, rec.Code, url)
+		assert.Equal(t, "feedback_unavailable", feedbackReply(t, rec)["code"], url)
+	}
+}
+
+func TestFeedbackIsForwardedOnceWithOnlyWhatTheFormSays(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-42"}`)
+	h := feedbackHandlerFor(ts)
+	rec := httptest.NewRecorder()
+	h.Info(rec, httptest.NewRequest(http.MethodGet, "/api/feedback", nil))
+	info := feedbackReply(t, rec)
+	assert.Equal(t, true, info["available"])
+	assert.Equal(t, map[string]any{"version": config.ReportedVersion(), "tier": config.TierName, "os": runtime.GOOS, "arch": runtime.GOARCH, "backend": "pty"}, info["diagnostics"],
+		"the dialog is shown the diagnostics exactly as they would be sent")
+
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "  The terminal froze  ", "reply_to": "person@example.com", "include_diagnostics": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	out := feedbackReply(t, rec)
+	assert.Equal(t, true, out["ok"])
+	assert.Equal(t, "fb-42", out["id"], "the Hub's reference is passed back for the dialog to show")
+	assert.Equal(t, 1, hub.calls)
+	assert.Equal(t, http.MethodPost, hub.method)
+	assert.Equal(t, "/api/v1/feedback", hub.path)
+	assert.Equal(t, "Coral", hub.agent, "the User-Agent names Coral only: no version or platform outside the diagnostics")
+	assert.Equal(t, map[string]any{
+		"kind": "bug", "message": "The terminal froze", "reply_to": "person@example.com", "client": "coral",
+		"diagnostics": map[string]any{"version": config.ReportedVersion(), "tier": config.TierName, "os": runtime.GOOS, "arch": runtime.GOARCH, "backend": "pty"},
+	}, hub.body, "the five diagnostics and nothing else")
+
+	rec = postFeedback(h, map[string]any{"kind": "feedback", "message": "Nice", "include_diagnostics": false})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, map[string]any{"kind": "feedback", "message": "Nice", "client": "coral"}, hub.body, "unticked: no diagnostics; no reply-to when none is given")
+	assert.Equal(t, "Coral", hub.agent)
+}
+
+func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {
+	cases := []struct {
+		status   int
+		reply    string
+		wantCode int
+		code     string
+		words    string
+	}{
+		{http.StatusTooManyRequests, `{"error":"slow down"}`, http.StatusTooManyRequests, "hub_rate_limited", ""},
+		{http.StatusInternalServerError, `oops`, http.StatusBadGateway, "hub_unreachable", ""},
+		{http.StatusServiceUnavailable, ``, http.StatusBadGateway, "hub_unreachable", ""},
+		{http.StatusBadRequest, `{"error":"message\u0007 too\nlong"}`, http.StatusBadGateway, "hub_refused", "message toolong"},
+		{http.StatusFound, ``, http.StatusBadGateway, "hub_unreachable", ""},
+	}
+	for _, c := range cases {
+		hub, ts := newFakeFeedbackHub(t, c.status, c.reply)
+		h := feedbackHandlerFor(ts)
+		rec := postFeedback(h, map[string]any{"kind": "bug", "message": "it broke"})
+		assert.Equal(t, c.wantCode, rec.Code, "Hub %d", c.status)
+		out := feedbackReply(t, rec)
+		assert.Equal(t, c.code, out["code"], "Hub %d", c.status)
+		if c.words != "" {
+			assert.Contains(t, out["error"], c.words, "the Hub's words, without control characters")
+		}
+		assert.Equal(t, 1, hub.calls, "Hub %d: sent once, never retried", c.status)
+		if c.wantCode == http.StatusTooManyRequests {
+			assert.Equal(t, "action", rec.Header().Get(httputil.ActionLimitHeader), "the Hub's limit is not a busy Coral either")
+		}
+	}
+
+	_, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{}`)
+	h := feedbackHandlerFor(ts)
+	ts.Close()
+	rec := postFeedback(h, map[string]any{"kind": "bug", "message": "it broke"})
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	assert.Equal(t, "hub_unreachable", feedbackReply(t, rec)["code"], "a Hub that cannot be reached")
+}
+
+func TestFeedbackIsLimitedToFivePerHourFromThisCoral(t *testing.T) {
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"x"}`)
+	h := feedbackHandlerFor(ts)
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	h.now = func() time.Time { return now }
+	for i := 0; i < feedbackRateLimit; i++ {
+		require.Equal(t, http.StatusOK, postFeedback(h, map[string]any{"kind": "feedback", "message": "hi"}).Code, "send %d", i+1)
+		now = now.Add(time.Minute)
+	}
+	rec := postFeedback(h, map[string]any{"kind": "feedback", "message": "hi"})
+	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.Equal(t, "rate_limited", feedbackReply(t, rec)["code"])
+	assert.Equal(t, "action", rec.Header().Get(httputil.ActionLimitHeader), "this action's own limit, not a busy Coral: the dashboard does not pause or say Coral is busy")
+	assert.Equal(t, "3301", rec.Header().Get("Retry-After"), "until the first send of the hour no longer counts (55 min + 1 s)")
+	assert.Equal(t, feedbackRateLimit, hub.calls, "the sixth never reaches the Hub")
+	assert.Equal(t, http.StatusBadRequest, postFeedback(h, map[string]any{"kind": "feedback"}).Code, "a refused form does not count against the limit")
+
+	now = now.Add(feedbackRateWindow - 4*time.Minute) // an hour after the first send
+	assert.Equal(t, http.StatusOK, postFeedback(h, map[string]any{"kind": "feedback", "message": "hi"}).Code, "an hour on, the oldest send no longer counts")
+}
+
+func TestFeedbackLogsNeverHoldTheMessageOrTheAddress(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	const secretText, address = "my-private-words-4c1d", "person-77@example.com"
+	for _, status := range []int{http.StatusAccepted, http.StatusBadRequest, http.StatusTooManyRequests, http.StatusInternalServerError} {
+		_, ts := newFakeFeedbackHub(t, status, `{"error":"no"}`)
+		h := feedbackHandlerFor(ts)
+		postFeedback(h, map[string]any{"kind": "bug", "message": secretText, "reply_to": address, "include_diagnostics": true})
+	}
+	_, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{}`)
+	h := feedbackHandlerFor(ts)
+	ts.Close()
+	postFeedback(h, map[string]any{"kind": "bug", "message": secretText, "reply_to": address})
+
+	require.Contains(t, logs.String(), "[feedback]", "the sends are logged")
+	assert.Contains(t, logs.String(), "chars=21", "the log gives the message's length")
+	assert.NotContains(t, logs.String(), secretText, "the message is never logged")
+	assert.NotContains(t, logs.String(), address, "the reply-to address is never logged")
+}
+
+func TestFeedbackHubTextIsPrintableAndShort(t *testing.T) {
+	assert.Equal(t, "ab c", feedbackHubText(" a\x1bb c\u202e ", 10))
+	assert.Equal(t, "abc", feedbackHubText("abcdef", 3))
+}

@@ -53,6 +53,10 @@
       "count": 1,
       "reason": "the goal page's From the ask line (task #24794) is drawn only for a goal on this computer (goal_view.js checks the server is local), and an ask is this computer's own record"
     },
+    "feedback.js": {
+      "count": 2,
+      "reason": "feedback goes through this computer's own Coral to its Coral Hub (#620): the dialog is not drawn through a Hub (isCloud returns first), and it has no computer switch"
+    },
     "job_form.js": {
       "count": 6,
       "reason": "Automations (scheduled jobs and workflows) run on this computer: the page has no server for them"

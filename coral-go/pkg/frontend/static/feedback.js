@@ -1,0 +1,166 @@
+/* Send feedback or a bug report (#620, the Operator's request): the top bar's feedback icon (and the phone menu's entry) opens this dialog. Send posts it to
+ * this Coral (POST /api/feedback), which passes it on to its Coral Hub, and the Hub mails it to Coral's makers; the page never calls the Hub itself.
+ *   GET  /api/feedback  -> { available, email, diagnostics }   available: this Coral has a Coral Hub to send through; email: the "Email us instead" address ('' hides the link)
+ *   POST /api/feedback  { kind, message, reply_to?, include_diagnostics } -> { ok, id } | { error, code[, field] }
+ * "Email us instead" opens the person's own mail app with the same text (a mailto: link): nothing goes through Coral. Lazy: loaded on the first click. */
+import { el } from './dom_el.js';
+import { loadStyles } from './lazy_styles.js';
+import { isCloud } from './server_base.js';
+
+const MAX = 10000;          // characters, as the server counts them
+const MAIL_BODY_MAX = 1800; // a mailto: link longer than about 2,000 characters is cut or refused by some mail apps
+const KIND_WORDS = { bug: 'Bug report', feedback: 'Feedback' }; // the form's two types (the server takes the keys), Bug report first
+const KINDS = Object.entries(KIND_WORDS);
+const kindWord = kind => (KIND_WORDS[kind] || KIND_WORDS.feedback).toLowerCase();
+
+/** The words the dialog shows for a failed send, by the server's code. */
+export function errorWords(code, serverWords, hasEmail) {
+    const email = hasEmail ? ' You can also email us instead.' : '';
+    switch (code) {
+        case 'rate_limited': case 'hub_rate_limited': return 'Too much feedback was sent from here in the last hour. Try again later.' + email;
+        case 'feedback_unavailable': return 'This Coral has no Coral Hub to send feedback through.' + email;
+        case 'hub_refused': return (serverWords || 'Coral Hub did not take the feedback.') + email;
+        case 'offline': return 'Coral could not be reached. Check that it is running, then try again.' + email;
+        default: return 'Coral Hub could not be reached. Try again in a moment.' + email;
+    }
+}
+
+/** The diagnostics as the "What's included" list shows them: label and value, in the order they are sent. */
+export function diagnosticLines(d) {
+    if (!d) return [];
+    return [['Coral version', d.version], ['Build tier', d.tier], ['Operating system and architecture', [d.os, d.arch].filter(Boolean).join(' / ')], ['Terminal backend', d.backend]]
+        .map(([label, value]) => [label, value || 'unknown']);
+}
+
+/** A plain address only, so the link cannot carry a second recipient or a header. */
+export const plainAddress = s => typeof s === 'string' && /^[^\s@<>"',;:?&%()\\]+@[^\s@<>"',;:?&%()\\]+\.[^\s@<>"',;:?&%()\\]+$/.test(s);
+
+/** The mailto: link for the form as it stands: the same type, message and reply-to, and the diagnostics only when ticked. A long message is cut to fit a link. */
+export function mailtoHref(address, { kind, message, replyTo, diagnostics }) {
+    if (!plainAddress(address)) return '';
+    const subject = `Coral ${kindWord(kind)}`;
+    let body = String(message || '').trim();
+    if (body.length > MAIL_BODY_MAX) body = body.slice(0, MAIL_BODY_MAX) + '\n[The message was cut to fit an email link; paste the rest here.]';
+    const extra = [];
+    if (replyTo) extra.push(`Reply to: ${replyTo}`);
+    for (const [label, value] of diagnosticLines(diagnostics)) extra.push(`${label}: ${value}`);
+    if (extra.length) body += '\n\n' + extra.join('\n');
+    return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+let dialog = null;
+
+/** Opens the dialog (one at a time). Not at a Coral Hub's dashboard: it sends through this computer's own Coral. */
+export async function showFeedback(opener = document.activeElement) {
+    if (isCloud()) return;
+    await loadStyles('feedback.css');
+    if (dialog?.open) { dialog.querySelector('textarea')?.focus(); return; }
+    let info = { available: false, email: '', diagnostics: null };
+    let infoFailed = false;
+    try {
+        const r = await fetch('/api/feedback');
+        if (!r.ok) throw new Error(String(r.status));
+        info = { ...info, ...(await r.json()) };
+    } catch { infoFailed = true; }
+    const email = plainAddress(info.email) ? info.email : '';
+
+    const d = el('dialog', 'modal-content dlg-form feedback-dialog'); dialog = d;
+    d.id = 'feedback-dialog';
+    d.setAttribute('aria-labelledby', 'feedback-title');
+    const head = el('div', 'modal-header'), title = el('h2', null, 'Send feedback'); title.id = 'feedback-title'; head.append(title);
+    const body = el('form', 'modal-body feedback-form'); body.noValidate = true;
+
+    const kinds = el('fieldset', 'feedback-kinds'); kinds.append(el('legend', null, 'Type'));
+    for (const [value, label] of KINDS) {
+        const row = el('label', 'feedback-kind'), radio = el('input');
+        radio.type = 'radio'; radio.name = 'feedback-kind'; radio.value = value; radio.checked = value === 'bug';
+        row.append(radio, document.createTextNode(' ' + label)); kinds.append(row);
+    }
+
+    const msgLabel = el('label', 'feedback-label', 'Message'); msgLabel.htmlFor = 'feedback-message';
+    const msg = el('textarea', 'field feedback-message'); msg.id = 'feedback-message'; msg.required = true; msg.maxLength = MAX; msg.rows = 7;
+    msg.placeholder = 'What happened, or what would you like to see?';
+    const count = el('p', 'feedback-hint feedback-count', `0 / ${MAX.toLocaleString('en-US')}`); count.id = 'feedback-count';
+    msg.setAttribute('aria-describedby', 'feedback-count');
+
+    const replyLabel = el('label', 'feedback-label', 'Reply-to email (optional)'); replyLabel.htmlFor = 'feedback-reply';
+    const reply = el('input', 'field feedback-reply'); reply.id = 'feedback-reply'; reply.type = 'email'; reply.autocomplete = 'email'; reply.maxLength = 254;
+    reply.placeholder = 'you@example.com';
+    const replyHint = el('p', 'feedback-hint', 'Only sent if you fill it in, so we can answer you.'); replyHint.id = 'feedback-reply-hint';
+    reply.setAttribute('aria-describedby', 'feedback-reply-hint');
+
+    const diagRow = el('label', 'feedback-check'), diag = el('input', 'check'); diag.type = 'checkbox'; diag.id = 'feedback-diagnostics'; diag.checked = true;
+    diagRow.append(diag, document.createTextNode(' Include diagnostics'));
+    const what = el('details', 'feedback-included'), summary = el('summary', null, "What's included");
+    const list = el('ul', 'feedback-included-list');
+    for (const [label, value] of diagnosticLines(info.diagnostics || { version: '', tier: '', os: '', arch: '', backend: '' })) {
+        const li = el('li'); li.append(el('span', 'feedback-included-name', label + ': '), el('span', 'feedback-included-value', value)); list.append(li);
+    }
+    what.append(summary, list,
+        el('p', 'feedback-hint', 'Nothing else: no install ID, no file paths, no agent, session or board content, and no logs.'),
+        el('p', 'feedback-hint', 'Feedback is sent only when you press Send. It is separate from usage analytics, and is sent even when telemetry is turned off.'));
+
+    const status = el('p', 'feedback-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+    const unavailable = !info.available;
+    const note = el('p', 'feedback-hint feedback-unavailable', infoFailed
+        ? 'Coral could not be reached, so feedback cannot be sent from here right now.' + (email ? ' You can email us instead.' : '')
+        : 'Sending from Coral needs Coral Hub, which is off on this Coral.' + (email ? ' You can email us instead.' : ''));
+    note.hidden = !unavailable;
+    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, diagRow, what, note, status);
+
+    const foot = el('div', 'modal-footer feedback-footer');
+    const mail = el('a', 'btn btn-quiet feedback-email', 'Email us instead'); mail.id = 'feedback-email'; mail.hidden = !email; mail.rel = 'noopener';
+    const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+    const send = el('button', 'btn btn-primary feedback-send', 'Send'); send.type = 'submit'; send.id = 'feedback-send';
+    body.id = 'feedback-form'; send.setAttribute('form', body.id); // the button is in the footer, outside the form it submits
+    send.hidden = unavailable;
+    foot.append(mail, send, cancel); // Send first, then Cancel: the order of the other dialogs; the email link on its own at the start
+    d.append(head, body, foot);
+
+    const kind = () => body.querySelector('input[name="feedback-kind"]:checked')?.value || 'bug';
+    const form = () => ({ kind: kind(), message: msg.value, replyTo: reply.value.trim(), diagnostics: diag.checked ? info.diagnostics : null });
+    const refreshMail = () => { mail.href = email ? mailtoHref(email, form()) : ''; };
+    const say = (text, isError) => { status.textContent = text; status.classList.toggle('feedback-error', !!isError); status.setAttribute('role', isError ? 'alert' : 'status'); };
+    msg.addEventListener('input', () => { count.textContent = `${msg.value.length.toLocaleString('en-US')} / ${MAX.toLocaleString('en-US')}`; msg.removeAttribute('aria-invalid'); refreshMail(); });
+    reply.addEventListener('input', () => { reply.removeAttribute('aria-invalid'); refreshMail(); });
+    diag.addEventListener('change', refreshMail);
+    kinds.addEventListener('change', refreshMail);
+    refreshMail();
+
+    let sending = false;
+    body.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (sending || unavailable) return;
+        const f = form();
+        if (!f.message.trim()) { msg.setAttribute('aria-invalid', 'true'); say('Write a message to send.', true); msg.focus(); return; }
+        if (f.replyTo && !reply.checkValidity()) { reply.setAttribute('aria-invalid', 'true'); say('The reply-to email is not an email address.', true); reply.focus(); return; }
+        sending = true; send.disabled = true; send.textContent = 'Sending…'; say('Sending…', false);
+        let res = null, data = {};
+        try {
+            res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: f.kind, message: f.message, reply_to: f.replyTo, include_diagnostics: diag.checked }) });
+            data = await res.json().catch(() => ({}));
+        } catch { res = null; }
+        if (!d.open) return;
+        sending = false; send.disabled = false; send.textContent = 'Send';
+        if (res?.ok && data.ok) {
+            const done = el('div', 'modal-body feedback-done');
+            done.append(el('p', 'feedback-done-title', `Thank you. Your ${kindWord(f.kind)} was sent.`));
+            if (data.id) done.append(el('p', 'feedback-hint', `Reference: ${data.id}`));
+            done.setAttribute('role', 'status');
+            body.replaceWith(done);
+            send.remove(); mail.remove(); cancel.textContent = 'Close'; cancel.focus();
+            return;
+        }
+        if (data.code === 'invalid' && (data.field === 'message' || data.field === 'reply_to')) {
+            const box = data.field === 'message' ? msg : reply;
+            box.setAttribute('aria-invalid', 'true'); say(data.error || 'Check this field.', true); box.focus(); return;
+        }
+        say(errorWords(res ? data.code : 'offline', data.error, !!email), true);
+        if (email) mail.focus();
+    });
+    cancel.addEventListener('click', () => d.close());
+    d.addEventListener('close', () => { d.remove(); if (dialog === d) dialog = null; if (opener?.isConnected) opener.focus({ preventScroll: true }); }, { once: true });
+    document.body.append(d);
+    d.showModal();
+    msg.focus();
+}
