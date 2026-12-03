@@ -562,6 +562,7 @@
     pointer-events: none;
     --jump-bg: #000;
     --jump-edge: rgba(255, 255, 255, 0.22);
+    line-height: 0; /* no line box under the button: at 200% text its descender space lifted the button 12 px, into the lane the chat keeps for it (#16739, task #24022) */
 }
 [data-theme="light"] .chat-jump-latest { --jump-bg: #3a3a3a; --jump-edge: rgba(var(--black-rgb), 0.18); }
 .capture-wrapper:not(.chat-mode) .chat-jump-latest { display: none; }
@@ -581,6 +582,7 @@
     cursor: pointer;
     box-shadow: 0 1px 6px rgba(var(--black-rgb), 0.3);
     transition: color 0.15s ease;
+    vertical-align: top;
 }
 .chat-jump-latest-btn:hover, .chat-jump-latest-btn:focus-visible { color: var(--text-on-accent); }
 .chat-jump-latest-btn[hidden] { display: none; }
