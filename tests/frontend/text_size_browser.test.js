@@ -142,6 +142,9 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                         // T2: a title or a name wraps instead of ending in an ellipsis (the review document's own name is the one exception, it opens in full on a tap)
                         const cut = await ev(`[...document.querySelectorAll('*')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis'&&!e.closest('.artifact-viewer-title,.artifact-viewer-header,.chip,.local-auth-banner-text')).map(e=>e.tagName.toLowerCase()+'.'+String(e.className).trim().split(/\\s+/).slice(0,2).join('.')+' "'+e.textContent.trim().slice(0,40)+'"')`);
                         if (cut.length) problems.push(`${at}: a name or title cut to one line ${cut.slice(0, 4).join('; ')}`);
+                        // T2 (round 2): a list's titles are two lines at most: the file name in Needs you, the goal's title in Goals
+                        const tall = await ev(`[...document.querySelectorAll('.ir-title > .ir-name, .gl-goal-name')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2).map(e=>[Math.round((e.getBoundingClientRect().height-parseFloat(getComputedStyle(e).paddingTop)-parseFloat(getComputedStyle(e).paddingBottom))/parseFloat(getComputedStyle(e).lineHeight)*10)/10,e.className,e.textContent.trim().slice(0,30)]).filter(x=>x[0]>2.2)`);
+                        if (tall.length) problems.push(`${at}: a title is more than two lines ${JSON.stringify(tall.slice(0, 3))}`);
                         // T3: the compact controls grew with the text (32 px at 100% is 56 at 175%)
                         const SMALL = { needs: '#inbox-needs-search, #needs-group-by, #needs-show-tasks, #inbox-needs-toggle, #inbox-kind', goals: '.goals-new, #inbox-goals-view', chat: '#command-pane .btn-send' }[s.name];
                         if (SMALL && width === 1280) {
