@@ -13,9 +13,10 @@ import { DISPLAY_PANEL_OPEN } from './display_panel.js';
 import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 import { isRowLineShown, inView } from './session_rows.js';
-import { pinnedIds, isPinned, togglePin } from './list_order.js';
+// (loaded with importOnce, so kebab_keys.js finds it with loadedModule when a row menu opens)
 import { state } from './state.js';
 const { taskLabel } = await importOnce('./task_label.js');
+const { pinnedIds, isPinned, togglePin } = await importOnce('./pins.js');
 const groupByStyles = () => loadStyles('group_by.css'); // the Group by boxes and the task split: a request of their own the first time the Display panel opens or a task split draws, not at start (#21685)
 
 const KEYS = { server: 'coral-group-computer', team: 'coral-group-team', task: 'coral-group-task' }; // 'true' / 'false' per box; one not set = the old choices (below) if the browser made one, else the default (DEFAULTS)
