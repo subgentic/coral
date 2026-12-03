@@ -80,6 +80,25 @@ func stubs(t *testing.T, progs map[string]string) string {
 
 const basicPath = "/usr/bin:/bin"
 
+// noNetstatPath is a PATH with the system's tools but no netstat: a Linux box with net-tools has one in /usr/bin or /bin, a Mac keeps it in /usr/sbin, so the "cannot tell" cases build their own folder of links.
+func noNetstatPath(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, from := range []string{"/usr/bin", "/bin"} {
+		entries, _ := os.ReadDir(from)
+		for _, e := range entries {
+			if e.Name() == "netstat" {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(dir, e.Name())); err == nil {
+				continue
+			}
+			_ = os.Symlink(filepath.Join(from, e.Name()), filepath.Join(dir, e.Name()))
+		}
+	}
+	return dir
+}
+
 // The port check on a Mac sees every user's listener (netstat, not lsof), and when it cannot tell the answer is 3, which the start refuses.
 func TestMacPortCheckSeesAnotherUsersListenerAndRefusesWhenItCannotTell(t *testing.T) {
 	home := t.TempDir()
@@ -102,14 +121,14 @@ func TestMacPortCheckSeesAnotherUsersListenerAndRefusesWhenItCannotTell(t *testi
 		t.Errorf("an IPv6 wildcard listener: exit %d, want 2", got)
 	}
 	empty := stubs(t, map[string]string{"netstat": "exit 0"})
-	if got := macRun(t, home, empty+":"+basicPath, text); got != 3 {
+	if got := macRun(t, home, empty+":"+noNetstatPath(t), text); got != 3 {
 		t.Errorf("netstat printed nothing: exit %d, want 3 (cannot tell)", got)
 	}
 	failing := stubs(t, map[string]string{"netstat": "exit 1"})
-	if got := macRun(t, home, failing+":"+basicPath, text); got != 3 {
+	if got := macRun(t, home, failing+":"+noNetstatPath(t), text); got != 3 {
 		t.Errorf("netstat failed: exit %d, want 3", got)
 	}
-	if got := macRun(t, home, basicPath, text); got != 3 {
+	if got := macRun(t, home, noNetstatPath(t), text); got != 3 {
 		t.Errorf("no netstat on the PATH: exit %d, want 3", got)
 	}
 }
@@ -131,7 +150,7 @@ func TestMacStartIsRefusedWhenThePortCannotBeChecked(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "l.log")
 	tg, _ := ParseTarget("user@mac.example.com")
 	tg.OS = OSDarwin
-	r := Runner{SSH: fakeMacSSH(t, home, launchctlStub(t, log, "0")+":"+basicPath)} // no netstat on this PATH
+	r := Runner{SSH: fakeMacSSH(t, home, launchctlStub(t, log, "0")+":"+noNetstatPath(t))} // no netstat on this PATH
 	if err := r.StartOn(context.Background(), tg, "2.1.27", "pty", "", 8461); !errors.Is(err, ErrPortUnknown) {
 		t.Errorf("start with an unreadable port: %v", err)
 	}
