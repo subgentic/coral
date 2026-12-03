@@ -55,11 +55,14 @@ const { coralReady } = require('./helpers/wait');
             const ROW = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => /Pick a color/.test(r.textContent))`;
             await waitFor(`!!(${ROW})`, `${w}: the multi-select question's Needs you row`, 10000);
             await ev(`(${ROW}).querySelector('.ir-more').click(); true`);
-            await waitFor(`(${ROW}).querySelectorAll('[role=menuitem]').length > 0`, `${w}: the row's More menu opens`, 5000);
-            const items = await ev(`[...(${ROW}).querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim())`);
+            // the row's open menu is read, and later pressed, in the same look as the wait: a late list read redraws the row, and its new More opens again a moment later with
+            // an empty menu, so a separate read after the wait found the new row's menu empty (task #23926: '[]' 9 of 10 under --stress)
+            const openMenu = then => `new Promise(done => { const t0 = Date.now(); const tick = () => { const row = ${ROW}, t = row && row.querySelector('.ir-more[aria-expanded=true]'), m = t && document.getElementById(t.getAttribute('aria-controls')), items = m ? [...m.querySelectorAll('[role=menuitem]')].filter(b => b.getClientRects().length) : []; if (items.length) done(${then}); else if (Date.now() - t0 > 5000) done(null); else setTimeout(tick, 50); }; tick(); })`;
+            const items = await ev(openMenu(`items.map(b => b.textContent.trim())`));
+            assert.ok(items, `${w}: the row's More menu opens`);
             assert.ok(items.includes('Dismiss'), `${w}: a multi-select question row's More menu lists Dismiss (#23843, task #23867): ` + JSON.stringify(items));
             await shot(`row-more-${w}`);
-            await ev(`[...(${ROW}).querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === 'Dismiss').click(); true`);
+            assert.equal(await ev(openMenu(`(b => (b && b.click(), !!b))(items.find(b => b.textContent.trim() === 'Dismiss'))`)), true, `${w}: the row's More menu still lists Dismiss to press`);
             await waitFor(`window.__dismissed.length === 1`, `${w}: Dismiss in the row's More menu calls dismiss-wait`, 8000);
             assert.equal(await ev(`window.__dismissed[0].session_id`), 'qa-id', `${w}: the row's Dismiss is for this agent`);
             assert.equal(await ev(`window.__answers.length`), 0, `${w}: the row's Dismiss answers nothing for the agent`);
