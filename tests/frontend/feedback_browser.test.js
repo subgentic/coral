@@ -3,7 +3,8 @@
 //   2. The real server (a dev build, which has no Coral Hub): the dialog says sending needs Coral Hub, and shows no Send.
 //   3. With a Hub (GET and POST /api/feedback answered in the page, so nothing leaves this computer): the form, the diagnostics' "What's included"
 //      list, the email link built from the form, a blank message refused before any send, a send and its reference, and the errors that offer email.
-//   3c. Coral Hub's answers (#624): its limit with a time to try again, feedback or images switched off on the Hub (Send without images), and a
+//   3c. Coral Hub's answers (#624, #628): its limit, with a time to try again or no quick retry promised, feedback off on the Hub, an image
+//       it cannot take (too large or unreadable: Send without images), and a
 //       reply-to outside ASCII refused before any send.
 //   3b. Images: the picker, paste, drop, Remove, the count, type and size limits said in the dialog, the email link's words with images, and a
 //      send with images (multipart: the form, then the images).
@@ -224,11 +225,16 @@ const EMAIL = 'feedback@example.com';
         check('the Hub not reached: said, with the email offered', /You can also email us instead\./.test((await dialog()).status));
 
         // 3c. Coral Hub's answers (#624)
-        stub = { post: { code: 429, body: { error: 'Coral Hub is taking no more feedback from here for now', code: 'hub_rate_limited' }, headers: [{ name: 'Retry-After', value: '5400' }] } };
+        stub = { post: { code: 429, body: { error: 'Coral Hub is taking no more feedback for now', code: 'hub_rate_limited' }, headers: [{ name: 'Retry-After', value: '5400' }] } };
         await submit();
         await waitFor(`/Try again after/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the Hub limit with a time', 10000);
         s = await dialog();
-        check("the Hub's limit: the time to try again, with the email offered", /Too much feedback was sent from here for now\. Try again after \d{1,2}:\d{2}.*\. You can also email us instead\./.test(s.status), s.status);
+        check("the Hub's limit (totals for all its users): the time to try again from its Retry-After, with the email offered", /^Coral Hub is taking no more feedback for now\. Try again after \d{1,2}:\d{2}.*\. You can also email us instead\.$/.test(s.status), s.status);
+        stub = { post: { code: 429, body: { error: 'Coral Hub is taking no more feedback for now', code: 'hub_rate_limited' } } };
+        await submit();
+        await waitFor(`/it may be tomorrow/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the Hub limit with no time', 10000);
+        s = await dialog();
+        check("the Hub's limit with no Retry-After: no quick retry promised", /^Coral Hub is taking no more feedback for now\. Try again later; it may be tomorrow\. You can also email us instead\.$/.test(s.status), s.status);
         stub = { post: { code: 502, body: { error: 'Coral Hub is not taking feedback yet', code: 'hub_feedback_off' } } };
         await submit();
         await waitFor(`/not taking feedback yet/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'feedback off on the Hub', 10000);
@@ -241,13 +247,13 @@ const EMAIL = 'feedback@example.com';
         check('a reply-to outside ASCII: refused in the dialog, focused, nothing sent', s.focus === 'feedback-reply' && posts.length === before, JSON.stringify({ focus: s.focus, sent: posts.length - before }));
         await ev(`(() => { const r = document.getElementById('feedback-reply'); r.value = ''; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await close();
-        stub = { post: { code: 502, body: { error: 'Coral Hub did not take the feedback with images: Images are not accepted', code: 'hub_images_off' } }, then: { code: 200, body: { ok: true, id: 'fb-noimg' } } };
+        stub = { post: { code: 502, body: { error: 'Coral Hub could not take an attached image: it may be too large or unreadable: image could not be processed', code: 'hub_image_refused' } }, then: { code: 200, body: { ok: true, id: 'fb-noimg' } } };
         posts.length = 0;
         await open(); await type('feedback-message', 'With a picture'); await pick([['shot.png', 'image/png']]);
         await submit();
         await waitFor(`(() => { const b = document.getElementById('feedback-without-images'); return !!b && !b.hidden; })()`, 'Send without images', 10000);
         s = await dialog();
-        check('images off on the Hub: said, with Send without images focused and the email offered; nothing resent by itself', /Images are not accepted\. You can send it without the images\. You can also email us instead\./.test(s.status) && s.focus === 'feedback-without-images' && posts.length === 1 && s.thumbs.length === 1, JSON.stringify({ status: s.status, focus: s.focus, posts: posts.length }));
+        check('an image the Hub cannot take: too large or unreadable, with Send without images focused and the email offered; nothing resent by itself', /too large or unreadable: image could not be processed\. You can send the feedback without the images\. You can also email us instead\./.test(s.status) && s.focus === 'feedback-without-images' && posts.length === 1 && s.thumbs.length === 1, JSON.stringify({ status: s.status, focus: s.focus, posts: posts.length }));
         await ev(`document.getElementById('feedback-without-images').click(), true`);
         await waitFor(`!!document.querySelector('#feedback-dialog .feedback-done')`, 'the send without images', 10000);
         check('Send without images: sent once more, as JSON with no images, and thanked', posts.length === 2 && !posts[1].multipart && posts[1].message === 'With a picture', JSON.stringify(posts[1]));

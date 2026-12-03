@@ -117,7 +117,7 @@ type feedbackRequest struct {
 // Send is POST /api/feedback {"kind": "bug"|"feedback", "message", "reply_to"?, "include_diagnostics"} as JSON, or, with images, as
 // multipart/form-data: that JSON in a "form" part and up to three "image" parts (the Hub gets it as its "report" part). 200 {"ok": true, "id"} when the Hub took
 // it; 400 for a bad form; 503 feedback_unavailable with no Hub; 429 rate_limited (this Coral's limit) or hub_rate_limited, with Retry-After when
-// known; 502 with the Hub's answer as a code (feedbackHubAnswer: hub_feedback_off, hub_images_off, hub_too_large, hub_unsupported,
+// known; 502 with the Hub's answer as a code (feedbackHubAnswer: hub_feedback_off, hub_image_refused, hub_too_large, hub_unsupported,
 // hub_mail_failed, hub_refused) or hub_unreachable. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
 func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req feedbackRequest

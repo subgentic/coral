@@ -332,19 +332,29 @@ func TestFeedbackImagesLoseTheirColourProfile(t *testing.T) {
 	assert.Equal(t, byte(0x00), hub.images[2][20], "the VP8X ICC flag is cleared")
 }
 
-// A Hub with images switched off answers 400 to any image part; the dialog is told so it can offer to send without them.
+// A Hub answers 400 to an image it cannot take: too large for it, or one it cannot read (#628: some progressive JPEGs, WebP and 16-bit PNG
+// well under 20 MP), or images switched off there. The dialog is told the image may be too large or unreadable, so it can offer to send
+// without them; nothing is resent by itself, and the same report without its image is taken.
 func TestFeedbackImagesRefusedByTheHubOfferToSendWithout(t *testing.T) {
-	hub, ts := newFakeFeedbackHub(t, http.StatusBadRequest, `{"error":"Images are not accepted"}`)
+	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"0123456789abcdef"}`)
+	hub.imageReply = `{"error":"image could not be processed"}`
 	h := feedbackHandlerFor(ts)
 	rec := postFeedbackWithImages(h, map[string]any{"kind": "bug", "message": "look"}, feedbackFile{"shot.png", "image/png", genPNG(t)})
 	assert.Equal(t, http.StatusBadGateway, rec.Code)
 	out := feedbackReply(t, rec)
-	assert.Equal(t, "hub_images_off", out["code"])
-	assert.Contains(t, out["error"], "Images are not accepted", "the Hub's own words go with it")
+	assert.Equal(t, "hub_image_refused", out["code"])
+	assert.Contains(t, out["error"], "too large or unreadable")
+	assert.Contains(t, out["error"], "image could not be processed", "the Hub's own words go with it")
+	assert.NotContains(t, out["error"], "switched off")
 	assert.Equal(t, 1, hub.calls, "not retried without the images: the person decides")
 	assert.Equal(t, []string{"report application/json", "image image-1.png image/png"}, hub.parts)
 	assert.Empty(t, hub.cte)
 	assert.Empty(t, hub.header.Get("Origin"))
+
+	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "look"}) // Send without images
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 2, hub.calls)
+	assert.Equal(t, []string{"report application/json"}, hub.parts)
 }
 
 // An image exactly at Coral Hub's limits (#624), 10,000 on a side and 20 megapixels in all, is sent.
