@@ -60,6 +60,18 @@ function keepNeighbour(button) {
     };
 }
 
+/** The row leaves at once (task #24040): the person's own Dismiss is not held under the pointer that rests on the list, and it does not wait for the machine's two writes and the list read. The wait is marked removed in the rows Coral
+ *  holds, the table is drawn once (the action pair the other actions use) and the number follows; the returned function puts the wait back, drawn the same way, when the machine refuses or keeps it. */
+function leaveNow(session) {
+    const rows = (state.liveSessions || []).filter(x => x.session_id === session.session_id && sessionServer(x) === sessionServer(session)), saved = rows.map(r => [r, r.wait_removed]);
+    const began = { table: null };
+    document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began }));
+    const draw = () => { document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); importOnce('./inbox_tab.js').then(m => m.updateInboxTab()).catch(() => {}); };
+    rows.forEach(r => { r.wait_removed = true; }); // the machine's own mark of a removed wait: Needs you does not list it
+    draw();
+    return () => { saved.forEach(([r, was]) => { r.wait_removed = was; }); draw(); };
+}
+
 /** Clears the wait of a session and says so; the live list is read again so the card and the row go. */
 export async function dismissWait(session, button) {
     const settle = keepNeighbour(button);
@@ -70,6 +82,7 @@ export async function dismissWait(session, button) {
         return;
     }
     if (button) button.disabled = true;
+    const putBack = leaveNow(session);
     try {
         const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/dismiss-wait`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -77,18 +90,20 @@ export async function dismissWait(session, button) {
         });
         if (resp.status === 403 && await resp.json().then(b => b && (b.code === 'owner_only' || b.error === 'owner_only'), () => false)) {
             if (button) button.disabled = false;
+            putBack();
             needsToast('Only the account this computer is linked to can dismiss it.', true);
             return;
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const said = await resp.json().catch(() => ({}));
-        if (said.dialog_hidden) saidDismiss('Dismissed until a new dialog.', session);
-        else if (said.hidden) saidDismiss(await removeAfterDismiss(session) ? 'Removed from Needs you.' : 'Dismissed.', session); // kept: its card says it is still waiting in its terminal // hidden: a live wait the machine keeps (#11946); one press removes it (#22175)
+        if (said.dialog_hidden) { putBack(); saidDismiss('Dismissed until a new dialog.', session); }
+        else if (said.hidden) { const gone = await removeAfterDismiss(session); if (!gone) putBack(); saidDismiss(gone ? 'Removed from Needs you.' : 'Dismissed.', session); } // kept: its card says it is still waiting in its terminal // hidden: a live wait the machine keeps (#11946); one press removes it (#22175)
         else if (said.dismissed) saidDismiss('Dismissed.', session); else needsToast('It was not waiting any more.', false, 4000);
         await loadLiveSessions();
         await settle();
     } catch {
         if (button) button.disabled = false;
+        putBack();
         needsToast('Could not dismiss it. Try again.', true);
     }
 }

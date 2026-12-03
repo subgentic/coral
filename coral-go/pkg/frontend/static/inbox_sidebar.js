@@ -376,7 +376,13 @@ function askBlockers() { // loaded once, when a row carries the field; the table
 }
 let answered = '', answeredTimer; // what an answer given here went through as, for five minutes: the row is gone and the list says so (#10720)
 const answeredRows = new Map(); // `${server}:${session_id}` -> { began, at }: a row answered here, waiting for the agent to stop waiting (#14408)
-document.addEventListener('coral:inbox-answered', e => { clearTimeout(answeredTimer); answered = e.detail.said; answeredTimer = setTimeout(() => { answered = ''; renderInboxNav(true); }, 3e5); if (e.detail.began && e.detail.session_id) answeredRows.set(`${e.detail.server || ''}:${e.detail.session_id}`, { began: e.detail.began, at: Date.now() }); });
+document.addEventListener('coral:inbox-answered', e => { clearTimeout(answeredTimer); answered = e.detail.said; answeredTimer = setTimeout(() => { answered = ''; renderInboxNav(true); }, 3e5); if (e.detail.began && e.detail.session_id) {
+        const k = `${e.detail.server || ''}:${e.detail.session_id}`;
+        answeredRows.set(k, { began: e.detail.began, at: Date.now() });
+        // The server clears the agent's wait while it answers, so the feed can have taken the row out of the data before this event: that redraw was held under the resting pointer, and nothing would draw again for 2 s (task #24040). The row is gone from the data: its one unheld redraw is now.
+        if (!needsRows().some(s => `${sessionServer(s)}:${s.session_id}` === k)) { answeredRows.delete(k); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: e.detail.began })); }
+    }
+});
 const waitRows = () => { WA.load({ onChange: () => renderInboxNav(true) }); const shown = new Set(reviewItems().filter(a => waitingOnAgent(a) || WA.commentedNode(a, !waitingOnAgent(a) && !hasNewVersion(a), saved.ago)).map(a => String(a.id || '').toLowerCase())); return WA.rows(hex => shown.has(hex)); }; // a sent-back file is one row, not also a 'Comment sent' (#20017); a comment shown on its For review row is not listed twice (#20735)
 const everyNeed = () => [...GR.rows(), ...waitingSessions(), ...reviewRows(), ...waitRows(), ...runRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows(), ...askRows(), ...closedByAgentRows()]; // no Getting started items: uncounted (#19274)
 let activeNeedsTeam = '';
