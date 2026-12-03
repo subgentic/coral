@@ -22,10 +22,40 @@
 }
 
 /* ── A larger (or smaller) text in a browser or on a phone: controls grow with their words ── */
-html[data-text-size] { --control-height: max(36px, 2.25rem); --control-compact-height: max(32px, 2rem); --control-touch-height: max(44px, 2.75rem); }
+html[data-text-size] { --control-height: max(36px, 2.25rem); --control-compact-height: max(32px, 2rem); --control-touch-height: max(44px, 2.75rem); --toolbar-control-h: max(32px, 2rem); --tb-bar-h: max(40px, 2.5rem); }
 
 /* ── The Mac app's window buttons keep their room under its zoom ── */
 html.native-macos[data-app-zoom] .top-bar { padding-left: calc(78px / var(--app-zoom, 1)); }
 /* The phone's bottom bar keeps its four labels on one line at the two largest sizes, as a tab bar does: the label stops growing where "Automations" still fits (a share of the bar's own text). */
 html[data-text-size="150"] .phone-nav-label { font-size: 0.62em; }
 html[data-text-size="175"] .phone-nav-label { font-size: 0.5em; }
+
+/* ── Round 1 of the review (task #23921): the largest sizes, in the order the Designer listed them ── */
+/* T3: a control whose sheet gives it a px height grows with its words. The toolbar's height and the compact 32 px controls are tokens or literals in sheets this one does not edit (they are the start's): the same numbers, in rem. */
+html[data-text-size] :is(.gt-toolbar .list-bar-search, .gt-toolbar .team-tb-action, .group-chip, .back-link, .menu-item, .toolbar-toggle, .goals-new, .goals-view-switch, .goals-chip, .list-bar-toggle) { min-height: var(--control-compact-height); }
+html[data-text-size] .needs-ledger-toolbar .list-bar-search-row.gt-toolbar :is(.list-bar-search, .inbox-kind-control > button, .nl-visible-group > button, .list-bar-toggle, .agent-copy, .fold-all) { height: auto; min-height: var(--control-compact-height); }
+html[data-text-size] :is(#command-pane, #board-chat-input-pane) .toolbar-send-split:has(.btn-send-dropdown) .btn-send { width: var(--control-compact-height); min-width: var(--control-compact-height); min-height: var(--control-compact-height); }
+html[data-text-size] :is(#command-pane, #board-chat-input-pane) .toolbar-send-split .btn-send-dropdown { width: calc(var(--control-compact-height) * 0.875); min-width: calc(var(--control-compact-height) * 0.875); min-height: var(--control-compact-height); }
+html[data-text-size] :is(#command-pane, #board-chat-input-pane) .btn-send { min-height: var(--control-compact-height); }
+html[data-text-size] :is(.top-nav-tab, .vl-tab) { min-height: var(--control-height); }
+
+/* T2: a title or a name wraps (words that cannot are broken) instead of ending in an ellipsis, from 130% up; the review document's own name is one line that opens in full on a tap (the Orchestrator accepted that). */
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(.ir-name, .ir-title, .ir-agent-name, .sln-head, .group-name-text, .phone-bar-title-text, .terminal-session-label, .terminal-session-context, .terminal-context-team, #group-table-title, .ir-actions .btn) { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: anywhere; }
+
+/* the agent list's names: the split name (its head ends in an ellipsis, its last words stay whole) is one wrapping run of words */
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label.session-label-split { display: block; text-overflow: clip; line-height: var(--lh-ui); }
+html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) :is(#live-sessions-list, #mobile-session-list) .session-label-split :is(.session-label-name, .sln-head, .sln-tail) { display: inline; white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
+
+/* T1: the phone at the two largest sizes. The notice rows are one line (the sign-in notice opens on a tap), the agent's header is one row with the rest under its more button, so the conversation starts high on the screen. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    html:is([data-text-size="150"], [data-text-size="175"]) #launch-disclosure-banner summary { flex-wrap: nowrap; }
+    html:is([data-text-size="150"], [data-text-size="175"]) #launch-disclosure-banner .launch-disclosure-summary-text { flex: 1 1 0; }
+    html:is([data-text-size="150"], [data-text-size="175"]) .local-auth-banner:not([data-ts-open]) .local-auth-banner-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html:is([data-text-size="150"], [data-text-size="175"]) .local-auth-banner[data-ts-fold] .local-auth-banner-text { cursor: pointer; }
+}
+@media (max-width: 639px) {
+    html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"])) { flex-wrap: nowrap; }
+    html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"]))::before { display: none; }
+    html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"])) .terminal-header-actions > :not(.agent-bar-more):not(.agent-reminders-open) { display: none !important; }
+    html:is([data-text-size="150"], [data-text-size="175"]) body.live-session-active:not(.popout-mode) .terminal-header:not(:has(#agent-bar-more[aria-expanded="true"])) #popout-panel-toggle-btn { display: none !important; }
+}

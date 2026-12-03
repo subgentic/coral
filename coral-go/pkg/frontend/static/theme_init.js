@@ -75,6 +75,7 @@ try { window.__coralStatic = new URL('./', document.currentScript.src).pathname;
     // The menus' Text size rows are text_size.js's to put in: it is loaded at the first touch or key, as a module of the page (the same file importOnce serves).
     var loaded = false;
     function load() { if (loaded || !base || !document.head) return; loaded = true; var m = document.createElement('script'); m.type = 'module'; m.src = base + 'text_size.js'; document.head.appendChild(m); }
+    if (size !== 100) { if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 1500 }); else setTimeout(load, 1500); } // a larger or smaller text has controls to place (the sign-in notice's one line opens on a tap)
     window.addEventListener('pointerdown', load, { once: true }); window.addEventListener('keydown', load, { once: true });
     window.addEventListener('sto' + 'rage', function (e) { if (e.key === KEY && saved() !== size) { size = saved(); apply(true); } }); // another window of this browser
     // The Mac app has no browser around it (and a View menu with the same keys), so Cmd with + - 0 is Coral's there; in a browser, and in an app with no zoom of its own to call (the Windows window zooms itself), those keys stay the window's.

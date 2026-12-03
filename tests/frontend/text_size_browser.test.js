@@ -139,8 +139,26 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                         if (clipped.length) problems.push(`${at}: cut ${clipped.slice(0, 4).join('; ')}`);
                         const over = await ev(OVER(s.root));
                         if (over.length) problems.push(`${at}: words over words ${over.slice(0, 4).join('; ')}`);
-                        const cut = await ev(`[...document.querySelectorAll('.inbox-row-title, .nr-title, .goal-title, .goals-row-title, [data-col="title"] a, [data-col="title"] button, .data-table .dt-primary, .session-name, .nav-drawer-label')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>0&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis').map(e=>e.className+' "'+e.textContent.trim().slice(0,40)+'"')`);
+                        // T2: a title or a name wraps instead of ending in an ellipsis (the review document's own name is the one exception, it opens in full on a tap)
+                        const cut = await ev(`[...document.querySelectorAll('*')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>2&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow==='ellipsis'&&!e.closest('.artifact-viewer-title,.artifact-viewer-header,.chip,.local-auth-banner-text')).map(e=>e.tagName.toLowerCase()+'.'+String(e.className).trim().split(/\\s+/).slice(0,2).join('.')+' "'+e.textContent.trim().slice(0,40)+'"')`);
                         if (cut.length) problems.push(`${at}: a name or title cut to one line ${cut.slice(0, 4).join('; ')}`);
+                        // T3: the compact controls grew with the text (32 px at 100% is 56 at 175%)
+                        const SMALL = { needs: '#inbox-needs-search, #needs-group-by, #needs-show-tasks, #inbox-needs-toggle, #inbox-kind', goals: '.goals-new, #inbox-goals-view', chat: '#command-pane .btn-send' }[s.name];
+                        if (SMALL && width === 1280) {
+                            const low = await ev(`[...document.querySelectorAll(${JSON.stringify(SMALL)})].filter(e=>e.checkVisibility()).map(e=>[Math.round(e.getBoundingClientRect().height),e.id||e.className]).filter(x=>x[0]<50)`);
+                            if (low.length) problems.push(`${at}: controls still compact ${JSON.stringify(low)}`);
+                        }
+                        // T1: on a phone the notices are one line and the agent's header is one row, so the conversation starts high
+                        if (s.name === 'chat' && width === 390) {
+                            const top = await ev(`(() => { const h = e => e && e.checkVisibility() ? Math.round(e.getBoundingClientRect().height) : 0; const q = x => document.querySelector(x); return { sign: h(q('#local-auth-banner')), launch: h(q('#launch-disclosure-banner')), start: Math.round(q('#live-history-messages').getBoundingClientRect().top), words: [...document.querySelectorAll('.terminal-header [data-word]')].filter(e => e.checkVisibility()).length }; })()`);
+                            if (top.sign > 100 || top.launch > 100) problems.push(`${at}: a notice is more than one line (${JSON.stringify(top)})`);
+                            if (top.start > 0.4 * height) problems.push(`${at}: the conversation starts at ${top.start}px of ${height} (${JSON.stringify(top)})`);
+                            if (top.words) problems.push(`${at}: the header's actions are not folded under its more button (${top.words} on show)`);
+                            await ev(`document.getElementById('agent-bar-more').click(); true`); await settle(400);
+                            const opened = await ev(`[...document.querySelectorAll('.terminal-header [data-word]')].filter(e => e.checkVisibility()).length`);
+                            if (opened < 3) problems.push(`${at}: the more button opens ${opened} actions`);
+                            await ev(`document.getElementById('agent-bar-more').click(); true`);
+                        }
                     } catch (e) { problems.push(`${at}: ${e.message.slice(0, 300)}`); }
                 }
             }
