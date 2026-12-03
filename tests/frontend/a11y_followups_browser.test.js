@@ -26,7 +26,7 @@ const { coralReady } = require('./helpers/wait');
             ready: `!!document.querySelector('#team-settings-workspace .settings-tab[data-section=messaging]')`, then: `document.querySelector('#team-settings-workspace .settings-tab[data-section=messaging]').click(); true`, ready2: `!!document.querySelector('.xt-primary') && !!document.querySelector('.xt-links')`,
             page: true, isOpen: `!!document.querySelector('#team-settings-workspace')` },
         'Artifact viewer': { root: '.artifact-viewer', open: `import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${HEX}', {})); true`,
-            ready: `!!document.querySelector('.artifact-viewer .artifact-viewer-more') && !!document.querySelector('.artifact-viewer .details-toggle:not([hidden])')`, then: `{ const m = document.querySelector('.artifact-viewer-menu'); if (m.hidden) document.querySelector('.artifact-viewer-more').click(); } const t = document.querySelector('.artifact-viewer .details-toggle'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); if (!document.querySelector('.artifact-viewer-menu').hidden) document.querySelector('.artifact-viewer-more').click(); document.querySelector('.artifact-viewer-close').focus(); true`, after: `{ const m = document.querySelector('.artifact-viewer-menu'); if (m.hidden) document.querySelector('.artifact-viewer-more').click(); } true`, /* Details is in the ⋯ menu (#12223): open it for the controls to be seen */ ready2: `!!document.querySelector('.artifact-readers .artifact-readers-head') && document.querySelector('.artifact-readers .artifact-readers-head').getClientRects().length > 0`,
+            ready: `!!document.querySelector('.artifact-viewer .artifact-viewer-more') && !!document.querySelector('.artifact-viewer .details-toggle:not([hidden])')`, menu: true, /* Details is in More: its async toggle must finish before the next menu action (#23928). */ then: `const t = document.querySelector('.artifact-viewer .details-toggle'); if (t.getAttribute('aria-expanded') !== 'true') t.click(); true`, ready2: `!!document.querySelector('.artifact-readers .artifact-readers-head') && document.querySelector('.artifact-readers .artifact-readers-head').getClientRects().length > 0`,
             isOpen: `!!document.querySelector('.artifact-viewer') && !document.querySelector('.artifact-viewer').hidden`, closeBtn: `document.querySelector('.artifact-viewer-close')` },
         'Settings': { root: '#settings-modal', open: `(async () => { await window.showSettingsModal('network'); return true; })()`, ready: `getComputedStyle(document.getElementById('settings-modal')).display !== 'none' && !!document.getElementById('settings-cloud-hub-cross-team')`,
             isOpen: `getComputedStyle(document.getElementById('settings-modal')).display !== 'none'`, closeBtn: `document.getElementById('settings-cancel-btn')` },
@@ -45,7 +45,30 @@ const { coralReady } = require('./helpers/wait');
                 return real(u, o); };
             const t = document.createElement('button'); t.id = 'opener'; t.textContent = 'opener'; t.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:1'; document.body.append(t); })(); true`);
     };
-    const show = async (s, menuOpen = false) => { await ev(s.open); await waitFor(s.ready, 'the surface', 15000); if (s.then) { await ev(s.then); await waitFor(s.ready2, 'its content', 15000);  if (s.after && menuOpen) await ev(s.after); if (s.after && !menuOpen && await ev(`!document.querySelector('.artifact-viewer-menu').hidden`)) { await key('Escape', 'Escape', 27); await waitFor(`document.querySelector('.artifact-viewer-menu').hidden`, 'the ⋯ menu closes on Escape, the dialog stays', 4000); } } };
+    const moreOpen = `!document.querySelector('.artifact-viewer-menu').hidden`;
+    const moreClosed = `document.querySelector('.artifact-viewer-menu').hidden`;
+    const openMore = async () => {
+        if (await ev(moreClosed)) await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
+        await waitFor(moreOpen, 'the viewer More menu finishes opening', 4000);
+    };
+    const show = async (s, menuOpen = false) => {
+        await ev(s.open); await waitFor(s.ready, 'the surface', 15000);
+        if (s.menu) await openMore();
+        if (s.then) { await ev(s.then); await waitFor(s.ready2, 'its content', 15000); }
+        if (s.menu) {
+            // Details can be a header control or a menu choice. Finish any
+            // remaining menu close before the ring audit or dialog Escape.
+            if (await ev(moreOpen)) await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
+            await waitFor(moreClosed, 'the Details choice finishes closing More', 4000);
+            if (menuOpen) await openMore();
+            else {
+                await openMore(); await key('Escape', 'Escape', 27);
+                await waitFor(moreClosed, 'the More menu closes on Escape before testing dialog Escape', 4000);
+                assert.ok(await ev(s.isOpen), 'menu Escape leaves the artifact viewer open');
+                await ev(`document.querySelector('.artifact-viewer-close').focus(); true`);
+            }
+        }
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await client.Emulation.setFocusEmulationEnabled({ enabled: true }); // :focus-visible and a ring need a focused page
