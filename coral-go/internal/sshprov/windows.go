@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"regexp"
@@ -183,7 +184,7 @@ var winSpecs = map[Command]spec{
 	CmdStopTmux:     {template: `exit 0`},
 	CmdFreeKB:       {template: winHead + `[Console]::Out.Write([string][int64][math]::Floor((Get-Item -LiteralPath $env:LOCALAPPDATA).PSDrive.Free/1KB))`},
 	CmdMkVersionDir: {template: winHead + `$v='%[1]s';` + winSecure + `New-Item -ItemType Directory -Force -Path (Join-Path $I $v)|Out-Null`, args: []*regexp.Regexp{versionRe}},
-	CmdReceive: {template: winHead + `$v='%[1]s';$f=Join-Path (Join-Path $I $v) 'package.zip';$o=[IO.File]::Open($f,'Create','Write','None');try{[Console]::OpenStandardInput().CopyTo($o)}finally{$o.Close()}`,
+	CmdReceive: {template: winHead + `$v='%[1]s';$f=Join-Path (Join-Path $I $v) 'package.zip';$o=[IO.File]::Open($f,'Create','Write','None');try{foreach($l in $input){$b=[Convert]::FromBase64String($l.Trim());$o.Write($b,0,$b.Length)}}finally{$o.Close()}`,
 		args: []*regexp.Regexp{versionRe}, timeout: 15 * time.Minute},
 	CmdSha256: {template: winHead + `$f=Join-Path $I ('%[1]s'.Replace('/','\'));[Console]::Out.Write((Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant()+'  '+(Split-Path $f -Leaf)+[char]10)`, args: []*regexp.Regexp{relPathRe}},
 	// The member names as tar.exe reads them, the same program that unpacks (a list the hub checked against its own reading of the same bytes).
@@ -415,4 +416,29 @@ func sameNames(a, b map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// winBase64Lines turns the package into the text CmdReceive reads: base64 in lines of 8192 characters. The far PowerShell reads its stdin as $input; reading it as a byte
+// stream stalls for good above about 64 KB through sshd on Windows (found on the first real run, #24046), and $input does not, so the bytes travel as text.
+func winBase64Lines(r io.Reader) io.Reader {
+	pr, pw := io.Pipe()
+	go func() {
+		buf := make([]byte, 6144)
+		for {
+			n, err := io.ReadFull(r, buf)
+			if n > 0 {
+				if _, werr := io.WriteString(pw, base64.StdEncoding.EncodeToString(buf[:n])+"\n"); werr != nil {
+					return
+				}
+			}
+			if err != nil {
+				if err == io.EOF || err == io.ErrUnexpectedEOF {
+					err = nil
+				}
+				pw.CloseWithError(err)
+				return
+			}
+		}
+	}()
+	return pr
 }

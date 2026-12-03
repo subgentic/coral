@@ -265,7 +265,11 @@ func (in Installer) Install(ctx context.Context, t Target, arch Arch) (string, e
 			return "", fail("install", "Could not read the package.")
 		}
 		in.say("install", "running", "Sending "+asset+" to the other computer.")
-		if r, err := in.Runner.RunInput(ctx, t, local, CmdReceive, in.Version); err != nil {
+		var send io.Reader = local
+		if t.OS == OSWindows {
+			send = winBase64Lines(local)
+		}
+		if r, err := in.Runner.RunInput(ctx, t, send, CmdReceive, in.Version); err != nil {
 			return "", connectErr(err)
 		} else if r.ExitCode != 0 {
 			return "", fail("install", "Could not copy the package to the other computer, so nothing was installed.")
