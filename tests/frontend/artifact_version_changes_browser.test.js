@@ -37,7 +37,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Emulation.setEmulatedMedia({ media: '', features: [{ name: 'prefers-color-scheme', value: theme }] });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
-                await ev(`localStorage.removeItem('coral.review.view'); true`); // a pass starts with no remembered choice: Changes is the default (#23845)
+                await ev(`localStorage.removeItem('coral.review.view'); true`); // a pass starts with no remembered choice: every file opens on File (task #23889)
                 if (!sid) {
                     const launch = await api('POST', '/api/sessions/launch', { working_dir: os.tmpdir(), agent_type: 'terminal', display_name: 'Version Writer' });
                     sid = launch.body.session_id; sname = launch.body.session_name || launch.body.name;
@@ -56,7 +56,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 check(await waitFor(`/This is the first version/.test(${q('.artifact-viewer-body')}.textContent)`, at + 'Changes on a first version explains there is none before it', 8000).then(() => true, () => false), at + 'the first-version explanation');
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
 
-                // two versions: opens on Changes against the previous version
+                // two versions: opens on File (task #23889); Changes, picked, compares with the previous version
                 const tag = `\n<!-- ${w}-${theme}-${Date.now()} -->`; // each pass has bytes of its own: the store keeps one file per set of bytes
                 const up1 = await upload(name, V1 + tag, 'text/markdown'), hex1 = hexOf(up1);
                 check((await api('POST', `/api/board/${B}/artifacts/${hex1}/review`, { decision: 'changes', comment: 'Add Install and Usage.' })).status < 300, at + 'changes were asked for on v1');
@@ -64,11 +64,14 @@ const { guardSettings } = require('./helpers/settings_guard');
                 check(cm.status < 300, at + 'a comment was left on v1: ' + cm.status);
                 const up2 = await upload(name, V2 + tag, 'text/markdown', hex1), hex2 = hexOf(up2);
                 check(up2.status < 300 && hex2 && hex2 !== hex1, at + 'uploaded v2: ' + JSON.stringify(up2.body).slice(0, 160));
-                await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); true`);
+                await ev(`document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: {} })); localStorage.removeItem('coral.review.view'); true`); // forget the first-version Changes pick: this open is a person who never chose
                 await open(hex2, name, at);
-                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'a resubmission opens on the changes', 15000);
+                await waitFor(`!!${q('.vc-file')} && ${q('.vc-file')}.getAttribute('aria-pressed') === 'true'`, at + 'a resubmission opens on File', 15000);
+                check(await ev(`!${q('.vc-diff')}`), at + 'a resubmission shows the file, not a diff, until Changes is picked');
+                await ev(`${q('.vc-changes')}.click(); true`);
+                await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes shows the changes', 15000);
                 const diff = await ev(`(() => { const d = ${q('.vc-diff')}; const rows = [...d.querySelectorAll('.vc-line')].map(l => ({ add: l.classList.contains('vc-added'), del: l.classList.contains('vc-removed'), nums: [...l.querySelectorAll('.vc-num')].map(n => n.textContent), sign: l.querySelector('.vc-sign')?.textContent, code: l.querySelector('.vc-code')?.textContent })); return { rows, stats: ${q('.vc-stats')}.textContent, pressed: ${q('.vc-changes')}.getAttribute('aria-pressed'), options: [...${q('.vc-version')}.options].map(o => o.textContent), base: [...${q('.vc-compare')}.options].map(o => o.textContent), live: document.querySelector('#artifact-viewer .vc-live')?.textContent || '' }; })()`);
-                check(diff.pressed === 'true', at + 'a resubmission opens on Changes');
+                check(diff.pressed === 'true', at + 'Changes is pressed once picked');
                 const removed = diff.rows.filter(r => r.del), added = diff.rows.filter(r => r.add);
                 check(removed.length === 1 && removed[0].code === 'A tool for tidying files.' && removed[0].sign === '−' && removed[0].nums[0] === '3' && removed[0].nums[1] === '', at + 'the removed line carries its old number and a minus: ' + JSON.stringify(removed));
                 check(added.length === 8 && added[0].sign === '+' && added[0].nums[0] === '' && added[0].nums[1] === '3', at + 'the added lines carry their new numbers and a plus: ' + added.length + ' ' + JSON.stringify(added[0]));
@@ -178,7 +181,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
 
                 // the earlier version cannot be loaded: Retry and View file
-                await ev(`localStorage.removeItem('coral.review.view'); true`); // this scenario expects the default, Changes (a File chosen above is remembered since #23845)
+                await ev(`localStorage.setItem('coral.review.view', 'changes'); true`); // a person who picked Changes (#23845's memory): the default is File since task #23889
                 const u1 = await upload(`gone-${w}-${theme}.md`, V1 + `\n<!-- g${Date.now()} -->`, 'text/markdown'), hexU1 = hexOf(u1);
                 const u2 = await upload(`gone-${w}-${theme}.md`, V2 + `\n<!-- g${Date.now()} -->`, 'text/markdown', hexU1);
                 await ev(`(() => { window.__vchgBlock = ${JSON.stringify(hexU1)}; const f = window.fetch; window.__vchgFetch = f; window.fetch = function (u, ...r) { return window.__vchgBlock && String(u).split('?')[0].endsWith(window.__vchgBlock) ? Promise.resolve(new Response('no', { status: 404 })) : f.call(this, u, ...r); }; return true; })()`);
