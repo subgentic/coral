@@ -86,10 +86,7 @@ const { coralReady } = require('./helpers/wait');
             // Approve: the status chip says Approved at once, and the two buttons go (#12112's leftover: it kept saying "Waiting for your review")
             assert.match(await ev(`document.querySelector('.artifact-review-state').textContent`), /Waiting for your review/, `${w}: before Approve the status waits for the review`);
             await ev(`document.querySelector('.artifact-review-approve').click(); true`);
-            // The fixture has three resolvable threads. Walk seven added an explicit
-            // approval choice; keep these threads open while testing the decision itself.
-            await waitFor(`!!document.querySelector('#confirm-modal-choice input')`, 'approval offers the open-thread choice', 4000);
-            await ev(`(() => { const c = document.querySelector('#confirm-modal-choice input'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('confirm-modal-yes').click(); return true; })()`);
+            // The fixture has three open threads: Approve asks nothing about them (task #23920, the Operator), and they stay open
             await waitFor(`/^Approved/.test(document.querySelector('.artifact-review-state').textContent)`, `${w}: the status chip says Approved after Approve (it said: ` + await ev(`document.querySelector('.artifact-review-state').textContent`) + ')', 4000);
             assert.ok(await ev(`document.querySelector('.artifact-review-approve').hidden && document.querySelector('.artifact-review-changes').hidden`), `${w}: Approve and Request changes are gone once approved`);
             await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
@@ -102,10 +99,7 @@ const { coralReady } = require('./helpers/wait');
                     // #15545: the menu item opens the review form (one comment box); Approve with comment sends it
                     await waitFor(`!!document.querySelector('.artifact-review-form:not([hidden]) .artifact-review-approve-note')`, `${w}: the review form opens`, 4000);
                     await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Fine, mind the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.artifact-review-approve-note').click(); return true; })()`);
-                    // The fixture has three resolvable threads. Walk seven added an explicit
-                    // approval choice; keep these threads open while testing the decision itself.
-                    await waitFor(`!!document.querySelector('#confirm-modal-choice input')`, 'approval offers the open-thread choice', 4000);
-                    await ev(`(() => { const c = document.querySelector('#confirm-modal-choice input'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('confirm-modal-yes').click(); return true; })()`);
+                    // three open threads, and no question about them (task #23920)
                 } else await ev(`import(${S} + 'artifact_review.js').then(r => import(${S} + 'server_base.js').then(b => r.approveRow(b.identityKey(undefined, 'team-a'), { id: '${H3}', name: 'release-plan.md', team: b.identityKey(undefined, 'team-a') }))).then(() => true)`);
                 await waitFor(`/^Approved/.test(document.querySelector('.artifact-review-state').textContent)`, `${w}: the status chip says Approved after Approve ${how === 'note' ? 'with a note' : 'from the Inbox row'}`, 4000);
                 await ev(`document.querySelector('.artifact-viewer-close').click(); true`);

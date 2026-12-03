@@ -51,15 +51,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 check(`${w}: Send request is the form's primary and Approve with comment is not`, prim.send && !prim.approve, JSON.stringify(prim));
                 await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Almost: fix the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
                 await ev(`document.querySelector('.artifact-review-form .artifact-review-approve-note').click(); true`);
-                if (!noThreads) {
-                    // The fixture has three resolvable threads. Walk seven added an explicit
-                    // approval choice; keep these threads open while testing the decision itself.
-                    await waitFor(`!!document.querySelector('#confirm-modal-choice input')`, 'approval offers the open-thread choice', 4000);
-                    await ev(`(() => { const c = document.querySelector('#confirm-modal-choice input'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('confirm-modal-yes').click(); return true; })()`);
-                }
                 await waitFor(`(window.__posts || []).length > 0`, 'the approval is sent', 5000);
                 const posts = await ev(`window.__posts`);
-                if (noThreads) check(`${w}: without open threads approval goes straight through`, await ev(`getComputedStyle(document.getElementById('confirm-modal')).display === 'none'`), 'unexpected confirmation');
+                check(`${w}: approval goes straight through, open threads or not (task #23920)`, await ev(`getComputedStyle(document.getElementById('confirm-modal')).display === 'none'`), 'unexpected confirmation');
                 check(`${w}: Approve with comment approves and sends the comment as the note`, posts.length === 1 && posts[0].decision === 'approve' && posts[0].note === 'Almost: fix the date.', JSON.stringify(posts));
             }
         }

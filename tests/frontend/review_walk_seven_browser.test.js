@@ -1,4 +1,4 @@
-// Walk 6/7: review controls use one composer, current thread counts and touch targets.
+// Walk 6/7: review controls use one composer, current thread counts and touch targets. Approve asks nothing about open threads (task #23920).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {connect} = require('./agent_view_harness');
@@ -37,15 +37,10 @@ const BASE=require('./test_base').BASE, HEX='7'.repeat(64), OLD='6'.repeat(64);
    await ev(`document.querySelector('#artifact-review-text').value='Edited draft wording.';document.querySelector('.artifact-review-cancel').click();true`);
    check(await ev(`document.querySelector('.ac-composer:has(.ac-whole-label) .ac-input').value==='Edited draft wording.'`),`${width}: Cancel restores edited words to the whole-document draft`);
    await ev(`(()=>{const t=document.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');t.value='';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.artifact-review-approve').click();return true;})()`);await ev(framesJs(5));
-   check(await ev(`!![...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&/Approve and resolve/.test(b.textContent))`),`${width}: Approve offers one action to resolve open threads`);
-   check(await ev(`document.getElementById('confirm-modal-message').textContent.startsWith('This version has 1 open thread.')`),`${width}: approval leads with the current open count`);
-   await shot(`${width}-approve-checked`);
-   await ev(`document.querySelector('#confirm-modal-choice input').click();true`);
-   check(await ev(`document.getElementById('confirm-modal-yes').textContent==='Approve'&&!document.querySelector('#confirm-modal-choice input').checked`),`${width}: unchecked approval does not resolve threads`);
-   await shot(`${width}-approve-unchecked`);
-   await ev(`document.querySelector('#confirm-modal-choice input').click();true`);
-   const resolve=await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&/Approve and resolve/.test(b.textContent));if(b)b.click();return !!b;})()`);
-   if(resolve){await waitFor(`__resolved.includes(2)`,'approval resolves selected open threads');check(await ev(`[...document.querySelectorAll('.toast-message')].some(t=>t.textContent.includes('Editor was told'))`),'approval names response recipient');}
+   check(await ev(`(()=>{const m=document.getElementById('confirm-modal');return !m||getComputedStyle(m).display==='none';})()`),`${width}: Approve asks nothing about the open thread (task #23920)`);
+   await waitFor(`[...document.querySelectorAll('.toast-message')].some(t=>t.textContent.includes('Editor was told'))`,'approval names response recipient');
+   check(await ev(`__resolved.length===0`),`${width}: approving resolves no thread, it stays open`);
+   await shot(`${width}-approved`);
    await ev(`document.querySelector('.artifact-viewer-close').click();true`);
    await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'operator_asks.js');m.openAskDialog({board:'walk-review',asker:'Editor',kind:'agent',id:91,at:new Date().toISOString(),text:'Which license?',options:['MIT','Apache-2.0','GPL-3.0']});return true;})()`);
    await waitFor(`document.querySelectorAll('.inbox-ask-offer button').length===3`,'structured question options');

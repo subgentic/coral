@@ -638,14 +638,6 @@ export function attachComments(dialog, body, host, opts = {}) {
         toggle,
         /** Snapshot the resolvable threads before a review decision; resolve only after approval succeeds. */
         reviewTargets: () => st.reviewDrafts?.snapshot().data?.targets || [],
-        approvalThreads() {
-            const hex = st.hex, server = st.server, gen = ctxGen;
-            const rows = threads().map(t => t.c).filter(c => !c.deleted && !c.resolved && c.can.resolve && (c.fromVersion == null || ['found', 'ambiguous'].includes(c.carried)));
-            return { count: rows.length, resolve: async () => {
-                for (const c of rows) await api.resolveComment(c.artifactId || hex, server, c.id);
-                if (hex === st.hex && gen === ctxGen) await refresh();
-            } };
-        },
         beforeLeave(leave) {
             const count = st.reviewDrafts?.snapshot().data?.count || 0;
             if (!count) return false;
