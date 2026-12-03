@@ -572,7 +572,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
     /** The task of a row as text and, when it has one, a link that opens the task's page (#8617): the row's tooltip says it; the Goal column replaced its own column (#9274). */
     function taskCell(item) {
         if (!item.task_id) return taskText(item);
-        const b = numbered(DT.link('', () => { importOnce('./task_navigation.js').then(m => m.openTask(inbox ? item.board_id : model.project, item.task_id)).catch(() => {}); }), 'task', item.task_id, item.task_title);
+        const b = numbered(DT.link('', () => { importOnce('./task_navigation.js').then(m => m.openTask(inbox ? item.board_id : model.project, item.task_id)).catch(() => {}); }), 'task', item.task_id, item.task_title, inbox ? item.board_id : model.project);
         b.dataset.taskLink = String(item.task_id);
         return b;
     }

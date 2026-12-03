@@ -22,7 +22,7 @@ export function linkTaskRefs(root, team = state.currentSession?.board_project, s
             const a = document.createElement('a'), goal = m[1].toLowerCase() === 'goal';
             a.className = 'chat-task-ref'; a.href = build({ view: goal ? 'inbox-goals' : 'inbox-tasks', sub: goal ? 'goals' : 'tasks', id: boardTeamKey(server, team), item: Number(m[2]) }); a.textContent = m[0];
             a.dataset.kind = goal ? 'goal' : 'task'; a.dataset.id = m[2]; a.dataset.team = team; a.dataset.server = server;
-            a.title = `Open ${goal ? 'goal' : 'task'} #${m[2]}`;
+            a.setAttribute('aria-label', `Open ${goal ? 'goal' : 'task'} #${m[2]}`); // no title: the browser's tooltip drew over the preview card (task #23893)
             frag.append(n.nodeValue.slice(at, m.index), a); at = m.index + m[0].length;
         }
         if (at) { frag.append(n.nodeValue.slice(at)); n.replaceWith(frag); }
