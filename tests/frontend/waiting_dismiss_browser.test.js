@@ -32,23 +32,23 @@ const { coralReady } = require('./helpers/wait');
                     return window.__realFetch(u, o); }; return true; })()`);
             const seed = n => ev(`(() => { window.__msgs = Array.from({ length: ${n} }, (_, i) => ({ id: 21 + i, sender: ['Orchestrator', 'Backend Dev', 'QA Engineer'][i % 3], at: new Date(Date.now() - (${n} - i) * 60000).toISOString(), text: 'message number ' + (i + 1) + ' ' + 'x'.repeat(200), truncated: false }));
                 const rows = window._coralGetLiveSessions().map(r => r.session_id === 'dm-agent-id' ? { ...r, board_unread: ${n}, skipped_send: { why: 'a prompt is open', what: 'board message', at: new Date().toISOString(), since: new Date().toISOString() } } : r); window._coralSetLiveSessions(rows);
-                return import(${S} + 'waiting.js').then(m => { m.syncWaitingNotice(rows.find(r => r.session_id === 'dm-agent-id')); return true; }); })()`);
+                return import(${S} + 'waiting.js').then(m => { return Promise.resolve(m.syncWaitingNotice(rows.find(r => r.session_id === 'dm-agent-id'))).then(() => true); /* the first notice loads its module (task #24022) */ }); })()`);
             const view = () => ev(`(() => { const vis = e => !!e && !e.hidden && e.getClientRects().length > 0;
                 const t = document.getElementById('composer-waiting-text'), d = document.getElementById('composer-waiting-detail'), items = document.getElementById('composer-waiting-items'), box = document.getElementById('command-input');
-                const rows = [...items.querySelectorAll(':scope > details')], hidden = [...items.querySelectorAll('#composer-waiting-more details')];
+                const rows = [...items.querySelectorAll(':scope > .composer-waiting-message')], hidden = [...items.querySelectorAll('#composer-waiting-more .composer-waiting-message')];
                 const more = document.getElementById('composer-waiting-more'), all = items.querySelector('.composer-waiting-all');
-                const ir = items.getBoundingClientRect(), br = box.getBoundingClientRect();
-                return { text: t.textContent, open: vis(d), rows: rows.length, behind: hidden.length, moreShown: vis(more), all: all ? all.textContent : null, dismiss: vis(document.getElementById('composer-waiting-dismiss')), itemsH: Math.round(ir.height), scrolls: items.scrollHeight > items.clientHeight + 1, boxOnScreen: br.top >= 0 && br.bottom <= innerHeight && br.height > 0, bar: (() => { const b = document.getElementById('notice-pause-bar'); return !!b && b.getBoundingClientRect().height > 1 && b.querySelector('.notice-pause-text').textContent !== ''; })() }; })()`);
-            const openList = async () => { await ev(`document.getElementById('composer-waiting-list').click(); true`); await waitFor(`!document.getElementById('composer-waiting-detail').hidden && document.querySelectorAll('#composer-waiting-items > details, #composer-waiting-items > p').length > 0`, 'the list opens', 6000); };
+                const ir = d.getBoundingClientRect(), br = box.getBoundingClientRect();
+                return { text: t.textContent, open: vis(d), rows: rows.length, behind: hidden.length, moreShown: vis(more), all: all ? all.textContent : null, dismiss: vis(document.getElementById('composer-waiting-dismiss')), itemsH: Math.round(ir.height), scrolls: d.scrollHeight > d.clientHeight + 1, boxOnScreen: br.top >= 0 && br.bottom <= innerHeight && br.height > 0, bar: (() => { const b = document.getElementById('notice-pause-bar'); return !!b && b.getBoundingClientRect().height > 1 && b.querySelector('.notice-pause-text').textContent !== ''; })() }; })()`);
+            const openList = async () => { await ev(`document.getElementById('composer-waiting-list').click(); true`); await waitFor(`!document.getElementById('composer-waiting-detail').hidden && document.querySelectorAll('#composer-waiting-items > .composer-waiting-message, #composer-waiting-items > p').length > 0`, 'the list opens', 6000); };
 
             // 3 unread: the count, the list and Dismiss
             await seed(3);
             let v = await view();
-            check(`${tag}: three unread: the line says 3`, v.text === '3 team messages have not reached this agent yet', JSON.stringify(v));
+            check(`${tag}: three unread: the line says 3`, v.text === '3 team messages waiting', JSON.stringify(v));
             await openList();
             v = await view();
             check(`${tag}: the list holds those 3, all open, with no Show all`, v.rows === 3 && v.behind === 0 && v.all === null, JSON.stringify(v));
-            const order = await ev(`[...document.querySelectorAll('#composer-waiting-items > details .composer-waiting-body')].map(p => p.textContent.slice(0, 16))`);
+            const order = await ev(`[...document.querySelectorAll('#composer-waiting-items > .composer-waiting-message .composer-waiting-body')].map(p => p.textContent.slice(0, 16))`);
             check(`${tag}: the list is newest first (the server's oldest-first order is reversed by the page)`, JSON.stringify(order) === JSON.stringify(['message number 3', 'message number 2', 'message number 1']), JSON.stringify(order));
             check(`${tag}: Dismiss is offered, and the message box stays on the screen`, v.dismiss && v.boxOnScreen, JSON.stringify(v));
             await ev(`document.getElementById('composer-waiting-dismiss').click(); true`);
@@ -65,10 +65,10 @@ const { coralReady } = require('./helpers/wait');
             await openList();
             v = await view();
             check(`${tag}: eight unread: three rows open, five behind Show all`, v.rows === 3 && v.behind === 5 && !v.moreShown && v.all === 'Show all 8', JSON.stringify(v));
-            check(`${tag}: the list is a bounded box, and the message box is still on the screen`, v.itemsH <= Math.min(h * 0.3, 260) + 2 && v.boxOnScreen, JSON.stringify(v));
-            await ev(`document.querySelector('#composer-waiting-items .composer-waiting-all').click(); document.querySelectorAll('#composer-waiting-items details').forEach(d => { d.open = true; }); true`); // every row's text open: the long case
+            check(`${tag}: Options is a bounded box (at most 360 px: task #24022), and the message box is still on the screen`, v.itemsH <= 361 && v.boxOnScreen, JSON.stringify(v));
+            await ev(`document.querySelector('#composer-waiting-items .composer-waiting-all').click(); true`); // every row is open: the long case
             v = await view();
-            check(`${tag}: Show all opens the other five, and the list scrolls inside its bounded box`, v.moreShown && v.all === 'Show fewer' && v.boxOnScreen && v.scrolls && v.itemsH <= Math.min(h * 0.3, 260) + 2, JSON.stringify(v));
+            check(`${tag}: Show all opens the other five, and they scroll inside the bounded Options module`, v.moreShown && v.all === 'Show fewer' && v.boxOnScreen && v.scrolls && v.itemsH <= 361, JSON.stringify(v));
 
             // the typing hint: only while a message is waiting
             await ev(`document.getElementById('composer-waiting-dismiss').click(); true`);

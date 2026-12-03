@@ -1,0 +1,30 @@
+/* Waiting team messages (task #24022, the Operator-approved mock C), loaded with waiting_options.js once something waits.
+   The marker in the chat: a hairline, the words and Options, a hairline, in the link colour, 44 px high, drawn in the slot the transcript keeps free (css/session.css):
+   its height is taken back by its bottom margin, so it coming and going moves nothing. */
+.composer-waiting-say { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.composer-waiting-dot { padding: 0 4px; white-space: pre; }
+.composer-waiting-dot[hidden] { display: none; }
+.composer-waiting .cni-link { min-height: var(--control-touch-height, 44px); padding: 0 2px; color: var(--link-text); font-size: inherit; text-decoration: none; }
+.composer-waiting .cni-link:hover, .composer-waiting-detail .composer-waiting-terminal:hover { text-decoration: underline; }
+#live-history-messages > .composer-waiting:not(.composer-waiting-empty) { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; box-sizing: border-box; height: var(--control-touch-height, 44px); margin: 0 0 calc(-1 * var(--control-touch-height, 44px)); padding: 0; color: var(--link-text); font-size: var(--fs-md); }
+#live-history-messages > .composer-waiting:not(.composer-waiting-empty)::before, #live-history-messages > .composer-waiting:not(.composer-waiting-empty)::after { content: ''; flex: 1 1 0; min-width: 16px; height: 1px; background: var(--border); }
+#live-history-messages > .composer-waiting .composer-waiting-say { flex: 0 1 auto; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+#live-history-messages > .composer-waiting #composer-waiting-text { overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 500px) { #live-history-messages > .composer-waiting:not(.composer-waiting-empty) { margin-bottom: 0; } } /* a phone on its side keeps no slot: the marker takes its own height */
+/* Options: a module across the chat, floating by the marker (waiting_options.js places it and sets --waiting-room, the room it has) */
+.composer-waiting-detail { position: fixed; z-index: 60; box-sizing: border-box; max-height: min(22.5rem, var(--waiting-room, 22.5rem)); overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-ml); background: var(--bg-secondary); color: var(--text-primary); box-shadow: var(--shadow-lg); font-size: var(--fs-md); line-height: var(--lh-body); }
+.composer-waiting-detail[hidden] { display: none; }
+.composer-waiting-title { margin: 0; padding-right: 36px; font-size: var(--fs-title); font-weight: var(--fw-strong); line-height: var(--lh-ui); color: var(--text-primary); }
+.composer-waiting-close { position: absolute; top: 8px; right: 8px; width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); border: 0; background: transparent; color: var(--text-secondary); font-size: var(--fs-xl); line-height: 1; cursor: pointer; border-radius: var(--radius-md); }
+.composer-waiting-close:hover { color: var(--text-primary); }
+.composer-waiting-detail .composer-waiting-why { margin: 8px 0 12px; color: var(--text-secondary); }
+.composer-waiting-message { border-top: 1px solid var(--border); padding: 10px 0; }
+.composer-waiting-message > small { display: block; margin-bottom: 4px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.composer-waiting-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer-waiting-all { margin: 0 0 8px; }
+.composer-waiting-detail .composer-waiting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.composer-waiting-detail .composer-waiting-actions > .btn { height: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); margin: 0; padding: 0 14px; border-radius: var(--radius-lg); font-size: var(--fs-lg); white-space: nowrap; }
+.composer-waiting-detail .composer-waiting-actions > .btn:not(.btn-primary) { background: transparent; border: 1px solid var(--border-light); color: var(--text-primary); }
+.composer-waiting-detail .composer-waiting-terminal { display: flex; align-items: center; min-height: var(--control-touch-height, 44px); padding: 0; color: var(--link-text); font-size: var(--fs-lg); text-decoration: none; }
+.composer-waiting-detail .composer-waiting-note { margin: 12px 0 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.composer-waiting-detail .composer-waiting-note + .composer-waiting-note { margin-top: 6px; }

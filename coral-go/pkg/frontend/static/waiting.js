@@ -8,7 +8,6 @@ import { state } from './state.js';
 import { showToast } from './utils.js';
 import { serverFetch, currentServer } from './server_base.js';
 import { responseErrorText } from './server_status.js';
-import { whenText } from './when_text.js';
 import { showConfirmModal } from './confirm_dialog.js';
 
 /** A safe non-negative integer from a row's board_unread. */
@@ -42,25 +41,32 @@ export function waitingText(row) {
     return noticesPaused(row) ? PAUSED_LINE : '';
 }
 
+let _el = null, _on = false, _mark = null; // the marker (one element: a chat redraw takes it out of the page and waiting_options.js puts it back) and that module, once something waited (task #24022)
+
 /** The server's line for a woken agent whose Coral token was not accepted (#12291), bounded; '' when there is none. Text only. */
 export function tokenProblemText(row) {
     if (!row || row.sleeping || typeof row.coral_token_problem !== 'string') return '';
     return row.coral_token_problem.trim().slice(0, 200);
 }
 
-let _onRow = null; // waiting_send.js's watch over the open agent's rows after a Send now (lazy: Send these now loads it, task #23579)
+let _onRow = null; // waiting_send.js's watch over the open agent's rows after a Send now (lazy: Send now loads it, task #23579)
 export const watchRows = fn => { _onRow = fn; };
 
-/** The agent view's one line and its Options link; Send these now, Show terminal and the list are in the panel Options opens. Written only on a change (#5010's budget). */
+/** The agent view's one line and its Options link; Send now, Show terminal and the list are in the panel Options opens. Written only on a change (#5010's budget). */
 export function syncWaitingNotice(row) {
-    const el = document.getElementById('composer-waiting-notice');
+    const el = _el ||= document.getElementById('composer-waiting-notice');
     if (!el) return;
     const waits = waitingText(row), token = waits === '' ? tokenProblemText(row) : '', text = waits || token, on = text !== ''; // the token line stands in only when nothing waits (#12291)
-    const t = document.getElementById('composer-waiting-text');
-    if (t && t.textContent !== text) t.textContent = text;
-    if (el.classList.contains('composer-waiting-empty') === on) el.classList.toggle('composer-waiting-empty', !on);
+    const n = waitingCount(row), say = n ? `${n} team message${n === 1 ? '' : 's'} waiting` : text; // short in the marker (mock C); the whole sentence heads Options
+    for (const [t, v] of [[el.querySelector('#composer-waiting-text'), say], [document.getElementById('composer-waiting-said'), say], [document.getElementById('composer-waiting-title'), text]]) if (t && t.textContent !== v) t.textContent = v; // said: the status a screen reader hears stays put while the marker moves
+    _on = on;
+    if (!on && !el.classList.contains('composer-waiting-empty')) el.classList.add('composer-waiting-empty');
+    let done; // waiting_options.js shows it once its styles are in, in the transcript's free slot (chat) or above the box (terminal), and takes it out again
+    if (_mark) _mark.place(el, on); else if (on) done = importOnce('./waiting_options.js').then(m => { _mark = m; m.place(el, _on); }).catch(() => {});
     const buttons = on && token === ''; // the token line has no list or actions of its own
     for (const b of el.querySelectorAll('button')) if (b.hidden === buttons) b.hidden = !buttons;
+    const dot = el.querySelector('.composer-waiting-dot');
+    if (dot && dot.hidden === buttons) dot.hidden = !buttons;
     const send = document.getElementById('composer-waiting-send');
     const canSend = on && waitingCount(row) > 0;
     if (send && send.hidden === canSend) send.hidden = !canSend;
@@ -68,86 +74,20 @@ export function syncWaitingNotice(row) {
     if (dismiss && dismiss.hidden === canSend) dismiss.hidden = !canSend;
     const paused = on && noticesPaused(row); // Record as agent, the Operator's way to end a pause Coral could not end by itself (#391, task #23887)
     for (const id of ['composer-waiting-record-line', 'composer-waiting-record']) {
-        const b = document.getElementById(id);
+        const b = el.querySelector('#' + id) || document.getElementById(id);
         if (b && b.hidden === paused) b.hidden = !paused;
     }
     const help = document.getElementById('composer-waiting-record-help');
     if (help && help.hidden === paused) help.hidden = !paused;
     if (!on || token) closeList();
     _onRow?.(row);
+    return done;
 }
 
-function closeList() {
+export function closeList() {
     const d = document.getElementById('composer-waiting-detail'), b = document.getElementById('composer-waiting-list');
-    if (d && !d.hidden) d.hidden = true;
+    if (d && !d.hidden) { d.hidden = true; d.dispatchEvent(new Event('waiting-closed')); }
     if (b && b.getAttribute('aria-expanded') !== 'false') b.setAttribute('aria-expanded', 'false');
-}
-
-const url = (s, tail) => `/api/sessions/live/${encodeURIComponent(s.name)}/waiting${tail}`;
-
-const OPEN_ROWS = 3; // the rows shown before Show all
-let _listed = { through: 0, name: '' }; // the newest message the open list showed: what Dismiss marks read, no further (a message that came after stays unread)
-
-function listNode(r) {
-    const root = document.createDocumentFragment();
-    const k = r && r.skipped;
-    if (k && k.why) { // why they wait comes first
-        const p = document.createElement('p');
-        p.className = 'composer-waiting-why';
-        p.textContent = `Not typed: ${String(k.why)}.`;
-        root.append(p);
-    }
-    const ms = Array.isArray(r && r.messages) ? r.messages : [];
-    if (!ms.length) { const p = document.createElement('p'); p.textContent = 'No unread board messages.'; root.append(p); }
-    const head = document.createElement('p'); // the one-line summary first; the rows are behind it, a few open and the rest behind Show all (#12713)
-    head.className = 'composer-waiting-count';
-    head.textContent = ms.length ? `${ms.length} unread team message${ms.length === 1 ? '' : 's'}, newest first.` : '';
-    if (ms.length) root.append(head);
-    const more = document.createElement('div');
-    more.id = 'composer-waiting-more';
-    more.hidden = true;
-    ms.slice().sort((a, b) => Number(b.id) - Number(a.id)).forEach((m, i) => {
-        const d = document.createElement('details');
-        const sum = document.createElement('summary');
-        const when = document.createElement('time');
-        when.dateTime = String(m.at || '');
-        const at = new Date(m.at);
-        if (!Number.isNaN(at.getTime())) when.title = at.toLocaleString();
-        when.textContent = whenText(m.at) || String(m.at || '');
-        sum.append(`${String(m.sender || '')} \u00b7 `, when);
-        const p = document.createElement('p');
-        p.className = 'composer-waiting-body';
-        p.textContent = String(m.text || '') + (m.truncated ? ' \u2026' : '');
-        d.append(sum, p);
-        (i < OPEN_ROWS ? root : more).append(d);
-    });
-    if (ms.length > OPEN_ROWS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'cni-link composer-waiting-all';
-        b.textContent = `Show all ${ms.length}`;
-        b.setAttribute('aria-expanded', 'false');
-        b.addEventListener('click', () => { more.hidden = !more.hidden; b.setAttribute('aria-expanded', String(!more.hidden)); b.textContent = more.hidden ? `Show all ${ms.length}` : 'Show fewer'; });
-        root.append(b, more);
-    }
-    return root;
-}
-
-async function toggleList() {
-    const s = state.currentSession, d = document.getElementById('composer-waiting-detail'), b = document.getElementById('composer-waiting-list'), items = document.getElementById('composer-waiting-items');
-    if (!s || !d || !b || !items) return;
-    if (!d.hidden) { closeList(); return; }
-    try {
-        const resp = await serverFetch(currentServer(), url(s, `?agent_type=${encodeURIComponent(s.agent_type)}&session_id=${encodeURIComponent(s.session_id)}`));
-        if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `The list could not be read (HTTP ${resp.status}).`)); return; }
-        const data = await resp.json();
-        _listed = { through: Math.max(0, ...(Array.isArray(data.messages) ? data.messages : []).map(m => Number(m && m.id) || 0)), name: s.name };
-        items.replaceChildren(listNode(data));
-        d.hidden = false;
-        b.setAttribute('aria-expanded', 'true');
-    } catch (e) {
-        showToast('The list could not be read: ' + (e && e.message ? e.message : 'the server did not answer.'));
-    }
 }
 
 let busy = false;
@@ -156,29 +96,6 @@ let busy = false;
 export function dismissToast(r) {
     const n = Number(r && r.dismissed) || 0;
     return n > 0 ? `Marked ${n} team message${n === 1 ? '' : 's'} read for this agent. Nothing was typed into it.` : 'Nothing was left to dismiss.';
-}
-
-/** Dismiss: the listed messages are read for the agent, a person's own action, nothing typed into it (#12713). */
-async function dismissNow() {
-    const s = state.currentSession;
-    if (!s || busy || !_listed.through || _listed.name !== s.name) return;
-    busy = true;
-    try {
-        const resp = await serverFetch(currentServer(), url(s, '/dismiss'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ agent_type: s.agent_type, session_id: s.session_id, through_id: _listed.through }),
-        });
-        if (!resp.ok) { showToast(await responseErrorText(resp, currentServer(), `Not dismissed (HTTP ${resp.status}).`)); return; }
-        const r = await resp.json();
-        showToast(dismissToast(r));
-        s.board_unread = Number(r.unread) || 0; // the row's own number, until the next update says it
-        _listed = { through: 0, name: '' };
-        syncWaitingNotice(s);
-        closeList();
-    } catch (e) {
-        showToast('Not dismissed: ' + (e && e.message ? e.message : 'the server did not answer.'));
-    } finally { busy = false; }
 }
 
 /** Text from the server or a row reduced to one plain line for the confirm: hidden characters written out (markHidden, strict), blanks collapsed, and
@@ -250,8 +167,9 @@ async function postRecord(s, c, acknowledged) {
 }
 
 registerActions({
-    'waiting-toggle': () => toggleList(),
+    'waiting-toggle': () => importOnce('./waiting_options.js').then(m => m.toggleList()), // the list and Dismiss load with Options (task #24022)
+    'waiting-close': () => importOnce('./waiting_options.js').then(m => m.closeOptions()),
     'waiting-send-now': () => importOnce('./waiting_send.js').then(m => m.sendNow()),
-    'waiting-dismiss': () => dismissNow(),
+    'waiting-dismiss': () => importOnce('./waiting_options.js').then(m => m.dismissNow()),
     'agent-record': () => recordAgent(),
 });
