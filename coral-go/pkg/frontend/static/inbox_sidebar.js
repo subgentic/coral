@@ -1026,11 +1026,20 @@ function inboxGoalsToolbar() {
         options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, goalTeam({ board_id: t })])) }, driver: { values: drivers } },
         action: newGoalAction(),
     });
-    { // search, View, the shared Filters button (State, then the other filters; its badge counts them), then Collapse all and New goal at the right (task #22888; mock v4, task #22678). No robot.
-        const row = node.querySelector('.list-bar-search-row');
-        row?.querySelector('.goals-fold-all')?.remove();
-        if (row) { row.querySelector('.list-bar-search-wrap')?.after(GoalDecisions.goalViewMenu()); row.insertBefore(GoalDecisions.goalFoldButton(), row.querySelector('.team-tb-action')); } // expand all / collapse all goals, beside New goal (#22056)
+    node.classList.add('gc-toolbar');
+    const row = node.querySelector('.list-bar-search-row'), panel = node.querySelector('.list-bar-menu');
+    row.querySelector('.gc-states')?.remove();
+    panel.querySelectorAll('.goals-view-menu,.goals-fold-all').forEach(e => e.remove());
+    const search = node.querySelector('.list-bar-search-wrap');
+    if (search && search.parentElement !== panel) panel.prepend(search);
+    panel.append(GoalDecisions.goalViewMenu(), GoalDecisions.goalFoldButton());
+    const chips = DT.el('div', 'gc-states'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Goal state');
+    for (const choice of stateChoices.items) {
+        const button = DT.el('button', 'group-chip', choice.label); button.type = 'button';
+        button.setAttribute('aria-pressed', String(choice.key === stateChoices.current));
+        button.addEventListener('click', () => stateChoices.onPick(choice.key)); chips.append(button);
     }
+    row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
     importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
@@ -1964,7 +1973,7 @@ registerGroupSource('hub-inbox', {
             const narrowed = GF.isFiltered({ ...goalFilters, state: goalFilters.state === 'active' ? '' : goalFilters.state }); // the list opens on Active (#16371): that chip alone is the default, not a narrowing
             const pendingGoals = goalInventoryPending() || (!!_goalsReading && !openAt && !goals.length);
             const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.');
-            return { title: 'Goals', noun: ['goal', 'goals'], count: plural(rows.length, 'goal'), rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
+            return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${goalStateTotals()?.active ?? goals.filter(g => g.state === 'active').length} active`, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
                 signature: JSON.stringify([pendingGoals, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
                 node: () => GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),

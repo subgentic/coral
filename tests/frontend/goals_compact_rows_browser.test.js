@@ -64,7 +64,17 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`!!document.querySelector('dialog[open]')`),false,'Start goal needs one click');
    await ev(`(async()=>{document.querySelector('#compact-scene').remove();window.switchNavTab('hub-inbox');await import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('goals'));const f=await import((window.__coralStatic||'/static/')+'goals_feed.js');f.publishGoalsBrief({'compact-fixture':{seq:901,open:12}});return true;})()`);
    await waitFor(`document.querySelectorAll('#group-table-view .gc-row').length>=11`,'real Goals folder mounts compact rows',20000);
-   await assertGoalColumns(ev,'#group-table-view',width);await shot('page-'+width);
+   await assertGoalColumns(ev,'#group-table-view',width);
+   const fit=await ev(`(()=>{const host=document.querySelector('#group-table-view'),head=host.querySelector('.goal-decision-head'),name=head.querySelector('.ir-name'),bar=host.querySelector('.gc-toolbar'),grid=host.querySelector('.gc-heading'),box=e=>e.getBoundingClientRect(),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=getComputedStyle(name).font;return{goal:parseFloat(getComputedStyle(head).gridTemplateColumns),title:box(name).width,forty:ctx.measureText(name.textContent.slice(0,40)).width,toolbar:box(bar).height,before:box(grid).top-box(bar).top,chips:bar.querySelectorAll('.gc-states button').length,search:bar.querySelector('.list-bar-menu input[type=search]')!==null};})()`);
+   console.log('actual Inbox fit',width,JSON.stringify(fit));
+   assert.ok(fit.chips>=5&&fit.search,'state chips plus reachable search');
+   assert.ok(fit.toolbar<=60,'one compact toolbar row '+JSON.stringify(fit));
+   if(!mobile){assert.ok(fit.goal>=400,'Goal takes about half the actual Inbox '+JSON.stringify(fit));assert.ok(fit.title>=fit.forty,'at least forty title characters fit '+JSON.stringify(fit));assert.ok(fit.before<=60,'no old summary gap '+JSON.stringify(fit));}
+   await ev(`document.querySelectorAll('.toast .toast-close,.toast [aria-label=Close]').forEach(b=>b.click());true`);
+   await shot('page-'+width);
+   await ev(`document.querySelector('.gc-toolbar .list-bar-toggle').click();true`);
+   assert.ok(await ev(`!!document.querySelector('.gc-toolbar .list-bar-menu input[type=search]').getClientRects().length`),'Filters exposes the existing search');
+   await ev(`document.querySelector('.gc-toolbar .list-bar-toggle').click();true`);
    await swapTheme(ev,'light');await ev(framesJs(3));await assertGoalColumns(ev,'#group-table-view',width);await shot('page-light-'+width);await swapTheme(ev,'dark');
    await ev(`import((window.__coralStatic||'/static/')+'goals_feed.js').then(f=>{window.__compactEmpty=true;f.publishGoalsBrief({'compact-fixture':{seq:902,open:0}});return true;})`);
    await waitFor(`!!document.querySelector('#group-table-view .goals-compact .empty-state')`,'real folder retains header and empty action',20000);await shot('page-empty-'+width);
