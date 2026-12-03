@@ -2,7 +2,7 @@
  * (the Orchestrator alone, on the provider's own default model, asking before commands) into ~/coral-home/demo-team and opens its chat. No field and no second question. Lazy: the Inbox loads it only while the
  * card is due (welcome_items.js firstTeamDue). */
 import { loadLiveSessions } from './api.js';
-import { serverFetch, LOCAL_SERVER } from './server_base.js';
+import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
@@ -140,6 +140,7 @@ function drawLaunching() {
 /** The provider's own sign-in in a Coral terminal on this screen, then the launch once the CLI says it is signed in. */
 async function signIn(type) {
     clearInterval(poll);
+    if (isCloud()) return; // this computer's own Coral only; the card is not drawn through a Hub
     let reply = {};
     try {
         const r = await serverFetch(LOCAL_SERVER, `/api/system/cli-signin?type=${type}&terminal=1`, { method: 'POST', cache: 'no-store' });
@@ -184,10 +185,10 @@ export async function launch(type) {
     } catch (e) { console.error('open the Orchestrator chat:', e); }
 }
 
-/** The mode that asks (Security on #23922). Codex reads Coral's "default" as unattended (#21335, -a never): its mode that asks is acceptEdits (workspace-write, -a on-request). */
-export const askingMode = type => (type === 'codex' ? 'acceptEdits' : 'default');
+/** The mode that asks (Security on #23922). Codex reads Coral's "default" as unattended (#21335, -a never): its mode that asks is acceptEdits (workspace-write, -a on-request), sent as a flag. */
+export const askingFlags = type => (type === 'codex' ? ['--permission-mode', 'acceptEdits'] : []); // the server takes only default or custom:<id> as a mode; any other goes as the CLI's flags, as the launch dialog sends it
 /** The launch itself: every member names the mode that asks, and nothing else about permissions, skills or models. */
 export function launchBody(type) {
-    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: askingMode(type), prompt: ORCHESTRATOR_PROMPT }] };
+    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: 'default', ...(askingFlags(type).length ? { flags: askingFlags(type) } : {}), prompt: ORCHESTRATOR_PROMPT }] };
 }
 
