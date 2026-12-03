@@ -67,3 +67,18 @@ button.goal-section { cursor: pointer; }
 .ir-no-one { color: var(--text-secondary); }
 .goal-backlog-start { padding: 8px 12px; }
 .goal-backlog-start .btn { min-height: 44px; }
+/* The team Goals list keeps the approved row density (task #23898, the backlog mock): a goal row is 38 px and a task under it 34 px; the hover bar sits over the status and time cells, not on a second line. */
+@media (min-width: 768px) and (pointer: fine) {
+:root .team-goals-tracker .ir-trow { padding-block: 0; min-height: 38px; grid-template-rows: auto; }
+:root .team-goals-tracker .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto; padding-bottom: 0; }
+:root .team-goals-tracker .ir-trow > .ir-side > .ir-actions { grid-row: 1; grid-column: 4 / 6; justify-self: end; margin-right: 0; background: var(--bg-hover, var(--bg-secondary)); }
+:root .team-goals-tracker .ir-trow .ir-name-cell { min-height: 37px; }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) { min-height: 34px; padding-block: 6px; grid-template-rows: auto; }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 1; align-self: center; margin-block: 0; background: var(--bg-hover, var(--bg-secondary)); }
+:root .team-goals-tracker .ir-group .ir-trow { min-height: 34px; }
+:root .team-goals-tracker .ir-group .ir-trow .ir-name-cell { min-height: 33px; }
+}
+/* A phone's Start goal is one 36 px button in the open goal's row, no bar of its own. */
+.goal-decision-card:not(.is-collapsed) .goal-start-inline { display: inline-flex; }
+.goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; position: relative; align-items: center; }
+.goal-start-inline::before { content: ""; position: absolute; inset: -4px; }

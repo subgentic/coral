@@ -116,3 +116,8 @@
     .goal-editor .goals-form > .goals-actions { padding-block: 6px; }
 }
 .goal-editor .goal-backlog-hint { margin-top: 12px; } /* under the fields: what Add to backlog means (task #23898) */
+/* The new goal's actions are one 32 px row on a phone (task #23898, the backlog mock). */
+@media (max-width: 767px) {
+    .goal-editor .goals-actions { flex-wrap: nowrap; gap: 6px; }
+    .goal-editor .goals-actions .btn { min-height: 32px; height: 32px; padding-inline: 10px; flex: 0 1 auto; white-space: nowrap; }
+}
