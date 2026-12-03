@@ -78,6 +78,73 @@ func TestTheAppKeyOrderIsEnvironmentThenSavedThenNone(t *testing.T) {
 	assert.Equal(t, keyOne, e.h.dbx.appKey())
 }
 
+const keyCoral = "coral" + "BUILT" + "in0987" // the build's own key, joined at run time (#15707)
+
+// withBuiltinKey stamps DropboxDefaultAppKey as the release workflow does, for one test.
+func withBuiltinKey(t *testing.T) {
+	t.Helper()
+	old := DropboxDefaultAppKey
+	DropboxDefaultAppKey = keyCoral
+	t.Cleanup(func() { DropboxDefaultAppKey = old })
+}
+
+// #24003: Coral's own key is back. Order: the environment's, then the person's own saved key, then the build's, then none. The status names the source and
+// never carries the build's key or the environment's.
+func TestTheAppKeyOrderIsEnvironmentThenOwnThenBuiltInThenNone(t *testing.T) {
+	e := newKeyEnv(t)
+	assert.Equal(t, "", e.h.dbx.appKey(), "a dev or source build has no key")
+	assert.Equal(t, "", e.status()["key_source"])
+	assert.Equal(t, false, e.status()["builtin_key"])
+
+	withBuiltinKey(t)
+	assert.Equal(t, keyCoral, e.h.dbx.appKey(), "a release build connects with no key entered")
+	st := e.status()
+	assert.Equal(t, "coral", st["key_source"])
+	assert.Equal(t, true, st["app_key_set"])
+	assert.Equal(t, true, st["builtin_key"])
+	assert.Equal(t, "", st["app_key"], "Settings' own-key field stays empty")
+	rec := e.call(http.MethodGet, "/api/dropbox/status", true, nil)
+	assert.NotContains(t, rec.Body.String(), keyCoral, "the build's key is never sent to the page")
+
+	require.Equal(t, http.StatusOK, e.putKey(keyOne, false).Code)
+	assert.Equal(t, keyOne, e.h.dbx.appKey(), "the person's own key beats the build's")
+	assert.Equal(t, "own", e.status()["key_source"])
+
+	t.Setenv("CORAL_DROPBOX_APP_KEY", keyTwo)
+	assert.Equal(t, keyTwo, e.h.dbx.appKey(), "the environment's key beats both")
+	rec = e.call(http.MethodGet, "/api/dropbox/status", true, nil)
+	assert.NotContains(t, rec.Body.String(), keyTwo, "the environment's key is not shown")
+	assert.Contains(t, rec.Body.String(), `"key_source":"env"`)
+
+	t.Setenv("CORAL_DROPBOX_APP_KEY", "")
+	require.Equal(t, http.StatusOK, e.putKey("", false).Code)
+	assert.Equal(t, keyCoral, e.h.dbx.appKey(), "clearing the own key goes back to the build's")
+	assert.Equal(t, "coral", e.status()["key_source"])
+}
+
+// #24003: a token belongs to the client id that made it. A person connected with their own key who clears it is told they must reconnect (409 until
+// confirmed), is disconnected, and is never refreshed silently with Coral's id.
+func TestClearingTheOwnKeyWhileConnectedMeansReconnectingWithCoralsApp(t *testing.T) {
+	e := newKeyEnv(t)
+	withBuiltinKey(t)
+	require.Equal(t, http.StatusOK, e.putKey(keyOne, false).Code)
+	require.Contains(t, e.signIn(""), "Connected")
+	rec := e.putKey("", false)
+	assert.Equal(t, http.StatusConflict, rec.Code)
+	assert.Contains(t, rec.Body.String(), "confirm_disconnect")
+	assert.Contains(t, rec.Body.String(), "connect again with Coral's app")
+	assert.Equal(t, keyOne, e.h.dbx.appKey(), "nothing changed without the confirm")
+	assert.Equal(t, true, e.status()["connected"])
+
+	rec = e.putKey("", true)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 1, e.dbx.revoked, "the old sign-in was ended at Dropbox with the key it was made with")
+	st := e.status()
+	assert.Equal(t, false, st["connected"], "disconnected: the own-key token is not reused with Coral's id")
+	assert.Equal(t, "coral", st["key_source"])
+	assert.Equal(t, false, st["paused_no_key"])
+}
+
 // A saved key is the client id of the sign-in URL (and the setup message goes away).
 func TestASavedAppKeyReachesTheSignInURL(t *testing.T) {
 	e := newKeyEnv(t)
