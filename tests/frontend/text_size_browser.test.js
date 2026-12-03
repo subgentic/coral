@@ -163,6 +163,12 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
                             if (width === 1280 && !g.heads) problems.push(`${at}: the Goals headings are not on show`);
                             if (g.title > 1.2) problems.push(`${at}: the phone title is ${g.title} lines`);
                         }
+                        // task #24007: where the Goals table scrolls sideways, its right edge fades while more columns follow, and is clear at the end
+                        if (s.name === 'goals' && width === 1280) {
+                            const f = await ev(`(async () => { const t = document.querySelector('.goals-compact'); if (!t) return null; const out = { scrolls: t.scrollWidth > t.clientWidth + 1 }; const fade = () => parseFloat(getComputedStyle(t).getPropertyValue('--ts-fade')) || 0; t.scrollLeft = 0; await new Promise(r => setTimeout(r, 200)); out.start = Math.round(fade()); t.scrollLeft = t.scrollWidth; await new Promise(r => setTimeout(r, 200)); out.end = Math.round(fade()); t.scrollLeft = 0; return out; })()`);
+                            if (!f || !f.scrolls) problems.push(`${at}: the Goals table does not scroll sideways at 175% (${JSON.stringify(f)}); the cue is not needed or the table is gone`);
+                            else if (!(f.start > 20 && f.end === 0)) problems.push(`${at}: the Goals table has no cue that more columns follow: fade ${f.start}px at the start, ${f.end}px at the end`);
+                        }
                         // T3: the compact controls grew with the text (32 px at 100% is 56 at 175%)
                         const SMALL = { needs: '#inbox-needs-search, #needs-group-by, #needs-show-tasks, #inbox-needs-toggle, #inbox-kind', goals: '.goals-new, #inbox-goals-view', chat: '#command-pane .btn-send' }[s.name];
                         if (SMALL && width === 1280) {
