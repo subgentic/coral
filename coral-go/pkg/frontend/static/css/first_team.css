@@ -1,7 +1,19 @@
 /* Launch your first team (#23922): the one card of a new install's Needs you, and the three suggestions in the Orchestrator's first chat. Lazy: loaded by first_team.js and first_team_ideas.js. */
-.first-team { box-sizing: border-box; max-width: 560px; margin: 24px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-secondary); min-width: 0; }
+/* The approved v6 mock's card (#23885): its own card and button colours in both themes, 14px text, an 18px title, a 40px button (44px on a phone). */
+.first-team {
+    --ft-card: #1b1c21;
+    --ft-accent: #8ab4f8;
+    --ft-accent-ink: #0b1626;
+    --ft-title: 1.125rem;
+}
+.first-team { box-sizing: border-box; max-width: 560px; margin: 24px; padding: 18px 20px; font-size: var(--fs-lg); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--ft-card); min-width: 0; }
+[data-theme="light"] .first-team {
+    --ft-card: #fff;
+    --ft-accent: #0b57d0;
+    --ft-accent-ink: #fff;
+}
 .first-team p, .first-team h2, .first-team h3, .first-team dl { margin: 0; }
-.first-team-title { font-size: var(--fs-2xl); }
+.first-team-title { font-size: var(--ft-title); }
 .first-team-what { line-height: var(--lh-ui); }
 .first-team-state { display: flex; flex-direction: column; gap: 8px; }
 .first-team-status { display: flex; gap: 8px; line-height: var(--lh-ui); }
@@ -10,7 +22,8 @@
 .first-team-mark.is-warn { color: var(--warning); }
 .first-team-mark.is-wait { color: var(--text-muted); }
 .first-team .btn { margin: 0; }
-.first-team .first-team-go { min-height: var(--control-touch-height, 44px); padding-inline: 20px; }
+.first-team .first-team-go { min-height: 40px; padding-inline: 18px; font-size: var(--fs-lg); font-weight: var(--fw-strong); background: var(--ft-accent); color: var(--ft-accent-ink); border-color: var(--ft-accent); }
+.first-team .first-team-go:disabled { opacity: .45; }
 .first-team-note { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-ui); }
 .first-team-error { color: var(--error); line-height: var(--lh-ui); overflow-wrap: anywhere; }
 .first-team-install { align-self: stretch; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -20,7 +33,7 @@
 .first-team-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 8px; }
 .first-team-ideas .btn { margin: 0; min-height: var(--control-touch-height, 44px); }
 @media (max-width: 600px) {
-    .first-team { margin: 12px 16px; max-width: none; align-items: stretch; }
-    .first-team .first-team-go { width: 100%; }
+    .first-team { margin: 0; padding: 14px; max-width: none; align-items: stretch; }
+    .first-team .first-team-go { width: 100%; min-height: var(--control-touch-height, 44px); }
     .first-team .first-team-again, .first-team .cni-link { align-self: flex-start; }
 }
