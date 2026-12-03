@@ -75,7 +75,13 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(rs.length === 2 && rs[0][0] === 'Claude Code' && rs[0][1] === 'true' && rs[1][0] === 'Codex' && rs[1][1] === 'false' && rs.every(r => r[2] >= (mobile ? 44 : 30)), `${tag}: "Starts on" offers Claude Code (chosen) and Codex: ` + JSON.stringify(rs));
             check(await ev(`(() => { const c = ${card}, g = c.querySelector('.first-team-starts').getBoundingClientRect(), b = c.querySelector('.first-team-go').getBoundingClientRect(); return g.bottom <= b.top && g.right <= c.getBoundingClientRect().right && getComputedStyle(c.querySelector('.first-team-go')).fontSize === '14px'; })()`), `${tag}: the choice sits above Launch inside the card, the button keeps its size`);
             await shot(`first-team-choose-${w}`);
-            await button('Codex');
+            const key = k => ev(`document.querySelector('[role=radiogroup] [role=radio][aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); true`);
+            await key('ArrowRight');
+            check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]' && await ev(`document.activeElement.textContent === 'Codex'`), `${tag}: ArrowRight moves the choice to Codex and the focus with it`);
+            await key('ArrowRight');
+            check(JSON.stringify((await radios()).map(r => r[1])) === '["true","false"]', `${tag}: it wraps round to Claude Code`);
+            await key('End'); await key('Home'); await key('ArrowLeft');
+            check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: Home, End and ArrowLeft move it too`);
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: picking Codex chooses it`);
             await button('Launch your first team');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
@@ -87,6 +93,10 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
             check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && !(await ev(`window.__launched`)).agents[0].flags, `${tag}: the member is Claude Code, with no flags`);
             await load({ claude: 'in', codex: 'in' });
+            // three ready: the choice still fits the card
+            await load({ claude: 'in', codex: 'in', agy: 'in' });
+            check(await ev(`(() => { const c = ${card}, g = c.querySelector('[role=radiogroup]'), r = g.getBoundingClientRect(), cr = c.getBoundingClientRect(); return g.querySelectorAll('[role=radio]').length === 3 && r.left >= cr.left && r.right <= cr.right && g.scrollWidth <= g.clientWidth + 1; })()`), `${tag}: three providers ready: the three radios fit inside the card`);
+            await shot(`first-team-choose-three-${w}`);
             // only Codex
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
