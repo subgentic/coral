@@ -188,12 +188,13 @@ var winSpecs = map[Command]spec{
 	CmdSha256: {template: winHead + `$f=Join-Path $I ('%[1]s'.Replace('/','\'));[Console]::Out.Write((Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLowerInvariant()+'  '+(Split-Path $f -Leaf)+[char]10)`, args: []*regexp.Regexp{relPathRe}},
 	// The member names as tar.exe reads them, the same program that unpacks (a list the hub checked against its own reading of the same bytes).
 	CmdTarList: {template: winHead + `$v='%[1]s';& (Join-Path $env:SystemRoot 'System32\tar.exe') -tf (Join-Path (Join-Path $I $v) 'package.zip');exit $LASTEXITCODE`, args: []*regexp.Regexp{versionRe}, timeout: 2 * time.Minute},
-	// Unpack with tar.exe into a new root folder, record the package's SHA-256, then LIST what is there: one line per entry, "name" for a file, "name/" for a folder and "!name" for anything that is a link or junction. The
+	// Unpack with tar.exe into a new root folder, record the package's SHA-256, take the download mark (Zone.Identifier) off the files just unpacked and only those (the hash was compared first, Unblock-File
+	// touches no other file), then LIST what is there: one line per entry, "name" for a file, "name/" for a folder and "!name" for anything that is a link or junction. The
 	// hub compares that list with the names it read from the ZIP (a difference, or a "!", refuses the install).
 	CmdUnpack: {template: winHead + `$v='%[1]s';$d=Join-Path $I $v;$z=Join-Path $d 'package.zip';$r=Join-Path $d 'root';Remove-Item -LiteralPath (Join-Path $d 'package.sha256') -Force -ErrorAction SilentlyContinue;` +
 		`if(Test-Path -LiteralPath $r){Remove-Item -LiteralPath $r -Recurse -Force};New-Item -ItemType Directory -Path $r|Out-Null;& (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $z -C $r;if($LASTEXITCODE -ne 0){exit 1};` +
 		`[IO.File]::WriteAllText((Join-Path $d 'package.sha256'),(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLowerInvariant());$n=(Get-Item -LiteralPath $r).FullName.Length+1;` +
-		`foreach($f in Get-ChildItem -LiteralPath $r -Recurse -Force){$s=$f.FullName.Substring($n).Replace('\','/');if($f.Attributes -band ` + winNoReparse + `){$s='!'+$s}elseif($f.PSIsContainer){$s=$s+'/'};[Console]::Out.Write($s+[char]10)}`,
+		`Get-ChildItem -LiteralPath $r -Recurse -Force -File|Unblock-File;foreach($f in Get-ChildItem -LiteralPath $r -Recurse -Force){$s=$f.FullName.Substring($n).Replace('\','/');if($f.Attributes -band ` + winNoReparse + `){$s='!'+$s}elseif($f.PSIsContainer){$s=$s+'/'};[Console]::Out.Write($s+[char]10)}`,
 		args: []*regexp.Regexp{versionRe}, timeout: 5 * time.Minute},
 	CmdReadInstanceID: {template: winHead + `$f=Join-Path $I 'instance-id';if(Test-Path -LiteralPath $f -PathType Leaf){[Console]::Out.Write((Get-Content -LiteralPath $f -Raw).Trim())}`},
 	CmdEnsureInstanceID: {template: winHead + winSecure + `$f=Join-Path $I 'instance-id';if(-not(Test-Path -LiteralPath $f -PathType Leaf) -or (Get-Item -LiteralPath $f).Length -eq 0){[IO.File]::WriteAllText($f,[guid]::NewGuid().ToString('N'))};` +

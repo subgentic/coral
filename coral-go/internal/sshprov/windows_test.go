@@ -149,7 +149,7 @@ func TestEveryWindowsCommandIsOneEncodedScriptThatFitsAndHoldsNoPercent(t *testi
 		if got := decodeWinLine(t, line); got != text {
 			t.Errorf("command %d: the encoding does not round-trip", c)
 		}
-		for _, bad := range []string{"-Verbose", "Expand-Archive", "Invoke-Expression", "iex ", "-ExecutionPolicy", "Unblock-File"} {
+		for _, bad := range []string{"-Verbose", "Expand-Archive", "Invoke-Expression", "iex ", "-ExecutionPolicy"} {
 			if strings.Contains(text, bad) {
 				t.Errorf("command %d: the script holds %q", c, bad)
 			}
@@ -585,7 +585,7 @@ func TestAWindowsInstallSendsThePackageFromTheHubAndChecksItsMembers(t *testing.
 	}
 	tg, _ := ParseTarget("Chris@pc.example.com")
 	tg.OS = OSWindows
-		in.Runner = Runner{SSH: newStandIn(t, "ssh", standCfg{})} // answers every ask with nothing: no release installed yet, then no room reported
+	in.Runner = Runner{SSH: newStandIn(t, "ssh", standCfg{})} // answers every ask with nothing: no release installed yet, then no room reported
 	_, err := in.Install(context.Background(), tg, ArchAMD64)
 	if err == nil {
 		t.Fatal("the install ran against nothing")
@@ -605,5 +605,25 @@ func TestAWindowsInstallSendsThePackageFromTheHubAndChecksItsMembers(t *testing.
 	var ie *ErrInstall
 	if !errors.As(err, &ie) || !strings.Contains(ie.Msg, "Windows on Arm") || len(downloaded) != 0 {
 		t.Errorf("arm: %v %v", err, downloaded)
+	}
+}
+
+// Unblock-File (the download mark) is run only in the unpack, on the files of the folder it has just unpacked, after the hash was recorded from the package that was compared; no other command has it.
+func TestUnblockFileIsInTheUnpackOnlyAndOnlyOnItsOwnFolder(t *testing.T) {
+	for c, s := range winSpecs {
+		text, _ := remoteTextFor(OSWindows, c, winSample(t, c, s)...)
+		has := strings.Contains(text, "Unblock-File")
+		if c == CmdUnpack {
+			if !has || !strings.Contains(text, "Get-ChildItem -LiteralPath $r -Recurse -Force -File|Unblock-File") {
+				t.Error("the unpack does not unblock exactly the files of its own root folder")
+			}
+			if strings.Index(text, "Get-FileHash") > strings.Index(text, "Unblock-File") {
+				t.Error("files are unblocked before the package hash is taken")
+			}
+			continue
+		}
+		if has {
+			t.Errorf("command %d unblocks files", c)
+		}
 	}
 }

@@ -530,6 +530,12 @@ func (pr *Provisioner) ensureOwnerSecret(ctx context.Context, p *provisionPlan, 
 // runs (the recorded folder then stands), changes nothing. What it cannot place or keep stops the upgrade before anything is changed: never a silent fall back to the default folder. It returns the sentence the
 // steps show ("" when nothing is kept) and false when the run was failed.
 func (pr *Provisioner) keepRunningDataDir(ctx context.Context, p *provisionPlan) (string, bool) {
+	p.mu.Lock()
+	isWindows := p.Target.OS == sshprov.OSWindows
+	p.mu.Unlock()
+	if isWindows { // the data folder there is the install folder's own `data`, never the person's choice (#24046): nothing to read, nothing to carry over
+		return "", true
+	}
 	kind, path, err := pr.runner.RunningHome(ctx, p.Target)
 	if err != nil {
 		pr.fail(p, "install", "Could not read which data folder that Coral uses, so nothing was changed.")

@@ -86,8 +86,37 @@ func (pr *Provisioner) failRestart(ctx context.Context, p *provisionPlan, step, 
 		cancel()
 	}
 	slog.Warn("[provision] the upgrade did not restart", attrs...)
-	p.setStepHelp(step, pr.restartHelp(note)) // before the failure is shown, so a page that sees it fail has the help too
+	p.setStepHelp(step, pr.restartHelpFor(p, note)) // before the failure is shown, so a page that sees it fail has the help too
 	pr.fail(p, step, sentence)
+}
+
+// restartHelpFor is restartHelp for the computer's system: a Windows PC gets PowerShell lines about its scheduled task (#24047), never the shell lines of a Linux or a Mac.
+func (pr *Provisioner) restartHelpFor(p *provisionPlan, note restartNote) []string {
+	p.mu.Lock()
+	isWindows := p.Target.OS == sshprov.OSWindows
+	p.mu.Unlock()
+	if !isWindows {
+		return pr.restartHelp(note)
+	}
+	lines := []string{"# To see why, and to start it yourself, sign in to that PC and run these lines in PowerShell. Some may print nothing: that is fine."}
+	if note.stoppedAgain {
+		lines = append(lines, "# It may still be starting, or it stopped again: the Get-Process line shows whether it runs.")
+	}
+	lines = append(lines,
+		"# The scheduled task that runs Coral, and the Coral processes of this install:",
+		"Get-ScheduledTask -TaskName 'Coral Server' | Format-List TaskName, State",
+		"Get-Process coral -ErrorAction SilentlyContinue | Format-Table Id, Path",
+		"# Stop it (the task, then the process: check the path above first):",
+		"Stop-ScheduledTask -TaskName 'Coral Server'",
+		"Stop-Process -Name coral",
+		"# Start it again:",
+		"Start-ScheduledTask -TaskName 'Coral Server'")
+	if note.holderPid > 0 {
+		lines = append(lines, fmt.Sprintf("# Port %d is held by another program; see which one, and stop it only if it is not something you need:", note.portOrDefault()),
+			fmt.Sprintf("Get-NetTCPConnection -State Listen -LocalPort %d | Format-Table LocalPort, OwningProcess", note.portOrDefault()))
+	}
+	lines = append(lines, "# Then choose Upgrade here again: this hub finds the release already running and only checks it.")
+	return lines
 }
 
 // restartHelp is the block of lines under a failed restart: shell comments and commands the person can paste on the far computer. The paths are the provisioner's (sshprov.InstallDir) and the start line is
