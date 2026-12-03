@@ -83,3 +83,4 @@ button.goal-section { cursor: pointer; }
 .goal-start-inline { display: none; min-height: 36px; height: 36px; padding: 0 12px; position: relative; align-items: center; }
 .goal-start-inline::before { content: ""; position: absolute; inset: -4px; }
 @media (min-width: 768px) { :root .team-goals-tracker .ir-group .ir-agent { white-space: nowrap; } }
+@media (max-width: 767px), (pointer: coarse) { button.goal-section { min-height: 44px; } } /* the folding Backlog head is a control: a touch target (phone_targets_census) */
