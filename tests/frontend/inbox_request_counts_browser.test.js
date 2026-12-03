@@ -11,6 +11,7 @@ const { BASE } = require('./test_base');
     const failures=[], evidence=[];
     const check=(ok,label,data)=>{evidence.push({label,ok,data});console.log(`${ok?'PASS':'FAIL'} ${label}: ${JSON.stringify(data)}`);if(!ok)failures.push(label);};
     const spy=`(() => {
+        globalThis.__coralGoalsMs=86400000; // task #23916: the Inbox reads the goals again on a live update once 30 s have passed, on every page (its Goals count, #22338). A slow box (epoch, Windows) took over 30 s to reach a folder and that timed read landed in its window; the check is that opening a folder reads no goals, so the timed read waits a day
         window.__coralNoFetchShare=false; window.__wire=[]; window.__wireOpen=0;
         const real=window.fetch; window.fetch=(u,o={})=>{
             const p=new URL(String(u),location.href), method=(o.method||'GET').toUpperCase();
