@@ -237,9 +237,12 @@ export function initAgenticPanelCollapse() {
 /** Under this width (and not a phone, which has its own overlay) the side column starts folded and the chat has the window: beside a 420 px column a 853 px window left the chat 433 (#10306). */
 const DOCK_FOLD_BELOW = 900;
 let narrowOpen = false; // the person opened the column in a narrow window: it stays open until the window is wide again
-const dockFolds = () => !isPhoneLayout() && window.innerWidth < DOCK_FOLD_BELOW && !narrowOpen;
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && typeof window.matchMedia('(min-width: 0px)')?.addEventListener === 'function') {
-    window.matchMedia(`(max-width: ${DOCK_FOLD_BELOW - 1}px)`).addEventListener('change', () => { narrowOpen = false; applyDockCollapsed(); fitTerminal?.(); }); // across the line the remembered state comes back, or folds
+const tooNarrow = () => window.innerWidth / (window.__coralScale || 1) < DOCK_FOLD_BELOW; // counted in text widths: large text folds the column sooner (#23921)
+const dockFolds = () => !isPhoneLayout() && tooNarrow() && !narrowOpen;
+if (typeof window !== 'undefined') {
+    let was = tooNarrow();
+    const refold = () => was !== (was = tooNarrow()) && (narrowOpen = false, applyDockCollapsed(), fitTerminal?.()); // across the line the remembered state comes back, or folds
+    for (const ev of ['resize', 'coral:text-size']) window.addEventListener(ev, refold);
 }
 
 /** Open or closed as the page on screen last had it (folded in a narrow window, whatever it remembers). */
@@ -289,7 +292,7 @@ export function toggleAgenticPanel(forceState) {
     if (typeof forceState === 'boolean') {
         panel.classList.toggle('collapsed', isCollapsed);
     }
-    if (window.innerWidth < DOCK_FOLD_BELOW) narrowOpen = !isCollapsed; // a choice made in a narrow window is for that window: the wide one's remembered state stays
+    if (tooNarrow()) narrowOpen = !isCollapsed; // a choice made in a narrow window is for that window: the wide one's remembered state stays
     else browserLocal.set(dockKey('coral-agentic-collapsed'), isCollapsed);
     _syncPanelToggleBtn(!isCollapsed);
     // Opened on the Saved tab: its list is read now (the tab's switch skips a shut sidebar, agentic_state.js)

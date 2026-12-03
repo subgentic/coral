@@ -41,3 +41,50 @@
    Scripts and tools that import app modules from outside the module graph (tests,
    devtools) import from here, so they share the page's module instances. */
 try { window.__coralStatic = new URL('./', document.currentScript.src).pathname; } catch (_) { window.__coralStatic = '/static/'; }
+/* Text size (Settings > Appearance, #23921): applied here, before first paint, as the theme is. It is this browser's (or this app's) own choice. In a browser it is a percentage of the root font size, so it multiplies the
+   size the person's browser or phone already uses (100% is that size). In the Mac and Windows apps the window gives a native zoom (_coralAppZoom, cmd/coral-app), so text and layout grow together. text_size.js draws the controls. */
+(function () {
+    var STEPS = [90, 100, 115, 130, 150, 175], KEY = 'coral-text-size', root = document.documentElement, sheet = null, base = '';
+    try { base = new URL('./', document.currentScript.src).href; } catch (_) {}
+    function saved() { var v = 0; try { v = Number(localStorage.getItem(KEY)); } catch (_) {} return STEPS.indexOf(v) >= 0 ? v : 100; }
+    var size = saved();
+    function zooms() { return typeof window._coralAppZoom === 'function'; }
+    function apply(changed) {
+        var plain = size === 100;
+        if (zooms()) { // a window opens at 100%: nothing is asked of it until there is a size to show
+            if (changed || !plain) window._coralAppZoom(size / 100);
+            if (plain) { root.removeAttribute('data-app-zoom'); root.style.removeProperty('--app-zoom'); } else { root.setAttribute('data-app-zoom', size); root.style.setProperty('--app-zoom', String(size / 100)); }
+        } else {
+            root.style.fontSize = plain ? '' : size + '%';
+            if (plain) root.removeAttribute('data-text-size'); else root.setAttribute('data-text-size', size);
+        }
+        window.__coralScale = zooms() ? 1 : size / 100; // the number the dock and the terminal multiply by
+        if (!plain && !sheet && base && document.head) { sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = base + 'css/text_size.css'; document.head.appendChild(sheet); } // its rules are not in the start's stylesheet
+        if (changed) window.dispatchEvent(new CustomEvent('coral:text-size', { detail: { size: size } }));
+    }
+    function set(next) {
+        if (STEPS.indexOf(next) < 0 || next === size) return;
+        size = next;
+        try { if (next === 100) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(next)); } catch (_) {} // a browser that keeps nothing: the size holds until the page goes
+        apply(true);
+    }
+    function step(by) { set(STEPS[Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(size) + by))]); }
+    // scale: how many times larger the page's text is than its layout's pixels expect (1 under a native zoom, which shrinks those pixels itself)
+    window.__coralTextSize = { steps: STEPS, get: function () { return size; }, set: set, step: step, scale: function () { return zooms() ? 1 : size / 100; } };
+    apply(false);
+    // The menus' Text size rows are text_size.js's to put in: it is loaded at the first touch or key, as a module of the page (the same file importOnce serves).
+    var loaded = false;
+    function load() { if (loaded || !base || !document.head) return; loaded = true; var m = document.createElement('script'); m.type = 'module'; m.src = base + 'text_size.js'; document.head.appendChild(m); }
+    window.addEventListener('pointerdown', load, { once: true }); window.addEventListener('keydown', load, { once: true });
+    window.addEventListener('sto' + 'rage', function (e) { if (e.key === KEY && saved() !== size) { size = saved(); apply(true); } }); // another window of this browser
+    // The Mac app has no browser around it (and a View menu with the same keys), so Cmd with + - 0 is Coral's there; in a browser, and in an app with no zoom of its own to call (the Windows window zooms itself), those keys stay the window's.
+    if (window.__CORAL_APP__) window.addEventListener('keydown', function (e) {
+        if (!zooms()) return;
+        var mac = /Mac/.test(navigator.platform || '');
+        if (!(mac ? e.metaKey : e.ctrlKey) || (mac ? e.ctrlKey : e.metaKey) || e.altKey) return;
+        var k = e.key, by = k === '+' || k === '=' ? 1 : k === '-' || k === '_' ? -1 : 0;
+        if (!by && k !== '0') return;
+        e.preventDefault(); e.stopPropagation();
+        if (by) step(by); else set(100);
+    }, true);
+})();

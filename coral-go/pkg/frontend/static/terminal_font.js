@@ -16,5 +16,5 @@ export function defaultTerminalFont() {
 
 /** The size to draw at: the person's own setting when it is a number, else this window's default. */
 export function terminalFontFor(setting) {
-    return parseInt(setting, 10) || defaultTerminalFont();
+    return Math.round((parseInt(setting, 10) || defaultTerminalFont()) * (window.__coralScale || 1)); // times the page's text size (#23921)
 }

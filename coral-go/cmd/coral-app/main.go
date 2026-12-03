@@ -124,6 +124,7 @@ func main() {
 
 	log.Println("[WEBVIEW] installing Edit menu")
 	installEditMenu()
+	installViewMenu() // View: Actual Size, Zoom In, Zoom Out for the dashboard's Text size (the Mac window zooms)
 	log.Println("[WEBVIEW] Edit menu dispatched")
 
 	// DevTools give script access to the signed-in dashboard: only a dev build opens them, whatever --debug or CORAL_DEBUG
@@ -190,6 +191,9 @@ func main() {
 		{Page: "_coralTitlebar", Native: "__coralNativeTitlebar"},
 		{Page: "_coralSaveFile", Native: "__coralNativeSaveFile"},
 	}
+	if appZoomNative {
+		natives = append(natives, apptoken.Native{Page: "_coralAppZoom", Native: "__coralNativeZoom"})
+	}
 
 	// Bind native URL opener — WKWebView doesn't support window.open(),
 	// so the link interceptor calls this to open external URLs in the system browser.
@@ -237,6 +241,23 @@ func main() {
 		}
 		w.Dispatch(func() { setTitlebarColors(bg, border) })
 	})
+
+	// The dashboard's Text size is a real zoom of this window on the Mac (appZoomNative): the page reports the factor, the native side checks it is one of the
+	// steps' range before it zooms.
+	if appZoomNative {
+		w.Bind("__coralNativeZoom", func(token string, factor float64) {
+			if !guard.Allowed(token) {
+				refused("zoom")
+				return
+			}
+			f, ok := cleanZoom(factor)
+			if !ok {
+				log.Printf("[WEBVIEW] refused a zoom of %v", factor)
+				return
+			}
+			w.Dispatch(func() { setAppZoom(f) })
+		})
+	}
 
 	// Bind JS console.log to Go logger in debug mode
 	log.Println("[WEBVIEW] setting up JS console redirect and WS monitoring")
