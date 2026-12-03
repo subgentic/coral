@@ -24,7 +24,12 @@ const WANT = { claude: 'Claude Code sign-in', codex: 'Codex sign-in' };
         const before = await ev(`fetch('/api/settings').then(r => r.json())`), settings = before.settings || before;
         saved = { cli_path_claude: settings.cli_path_claude, cli_path_codex: settings.cli_path_codex };
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signin-name-')), stand = {};
-        for (const type of ['claude', 'codex']) { stand['cli_path_' + type] = path.join(dir, type); fs.writeFileSync(stand['cli_path_' + type], '#!/bin/sh\necho "Open the sign-in link to continue."\nexec sleep 600\n', { mode: 0o755 }); }
+        // Windows runs only .exe/.cmd/.bat/.com/.ps1 as a CLI (agent.isExecutableFile), so there the stand-in is a batch file, which the login line runs from PowerShell (as terminal_open_from_card's does)
+        const WIN = process.platform === 'win32';
+        for (const type of ['claude', 'codex']) {
+            const file = stand['cli_path_' + type] = path.join(dir, WIN ? type + '.cmd' : type);
+            fs.writeFileSync(file, WIN ? '@echo off\r\necho Open the sign-in link to continue.\r\nping -n 600 127.0.0.1 >nul\r\n' : '#!/bin/sh\necho "Open the sign-in link to continue."\nexec sleep 600\n', { mode: 0o755 });
+        }
         assert.ok(await putPaths(stand), 'the stand-in CLIs are set');
         for (const type of ['claude', 'codex']) {
             const tag = `${type}:`;
