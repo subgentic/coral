@@ -2,7 +2,6 @@
 import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { state } from './state.js';
 import { getListComparator } from './agent_filter.js';
-import { sessionTeamKey } from './server_base.js';
 
 /** The board whose chat the panel currently shows (or null). */
    // older messages not loaded yet
@@ -85,30 +84,6 @@ export async function _saveSessionOrder(orderedIds) {
     } finally {
         _savingOrder--;
     }
-}
-
-// ── Pinned agents (task #23895) ───────────────────────────────────────
-// An agent pinned in the team view stays right under its team's orchestrator, above the On a task / No task groups, in the order it was pinned. The pins are the pinned_agents setting
-// (a JSON list of { team, id }, the team's key and the agent's session id), saved on the server so they hold in every browser, the Mac app and the phone; a restart moves a pin to the agent's new id
-// (the server does it, as for the saved order above). The row menu's Pin / Unpin and the team's draw (status_groups.js) read them here.
-function _pins() {
-    try { const v = JSON.parse(state.settings.pinned_agents || "[]"); return Array.isArray(v) ? v.filter(e => e && typeof e.team === "string" && typeof e.id === "string") : []; } catch { return []; }
-}
-/** The session ids pinned in a team, in the order they were pinned. */
-export const pinnedIds = team => _pins().filter(e => e.team === team).map(e => e.id);
-/** Whether this agent is pinned in its team. */
-export const isPinned = s => !!s.session_id && _pins().some(e => e.team === sessionTeamKey(s) && e.id === s.session_id);
-/** Pin the agent (at the end of its team's pins), or unpin it; saved at once. */
-export async function togglePin(s) {
-    const team = sessionTeamKey(s), id = s.session_id;
-    if (!team || !id) return;
-    const pins = _pins(), on = pins.some(e => e.team === team && e.id === id);
-    const next = on ? pins.filter(e => !(e.team === team && e.id === id)) : [...pins, { team, id }].slice(-200);
-    state.settings.pinned_agents = JSON.stringify(next);
-    redrawLiveList();
-    try {
-        await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned_agents: state.settings.pinned_agents }) });
-    } catch (e) { console.error("Failed to save the pinned agents:", e); }
 }
 
 // ── Group ordering ───────────────────────────────────────────────────

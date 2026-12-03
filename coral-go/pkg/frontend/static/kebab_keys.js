@@ -1,7 +1,7 @@
 /* The sidebar kebab menu's keys (#15445), loaded the first time a menu opens so none of it is in the start graph: Up, Down, Home and End move between the items, and Tab closes the menu and goes on from its button. */
 import { menuMove } from './menu_keys.js';
 import { closeSidebarKebabs } from './sidebar_menus.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 
 await importOnce('./menu_help.js').catch(console.error); // size the first menu with its help sheet before it becomes a pointer target (#19188)
 
@@ -16,6 +16,7 @@ document.addEventListener('keydown', e => {
 
 /** Position the opening only after its help has its final size. Cancelled openings never reach here. */
 export function placeSidebarMenu(btn, menu, event) {
+    loadedModule('./pins.js')?.addPin(btn, menu); // Pin / Unpin (task #23895): added to the opened agent row's menu
     // Measured hidden; the tablet drawer (#15258) transforms and clips, so its box is the window
     for (const it of menu.querySelectorAll('.overflow-menu-item')) if (!it.hasAttribute('role')) it.setAttribute('role', 'menuitem');
     window.menuHelp?.(menu); // menu_help.js (fetched by kebab_keys.js) sets it: lines drawn before the menu is measured (#17492)

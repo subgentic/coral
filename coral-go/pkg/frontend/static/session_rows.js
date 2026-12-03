@@ -1,7 +1,7 @@
 import { loadedModule } from './import_once.js';
 /* Moved out of render.js as it was (#3795): no behaviour change. */
 import { getDotClass, resolveSessionIdentity, sessionGoalText, sessionStateInfo, sessionUnreadCount } from './session_state.js';
-import { _saveSessionOrder, isPinned } from './list_order.js';
+import { _saveSessionOrder } from './list_order.js';
 import { MORE_DOTS_SVG, escapeHtml, escapeAttr, agentNameColor } from './utils.js';
 import { keepMenuItem } from './codex_mode.js';
 import { autoAcceptChip, autoAcceptMenuItem } from './auto_accept.js';
@@ -213,13 +213,7 @@ ${['codex', 'claude', 'agy'].includes(s.agent_type) && typeof s.keep_full_access
             <hr class="overflow-menu-divider overflow-menu-divider-danger">
             <button class="menu-item menu-item-danger overflow-menu-item overflow-menu-danger" data-on-click="agent-kill" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}">
                 ${SVGO.o1}${_mk1}`;
-    // Pin / Unpin (task #23895): a team's agent that is not its orchestrator stays under the orchestrator, whatever its status; before Move Up, an asleep agent too (it stays pinned).
-    const pin = !s.board_project || /orchestrator/i.test(s.display_name || s.board_job_title || '') ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-pin" data-session-id="${escapeAttr(sid)}" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-server="${escapeAttr(sessionServer(s))}" title="${escapeAttr(isPinned(s) ? 'Back to its group' : 'Keep this agent under the orchestrator')}">
-                ${SVGO.o0}<path d="M9.5 2.5l4 4-2 .5-2.5 2.5.5 3-1 1-2.5-2.5L3 13.5 2.5 13l3-3.5L3 7l1-1 3 .5L9.5 4z"/></svg>
-                ${isPinned(s) ? 'Unpin' : 'Pin to the orchestrator'}
-            </button>`;
-    const withPin = m => (pin ? m.replace(/\n(\s*)(<button[^\n]*data-on-click="agent-move"[^\n]*data-dir="up">)/, (all, sp, btn) => `\n${sp}${pin}\n${sp}${btn}`) : m);
-    return s.archived ? _archivedMenu : withPin(s.sleeping ? _sleepingMenu : _awakeMenu);
+    return s.archived ? _archivedMenu : (s.sleeping ? _sleepingMenu : _awakeMenu);
 }
 
 export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefaultDir) {
