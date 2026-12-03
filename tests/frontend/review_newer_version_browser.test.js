@@ -33,6 +33,31 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('.artifact-review-approve') && !document.querySelector('.artifact-review-approve').hidden && /older version|newer/.test(document.querySelector('.artifact-review-approve').textContent)`, 'Approve names the version and the newer one', 12000).catch(async e => { throw new Error(e.message + ' | ' + await ev(`JSON.stringify({ a: (document.querySelector('.artifact-review-approve') || {}).textContent, hid: (document.querySelector('.artifact-review-approve') || {}).hidden, shown: document.querySelector('#artifact-viewer')?.dataset.shownVersion, newer: document.querySelector('#artifact-viewer')?.dataset.newerVersion, title: document.querySelector('.artifact-viewer-title')?.textContent, bar: !!document.querySelector('.av-current'), state: (document.querySelector('.artifact-review-state') || {}).textContent, tags: window.__tagsDbg })`)); });
         assert.equal(await ev(`document.querySelector('.artifact-review-approve').textContent`), 'Approve this older version'); // #15329: the button says it is the older one, the line beside it names the newer
         assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-newer-banner')?.textContent || ''`), /v2 is the newest/); // #18767: said in the banner
+        // #24131: an automatic read-tag write is not a review/series change.
+        // Observe actual scoped reads, not the listener's implementation or a synthetic skip flag.
+        await waitFor(`!document.querySelector('#artifact-viewer').hasAttribute('aria-busy') && !document.querySelector('#artifact-viewer').dataset.contentPending`, 'the prepared review is ready');
+        await ev(`(async () => {
+            const base = window.__coralStatic || '/static/';
+            const reviews = await import(base + 'inbox_reviews.js');
+            const state = await (await import(base + 'artifact_review.js')).reviewStateOf('${B}', '${h1}');
+            const fetch = window.fetch.bind(window);
+            window.__readTagReads = { review: 0, versions: 0 };
+            window.fetch = (input, opts) => {
+                const u = new URL(String(input && input.url || input), location.href);
+                if (u.pathname === '/api/team-artifacts' && u.searchParams.get('digest') === '${h1}') window.__readTagReads.review++;
+                if (u.pathname === '/api/artifacts/${h1}/versions') window.__readTagReads.versions++;
+                return fetch(input, opts);
+            };
+            await reviews.setReviewRead(state.row, true, { fresh: true });
+            return true;
+        })()`);
+        await ev(`new Promise(resolve => setTimeout(resolve, 250))`); // sleep-ok: bounded observation that the automatic read notification starts no extra read
+        assert.deepEqual(await ev(`window.__readTagReads`), { review: 0, versions: 0 }, 'automatic read tagging does not reread the open review or versions');
+        // A genuine decision change must still refresh the same viewer and its series.
+        assert.equal((await api('PUT', `/api/board/${B}/artifacts/${h1}/tags`, { tags: ['approved'] })).status, 200);
+        await ev(`import((window.__coralStatic || '/static/') + 'inbox_reviews.js').then(m => { m.reviewsChangedOnServer(); document.dispatchEvent(new CustomEvent('coral:reviews-changed')); return true; })`);
+        await waitFor(`window.__readTagReads.review > 0 && window.__readTagReads.versions > 0 && /Approved/.test(document.querySelector('.artifact-review-state').textContent)`, 'a real decision change rereads the review and versions, and shows Approved');
+        console.log('PASS automatic read tags skip redundant reads; real decisions still refresh');
         await close();
 
         // the newest version's content arrives late (a slow disk or link, as on the Windows runner, #15629): the title already says version 2 while the body is still the old one or empty
