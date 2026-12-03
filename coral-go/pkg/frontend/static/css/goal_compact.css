@@ -143,7 +143,8 @@
    A Review or Start button keeps the last column. Desktop only: a phone has its own two-line rows. The list is the gc-list container (its first rule). */
 @media (min-width: 768px) {
  @container gc-list (max-width: 40em) {
-  .goals-compact .gc-heading, :root .goals-compact .goal-decision-list-rows .list-row.gc-row { grid-template-columns: minmax(0, 1fr) auto auto 0 0 0 auto; }
-  .goals-compact .gc-heading > :nth-child(n+4), :root .goals-compact .list-row.gc-row .ir-side > :is(.gc-review, .ir-team, .gc-assignee, .gc-age, .ir-time) { display: none; }
+  html:not([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .goals-compact .gc-heading, html:not([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .goals-compact .goal-decision-list-rows .list-row.gc-row { grid-template-columns: minmax(0, 1fr) auto auto 0 0 0 auto; }
+  html:not([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .goals-compact .gc-heading > :nth-child(n+4), html:not([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .goals-compact .list-row.gc-row .ir-side > :is(.gc-review, .ir-team, .gc-assignee, .gc-age, .ir-time) { display: none; }
+  /* not at a larger text size: there every column stays and the 54rem table scrolls, its edge fading (tasks #24002, #24007) */
  }
 }

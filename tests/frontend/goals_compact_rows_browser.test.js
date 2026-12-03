@@ -75,6 +75,12 @@ const BASE = require('./test_base').BASE;
    await ev(`document.querySelector('.gc-toolbar .list-bar-toggle').click();true`);
    assert.ok(await ev(`!!document.querySelector('.gc-toolbar .list-bar-menu input[type=search]').getClientRects().length`),'Filters exposes the existing search');
    await ev(`document.querySelector('.gc-toolbar .list-bar-toggle').click();true`);
+   if(!mobile&&width===1280){ // 175% text at 1280 (task #24032 after #24002): the narrow-list rule stays off, so Status, Tasks and the rest stay in the 54rem table that scrolls, not a GOAL column alone
+    await ev(`window.__coralTextSize.set(175);true`);await waitFor(`getComputedStyle(document.querySelector('#group-table-view .gc-heading')).minWidth!=='0px'`,'175% text and its stylesheet are applied');await ev(framesJs(3));
+    const big=await ev(`(()=>{const g=document.querySelector('#group-table-view .gc-heading'),rem=parseFloat(getComputedStyle(document.documentElement).fontSize);const c=g.closest('.goals-compact');return{list:c.getBoundingClientRect().width,listFont:parseFloat(getComputedStyle(c).fontSize),cols:[...g.children].filter(c=>getComputedStyle(c).display!=='none'&&c.getBoundingClientRect().width>0).map(c=>c.textContent.trim()),w:g.getBoundingClientRect().width,min:54*rem};})()`);
+    await ev(`window.__coralTextSize.set(100);true`);await ev(framesJs(3));
+    assert.ok(big.cols.length>=7&&big.w>=big.min-1,'175% at 1280: every Goals column stays in the 54rem table '+JSON.stringify(big));
+   }
    await swapTheme(ev,'light');await ev(framesJs(3));await assertGoalColumns(ev,'#group-table-view',width);await shot('page-light-'+width);await swapTheme(ev,'dark');
    await ev(`import((window.__coralStatic||'/static/')+'goals_feed.js').then(f=>{window.__compactEmpty=true;f.publishGoalsBrief({'compact-fixture':{seq:902,open:0}});return true;})`);
    await waitFor(`!!document.querySelector('#group-table-view .goals-compact .empty-state')`,'real folder retains header and empty action',20000);await shot('page-empty-'+width);
