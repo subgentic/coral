@@ -11,3 +11,7 @@
 .row-size-setting > .btn > svg { flex: none; }
 
 .row-size-toggle { box-sizing: border-box; height: var(--toolbar-control-h, var(--control-compact-height)); }
+@media (pointer: coarse) { /* a tablet's toolbar toggle: each choice a 44 px target, as every touch control (touch_targets_768, touch_needs_tablet; task #24269) */
+    .row-size-toggle { height: auto; }
+    .row-size-toggle > .btn { width: var(--control-touch-height); min-width: var(--control-touch-height); height: var(--control-touch-height); }
+}
