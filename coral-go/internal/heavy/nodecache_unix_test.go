@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,7 +95,7 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	// a changed mode alone (a file made writable) is a changed cache
 	entries = []string{currentCacheFile(t, cfg.NodeCacheRoot)}
 	require.NoError(t, os.Chmod(entries[0], 0o644))
-	runWith(t, dir, cfg, "true", "")
+	runWith(t, dir, cfg, nodeMark+"true", "")
 	assert.Equal(t, 4, builds, "the manifest records modes")
 
 	// another lockfile is another cache
@@ -203,14 +202,38 @@ func currentCacheFile(t *testing.T, root string) string {
 	return ""
 }
 
-// Task #24213: npm ci that fails because the BOX cannot run it is a box fault (closes the box, retries); a failure of the run's own lockfile is the run's.
-func TestClassifyNpmTellsBoxFaultsFromRunFaults(t *testing.T) {
-	boxy := []string{"npm ERR! ENOSPC: no space left on device, write", "sh: npm: command not found", "EACCES: permission denied, mkdir '/x'"}
-	for _, tail := range boxy {
-		var rf *RunFault
-		assert.False(t, errors.As(classifyNpm(errors.New("exit status 1"), tail), &rf), tail)
-	}
-	var rf *RunFault
-	assert.True(t, errors.As(classifyNpm(errors.New("exit status 1"), "npm ERR! `npm ci` can only install with an existing package-lock.json"), &rf))
-	assert.True(t, errors.As(classifyNpm(errors.New("exit status 1"), "npm ERR! 404 Not Found - GET https://registry.npmjs.org/no-such-pkg"), &rf))
+// Task #24213, Security's MUST 1: whose fault a failed npm ci is comes from its exit code, never from its output. A lockfile that makes npm print "ENOSPC" is the run's fault; only exit 127 (npm missing after the
+// prelude) or a cache folder below the free-space floor is the box's.
+func TestClassifyNpmReadsTheExitCodeNeverTheText(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "bin")
+	require.NoError(t, os.MkdirAll(fake, 0o755))
+	// a fake npm: what a hostile lockfile could make the real one print, and exit 1
+	require.NoError(t, os.WriteFile(filepath.Join(fake, "npm"), []byte("#!/bin/sh\necho 'npm ERR! ENOSPC: no space left on device; EACCES permission denied; command not found'\nexit 1\n"), 0o755))
+	cfg := cfgForClient(t)
+	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
+	repo := nodeRepo(t, `{"name":"enospc-no-space-left"}`+"\n")
+	var out, errw bytes.Buffer
+	var o Outcome
+	code, _ := Run(context.Background(), RunOptions{Worktree: repo, Command: nodeMark + "true", Agent: "x", MaxSeconds: 30, Prelude: "export PATH=" + fake + ":$PATH", Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.NotEqual(t, ExitSetupFailed, code)
+	assert.Empty(t, o.SetupFault, "words in npm's output never mark the box")
+	assert.Contains(t, errw.String(), "refused to run it")
+	assert.NotContains(t, errw.String(), "CORAL-SETUP-FAILED")
+
+	// npm not found after the prelude: exit 127, the box's fault
+	o = Outcome{}
+	errw.Reset()
+	code, _ = Run(context.Background(), RunOptions{Worktree: repo, Command: nodeMark + "true", Agent: "x", MaxSeconds: 30, Prelude: "export PATH=/nonexistent-dir", Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.Equal(t, ExitSetupFailed, code)
+	assert.Contains(t, o.SetupFault, "npm is not on this box")
+
+	// no room for a cache: the box's fault, found before npm runs (a stand-in that fails the test if called)
+	cfg.FreeBytes = func(string) (uint64, error) { return 1 << 20, nil }
+	cfg.NpmCI = func(context.Context, string, string, []string) error { t.Error("npm ran on a full disk"); return nil }
+	o = Outcome{}
+	errw.Reset()
+	code, _ = Run(context.Background(), RunOptions{Worktree: repo, Command: nodeMark + "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.Equal(t, ExitSetupFailed, code)
+	assert.Contains(t, o.SetupFault, "below the")
 }

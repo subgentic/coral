@@ -130,7 +130,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		h.AgentPID = s.sessionPID
 	}
 	r.Get("/api/resources", h.List)
-	r.Get("/api/resources/spread", h.Spread)
+	r.Get("/api/resource-spread", h.Spread)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)

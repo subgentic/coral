@@ -35,8 +35,9 @@ func newResRig(t *testing.T) *resRig {
 	bs, err := board.NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
 	require.NoError(t, err)
 	t.Cleanup(func() { bs.Close() })
-	mgr, err := resources.Open(resources.Options{Priorities: resources.BoardPriorities{Store: bs}, AgeStep: -1})
+	mgr, err := resources.Open(resources.Options{Priorities: resources.BoardPriorities{Store: bs}, AgeStep: -1, HistoryPath: filepath.Join(t.TempDir(), "history.db")})
 	require.NoError(t, err)
+	t.Cleanup(mgr.Close)                                                                                                                   // the history's writer goroutine
 	h := &ResourcesHandler{M: mgr, Board: bs, Stats: &resources.StatsBoard{Run: func(_ context.Context, alias, _ string) (string, error) { // no ssh in a test: a box that answers (#17560)
 		if alias == "down" {
 			return "", errors.New("timed out")
@@ -45,11 +46,13 @@ func newResRig(t *testing.T) *resRig {
 	}}}
 	r := chi.NewRouter()
 	r.Get("/api/resources", h.List)
+	r.Get("/api/resource-spread", h.Spread)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
 	r.Post("/api/resources/{name}/renew", h.Renew)
 	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
+	r.Post("/api/resources/{name}/prelude", h.Prelude)
 	r.Put("/api/resources/{name}", h.Define)
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)

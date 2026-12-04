@@ -24,7 +24,7 @@ func TestAClaudeCommandWhoseSlotIsRemoteIsAnsweredWithTheCommandToRunThere(t *te
 	require.NoError(t, err)
 	q := mgr.Queue()
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mac-heavy", Slots: 1, Machine: "Mac", Where: resourcequeue.WhereHere}))
-	require.NoError(t, q.Define(resourcequeue.Resource{Key: "frontier", Slots: 1, Machine: "Frontier", Where: resourcequeue.WhereRemote}))
+	require.NoError(t, q.Define(resourcequeue.Resource{Key: "frontier", Slots: 1, Machine: "Frontier", Where: resourcequeue.WhereRemote, Facts: map[string]string{resourcequeue.RunnerFact: "yes"}}))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "heavy", Members: []string{"mac-heavy", "frontier"}, Match: []string{"go test ./..."}}))
 	sids := map[string]string{"A": "eeeeeeee-17587-a000-0000-000000000001", "B": "eeeeeeee-17587-b000-0000-000000000002", "C": "eeeeeeee-17587-c000-0000-000000000003"}
 	types := map[string]string{"A": "claude", "B": "claude", "C": "codex"}

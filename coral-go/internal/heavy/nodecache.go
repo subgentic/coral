@@ -1,3 +1,5 @@
+//go:build !windows
+
 package heavy
 
 import (
@@ -14,7 +16,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -174,24 +175,26 @@ func removeAll(root string) error {
 // puts a stand-in in Config.NpmCI.
 type NpmCI func(ctx context.Context, dir, prelude string, env []string) error
 
-// classifyNpm says whose fault a failed `npm ci` is: the BOX's when npm is not there (exit 127, "not found") or the disk or the folder is not usable ("no space left", "permission denied" on the cache folder, a read-only
-// file system); the box then closes for a while and the run goes to another one. Anything else (a lockfile that does not install, a missing package, a registry refusing a name) is the run's own files' fault: refused with
-// the reason, no mark on the box, no retry (task #24213, the follow-up to #24199's review). Network errors are the run's too: another box would see the same registry.
+// classifyNpm says whose fault a failed `npm ci` is, from its EXIT CODE alone (task #24213, Security's MUST 1): never from its output text, which a run's own lockfile can write ("ENOSPC", "permission denied" in a package
+// name) to make a healthy box look sick and close it for everyone. 127 is the shell saying npm is not there after the box's prelude: the BOX's fault (the box closes for a while and the run goes to another).
+// Anything else is the run's own files' fault: refused with the reason, no mark on the box, no retry. A box with no room for a cache is found BEFORE the build, by the free-space floor (ensureNodeModules).
 func classifyNpm(err error, tail string) error {
-	low := strings.ToLower(tail)
 	var ee *exec.ExitError
-	exit127 := errors.As(err, &ee) && ee.ExitCode() == 127
-	for _, w := range []string{"no space left", "enospc", "read-only file system", "erofs", "eacces", "permission denied", "command not found", "npm: not found", "enoent: no such file or directory, mkdir"} {
-		if exit127 || strings.Contains(low, w) {
-			return fmt.Errorf("npm ci: %v: %s", err, oneLine(tail)) // the box's
-		}
+	if errors.As(err, &ee) && ee.ExitCode() == npmMissingExit {
+		return fmt.Errorf("npm is not on this box after its prelude")
 	}
 	return &RunFault{Msg: fmt.Sprintf("npm ci: %v: %s", err, oneLine(tail))}
 }
 
+// npmMissingExit is what the build script exits with when `npm` is not found after the prelude (the shell's own "command not found").
+const npmMissingExit = 127
+
+// DefaultNodeCacheMinFree is the free space the cache's folder must have before a build starts: below it the BOX cannot hold another cache (its fault, found before npm runs, not guessed from npm's words).
+const DefaultNodeCacheMinFree = 1 << 30
+
 func defaultNpmCI(shell string) NpmCI {
 	return func(ctx context.Context, dir, prelude string, env []string) error {
-		cmd := exec.CommandContext(ctx, shell, "-c", prelude+"\nnpm ci --ignore-scripts --no-audit --no-fund")
+		cmd := exec.CommandContext(ctx, shell, "-c", prelude+"\ncommand -v npm >/dev/null 2>&1 || exit 127\nnpm ci --ignore-scripts --no-audit --no-fund")
 		cmd.Dir, cmd.Env = dir, env
 		if out, err := cmd.CombinedOutput(); err != nil {
 			tail := string(out)
@@ -260,6 +263,14 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 		}
 	}
 	if gen == "" {
+		free, ferr := freeBytes(cfg, root)
+		floor := cfg.NodeCacheMinFree
+		if floor == 0 {
+			floor = DefaultNodeCacheMinFree
+		}
+		if ferr == nil && free < uint64(floor) {
+			return fmt.Errorf("the cache folder has %d MiB free, below the %d MiB a build needs", free>>20, floor>>20)
+		}
 		var err error
 		if gen, err = buildGeneration(ctx, cfg, root, mdir, linkName, key, src, sum, prelude, env); err != nil {
 			return err
