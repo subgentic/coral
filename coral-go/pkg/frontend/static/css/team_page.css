@@ -68,7 +68,7 @@
 .team-panel .team-tb-select { display: none; flex: 0 1 auto; min-height: var(--toolbar-control-h); max-width: 14em; }
 .team-panel .team-tb-action { flex: none; margin-left: auto; min-height: var(--toolbar-control-h); padding: 0 12px; font-size: var(--fs-md); }
 /* While something is selected the selection bar (team_toolbar.js mountSelection) replaces the line's controls (#7743); the field stays. */
-.team-panel .team-toolbar-selecting > :is(.team-tb-pills, .team-tb-select, .team-tb-chip, .team-tb-chips, .team-tb-action, .list-bar-toggle, .list-bar-more, .list-bar-count) { display: none !important; }
+.team-panel .team-toolbar-selecting > :is(.row-size-toggle, .team-tb-pills, .team-tb-select, .team-tb-chip, .team-tb-chips, .team-tb-action, .list-bar-toggle, .list-bar-more, .list-bar-count) { display: none !important; }
 .team-panel .team-tb-selection { flex: 1 1 auto; display: flex; align-items: center; gap: var(--toolbar-gap); min-width: 0; }
 @container (max-width: 54rem) { .team-panel .team-tb-pills { display: none; } .team-panel .team-tb-select { display: block; } }
 @container (max-width: 62rem) { .team-panel .list-bar-search-row:has(.team-tb-pills-many) .team-tb-pills { display: none; } .team-panel .list-bar-search-row:has(.team-tb-pills-many) .team-tb-select { display: block; } } /* seven pills and their counts take about 42 rem: with the search, the Filters icon and the action they need 62 (#9861) */
@@ -530,3 +530,7 @@ dialog.inbox-deny-dialog { position: fixed; inset: 0; margin: auto; height: fit-
 
 /* The extra status select sits beside the segmented filter strip. */
 
+
+/* The two Row size segments and their gap need another five rem before pills fit. */
+@container (max-width: 67rem) { .team-panel .list-bar-search-row:has(.row-size-toggle):has(.team-tb-pills-many) .team-tb-pills { display: none; } .team-panel .list-bar-search-row:has(.row-size-toggle):has(.team-tb-pills-many) .team-tb-select { display: block; } }
+@container (max-width: 59rem) { #team-panel-tasks .list-bar-search-row:has(.row-size-toggle) .team-tb-pills { display: none; } #team-panel-tasks .list-bar-search-row:has(.row-size-toggle) .team-tb-select { display: block; } }

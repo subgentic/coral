@@ -23,7 +23,7 @@
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .al-important.al-important.al-important { order: 2; margin-left: 0; } /* Important is a filter: it follows the search with the others */
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar .list-bar-search-row.gt-toolbar .goals-chips-row { height: 32px; box-sizing: border-box; align-items: center; } /* Files' All / For review chips are the row's 32 px, not 34: the second row is as tall on every view */
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar .list-bar-search-row.gt-toolbar::before { display: none; } /* the title is its own row already: no break between rows (page_header.css) */
-    :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-toggle.list-bar-toggle { order: 3; margin-left: 0; } /* Filters follows the search and the view's controls, left-aligned; a view's extras (New goal, Collapse all, Important) keep the right edge */
+    :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-toggle.list-bar-toggle { order: 4; margin-left: 0; } /* Filters follows the search and the view's controls, left-aligned; a view's extras (New goal, Collapse all, Important) keep the right edge */
 }
 @media (max-width: 767px) {
     #group-table-view#group-table-view:is([data-group^="hub-inbox:artifacts"], [data-group^="hub-inbox:chats"]):not([data-group="hub-inbox:chats-group"]) { --space-2xl: 12px; } /* Files and Chats on the 12 px phone gutter of Needs you, Activity, Saved and Goals: the bar, the page's content edge and the rows (they bleed by this gutter, data_table.css) sit where the other views' do */
@@ -34,4 +34,8 @@
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .nl-phone-chips { min-height: 44px; margin: 8px 0 20px; } /* Needs you's phone row (its bar is the app bar's): where the other views' control row is, and its list starts where theirs do */
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .nl-phone-chips.nl-filter-chips { margin-bottom: 8px; } /* a filtered result with nothing in it: the chip is next to the card under it (task #23496) */
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+@media (min-width: 768px) {
+    :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .row-size-toggle { order: 3; }
 }

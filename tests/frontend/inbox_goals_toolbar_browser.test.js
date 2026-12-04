@@ -47,13 +47,13 @@ const GOALS = [
             check(`${label}: opening Goals keeps focus out of its closed search panel`, await ev(`${mobile ? "!document.activeElement?.matches('input[type=search]')" : "document.activeElement?.id==='group-table-title'"}`));
             if (!mobile) check(`${label}: the folder opens on Active, as the team page does (#16371)`, await ev(`document.querySelector('.gl-state-menu>button')?.textContent.includes('Active')`));
             { // task #22573 (Gemini MUST-6): every Goals toolbar control is one height, 32 px on a desktop and 44 px on a phone
-                const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
+                const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button:not([data-row-choice]), .inbox-folder-toolbar .list-bar-search-row .row-size-toggle, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
                 check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 3 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
             }
             if (mobile) { // task #22806 (Codex Designer, review #22799, on a build before task #22678): the toolbar and its state selector are inset by the 12 px page gutter as in mock v4; the state selector's left border fell outside x=0
                 const box = sel => ev(`[...document.querySelectorAll('${sel}')].filter(c => c.getClientRects().length && !c.closest('.gc-states')).map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10]; })`);
                 const inside = cs => cs.length > 0 && cs.every(([, l, r]) => l >= 11.5 && r <= w - 11.5);
-                const bar = await box('.inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select');
+                const bar = await box('.inbox-folder-toolbar .list-bar-search-row button:not([data-row-choice]), .inbox-folder-toolbar .list-bar-search-row .row-size-toggle, .inbox-folder-toolbar .list-bar-search-row select');
                 check(`${label}: every toolbar control sits inside the 12 px page gutter (left >= 12, right <= ${w - 12})`, inside(bar), JSON.stringify(bar));
                 await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(250);
                 const st = await box('.inbox-folder-toolbar .list-bar-menu .gl-state-menu > button');
