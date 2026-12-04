@@ -288,7 +288,5 @@
 }
 
 @media (pointer: coarse) { .artifact-preview-zoom .btn { min-width: 44px; min-height: 44px; } }
-/* The HTML-only tools consume title space before wrapping Close onto another row. */
-@media (min-width: 769px) and (max-width: 1279px) {
-    .artifact-viewer.has-preview-zoom .artifact-viewer-title:not(.is-open) { flex-basis: 0; }
-}
+/* The HTML-only tools consume title space before wrapping Close onto another row: the name's wrap (.artifact-viewer-titlewrap, flex 1 1 0) already gives way to them. The old rule here set the title's own basis to 0
+   inside that wrap, so on a tablet an HTML file's name was 0 px wide (walk21_part2 L2, v2.1.29 red, task #24277). */
