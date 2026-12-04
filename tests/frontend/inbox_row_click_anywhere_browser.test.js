@@ -15,6 +15,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const press = async (x, y, type) => client.Input.dispatchMouseEvent({ type, x, y, button: 'left', clickCount: 1 });
     const click = async (x, y) => { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await press(x, y, 'mousePressed'); await press(x, y, 'mouseReleased'); };
     const at = (x, y) => ev(`(() => { const e = document.elementFromPoint(${x}, ${y}); return e ? { what: e.tagName.toLowerCase() + '.' + [...e.classList].join('.'), cursor: getComputedStyle(e).cursor } : { what: 'nothing', cursor: '' }; })()`);
+    // the list settled: the question row is the same node at the same place for 600 ms (on a slow Linux run a late fetch redraws Needs you and moves the row after it first shows)
+    const settle = what => ev(`(async () => { let last = '', still = 0; for (let i = 0; i < 60; i++) { const r = document.querySelector(${JSON.stringify(what)}); const k = r ? (r.__settle ||= String(Math.random())) + ':' + Math.round(r.getBoundingClientRect().top) : ''; if (k && k === last) { if (++still >= 3) return true; } else still = 0; last = k; await new Promise(z => setTimeout(z, 200)); } return false; })()`); // sleep-ok: a stability poll, bounded
     const reset = () => ev(`(() => { document.querySelectorAll('dialog').forEach(d => { if (d.open) d.close(); d.remove(); }); window.__opened = []; getSelection().removeAllRanges(); return true; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -38,9 +40,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(framesJs(4));
 
             // 1. the question: every empty point and its words open it, with the hand over each
-            const q = await ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
+            check(await settle(`${T} .nl-row.nl-question`), `${tag}: the Needs you list settles`);
+            const measure = () => ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
                 const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, Math.min(n.textContent.length - 1, 24)); range.setEnd(n, Math.min(n.textContent.length, 25)); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; break; }
                 return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2 }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
+            let q = await measure();
             const points = [
                 ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', q.box.rt - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
                 ['the bottom padding', (q.r.l + q.r.rt) / 2, q.r.b - 3], ['inside the words box, past the words', q.box.rt - 20, q.box.y], ['on a word', q.word.x, q.word.y],
@@ -59,8 +63,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] textarea')`, `${tag}: Answer opens the question with its reply box`, 4000);
 
             // 3. a drag that selects words opens nothing
-            await reset();
-            // across the same line of one text node (measured: x2 is the 25th letter), in small steps as a hand moves: one long jump left Linux Chrome with no selection
+            await reset(); await settle(`${T} .nl-row.nl-question`); q = await measure();
+            // across the same line of one text node (measured: x2 is the 25th letter), in small steps as a hand moves
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x, y: q.word.y }); await press(q.word.x, q.word.y, 'mousePressed');
             for (let i = 1; i <= 12; i++) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x + (q.word.x2 - q.word.x) * i / 12, y: q.word.y, button: 'left', buttons: 1 });
             await press(q.word.x2, q.word.y, 'mouseReleased');
