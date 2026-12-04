@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Errors a caller can tell apart.
@@ -46,10 +47,13 @@ type Resource struct {
 	Description string
 	// Facts and Weight say what a member can run and how big it is (#17586): Facts are name=value pairs ("os=linux", "go=1.26", "cores=16"), Weight is its share when work is spread (the cores lent to tests; 0 counts as 1).
 	// Needs, on a pool, are what a command it claims must have from the member that runs it ("os=linux", "go>=1.26"): only a member whose facts meet every need is chosen.
-	Facts  map[string]string
-	Weight int
-	Needs  []string
-	Match  []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
+	Facts map[string]string
+	// Prelude is the box's setup line (task #24199): shell text the wrapper runs on the box before a run's command (a PATH, an env file). The Operator alone sets it, at this computer; empty on a redefine keeps it,
+	// PreludeNone clears it. A box's run is never given anything the Operator did not write.
+	Prelude string
+	Weight  int
+	Needs   []string
+	Match   []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
 }
 
 // Claimant is who asks, and how much it matters.
@@ -350,6 +354,28 @@ func ValidMatch(match []string) error {
 	return nil
 }
 
+// PreludeNone, as a redefine's prelude, clears the box's prelude.
+const PreludeNone = "none"
+
+// MaxPrelude is the longest prelude (bytes).
+const MaxPrelude = 1024
+
+// ErrBadPrelude says what a prelude must look like.
+var ErrBadPrelude = errors.New("resourcequeue: a prelude is plain text of at most 1024 bytes, with no NUL or control character but a line break and a tab")
+
+// ValidPrelude checks a prelude.
+func ValidPrelude(p string) error {
+	if len(p) > MaxPrelude || !utf8.ValidString(p) {
+		return ErrBadPrelude
+	}
+	for _, r := range p {
+		if r == 0 || (r < 0x20 && r != '\n' && r != '\t') || r == 0x7f {
+			return ErrBadPrelude
+		}
+	}
+	return nil
+}
+
 // Define makes a resource, or changes the slots, machine, lease and allowed list of one that exists. More slots grant the waiting at once; fewer never take a slot from a holder (the holds run out).
 func (q *Queue) Define(r Resource) error {
 	pool := len(r.Members) > 0
@@ -361,6 +387,11 @@ func (q *Queue) Define(r Resource) error {
 	}
 	if err := ValidMatch(r.Match); err != nil {
 		return err
+	}
+	if r.Prelude != PreludeNone {
+		if err := ValidPrelude(r.Prelude); err != nil {
+			return err
+		}
 	}
 	if err := ValidFacts(r.Facts); err != nil {
 		return err
@@ -385,7 +416,13 @@ func (q *Queue) Define(r Resource) error {
 	for k, v := range r.Facts {
 		cp.Facts[k] = v
 	}
+	if r.Prelude == PreludeNone {
+		cp.Prelude = ""
+	}
 	if old, ok := q.res[r.Key]; ok { // a redefine that leaves these out keeps them (#17560, #17586)
+		if r.Prelude == "" {
+			cp.Prelude = old.Prelude
+		}
 		if cp.Description == "" {
 			cp.Description = old.Description
 		}

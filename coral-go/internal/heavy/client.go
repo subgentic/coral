@@ -349,6 +349,8 @@ type RunOptions struct {
 	// Outcome, when not nil, says how the run ended in the terms of #24198: whether the command started, and whether the box failed before it could (SetupFault, a one-line reason). A command that started
 	// never has a SetupFault: it is not tried again anywhere (Security's MUST 8).
 	Outcome *Outcome
+	// Prelude is the box's setup line from its resource (the Operator's text, #24199); "" for none.
+	Prelude string
 	OnStage func(stage string) // told as the run moves on: StageSending, StageStarting, StageRunning (from the run's own goroutines)
 }
 
@@ -391,7 +393,17 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		}
 		command = "cd " + shellQuote(clean) + " && " + command
 	}
-	h := Header{Agent: Slug(o.Agent), Run: hex.EncodeToString(rb[:]), Command: command, MaxSeconds: o.MaxSeconds, Files: len(fs.Send) + 16, Bytes: fs.Bytes + 1<<20, Env: o.Env}
+	nodeDir := ""
+	for _, c := range []string{path.Clean(filepath.ToSlash(o.Subdir)), "tests/frontend"} { // the folder whose lockfile keys the box's node_modules cache: the one the command runs in, or the dashboard's tests
+		if c == "." || c == "" || strings.HasPrefix(c, "..") || strings.HasPrefix(c, "/") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(o.Worktree, filepath.FromSlash(c), "package-lock.json")); err == nil {
+			nodeDir = c
+			break
+		}
+	}
+	h := Header{Prelude: o.Prelude, NodeDir: nodeDir, Agent: Slug(o.Agent), Run: hex.EncodeToString(rb[:]), Command: command, MaxSeconds: o.MaxSeconds, Files: len(fs.Send) + 16, Bytes: fs.Bytes + 1<<20, Env: o.Env}
 	runCtx, cancel := context.WithCancel(ctx) // a stall ends the connection (ssh is killed with it) and so the run
 	defer cancel()
 	w := newStartWatch(o.StartWithin, o.OnStage, fs.Bytes)

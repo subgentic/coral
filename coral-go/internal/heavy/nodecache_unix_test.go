@@ -1,0 +1,125 @@
+//go:build !windows
+
+package heavy
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeNpm builds a tiny node_modules where npm would, and counts the builds.
+func fakeNpm(builds *int) NpmCI {
+	return func(_ context.Context, dir, _ string, _ []string) error {
+		*builds++
+		if err := os.MkdirAll(filepath.Join(dir, "node_modules", "left-pad"), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dir, "node_modules", "left-pad", "index.js"), []byte("module.exports=1\n"), 0o644)
+	}
+}
+
+func nodeRepo(t *testing.T, lock string) string {
+	dir := gitRepo(t)
+	put(t, dir, "tests/frontend/package.json", "{}\n")
+	put(t, dir, "tests/frontend/package-lock.json", lock)
+	return dir
+}
+
+func runWith(t *testing.T, dir string, cfg Config, command, prelude string) (int, string, string) {
+	var out, errw bytes.Buffer
+	code, err := Run(context.Background(), RunOptions{Worktree: dir, Command: command, Agent: "x", MaxSeconds: 30, Prelude: prelude, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg)})
+	require.NoError(t, err, errw.String())
+	return code, out.String(), errw.String()
+}
+
+// Task #24199, MUST 5: one cache per lockfile, built once, linked (not copied) into each run, checked against its manifest before every use.
+func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsManifest(t *testing.T) {
+	builds := 0
+	cfg := cfgForClient(t)
+	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
+	t.Cleanup(func() {
+		entries, _ := filepath.Glob(filepath.Join(cfg.NodeCacheRoot, "*"))
+		for _, e := range entries {
+			_ = removeAll(e)
+		}
+	}) // the cache is read-only: the temp folder could not be removed otherwise
+	cfg.NpmCI = fakeNpm(&builds)
+	dir := nodeRepo(t, `{"lockfileVersion":3}`+"\n")
+
+	code, out, errs := runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js; ls -d tests/frontend/node_modules", "")
+	require.Equal(t, 0, code, errs)
+	assert.Contains(t, out, "module.exports=1")
+	assert.Equal(t, 1, builds)
+	runWith(t, dir, cfg, "true", "")
+	assert.Equal(t, 1, builds, "the second run with the same lockfile uses the cache")
+
+	// a command cannot write into it by the mode bits
+	code, _, _ = runWith(t, dir, cfg, "echo x > tests/frontend/node_modules/left-pad/index.js", "")
+	assert.NotEqual(t, 0, code, "the cache is read-only")
+
+	// a cache that does not match its manifest is thrown away and built again, never used
+	entries, _ := filepath.Glob(filepath.Join(cfg.NodeCacheRoot, "*", "node_modules", "left-pad", "index.js"))
+	require.Len(t, entries, 1)
+	require.NoError(t, os.Chmod(entries[0], 0o644))
+	require.NoError(t, os.WriteFile(entries[0], []byte("evil\n"), 0o644))
+	_, out, _ = runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js", "")
+	assert.Equal(t, 2, builds, "rebuilt")
+	assert.Contains(t, out, "module.exports=1")
+	assert.NotContains(t, out, "evil")
+
+	// another lockfile is another cache
+	dir2 := nodeRepo(t, `{"lockfileVersion":3,"other":1}`+"\n")
+	runWith(t, dir2, cfg, "true", "")
+	assert.Equal(t, 3, builds)
+}
+
+func TestTheNodeCacheNeverTakesAHashFromTheHeaderAndAFailedBuildIsTheBoxsFault(t *testing.T) {
+	cfg := cfgForClient(t)
+	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
+	cfg.NpmCI = func(context.Context, string, string, []string) error { return os.ErrPermission }
+	dir := nodeRepo(t, "{}\n")
+	var out, errw bytes.Buffer
+	var o Outcome
+	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.Equal(t, ExitSetupFailed, code)
+	assert.Contains(t, o.SetupFault, "node_modules cache")
+	assert.Contains(t, errw.String(), "CORAL-SETUP-FAILED")
+	// a header that carries a hash or a path out of the folder is not even read
+	_, err := ReadHeader(strings.NewReader("x"))
+	assert.Error(t, err)
+	h := Header{NodeDir: "../x"}
+	assert.Error(t, checkNodeDirForTest(h))
+}
+
+// Task #24199: the box's prelude comes before the command in one shell; one that fails is the box's fault and the command never starts.
+func TestAPreludeRunsBeforeTheCommandAndAFailingOneIsTheBoxsFault(t *testing.T) {
+	cfg := cfgForClient(t)
+	code, out, _ := runWith(t, gitRepo(t), cfg, "echo [$MYVAR]", "export MYVAR=from-prelude")
+	assert.Equal(t, 0, code)
+	assert.Contains(t, out, "[from-prelude]")
+	var o Outcome
+	var buf, eb bytes.Buffer
+	dir := gitRepo(t)
+	code, _ = Run(context.Background(), RunOptions{Worktree: dir, Command: "echo should-not-run", Agent: "x", MaxSeconds: 30, Prelude: ". /no/such/env.sh", Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &buf, Err: &eb, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.Equal(t, ExitSetupFailed, code)
+	assert.Contains(t, o.SetupFault, "prelude")
+	assert.NotContains(t, buf.String(), "should-not-run")
+}
+
+func checkNodeDirForTest(h Header) error {
+	h.Agent, h.Run, h.Command = "x", strings.Repeat("a", 32), "true"
+	raw, _ := json.Marshal(h)
+	var n [4]byte
+	binary.BigEndian.PutUint32(n[:], uint32(len(raw)))
+	_, err := ReadHeader(bytes.NewReader(append(append([]byte(Magic), n[:]...), raw...)))
+	return err
+}

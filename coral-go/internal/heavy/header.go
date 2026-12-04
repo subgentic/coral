@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -42,7 +43,14 @@ type Header struct {
 	Files      int               `json:"files,omitempty"`
 	Bytes      int64             `json:"bytes,omitempty"`
 	Env        map[string]string `json:"env,omitempty"` // only names on EnvAllowed
+	// Prelude is the box's setup line from its resource definition (the Operator's text, #24199): the wrapper runs it, then the command, in one shell. NodeDir is a folder of the worktree whose package-lock.json
+	// keys the box's read-only node_modules cache (the wrapper reads the lockfile itself and never takes a hash from here).
+	Prelude string `json:"prelude,omitempty"`
+	NodeDir string `json:"node_dir,omitempty"`
 }
+
+// MaxPrelude is the longest prelude a header may carry.
+const MaxPrelude = 1024
 
 // EnvAllowed are the only variables a run may ask for besides the wrapper's own: what a test needs, never anything of the caller's environment.
 var EnvAllowed = []string{"CDP_FULL", "NO_COLOR", "GOMAXPROCS", "CORAL_RESOURCE_HOOK_PORT"}
@@ -85,6 +93,14 @@ func ReadHeader(r io.Reader) (Header, error) {
 	}
 	if h.Command == "" || len(h.Command) > MaxCommand || strings.ContainsRune(h.Command, 0) {
 		return h, hf("the command is empty, over %d bytes or has a NUL", MaxCommand)
+	}
+	if len(h.Prelude) > MaxPrelude || strings.ContainsRune(h.Prelude, 0) {
+		return h, hf("the prelude is over %d bytes or has a NUL", MaxPrelude)
+	}
+	if h.NodeDir != "" {
+		if c := path.Clean(h.NodeDir); c != h.NodeDir || path.IsAbs(c) || c == ".." || strings.HasPrefix(c, "../") || strings.ContainsAny(c, "\x00\\") || len(c) > 200 {
+			return h, hf("the node folder")
+		}
 	}
 	if h.MaxSeconds < 0 || h.Files < 0 || h.Bytes < 0 {
 		return h, hf("a negative cap")

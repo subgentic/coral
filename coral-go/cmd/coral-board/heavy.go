@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -196,7 +197,7 @@ retry:
 	var code int
 	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome)
+		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome, res.Entry.Member)
 		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
 			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
 			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
@@ -292,11 +293,11 @@ func heavyRunRemote(ctx context.Context, command string, timeout time.Duration, 
 
 // heavyRunRemoteWatched is heavyRunRemote that stops a run making no progress for startWithin before its command starts, and tells onStage how far it got (#23727; 0 and nil: as heavyRunRemote).
 func heavyRunRemoteWatched(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string)) int {
-	return heavyRunRemoteOutcome(ctx, command, timeout, where, startWithin, onStage, nil)
+	return heavyRunRemoteOutcome(ctx, command, timeout, where, startWithin, onStage, nil, "")
 }
 
 // heavyRunRemoteOutcome is heavyRunRemoteWatched that also says how the run ended (task #24198): whether its command started, and the box's fault when it failed before that.
-func heavyRunRemoteOutcome(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string), outcome *heavy.Outcome) int {
+func heavyRunRemoteOutcome(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string), outcome *heavy.Outcome, member string) int {
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
@@ -343,10 +344,28 @@ func heavyRunRemoteOutcome(ctx context.Context, command string, timeout time.Dur
 		secs = heavy.DefaultSeconds
 	}
 	code, err := heavy.Run(ctx, heavy.RunOptions{Worktree: top, Subdir: filepath.ToSlash(sub), Command: command, Agent: resolveSubscriberID(), MaxSeconds: secs, Env: env,
-		Out: os.Stdout, Err: os.Stderr, Transport: tr, StartWithin: startWithin, OnStage: onStage, Outcome: outcome})
+		Out: os.Stdout, Err: os.Stderr, Transport: tr, StartWithin: startWithin, OnStage: onStage, Outcome: outcome, Prelude: preludeOf(member)})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
 		return 1
 	}
 	return code
+}
+
+// preludeOf is the setup line the Operator wrote for a pool's box (task #24199), read from its resource: "" when the run is on no named box or the line cannot be read (the run goes without it).
+func preludeOf(member string) string {
+	if member == "" {
+		return ""
+	}
+	data, status, err := resourceCall("GET", "/"+url.PathEscape(member), nil)
+	if err != nil || status != http.StatusOK {
+		return ""
+	}
+	var v struct {
+		Prelude string `json:"prelude"`
+	}
+	if json.Unmarshal(data, &v) != nil {
+		return ""
+	}
+	return v.Prelude
 }

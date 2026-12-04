@@ -70,6 +70,7 @@ type entryView struct {
 }
 
 type resourceView struct {
+	Prelude  string   `json:"prelude,omitempty"` // #24199: the box's setup line, the Operator's text
 	Name     string   `json:"name"`
 	Slots    int      `json:"slots"`
 	Machine  string   `json:"machine,omitempty"`
@@ -106,7 +107,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	if lease <= 0 {
 		lease = resourcequeue.DefaultLease
 	}
-	v := resourceView{Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -130,7 +131,7 @@ func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "not_holder", err.Error())
 	case errors.Is(err, resourcequeue.ErrInPool):
 		writeError(w, http.StatusConflict, "in_pool", err.Error())
-	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
+	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadPrelude), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
 		errBadRequest(w, err.Error())
 	case errors.Is(err, resourcequeue.ErrNoCapable):
 		writeError(w, http.StatusConflict, "no_capable_member", err.Error())
@@ -470,9 +471,10 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		Members   []string `json:"members"` // a pool (#13719)
 		// Description is the how-to (#17560): required for a resource that is new, and kept when a redefine leaves it out.
 		Description string            `json:"description"`
-		Facts       map[string]string `json:"facts"`  // #17586
-		Weight      int               `json:"weight"` // its share when work is spread (0: 1)
-		Needs       []string          `json:"needs"`  // a pool: what a command it claims needs of the member that runs it
+		Facts       map[string]string `json:"facts"`   // #17586
+		Weight      int               `json:"weight"`  // its share when work is spread (0: 1)
+		Needs       []string          `json:"needs"`   // a pool: what a command it claims needs of the member that runs it
+		Prelude     string            `json:"prelude"` // #24199: the box's setup line; "none" clears it
 	}
 	if err := decodeJSONMax(w, r, &body, 8192); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -493,26 +495,32 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 			allowed = append(allowed, a)
 		}
 	}
-	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) is the Operator's alone, at this computer: never an Orchestrator, never a request that came through the Hub (Security's MUST
-	// on step 1, task #24198). An Orchestrator who redefines the box keeps the value it has; asking to change it is refused.
+	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) and the box's `prelude` (shell text its runs start with) are the Operator's alone, at this computer: never an Orchestrator,
+	// never a request that came through the Hub (Security's MUSTs on steps 1 and 4, tasks #24198 and #24199). An Orchestrator who redefines the box keeps the values it has; asking to change one is refused.
 	old, _ := h.M.Queue().Status(name)
-	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] {
-		if a := callerActor(r); a.Kind != ActorOperator || !a.IsOperator() || r.Header.Get(tunnel.ViaHeader) != "" {
-			if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
-				writeError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
-				return
-			}
-			if len(body.Facts) > 0 { // facts given without it replace the list: it is kept as it is (no facts at all keeps the whole old list, runner too)
-				body.Facts[resourcequeue.RunnerFact] = old.Resource.Facts[resourcequeue.RunnerFact]
-			}
+	operatorHere := func() bool {
+		a := callerActor(r)
+		return a.Kind == ActorOperator && a.IsOperator() && r.Header.Get(tunnel.ViaHeader) == ""
+	}
+	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !operatorHere() {
+		if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
+			writeError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
+			return
 		}
+		if len(body.Facts) > 0 { // facts given without it replace the list: it is kept as it is (no facts at all keeps the whole old list, runner too)
+			body.Facts[resourcequeue.RunnerFact] = old.Resource.Facts[resourcequeue.RunnerFact]
+		}
+	}
+	if body.Prelude != "" && body.Prelude != old.Resource.Prelude && !operatorHere() {
+		writeError(w, http.StatusForbidden, "prelude_operator_only", "a box's prelude is shell text its runs start with: only the Operator, at this computer, can set or change it")
+		return
 	}
 	desc := cleanDescription(body.Description)
 	if _, missing := h.M.Queue().Status(name); missing != nil && desc == "" {
 		errBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs}); err != nil {
 		h.fail(w, err)
 		return
 	}

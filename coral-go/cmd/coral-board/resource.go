@@ -39,7 +39,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
-  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--weight N] [--needs go>=1.26]... --description "what it runs, how to reach it, its rules"
+  resource define <name> (--slots N | --pool a,b) [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... --description "what it runs, how to reach it, its rules"
                                                   The Operator or an Orchestrator: make or change a resource
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
@@ -562,7 +562,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			default: // never blocks the run
 			}
 		}
-		code = heavyRunRemoteWatched(runCtx, command, 0, machine, remoteStartWithin, stage)
+		code = heavyRunRemoteOutcome(runCtx, command, 0, machine, remoteStartWithin, stage, nil, member)
 		close(stages)
 		<-sent
 		if code == heavy.ExitStalled {
@@ -626,6 +626,7 @@ func resourceDefine(rest []string) {
 	allow := fs.String("allow", "", "comma-separated agents that may claim it (default: everyone)")
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
+	prelude := fs.String("prelude", "", `the Operator only, at this computer: shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
 	fs.Var(&needs, "needs", `on a pool: what a command it claims needs of the box that runs it (repeat): os=linux, go>=1.26, os!=windows`)
@@ -683,6 +684,9 @@ func resourceDefine(rest []string) {
 	}
 	if len(needs) > 0 {
 		body["needs"] = []string(needs)
+	}
+	if *prelude != "" {
+		body["prelude"] = *prelude
 	}
 	data, status, err := resourceCall("PUT", "/"+name, body)
 	if err != nil || status != http.StatusOK {

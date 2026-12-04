@@ -20,14 +20,16 @@ import (
 
 // Config is the wrapper's own settings: its caps are constants of its own and a header can only lower them.
 type Config struct {
-	Root       string // ~/coral-test
-	Home       string
-	Shell      string // /bin/sh
-	Now        func() time.Time
-	MaxFiles   int
-	MaxBytes   int64
-	MaxSeconds int
-	WatchStdin bool // end the command when the connection (the stream's stdin) ends: on for the real wrapper
+	Root          string // ~/coral-test
+	Home          string
+	Shell         string // /bin/sh
+	Now           func() time.Time
+	MaxFiles      int
+	MaxBytes      int64
+	MaxSeconds    int
+	NodeCacheRoot string // where the node_modules caches live (default: coral-node-cache beside Root)
+	NpmCI         NpmCI  // builds one (default: npm ci --ignore-scripts); a test's stand-in
+	WatchStdin    bool   // end the command when the connection (the stream's stdin) ends: on for the real wrapper
 }
 
 func (c *Config) defaults() {
@@ -114,14 +116,31 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	if err := os.MkdirAll(filepath.Join(dir, "tmp"), 0o700); err != nil {
 		return setupFail("the run's temp folder: %v", err)
 	}
+	env := Environ(cfg.Home, dir, h.Env)
+	if h.Prelude != "" { // the box's own setup line must work on its own: a box whose prelude fails cannot run anything (its fault, not the command's)
+		chk := exec.CommandContext(ctx, cfg.Shell, "-c", h.Prelude)
+		chk.Dir, chk.Env = dir, env
+		if out, err := chk.CombinedOutput(); err != nil {
+			return setupFail("the box's prelude failed: %s", oneLine(err.Error()+" "+string(out)))
+		}
+	}
+	if h.NodeDir != "" {
+		if err := ensureNodeModules(ctx, cfg, dir, h.NodeDir, h.Prelude, env); err != nil {
+			return setupFail("node_modules cache: %s", oneLine(err.Error()))
+		}
+	}
 	secs := cfg.MaxSeconds
 	if h.MaxSeconds > 0 && h.MaxSeconds < secs {
 		secs = h.MaxSeconds
 	}
 
-	cmd := exec.Command(cfg.Shell, "-c", h.Command)
+	script := h.Command
+	if h.Prelude != "" {
+		script = h.Prelude + "\n" + h.Command
+	}
+	cmd := exec.Command(cfg.Shell, "-c", script)
 	cmd.Dir = dir
-	cmd.Env = Environ(cfg.Home, dir, h.Env)
+	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var why atomic.Value
 	var once sync.Once
