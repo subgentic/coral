@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{
- await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+ await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD + require('./helpers/row_mode_fixture').COMPACT});
  for(const [width,height,mobile,zoom] of [[390,844,true,1],[1280,800,false,2]]){
  await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
@@ -16,7 +16,7 @@ const {connect}=require('./agent_view_harness');const {coralReady}=require('./he
   await new Promise(r=>setTimeout(r,400)); // sleep-ok: the tab settles (its toolbar wraps at 200% text) before it is measured
   widths[tab]=await ev(`(()=>{const p=document.getElementById('team-panel-${tab}'),b=p.getBoundingClientRect(),t=p.querySelector('.inbox-artifacts-table'),tb=t&&t.getBoundingClientRect();return{panel:Math.round(b.width*10)/10,left:tb&&Math.round(tb.left*10)/10,right:tb&&Math.round(tb.right*10)/10,rows:[...p.querySelectorAll('.ir-row')].map(r=>Math.round(r.getBoundingClientRect().height))}})()`);
  }
- if(width===390){const a=widths.artifacts;assert.ok(Math.abs(a.left-11)<=1&&Math.abs(a.right-379)<=1,`390: the table is x 11 to 379 (mock v4): ${JSON.stringify(a)}`);assert.ok(a.rows[0]>=84&&a.rows[0]<=88,`390: a one-line row is about 86 px (mock v4): ${JSON.stringify(a)}`);}
+ if(width===390){const a=widths.artifacts;assert.ok(Math.abs(a.left-11)<=1&&Math.abs(a.right-379)<=1,`390: the table is x 11 to 379 (mock v4): ${JSON.stringify(a)}`);await ev(`window.openTeamPage('layout-team',{tab:'artifacts'});true`);await require('./helpers/row_mode_fixture').assertArtifacts(ev, '#team-panel-artifacts', width);}
  else{assert.match(await ev(`getComputedStyle(document.querySelector('.team-page-scroll')).scrollbarGutter`),/stable/,'the team page reserves its scrollbar gutter, so a tab whose content scrolls is not 4 px narrower than the rest');assert.ok(widths.artifacts.panel===widths.messages.panel&&widths.messages.panel===widths.knowledge.panel,`1280 at 200% text: Artifacts, Board and Knowledge are one width: ${JSON.stringify(widths)}`);}
  }
  await ev(`document.documentElement.style.fontSize='';true`);

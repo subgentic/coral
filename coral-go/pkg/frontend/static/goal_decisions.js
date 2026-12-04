@@ -17,15 +17,15 @@ const Backlog = await importOnce('./goal_backlog.js');
 const { rowList, rowOf, swapRows, goalBrief, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
 const DT = await importOnce('./data_table.js');
 const { chip } = DT;
-const { isPhoneLayout } = await importOnce('./phone_layout.js');
+const { isPhoneLayout, PHONE_QUERY } = await importOnce('./phone_layout.js');
 
 const { readGoalJSON } = await importOnce('./goal_view.js');
 const { readableName, itemKey, managedHex } = await importOnce('./artifact_item.js');
 const { fileContext } = await importOnce('./artifact_file_context.js');
 await loadStyles('goal_decisions.css');
 await loadStyles('goal_ledger.css');
-const Compact = await importOnce('./goal_compact.js');
-await loadStyles('goal_compact.css');
+await loadStyles('goal_toolbar.css');
+const modes = { nestedAgentColumn: 'team', columns: [{ key: 'name', label: 'Goal', width: 'minmax(0,1fr)', sort: true }, { key: 'status', label: 'Status', width: 'minmax(4rem,8%)', sort: true }, { key: 'progress', label: 'Tasks', width: 'minmax(7.5rem,9%)', sort: true }, { key: 'review', label: 'To review', width: 'minmax(4.5rem,5%)' }, { key: 'team', label: 'Team', width: 'minmax(5rem,9%)' }, { key: 'age', label: 'Age', width: 'minmax(2.25rem,4%)', normal: false }, { key: 'updated', label: 'Updated', width: 'minmax(4.5rem,6%)', sort: true, firstDir: 'desc' }] };
 const safe = t => markHidden(String(t || ''), { strict: true });
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const entries = new Map(), folds = new Map();
@@ -64,27 +64,38 @@ function counts(items) {
     return c;
 }
 /** Source-qualified cache: a failed refresh keeps the prior records with an error. */
-export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = () => {}, newGoal = () => {} }) {
+export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = null, newGoal = () => {} }) {
     mounted?.dispose();
+    if (!onSort && !sort) { try { const saved = JSON.parse(browserLocal.get('coral-goals-column-sort')); if (modes.columns.some(c => c.key === saved?.key && c.sort) && ['asc','desc'].includes(saved.dir)) sort = saved; } catch { /* newest first */ } }
     // The list has two sections when the backlog has goals in it (#23898): the goals the team works on, in the order asked for, and the backlog under them.
     const waiting = goals.filter(Backlog.isBacklog), working = goals.filter(g => !Backlog.isBacklog(g));
     goals = [...working, ...waiting];
     const inBacklog = waiting.length ? ` · ${waiting.length} in the backlog` : '';
-    const viewFlat = () => !teamPage && flat, table = teamPage && !isPhoneLayout();
-    const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ' goals-compact'}`), refreshers = [], visibleReads = new Map();
+    const viewFlat = () => !teamPage && flat;
+    const root = el('div', `goal-decision-tracker${teamPage ? ' team-goals-tracker' : ''}`), refreshers = [], visibleReads = new Map();
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(items => { for (const item of items) if (item.isIntersecting && item.target.isConnected) { observer.unobserve(item.target); visibleReads.get(item.target)?.(); } }, { rootMargin: '200px' }) : null;
     const cards = []; // each goal's key, paint and read, for the toolbar's expand-all / collapse-all
-    mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => observer?.disconnect(), setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
+    const phoneQuery=matchMedia(PHONE_QUERY),relayout=()=>cards.forEach(c=>c.paint());phoneQuery.addEventListener?.('change',relayout);
+    mounted = { root, cards, refresh: () => refreshers.forEach(run => run()), dispose: () => { observer?.disconnect();phoneQuery.removeEventListener?.('change',relayout); }, setView: () => { list.hidden = viewFlat(); flatList.hidden = !viewFlat(); summary.firstChild.textContent = `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`; summary.lastChild.textContent = goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''; if (viewFlat()) { for (const c of cards) c.load(); mounted.paintFlat(); } } };
     const summary = el('p', 'gl-summary'); summary.append(el('strong', null, `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'}`), goals.length ? ` · ${goals.filter(g => g.state === 'active').length} active${inBacklog}` : ''); if (!teamPage) root.append(summary);
-    const list = rowList({ kind: 'goal', label: `Goals, ${goals.length}`, fold: true, table, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ kind: 'task', label: 'Tasks of the goals, flat', cls: 'goal-decision-flat' });
+    const list = rowList({ kind: 'goal', label: `Goals, ${goals.length}`, fold: true, modes, select: !!selection, cls: 'goal-decision-list-rows' }), flatList = rowList({ kind: 'task', label: 'Tasks of the goals, flat', modes, cls: 'goal-decision-flat' });
     flatList.hidden = !viewFlat(); list.hidden = viewFlat(); root.append(list, flatList);
-    if (!teamPage) list.append(Compact.compactHeader());
+    let heading;
+    const sortCards = () => {
+        const value = c => sort?.key === 'name' ? c.g.title : sort?.key === 'status' ? stateWord(c.g) : sort?.key === 'progress' ? (allTasksOf(c.g.rollup) ? Number(c.g.rollup?.done || 0) / allTasksOf(c.g.rollup) : 0) : c.g.updated_at || c.g.updatedAt || '';
+        for (const held of [false, true]) {
+            const group = cards.filter(c => Backlog.isBacklog(c.g) === held).sort((a,b) => a.card.compareDocumentPosition(b.card) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1), ordered = [...group].sort((a,b) => { const x=value(a),y=value(b); return (sort?.dir === 'asc' ? 1 : -1) * (typeof x === 'number' ? x-y : String(x).localeCompare(String(y),undefined,{numeric:true})); });
+            const slots = group.map(c => { const slot=document.createComment('goal order'); c.card.replaceWith(slot); return slot; });
+            slots.forEach((slot,i) => slot.replaceWith(ordered[i].card));
+        }
+    };
+    const header = () => rowHeader({ modes, columns: modes.columns, sort: sort ? {...sort,key:sort.key === 'time'?'updated':sort.key} : null, select: selection?.all, onSort: (key,dir) => {
+        if (onSort) { onSort(key === 'updated'?'time':key,dir); return; }
+        sort={key,dir};browserLocal.set('coral-goals-column-sort',JSON.stringify(sort));sortCards();const next=header();heading.replaceWith(next);heading=next;heading.querySelector(`[data-ir-ctl="sort:${key}"]`)?.focus({preventScroll:true});
+    }});
+    heading=header();list.append(heading);
     if (!goals.length && !teamPage) { const empty = el('div', 'empty-state'); empty.append(el('p', 'empty-state-line', 'No goals yet. A goal says what the team is for and when it is done; tasks belong to it.'), button('btn btn-primary', 'New goal', newGoal)); list.append(empty); }
-    if (table) {
-        list.style.setProperty('--ir-cols', 'var(--ir-sel-cw) minmax(12rem,1fr) minmax(10rem,13rem) 100px 76px var(--ir-fold-cw)');
-        list.append(rowHeader({ columns: [{ key: 'name', label: 'Goal', sort: true }, { key: 'progress', label: 'Progress', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'time', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }, { key: 'fold', label: 'Expand goal', hideLabel: true }], sort, onSort, select: selection?.all }));
-    }
-    if (teamPage && selection && !table) {
+    if (teamPage && selection) {
         list.classList.toggle('ir-selecting', goals.some(g => selection.of(g).checked));
         let timer = 0, origin = null;
         const stop = () => { clearTimeout(timer); timer = 0; origin = null; };
@@ -107,20 +118,18 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         rows.sort((x, y) => (x.t ? RANK[x.t.status] ?? 4 : -1) - (y.t ? RANK[y.t.status] ?? 4 : -1) || at(y.t || y.c.g) - at(x.t || x.c.g));
         const goalOnly = rows.filter(r => !r.t).length;
         summary.firstChild.textContent = `${rows.length - goalOnly} ${rows.length - goalOnly === 1 ? 'task' : 'tasks'}`; summary.lastChild.textContent = ' · flat list: every row shows its team and goal';
-        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), nodes = rows.map(({ t, c }) => rowOf(t ? c.flatModel(t) : c.goalModel()).row);
+        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), nodes = rows.map(({ t, c }) => rowOf(t ? c.flatModel(t) : c.goalModel(), { modes }).row);
         if (!nodes.length) nodes.push(el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.'));
         swapRows(flatList, nodes);
     };
     function section(o) {
         const head = Backlog.sectionHead(o);
-        if (!table) { list.append(head); return; }
-        const group = el('div'), line = el('div'), cell = el('div'); group.setAttribute('role', 'rowgroup'); line.setAttribute('role', 'row'); cell.setAttribute('role', 'cell'); cell.setAttribute('aria-colspan', selection ? '6' : '5');
-        cell.append(head); line.append(cell); group.append(line); list.append(group);
+        list.append(head);
     }
     for (const [index, g] of goals.entries()) {
         const team = g.board_id, key = JSON.stringify([team, g.id]);
         if (!entries.has(key)) { if (entries.size >= 200) entries.delete(entries.keys().next().value); entries.set(key, { items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }); }
-        const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key; if (table) card.setAttribute('role', 'rowgroup');
+        const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key;
         if (!folds.has(key)) { if (folds.size >= 200) folds.delete(folds.keys().next().value); folds.set(key, !teamPage && index < 2); }
         const body = el('div', 'goal-decision-body'), groupId = `ir-g-${String(team).replace(/[^\w-]/g, '_')}-${g.id}`;
         const open = opener => openGoal(g, 'tasks', opener);
@@ -137,40 +146,40 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), asks = asksOf(), c = counts(st.items);
-            const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', c.review ? `${c.review} to review` : ''].filter(Boolean).join(' · ');
+            const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', ''].filter(Boolean).join(' · ');
             const stamps = [g.updated_at || g.updatedAt, ...st.tasks.map(t => t.updated_at), ...st.items.map(a => a.review?.at || a.created_at), ...asks.map(a => a.answered_at || a.at)].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a));
             const total = allTasksOf(g.rollup || {}), tone = stateTone(g);
             const head = rowOf({ kind: 'goal', key: `g:${key}`, depth: 0, id: g.id, inheritTeam: teamPage, select: selection?.of(g), title: safe(g.title), cls: `list-row gl-row gl-goal-row goal-decision-head${backlog ? ' goal-backlog-row' : ''}`, data: { 'goal-key': key, 'goal-id': String(g.id) },
-                open: { run: opener => !teamPage && opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total || teamPage || backlog ? { done: Number(g.rollup?.done) || 0, total, tone: tone === 'neutral' ? '' : tone } : undefined, team: teamModel, status: { text: safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), tone },
-                context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : [])], agent: !teamPage && g.driver ? { name: safe(g.driver) } : undefined, time: (teamPage ? g.updated_at || g.updatedAt : stamps[0]) ? { at: teamPage ? g.updated_at || g.updatedAt : stamps[0] } : undefined,
-                actions: [...(backlog ? [{ label: 'Start goal', primary: true, run: start }] : []), { label: 'Open goal', run: open }], more: [...(['active', 'blocked'].includes(g.state) ? [{ label: 'Move to backlog', run: () => Backlog.moveToBacklog(team, g) }] : []), { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
-                fold: { open: expanded, controls: groupId, onToggle: fold, rowOpens: teamPage } }, { table }).row;
-            if (table) { head.querySelector(".ir-team")?.remove(); head.querySelector(".ir-agent")?.remove(); const progress = head.querySelector(".ir-prog"); progress?.setAttribute("role", "cell"); progress?.setAttribute("data-col", "progress"); }
-            if (teamPage) { const status = head.querySelector('.ir-status'), progress = head.querySelector('.ir-prog'); if (status && progress) status.after(progress); }
+                open: { run: opener => !teamPage && opener?.classList?.contains('ir-row') ? (() => { const next = !folds.get(key); setFold(head, next); fold(next); })() : open(opener), label: `Open Goal #${g.id} ${safe(g.title)}` } /* a click on the row's empty part folds it (#22230); the title and Open goal open it */, progress: total || teamPage || backlog ? { done: Number(g.rollup?.done) || 0, total } : undefined, team: teamModel, status: { text: safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), tone },
+                cols: [{ key: 'review', node: c.review ? (() => { const pill=el('span', 'chip ir-tone-blue'); pill.append(el('span', 'ir-mode-normal-text', `${c.review} to review`),el('span', 'ir-mode-compact-text', String(c.review))); pill.title=`${c.review} to review`;return pill; })() : el('span', 'ir-mode-compact-text', '—') }, { key: 'age', text: g.created_at ? `${Math.max(0, Math.floor((Date.now() - Date.parse(g.created_at)) / 86400000))} d` : '—' }],
+                context: [...(g.new_comments > 0 ? [{ node: Object.assign(document.createElement('span'), { className: 'goal-new-comments', textContent: 'New comments' }) }] : []), ...(waits ? [{ strong: waits }] : []), ...(g.done_when || g.doneWhen ? [`Done when: ${safe(g.done_when || g.doneWhen)}`] : [])], agent: !teamPage && g.driver ? { name: safe(g.driver) } : undefined, time: (teamPage ? g.updated_at || g.updatedAt : stamps[0]) ? { at: teamPage ? g.updated_at || g.updatedAt : stamps[0] } : undefined,
+                actions: [...(backlog ? [{ label: 'Start goal', primary: true, run: start }] : []), { label: 'Open', run: open }, { label: 'Add task', run: () => window.showCreateTaskModal?.({ project: team, goal_id: g.id, onCreated: () => load(false, true) }) }], more: [{ label: expanded ? 'Collapse goal' : 'Expand goal', run: () => { setFold(head, !folds.get(key)); fold(!folds.get(key)); } }, ...(['active', 'blocked'].includes(g.state) ? [{ label: 'Move to backlog', run: () => Backlog.moveToBacklog(team, g) }] : []), { label: 'Copy for an agent', run: () => importOnce('./agent_copy_button.js').then(m => m.copyForAgent('goal', `Goal #${g.id}: ${g.title}. Team ${team}. Run coral-board goal show ${g.id}.`)) }],
+                fold: { open: expanded, controls: groupId, onToggle: fold, rowOpens: teamPage } }, { modes }).row;
             head.setAttribute('aria-label', `${head.getAttribute('aria-label')}. ${stateLabel}`);
             const tg = head.querySelector(':scope > .ir-side .ir-fold'); tg.classList.add('goal-decision-toggle'); tg.dataset.goalId = String(g.id); tg.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} goal ${g.id}: ${safe(g.title)}, ${stateLabel}`);
-            { const nm = head.querySelector('.ir-name'), text = [...nm.childNodes].find(n => n.nodeType === 3); nm.classList.add('gl-goal-name'); if (text) { const t = el('span', 'goal-decision-title'); t.textContent = text.textContent; text.replaceWith(t); } } /* the title alone keeps its hook; the id sits beside it */ { const chip = head.querySelector('.ir-side .ir-status .chip'); chip?.classList.add('goal-decision-state', `goal-state-${g.state || 'unknown'}`); chip?.setAttribute('aria-label', stateLabel); if (chip) chip.title = stateLabel; }
+            { const nm = head.querySelector('.ir-name'), text = [...nm.childNodes].find(n => n.nodeType === 3); nm.classList.add('gl-goal-name'); nm.querySelector('.ir-mode-title')?.classList.add('goal-decision-title'); if (text) { const t = el('span', 'goal-decision-title'); t.textContent = text.textContent; text.replaceWith(t); } } /* the title alone keeps its hook; the id sits beside it */ { const chip = head.querySelector('.ir-side .ir-status .chip'); chip?.classList.add('goal-decision-state', `goal-state-${g.state || 'unknown'}`); chip?.setAttribute('aria-label', stateLabel); if (chip) chip.title = stateLabel; }
+            head.querySelector('.ir-mode-progress-words')?.replaceChildren(' tasks');
             head.querySelector('.ir-prog')?.setAttribute('aria-label', `${Number(g.rollup?.done) || 0} of ${total} done`);
             if (backlog) { const prog = head.querySelector('.ir-prog'); if (prog) { prog.classList.add('goal-held-count'); prog.replaceChildren(Backlog.heldText(g.rollup)); prog.setAttribute('aria-label', Backlog.heldText(g.rollup)); } }
             head.querySelector('.ir-id').classList.add('goal-decision-id'); head.querySelector('.ir-team')?.querySelector('a, button')?.classList.add('goal-decision-team'); head.querySelector('.ir-prog')?.classList.add('goal-decision-task-progress');
             const ctx = head.querySelector('.ir-context'); ctx?.classList.add('gl-goal-meta'); ctx?.querySelector('strong')?.classList.add('gl-waits');
             card.classList.toggle('is-collapsed', !expanded);
             const group = groupBody(groupId, expanded, `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body');
-            if (!teamPage) Compact.compactRow(head, { goal: g, reviews: c.review, start: backlog ? start : null });
+
             const nodes = [head, group];
             {
-                if (backlog && !table && isPhoneLayout()) { const go = button('btn btn-primary goals-start goal-start-inline', 'Start goal', start); head.querySelector(':scope > .ir-side')?.append(go); } // a phone has no hover bar: the button sits in the open goal's own row, 36 px as the mock draws it (task #23898)
+                if (backlog && isPhoneLayout()) { const go = button('btn btn-primary goals-start goal-start-inline', 'Start goal', start); head.querySelector(':scope > .ir-side')?.append(go); } // a phone has no hover bar: the button sits in the open goal's own row, 36 px as the mock draws it (task #23898)
                 group.append(goalBrief(safe(g.done_when || g.doneWhen || 'Not specified'), 1));
-                group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog })));
+                group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog, modes })));
                 const taskIds = new Set(st.tasks.map(t => Number(t.id))), looseFiles = st.items.filter(a => !taskIds.has(Number(a.task_id))), looseAsks = asks.filter(a => !taskIds.has(Number(a.task_id)));
-                group.append(...subjectRows(looseFiles, looseAsks, subject({})));
+                group.append(...subjectRows(looseFiles, looseAsks, subject({ modes })));
                 if (st.error) { const e = el('p', 'goal-decision-error', st.error); e.setAttribute('role', 'alert'); e.append(button('btn btn-small', 'Retry', () => load(false, true))); group.append(e); }
                 if (!st.loaded) group.append(el('p', 'goal-decision-note', st.error ? 'Decisions are unavailable.' : 'Loading…'));
                 else if (!st.tasks.length && !st.items.length && !asks.length) group.append(el('p', 'goal-decision-note', teamPage ? 'No tasks, review documents or questions on this goal.' : 'No tasks yet'));
                 if (st.cursor) { const more = button('btn btn-small', st.busy ? 'Loading…' : 'Load more files', () => load(true)); more.disabled = st.busy; group.append(more); }
             }
-            if (!teamPage) Compact.compactChildren(group);
-            if (table) { const cell = el('div'); cell.setAttribute('role', 'cell'); cell.setAttribute('aria-colspan', selection ? '6' : '5'); cell.append(...group.childNodes); group.setAttribute('role', 'row'); group.append(cell); }
+
+
             swapRows(card, nodes);
             mounted?.paintFlat?.();
         }
@@ -212,10 +221,11 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             st.busy = true;
             try { if (!more) { st.tasks = await readTasks(); st.answered = await readAnswered(); } const response = await limitedRead(() => boardFetch(team, `/artifacts?goal=${encodeURIComponent(g.id)}&tag=for%20review&tag=approved&tag=changes%20requested&tag=denied&versions=newest&sort=name&limit=50${more && st.cursor ? `&cursor=${encodeURIComponent(st.cursor)}` : ''}`)); if (response.status === 403 || response.status === 404) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } if (!response.ok) throw Error(response.status === 403 ? 'Artifacts are only available to the account this computer is linked to.' : `Decisions could not be read (HTTP ${response.status}).`); const data = await response.json(); if (!Array.isArray(data.artifacts)) throw Error('Decisions could not be read.'); const merged = new Map((more ? st.items : []).map(a => [itemKey(a), a])); for (const a of data.artifacts) if (decisionState(a) !== 'shared') merged.set(itemKey(a), a); st.items = decisionOrder([...merged.values()]); st.cursor = typeof data.next_cursor === 'string' ? data.next_cursor : ''; st.loaded = true; st.at = Date.now(); st.error = ''; } catch (e) { if ([403, 404].includes(e.status)) { st.items = []; st.tasks = []; st.answered = []; st.loaded = false; } st.error = e.message || 'Decisions could not be read.'; } finally { st.busy = false; if (card.isConnected) paint(); for (const run of st.waiters.splice(0)) run(); if (revision !== changeRevision) { st.at = 0; if (mounted?.root.isConnected && mounted.root.getClientRects().length) queueMicrotask(() => mounted?.refresh()); } }
         }
-        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, paint, st, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
+        refreshers.push(() => { if (folds.get(key) || viewFlat()) load(false); }); cards.push({ key, g, card, paint, st, flatModel, goalModel: () => ({ kind: 'goal', key: `fg:${key}`, depth: 0, id: g.id, title: safe(g.title), cls: 'list-row gl-row gl-task gl-goal-only', data: { 'goal-id': String(g.id) }, open: { run: open }, team: teamModel, status: { text: safe(g.state ? g.state[0].toUpperCase() + g.state.slice(1) : 'Unknown'), tone: stateTone(g) }, agent: g.driver ? { name: safe(g.driver) } : undefined, time: (g.updated_at || g.updatedAt) ? { at: g.updated_at || g.updatedAt } : undefined, context: ['No tasks yet'], actions: [{ label: 'Open goal', run: open }] }), load: () => load(false) });
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
+    if (!onSort && sort) sortCards();
     return root;
 }
 // Existing decisions notify every ledger. Invalidate rather than inventing local review state.
