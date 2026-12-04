@@ -6,7 +6,8 @@ const { foldAllButton } = await importOnce('./fold_all_button.js');
 
 const buttons = new Set();
 const pane = () => document.getElementById('group-table-view'); // the Inbox's page: its bar and its list
-const paneOf = b => b && b.isConnected ? pane() : null;
+const viewOf = b => b._bar.closest('#team-panel-needs') || pane(); // a team page's Needs you draws the same bar in its own panel: each button reads and moves within its own view, never the other's
+const paneOf = b => b && b.isConnected ? viewOf(b) : null;
 // A list's fold heads, read from the page: each head's own fold control (inbox_row.js) and whether it is open. Read from the DOM, not the row library's models: a view may load the library by another URL (its own copy).
 const foldsOf = (list, shown) => [...list.querySelectorAll('.ir-row .ir-fold[aria-expanded]')].filter(f => !shown || !f.closest('.ir-row').parentElement?.closest('[hidden]'));
 const lists = pane => pane ? [...pane.querySelectorAll('.ir-list')].filter(l => !l.closest('.inbox-folder-toolbar') && !l.closest('[hidden]')) : [];
@@ -14,7 +15,7 @@ const lists = pane => pane ? [...pane.querySelectorAll('.ir-list')].filter(l => 
  * task #23162), and the button ends that row. */
 function place(b) {
     if (!b._bar.isConnected) return; // a bar being drawn again: placed when it is back
-    const filters = b._bar.querySelector('.list-bar-search-row .list-bar-toggle'), chips = filters && !filters.getClientRects().length ? pane()?.querySelector('.nl-phone-chips') : null;
+    const filters = b._bar.querySelector('.list-bar-search-row .list-bar-toggle'), chips = filters && !filters.getClientRects().length ? viewOf(b)?.querySelector('.nl-phone-chips:not(.nl-filter-chips)') : null; // its own view's Group and Tasks chips: with two buttons on one row each appended itself after the other and the page never settled (team_needs_shared_rows at 390)
     if (chips && chips.getClientRects().length) { if (chips.lastElementChild !== b) chips.append(b); return; }
     if (!filters?.isConnected) return;
     if (!filters.getClientRects().length) { if (filters.parentElement.lastElementChild !== b) filters.parentElement.append(b); return; } // a phone's Files has no Filters on its bar (Sort and Group only): the row's end
