@@ -74,6 +74,12 @@ const { framesJs } = require('./helpers/wait');
             // (sending a message takes the chat to the bottom on purpose, so there is no reading case for Sending and Sent)
             await needsInput(true); await held('the needs-input card appears');
             await needsInput(false); await held('the needs-input card goes');
+
+            // back down at the bottom the chat is pinned again, and a small step up (under 50 px) leaves it pinned (task #24120: only the reader moving up unpins)
+            await scrollToDist(0); await pinned('the reader scrolled back to the bottom, then a message arrives', () => add('text', 1));
+            await scrollToDist(30); await pinned('the reader moved up 30 px, then a message arrives', () => add('text', 1));
+            await scrollToDist(450); const a1 = await stamp(); await add('text', 1);
+            const o1 = await off(); if (o1 === null || Math.abs(o1 - a1) > 2) problems.push(`${at}reading again after re-pinning, a message arrives: the message being read moved ${o1 === null ? '(gone)' : o1 - a1} px`);
         }
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'the chat jumped:\n  ' + problems.join('\n  '));
