@@ -13,6 +13,9 @@ import (
 // claim (the pool's Needs, copied onto the entry) and no health veto closes it. Use is busy slot-seconds in the last UseWindow over slots times weight, so a box that has done little work for its size goes first;
 // ties go to the one granted longest ago. The record of use lives in memory: after a restart every box starts level, which is fair, not wrong.
 
+// RunnerFact is the fact the Operator sets (runner=yes) on a box that may take runs the shell hook sends there by itself; without it only the agent's own explicit claim reaches the box.
+const RunnerFact = "runner"
+
 // ErrBadFacts and ErrBadNeeds say what a fact or a need must look like.
 var (
 	ErrBadFacts   = errors.New("resourcequeue: a fact is name=value (letters, digits and . _ - : /), at most 16 of them")
@@ -177,6 +180,9 @@ func (q *Queue) eligible(x *Entry, m string) bool {
 	}
 	mr := q.res[m]
 	if mr == nil || !Meets(mr.Facts, x.Needs) {
+		return false
+	}
+	if x.Via == "hook" && mr.Where != WhereHere && mr.Facts[RunnerFact] != "yes" { // fail closed (Security, task #24196): the shell hook sends a run in the agent's place only to a box the Operator marked runner=yes; a remote one that is not, or does not say where it is, is never chosen
 		return false
 	}
 	return q.cfg.Veto == nil || !q.cfg.Veto(*mr)
