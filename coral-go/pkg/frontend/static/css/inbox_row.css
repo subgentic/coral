@@ -59,7 +59,7 @@
 .ir-name { text-decoration: none; }
 .ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
-.ir-body { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); }
+.ir-body { grid-column: main; justify-self: start; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); } /* a note (Activity's "Your note:") stays under the title, as wide as its words: it does not run under the team, status and time (Operator on task #24184) */
 .ir-body p { margin: 0; }
 .ir-body p + p { margin-top: 6px; }
 .ir-own { margin-top: 8px; }
@@ -189,7 +189,7 @@
     .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
     .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 72px; }
     .ir-main > * { max-width: none; }
-    .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
+    .ir-body { grid-column: main / end; justify-self: stretch; padding: 8px 10px; font-size: var(--fs-md); } /* a phone's note fills its row, as before */
     .ir-choices-phone { display: flex !important; }
     .ir-choices-hover { visibility: visible; }
     .ir-row > .ir-side { grid-column: main / end; grid-row: auto; display: flex; align-items: center; gap: 5px; margin-top: 10px; min-width: 0; }
