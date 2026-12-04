@@ -88,6 +88,10 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, HEX), HTML);
         fs.writeFileSync(path.join(dir, HEX + '.json'), JSON.stringify({ name: 'report.html', media_type: 'text/html', size: Buffer.byteLength(HTML), digest: HEX }));
+        // its one upload record, as an upload writes it (with its document id): a "Run scripts" click is remembered per record (#622, step 3b)
+        const up = path.join(DATA, 'artifacts', 'uploads', 'marks-test');
+        fs.mkdirSync(up, { recursive: true });
+        fs.writeFileSync(path.join(up, HEX + '.json'), JSON.stringify({ name: 'report.html', media_type: 'text/html', size: Buffer.byteLength(HTML), digest: 'sha256:' + HEX, created_at: new Date().toISOString(), doc_id: crypto.randomBytes(16).toString('hex') }));
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -157,7 +161,7 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
 
         // 6. Scripts on: the marking script runs first in the file's frame, marks still work, forged messages do nothing worse than propose
         const on = await api('PUT', `/api/artifacts/${HEX}/trust-preview`);
-        check('scripts turned on for this file', on.status === 200 && on.body.trusted === true, JSON.stringify(on));
+        check('scripts turned on for this file, remembered for its one record', on.status === 200 && on.body.trusted === true && on.body.remembered === true, JSON.stringify(on));
         await open();
         await waitFor(`[...document.querySelectorAll('#artifact-viewer iframe')].some(f => /\\/artifact_host\\.html/.test(f.src))`, 'the scripted host', 8000);
         await until(() => inFile(SCRIPTED, `document.getElementById('o') && document.getElementById('o').textContent !== 'idle'`), "the file's script ran (its handler too: the last one to run wins)");

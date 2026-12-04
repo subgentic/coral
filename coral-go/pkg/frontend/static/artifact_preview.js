@@ -182,7 +182,7 @@ function _renderSandboxed(body, { url, content, name, isStale, marks }) {
 
 /** The preview of an HTML file with the person's choice about scripts (#14730): trusted (this exact version) runs them in the host frame; otherwise the plain preview gets the "Run scripts…" offer.
  *  Never throws and fails closed: a trust that cannot be read, a hash that does not match or a file over the preview budget leaves the plain preview. */
-async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
+async function _scriptsFor(body, { hex, content, name, server, board, ctx, once = false }) {
     try {
         const wrapper = body.querySelector('.artifact-linked-preview');
         if (!wrapper) return;
@@ -195,8 +195,10 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
             return w;
         };
         if (new TextEncoder().encode(content).byteLength > artifactPreviewBytes()) { scripts.drawNote(wrapper, artifactPreviewLimitText()); return; }
-        const offer = () => scripts.drawOffer(body.querySelector('.artifact-linked-preview') || wrapper, { hex, server, onTrusted: () => { _scriptsFor(body, { hex, content, name, server, board, ctx }); } });
-        if (!(await scripts.readTrust(hex, server))) { if (!ctx.isStale()) offer(); return; }
+        // remembered per record (#622): the view is the board the viewer was opened for; when the server cannot tell one record, Allow scripts runs them this once (`once`) and asks again next time
+        const view = { board }, again = ({ remembered } = {}) => { _scriptsFor(body, { hex, content, name, server, board, ctx, once: remembered === false }); };
+        const offer = () => scripts.drawOffer(body.querySelector('.artifact-linked-preview') || wrapper, { hex, server, view, onTrusted: again });
+        if (!once && !(await scripts.readTrust(hex, server, undefined, view))) { if (!ctx.isStale()) offer(); return; }
         if (ctx.isStale()) return;
         if ((await scripts.sha256Hex(content)) !== hex) { scripts.drawNote(wrapper, 'Scripts are off: Coral could not check that this is the version you trusted.'); return; }
         if (ctx.isStale()) return;
@@ -208,14 +210,15 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
             html: cleanedBody(content, { links: false }), name, hex, marks: marks ? { create: marks.createMarksController, announce: marks.announceMarks } : null,
             turnOff: async () => {
                 scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
-                const state = await scripts.writeTrust(hex, server, false);
+                const state = await scripts.writeTrust(hex, server, false, undefined, view);
                 if (ctx.isStale()) return;
                 const w = plain(state === false ? '' : 'Scripts are off here, but Coral could not save that. They may run again next time.');
-                scripts.drawOffer(w, { hex, server, onTrusted: () => { _scriptsFor(body, { hex, content, name, server, board, ctx }); } });
+                scripts.drawOffer(w, { hex, server, view, onTrusted: again });
                 redrawn();
             },
         });
         redrawn();
+        if (once) scripts.drawNote(body.querySelector('.artifact-linked-preview'), 'Scripts are on this time only: Coral cannot tell which copy of this file this is, so it will ask again next time.');
         scripts.forgetOlderVersions(hex, server, board);
         scripts.newerVersionExists(hex, server, board).then(newer => { if (newer && !ctx.isStale() && body.querySelector('.artifact-scripts-bar')) scripts.drawNote(body.querySelector('.artifact-linked-preview'), 'A newer version of this file exists. Scripts are off for it until you turn them on there.'); });
     } catch { /* the plain preview stays */ }

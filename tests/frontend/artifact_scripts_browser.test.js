@@ -53,8 +53,9 @@ const OTHER = 'cd'.repeat(32);
                     const t = /\\/api\\/artifacts\\/([a-f0-9]{64})\\/trust-preview/.exec(url);
                     if (t) { window.__trustCalls.push(method + ' ' + t[1]);
                         if (window.__trustMode === 'fail' && method === 'GET') return json({ error: 'boom' }, 500);
+                        if (window.__trustMode === 'once') return json({ id: t[1], trusted: method === 'PUT', remembered: false }); // #622: the server cannot tell one record (the same bytes twice): it remembers nothing
                         if (method === 'PUT') window.__trust.add(t[1]); if (method === 'DELETE') window.__trust.delete(t[1]);
-                        return json({ id: t[1], trusted: window.__trust.has(t[1]) }); }
+                        return json({ id: t[1], trusted: window.__trust.has(t[1]), remembered: true }); }
                     if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : (window.__versions || []));
                     if (/\\/api\\/artifacts\\/[a-f0-9]{64}/.test(url)) return Promise.resolve(new Response(window.__bodyBytes || window.__body, { status: 200, headers: { 'Content-Type': 'text/html' } }));
                     return orig(u, o); };
@@ -158,6 +159,18 @@ const OTHER = 'cd'.repeat(32);
             assert.ok(!(await q('.artifact-scripts-bar')), `${w}: a failed trust read means no scripts`);
             assert.equal(await frameText(true), null, `${w}: and no host frame`);
             await ev(`window.__trustMode = 'ok'`);
+
+            // 6b. #622, remembered per record: when the server cannot tell one record, Allow scripts runs them this once, says so, and the next open asks again
+            await ev(`window.__trust.clear(); window.__trustMode = 'once'`);
+            await open(); await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the offer (once)`, 10000);
+            await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+            await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, `${w}: on this once`, 10000);
+            { let ran = null; for (let i = 0; i < 200 && ran !== 'RAN'; i++) { ran = await frameText(true); if (ran !== 'RAN') await sleep(50); } assert.equal(ran, 'RAN', `${w}: the file's script ran this once`); }
+            assert.ok(/this time only/.test(await ev(`document.querySelector('#artifact-viewer').textContent`)), `${w}: the viewer says it is this time only`);
+            assert.ok(await ev(`window.__trustCalls.some(c => c.startsWith('PUT '))`), `${w}: the click was sent`);
+            await open(); await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the next open asks again`, 10000);
+            assert.ok(!(await q('.artifact-scripts-bar')), `${w}: and runs nothing`);
+            await ev(`window.__trustMode = 'ok'; window.__trust.add(${JSON.stringify(HEX)})`); // as step 6 left it: step 7 needs the digest trusted
 
             // 7. the bytes are not the trusted digest (a file changed under its name, or a swapped response): off, with the reason
             await ev(`window.__body = '<p id="o">swapped</p><script>1<\\/script>'`);

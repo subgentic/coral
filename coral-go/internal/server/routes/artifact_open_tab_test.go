@@ -116,7 +116,7 @@ func TestArtifactOpenInNewTabIsReadableForEveryType(t *testing.T) {
 	}
 }
 
-// An HTML file the owner trusted (artifact_preview_trust, the dialog's "Run this page's scripts") opens in the new tab under the policy of the trusted preview's frame; an untrusted one, a page with a bad
+// An HTML file the owner trusted (artifact_preview_trust_doc, per record (#622), the dialog's "Run this page's scripts") opens in the new tab under the policy of the trusted preview's frame; an untrusted one, a page with a bad
 // encoding and a file over the limit never get a script (task #23582). Every one has an opaque origin: no allow-same-origin.
 func TestArtifactOpenInNewTabRunsScriptsOnlyWhenTrusted(t *testing.T) {
 	t.Parallel()
@@ -153,7 +153,9 @@ func TestArtifactOpenInNewTabRunsScriptsOnlyWhenTrusted(t *testing.T) {
 	url, digest := upload("app.html", "<button>go</button><script>1</script>")
 	resp := open(url)
 	require.Equal(t, hubproxy.PreviewCSP, resp.Header.Get("Content-Security-Policy"))
-	_, err := h.db.Exec("INSERT INTO artifact_preview_trust (hex, trusted_at) VALUES (?, ?)", digest, "2026-12-01T00:00:00Z")
+	doc := trustDocOf(h.cfg.CoralDir(), digest, "", "") // the upload's one record (#622: trust is per record)
+	require.Regexp(t, `^[0-9a-f]{32}$`, doc)
+	_, err := h.db.Exec("INSERT INTO artifact_preview_trust_doc (doc_id, hex, trusted_at) VALUES (?, ?, ?)", doc, digest, "2026-12-01T00:00:00Z")
 	require.NoError(t, err)
 	resp = open(url)
 	csp := resp.Header.Get("Content-Security-Policy")

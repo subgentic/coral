@@ -1,6 +1,7 @@
 /* Run scripts in an HTML file's preview, only when the person says so (#14730, design v3). Loaded on demand (importOnce) by artifact_preview.js for the single-artifact viewer.
  *
- * Trust is one exact version of the file (its digest), kept on the computer that holds it (GET/PUT/DELETE /api/artifacts/{digest}/trust-preview, owner only). The page that
+ * Trust is one exact version of the file (its digest) in one record (#622: the document the viewer opened it as, never the digest alone: the same bytes from another team or uploader ask
+ * again), kept on the computer that holds it (GET/PUT/DELETE /api/artifacts/{digest}/trust-preview?board=|doc=, owner only). The page that
  * runs is artifact_host.html in a frame with sandbox="allow-scripts allow-forms" and nothing else: no same-origin access, no cookies, no popups, no top navigation, no device (allow=""). A form can run its own submit handler (a
  * sandbox without allow-forms drops the submit before the handler, task #23398) but never send anything: form-action 'none' in every policy. An in-memory storage shim stands in for localStorage/sessionStorage; what the page puts in
  * localStorage is also handed to Coral, which keeps it for this exact version of the file in the dashboard's own storage under a key of its own (the page never reads that storage, task #23398).
@@ -73,11 +74,21 @@ export function applyStoreChange(hex, m) {
     return true;
 }
 
-/** Is this digest trusted to run scripts? true only on a clean 200 `{trusted:true}`; anything else (an error, a refusal, a network failure, odd JSON) is false: it fails closed. */
-export async function readTrust(hex, server, fetchFn = serverFetch) {
+/** The view a trust is asked for (#622, remembered per record): `?board=` of the board the viewer was opened for, `doc=` of a record's document id when the caller has one; the server
+ *  finds the document from its own records. '' for neither (all the digest's records). */
+export function trustQuery({ doc = '', board = '' } = {}) {
+    const q = new URLSearchParams();
+    if (typeof doc === 'string' && /^[0-9a-f]{32}$/.test(doc)) q.set('doc', doc);
+    if (typeof board === 'string' && board) q.set('board', board);
+    const t = q.toString();
+    return t ? '?' + t : '';
+}
+
+/** Is this version, in this view's record, trusted to run scripts? true only on a clean 200 `{trusted:true}`; anything else (an error, a refusal, a network failure, odd JSON) is false: it fails closed. */
+export async function readTrust(hex, server, fetchFn = serverFetch, view = {}) {
     if (!HEX_RE.test(hex)) return false;
     try {
-        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview`, { cache: 'no-store' });
+        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview${trustQuery(view)}`, { cache: 'no-store' });
         if (!resp.ok) return false;
         const data = await resp.json();
         return data && data.trusted === true;
@@ -88,13 +99,20 @@ export async function readTrust(hex, server, fetchFn = serverFetch) {
 /** What a trusted page can and cannot do, said once: the question before scripts run and the bar while they do read the same words (task #23603; the saved data is task #23398's). */
 const SCRIPT_LIMITS = 'Scripts can send data out of this computer. Coral blocks ordinary web requests, cookies and files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.'; // #627: no policy stops WebRTC (Security, #626), so the words do not promise that nothing leaves
 
-export async function writeTrust(hex, server, on, fetchFn = serverFetch) {
+export async function writeTrust(hex, server, on, fetchFn = serverFetch, view = {}) {
+    const r = await writeTrustState(hex, server, on, fetchFn, view);
+    return r ? r.trusted : null;
+}
+
+/** writeTrust with whether the server remembered it: `remembered` is false when this view is not exactly one record (the same bytes from two teams or uploaders, or a bare link to
+ *  several): the scripts run this once and the viewer asks again next time (#622). null when the call failed. */
+export async function writeTrustState(hex, server, on, fetchFn = serverFetch, view = {}) {
     if (!HEX_RE.test(hex)) return null;
     try {
-        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview`, { method: on ? 'PUT' : 'DELETE' });
+        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview${trustQuery(view)}`, { method: on ? 'PUT' : 'DELETE' });
         if (!resp.ok) return null;
         const data = await resp.json();
-        return data && typeof data.trusted === 'boolean' ? data.trusted : null;
+        return data && typeof data.trusted === 'boolean' ? { trusted: data.trusted, remembered: data.remembered === true } : null;
     } catch { return null; }
 }
 
@@ -234,8 +252,9 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line, marks })
     return frame;
 }
 
-/** The offer under the plain preview's notice: "Allow scripts" opens a confirmation in place; Allow scripts trusts THIS version, then `onTrusted()` redraws. */
-export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFetch }) {
+/** The offer under the plain preview's notice: "Allow scripts" opens a confirmation in place; Allow scripts trusts THIS version in this view's record, then `onTrusted({ remembered })` redraws
+ *  (remembered false: the server could not tell one record, so the scripts run this once). */
+export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFetch, view = {} }) {
     const row = document.createElement('div');
     row.className = 'artifact-scripts-offer';
     const ask = button('Allow scripts', 'btn-small artifact-scripts-ask', () => { // one control, one name: the button, the confirmation and the ⋯ menu all say Allow scripts (walk 5 item 6, task #23400)
@@ -252,8 +271,8 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
             go.disabled = true;
             const fr = wrapper.querySelector('iframe'), n = wrapper.querySelector('.artifact-linked-notice');
             hold = { at: Date.now(), folded: !isPhoneLayout() && (!n || n.hidden || !n.getClientRects().length), top: fr ? fr.getBoundingClientRect().top - wrapper.getBoundingClientRect().top - grow : null };
-            const on = await writeTrust(hex, server, true, fetchFn);
-            if (on === true) onTrusted();
+            const on = await writeTrustState(hex, server, true, fetchFn, view);
+            if (on && on.trusted === true) onTrusted({ remembered: on.remembered });
             else { hold = null; go.disabled = false; msg.textContent = 'Could not turn scripts on. Nothing was changed.'; }
         });
         const cancel = button('Cancel', 'artifact-scripts-cancel', () => { if (notice && notice.dataset.was) notice.firstChild.nodeValue = notice.dataset.was; box.remove(); if (!row.contains(ask)) row.remove(); ask.hidden = false; ask.focus(); });
