@@ -89,3 +89,9 @@ try { window.__coralStatic = new URL('./', document.currentScript.src).pathname;
         if (by) step(by); else set(100);
     }, true);
 })();
+/* Row size (#24206): device-local and ready before the first list paints. */
+(function () {
+    var value = 'normal';
+    try { if (localStorage.getItem('coral-row-size') === 'compact') value = 'compact'; } catch (_) {}
+    document.documentElement.setAttribute('data-row-size', value);
+})();

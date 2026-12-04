@@ -1,3 +1,4 @@
+import { mountToggle } from './row_size_mount.js';
 const HJ = await importOnce('./hub_join.js');
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
@@ -565,6 +566,7 @@ function inboxNeedsToolbar() {
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
         for (const selector of ['.nl-visible-group', '.nl-show-tasks', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.insertBefore(control, tools.querySelector(':scope > .inbox-kind-control')); } // before Kind, which stays last and is not moved: its open menu stays open (task #22815)
     }
+    mountToggle(node.querySelector('.list-bar-search-row'));
     node.querySelector('.inbox-fold-all')?.sync();
     if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent, .inbox-fold-all')); extra.hidden = ledger; } // no robot and no Collapse all on Waiting on you (the Orchestrator's ruling): each goal group keeps its own chevron
 

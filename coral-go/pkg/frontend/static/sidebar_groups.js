@@ -6,6 +6,7 @@
  *
  * A tab registers a source: { keys(): the group keys as drawn, defaultFolded(): the keys folded until the reader chooses (optional), redraw(): draws the list again, table(key): { title, rows, node, signature }, isEmpty(): whether the tab's centre is
  * its empty page, showList() and empty(): back to the tab's own page }. A table may also carry { extra: { action, label, icon, title } }, one action button in its head; { chips: [{ action, data, label, count, pressed }], chipsLabel } filter chips above it; { empty: { line, hint } } for the line it is replaced by when it has no row; and { note } a line under it. Each source supplies its shared data_table node and a signature of its displayed rows. */
+import { mountToggle } from './row_size_mount.js';
 import { browserLocal } from './safe_storage.js';
 import { clearPhonePageName } from './phone_bar.js';
 import { escapeHtml, escapeAttr, showView } from './utils.js';
@@ -210,6 +211,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
         for (const x of tables) { const b = x.banner?.(); if (b) host.querySelector('.gt-toolbar')?.after(b); }
         for (const x of tables) { const f = x.foot?.(); if (f) (host.querySelector('.vl-panel') || host).append(f); } // a line under the page that is not part of the table (Needs you's alerts offer, #11837); a phone's panel holds the page
     }
+    for (const toolbar of host.querySelectorAll('.gt-toolbar')) mountToggle(toolbar);
     // The draw above established the signature; update counts and status in place.
     if (folderPage && bar?.node && host.contains(bar.node)) { // the head's count span only: drawing the head again would replace the h2 the keyboard may be on
         const head = bar.node.querySelector(':scope .inbox-folder-head'), n = folderPage.count === undefined ? folderPage.rows.length : folderPage.count, c = head && head.querySelector('.session-group-count');

@@ -7,6 +7,7 @@
  *   build({ label, placeholder, value, onSearch, pills, action })  -> the row element (a search field, the pills, the action)
  *   adopt(row, { pills, chips, action })                           -> puts the pills, the chips of the filters that are on and the action into a list bar's `.list-bar-search-row`
  *   pills: { label, items: [{ key, label, count }], more?: [{ key, label, count }], current, onPick(key) }                                       */
+import { mountToggle } from './row_size_mount.js';
 import { markHidden } from './visible_marks.js';
 import { revealSideways } from './reveal_sideways.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
@@ -59,16 +60,16 @@ function chipButton(c) {
 /** Put the pills and the action into a list bar's search row: [search][pills or select][Filters][More][action]. Called on every draw: what an earlier draw put there goes first. */
 export function adopt(row, { pills = null, chips = [], action = null } = {}) {
     for (const old of row.querySelectorAll('.team-tb-pills, .team-tb-select, .team-tb-chip, .team-tb-chips, .team-tb-action')) old.remove();
-    row.classList.add('team-toolbar-row');
-    const first = row.querySelector('.list-bar-chips-inrow') || row.querySelector('.list-bar-toggle') || row.querySelector('.list-bar-more');
+    row.classList.add('team-toolbar-row'); mountToggle(row);
+    const first = row.querySelector('.list-bar-chips-inrow, .row-size-toggle') || row.querySelector('.list-bar-toggle') || row.querySelector('.list-bar-more');
     if (pills) { const [group, select] = pillElements(pills); for (const e of [group, select]) { if (first) row.insertBefore(e, first); else row.append(e); } revealSideways(group.querySelector('[aria-pressed="true"]')); }
     // every filter that is on, one removable chip each (#7782), in the row itself after the pills (ellipsis when they do not fit), so the toolbar never changes height
     row.classList.toggle('team-toolbar-chips', chips.length > 0);
     if (chips.length) { const box = el('div', 'team-tb-chips'); for (const chip of chips) box.append(chipButton(chip)); // the row shows the first (css); "+N" stands for the rest, which the Filters panel lists
         if (chips.length > 1) { const more = el('button', 'goals-chip team-tb-chip team-tb-chip-more', `+${chips.length - 1}`); more.type = 'button'; const moreName = `${chips.length - 1} more filters are on: open the filters`; more.title = moreName; more.setAttribute('aria-label', moreName); more.addEventListener('click', () => row.querySelector('.list-bar-toggle, .list-bar-filter-btn')?.click()); box.append(more); }
-        row.insertBefore(box, row.querySelector('.list-bar-toggle, .list-bar-more, .team-tb-action')); } // in the row, after the pills, never on a line of its own (#9078)
+        row.insertBefore(box, row.querySelector('.row-size-toggle, .list-bar-toggle, .list-bar-more, .team-tb-action')); } // in the row, after the pills, never on a line of its own (#9078)
     if (action) { action.classList.add('team-tb-action'); row.append(action); }
-    return row;
+    mountToggle(row); return row;
 }
 
 /** A row of its own for a tab with no list bar: a search field in the list bar's make (so it looks and measures the same), then the pills, then the action. */
@@ -82,7 +83,7 @@ export function build({ id = '', label, placeholder, value = '', onSearch = null
     if (onSearch) q.addEventListener('input', () => { onSearch(q.value); const again = id && document.getElementById(id); if (again && again !== q) { again.focus({ preventScroll: true }); try { again.setSelectionRange(again.value.length, again.value.length); } catch { /* a search field has a caret */ } } }); // the tab is drawn again for the new text: the caret goes on in the new field
     if (pills) { const [group, select] = pillElements(pills); row.append(group, select); }
     if (action) { action.classList.add('team-tb-action'); row.append(action); }
-    return row;
+    mountToggle(row); return row;
 }
 
 /** The selection bar's place on the line (#7743): `node` goes in a span right after the search field and the row is marked `team-toolbar-selecting`, which hides the pills, the select, the chip, the Filters and More icons and the
