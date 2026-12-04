@@ -18,13 +18,13 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 )
 
-// The first-open launch (#23922) as the dashboard sends it (first_team.js launchBody): the Orchestrator alone, into <home>/coral-home/demo-team which Coral makes, in the mode that asks.
+// The first-open launch (#23922) as the dashboard sends it (first_team.js launchBody): the Orchestrator alone, into <home>/Coral/demo-team which Coral makes (task #24070), in the mode that asks.
 func firstTeamBody(home, agentType, board string) map[string]any {
 	member := map[string]any{"name": "Orchestrator", "agent_type": agentType, "permission_mode": "default", "prompt": "hello"}
 	if agentType == at.Codex {
 		member["flags"] = []any{"--permission-mode", "acceptEdits"} // Codex reads "default" as unattended (#21335): this is its mode that asks
 	}
-	return map[string]any{"board_name": board, "working_dir": filepath.Join(home, "coral-home", board), "create_dir": true, "agent_type": agentType,
+	return map[string]any{"board_name": board, "working_dir": filepath.Join(home, "Coral", board), "create_dir": true, "agent_type": agentType,
 		"agents": []any{member}}
 }
 
@@ -64,7 +64,8 @@ func TestTheFirstTeamStartsAskingWithNoNoticeAndNoSkipFlag(t *testing.T) {
 	}
 }
 
-// The folder: Coral makes it with git started in it; one that is already there is used as it is, with nothing changed in it.
+// The folder: Coral makes a team's folder with git started in it, under Coral (the first team's ~/Coral/demo-team, task #24070) and under coral-home (an install whose first team is there);
+// an agent's folder is made plain; one that is already there is used as it is, with nothing changed in it.
 func TestTheFirstTeamFolderIsMadeWithGitAndAnExistingOneIsLeftAlone(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
@@ -72,19 +73,25 @@ func TestTheFirstTeamFolderIsMadeWithGitAndAnExistingOneIsLeftAlone(t *testing.T
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	dir := filepath.Join(home, "coral-home", "demo-team")
-	msg, made := createSuggestedDirReport(dir, true)
+	for _, dir := range []string{filepath.Join(home, "Coral", "demo-team"), filepath.Join(home, "coral-home", "demo-team")} {
+		msg, made := createTeamDirReport(dir, true)
+		require.Equal(t, "", msg)
+		assert.True(t, made, "Coral made it: it may be trusted")
+		assert.DirExists(t, filepath.Join(dir, ".git"))
+		hooks, _ := os.ReadDir(filepath.Join(dir, ".git", "hooks"))
+		assert.Empty(t, hooks, "no template hooks are copied into a folder Coral trusts")
+	}
+	agentDir := filepath.Join(home, "Coral", "first-agent")
+	msg, made := createSuggestedDirReport(agentDir, true)
 	require.Equal(t, "", msg)
-	assert.True(t, made, "Coral made it: it may be trusted")
-	assert.DirExists(t, filepath.Join(dir, ".git"))
-	hooks, _ := os.ReadDir(filepath.Join(dir, ".git", "hooks"))
-	assert.Empty(t, hooks, "no template hooks are copied into a folder Coral trusts")
+	assert.True(t, made)
+	assert.NoDirExists(t, filepath.Join(agentDir, ".git"), "an agent's folder is made as it is")
 
-	old := filepath.Join(home, "coral-home", "theirs")
+	old := filepath.Join(home, "Coral", "theirs")
 	require.NoError(t, os.MkdirAll(old, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(old, "keep.txt"), []byte("mine"), 0o600))
 	require.NoError(t, os.Chtimes(old, time.Unix(1000, 0), time.Unix(1000, 0)))
-	msg, made = createSuggestedDirReport(old, true)
+	msg, made = createTeamDirReport(old, true)
 	require.Equal(t, "", msg)
 	assert.False(t, made, "not a folder this launch made: no trust is written for it")
 	entries, err := os.ReadDir(old)

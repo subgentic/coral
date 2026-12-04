@@ -54,16 +54,16 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             const s = await dirState('launch-dir');
             assert.ok(!/first-agent/.test(s.value) && !s.note, 'no folder is chosen for them: ' + JSON.stringify(s));
         });
-        await S.run('New team: the folder is ~/Coral/first-team with the same line', async () => {
+        await S.run('New team: the folder is ~/Coral/demo-team with the same line', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`);
             await clearRecents();
             await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, 'New team step 1', 8000);
             const s = await dirState('launch-team-dir', /Coral creates it for you/);
-            assert.ok(/[\\/]Coral[\\/]first-team$/.test(s.value) && s.note && s.described, JSON.stringify(s));
+            assert.ok(/[\\/]Coral[\\/]demo-team$/.test(s.value) && s.note && s.described, JSON.stringify(s));
             // #11865: the folder is said with ~ for the home folder (the user name is not the first thing read), the whole path is the tooltip, and the words say what the folder is for
             const win = /^[A-Za-z]:|\\/.test(s.value); // a Windows home: the path as the field holds it, ~ is not a convention there (the Operator's rule, v2.0.29)
-            assert.equal(s.text, `${win ? s.value : '~/Coral/first-team'}. The team's agents work in this folder. Coral creates it for you. Choose another folder to work on a project you already have.`, JSON.stringify(s));
+            assert.equal(s.text, `${win ? s.value : '~/Coral/demo-team'}. The team's agents work in this folder. Coral creates it for you. Choose another folder to work on a project you already have.`, JSON.stringify(s));
             // the rule itself, on any computer: ~ on a POSIX home, the real path on a Windows one
             assert.deepEqual(await ev(`import((window.__coralStatic || '/static/') + 'folder_suggestion.js').then(m => [m.tildeFolder('/Users/pat', '/Users/pat/Coral/x'), m.tildeFolder('C:\\\\Users\\\\Pat', 'C:\\\\Users\\\\Pat\\\\Coral\\\\x'), m.tildeFolder('', '/a/b'), m.tildeFolder('/Users/pat', '/work/other')])`), ['~/Coral/x', 'C:\\Users\\Pat\\Coral\\x', '/a/b', '/work/other'], 'the tilde form is for POSIX homes only');
             assert.equal(s.tip, s.value, 'the whole path is the tooltip');
@@ -78,13 +78,13 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await client.Input.insertText({ text: 'build-an-app' });
             await waitFor(`/build-an-app$/.test(document.getElementById('launch-team-dir').value)`, 'the folder takes the typed name', 4000).catch(() => {});
             const t = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('launch-team-dir-suggest').textContent, hidden: document.getElementById('launch-team-dir-suggest').hidden })`);
-            assert.ok(/[\\/]Coral[\\/]build-an-app$/.test(t.value) && /Coral\/build-an-app|build-an-app/.test(t.line) && !/first-team/.test(t.line), 'the folder and its line name the typed team: ' + JSON.stringify(t));
+            assert.ok(/[\\/]Coral[\\/]build-an-app$/.test(t.value) && /Coral\/build-an-app|build-an-app/.test(t.line) && !/demo-team/.test(t.line), 'the folder and its line name the typed team: ' + JSON.stringify(t));
         });
         await S.run('New team: typing a path into the suggested Folder replaces it, never appends to it (#16652)', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`);
             await clearRecents();
             await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
-            await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0 && /Coral[\\\\/]first-team$/.test(document.getElementById('launch-team-dir').value)`, 'the suggested folder', 8000);
+            await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0 && /Coral[\\\\/]demo-team$/.test(document.getElementById('launch-team-dir').value)`, 'the suggested folder', 8000);
             await ev(`(() => { const i = document.getElementById('launch-team-dir'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return true; })()`); // a caret at the end, as a click leaves it
             await client.Input.insertText({ text: '/tmp/mine' });
             const v = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('launch-team-dir-suggest').hidden })`);

@@ -205,7 +205,7 @@ document.addEventListener('team-first-task-changed', _syncTeamGate); // a CLI ch
 document.addEventListener('team-page-open', e => { const page = e.target.closest && e.target.closest('.team-page'); if (page && page.dataset.page) showTeamStep(page.dataset.page); });
 document.addEventListener('change', e => { if (e.target?.id === 'launch-team-dir') scheduleFolderTrust(e); });
 let _teamFolderGeneration = 0;
-document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER) offerSuggestion(document.getElementById('launch-team-dir'), document.getElementById('launch-team-dir-suggest'), e.target.value.trim() || 'first-team', { afterCoralMade: true }); if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
+document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER) offerSuggestion(document.getElementById('launch-team-dir'), document.getElementById('launch-team-dir-suggest'), e.target.value.trim() || 'demo-team', { afterCoralMade: true }); if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
 
 // Remove keeps the row aside for Undo (one removal back); a new removal, a template or a closed dialog makes the last one final.
 let _removedTeamAgent = null;
@@ -489,7 +489,7 @@ function _renderTeamDirRecents() {
     const box = document.getElementById('launch-team-dir-recents');
     if (!box) return;
     const dirs = getRecentDirs(_effectiveServer(launch.server)).slice(0, 3);
-    if (!box._pruned) { box._pruned = true; pruneMissingRecents(_effectiveServer(launch.server)).then(changed => { box._pruned = false; if (!changed) return; _renderTeamDirRecents(); const f = document.getElementById('launch-team-dir'); if (f && !f.value && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) offerSuggestion(f, document.getElementById('launch-team-dir-suggest'), document.getElementById('team-board-name')?.value.trim() || 'first-team', { afterCoralMade: true }); }).catch(() => { box._pruned = false; }); } // folders that are gone are dropped once per opening (#11336)
+    if (!box._pruned) { box._pruned = true; pruneMissingRecents(_effectiveServer(launch.server)).then(changed => { box._pruned = false; if (!changed) return; _renderTeamDirRecents(); const f = document.getElementById('launch-team-dir'); if (f && !f.value && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) offerSuggestion(f, document.getElementById('launch-team-dir-suggest'), document.getElementById('team-board-name')?.value.trim() || 'demo-team', { afterCoralMade: true }); }).catch(() => { box._pruned = false; }); } // folders that are gone are dropped once per opening (#11336)
     box.replaceChildren(...(dirs.length ? [Object.assign(document.createElement('span'), { className: 'launch-recent-label', textContent: 'Recent:' })] : []), ...dirs.map(d => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'btn btn-small launch-dir-recent'; b.title = d; b.dataset.dir = d; b.dataset.team = '1'; b.setAttribute('data-on-click', 'launch-dir-recent');
@@ -570,7 +570,7 @@ async function _initTeamForm() {
     if (dirInput) dirInput.value = '';
     if (launch.server !== LOCAL_SERVER) _resetDirInputs(['launch-team-dir'], launch.server, s, { switching: true });
     else if (s.default_working_dir && dirInput) dirInput.value = s.default_working_dir;
-    else if (dirInput) { delete dirInput.dataset.suggested; offerSuggestion(dirInput, document.getElementById('launch-team-dir-suggest'), 'first-team', { afterCoralMade: true }); } // a first team has a folder to say yes to (#11258), and so does one after the first agent: its own new folder beside the one Coral made (#11336)
+    else if (dirInput) { delete dirInput.dataset.suggested; offerSuggestion(dirInput, document.getElementById('launch-team-dir-suggest'), 'demo-team', { afterCoralMade: true }); } // the first-team card's folder too, ~/Coral/demo-team (task #24070); a first team has a folder to say yes to (#11258), and so does one after the first agent: its own new folder beside the one Coral made (#11336)
     if (dirInput && !dirInput.dataset.suggestWired) { dirInput.dataset.suggestWired = '1'; dirInput.addEventListener('input', () => syncSuggestionLine(dirInput, document.getElementById('launch-team-dir-suggest'))); }
 
     // Show worktree option when directory is a git repo (checked on the target server)

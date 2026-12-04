@@ -237,7 +237,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		takeBoardBack() // the question comes before anything is made: the board a new name made goes again
 		return
 	}
-	msg, madeDir := createSuggestedDirReport(body.WorkingDir, body.CreateDir, h.cfg.CoralRoot)
+	msg, madeDir := createTeamDirReport(body.WorkingDir, body.CreateDir, h.cfg.CoralRoot)
 	if msg == "" && body.CreateNewFolder && !body.CreateDir {
 		if msg = newFolderCallerRefusal(r); msg == "" {
 			// A folder the person typed and Coral made is NOT one Coral suggested: only the suggested folder is trusted without the tick (#11889). This one follows the Trust switch like any other folder (#12882:
