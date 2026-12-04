@@ -226,6 +226,26 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
         await waitFor(`!!document.querySelector('.ac-selbtn') && !document.querySelector('.ac-selbtn').hidden`, 'Add comment at 390 px', 5000);
         const phone = await ev(`(() => { const b = document.querySelector('.ac-selbtn').getBoundingClientRect(); return { right: b.right <= innerWidth, bottom: b.bottom <= innerHeight }; })()`);
         check('at 390 px Add comment shows inside the screen', phone.right && phone.bottom, JSON.stringify(phone));
+        // section 6 of the note: on a phone, element mode is a tap, then a tap again to confirm (a long press selecting a word is a phone's own gesture: desktop Chrome's emulation opens a menu instead, so it is not driven here)
+        const at390 = async (sel) => {
+            const box = await inFile(PLAIN, `(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + Math.min(12, r.width / 2), y: r.top + r.height / 2 }; })()`);
+            const frame = await ev(`(() => { const f = [...document.querySelectorAll('#artifact-viewer iframe')].find(f => ${PLAIN}.test(f.src)); const r = f.getBoundingClientRect(); return { x: r.left, y: r.top }; })()`);
+            return { x: frame.x + box.x, y: frame.y + box.y };
+        };
+        const tap = async ({ x, y }) => { await Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); };
+        await ev(`document.querySelector('.ac-selbtn').hidden = true; true`);
+        await ev(`document.querySelector('#artifact-viewer .ac-element-mode').click(); true`);
+        const tcell = await at390('#t1');
+        const onTop = await ev(`(() => { const e = document.elementFromPoint(${tcell.x}, ${tcell.y}); return !!e && e.tagName === 'IFRAME'; })()`);
+        check('390: in element mode the preview is not under the sheet', onTop === true);
+        await tap(tcell);
+        await new Promise(r => setTimeout(r, 400)); // sleep-ok: the first tap only outlines, so there is no event to wait for
+        check('390: the first tap opens no composer', await ev(`!document.querySelector('.ac-panel .ac-composer .ac-quote')`) === true);
+        await tap(tcell);
+        await waitFor(`!!document.querySelector('.ac-panel .ac-composer .ac-quote')`, '390: the composer on the cell', 5000);
+        check('390: the second tap on the same block opens the composer on it', await ev(`document.querySelector('.ac-panel .ac-composer .ac-quote').textContent`) === '4 min');
+        await ev(`(() => { const c = [...document.querySelectorAll('.ac-panel .ac-composer button')].find(b => /cancel/i.test(b.textContent)); if (c) c.click(); return true; })()`);
+        await waitFor(`!document.querySelector('.ac-panel .ac-composer .ac-quote')`, '390: the composer closed', 5000);
         await Emulation.setTouchEmulationEnabled({ enabled: false });
     } catch (e) { console.error(e); results.push(false); }
     finally { await guard.restore().catch(() => {}); try { await client.close(); } catch (_) {} }

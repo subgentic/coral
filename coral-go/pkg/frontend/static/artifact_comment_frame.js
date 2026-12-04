@@ -32,7 +32,7 @@ export function bindFrameComments(ctl, wrapper, api) {
     ctl.on.click = id => { if (!live() || composing()) return; api.fromMark(id); };
     ctl.on.rects = () => { if (!composing()) api.render(); }; // only on a change of what is placed (the controller), never under an open composer: closing it draws the panel again anyway
     ctl.on.mode = m => { syncButton(m); };
-    function setMode(m) { ctl.setMode(m); syncButton(m); }
+    function setMode(m) { ctl.setMode(m); syncButton(m); if (m === 'element') api.drawing?.(); } // a phone's sheet steps aside while a block is chosen
     function syncButton(m) { if (modeBtn) { modeBtn.setAttribute('aria-pressed', String(m === 'element')); modeBtn.classList.toggle('btn-primary', m === 'element'); } }
     function drawButton() {
         if (modeBtn || !wrapper) return;

@@ -310,3 +310,16 @@
 
 /* A change request has its own composer; saved inline drafts stay visible. */
 [data-review-form-open] .ac-panel :is(.ac-composer, .ac-draft-bar) { display: none; }
+/* a picture's areas (#622 step 4): the layer follows the picture's zoom and pan (artifact_comment_image.js places each area from the picture's box) */
+.image-pane-frame.ac-area-host { position: relative; }
+.ac-area-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.ac-area { position: absolute; box-sizing: border-box; padding: 0; margin: 0; border: 2px solid var(--accent); border-radius: 2px; background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: auto; cursor: pointer; }
+.ac-area.ac-area-active { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 22%, transparent); }
+.ac-area.ac-area-new { border-style: dashed; pointer-events: none; }
+.ac-area.ac-area-flash { animation: ac-area-flash 1.2s ease-out 1; }
+@keyframes ac-area-flash { from { box-shadow: 0 0 0 6px color-mix(in srgb, var(--warning) 60%, transparent); } to { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .ac-area.ac-area-flash { animation: none; } }
+.ac-area-mode .image-pane-frame, .ac-area-mode .ac-area { cursor: crosshair; }
+.ac-area-mode-btn { position: absolute; top: 18px; left: 18px; z-index: 2; }
+.ac-area-thumb { position: relative; overflow: hidden; margin: 4px 0; border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); background: var(--bg-secondary); }
+.ac-area-thumb img { position: absolute; max-width: none; max-height: none; }

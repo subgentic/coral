@@ -26,7 +26,7 @@ export function createComposer({ st, render, run, ownHex }) {
         const review = !elsewhere && st.reviewDrafts?.snapshot().data?.drafts_supported ? st.reviewDrafts : null;
         const box = el('form', 'ac-composer'); box.noValidate = true; if (automatic) box.dataset.idleWhole = '';
         if (review && cm.anchor?.whole) box.append(el('h4', 'ac-whole-label', 'Whole-document comment'));
-        else if (cm.anchor) { const a = cm.anchor; const q = el('blockquote', 'ac-quote', cm.atS != null ? `Video: ${cm.timeLabel || cm.atS + ' seconds'}` : a.whole ? 'The whole document' : a.quote); box.append(q); }
+        else if (cm.anchor) { const a = cm.anchor; const q = el('blockquote', 'ac-quote', cm.atS != null ? `Video: ${cm.timeLabel || cm.atS + ' seconds'}` : a.whole ? 'The whole document' : a.region && !a.quote ? 'An area of the picture' : a.quote); box.append(q); }
         const ta = el('textarea', 'field ac-input'); ta.rows = 3; ta.maxLength = BODY_MAX; ta.value = cm.draft != null ? cm.draft : (editOf ? editOf.body : ''); // what was typed wins over the saved text once typing started, so a redraw (a reply that arrived) keeps an edit's words (#13299)
         ta.setAttribute('aria-label', editOf ? 'Edit your comment' : cm.parentId != null ? 'Your reply' : 'Your comment'); ta.placeholder = cm.parentId != null ? 'Write a reply…' : 'Add a comment…';
         const sends = /Mac/.test(navigator.platform) ? '⌘ Return' : 'Ctrl+Enter', words = () => `${ta.value.length} / ${BODY_MAX}`; // the count is only the count: the shortcut is said once, in the line under the box (#16399; it was said twice, in two spellings)

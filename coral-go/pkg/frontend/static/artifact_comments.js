@@ -9,6 +9,7 @@ const { buildAnchor } = await importOnce('./artifact_anchor.js');
 const api = await importOnce('./artifact_comments_api.js');
 const bidi = await importOnce('./bidi_marks.js').catch(() => null); // another person's text: their bidirectional controls are shown, not applied (#14113, #14241); if the module cannot load the text is drawn unmarked rather than the drawer failing
 const markBidi = bidi ? bidi.markBidi : el => el, bidiWritten = bidi ? bidi.bidiWritten : t => String(t == null ? '' : t), bidiStripped = bidi ? bidi.bidiStripped : t => String(t == null ? '' : t);
+const AREA_WORDS = 'An area of the picture'; // a comment on an area of a picture has no quote (#622 step 4)
 const nameOf = c => c.authorName || c.authorId || 'unknown', nameSaid = c => bidiWritten(nameOf(c)); // nameSaid: for a label or a tooltip, where a mark cannot be drawn
 const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in a comment is a link (#11416)
 const { createAsk } = await importOnce('./artifact_comment_ask.js');
@@ -368,7 +369,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (c.fromVersion != null) {
                 const g = groupOf(c);
                 if (g === 'main') m.append(el('span', 'ac-from', `from v${c.fromVersion}`)); // muted text, not a pill
-                else m.append(el('span', 'chip ac-pill ac-pill-orphan', g === 'look' ? 'text appears twice' : 'text no longer present'));
+                else m.append(el('span', 'chip ac-pill ac-pill-orphan', g === 'look' ? 'text appears twice' : a.region ? 'area not placed' : 'text no longer present'));
             } else if (st.orphan.has(c.id)) m.append(el('span', 'chip ac-pill ac-pill-orphan', 'text changed'));
             if (opts.outdated && opts.outdated(c)) m.append(el('span', 'chip ac-pill ac-pill-orphan', 'outdated')); // a comment on an agent's diff whose lines are no longer in it (#12536): kept, never dropped, and never sent again
             if (!c.deleted && c.can.resolve) {
@@ -381,7 +382,12 @@ export function attachComments(dialog, body, host, opts = {}) {
         else main.append(m);
         main.append(editing(c) || (c.deleted ? el('p', 'ac-body ac-deleted', 'Comment deleted') : markBidi(linkArtifactRefsIn(el('p', 'ac-body', c.body), { server: st.server })))); // another person's words: their bidirectional controls are shown, not applied, and the text is its own isolate (#14113)
         if (!c.deleted && c.images && c.images.length && !editing(c)) main.append(pictures(c));
-        if (top && c.fromVersion != null && c.carried !== 'found') main.append(el('p', 'ac-from ac-from-note', groupOf(c) === 'look' ? `From v${c.fromVersion}. The quote is in this version more than once, so it is not pinned to either.` : `On v${c.fromVersion}. Its text is not in this version.`));
+        if (top && c.fromVersion != null && c.carried !== 'found') main.append(el('p', 'ac-from ac-from-note', groupOf(c) === 'look' ? `From v${c.fromVersion}. The quote is in this version more than once, so it is not pinned to either.` : (c.anchor || {}).region ? `On v${c.fromVersion}. This version's picture is another size, so the area is not placed on it.` : `On v${c.fromVersion}. Its text is not in this version.`));
+        if (top && c.fromVersion != null && c.carried !== 'found' && (c.anchor || {}).region && c.artifactId) { // the area, cut from the picture it was drawn on (#622 step 4)
+            const slot = el('div', 'ac-area-thumb-slot'), r = c.anchor.region, url = api.commentImageUrl(c.artifactId, st.server);
+            main.append(slot);
+            importOnce('./artifact_comment_image.js').then(mod => { if (slot.isConnected) slot.replaceWith(mod.areaThumb(url, r)); }).catch(() => slot.remove());
+        }
         main.append(actions(c, top));
         if (top && !canAsk(c) && sendOffThroughHub(c)) main.append(el('p', 'ac-note ac-send-help ac-send-hub', api.SEND_NOT_THROUGH_HUB)); // a phone through the Hub, switched off there: said, not missing (#19854)
         if (top && canAsk(c)) { const sp = el('p', 'ac-note ac-ask-status'); fillStatus(sp, c.id); main.append(sp); } // does the agent have it? said at rest, under the comment: the actions row is hidden until hover
@@ -402,7 +408,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         // ac-composing: a card with its reply box open keeps its actions row when the box loses the focus, so nothing under it moves between a press and its release (#12301)
         const li = el('li', 'ac-card' + (st.active === c.id ? ' ac-active' : '') + (c.resolved ? ' ac-resolved' : '') + (st.composing && st.composing.parentId === c.id ? ' ac-composing' : '')); li.dataset.id = String(c.id); li.setAttribute('aria-label', `Comment by ${nameSaid(c)}`); li.setAttribute('role', 'group');
         const a = c.anchor || {};
-        const q = markBidi(el('blockquote', 'ac-quote' + (st.orphan.has(c.id) ? ' ac-orphan' : ''), st.video && c.atS != null ? `Video: ${stampRange(c)}` : a.whole ? (opts.words?.quote || 'The whole document') : a.quote || '')); // the quoted text is the commenter's too (#14113)
+        const q = markBidi(el('blockquote', 'ac-quote' + (st.orphan.has(c.id) ? ' ac-orphan' : ''), st.video && c.atS != null ? `Video: ${stampRange(c)}` : a.whole ? (opts.words?.quote || 'The whole document') : a.region && !a.quote ? AREA_WORDS : a.quote || '')); // the quoted text is the commenter's too (#14113)
         li.append(q);
         li.append(entry(c, true));
         for (const r of replies) li.append(entry(r, false));
@@ -544,8 +550,9 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (lifetime !== st.lifetime || st.frameCtl !== ctl || !ctl.frame.isConnected) return;
             st.frame = m.bindFrameComments(ctl, wrapper, {
                 st, threads, groupOf, render,
+                drawing: () => { if (isPhoneLayout()) setSheet(false, { force: true }); }, // a phone's sheet covers the preview: it steps aside while a block is chosen, and opens again on the composer
                 placeSelButton, hideSelButton: () => { selBtn.hidden = true; },
-                compose: anchor => { st.composing = { anchor }; st.error = ''; selBtn.hidden = true; userSet(true); render(); focusComposer(); },
+                compose: anchor => { st.composing = { anchor }; st.error = ''; selBtn.hidden = true; userSet(true); setSheet(true); render(); focusComposer(); },
                 fromMark: id => { st.active = id; st.scrollCard = true; paint(false); userSet(true); syncThread(id); },
             });
             st.frame.sync();
@@ -553,6 +560,23 @@ export function attachComments(dialog, body, host, opts = {}) {
     }
     const unbindFrame = () => { st.frame?.detach(); st.frame = null; st.frameCtl = null; st.frameSel = null; };
     body.addEventListener('coral-marks-ready', e => bindFrame(e.target));
+    // ── a picture's areas (#622 step 4): "Comment on an area", and the open comments' areas drawn over it; it takes the frame's seam (placed, show, sync, detach)
+    function bindImage() {
+        const img = body.querySelector('.image-panes:not(.image-panes-compare) .image-pane-frame img');
+        if (!img || st.frameCtl === img || /^data:image\/svg/i.test(img.getAttribute('src') || '')) return; // an SVG takes no area (the server measures PNG, JPEG, GIF and WebP)
+        st.frame?.detach(); st.frame = null; st.frameSel = null; st.frameCtl = img;
+        const lifetime = st.lifetime;
+        importOnce('./artifact_comment_image.js').then(m => {
+            if (lifetime !== st.lifetime || st.frameCtl !== img || !img.isConnected) return;
+            st.frame = m.bindImageComments(img.closest('.image-pane-frame'), img, {
+                st, threads, groupOf,
+                drawing: () => { if (isPhoneLayout()) setSheet(false, { force: true }); }, // a phone's sheet covers the picture: it steps aside while the area is drawn, and opens again on the composer
+                compose: anchor => { st.composing = { anchor }; st.error = ''; selBtn.hidden = true; userSet(true); setSheet(true); render(); focusComposer(); },
+                fromMark: id => { st.active = id; st.scrollCard = true; paint(false); userSet(true); syncThread(id); },
+            });
+            st.frame.sync();
+        }).catch(() => { /* no areas: whole-document comments as before */ });
+    }
 
     // ── the Comment button by a selection
     let selTimer = 0;
@@ -719,6 +743,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         async docWhole() {
             st.source = ''; st.text = false; st.whole = true;
             bindFrame(body.querySelector('.artifact-linked-preview'));
+            bindImage();
             const video = body.querySelector('video'), hex = st.hex, lifetime = st.lifetime;
             if (video && !st.video) {
                 try {
