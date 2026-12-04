@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/subgentic/coral/internal/shellkill"
+	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // MatchCommand is the first of the patterns a Bash call's command claims a resource by, or "", false. A pattern is words that must appear IN ORDER in ONE simple command of the call, the first being the
@@ -194,4 +195,25 @@ func hasWrapper(command string) bool {
 		}
 	}
 	return false
+}
+
+// Route is where a command lands: the resource whose pattern it matched, that pattern, and the program that matched (never the command).
+type Route struct {
+	Resource resourcequeue.Resource
+	Pattern  string
+	Program  string
+}
+
+// RouteCommand picks the resource the hook claims for command among all: the first resource whose patterns match, except that a pattern kept on a plain resource (the Mac's own) wins over a pool's (#13751).
+// The hook and `coral-board resource route` both use it, so the dry table is the real routing. ok false: nothing matches, the command runs as it is.
+func RouteCommand(command string, all []resourcequeue.Resource) (Route, bool) {
+	var best Route
+	for _, r := range all {
+		if p, words, hit := matchWords(command, r.Match); hit {
+			if best.Pattern == "" || (len(best.Resource.Members) > 0 && len(r.Members) == 0) {
+				best = Route{Resource: r, Pattern: p, Program: words}
+			}
+		}
+	}
+	return best, best.Pattern != ""
 }

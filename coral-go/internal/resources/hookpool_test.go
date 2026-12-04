@@ -21,7 +21,7 @@ func poolRig(t *testing.T) *hookRig {
 	q := g.m.Queue()
 	require.NoError(t, q.Remove("mac-heavy"))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mac-heavy", Slots: 1, Machine: "Mac", Where: resourcequeue.WhereHere, MaxLease: 30 * time.Minute, Match: []string{"node run_cdp_suites.mjs"}})) // the Mac-only patterns live on the Mac's own resource
-	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mini", Slots: 1, Machine: "Mini", Where: resourcequeue.WhereRemote, MaxLease: 10 * time.Minute}))
+	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mini", Slots: 1, Machine: "Mini", Where: resourcequeue.WhereRemote, Facts: map[string]string{"runner": "yes"}, MaxLease: 10 * time.Minute}))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "heavy", Members: []string{"mac-heavy", "mini"}, Match: []string{"go test ./..."}}))
 	g.agents["s-d"] = "Agent D"
 	return g
@@ -115,7 +115,7 @@ func TestAMemberWhoseResourceSaysRemoteIsRedirectedWhateverItIsCalled(t *testing
 	q := g.m.Queue()
 	require.NoError(t, q.Remove("mac-heavy"))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "studio", Slots: 1, Machine: "Mac", Where: resourcequeue.WhereHere, MaxLease: 30 * time.Minute}))
-	require.NoError(t, q.Define(resourcequeue.Resource{Key: "box2", Slots: 1, Machine: "Mini", Where: resourcequeue.WhereRemote, MaxLease: 30 * time.Minute})) // named otherwise: its definition says remote
+	require.NoError(t, q.Define(resourcequeue.Resource{Key: "box2", Slots: 1, Machine: "Mini", Where: resourcequeue.WhereRemote, Facts: map[string]string{"runner": "yes"}, MaxLease: 30 * time.Minute})) // named otherwise: its definition says remote
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "heavy", Members: []string{"studio", "box2"}, Match: []string{"go test ./..."}}))
 	require.Equal(t, "", g.h.Before(t.Context(), "s-a", "s-a", "call-1", heavy), "the first member is a Mac: it runs")
 	msg := g.h.Before(t.Context(), "s-b", "s-b", "call-2", heavy)
@@ -138,7 +138,7 @@ func TestAMemberWhoseResourceSaysNothingIsUnknownNotLocal(t *testing.T) {
 	q := g.m.Queue()
 	require.NoError(t, q.Remove("mac-heavy"))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "one", Slots: 1, Machine: "Mac", Where: resourcequeue.WhereHere, MaxLease: 30 * time.Minute}))
-	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mini", Slots: 1, Machine: "Mini", MaxLease: 30 * time.Minute}))
+	require.NoError(t, q.Define(resourcequeue.Resource{Key: "mini", Slots: 1, Machine: "Mini", Facts: map[string]string{"runner": "yes"}, MaxLease: 30 * time.Minute}))
 	require.NoError(t, q.Define(resourcequeue.Resource{Key: "heavy", Members: []string{"one", "mini"}, Match: []string{"go test ./..."}}))
 	require.Equal(t, "", g.h.Before(t.Context(), "s-a", "s-a", "call-1", heavy))
 	msg := g.h.Before(t.Context(), "s-b", "s-b", "call-2", heavy)

@@ -20,6 +20,7 @@ import (
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/heavy"
+	"github.com/subgentic/coral/internal/resources"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
@@ -44,7 +45,8 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
   resource remove <name>                          The Operator or an Orchestrator
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
-  resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry`
+  resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
+  resource route [--usual | -- <command>]          Dry run, nothing is claimed or run: which resource the shell hook would claim for a command (or for the usual test commands), and why`
 
 // resourcePoll is how often a waiting claim looks again; a test shortens it.
 var resourcePoll = 3 * time.Second
@@ -87,6 +89,8 @@ func cmdResource() {
 		resourceMove(rest)
 	case "kick":
 		resourceKick(rest)
+	case "route":
+		resourceRoute(rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown resource command: "+sub)
 		fmt.Fprintln(os.Stderr, resourceUsageText)
@@ -130,6 +134,7 @@ type resView struct {
 	Facts       map[string]string `json:"facts"`
 	Weight      int               `json:"weight"`
 	Needs       []string          `json:"needs"`
+	Match       []string          `json:"match"`
 	Stats       *resStats         `json:"stats"`
 	Holders     []resEntry        `json:"holders"`
 	Queue       []resEntry        `json:"queue"`
@@ -783,4 +788,82 @@ func refuseRunOnByHand(shown, name string) bool {
 	}
 	fmt.Fprintln(os.Stderr, plainText(shown)+" is a Windows machine and takes no --run: nothing was claimed and nothing was run. Claim it without --run and work by hand (tools/devops/frontier.md): coral-board resource claim "+plainText(shown)+" --wait")
 	return true
+}
+
+// usualCommands are the test commands the team types: the dry routing table (task #24196) shows where each lands.
+var usualCommands = []string{
+	"go test ./...",
+	"cd coral-go && go test ./internal/board",
+	"go test -run TestX ./internal/server/routes",
+	"cd tests/frontend && node run_cdp_suites.mjs --only inbox",
+	"cd tests/frontend && npm run test:cloud",
+	"npm --prefix tests/frontend run test:cloud",
+	"bash tests/stress/run.sh",
+	"make test",
+	"git status",
+}
+
+// routeLine says where one command lands, as the hook would route it: the resource and pattern, and for a pool the boxes it may be given (a remote box only with runner=yes).
+func routeLine(command string, all []resView) string {
+	rs := make([]resourcequeue.Resource, len(all))
+	byName := map[string]resView{}
+	for i, v := range all {
+		rs[i] = resourcequeue.Resource{Key: v.Name, Match: v.Match, Members: v.Members}
+		byName[v.Name] = v
+	}
+	r, ok := resources.RouteCommand(command, rs)
+	if !ok {
+		return "no resource: runs as typed"
+	}
+	out := fmt.Sprintf("%s (pattern %q)", r.Resource.Key, r.Pattern)
+	if len(r.Resource.Members) == 0 {
+		return out + ": this machine only"
+	}
+	pool := byName[r.Resource.Key]
+	var ok2, no []string
+	for _, m := range r.Resource.Members {
+		mv := byName[m]
+		switch {
+		case !resourcequeue.Meets(mv.Facts, pool.Needs):
+			no = append(no, m+" (lacks "+strings.Join(pool.Needs, ", ")+")")
+		case mv.Where != resourcequeue.WhereHere && mv.Facts[resourcequeue.RunnerFact] != "yes":
+			no = append(no, m+" (no runner=yes)")
+		default:
+			ok2 = append(ok2, m)
+		}
+	}
+	list := func(l []string) string {
+		if len(l) == 0 {
+			return "none"
+		}
+		return strings.Join(l, ", ")
+	}
+	return out + ": pool; may be given " + list(ok2) + "; not " + list(no)
+}
+
+// resourceRoute is `resource route`: a dry run of the shell hook's routing.
+func resourceRoute(rest []string) {
+	data, status, err := resourceCall("GET", "", nil)
+	if err != nil || status != http.StatusOK {
+		resourceFail("Could not list the resources", err, status, data)
+		return
+	}
+	var out struct {
+		Resources []resView `json:"resources"`
+	}
+	if json.Unmarshal(data, &out) != nil {
+		resourceFail("Could not read the resources", nil, status, data)
+		return
+	}
+	switch {
+	case len(rest) == 1 && rest[0] == "--usual":
+		for _, c := range usualCommands {
+			fmt.Printf("%-62s -> %s\n", c, routeLine(c, out.Resources))
+		}
+	case len(rest) >= 2 && rest[0] == "--":
+		fmt.Println(routeLine(strings.Join(rest[1:], " "), out.Resources))
+	default:
+		fmt.Fprintln(os.Stderr, resourceUsageText)
+		exitFn(1)
+	}
 }
