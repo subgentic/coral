@@ -61,6 +61,13 @@ func resourceCall(method, path string, body any) ([]byte, int, error) {
 	return apiCallRawAt("/api", method, "/resources"+path, body, 30*time.Second)
 }
 
+// renewCallTimeout bounds one renew (task #24259): a run waits for its renewer before it gives the slot back, so a renew that hangs on a stuck server must not hold the release for the usual 30 seconds.
+var renewCallTimeout = 15 * time.Second
+
+func renewCall(path string, body any) ([]byte, int, error) {
+	return apiCallRawAt("/api", "POST", "/resources"+path, body, renewCallTimeout)
+}
+
 func cmdResource() {
 	args := os.Args[2:]
 	if len(args) == 0 {
@@ -533,7 +540,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				if data, status, err := resourceCall("POST", "/"+name+"/renew", map[string]any{"subscriber_id": me}); err == nil && status == http.StatusConflict {
+				if data, status, err := renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me}); err == nil && status == http.StatusConflict {
 					lostWhy = lostReason(data)
 					close(lost)
 					cancelRun()
@@ -551,7 +558,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			defer safego.Recover("resource/stage")
 			defer close(sent)
 			for words := range stages {
-				_, _, _ = resourceCall("POST", "/"+name+"/renew", map[string]any{"subscriber_id": me, "stage": words})
+				_, _, _ = renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me, "stage": words})
 			}
 		}()
 		stage := func(st string) {

@@ -17,23 +17,31 @@ import (
 // #13613: coral-board resource, against a stub of the routes.
 
 type resStub struct {
-	mu       sync.Mutex
-	reqs     []string
-	bodies   []map[string]any
-	claims   int
-	grantAt  int // the claim that is granted (1: at once)
-	status   int
-	respText string
-	lease    string // the granted entry's lease_until, when set (#18488)
-	how      string // the answer to GET /api/resources/<name> when set (#17560)
-	entry    string // the granted entry's JSON, when set (#20221: where it runs)
-	goneAt   int    // from this claim on, a claim that names its place (poll_entry) is answered 410 cancelled (#20345)
+	mu         sync.Mutex
+	reqs       []string
+	bodies     []map[string]any
+	claims     int
+	grantAt    int // the claim that is granted (1: at once)
+	status     int
+	respText   string
+	lease      string // the granted entry's lease_until, when set (#18488)
+	how        string // the answer to GET /api/resources/<name> when set (#17560)
+	entry      string // the granted entry's JSON, when set (#20221: where it runs)
+	releasedAt time.Time
+	hangRenew  time.Duration // a renew is answered only after this long (#24259: a stuck server)
+	goneAt     int           // from this claim on, a claim that names its place (poll_entry) is answered 410 cancelled (#20345)
 }
 
 func (s *resStub) handler(w http.ResponseWriter, r *http.Request) {
+	if s.hangRenew > 0 && strings.HasSuffix(r.URL.Path, "/renew") {
+		time.Sleep(s.hangRenew) // before the lock: the other calls go on
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reqs = append(s.reqs, r.Method+" "+r.URL.Path)
+	if strings.HasSuffix(r.URL.Path, "/release") {
+		s.releasedAt = time.Now()
+	}
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	s.bodies = append(s.bodies, body)
@@ -336,6 +344,24 @@ func TestAClaimWithRunKeepsTheSlotWhileTheCommandRunsAndGivesItBackAtItsEnd(t *t
 	}
 	if !strings.Contains(out, "given back (exit 0)") {
 		t.Fatalf("it says it gave the slot back: %q", out)
+	}
+}
+
+// #24259: a renew that hangs on a stuck server is cut off at renewCallTimeout, so the release that waits for the renewer is not held for long.
+func TestAStuckRenewDoesNotHoldTheReleaseBeyondItsTimeout(t *testing.T) {
+	prevF, prevT := heavyRenewFloor, renewCallTimeout
+	heavyRenewFloor, renewCallTimeout = 20*time.Millisecond, 300*time.Millisecond
+	defer func() { heavyRenewFloor, renewCallTimeout = prevF, prevT }()
+	s := &resStub{grantAt: 1, lease: time.Now().Add(150 * time.Millisecond).UTC().Format(time.RFC3339Nano), hangRenew: 3 * time.Second}
+	start := time.Now()
+	out, exited := runResource(t, s, "claim", "mac-heavy", "--wait", "--run", "--", "sleep 0.3; echo ran-under-claim")
+	if exited || !strings.Contains(out, "ran-under-claim") {
+		t.Fatalf("exited=%v out=%q", exited, out)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if d := s.releasedAt.Sub(start); s.releasedAt.IsZero() || d > 2*time.Second {
+		t.Fatalf("the release came %v after the start, held by a hung renew (the renew bound is 300ms, the hang 3s)", d)
 	}
 }
 
