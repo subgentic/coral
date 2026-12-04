@@ -24,10 +24,13 @@ const BASE = require('./test_base').BASE;
    const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${name}-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
    await shot(before?'before':'after');
    if(!before && width===390) {
-    await ev(`(()=>{const b=document.querySelector('.artifact-viewer-details');b.hidden=false;b.setAttribute('aria-expanded','true');return true})()`);
-    await waitFor(`(()=>{const mid=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2};return Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-share'))<=8&&Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-more'))<=8})()`, 'name, Share and More keep the same phone row with Details expanded');
+    await waitFor(`(()=>{const b=document.querySelector('.artifact-viewer-details');return b&&!b.hidden&&b.getClientRects().length})()`, 'Details is available');
+    await ev(`document.querySelector('.artifact-viewer-details').click();true`);
+    await waitFor(`document.querySelector('.artifact-viewer-details').getAttribute('aria-expanded')==='true'`, 'Details is actually expanded');
+    await require('./helpers/wait').waitFor(ev,`(()=>{const mid=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2};return Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-share'))<=8&&Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-more'))<=8})()`, 'name, Share and More keep the same phone row with Details expanded', {diag: `JSON.stringify([...document.querySelector('.artifact-viewer-header').children].map(e=>({cls:e.className,box:e.getBoundingClientRect().toJSON(),order:getComputedStyle(e).order,display:getComputedStyle(e).display})))`});
     await shot('phone-details');
-    await ev(`(()=>{const b=document.querySelector('.artifact-viewer-details');b.hidden=true;b.setAttribute('aria-expanded','false');return true})()`);
+    await ev(`document.querySelector('.artifact-viewer-details').click();true`);
+    await waitFor(`document.querySelector('.artifact-viewer-details').getAttribute('aria-expanded')==='false'`, 'Details closes');
    }
    const preview = async () => {
     await ev(`(async()=>{const {state}=await import(${S}+'state.js');const {showView}=await import(${S}+'utils.js');window.__m.add('share-preview','P',4,{sleeping:false,session_id:'share-preview-id'});state.currentSession={type:'live',name:'share-preview',session_id:'share-preview-id',agent_type:'claude'};showView('live-session-view');window.PP=await import(${S}+'preview_pane.js');window.PP.setPreviewSession('share-preview-id');window.PP.openArtifactTab('coral://artifacts/${H3}',{filename:'release-plan.md',mediaType:'text/markdown',server:'local',phoneFull:true});return true})()`);
