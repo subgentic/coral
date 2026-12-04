@@ -75,7 +75,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(rs.length === 2 && rs[0][0] === 'Claude Code' && rs[0][1] === 'true' && rs[1][0] === 'Codex' && rs[1][1] === 'false' && rs.every(r => r[2] >= (mobile ? 44 : 30)), `${tag}: "Starts on" offers Claude Code (chosen) and Codex: ` + JSON.stringify(rs));
             check(await ev(`(() => { const c = ${card}, g = c.querySelector('.first-team-starts').getBoundingClientRect(), b = c.querySelector('.first-team-go').getBoundingClientRect(); return g.bottom <= b.top && g.right <= c.getBoundingClientRect().right && getComputedStyle(c.querySelector('.first-team-go')).fontSize === '14px'; })()`), `${tag}: the choice sits above Launch inside the card, the button keeps its size`);
             await shot(`first-team-choose-${w}`);
-            const key = k => ev(`document.querySelector('[role=radiogroup] [role=radio][aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); true`);
+            const key = k => ev(`(${card}).querySelector('[role=radiogroup] [role=radio][aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); true`);
             await key('ArrowRight');
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]' && await ev(`document.activeElement.textContent === 'Codex'`), `${tag}: ArrowRight moves the choice to Codex and the focus with it`);
             await key('ArrowRight');
