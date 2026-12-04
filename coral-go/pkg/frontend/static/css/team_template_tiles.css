@@ -36,7 +36,6 @@
 .team-runs-panel .team-runs-apply { border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 4px; }
 .team-runs-panel .team-runs-foot .settings-hint { margin: 8px 0 0; }
 .team-runs-heading { font-size: var(--fs-lg); font-weight: var(--fw-strong); margin: 0 0 4px; }
-.team-runs-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
 @media (max-width: 600px) {
     .team-more-head { flex-wrap: wrap; }
     .team-more-wrap { flex: 1 1 100%; min-width: 0; } /* the menu opens in the flow under its button on a phone: at 200% text it wraps inside the box, not past it */
@@ -64,8 +63,14 @@
 
 /* The dialog header of New team (the approved mock v5, task #23238): the title with the team's name beside it, the step line under it (the long "Step 2 of 3" sentence stays for screen readers). */
 .team-title-name { margin-left: 6px; color: var(--text-secondary); font-size: var(--fs-md); font-weight: var(--fw-regular); }
-.team-step-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--text-secondary); font-size: var(--fs-md); }
+.team-step-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; color: var(--text-secondary); font-size: var(--fs-md); }
 .team-step-nav strong { color: var(--text-primary); }
+.team-step-sep { color: var(--text-secondary); }
+.team-step-tick { color: var(--success-text, currentColor); font-weight: var(--fw-strong); }
+/* task #24302: the Advanced divider in Launch options' list: Start is alone above it */
+.team-advanced-divider { margin: 10px 0 4px; padding: 8px 12px 0; border-top: 1px solid var(--border-color, var(--border)); color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.team-skills-none { margin: 0; }
+#team-skills-row:not([hidden]) ~ .team-skills-none { display: none; }
 #launch-step-team .launch-stage-sub { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* No coding tool installed (task #23974): the tools and their install commands above the templates; a long command wraps, never runs sideways. */
 .team-no-cli { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
@@ -77,3 +82,32 @@
 .team-no-cli .cli-install-list li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .team-no-cli .cli-install-list b { display: inline-block; min-width: 10rem; }
 .team-no-cli .cli-install-list code { overflow-wrap: anywhere; }
+/* task #24302: Run settings is a closed expander; its current values are one line beside it */
+.team-runs-panel > summary.team-runs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; list-style: none; }
+.team-runs-panel > summary.team-runs-head::-webkit-details-marker { display: none; }
+.team-runs-panel > summary.team-runs-head::before { content: '\25B8'; color: var(--text-secondary); }
+.team-runs-panel[open] > summary.team-runs-head::before { content: '\25BE'; }
+.team-runs-panel > summary .team-runs-values { color: var(--text-secondary); font-size: var(--fs-md); min-width: 0; overflow-wrap: anywhere; }
+.team-runs-panel[open] > summary { margin-bottom: 12px; }
+/* New team, step 1 (task #24302): two choices for where the team works; the folder field behind them shows only a problem */
+.team-where { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
+.team-where-legend { padding: 0; margin: 0 0 4px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.team-where-opt { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; min-height: 44px; }
+.team-where-opt input[type="radio"] { margin: 4px 0 0; flex: none; width: auto; min-height: 0; }
+.team-where-text { display: grid; gap: 2px; min-width: 0; }
+.team-where-title { font-weight: var(--fw-strong); }
+.team-where-sub { color: var(--text-secondary); font-size: var(--fs-md); margin: 0; overflow-wrap: anywhere; }
+.team-where-existing { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 28px; align-items: flex-start; }
+.team-where-existing[hidden], .team-where-typed[hidden] { display: none; }
+.team-where-recents { display: grid; gap: 6px; flex: 1 1 100%; }
+.team-where-recent { display: grid; gap: 1px; text-align: start; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.team-where-recent[aria-pressed="true"] { border-color: var(--accent); }
+.team-where-recent-name { font-weight: var(--fw-strong); }
+.team-where-recent-path { color: var(--text-secondary); font-size: var(--fs-md); font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
+.team-where-typed { flex: 1 1 100%; }
+.team-where-typed .field { width: 100%; }
+.team-where-existing .dir-browser { flex: 1 1 100%; }
+/* the folder field: its value is the one the dialog reads; the person sees the choice above, and the field's row only to say a problem */
+#team-form-host #launch-team-dir { min-width: 44px; min-height: 44px; } /* clipped away, but never a control smaller than a finger */
+#team-form-host .team-dir-row { position: relative; padding-block: 0; border: 0; } /* the folder field's row: its input is kept for the form and is clipped away (sr-only); only a problem with it is shown (.sv-error, .field-error) */
+#team-form-host .team-where-opt { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; }

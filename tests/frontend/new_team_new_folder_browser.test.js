@@ -124,7 +124,7 @@ const { coralReady } = require('./helpers/wait');
             await close();
             await ev(`window.showLaunchModal(); window._selectLaunchType('team'); true`);
             await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none'`, 'the team step', 8000);
-            await ev(`document.getElementById('launch-team-dir').dataset.dirServer = 'srv2'; true`); // the folder is another computer's
+            await ev(`document.getElementById('launch-team-dir').dataset.whereMode = 'existing'; document.getElementById('launch-team-dir').dataset.dirServer = 'srv2'; true`); // the folder is another computer's (a project the person chose, task #24302)
             await fill('team-board-name', 'planner-shop');
             await fill('launch-team-dir', '/work/planner-shop');
             await sleep(1100); // sleep-ok: the folder check is debounced; nothing marks "no line will come"

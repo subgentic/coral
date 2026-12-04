@@ -49,12 +49,12 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
         });
         await S.run('step 3 working mode and health: the request carries working_mode {mode, dependency_guidance, custom_instructions} and no health_monitor (on is the default, #14091)', async () => {
             await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
-            await tab('Start'); await t.type('textarea', /^Additional instructions/i, 'Keep the diff small.', N.team); await t.type('textarea', /^What should the team work on/i, 'Look at the build.', N.team);
+            await tab('Start'); await t.type('textarea', /^What should the team work on/i, 'Look at the build.', N.team);
             await tab('Workflow'); assert.ok(await t.pick(/^Working mode$/i, /Worktrees/i), 'a Working mode choice Worktrees'); assert.ok(await check(/^Help with tasks that wait on others$/i, true), 'the Help with tasks that wait on others switch');
             await tab('Health check'); assert.ok(await check(/^Send health check/i, true), 'the Send health check switch');
             await t.click('button', N.launch); await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);
             const q = (await sent()).launch[0];
-            assert.ok(q.working_mode, 'working_mode is in the request'); assert.equal(typeof q.working_mode.mode, 'string'); assert.equal(q.working_mode.dependency_guidance, true); assert.equal(q.working_mode.custom_instructions, 'Keep the diff small.', 'the additional instructions are custom_instructions');
+            assert.ok(q.working_mode, 'working_mode is in the request'); assert.equal(typeof q.working_mode.mode, 'string'); assert.equal(q.working_mode.dependency_guidance, true); assert.ok(!q.working_mode.custom_instructions, 'no Additional instructions box (task #24302): a Blank team has none to send');
             assert.ok(!('health_monitor' in q), 'the check is on for a new team (#14091): nothing is sent, the server default applies');
         });
         const boardStub = `(() => { const R = window.fetch; window.__qa.board = []; window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); const m = (o.method || 'GET').toUpperCase();
@@ -64,7 +64,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
         const toStep3 = async text => { await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await tab('Start'); await t.type('textarea', /^What should the team work on/i, text, N.team); await ev(boardStub); };
         await S.run('the box is "What should the team work on?" and a goal is saved with it by default; the first task is a real task under that goal, still a board line (#10007, #10279)', async () => {
             await toStep3('Look at the build.\nThen fix what is red.');
-            assert.ok(await check(/^Also save this as the team's goal/i, true), 'the goal switch is on by default');
+            assert.equal(await t.has('input', /^Also save this as the team's goal/i), false, 'no goal switch (task #24302): the goal is always saved');
             await t.click('button', N.launch);
             await waitFor(`window.__qa.board.length >= 3`, 'the goal, the first task and the board line', 8000);
             const b = (await sent()).board, goal = b.find(x => x.kind === 'goals'), task = b.find(x => x.kind === 'tasks'), msg = b.find(x => x.kind === 'messages');
@@ -76,14 +76,13 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             // the Goals 1 that appears says where it came from (#10532, mobile pass 33): a toast names the first task as the source and the Goals tab as the place
             await waitFor(`/first task.*team's goal|team's goal.*first task/i.test([...document.querySelectorAll('.toast, [role=status], [role=alert]')].map(e => e.textContent).join(' | '))`, 'a toast saying the first task was saved as the team\'s goal', 6000);
         });
-        await S.run('with the goal switch off the task has no goal; a long first sentence is cut at about 60 characters with an ellipsis, the full text in the body (#10279, Beta #10325)', async () => {
+        await S.run('a long first sentence is cut at about 60 characters with an ellipsis, the full text in the body (#10279, Beta #10325)', async () => {
             const long = 'Build a small invoice calculator that adds line items, applies tax and prints a PDF for the customer to keep and share with others';
             await toStep3(long);
-            assert.ok(await check(/^Also save this as the team's goal/i, false), 'turned off');
             await t.click('button', N.launch);
-            await waitFor(`window.__qa.board.length >= 2`, 'the first task and the board line', 8000);
+            await waitFor(`window.__qa.board.length >= 3`, 'the goal, the first task and the board line', 8000);
             const b = (await sent()).board, task = b.find(x => x.kind === 'tasks');
-            assert.ok(!b.some(x => x.kind === 'goals'), 'no goal was made'); assert.equal(task.body.goal_id, undefined, 'and the task has none');
+            assert.ok(b.some(x => x.kind === 'goals'), 'the goal is saved with it');
             assert.ok(task.body.title.length <= 61 && task.body.title.endsWith('\u2026') && long.startsWith(task.body.title.slice(0, -1)), 'a short title cut at a word: ' + task.body.title);
             assert.equal(task.body.body, long, 'the full text is the body');
         });
@@ -139,7 +138,7 @@ const AGENT_KEYS = ['name', 'prompt', 'icon', 'capabilities', 'agent_type', 'mod
             await install_stub(200); await fresh(); await t.to(2, { template: /^Blank/ }); await t.click('button', N.addOrch); await settle(250); await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             await tab('Workflow'); assert.ok(await check(/^Require a goal/i, true), 'a Require a goal switch');
             await tab('Health check'); assert.ok(await check(/^Send health check/i, true), 'Send health check (already on for a new team, #14091)'); await t.type('input', /^Look every/i, '20'); assert.ok(await check(/^Post when all is well/i, true), 'Post when all is well');
-            await tab('Messaging'); assert.ok(await check(/^Message teams on other computers/i, true), 'Message teams switch is on, as the team will start'); assert.ok(await check(/^Share files with teams on other computers/i, false), 'Share files switch turned off'); assert.match(await ev(`document.querySelector('.team-start-lead').closest('.sv').textContent`), /Teams on this computer: not allowed yet\./, 'the line about teams on this computer (#11788)');
+            await tab('Messaging'); assert.ok(await check(/^Message teams on other computers/i, true), 'Message teams switch is on, as the team will start'); assert.ok(await check(/^Share files with teams on other computers/i, false), 'Share files switch turned off');
             await t.click('button', N.launch); await waitFor(`window.__qa.put.length >= 1`, 'the board settings PUT', 8000); await settle(500);
             const s = await sent(); assert.equal(s.put.length, 1, 'one PUT, not one per setting'); assert.equal(s.put[0].path, '/api/board/qa-board-7/settings', 'to the board the launch returned');
             assert.deepEqual(s.order, ['launch', 'put'], 'the PUT is after the launch');

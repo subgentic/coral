@@ -440,8 +440,7 @@ function _syncTeamBlock() {
     const go = document.getElementById('launch-team-go');
     if (!go) return;
     const why = document.querySelector('#launch-step-team [data-blocks-launch]');
-    const taskBox = document.getElementById('team-goal'), noTask = !!taskBox && document.getElementById('launch-step-team')?.dataset.stage === 'start' && !taskBox.value.trim(); // on step 3 an empty first-task box holds Launch team too (task #22821)
-    go.disabled = !!why || noTask;
+    go.disabled = !!why; // an empty first-task box does not hold Launch team (task #24302: the Orchestrator introduces itself)
     // Launch team is described by the lines that say why it is off: the line above the buttons for a member's CLI (that warning is on a page this step does not show, #9945), and the tmux line itself when
     // tmux is what is missing (the line above the buttons does not carry that one: it is in its own slot, #6046). Both, when both hold it.
     const ids = [];

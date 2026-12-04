@@ -40,14 +40,14 @@ const BASE = require('./test_base').BASE;
             check(await ev(`document.activeElement.textContent==='Close'`),width+': asynchronous trust choices leave Close focused');
             await ev(`document.activeElement.click();true`);
             await NT.install(ev); await NT.stubModels(ev); await NT.openNewTeam(ev,waitFor);const t=NT.T(ev,waitFor);
-            await ev(`window.__folderFetch=window.fetch;window.fetch=(u,o)=>{const p=new URL(String(u),location.href);return p.pathname==='/api/filesystem/list'&&p.searchParams.get('path')==='/work/repo'?Promise.resolve(Response.json({path:'/work/repo',entries:['guides','notes','photos']})):window.__folderFetch(u,o);};document.getElementById('launch-team-dir').value='/work/repo';const b=document.getElementById('launch-team-dir').closest('.sv-row').querySelector('[data-on-click="m-toggle-browser"]');const ids=b.dataset.browser.split(' ');window.__folderBrowser=ids[1];window.__folderList=ids[2];b.click();true`);
+            await ev(`window.__folderFetch=window.fetch;window.fetch=(u,o)=>{const p=new URL(String(u),location.href);return p.pathname==='/api/filesystem/list'&&p.searchParams.get('path')==='/work/repo'?Promise.resolve(Response.json({path:'/work/repo',entries:['guides','notes','photos']})):window.__folderFetch(u,o);};document.querySelector('#team-where input[value=existing]').click();document.getElementById('launch-team-dir').value='/work/repo';const b=document.getElementById('btn-browse-team');const ids=b.dataset.browser.split(' ');window.__folderBrowser=ids[1];window.__folderList=ids[2];b.click();true`);
             await waitFor(`document.getElementById(window.__folderList).querySelectorAll('li[data-name]').length===3`,'folder entries');
             const filter=await waitFor(`!!document.getElementById(window.__folderBrowser).querySelector('input[type=search]')`,'folder filter ready',3000).then(()=>true,()=>false);
             check(filter,width+': folder picker has a filter');
             if(filter) {await ev(`const i=document.getElementById(window.__folderBrowser).querySelector('input[type=search]');i.value='notes';i.dispatchEvent(new Event('input',{bubbles:true}));true`);check(await ev(`(()=>{const li=[...document.getElementById(window.__folderList).querySelectorAll('li[data-name]')].filter(e=>e.getClientRects().length>0);return li.length===1&&li[0].dataset.name==='notes';})()`),width+': folder filter matches the name');}
             await ev(`document.getElementById(window.__folderBrowser).querySelector('[data-on-click="m-browser-use"]').click();true`);
             await t.to(2);
-            check(await ev(`/Choose a starting team/.test(document.getElementById('team-members-host').textContent) && !!document.querySelector('#team-template-tiles .team-card[aria-pressed="true"]')`),width+': the starting team is a visible choice (Default team)');
+            check(await ev(`/Pick a template/.test(document.getElementById('team-members-host').textContent) && !!document.querySelector('#team-template-tiles .team-card[aria-pressed="true"]')`),width+': the starting team is a visible choice (Default team)');
             await t.click('button',NT.N.cancel);
         }
     } finally {await client.close();}

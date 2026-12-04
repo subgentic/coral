@@ -3302,11 +3302,6 @@ a.ibx-open, a.ibx-open:visited { color: var(--link-text); }
 .settings-tab[hidden] { display: none; }
 .settings-tab .material-icons { font-size: var(--icon-size); flex: none; }
 .menu-item-state { display: block; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-primary); } /* muted was 4.1:1 and secondary 4.4:1 on the hovered row (4.5 needed): the team start menu's state words */
-.team-start-lead,.team-goal-state{margin:0 0 10px;color:var(--text-secondary);font-size:var(--fs-sm)}
-.launch-stage-sub .team-sub-path { all: unset; font-weight: var(--fw-strong); color: var(--text-primary); cursor: pointer; text-decoration: underline dotted; overflow-wrap: anywhere; }
-.launch-stage-sub .team-sub-path:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.launch-stage-sub span.team-sub-path { cursor: default; text-decoration: none; } /* the whole path, nothing to open (#11482 gate) */
-@media (max-width: 767px), (pointer: coarse) { .launch-stage-sub button.team-sub-path { position: relative; } .launch-stage-sub button.team-sub-path::after { content: ''; position: absolute; inset: -14px 0; } } /* a line of text is 17 px: its 44 px target is the invisible ::after, as a dense icon button's (touch_targets) */
 .settings-panes { flex: 1; min-width: 0; overflow: auto; scrollbar-gutter: stable; padding: 1.1rem 1.6rem 1.5rem; container: settingspane / inline-size; }
 .settings-pane[hidden] { display: none; }
 .settings-pane:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-md); }
@@ -3831,7 +3826,7 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
     .team-orchestrator-line { flex-direction: column; align-items: stretch; }
     .team-ra-row select { min-height: var(--control-touch-height, 44px); }
 }
-#launch-step-team .settings-pane label:has(> input[type="checkbox"]) { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; margin: 4px 0; }
+#launch-step-team .settings-pane label:has(> input[type="checkbox"]):not(.skills-pick-label) { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; margin: 4px 0; }
 #launch-step-team .settings-pane .settings-hint { margin: 2px 0 12px; }
 
 /* New team and its Edit member dialog are 720 high (UI/UX's team design); the width and the phone sheet are the shared shell's. */

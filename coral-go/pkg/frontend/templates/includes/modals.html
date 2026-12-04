@@ -239,21 +239,17 @@
                         <span class="team-title-name" id="team-title-name" aria-hidden="true"></span>
                     </div>
                     <nav class="team-step-nav" id="team-step-nav" aria-label="Wizard progress"></nav>
-                    <p id="team-stage-sub" class="sd-sub launch-stage-sub">Step 1 of 3: Your team</p>
+                    <p id="team-stage-sub" class="sr-only">Name &amp; folder</p>
                 </div>
                 <p class="sr-only" id="team-step-live" role="status">Step 1 of 3</p>
                 <div class="settings-modal-body team-steps-body">
                     <section class="launch-page team-page team-page-team" id="team-panel-team" data-page="team" aria-label="Name and where it launches">
                         <div id="team-form-host" data-coral-root="{{ .CoralRoot }}"></div>
-                        <div class="form-row" id="team-skills-row" hidden>
-                            <span class="form-label" id="team-skills-label">Skills for every member <span class="launch-optional">optional</span></span>
-                            <div id="team-skills-host" role="group" aria-labelledby="team-skills-label"></div>
-                        </div>
                         <div id="team-form-parts" hidden>
                             <div id="team-board-name-hint" class="team-field-hint"></div>
                             <button class="btn" id="btn-browse-team" data-on-click="m-toggle-browser" data-browser="launch-team-dir dir-browser-team browser-list-team browser-current-path-team">Browse</button>
                             <div id="launch-team-dir-recents" class="launch-dir-recents" role="group" aria-label="Recent folders"></div>
-                            <p id="launch-team-dir-suggest" class="settings-hint launch-dir-note" data-path-hint="1" hidden>The team's agents work in this folder. Coral creates it for you. Choose another folder to work on a project you already have.</p>
+                            <p id="launch-team-dir-suggest" class="settings-hint launch-dir-note" data-path-hint="1" hidden>Coral makes it.</p>
                             <p id="launch-team-dir-new" class="settings-hint launch-dir-note" hidden></p><!-- #12833: a new folder the person chose: step 1 says Coral makes it when the team is launched -->
                             <p id="launch-team-dir-shared" class="settings-hint launch-dir-note" role="note" hidden></p><!-- #17196: another live agent or team works in this folder (a warning line, not a block) -->
                             <div id="dir-browser-team" class="dir-browser" style="display:none">
@@ -273,7 +269,7 @@
                         <div id="team-members-parts" hidden>
                         <section class="team-no-cli" id="team-no-cli" aria-labelledby="team-no-cli-title" hidden></section>
                         <div class="team-template-row">
-                            <div class="team-pick-title"><h3 class="team-pick-heading" id="team-pick-heading">Choose a starting team</h3><p class="team-pick-sub">Pick a template, then edit its members below.</p></div>
+                            <div class="team-pick-title"><p class="team-pick-sub" id="team-pick-heading">Pick a template, then edit its members.</p></div>
                             <button type="button" class="btn" id="team-describe" aria-expanded="false" aria-controls="team-wizard-panel" data-on-click="m-show-team-wizard-modal">&#10022; Describe your team</button><!-- the AI draft is a choice beside the heading, not behind More (#10314, #23237) -->
                         </div>
                         <div class="team-wizard-body team-wizard-panel" id="team-wizard-panel" role="group" aria-labelledby="team-wizard-title" hidden>
@@ -310,7 +306,7 @@
                                 </div>
                             </div>
                         </div>
-                        <section class="team-runs-panel" id="team-runs-panel" aria-label="Run settings"><div class="team-runs-head" id="team-runs-head"><h3 class="team-runs-heading">Run settings</h3><p class="team-runs-sub">Change the defaults, then apply them to the members below. Hand-set overrides are kept.</p></div>
+                        <details class="team-runs-panel" id="team-runs-panel"><summary class="team-runs-head" id="team-runs-head"><span class="team-runs-heading">Run settings</span><span class="team-runs-values" id="team-runs-values"></span></summary><!-- task #24302: closed, its current values on one line -->
                         <div class="team-allworkers team-runs-as" id="team-allworkers">
                             <div class="team-ra-row" id="team-runs-orch" role="group" aria-label="Orchestrators run as">
                                 <h4 class="team-ra-name">Orchestrator</h4>
@@ -337,7 +333,7 @@
                             </div>
                             <p class="settings-hint team-ra-orch" id="team-runs-summary" aria-live="polite"></p>
                         </div>
-                        </section>
+                        </details>
                         <p class="team-agents-count" id="team-agents-count" aria-live="polite"></p>
                         <p class="sr-only" id="team-agents-live" role="status"></p>
                         <div class="team-agents-container">
@@ -357,6 +353,12 @@
                     <section class="launch-page team-page team-page-start" id="team-panel-start" data-page="start" aria-label="Start and team settings">
                         <div id="team-start-host"></div>
                     </section>
+                    <div id="team-skills-park" hidden><!-- task #24302: Skills for every member sits in Launch options under Advanced; this is where the row waits while that step is drawn again -->
+                        <div class="form-row" id="team-skills-row" hidden>
+                            <span class="form-label" id="team-skills-label">Skills for every member</span>
+                            <div id="team-skills-host" role="group" aria-labelledby="team-skills-label"></div>
+                        </div>
+                    </div>
                 </div>
                 <div hidden aria-hidden="true">
                     <select id="team-agent-type"><option value="claude">Claude</option><option value="agy">Antigravity (agy)</option><option value="codex">Codex</option><option value="pi">Pi</option></select>

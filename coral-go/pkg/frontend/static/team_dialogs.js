@@ -3,11 +3,13 @@ import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { scrollBehavior } from './motion.js';
+const { openWhere, useNewFolder, teamWhereMode, drawRecentFolders, renderWhere, wireWhere } = await importOnce('./team_folder_choice.js');
 const { checkTeamProviders, templateMemberProvider } = await importOnce('./team_provider.js');
 import { showToast, escapeHtml, escapeAttr, boardNameProblem, OPERATOR_ID } from './utils.js';
 import { loadLiveSessions } from './api.js';
 import { state } from './state.js';
-import { recordRecentDir, getRecentDirs, pruneMissingRecents } from './browser.js';
+import { recordRecentDir, pruneMissingRecents } from './browser.js';
+import { onBuilt } from './lazy_dom.js';
 import { teamForm, showTeamWorktree, showTeamDescribe, syncSuggestionExists, trustTicked, resetFolderTrust, scheduleFolderTrust } from './team_form.js';
 import { agentNameForm } from './agent_form.js';
 const { cliPathButton } = await importOnce('./prerequisites.js');
@@ -26,7 +28,8 @@ const { launchedMode } = await importOnce('./preset_enforcement.js');
 const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
 const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode } = await importOnce('./team_launch_settings.js');
-const { offerSuggestion, offerCreateFolder, syncSuggestionLine, usesSuggestion } = await importOnce('./folder_suggestion.js');
+const { offerCreateFolder, syncSuggestionLine, usesSuggestion } = await importOnce('./folder_suggestion.js');
+onBuilt('launch-modal', modal => { const slot = modal.querySelector('#team-where-slot'); if (slot && !slot.firstChild) renderWhere(slot); wireWhere(modal); }); // step 1's folder choice: two choices, not a path field (team_folder_choice.js)
 
 
 const _modeLabel = v => [...(document.getElementById('team-permission-mode')?.options || [])].find(o => o.value === v)?.textContent || v;
@@ -124,7 +127,7 @@ function _syncTeamMembers() {
     });
     const empty = document.querySelector('#team-panel-members .empty-state.empty-state-tight'); if (empty) empty.hidden = rows.length > 0;
     const count = document.getElementById('team-agents-count');
-    if (count) count.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? 'member' : 'members'}. Select one to edit it. The Orchestrator plans the work and hands tasks to the others.` : '';
+    if (count) count.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? 'member' : 'members'}` : '';
     const line = document.getElementById('team-orchestrator-line'); if (line) line.hidden = hasOrchestrator();
     showTeamRuns(rows.some(r => _kindOf(r) === 'worker'), rows.some(r => _kindOf(r) === 'orch'));
     _fillRuns(); // the two rows show what the workers and the Orchestrators hold
@@ -137,11 +140,9 @@ let _teamStepPressed = false; // Next was pressed with step 1 wrong: only then d
 let _membersPressed = false; // the same for step 2: Next was pressed with no Orchestrator
 
 /** Why Launch team is off on the last step, in words and with the fix: a member's CLI that is missing or cannot run holds it (launch_dialog.js _syncTeamBlock), and that member's own warning is on the Members page, which this step does not show (#9945). tmux's line is above the buttons already. */
-/** The first-task box is empty: Launch team stays off (task #22821). */
-const _firstTaskEmpty = () => { const box = document.getElementById('team-goal'); return !!box && !box.value.trim(); };
 function _launchBlockReason() {
     const blocker = document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)');
-    if (!blocker) return _firstTaskEmpty() ? 'Write what the team should work on to launch it' : '';
+    if (!blocker) return '';
     const what = (blocker.querySelector('span')?.textContent || '').trim().replace(/\.$/, '') || 'An agent CLI is missing';
     return /not found$/.test(what) ? `${what}: install it or set its path in Settings` : `${what}: set the right path in Settings`;
 }
@@ -205,7 +206,7 @@ document.addEventListener('team-first-task-changed', _syncTeamGate); // a CLI ch
 document.addEventListener('team-page-open', e => { const page = e.target.closest && e.target.closest('.team-page'); if (page && page.dataset.page) showTeamStep(page.dataset.page); });
 document.addEventListener('change', e => { if (e.target?.id === 'launch-team-dir') scheduleFolderTrust(e); });
 let _teamFolderGeneration = 0;
-document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER) offerSuggestion(document.getElementById('launch-team-dir'), document.getElementById('launch-team-dir-suggest'), e.target.value.trim() || 'demo-team', { afterCoralMade: true }); if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
+document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER && teamWhereMode() === 'new') useNewFolder(); /* a new folder follows the team's name (task #24302) */ if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
 
 // Remove keeps the row aside for Undo (one removal back); a new removal, a template or a closed dialog makes the last one final.
 let _removedTeamAgent = null;
@@ -488,14 +489,8 @@ function _applyTeamDefaultMode() {
 function _renderTeamDirRecents() {
     const box = document.getElementById('launch-team-dir-recents');
     if (!box) return;
-    const dirs = getRecentDirs(_effectiveServer(launch.server)).slice(0, 3);
-    if (!box._pruned) { box._pruned = true; pruneMissingRecents(_effectiveServer(launch.server)).then(changed => { box._pruned = false; if (!changed) return; _renderTeamDirRecents(); const f = document.getElementById('launch-team-dir'); if (f && !f.value && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) offerSuggestion(f, document.getElementById('launch-team-dir-suggest'), document.getElementById('team-board-name')?.value.trim() || 'demo-team', { afterCoralMade: true }); }).catch(() => { box._pruned = false; }); } // folders that are gone are dropped once per opening (#11336)
-    box.replaceChildren(...(dirs.length ? [Object.assign(document.createElement('span'), { className: 'launch-recent-label', textContent: 'Recent:' })] : []), ...dirs.map(d => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-small launch-dir-recent'; b.title = d; b.dataset.dir = d; b.dataset.team = '1'; b.setAttribute('data-on-click', 'launch-dir-recent');
-        b.textContent = d.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || d;
-        return b;
-    }));
+    if (!box._pruned) { box._pruned = true; pruneMissingRecents(_effectiveServer(launch.server)).then(changed => { box._pruned = false; if (!changed) return; _renderTeamDirRecents(); const f = document.getElementById('launch-team-dir'); if (f && !f.value && teamWhereMode() === 'new' && !_settingsFor(_effectiveServer(launch.server)).default_working_dir) useNewFolder(); }).catch(() => { box._pruned = false; }); } // folders that are gone are dropped once per opening (#11336)
+    drawRecentFolders(_effectiveServer(launch.server)); // each by name with its path under it (task #24302)
 }
 
 let _teamProviders = null;
@@ -566,11 +561,11 @@ async function _initTeamForm() {
     // Pre-fill working dir from the target server's settings
     const s = _settingsFor(_effectiveServer(launch.server));
     const dirInput = document.getElementById("launch-team-dir");
-    // No folder is chosen for the person (#5989): the Settings default if they set one, else empty and required, never the home folder.
+    // Where the team works (task #24302): a new folder by default, or the project folder Settings names; on another computer there is no folder to make for the person, so it starts on "A project I already have".
     if (dirInput) dirInput.value = '';
-    if (launch.server !== LOCAL_SERVER) _resetDirInputs(['launch-team-dir'], launch.server, s, { switching: true });
-    else if (s.default_working_dir && dirInput) dirInput.value = s.default_working_dir;
-    else if (dirInput) { delete dirInput.dataset.suggested; offerSuggestion(dirInput, document.getElementById('launch-team-dir-suggest'), 'demo-team', { afterCoralMade: true }); } // the first-team card's folder too, ~/Coral/demo-team (task #24070); a first team has a folder to say yes to (#11258), and so does one after the first agent: its own new folder beside the one Coral made (#11336)
+    if (launch.server !== LOCAL_SERVER) { _resetDirInputs(['launch-team-dir'], launch.server, s, { switching: true }); if (dirInput) dirInput.dataset.whereMode = 'existing'; }
+    else if (dirInput) { delete dirInput.dataset.suggested; openWhere(s.default_working_dir); }
+    document.querySelector('#team-where input[value="new"]')?.toggleAttribute('disabled', launch.server !== LOCAL_SERVER);
     if (dirInput && !dirInput.dataset.suggestWired) { dirInput.dataset.suggestWired = '1'; dirInput.addEventListener('input', () => syncSuggestionLine(dirInput, document.getElementById('launch-team-dir-suggest'))); }
 
     // Show worktree option when directory is a git repo (checked on the target server)
@@ -1028,6 +1023,15 @@ async function _syncRunsSummary() {
         return id ? modelName(type, id, server) : 'the default model';
     };
     line.textContent = runsSummary(teamRows().map(r => ({ kind: _kindOf(r), name: rowRole(r) || 'New member', hand: r.dataset.modelHand === '1', model: label(r) })));
+    _syncRunsValues();
+}
+/** The closed Run settings' one line of current values (task #24302): provider, model and how the agents are asked, as the Orchestrators' row says; the Workers' too when they differ. */
+function _syncRunsValues() {
+    const out = _eo('team-runs-values'); if (!out) return;
+    const word = id => { const sel = _eo(id); const o = sel && sel.selectedOptions && sel.selectedOptions[0]; return o ? o.textContent.trim() : ''; };
+    const line = kind => [word(`team-set-${kind}-provider`), word(`team-set-${kind}-model`) || 'default model', word(`team-set-${kind}-mode`)].filter(Boolean).join(' \u00b7 ');
+    const orch = line('orch'), workers = line('workers');
+    out.textContent = !orch ? '' : workers && workers !== orch ? `Orchestrator: ${orch} \u00b7 Workers: ${workers}` : orch;
 }
 
 function _validateTeamName() {
@@ -1132,6 +1136,10 @@ async function launchTeam() {
         return;
     }
     const goal = document.getElementById("team-goal")?.value.trim() || "";
+    if (!goal) { // no first task (task #24302): the Orchestrator introduces itself and asks, as on first open (first_team.js)
+        const lead = agents.find(a => isOrchestrator(a.name)), { GREETING } = await importOnce('./first_team.js').catch(() => ({}));
+        if (lead && GREETING) lead.prompt = [lead.prompt, `The person who launched this team has not given it a task yet. Your first reply to them is exactly these two lines, with nothing before or after them:\n\n${GREETING.join('\n\n')}\n\nThen wait for their answer.`].filter(Boolean).join('\n\n');
+    }
     const boardServer = document.getElementById("team-board-server").value.trim();
     const useWorktree = document.getElementById("launch-team-worktree")?.checked;
     const baseBranch = document.getElementById("launch-team-base-branch")?.value.trim();

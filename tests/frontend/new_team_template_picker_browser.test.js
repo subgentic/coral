@@ -31,7 +31,7 @@ const MORE = ['Coding team', 'Consumer research', 'Dungeon master', 'Overnight r
                 return { cards: cards.map(c => ({ name: c.querySelector('strong')?.textContent, pressed: c.getAttribute('aria-pressed'), check: c.querySelector('.team-card-check')?.textContent, ...R(c), roles: c.querySelector('.team-card-roles')?.textContent })),
                     moreBtn: R(document.getElementById('team-more-toggle')), moreOpen: document.getElementById('team-more-toggle')?.getAttribute('aria-expanded'), moreCards: more.map(c => ({ name: c.querySelector('strong')?.textContent, ...R(c) })),
                     sel: p ? { border: cs(p).borderTopColor, shadow: cs(p).boxShadow, bg: cs(p).backgroundColor, accent, plainBg: plain ? cs(plain).backgroundColor : null, plainBorder: plain ? cs(plain).borderTopColor : null } : null,
-                    head: R(q('.team-pick-heading')), sub: R(q('.team-pick-sub')), describe: R(document.getElementById('team-describe')), picks: R(document.getElementById('team-template-tiles')),
+                    head: R(q('.team-pick-sub')), sub: R(q('.team-pick-sub')), describe: R(document.getElementById('team-describe')), picks: R(document.getElementById('team-template-tiles')),
                     orch: R(document.getElementById('team-runs-orch')), workers: R(document.getElementById('team-runs-workers')),
                     recap: recap ? { text: recap.textContent, ...R(recap) } : null, next: R(next), back: R(document.getElementById('launch-team-back')), dlg: R(dlg), chain, vw: innerWidth, members: document.querySelectorAll('#team-agents-list .team-agent-row').length }; })()`);
             await shot(`team-step2-${w}-${theme}`);
