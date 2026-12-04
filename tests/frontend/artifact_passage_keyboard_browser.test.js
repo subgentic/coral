@@ -39,9 +39,16 @@ const MD = ['# Plan', '', 'First paragraph of the plan that says what we build.'
         const hint = await ev(`(document.querySelector('.ac-panel .empty-state') || {}).textContent || ''`);
         check(/Enter/.test(hint) && /passage/.test(hint), 'the empty panel names the keyboard way: ' + JSON.stringify(hint));
         // Tab until the document has the keyboard (a handful of stops: the header's buttons come first)
+        // each Tab waits until the keyboard has actually moved (a Tab under load lands a frame later), and the stops are kept so a failure says where the keyboard went
+        const stops = [];
         let a = await active();
-        for (let i = 0; i < 25 && !(a && a.body); i++) { await key('Tab'); a = await active(); }
-        check(a && a.body, 'Tab reaches the document: ' + JSON.stringify(a));
+        for (let i = 0; i < 25 && !(a && a.body); i++) {
+            await ev(`window.__tabFrom = document.activeElement; true`);
+            await key('Tab');
+            await waitFor(`document.activeElement !== window.__tabFrom`, 'Tab moves the keyboard', 4000).catch(() => {});
+            a = await active(); stops.push(a && (a.tag + ':' + a.text.slice(0, 20)));
+        }
+        check(a && a.body, 'Tab reaches the document: ' + JSON.stringify(a) + ' via ' + JSON.stringify(stops));
         await key('Enter');
         a = await active(); check(a && /Plan|First paragraph/.test(a.text) && !a.body, 'Enter starts choosing: the keyboard is on the first passage: ' + JSON.stringify(a));
         await key('ArrowDown'); a = await active(); await key('ArrowDown'); a = await active();
