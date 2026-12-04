@@ -26,6 +26,8 @@
         [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [more] var(--ir-more-w, 0px) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
+.ir-row.ir-opens { cursor: pointer; } /* a click anywhere on the row that is not a control opens it, its words and empty parts too (task #24162); a field keeps its own cursor */
+.ir-row.ir-opens :is(input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable=true]) { cursor: auto; }
 .ir-row > .ir-sel { grid-column: sel; display: flex; align-items: center; height: 22px; }
 /* a goal's head has no box (task #24167): the Operator's review puts its flag all the way left, in line with the boxes of the rows under it. A grid row gives up its own box column (a table's view moves its name cell: inbox_artifacts_table.css) */
 .ir-list.ir-has-select .ir-row[data-ir-kind=goal]:not(.ir-trow):has(> .ir-sel:empty) { --ir-sel-cw: 0px; }
