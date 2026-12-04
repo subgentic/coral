@@ -95,6 +95,7 @@ func TestNothingThatCopiesTheDataFolderCanTakeTheKeyFile(t *testing.T) {
 		"internal/agent/pi.go":                          "reads the Pi sessions sub-folder",
 		"internal/jsonl/parse_pi.go":                    "reads the Pi sessions sub-folder",
 		"internal/sshprov/install.go":                   "archives Coral's binaries to install them elsewhere",
+		"internal/sshprov/windows.go":                   "reads the verified release ZIP on the hub and names the data folder only in its upgrade arguments and its keep-the-data remove; it copies no folder of the install (TestTheWindowsInstallNeverCopiesTheDataFolder in internal/sshprov)",
 	}
 	copier := regexp.MustCompile(`archive/(zip|tar)|os\.CopyFS|filepath\.Walk(Dir)?\(|fs\.WalkDir\(`)
 	names := regexp.MustCompile(`CoralDir\(\)|CORAL_DATA_DIR|dataDir|DataDir`)

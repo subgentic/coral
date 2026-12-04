@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // A Windows PC as a far computer (task #24046, the design note of #23907, approved by the Operator 2026-12-03). Part 1: detect, the install templates, the checks of the portable ZIP, and the per-user scheduled task.
@@ -423,6 +425,8 @@ func sameNames(a, b map[string]bool) bool {
 func winBase64Lines(r io.Reader) io.Reader {
 	pr, pw := io.Pipe()
 	go func() {
+		defer safego.Recover("sshprov/winBase64Lines")
+		defer pw.CloseWithError(errors.New("the package encoder stopped")) // after a panic the reader must not wait for ever
 		buf := make([]byte, 6144)
 		for {
 			n, err := io.ReadFull(r, buf)

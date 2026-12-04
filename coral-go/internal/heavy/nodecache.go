@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"sort"
 	"time"
+
+	"github.com/subgentic/coral/internal/fsreplace"
 )
 
 // The box's node_modules cache (task #24199, Security's MUST 5): one cache per package-lock.json (by the SHA-256 of the lockfile the wrapper reads itself, and the box's OS and CPU), built once by
@@ -324,14 +326,14 @@ func buildGeneration(ctx context.Context, cfg Config, root, mdir, linkName, key,
 	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(tmp, filepath.Join(root, gen)); err != nil {
+	if err := fsreplace.Rename(tmp, filepath.Join(root, gen)); err != nil {
 		return "", err
 	}
 	swap := filepath.Join(root, ".swap-"+gen)
 	if err := os.Symlink(gen, swap); err != nil {
 		return "", err
 	}
-	if err := os.Rename(swap, linkName); err != nil {
+	if err := fsreplace.Rename(swap, linkName); err != nil {
 		_ = os.Remove(swap)
 		return "", err
 	}
