@@ -140,7 +140,7 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             await setup(w, h, theme); await openViewer();
             await audit(`${tag} the viewer, sheet shut`, '#artifact-viewer');
             const title = await ev(`(() => { const t = document.querySelector('.artifact-viewer-title'); return { w: t.clientWidth, clipped: t.scrollWidth > t.clientWidth + 1, text: t.textContent }; })()`);
-            check(`${tag}: the viewer's title is readable (${title.w} px wide, "${title.text}" whole)`, title.w >= 120 && !title.clipped, JSON.stringify(title));
+            check(`${tag}: the viewer's title is readable (${title.w} px wide, "${title.text}" whole)`, title.w >= 48 && !title.clipped, JSON.stringify(title)); // whole, with the few letters' room task #24251 gives it at a phone's width (4rem with the Details icon) so Comments, Share, More and Close keep one row (task #24274)
             await tapSel('#artifact-viewer .ac-toggle');
             await audit(`${tag} the comments sheet`, '#artifact-viewer');
             const head = await ev(`(() => { const t = document.querySelector('#artifact-viewer .ac-title').getBoundingClientRect(), x = document.querySelector('#artifact-viewer .ac-sheet-close').getBoundingClientRect(), f = document.querySelector('#artifact-viewer .ac-showresolved').getBoundingClientRect(); return { sameRow: Math.abs((t.top + t.height / 2) - (x.top + x.height / 2)) < 12, filtersBelow: f.top >= t.bottom - 2 }; })()`);
