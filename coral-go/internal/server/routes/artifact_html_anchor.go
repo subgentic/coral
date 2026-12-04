@@ -1,0 +1,181 @@
+package routes
+
+import (
+	"encoding/json"
+	"io"
+	"math"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+)
+
+// Where a comment points in an HTML preview or on a picture (#622, the approved note, sections 3 and 4). The browser says only which text
+// (a quote and which copy of it, the occurrence) or which block (its position among the commentable blocks, with its text), or which area of a
+// picture. The server finds it in the file itself and writes everything else: the context, the locator, the source lines and the picture's size.
+// Nothing else the browser sends in an anchor is kept.
+
+const anchorSpaceHTMLText = "html-text"
+
+const maxAnchorOccurrence = 100_000
+
+// commentRegion is an area of a picture: x, y, w and h are fractions of its width and height (0..1); Width and Height are the picture's size in
+// pixels, read from the file by the server.
+type commentRegion struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Width  int     `json:"width,omitempty"`
+	Height int     `json:"height,omitempty"`
+}
+
+// anchorRefusal is why an anchor was not placed: the status, a code the dashboard reads, and the words it shows.
+type anchorRefusal struct {
+	status    int
+	code, msg string
+}
+
+var (
+	refuseNotInText = &anchorRefusal{http.StatusBadRequest, "not_in_text",
+		"the selected text is not in the file's own text (a script may have drawn it), so comment on the whole document instead"}
+	refuseTooLargeToAnchor = &anchorRefusal{http.StatusRequestEntityTooLarge, "too_large_to_anchor",
+		"this file is too large or too deeply nested for comments on a place in it, so comment on the whole document instead"}
+	refuseNotHTML  = &anchorRefusal{http.StatusUnsupportedMediaType, "not_html", "only an HTML file takes a comment on a place in its page"}
+	refuseNotImage = &anchorRefusal{http.StatusUnsupportedMediaType, "not_image", "only a PNG, JPEG, GIF or WebP picture takes a comment on an area"}
+	refuseBadArea  = &anchorRefusal{http.StatusBadRequest, "bad_area", "the area is not inside the picture"}
+	refuseBadSpace = &anchorRefusal{http.StatusBadRequest, "bad_anchor", "the anchor's space is not known"}
+)
+
+// placeAnchor fills in an html-text or area anchor from the file, in place. A plain text anchor (no space, no region) and a comment on the whole
+// document are left to cleanAnchor as before, with the fields only the server writes cleared.
+func (h *SessionsHandler) placeAnchor(id string, a *commentAnchor) *anchorRefusal {
+	if a == nil {
+		return nil
+	}
+	if a.Whole {
+		return nil // cleanAnchor keeps nothing but Whole
+	}
+	if a.Region != nil {
+		return h.placeRegion(id, a)
+	}
+	switch a.Space {
+	case "":
+		a.Element, a.BlockID, a.Position, a.Occurrence = "", "", nil, 0
+		return nil
+	case anchorSpaceHTMLText:
+	default:
+		return refuseBadSpace
+	}
+	meta, ok := h.artifactMeta(id)
+	if !ok || !htmlArtifact(meta) {
+		return refuseNotHTML
+	}
+	src, err := readSmallFile(filepath.Join(h.artifactDir(), id), htmlTextMaxBytes)
+	if err != nil {
+		return refuseTooLargeToAnchor
+	}
+	t, ok := renderedHTMLText(src)
+	if !ok {
+		return refuseTooLargeToAnchor
+	}
+	var start, end int
+	var position *int
+	switch {
+	case a.Position != nil: // a click on a block: its position, and its text to show the page is the one the server reads
+		p := *a.Position
+		if p < 0 || p >= len(t.Blocks) || t.blockText(p) != a.Quote {
+			return refuseNotInText
+		}
+		start, end = t.Blocks[p].Start, t.Blocks[p].Start+len(t.blockText(p))
+		pp := p
+		position = &pp
+	default: // a selection: its text and which copy of it
+		if a.Quote == "" || len(a.Quote) > maxCommentQuote || a.Occurrence < 0 || a.Occurrence > maxAnchorOccurrence {
+			return refuseNotInText
+		}
+		start = nthIndex(t.Text, a.Quote, a.Occurrence)
+		if start < 0 {
+			return refuseNotInText
+		}
+		end = start + len(a.Quote)
+	}
+	if end-start > maxCommentQuote { // a long block: its start is kept, cut on a rune boundary
+		end = start + maxCommentQuote
+		for end > start && !utf8.RuneStart(t.Text[end]) {
+			end--
+		}
+	}
+	placed := commentAnchor{Space: anchorSpaceHTMLText, Quote: t.Text[start:end], Prefix: contextBefore(t.Text, start), Suffix: contextAfter(t.Text, end), Position: position}
+	if b := t.blockAt(start); position != nil || b >= 0 {
+		if position != nil {
+			b = *position
+		}
+		placed.Element, placed.BlockID = t.Blocks[b].Locator, t.Blocks[b].ID
+	}
+	if s := t.lineAt(start); s > 0 {
+		placed.StartLine, placed.EndLine = s, max(s, t.lineAt(max(start, end-1)))
+	}
+	*a = placed
+	return nil
+}
+
+// placeRegion checks an area of a picture and adds the picture's size, read from its header.
+func (h *SessionsHandler) placeRegion(id string, a *commentAnchor) *anchorRefusal {
+	meta, ok := h.artifactMeta(id)
+	if !ok {
+		return refuseNotImage
+	}
+	mt := strings.ToLower(strings.TrimSpace(strings.SplitN(meta.MediaType, ";", 2)[0]))
+	switch mt {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+	default:
+		return refuseNotImage
+	}
+	r := *a.Region
+	const slack = 1e-9
+	for _, v := range []float64{r.X, r.Y, r.W, r.H} {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return refuseBadArea
+		}
+	}
+	if r.X < 0 || r.Y < 0 || r.W <= 0 || r.H <= 0 || r.X+r.W > 1+slack || r.Y+r.H > 1+slack {
+		return refuseBadArea
+	}
+	f, err := os.Open(filepath.Join(h.artifactDir(), id))
+	if err != nil {
+		return refuseNotImage
+	}
+	head, err := io.ReadAll(io.LimitReader(f, 4<<20)) // a header is at the start; a JPEG's may follow a large EXIF block
+	f.Close()
+	if err != nil {
+		return refuseNotImage
+	}
+	w, hh, ok := imageDimensions(head, mt)
+	if !ok || w <= 0 || hh <= 0 {
+		return refuseNotImage
+	}
+	*a = commentAnchor{Region: &commentRegion{X: r.X, Y: r.Y, W: min(r.W, 1-r.X), H: min(r.H, 1-r.Y), Width: w, Height: hh}}
+	return nil
+}
+
+// artifactMeta reads an artifact's sidecar.
+func (h *SessionsHandler) artifactMeta(id string) (agentArtifactMeta, bool) {
+	var meta agentArtifactMeta
+	data, err := readSmallFile(filepath.Join(h.artifactDir(), id+".json"), 64<<10)
+	if err != nil || json.Unmarshal(data, &meta) != nil {
+		return meta, false
+	}
+	return meta, true
+}
+
+// htmlArtifact is whether an artifact is an HTML document, by its type or, with no type, its name.
+func htmlArtifact(m agentArtifactMeta) bool {
+	mt := strings.ToLower(strings.TrimSpace(strings.SplitN(m.MediaType, ";", 2)[0]))
+	if mt == "text/html" || mt == "application/xhtml+xml" {
+		return true
+	}
+	ext := strings.ToLower(filepath.Ext(m.Name))
+	return (mt == "" || mt == "application/octet-stream" || mt == "text/plain") && (ext == ".html" || ext == ".htm")
+}

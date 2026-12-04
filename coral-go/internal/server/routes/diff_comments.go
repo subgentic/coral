@@ -208,6 +208,7 @@ func (h *SessionsHandler) cleanDiffAnchor(r *http.Request, id string, a *comment
 		return "that file is not among the agent's changed files"
 	}
 	a.Whole = false
+	a.Space, a.Occurrence, a.Position, a.Element, a.BlockID, a.Region = "", 0, nil, "", "", nil // an HTML place or a picture's area is not a place in a diff (#622)
 	a.Path = writeHidden(p)
 	a.Base = cleanSendText(a.Base)
 	for _, f := range []*string{&a.Quote, &a.Prefix, &a.Suffix} {
