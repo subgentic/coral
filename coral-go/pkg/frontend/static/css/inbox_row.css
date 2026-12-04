@@ -34,7 +34,7 @@
 .ir-row > .ir-rail { grid-column: rail; align-self: stretch; margin-block: -11px; background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); }
 .ir-row > .ir-kind { grid-column: kind; grid-row: 1; }
 .ir-kind, .ir-ring { width: 18px; height: 22px; display: inline-grid; place-items: center; color: var(--ir-tone, var(--text-muted)); flex: none; }
-.ir-kind-goal { --ir-tone: var(--state-review); }
+.ir-kind-goal { --ir-tone: var(--ir-purple); }
 .ir-kind-goal path, .ir-flag path { fill: currentColor; }
 .ir-flag { color: var(--state-review); vertical-align: -1px; margin-right: 3px; flex: none; } /* a goal link's flag (mock v4's flagMini) */
 .ir-kind-permission { --ir-tone: var(--warning-text); }
@@ -104,7 +104,7 @@
 .ir-tone-green { --ir-tone: var(--success-text); }
 .ir-tone-amber { --ir-tone: var(--warning-text); }
 .ir-tone-red { --ir-tone: var(--error-text); }
-.ir-tone-purple { --ir-tone: var(--state-review); }
+.ir-tone-purple { --ir-tone: var(--ir-purple); }
 .chip[class*=ir-tone-] { color: var(--ir-tone); background: color-mix(in srgb, var(--ir-tone) 14%, transparent); }
 .chip.ir-tone-neutral { color: var(--text-secondary); background: var(--bg-tertiary); }
 
@@ -284,3 +284,12 @@
     :root .ir-row .ir-choices .btn { min-width: var(--ir-btn); }
 }
 
+/* Approved Inbox colour meanings (#24168); colour belongs only to the icon and status. */
+.ir-list, .ir-row { --ir-purple: var(--sh-decorator); }
+[data-theme="light"] :is(.ir-list, .ir-row) {
+    --ir-purple: #6639ba; /* 4.5:1 on the row and its 14% chip tint (#24168). */
+}
+.ir-kind.ir-tone-neutral { --ir-tone: var(--text-secondary); }
+.ir-kind > .inbox-kind-icon { color: inherit; }
+.ir-status .chip.ir-new { color: var(--link-text); background: transparent; }
+.ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }

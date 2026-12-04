@@ -53,11 +53,11 @@ function statusOf(r, p) {
     if (a === 'prompt_allow') return { text: '✓ Allowed', tone: 'green' };
     if (a === 'prompt_reject') return { text: '× Denied', tone: 'red' };
     if (a === 'goal_close') return { text: '✓ Closed', tone: 'green' };
-    if (v === 'approve') return { text: `✓ ${a === 'task_complete' ? 'Done' : 'Approved'}`, tone: 'green' };
-    if (v === 'changes') return { text: '↺ Sent back', tone: 'amber' };
+    if (v === 'approve') return { text: `✓ ${a === 'task_complete' ? 'Done' : 'Approved'}`, tone: a === 'task_complete' ? 'neutral' : 'green' };
+    if (v === 'changes') return { text: '↺ Sent back', tone: 'purple' };
     if (v === 'deny') return { text: `× ${a === 'skill_reject' ? 'Rejected' : 'Denied'}`, tone: 'red' };
-    if (v === 'answer') return { text: 'Replied', tone: 'blue' };
-    if (AGENT_DID[a]) return { text: AGENT_DID[a], tone: 'neutral' }; // an agent's own action: the avatar beside it names the agent, so the pill does not ("Quill asked you to re", cut at 1280: task #23300)
+    if (v === 'answer') return { text: 'Replied', tone: 'green' };
+    if (AGENT_DID[a]) return { text: AGENT_DID[a], tone: a === 'file_reply' ? 'green' : 'blue' }; // an agent's own action: the avatar beside it names the agent, so the pill does not ("Quill asked you to re", cut at 1280: task #23300)
     return { text: p.did, tone: v === 'purple' ? 'purple' : 'neutral' };
 }
 const goalSeg = (r, x) => ({ goal: { named: true, id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });

@@ -102,3 +102,8 @@ const q = { id: 7, at: ago(0), action: 'answer', item_kind: 'question', item_id:
     assert.equal(mixed.querySelectorAll('.al-row.ir-goal').length, 2, 'a goal is its team\'s: the same number on another team is another goal');
 }
 console.log('ok activity_ledger');
+
+// The approved colour meaning follows the action across Done and Activity (#24168).
+for (const [action, tone] of [['approve', 'green'], ['changes', 'purple'], ['deny', 'red'], ['answer', 'green'], ['task_complete', 'neutral'], ['file_review', 'blue'], ['file_reply', 'green']]) {
+    assert.equal(Ledger.toRow({ action, item_kind: 'file', title: 'plan.md' }, x).status.tone, tone, action);
+}
