@@ -1,6 +1,8 @@
 // The Operator's reminders for one agent, on its page (#19350). The module is mounted on a host; the reminders routes are a thin layer over fetch.
 // Checked: only this agent's reminders are listed, each with Cancel; adding a one-time reminder sends {text, board, to, kind:"once", at, timezone}; a repeating one sends kind and every_minutes;
 // a server refusal is said and the form keeps its text; cancel removes the row; a name with markup stays text; a refused read (the Hub) draws no section; readable in both themes.
+// Task #24241: the card shows the whole text (the name is its first 60 characters), a one-time reminder in the viewer's own time, and Edit opens the same editor prefilled and sends PATCH /api/reminders/{id}
+// with the text, and the time only when it was changed; a reminder that is off has no Edit.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { setTheme, installAudit, auditRegion } = require('./helpers/contrast');
@@ -14,7 +16,7 @@ const BASE = require('./test_base').BASE;
     const settle = (ms, quietMs = 120) => require('./helpers/wait').settle(ev, ms, quietMs);
     const SID = 'aaaaaaaa-1111-4222-8333-444444444444';
     const layer = () => ev(`(() => { if (!window.__realFetch) window.__realFetch = window.fetch; const R = window.__realFetch;
-        window.__rem = { status: 200, addStatus: 201, posts: [], deletes: [], next: 10, rows: [
+        window.__rem = { status: 200, addStatus: 201, posts: [], deletes: [], patches: [], next: 10, rows: [
             { id: 1, name: 'Check CI', schedule_kind: 'interval', every_minutes: 15, target_session: '${SID}', target_board: 'agent-rem', origin: 'operator', paused: false },
             { id: 2, name: '<img src=x onerror=window.__pwn=1>', schedule_kind: 'once', at: '2026-11-18T09:00', timezone: 'UTC', target_session: '${SID}', target_board: 'agent-rem', origin: 'task', paused: true },
             { id: 3, name: 'Someone else', schedule_kind: 'daily', at: '08:00', timezone: 'UTC', target_session: 'bbbbbbbb-1111-4222-8333-444444444444', target_board: 'agent-rem', origin: 'operator', paused: false }] };
@@ -24,6 +26,7 @@ const BASE = require('./test_base').BASE;
             if (url.pathname === '/api/reminders' && m === 'POST') { const b = JSON.parse(o.body); window.__rem.posts.push(b); if (window.__rem.addStatus !== 201) return json({ error: 'that time has passed' }, window.__rem.addStatus);
                 window.__rem.rows.push({ id: window.__rem.next++, name: b.text, schedule_kind: b.kind === 'every' ? 'interval' : b.kind, at: b.at, every_minutes: b.every_minutes, timezone: b.timezone, target_session: '${SID}', target_board: 'agent-rem', origin: 'operator', paused: false }); return json({ ok: true }, 201); }
             const d = url.pathname.match(/^\\/api\\/reminders\\/(\\d+)$/);
+            if (d && m === 'PATCH') { const b = JSON.parse(o.body); window.__rem.patches.push([d[1], b]); const x = window.__rem.rows.find(y => String(y.id) === d[1]); x.instruction = b.text; x.name = b.text.slice(0, 60); if (b.kind) Object.assign(x, { schedule_kind: b.kind === 'every' ? 'interval' : b.kind, at: b.at, every_minutes: b.every_minutes, timezone: b.timezone }); return json(x); }
             if (d && m === 'DELETE') { window.__rem.deletes.push(d[1]); window.__rem.rows = window.__rem.rows.filter(x => String(x.id) !== d[1]); return json({ ok: true }); }
             return R(u, o); }; return true; })()`);
     const mount = async () => {
@@ -37,6 +40,7 @@ const BASE = require('./test_base').BASE;
     const fill = (text, kind, when, every, day) => ev(`(() => { if (!document.querySelector('dialog.chief-check-editor')) document.querySelector('#ar-host .agent-rem-new').click(); const f = document.querySelector('dialog.chief-check-editor form'); const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
         set(f.querySelector('textarea'), ${JSON.stringify(text)}); const sel = f.querySelectorAll('select'); set(sel[0], ${JSON.stringify(kind)});
         if (${JSON.stringify(when)}) set(f.querySelector('input[type=datetime-local],input[type=time]'), ${JSON.stringify(when)}); if (${JSON.stringify(every)}) set(sel[1], ${JSON.stringify(every)}); if (${JSON.stringify(day)}) set(sel[2], ${JSON.stringify(day)}); return true; })()`);
+    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; const fs = require('fs'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const submit = async () => { await ev(`document.querySelector('dialog.chief-check-editor form button[type=submit]').click(); true`); await settle(300); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -48,7 +52,8 @@ const BASE = require('./test_base').BASE;
             await require('./helpers/wait').coralReady(ev); await installAudit(ev); await setTheme(ev, theme);
             await layer(); await mount();
             const rows = await rowTexts();
-            check(`${theme}: only this agent's two reminders are listed, with their schedule and "off" for a paused one`, rows.length === 2 && /Check CI/.test(rows[0]) && /Every 15 minutes/.test(rows[0]) && /Once, 2026-11-18 09:00 · UTC · Off/.test(rows[1]), JSON.stringify(rows));
+            check(`${theme}: only this agent's two reminders are listed, with their schedule and "off" for a paused one`, rows.length === 2 && /Check CI/.test(rows[0]) && /Every 15 minutes/.test(rows[0]) && /Once, Nov 18, 2026,? 9:00\sAM · Off/.test(rows[1]), JSON.stringify(rows));
+            check(`${theme}: a reminder that is on has Edit; one that is off has only Delete`, (await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card')].map(c => [...c.querySelectorAll('button')].map(b => b.textContent).join('+')).join('|')`)) === 'Edit+Delete|Delete');
             check(`${theme}: a name with markup stays text and nothing ran`, !(await ev(`!!document.querySelector('#ar-host img') || !!window.__pwn`)));
             const au = await auditRegion(ev, ['#ar-host'], { focus: ['#ar-host .agent-rem-new'] });
             check(`${theme}: readable (4.5:1) with a focus ring (${au.checked} checked)`, au.fails.length === 0, JSON.stringify(au.fails.slice(0, 2)));
@@ -87,10 +92,34 @@ const BASE = require('./test_base').BASE;
             await ev(`[...document.querySelectorAll('dialog.chief-check-editor button')].find(b => b.textContent === 'Discard changes').click(); true`); await settle(200);
             check(`${theme}: after Discard changes the editor is gone`, !(await ev(`!!document.querySelector('dialog.chief-check-editor')`)));
 
-            await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').click(); true`); await settle(150);
-            check(`${theme}: the first Delete asks to confirm and removes nothing`, (await ev(`window.__rem.deletes`)).length === 0 && (await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').textContent`)) === 'Confirm delete');
-            await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').click(); true`); await settle(300);
+            const del = `[...document.querySelector('#ar-host .agent-rem-list .chief-check-card').querySelectorAll('button')].find(b => /delete/i.test(b.textContent))`;
+            await ev(`${del}.click(); true`); await settle(150);
+            check(`${theme}: the first Delete asks to confirm and removes nothing`, (await ev(`window.__rem.deletes`)).length === 0 && (await ev(`${del}.textContent`)) === 'Confirm delete');
+            await ev(`${del}.click(); true`); await settle(300);
             check(`${theme}: Confirm delete removes that reminder only`, (await ev(`window.__rem.deletes`)).join() === '1' && (await say()) === 'Reminder deleted.' && !(await rowTexts()).some(t => /Check CI/.test(t)));
+
+            // Task #24241: the whole text, the viewer's own time, and Edit.
+            const long = 'If v2.1.29 is not published yet: build the Operator a test DMG from the release head and post where it is';
+            await ev(`window.__rem.rows.push({ id: 50, name: ${JSON.stringify(long.slice(0, 60))}, instruction: ${JSON.stringify(long)}, schedule_kind: 'once', at: '2030-12-04T06:30', timezone: 'America/Los_Angeles', target_session: '${SID}', target_board: 'agent-rem', origin: 'operator', paused: false, state: 'none', next_at: '2030-12-04T14:30:00Z' }); true`);
+            await mount();
+            const card = `[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card')].find(c => /build the Operator/.test(c.textContent))`;
+            if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`${card}.scrollIntoView({ block: 'center' }); true`); await shot(`reminders-card-1280-${theme}`); }
+            check(`${theme}: the card's title is the whole text, not its first 60 characters`, (await ev(`${card}.querySelector('h4').textContent`)) === long);
+            check(`${theme}: a one-time reminder made in Los Angeles reads in the viewer's time (UTC here), like its Next line`, await ev(`/Once, Dec 4, 2030,? 2:30\\sPM/.test(${card}.textContent) && /Next: Dec 4, 2030,? 2:30\\sPM/.test(${card}.textContent) && !/America|· UTC/.test(${card}.textContent)`), await ev(`${card}.textContent`));
+            await ev(`[...${card}.querySelectorAll('button')].find(b => b.textContent === 'Edit').click(); true`); await settle(200);
+            const pre = await ev(`(() => { const d = document.querySelector('dialog.chief-check-editor'); return d && { h: d.querySelector('h2').textContent, text: d.querySelector('textarea').value, kind: d.querySelector('select').value, when: d.querySelector('input').value, save: d.querySelector('button[type=submit]').textContent }; })()`);
+            await shot(`reminders-edit-1280-${theme}`);
+            check(`${theme}: Edit opens the editor prefilled with the whole text and the time in the viewer's zone`, pre && pre.h === 'Edit reminder' && pre.text === long && pre.kind === 'once' && pre.when === '2030-12-04T14:30' && pre.save === 'Save changes', JSON.stringify(pre));
+            await ev(`(() => { const t = document.querySelector('dialog.chief-check-editor textarea'); t.value = 'Build the test DMG'; t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+            await submit();
+            let pa = await ev(`window.__rem.patches`);
+            check(`${theme}: changing only the text sends PATCH with the text alone`, pa.length === 1 && pa[0][0] === '50' && JSON.stringify(pa[0][1]) === JSON.stringify({ text: 'Build the test DMG' }), JSON.stringify(pa));
+            check(`${theme}: the card shows the new text, it is said, and the focus is back on its Edit`, (await say()) === 'Reminder saved.' && (await rowTexts()).some(t => /^Build the test DMG/.test(t)) && (await ev(`document.activeElement?.dataset.remEdit`)) === '50', JSON.stringify([await say(), await ev(`document.activeElement?.outerHTML`)]));
+            await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card')].find(c => /Look at the soak/.test(c.textContent)).querySelector('[data-rem-edit]').click(); true`); await settle(200);
+            await fill('Look at the soak', 'daily', '10:00');
+            await submit();
+            pa = await ev(`window.__rem.patches`);
+            check(`${theme}: changing the schedule sends the new kind and time with the text`, pa.length === 2 && pa[1][1].text === 'Look at the soak' && pa[1][1].kind === 'daily' && pa[1][1].at === '10:00' && !!pa[1][1].timezone, JSON.stringify(pa[1]));
 
             await ev(`window.__rem.status = 404; true`);
             await mount();

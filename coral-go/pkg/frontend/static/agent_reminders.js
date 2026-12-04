@@ -12,9 +12,21 @@ await Promise.all([loadStyles('agent_reminders.css'), loadStyles('chief-checks.c
 export const KINDS = [['once', 'Once'], ['every', 'Repeat'], ['daily', 'Daily'], ['weekdays', 'Weekdays'], ['weekly', 'Weekly']];
 export const DAYS = [['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday']];
 
-/** A reminder in Chief's words: "Every 15 minutes", "Daily at 09:00 · UTC", "Weekdays at 09:00 · UTC", "Once, 2026-11-18 09:00 · UTC". */
+/** The moment a one-time reminder's at ("2026-12-04T14:30") names in its zone, in ms; NaN when it cannot be read. */
+export function onceTime(at, zone) {
+    const guess = Date.parse(`${String(at || '').slice(0, 16)}:00Z`);
+    if (!Number.isFinite(guess) || !zone || zone === 'UTC') return guess;
+    try {
+        const g = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess).map(x => [x.type, x.value]));
+        return guess - (Date.UTC(+g.year, g.month - 1, +g.day, +g.hour % 24, +g.minute) - guess);
+    } catch { return NaN; }
+}
+const localTime = ms => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** A reminder in Chief's words: "Every 15 minutes", "Daily at 09:00 · UTC", "Weekdays at 09:00 · UTC". A one-time one is said in the viewer's own time, as its Next line is ("Once, Dec 4, 2026, 6:30 AM"):
+ * coral-board stores --in and --at in UTC, so the zone it was saved in is not the one it was made in (task #24241). */
 export function whenWords(r) {
-    if (r.schedule_kind === 'once') return `Once, ${String(r.at || '').replace('T', ' ')}${r.timezone ? ` · ${r.timezone}` : ''}`;
+    if (r.schedule_kind === 'once') { const t = onceTime(r.at, r.timezone); return Number.isFinite(t) ? `Once, ${localTime(t)}` : `Once, ${String(r.at || '').replace('T', ' ')}${r.timezone ? ` · ${r.timezone}` : ''}`; }
     return scheduleWords(r);
 }
 
@@ -47,7 +59,7 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         if (slots) slots.count.textContent = String(rows.length);
         if (!rows.length) cards.append(el('p', 'chief-check-hint', slots ? 'None. A reminder sends this agent a message at a time you choose.' : 'No reminders yet. Add one to start.'));
         for (const r of rows) {
-            const card = el('section', 'chief-check-card'); card.append(el('h4', '', r.name));
+            const card = el('section', 'chief-check-card'); card.append(el('h4', 'agent-rem-text', r.instruction || r.name)); // the whole text, wrapped: the name is its first 60 characters (task #24241)
             const when = el('p', 'chief-check-hint', `${whenWords(r)}${r.paused ? ' · Off' : ''} · ${who}`);
             if (r.schedule_kind === 'cron') when.title = `Cron line: ${r.at}`; // the line behind the words (#21330)
             card.append(when);
@@ -57,7 +69,7 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
             const status = el('p', `${r.delivery === 'failed' && !off ? 'chief-check-error' : 'chief-check-hint'} agent-rem-status`);
             status.append(el('span', `chip agent-rem-chip${!off && (fired || due) ? ' agent-rem-chip-due' : ''}`, off ? 'Off' : fired ? 'Fired' : due ? 'Due' : 'Waiting'));
             const next = Date.parse(r.next_at || '');
-            const waiting = Number.isFinite(next) ? `Next: ${new Date(next).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Waiting for its scheduled time.';
+            const waiting = Number.isFinite(next) ? `Next: ${localTime(next)}` : 'Waiting for its scheduled time.';
             status.append(document.createTextNode(off ? 'This reminder is off.' : fired ? `Waiting for ${who} to mark it done.` : due ? (r.delivery === 'failed' ? 'Delivery failed; waiting to retry.' : 'Waiting to reach the agent.') : waiting));
             card.append(status);
             const acts = el('div', 'chief-check-actions');
@@ -69,14 +81,18 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
                 rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = 'Reminder deleted.';
             });
             remove.setAttribute('aria-label', `Delete the reminder ${r.name}`);
+            if (!off) { // a reminder that has fired or is off cannot be changed (the server answers reminder_finished): set a new one
+                const edit = button('Edit', () => editor(r)); edit.dataset.remEdit = String(r.id); edit.setAttribute('aria-label', `Edit the reminder ${r.name}`); acts.append(edit);
+            }
             acts.append(remove); card.append(acts); cards.append(card);
         }
     }
-    /** Chief's check editor, for a reminder: the same dialog, fields, unsaved-changes guard and buttons. */
-    function editor() {
+    /** Chief's check editor, for a reminder: the same dialog, fields, unsaved-changes guard and buttons. With a reminder it edits that one, prefilled (PATCH /api/reminders/{id}, as coral-board remind edit does):
+     * its text always, its time only when a schedule field was changed. */
+    function editor(cur = null) {
         const dialog = el('dialog', 'modal-content dlg-form chief-check-editor');
         dialog.setAttribute('aria-labelledby', 'agent-rem-editor-title');
-        const heading = el('h2', '', 'New reminder'); heading.id = 'agent-rem-editor-title';
+        const heading = el('h2', '', cur ? 'Edit reminder' : 'New reminder'); heading.id = 'agent-rem-editor-title';
         const form = el('form', 'chief-check-form');
         let dirty = false, busy = false;
         const field = (label, input) => { const wrap = el('label', 'chief-check-field', label); wrap.append(input); form.append(wrap); return input; };
@@ -90,10 +106,22 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         const footer = el('div', 'chief-check-actions');
         const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
         const discard = el('button', 'btn', 'Discard changes'); discard.type = 'button'; discard.hidden = true;
-        const save = el('button', 'btn btn-primary', 'Save reminder'); save.type = 'submit';
+        const save = el('button', 'btn btn-primary', cur ? 'Save changes' : 'Save reminder'); save.type = 'submit';
         footer.append(error, cancel, discard, save); form.append(footer); dialog.append(heading, form);
-        const sync = () => { const k = kind.value; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; when.parentElement.hidden = k === 'every'; when.type = k === 'once' ? 'datetime-local' : 'time'; when.parentElement.firstChild.textContent = k === 'once' ? 'Date and time' : 'Time'; when.value = ''; };
+        const sync = () => { const k = kind.value; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; when.parentElement.hidden = k === 'every' || k === 'cron'; when.type = k === 'once' ? 'datetime-local' : 'time'; when.parentElement.firstChild.textContent = k === 'once' ? 'Date and time' : 'Time'; when.value = ''; };
+        const curKind = cur && (cur.schedule_kind === 'interval' ? 'every' : cur.schedule_kind);
+        if (curKind && !KINDS.some(([v]) => v === curKind)) kind.append(Object.assign(el('option', '', 'Custom'), { value: curKind })); // a cron line: kept unless another schedule is chosen
         kind.addEventListener('change', sync); sync();
+        let timeChanged = false;
+        for (const f of [kind, every, day, when]) { f.addEventListener('input', () => { timeChanged = true; }); f.addEventListener('change', () => { timeChanged = true; }); }
+        if (cur) { // prefilled: the text, the schedule, and its time as the viewer reads it
+            text.value = cur.instruction || cur.name || '';
+            kind.value = curKind; sync();
+            if (curKind === 'every') every.value = String(cur.every_minutes || '');
+            else if (curKind === 'once') { const t = onceTime(cur.at, cur.timezone); if (Number.isFinite(t)) { const d = new Date(t), p = n => String(n).padStart(2, '0'); when.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; } }
+            else if (curKind === 'weekly') { const [d, t] = String(cur.at || '').split(' '); day.value = d; when.value = t || ''; }
+            else if (curKind !== 'cron') when.value = String(cur.at || '');
+        }
         const closing = () => {
             if (busy) return;
             if (dirty) { error.hidden = false; error.textContent = 'You have unsaved changes. Keep editing or discard them.'; discard.hidden = false; discard.focus(); }
@@ -102,23 +130,28 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         cancel.addEventListener('click', closing); discard.addEventListener('click', () => { if (!busy) dialog.close(); });
         dialog.addEventListener('cancel', e => { e.preventDefault(); closing(); });
         dialog.addEventListener('click', e => { if (e.target === dialog) closing(); });
-        dialog.addEventListener('close', () => { dialog.remove(); add.focus(); });
+        dialog.addEventListener('close', () => { dialog.remove(); (cur && cards.querySelector(`[data-rem-edit="${cur.id}"]`) || add).focus(); });
         form.addEventListener('input', () => { dirty = true; }); form.addEventListener('change', () => { dirty = true; });
         form.addEventListener('submit', async ev => {
             ev.preventDefault(); if (busy || !form.reportValidity()) return;
-            const body = { text: text.value.trim(), ...(board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+            const mine = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            const body = cur ? { text: text.value.trim() } : { text: text.value.trim(), ...(board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: mine };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
-            if (kind.value === 'every') { body.kind = 'every'; body.every_minutes = Number(every.value); body.timezone = 'UTC'; }
-            else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.kind = kind.value; body.at = (kind.value === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
+            if (!cur || (timeChanged && kind.value !== 'cron')) {
+                // an edited daily, weekday or weekly time keeps the zone the reminder was made in; a one-time one is filled in the viewer's own time
+                if (cur) body.timezone = kind.value !== 'once' && kind.value === curKind && cur.timezone ? cur.timezone : mine;
+                if (kind.value === 'every') { body.kind = 'every'; body.every_minutes = Number(every.value); body.timezone = 'UTC'; }
+                else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.kind = kind.value; body.at = (kind.value === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
+            }
             busy = true; save.disabled = cancel.disabled = discard.disabled = true; error.hidden = true; form.setAttribute('aria-busy', 'true');
             try {
-                const r = await fetch(list, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+                const r = await fetch(cur ? `${list}/${encodeURIComponent(cur.id)}` : list, { method: cur ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
                 if (!r || !r.ok) {
                     const why = r ? (await r.json().catch(() => ({}))).error : '';
-                    error.hidden = false; error.textContent = why ? `Could not add it: ${why}` : 'Could not add the reminder. Try again.';
+                    error.hidden = false; error.textContent = why ? `Could not ${cur ? 'save' : 'add'} it: ${why}` : `Could not ${cur ? 'save' : 'add'} the reminder. Try again.`;
                     return;
                 }
-                rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = 'Reminder added.'; dirty = false; dialog.close();
+                rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = cur ? 'Reminder saved.' : 'Reminder added.'; dirty = false; dialog.close();
             } finally { busy = false; save.disabled = cancel.disabled = discard.disabled = false; form.removeAttribute('aria-busy'); }
         });
         document.body.append(dialog); dialog.showModal(); text.focus();
