@@ -352,12 +352,15 @@ type RunOptions struct {
 	// Prelude is the box's setup line from its resource (the Operator's text, #24199); "" for none.
 	Prelude string
 	OnStage func(stage string) // told as the run moves on: StageSending, StageStarting, StageRunning (from the run's own goroutines)
+	// noNodeDir leaves node_dir out of the header: set by Run for its second try when an older wrapper (strict about the header's fields) refused the first (#24350).
+	noNodeDir bool
 }
 
 // Outcome is what Run says of how a run ended besides its exit code.
 type Outcome struct {
 	Started    bool   // the command was running on the box
 	SetupFault string // the box failed before the command started: the reason; "" when it did not
+	Refusal    string // the wrapper's own reason when it refused the run ("refused: ..."); "" otherwise
 }
 
 // The stages a run goes through before its command's output (OnStage, #23727).
@@ -371,6 +374,31 @@ func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 
 // Run sends the worktree, runs the command on the other machine, streams its output and returns its exit code (ExitConnection when ssh failed; ExitRefused or ExitKilled with the wrapper's reason said).
 func Run(ctx context.Context, o RunOptions) (int, error) {
+	// The wrapper reads its header strictly (an unknown field is refused: a deliberate guard), so a client newer than the wrapper on the box would be refused for a field the box does not know. The fields
+	// that only speed a run up (node_dir, the node_modules cache key) are then left out and the run is sent once more; a refusal before the command could start is safe to send again (#24350).
+	out := o.Outcome
+	if out == nil {
+		o.Outcome = &Outcome{}
+	}
+	code, err := runOnce(ctx, o)
+	if err == nil && code == ExitRefused && o.Prelude == "" && unknownHeaderField(o.Outcome.Refusal, "node_dir") {
+		fmt.Fprintf(o.Err, "[heavy] the wrapper on that machine is older than this client and does not know node_dir: running without its node_modules cache (update its coral-heavy-run to use the cache)\n")
+		o.noNodeDir = true
+		o.Outcome.Refusal, o.Outcome.Started = "", false
+		code, err = runOnce(ctx, o)
+	}
+	if out == nil {
+		o.Outcome = nil
+	}
+	return code, err
+}
+
+// unknownHeaderField is whether (the header is read before anything runs, so this refusal never means a command started; Outcome.Started cannot say so, it is true once all files are sent) a wrapper's refusal says it does not know the header field name (the strict decoder's own words: json: unknown field "name").
+func unknownHeaderField(refusal, name string) bool {
+	return strings.Contains(refusal, "unknown field \""+name+"\"")
+}
+
+func runOnce(ctx context.Context, o RunOptions) (int, error) {
 	if o.Limits.Files == 0 {
 		o.Limits = DefaultClientLimits
 	}
@@ -394,7 +422,10 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		command = "cd " + shellQuote(clean) + " && " + command
 	}
 	nodeDir := ""
-	for _, c := range nodeCandidates(o.Subdir, o.Command) { // the folder whose lockfile keys the box's node_modules cache: the one the command runs in, or the dashboard's tests
+	for _, c := range nodeCandidates(o.Subdir, o.Command) {
+		if o.noNodeDir {
+			break
+		} // the folder whose lockfile keys the box's node_modules cache: the one the command runs in, or the dashboard's tests
 		if c == "." || c == "" || strings.HasPrefix(c, "..") || strings.HasPrefix(c, "/") {
 			continue
 		}
@@ -482,6 +513,9 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		return ExitSetupFailed, nil
 	case strings.HasPrefix(tail, "refused: "):
 		fmt.Fprintf(o.Err, "[heavy] the other machine refused to run it: %s\n", strings.TrimPrefix(tail, "refused: "))
+		if o.Outcome != nil {
+			o.Outcome.Refusal = strings.TrimPrefix(tail, "refused: ")
+		}
 		return ExitRefused, nil
 	}
 	why := "the connection ended before the command said how it ended"
