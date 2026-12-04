@@ -132,16 +132,23 @@ func (h *SessionsHandler) placeAnchor(id string, a *commentAnchor) *anchorRefusa
 		end = start + len(a.Quote)
 	}
 	*a = placeInText(t, start, end, position)
-	// The context is checked for secrets over a wider window first, then cut: cut first, part of a secret beside the quote could pass the
-	// patterns (Security, #622 step 1, point 6). cleanAnchor checks the cut context again.
-	qe := start + len(a.Quote)
-	before, ok1 := redactComment(contextBefore(t.Text, start, 4*htmlContextBytes))
-	after, ok2 := redactComment(contextAfter(t.Text, qe, 4*htmlContextBytes))
-	if !ok1 || !ok2 {
+	if !redactPlacedContext(t, start, a) {
 		return refuseUnchecked
 	}
-	a.Prefix, a.Suffix = contextBefore(before, len(before), htmlContextBytes), contextAfter(after, 0, htmlContextBytes)
 	return nil
+}
+
+// redactPlacedContext sets a placed anchor's context (its quote starts at start in t) from a wider window redacted first, then cut: cut first,
+// part of a secret beside the quote could pass the patterns (Security, #622 step 1, point 6). A new comment's (cleanAnchor checks the cut context
+// again) and a carried comment's (step 1 fixes, INFO 4) both take it. false when the window could not be checked.
+func redactPlacedContext(t htmlText, start int, a *commentAnchor) bool {
+	before, ok1 := redactComment(contextBefore(t.Text, start, 4*htmlContextBytes))
+	after, ok2 := redactComment(contextAfter(t.Text, start+len(a.Quote), 4*htmlContextBytes))
+	if !ok1 || !ok2 {
+		return false
+	}
+	a.Prefix, a.Suffix = contextBefore(before, len(before), htmlContextBytes), contextAfter(after, 0, htmlContextBytes)
+	return true
 }
 
 // placeInText is the html-text anchor for t's text from start to end: the quote (a long one cut to maxCommentQuote on a rune boundary), its

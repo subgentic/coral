@@ -109,6 +109,9 @@ func reanchorHTML(t htmlText, a commentAnchor) (string, *commentAnchor) {
 		switch state {
 		case carryFound:
 			na := placeInText(t, pos, pos+len(a.Quote), nil)
+			if !redactPlacedContext(t, pos, &na) {
+				return carryUnchecked, nil
+			}
 			na.Position = nil
 			if a.Position != nil { // a block's comment stays a block's comment
 				if b := t.blockAt(pos); b >= 0 {
@@ -126,6 +129,9 @@ func reanchorHTML(t htmlText, a commentAnchor) (string, *commentAnchor) {
 	}
 	text := t.blockText(b)
 	na := placeInText(t, t.Blocks[b].Start, t.Blocks[b].Start+len(text), &b)
+	if !redactPlacedContext(t, t.Blocks[b].Start, &na) {
+		return carryUnchecked, nil
+	}
 	if a.Quote == "" && text == "" {
 		return carryFound, &na
 	}

@@ -31,10 +31,12 @@ import (
 // found and the comment is refused, never placed elsewhere silently: the server checks every quote against its own text.
 
 const (
-	htmlTextMaxBytes = 4 << 20 // a larger file takes comments on the whole document only
-	htmlTextMaxDepth = 256     // and so does one with more blocks open at once than this
-	htmlContextBytes = 64      // bytes of rendered text kept on each side of a quote
-	htmlHeadingChars = 40      // runes of a heading named in a locator
+	htmlTextMaxBytes    = 4 << 20  // a larger file takes comments on the whole document only
+	htmlTextMaxDepth    = 256      // and so does one with more blocks open at once than this
+	htmlTextMaxBlocks   = 100_000  // or with more commentable blocks than this (Security, #622 step 1 fixes, SHOULD 3)
+	htmlTextMaxLocators = 16 << 20 // or whose block locators take more bytes than this
+	htmlContextBytes    = 64       // bytes of rendered text kept on each side of a quote
+	htmlHeadingChars    = 40       // runes of a heading named in a locator
 )
 
 // htmlSkipped are the elements whose content is not rendered text (and the ones the cleaner removes).
@@ -131,27 +133,28 @@ type htmlFrame struct {
 }
 
 type htmlWalker struct {
-	out     strings.Builder
-	space   bool // a white-space run is waiting to be written
-	midLine bool // something other than a line end was written last
-	textEnd int  // the text's length up to its last character that is not a line end
-	blocks  []htmlBlock
-	lines   []htmlLineMark
-	stack   []htmlFrame
-	heading string
-	counts  map[string]int // blocks of each kind since the last heading
-	tables  int            // tables since the last heading
-	table   int            // the table the walk is in (its number since the heading), 0 outside one
-	row     int
-	cell    int
-	tooDeep bool
+	out          strings.Builder
+	space        bool // a white-space run is waiting to be written
+	midLine      bool // something other than a line end was written last
+	textEnd      int  // the text's length up to its last character that is not a line end
+	blocks       []htmlBlock
+	lines        []htmlLineMark
+	stack        []htmlFrame
+	heading      string
+	counts       map[string]int // blocks of each kind since the last heading
+	tables       int            // tables since the last heading
+	table        int            // the table the walk is in (its number since the heading), 0 outside one
+	row          int
+	cell         int
+	tooDeep      bool
+	locatorBytes int // bytes of every block's locator so far
 	// the innermost open heading's name as it is read, and how many runes it has
 	headingBuf   *strings.Builder
 	headingRunes int
 }
 
-// renderedHTMLText makes the rendered text of src; ok is false for a file over htmlTextMaxBytes or with more than htmlTextMaxDepth blocks open
-// at once. The cost is one pass over the file.
+// renderedHTMLText makes the rendered text of src; ok is false for a file over htmlTextMaxBytes, with more than htmlTextMaxDepth blocks open
+// at once, more than htmlTextMaxBlocks blocks, or locators over htmlTextMaxLocators bytes. The cost is one pass over the file.
 func renderedHTMLText(src []byte) (htmlText, bool) {
 	if len(src) > htmlTextMaxBytes {
 		return htmlText{}, false
@@ -222,6 +225,9 @@ func renderedHTMLText(src []byte) (htmlText, bool) {
 	}
 	for len(w.stack) > 0 {
 		w.pop()
+	}
+	if w.tooDeep {
+		return htmlText{}, false
 	}
 	text := strings.TrimRight(w.out.String(), "\n")
 	for i := range w.blocks {
@@ -368,6 +374,10 @@ func (w *htmlWalker) start(a atom.Atom, name string, attrs map[string]string, se
 		b := htmlBlock{Start: w.out.Len(), Locator: w.locator(a, name), ID: attrs["id"]}
 		w.blocks = append(w.blocks, b)
 		f.block = len(w.blocks) - 1
+		w.locatorBytes += len(b.Locator)
+		if len(w.blocks) > htmlTextMaxBlocks || w.locatorBytes > htmlTextMaxLocators {
+			w.tooDeep = true // what the file holds is bounded, not only what one pass takes
+		}
 	}
 	if isHeading(a) {
 		f.headingBuf = &strings.Builder{}
@@ -442,7 +452,11 @@ func (w *htmlWalker) finish(f htmlFrame) {
 		tag := f.tag.String()
 		w.heading = tag + " " + strconv.Quote(name)
 		if f.block >= 0 {
+			w.locatorBytes += len(w.heading) - len(w.blocks[f.block].Locator)
 			w.blocks[f.block].Locator = w.heading
+			if w.locatorBytes > htmlTextMaxLocators {
+				w.tooDeep = true
+			}
 		}
 	}
 	if f.block >= 0 {

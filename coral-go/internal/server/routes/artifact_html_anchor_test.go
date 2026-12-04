@@ -300,6 +300,42 @@ func TestAnAgentsListRedactsACarriedAnchorsNewText(t *testing.T) {
 	assert.NotContains(t, views[0].CarriedAnchor.Quote, "hunterhunterhunter1", "a carried anchor can hold the new version's text: it is checked like the rest")
 }
 
+// Security, #622 step 1 fixes, INFO 4: a carried anchor's context is redacted over the wide window before it is cut, as a new one's is: a
+// token the 64-byte cut would split is not left half in the suffix.
+func TestACarriedAnchorsContextIsRedactedBeforeItIsCut(t *testing.T) {
+	const tok = "ghp_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5"
+	filler := strings.Repeat("x", htmlContextBytes-12)
+	v2, ok := renderedHTMLText([]byte("<p>the marked words " + filler + " " + tok + " end</p><p>other</p>"))
+	require.True(t, ok)
+	cut := contextAfter(v2.Text, strings.Index(v2.Text, "marked words")+len("marked words"), htmlContextBytes)
+	require.Contains(t, cut, "ghp_aB3", "the cut alone splits the token")
+	for _, a := range []commentAnchor{
+		{Space: anchorSpaceHTMLText, Quote: "marked words"},                         // found by its text
+		{Space: anchorSpaceHTMLText, Quote: "words no longer here", Element: "p 1"}, // text_changed: placed on its block
+	} {
+		state, na := reanchorHTML(v2, a)
+		require.NotNil(t, na, state)
+		assert.NotContains(t, na.Suffix, "ghp_aB3", "%s: redacted before the cut", state)
+		assert.NotContains(t, na.Quote+na.Prefix+na.Suffix, "\x00")
+	}
+}
+
+func TestRenderedHTMLTextBoundsItsBlocks(t *testing.T) {
+	_, ok := renderedHTMLText([]byte(strings.Repeat("<p>x</p>", htmlTextMaxBlocks+1)))
+	assert.False(t, ok, "more blocks than the cap: whole-document comments only")
+	_, ok = renderedHTMLText([]byte(strings.Repeat("<p>x</p>", 1000)))
+	assert.True(t, ok)
+	// Security's file: a long heading name, then empty paragraphs, each with the heading in its locator
+	src := "<h1>" + strings.Repeat("\U000E0001", 40) + "</h1>" + strings.Repeat("</p>", (htmlTextMaxBytes-200)/4)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	_, ok = renderedHTMLText([]byte(src))
+	runtime.ReadMemStats(&after)
+	assert.False(t, ok, "a million blocks: refused")
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(128<<20), "refused before it holds them all")
+}
+
 // Security, #622 step 1 point 1: a review draft is placed as a comment is (it is sent as one).
 func TestReviewDraftAnchorsArePlacedAsCommentsAre(t *testing.T) {
 	rig := newCmtRig(t)
