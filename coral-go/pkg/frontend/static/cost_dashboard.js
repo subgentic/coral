@@ -445,6 +445,9 @@ async function _readCostDashboard({ force = false } = {}) {
 
             // Render per-agent (session) breakdown
             _renderAgentTable(agentRows(data.by_agent, state.liveSessions));
+            document.getElementById('cost-totals-failed')?.remove();
+        } else if (!updateErrors.length) {
+            _totalsNotRead(summaryResp); // a summary that did not come is not a total of nothing: say so, never leave a $0.00 beside Today and This month (#24325)
         }
 
         // Render time-series chart and sparklines
@@ -478,6 +481,16 @@ async function _readCostDashboard({ force = false } = {}) {
     } catch (e) {
         console.error('[cost-dashboard] refresh error:', e);
     }
+}
+
+const TOTAL_FIGURES = ['cost-total-cost', 'cost-input-tokens', 'cost-output-tokens', 'cost-cache-read', 'cost-cache-write', 'cost-total-requests'];
+/** The summary read failed (no answer, or an error status): the figures go to a dash and one line says so, so a failed load never reads as $0.00. */
+function _totalsNotRead(resp) {
+    TOTAL_FIGURES.forEach(id => _setText(id, '—'));
+    _costTotal = 0;
+    let line = document.getElementById('cost-totals-failed');
+    if (!line) { line = document.createElement('p'); line.id = 'cost-totals-failed'; line.className = 'cost-note'; line.setAttribute('role', 'status'); document.querySelector('#cost-page .cost-header')?.after(line); }
+    line.textContent = resp && resp.status ? `Could not load the totals (the server answered ${resp.status}). Refresh to try again.` : 'Could not load the totals. Refresh to try again.';
 }
 
 export function _costTimeRangeChanged() {
