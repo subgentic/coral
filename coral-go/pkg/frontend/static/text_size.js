@@ -1,6 +1,5 @@
-/* Text size (#23921): the picker in Settings > Appearance and the A− / A+ row of the menu. The size itself is theme_init.js's (window.__coralTextSize): it is applied before first paint and kept in this browser or app. */
+/* Text size (#23921): the picker in Settings > Appearance (task #24170: the menu has no row of its own). The size itself is theme_init.js's (window.__coralTextSize): it is applied before first paint and kept in this browser or app. */
 import { el } from './dom_el.js';
-import { onBuilt } from './lazy_dom.js';
 import { MENU_KEYS, menuMove } from './menu_keys.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -37,41 +36,6 @@ export function drawPicker(slot) {
     const preview = el('p', 'text-size-preview'); preview.append(el('strong', '', 'Preview.'), ' The draft is ready. Should the guide cover Windows too?');
     slot.replaceChildren(group, help, preview);
     follow(group, () => { for (const b of buttons) { const on = Number(b.dataset.value) === size().get(); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } });
-}
-
-/** The menu's row: smaller, the size now, larger. The menu stays open while it is used. */
-export function fillMenuRow(row) {
-    const button = (words, name, by) => {
-        const b = el('button', `btn menu-item text-size-step ${row.closest('#top-bar-settings-menu') ? 'overflow-menu-item' : 'nav-more-item'}`); b.type = 'button'; b.append(el('span', '', words)); // a menu item's label is its last child element (the menus' code and tests read it so)
-        b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', name); b.dataset.keepOpen = '';
-        b.addEventListener('click', e => { e.stopPropagation(); size().step(by); }); // the menu stays open: its own close-on-click never hears this one
-        return b;
-    };
-    const smaller = button('A−', 'Smaller text', -1), larger = button('A+', 'Larger text', 1);
-    const now = el('span', 'text-size-now'); now.setAttribute('role', 'status');
-    const label = el('span', 'text-size-label', 'Text size'); label.setAttribute('aria-hidden', 'true');
-    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Text size');
-    row.replaceChildren(label, smaller, now, larger);
-    follow(row, () => {
-        const n = size().get(), steps = size().steps;
-        now.textContent = `${n}%`;
-        smaller.setAttribute('aria-disabled', String(n === steps[0])); larger.setAttribute('aria-disabled', String(n === steps[steps.length - 1])); // not `disabled`: the focus stays where the person is pressing
-    });
-}
-
-// Where the row lives. The gear menu has a place for it in its template; the phone's drawer and the narrow menu are built again each time they
-// open, so the row is put in after each build, under Appearance (or under Settings where the menu has no Appearance).
-onBuilt('top-bar-settings-menu', menu => { const row = menu.querySelector('#top-bar-text-size'); if (row) fillMenuRow(row); });
-const more = document.getElementById('nav-more-menu');
-if (more) {
-    const place = () => {
-        if (more.querySelector('.nav-text-size')) return;
-        const at = more.querySelector('[data-on-click="m-appearance"]') || more.querySelector('[data-on-click="m-close-top-bar-settings-then-show-settings-modal"]');
-        if (!at) return;
-        const row = el('div', 'nav-text-size'); at.after(row); fillMenuRow(row);
-    };
-    new MutationObserver(place).observe(more, { childList: true });
-    place();
 }
 
 // The sign-in notice on a phone at 150% and 175%: one line that opens on a tap (or Enter / Space), so the notices do not take the screen from the page (the stylesheet draws the one line).

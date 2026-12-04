@@ -10,17 +10,6 @@
     .text-size-seg > .text-size-btn { min-height: var(--control-touch-height); }
 }
 
-/* ── The menu's row: Text size  A−  100%  A+ ── */
-.nav-text-size { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); }
-.nav-text-size .text-size-label { flex: 1 1 auto; min-width: 0; font-size: var(--fs-base); }
-.nav-text-size .text-size-now { min-width: 3.25em; text-align: center; font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-.nav-text-size > .text-size-step { flex: none; width: auto; min-width: var(--control-touch-height); min-height: var(--control-height); padding: 0 var(--space-sm); justify-content: center; border: 1px solid var(--control-border); border-radius: var(--radius-md); }
-.nav-text-size > .text-size-step[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-@media (max-width: 767px), (pointer: coarse) {
-    .nav-more-menu .nav-text-size, .top-bar-settings-menu .nav-text-size { padding-inline: var(--space-lg); flex-wrap: wrap; }
-    .nav-text-size > .text-size-step { min-height: var(--control-touch-height); }
-}
-
 /* ── A larger (or smaller) text in a browser or on a phone: controls grow with their words ── */
 html[data-text-size] { --control-height: max(36px, 2.25rem); --control-compact-height: max(32px, 2rem); --control-touch-height: max(44px, 2.75rem); --toolbar-control-h: max(32px, 2rem); --tb-bar-h: max(40px, 2.5rem); }
 
