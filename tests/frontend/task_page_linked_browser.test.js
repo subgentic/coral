@@ -48,7 +48,8 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks', item: ${main} }); true`);
-            await waitFor(`/^#${main} /.test((document.getElementById('team-task-title') || {}).textContent || '') && document.querySelectorAll('.team-task-linked .ir-row[data-linked-kind]').length === ${KINDS.length} && !!document.querySelector('.team-task-extra')`, at + 'the task page and its Linked list', 15000);
+            await waitFor(`/^#${main} /.test((document.getElementById('team-task-title') || {}).textContent || '') && document.querySelectorAll('.team-task-linked .ir-row[data-linked-kind]').length === ${KINDS.length} && !!document.querySelector('.team-task-extra')
+                && /Draft notes/.test((document.querySelector('.team-task-linked .ir-row[data-linked-kind="Input"]') || {}).textContent || '')`, at + 'the task page and its Linked list, with the Input row read from its task (task #24192: drawn as Task N first, filled once the task is read)', 15000);
             const read = () => ev(`(() => { const page = document.getElementById('team-panel-item') || document.body, l = page.querySelector('.team-task-linked'), rows = [...l.querySelectorAll('.ir-row[data-linked-kind]')];
                 return { lists: page.querySelectorAll('.team-task-linked').length, head: (l.querySelector('h3') || {}).textContent, kinds: rows.map(r => r.dataset.linkedKind).sort(), names: rows.map(r => r.querySelector('.ir-name').textContent.trim()),
                     ats: rows.map(r => r.dataset.at || ''), old: [...page.querySelectorAll('.team-task-blocked-by, .team-task-followups, .team-task-artifacts, .task-dep-item')].length,
