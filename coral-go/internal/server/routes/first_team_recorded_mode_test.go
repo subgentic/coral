@@ -23,7 +23,7 @@ func TestFirstTeamLiveRowReportsAskingMode(t *testing.T) {
 				member["flags"] = []string{"--permission-mode", "acceptEdits"}
 				want = "acceptEdits"
 			}
-			body, err := json.Marshal(map[string]any{"board_name": "demo-team", "working_dir": filepath.Join(r.home, "coral-home", "demo-team"), "create_dir": true, "agent_type": typ, "agents": []any{member}})
+			body, err := json.Marshal(map[string]any{"board_name": "demo-team", "working_dir": filepath.Join(r.home, "Coral", "demo-team"), "create_dir": true, "agent_type": typ, "agents": []any{member}})
 			require.NoError(t, err)
 			rec := httptest.NewRecorder()
 			r.h.LaunchTeam(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/launch-team", bytes.NewReader(body)))

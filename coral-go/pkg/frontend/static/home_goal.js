@@ -11,7 +11,7 @@ async function teams() {
 }
 
 /** Put the card's line right (no team, or the plain one); a failed read leaves it as it was. */
-export async function refreshGoalCard() { const list = await teams(); if (Array.isArray(list)) setNoTeam(list.length === 0); }
+export async function refreshGoalCard() { importOnce('./agents_install.js').then(m => m.syncInstallPanel()).catch(() => {}); const list = await teams(); if (Array.isArray(list)) setNoTeam(list.length === 0); } // with the cards on screen: none can launch with no provider installed (task #24070)
 
 /** The card was pressed (or the Inbox's New goal: opts.project is the team its filter names, opts.fallback the teams the goals name, opts.onCreated what to do after). */
 export async function startGoalFromHome(opts = {}) {

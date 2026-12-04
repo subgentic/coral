@@ -1,11 +1,13 @@
 /* Launch your first team (#23922, goal #359): on a new install Needs you holds this one card. Coral looks for a provider before anything is pressed and says what it found; one button launches the team demo-team
- * (the Orchestrator alone, on the provider's own default model, asking before commands) into ~/coral-home/demo-team and opens its chat. No field and no second question. Lazy: the Inbox loads it only while the
+ * (the Orchestrator alone, on the provider's own default model, asking before commands) into ~/Coral/demo-team (task #24070: the folder the New team dialog suggests too) and opens its chat. No field and no second question. Lazy: the Inbox loads it only while the
  * card is due (welcome_items.js firstTeamDue). */
 import { loadLiveSessions } from './api.js';
 import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
+const { check, detect } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
+export { detect };
 const welcome = () => importOnce('./welcome_items.js');
 
 await loadStyles('first_team.css');
@@ -19,39 +21,11 @@ export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and t
 
 const root = () => String(document.body.dataset.coralRoot || '').replace(/[\\/]+$/, '');
 const sep = () => (root().includes('\\') && !root().includes('/') ? '\\' : '/');
-export const teamFolder = () => [root(), 'coral-home', TEAM].join(sep());
-const shownFolder = () => (sep() === '/' ? `~/coral-home/${TEAM}` : teamFolder()); // ~ is not a convention on Windows (#11865)
+export const teamFolder = () => [root(), 'Coral', TEAM].join(sep());
+const shownFolder = () => (sep() === '/' ? `~/Coral/${TEAM}` : teamFolder()); // ~ is not a convention on Windows (#11865)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
-
-async function check(type, signin, recheck) {
-    try {
-        const r = await serverFetch(LOCAL_SERVER, `/api/system/cli-check?type=${type}${signin ? '&signin=1' : ''}${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
-        if (!r.ok) return null;
-        return await r.json();
-    } catch { return null; }
-}
-
-/** What this computer can run: { kind: 'ready', type, found: [types] } | { kind: 'signin', type } | { kind: 'none', commands } | { kind: 'unknown' }. A check that could not be made never blocks the launch. */
-export async function detect(recheck = false, types = PROVIDERS.map(p => p[0]), preferred = '') {
-    types = preferred && types.includes(preferred) ? [preferred, ...types.filter(t => t !== preferred)] : types; // the person's own default first (#23897), else the order given
-    const answers = await Promise.all(types.map(type => check(type, false, recheck)));
-    const found = [], signedOut = [], commands = {};
-    let unknown = 0;
-    for (let i = 0; i < types.length; i++) {
-        const type = types[i], d = answers[i];
-        if (!d) { unknown++; continue; }
-        if (typeof d.install_command === 'string') commands[type] = d.install_command;
-        if (d.found !== true || d.supported === false) continue;
-        if (type === 'agy') { found.push(type); continue; } // it has no sign-in status command to ask
-        const s = await check(type, true, false); // asked only of a CLI that is there
-        (s && s.signed_in === false ? signedOut : found).push(type);
-    }
-    if (found.length) return { kind: 'ready', type: found[0], found };
-    if (signedOut.length) return { kind: 'signin', type: signedOut[0], signedOut };
-    return unknown === types.length ? { kind: 'unknown' } : { kind: 'none', commands };
-}
 
 let view = { kind: 'checking' }, host = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
 

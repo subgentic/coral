@@ -1,0 +1,31 @@
+/* The Agents page with no provider (task #24070, the approved mock v4): one panel in place of the New agent / New team / New goal cards. Lazy: loaded by agents_install.js only when nothing is installed. */
+body.no-provider .welcome-launch-list, body.no-provider .welcome-header p, body.no-provider .empty-welcome > p, body.no-provider .empty-welcome .empty-launch-list { display: none; }
+.agents-install { display: flex; align-items: flex-start; gap: 14px 16px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); text-align: left; }
+.agents-install-icon { display: flex; align-items: center; justify-content: center; width: 2.625rem; height: 2.625rem; border-radius: var(--radius-xl); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); flex: none; }
+.agents-install-copy { flex: 1 1 14rem; min-width: 0; }
+.agents-install h2 { margin: 0 0 4px; font-size: var(--fs-lg); color: var(--text-primary); }
+.agents-install-line { margin: 0 0 12px; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); }
+.agents-install-list { margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.agents-install-row + .agents-install-row { border-top: 1px solid var(--border); }
+.agents-install-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .agents-install-toggle:hover { background: var(--bg-tertiary); } }
+.agents-install-name { flex: 1; font-weight: var(--fw-strong); }
+.agents-install-hint { font-size: var(--fs-sm); color: var(--text-secondary); }
+.agents-install-chev { font-size: var(--glyph-sm); color: var(--text-secondary); transition: transform .15s ease; }
+.agents-install-toggle[aria-expanded="true"] .agents-install-chev { transform: rotate(180deg); }
+.agents-install-steps { padding: 0 12px 12px; }
+.agents-install-steps[hidden] { display: none; }
+.agents-install-steps p { margin: 4px 0; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); }
+.agents-install-steps p code { font-family: var(--font-mono); color: var(--text-primary); }
+.agents-install-command { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin: 4px 0; }
+.agents-install-command code { max-width: 100%; overflow-x: auto; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font-family: var(--font-mono); font-size: var(--fs-sm); white-space: nowrap; }
+.agents-install .btn { margin: 0; }
+.agents-install-source { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--fs-sm); color: var(--link-text, var(--accent)); }
+.agents-install-source .material-icons { font-size: var(--fs-md); }
+.agents-install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agents-install-more { font-size: var(--fs-sm); }
+/* The phone's Agents page: no icon, the card's own padding, and touch-sized controls. */
+.empty-welcome .agents-install { margin-top: 12px; padding: 16px; }
+.empty-welcome .agents-install-icon { display: none; }
+.empty-welcome .agents-install .agents-install-copy h2 { margin: 0 0 4px; font-size: var(--fs-lg); }
+@media (pointer: coarse), (max-width: 767px) { .agents-install .btn, .agents-install-more { min-height: 44px; } }

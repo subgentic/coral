@@ -44,7 +44,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
 
             // found: the one item, and nothing around it
             await load({ claude: 'in' });
-            check(/Launch your first team\s+A team is a group of AI agents that work together on this computer\. You talk to one of them, the Orchestrator, and it brings in the others\.\s+Launch your first team\s+✓\s*Claude Code found on this computer\.\s+Coral makes a new folder for the team, .*coral-home[\/\\]demo-team\. You can change all of this later\./.test(await text()), `${tag}: the card's words: ` + await text());
+            check(/Launch your first team\s+A team is a group of AI agents that work together on this computer\. You talk to one of them, the Orchestrator, and it brings in the others\.\s+Launch your first team\s+✓\s*Claude Code found on this computer\.\s+Coral makes a new folder for the team, .*Coral[\/\\]demo-team\. You can change all of this later\./.test(await text()), `${tag}: the card's words: ` + await text());
             check(await ev(`!document.querySelector('#group-table-view .nl-row') && ![...document.querySelectorAll('#group-table-view .gt-toolbar, #group-table-view .list-bar, #group-table-view .view-tabs')].some(e => e.getClientRects().length)`), `${tag}: no toolbar, tabs or list over the one item`);
             check(await ev(`!document.querySelector('#group-table-view .group-table-head')`), `${tag}: no page heading above the card (the mock has none)`);
             await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '1'`, `${tag}: the Inbox counts one`, 8000);
@@ -63,7 +63,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch your first team');
             await waitFor(`window.__launched && /Stopped here by the test\./.test((${card}).querySelector('[role=alert]')?.textContent || '')`, `${tag}: a refused launch says why and leaves the button`, 8000);
             const sent = await ev(`window.__launched`);
-            check(sent.board_name === 'demo-team' && /coral-home[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'default', `${tag}: the team that is launched: ` + JSON.stringify(sent));
+            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'default', `${tag}: the team that is launched: ` + JSON.stringify(sent));
             check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'name', 'permission_mode', 'prompt']), `${tag}: no capabilities, model or flag is sent`);
             check(await ev(`!window.__posts.some(p => p.includes('launch-disclosure'))`), `${tag}: nothing acknowledges the notice`);
 
@@ -161,7 +161,7 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         started = await ev(`fetch('/api/sessions/live').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.sessions || []).filter(s => s.board_label === 'demo-team').map(s => ({ name: s.name, id: s.session_id, type: s.agent_type, board: s.board_project, role: s.display_name })))`);
         // only the launched agent's own row: a shard's data dir also holds the sessions other suites started (#23999)
         const rows = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT working_dir FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim().split('\n').filter(Boolean);
-        check(started.length === 1 && started[0].role === 'Orchestrator' && rows.length >= 1 && rows.every(d => /coral-home[\/\\]demo-team$/.test(d)), 'one agent, the Orchestrator of demo-team, in ~/coral-home/demo-team: ' + JSON.stringify(started));
+        check(started.length === 1 && started[0].role === 'Orchestrator' && rows.length >= 1 && rows.every(d => /Coral[\/\\]demo-team$/.test(d)), 'one agent, the Orchestrator of demo-team, in ~/Coral/demo-team: ' + JSON.stringify(started));
         check(await ev(`T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(started[0]?.id)}`), 'its chat is the one open');
         await waitFor(`document.querySelectorAll('#first-team-ideas button').length === 3`, 'the three suggestions in the chat', 10000);
         check(await ev(`JSON.stringify([...document.querySelectorAll('#first-team-ideas button')].map(b => b.textContent))`) === JSON.stringify(['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works']), 'the three suggestions');
