@@ -17,7 +17,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         // the Inbox's own bar, not the Agents page's still on screen while the switch runs: a tap then went to a bar about to be repainted and opened nothing (after team_tasks_new_task, task #23041)
-        await waitFor(`location.pathname.startsWith('/inbox') && !!document.querySelector('#top-phone-bar.phone-inbox-bar .phone-account-btn') && document.querySelector('#top-phone-bar .phone-account-btn').getClientRects().length > 0`, 'the Inbox\'s phone bar', 10000);
+        await waitFor(`location.pathname.startsWith('/inbox') && !!document.querySelector('#top-phone-bar.phone-inbox-bar .phone-account-btn') && document.querySelector('#top-phone-bar .phone-account-btn').getClientRects().length > 0`, 'the Inbox\'s phone bar', 10000, `(() => { const bar = document.getElementById('top-phone-bar'); return { path: location.pathname, active: document.querySelector('.top-nav-tab.active')?.dataset.arg || null, bar: !!bar, barClass: bar && bar.className, btns: [...document.querySelectorAll('.phone-account-btn')].map(b => ({ inTop: !!b.closest('#top-phone-bar'), shown: b.getClientRects().length > 0 })) }; })()`);  // #24303: a timeout says which of the path, the active tab, the bar's inbox class or the button was missing
         await ev(framesJs(4));
 
         await tap('#top-phone-bar .phone-account-btn');
