@@ -755,7 +755,7 @@ dialog.modal-content:not([open]) { display: none; }
     border-bottom: 1px solid var(--border);
 }
 
-@media (max-width: 767px) { #launch-agent-remove { flex: 1 1 100%; } } /* Edit member's Remove on a row of its own, not wrapped off to the right (#10868; Move up and Move down are in the header since #16361)11015) */
+@media (max-width: 767px) and (min-height: 521px) { #launch-agent-remove { flex: 1 1 100%; } } /* Edit member's Remove on a row of its own, not wrapped off to the right (#10868; Move up and Move down are in the header since #16361); a short window (720 x 450, 200% zoom, #15303) keeps it on the buttons' one row. Here, not in provider_cards.css: Edit member does not load that sheet (task #24153) */
 .launch-modal-step > .modal-actions {
     position: sticky;
     bottom: -24px;
