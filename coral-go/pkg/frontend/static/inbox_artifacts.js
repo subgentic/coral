@@ -127,7 +127,7 @@ export function artifactsSpec() {
             row.style.setProperty('--pane-top', open ? `${Math.max(0, Math.round(row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop))}px` : '0px');
             view.style.setProperty('--pane-w', open ? `${pane.offsetWidth}px` : '0px');
         };
-        requestAnimationFrame(() => { fit(); const view = row.closest('.group-table-view'); if (view && typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(view); ro.observe(pane); } });
+        requestAnimationFrame(() => { fit(); const view = row.closest('.group-table-view'); if (view && typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(view); ro.observe(pane); const bar = view.querySelector(':scope > .inbox-folder-toolbar'); if (bar) ro.observe(bar); } }); // the search row narrows when the pane opens and its controls may wrap onto a second line: the row moves down, the pane's pull-up follows (task #24276)
         list.showArtifacts(body, KEY, hooks());
         if (pendingQuery !== null) { const q = pendingQuery; pendingQuery = null; const f = list.filters(); if (f.q !== q) list.setFilters({ ...f, q }); }
         return row;
