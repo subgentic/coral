@@ -13,7 +13,8 @@ const BASE = require('./test_base').BASE;
             await ev(`(() => {const real=window.fetch; window.__ocSigned=false; window.__ocChecks=[];
                 window.fetch=(u,o)=>{const p=new URL(String(u),location.href);if(p.pathname==='/api/system/cli-check'){window.__ocChecks.push(p.search);return Promise.resolve(new Response(JSON.stringify({found:true,status:'available',signed_in:window.__ocSigned}),{headers:{'Content-Type':'application/json'}}));}return real(u,o);};})()`);
             await ev(`window.showSettingsModal('providers')`);
-            await waitFor(`document.querySelector('#settings-provider-claude')?.dataset.state==='installed'`, 'provider checks complete');
+            // The Claude card is 'installed' only for a moment: its sign-in question (cli-check &signin=1) answers signed_in:false here and moves it to 'signed-out' (settings_providers.js askSignin). Wait for either, not for the transient one: a poll under load can miss it.
+            await waitFor(`['installed','signed-out'].includes(document.querySelector('#settings-provider-claude')?.dataset.state)`, 'provider checks complete');
             assert.equal(await ev(`!!document.getElementById('settings-provider-opencode')`), true, 'OpenCode has a Settings provider card');
             await waitFor(`document.querySelector('#settings-provider-opencode')?.dataset.state==='installed'`, 'OpenCode installation status');
             assert.equal(await ev(`document.querySelector('#settings-agent-type option[value=opencode]')?.textContent`), 'OpenCode', 'OpenCode is a default agent choice');
