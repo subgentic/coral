@@ -174,14 +174,19 @@ function hubView(f, hex, hub, filename) {
 
 /** Open the dialog for an artifact. opts: { hex, filename, opener }. */
 export async function openShareDialog(opts) {
-    const hex = String(opts.hex || '');
     ensureDialog(opts.opener);
     const f = frame('Share via Dropbox');
-    f.body.append(mk('p', 'settings-hint', 'Reading your Dropbox…'));
-    f.acts.append(btn('Cancel', 'btn', close));
     dialog.showModal();
+    await fileStep(f, opts);
+}
+
+// fileStep reads the file's sharing and draws the step it is at; it runs again in the same dialog after Connect Dropbox (#24296), so the person goes on with the same file.
+async function fileStep(f, opts) {
+    const hex = String(opts.hex || '');
+    f.body.replaceChildren(mk('p', 'settings-hint', 'Reading your Dropbox…'));
+    f.acts.replaceChildren(btn('Cancel', 'btn', close));
     const res = await call('GET', INFO + hex);
-    if (!dialog.open) return;
+    if (!dialog.open || !f.body.isConnected) return;
     f.body.replaceChildren();
     if (res.status === 403 && res.body.code === 'private') { f.body.append(mk('p', null, 'A private file is not shared.')); return; }
     if (res.status !== 200) { f.body.append(mk('p', null, String(res.body.error || "Couldn't read this file's sharing. Try again."))); return; }
@@ -189,7 +194,7 @@ export async function openShareDialog(opts) {
         const hub = res.body.hub;
         if (hub && hub.offered === true && safeHubPage(hub.url)) { hubView(f, hex, hub, opts.filename); return; } // no Dropbox here: through Coral Hub (#16109)
         if (hub && hub.blocked === 'internal') { f.body.append(mk('p', null, 'A file tagged internal is never sent through Coral Hub.')); return; }
-        f.body.append(mk('p', null, 'Connect Dropbox in Settings, Storage and cleanup, to share through it.'));
+        connectView(f, 'this file', () => fileStep(f, opts));
         return;
     }
     const info = res.body;
@@ -207,17 +212,22 @@ export async function openShareDialog(opts) {
 
 /** Open the dialog for a board chat. opts: { project, ids, opener }. */
 export async function openChatShareDialog(opts) {
-    const project = String(opts.project || ''), ids = (opts.ids || []).map(Number).filter(n => n > 0);
     ensureDialog(opts.opener);
     const f = frame('Share this chat via Dropbox');
-    f.body.append(mk('p', 'settings-hint', 'Making the page…'));
-    f.acts.append(btn('Cancel', 'btn', close));
     dialog.showModal();
+    await chatStep(f, opts);
+}
+
+// chatStep makes the chat's page and draws the form; like fileStep it runs again after Connect Dropbox.
+async function chatStep(f, opts) {
+    const project = String(opts.project || ''), ids = (opts.ids || []).map(Number).filter(n => n > 0);
+    f.body.replaceChildren(mk('p', 'settings-hint', 'Making the page…'));
+    f.acts.replaceChildren(btn('Cancel', 'btn', close));
     const res = await call('POST', CHAT + encodeURIComponent(project) + '/preview', { ids });
-    if (!dialog.open) return;
+    if (!dialog.open || !f.body.isConnected) return;
     f.body.replaceChildren();
     if (res.status !== 200) { f.body.append(mk('p', null, String(res.body.error || "Couldn't make the page. Try again."))); return; }
-    if (!res.body.connected) { f.body.append(mk('p', null, 'Connect Dropbox in Settings, Storage and cleanup, to share through it.')); return; }
+    if (!res.body.connected) { connectView(f, 'this chat', () => chatStep(f, opts)); return; }
     const p = res.body;
     const n = Number(p.included || 0), left = Number(p.left_out || 0);
     f.body.append(mk('p', 'settings-hint', `One Markdown file of ${n} ${n === 1 ? 'message' : 'messages'}${left ? ` (${left} left out: Coral's own posts and messages to a group)` : ''}, which Dropbox shows; what the messages say is shown as written, never as links or formatting. ` +
@@ -231,6 +241,73 @@ export async function openChatShareDialog(opts) {
     const formBox = mk('div');
     f.body.append(formBox);
     form({ ...f, body: formBox }, { ...p, secret: false }, (body) => call('POST', CHAT + encodeURIComponent(project), { ...body, ids, hash: p.hash }), 'the page as previewed');
+}
+
+// connectView is the dialog when no Dropbox is connected here and Coral Hub does not share for this computer (#24296, the Operator: "Put the oauth for dropbox
+// directly here"). Connect Dropbox starts the same sign-in as Settings > Storage and cleanup (POST /api/dropbox/connect: the server holds the flow and the
+// token; this page only opens Dropbox's https page) and reads the status until the sign-in ends: connected, it draws the share step for the same item (next);
+// cancelled, denied or timed out, it says so and offers Connect again. Closing the dialog stops the reading.
+const STATUS = '/api/dropbox/status', CONNECT_POLL_MS = 1000, CONNECT_FOR_MS = 5 * 60 * 1000;
+const connectErrors = {
+    no_app_key: 'Coral needs a Dropbox app key first. Add it in Settings, Storage and cleanup, then connect.',
+    signin_busy: 'Another Dropbox sign-in is already waiting. Finish it, or wait five minutes and try again.',
+    not_available: "Dropbox isn't available in this build.",
+};
+function connectView(f, what, next) {
+    f.h.textContent = 'Share via Dropbox';
+    f.body.replaceChildren(
+        mk('p', null, `Dropbox isn't connected on this computer. Connect it to share ${what}.`),
+        mk('p', 'settings-hint', 'Dropbox opens in a new tab and asks you to allow Coral. Coral backs up and shares only what you choose; you can disconnect in Settings, Storage and cleanup.'),
+    );
+    const go = primary('Connect Dropbox…', () => startConnect(f, what, next));
+    f.acts.replaceChildren(btn('Cancel', 'btn', close), go);
+    go.focus();
+}
+
+async function startConnect(f, what, next) {
+    sayIt(f.say, '');
+    busy(true);
+    const res = await call('POST', '/api/dropbox/connect', {});
+    if (!f.body.isConnected || !dialog.open) return; // closed (or opened again) meanwhile
+    busy(false);
+    if (res.status !== 200) {
+        const code = String(res.body.code || '');
+        if (code === 'open_on_127') {
+            const m = /http:\/\/127\.0\.0\.1:(\d{2,5})/.exec(String(res.body.error || ''));
+            const u = `http://127.0.0.1:${m ? m[1] : (location.port || '8420')}/`;
+            sayIt(f.say, `Dropbox connects only with Coral open at ${u}. Open it there and share again.`);
+            return;
+        }
+        sayIt(f.say, connectErrors[code] || "Dropbox sign-in didn't start. Try again.");
+        return;
+    }
+    const url = String(res.body.authorize_url || '');
+    if (!url.startsWith('https://www.dropbox.com/')) { sayIt(f.say, "Dropbox sign-in didn't start. Try again."); return; }
+    window.open(url, '_blank', 'noopener');
+    // With noopener, window.open answers null even when the tab opened, so the same page is always offered as a link (as Settings does, #14736).
+    const link = mk('a', null, 'Open Dropbox to sign in'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = 'Opens a new tab';
+    const again = mk('p', 'settings-hint'); again.append("If the Dropbox tab didn't open: ", link, '.');
+    const wait = mk('p', 'dropbox-share-waiting', 'Waiting for you to click Allow in Dropbox…'); wait.setAttribute('role', 'status');
+    f.body.replaceChildren(wait, again);
+    f.acts.replaceChildren(btn('Cancel', 'btn', close));
+    const until = Date.now() + CONNECT_FOR_MS;
+    const tick = async () => {
+        if (!f.body.isConnected || !dialog.open) return; // closed: stop reading
+        const st = await call('GET', STATUS);
+        if (!f.body.isConnected || !dialog.open) return;
+        const b = st.status === 200 ? st.body : {};
+        if (b.connected) { next(); return; }
+        if (b.switch_pending) { ended(f, what, next, 'This is a different Dropbox account from before. Confirm the switch in Settings, Storage and cleanup, then share again.'); return; }
+        if ((st.status === 200 && !b.signin_pending) || Date.now() >= until) { ended(f, what, next, "The Dropbox sign-in was cancelled or didn't finish. Nothing was connected. Connect again to try once more."); return; }
+        setTimeout(tick, CONNECT_POLL_MS);
+    };
+    setTimeout(tick, CONNECT_POLL_MS);
+}
+
+// ended is a sign-in that did not connect: the dialog stays open, says why, and offers Connect again.
+function ended(f, what, next, why) {
+    connectView(f, what, next);
+    sayIt(f.say, why);
 }
 
 // form is the choice and the press: the name recipients see, who can open it, and the button that says what happens.
