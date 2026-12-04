@@ -155,7 +155,7 @@ type commentView struct {
 	// With ?series=1 only (#6459): the version the comment was written on, and for a comment of an EARLIER version, where its text stands in the version being read.
 	Version       *int           `json:"version,omitempty"`
 	FromVersion   *int           `json:"from_version,omitempty"`
-	Carried       string         `json:"carried,omitempty"` // found, ambiguous, gone or unchecked
+	Carried       string         `json:"carried,omitempty"` // found, text_changed (#622), ambiguous, gone or unchecked
 	CarriedAnchor *commentAnchor `json:"carried_anchor,omitempty"`
 	// The owner's list only (#6462): the agents this thread was sent to. Never in a viewer's, an agent's or a Coral Hub answer.
 	Asks []commentAskView `json:"asks,omitempty"`
@@ -715,6 +715,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		in.Anchor = &commentAnchor{Whole: true}
 	}
 	anchorJSON := ""
+	counted := false
 	if team, sid, _, isDiff := parseDiffSubject(id); isDiff {
 		if n, err := h.ss.CountCommentsUnder(r.Context(), "diff:"+team+":"+sid+":"); err == nil && n >= maxDiffCommentsPerSession {
 			commentRefuse(w, http.StatusConflict, "too_many_comments", "this agent's diff already has the most comments it can hold")
@@ -729,25 +730,14 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		b, _ := json.Marshal(in.Anchor)
 		anchorJSON = string(b)
 	} else if in.ParentID == nil {
-		if no := h.placeAnchor(id, in.Anchor); no != nil { // a place in an HTML page or an area of a picture: found in the file by the server (#622)
-			commentRefuse(w, no.status, no.code, no.msg)
+		if !h.commentRate(w, caller) { // counted before the file is read to place the anchor (#622, Security step 1 point 5)
 			return
 		}
-		msg, unchecked := cleanAnchor(in.Anchor)
-		if msg != "" {
-			errBadRequest(w, msg)
+		counted = true
+		var ok bool
+		if anchorJSON, ok = h.keptAnchor(w, id, textLike, in.Anchor, "comment"); !ok {
 			return
 		}
-		if unchecked {
-			commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the selected text could not be checked for secrets, so the comment was not kept")
-			return
-		}
-		if !textLike && !in.Anchor.Whole && in.Anchor.Region == nil { // a PDF, a table, a video...: the whole document, not a place in text it does not have (a picture takes an area, #622)
-			commentRefuse(w, http.StatusUnsupportedMediaType, "not_text", "this kind of file takes comments on the whole document only")
-			return
-		}
-		b, _ := json.Marshal(in.Anchor)
-		anchorJSON = string(b)
 	}
 	imagesJSON := ""
 	if len(in.Images) > 0 {
@@ -766,7 +756,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the comment could not be checked for secrets, so it was not kept")
 		return
 	}
-	if !h.commentRate(w, caller) {
+	if !counted && !h.commentRate(w, caller) {
 		return
 	}
 	if in.ParentID != nil && caller.Kind == commentCallerOwner { // the Operator may answer anywhere in a thread: a reply to a reply belongs to the thread's first comment (#15034)
@@ -1081,16 +1071,20 @@ func redactCommentViews(views []commentView) bool {
 			return false
 		}
 		views[i].Body = body
-		if a := views[i].Anchor; a != nil {
+		for _, slot := range []**commentAnchor{&views[i].Anchor, &views[i].CarriedAnchor} { // a carried anchor can hold the new version's text (#622: a block whose text changed)
+			a := *slot
+			if a == nil {
+				continue
+			}
 			cp := *a
-			for _, f := range []*string{&cp.Quote, &cp.Prefix, &cp.Suffix} {
+			for _, f := range []*string{&cp.Quote, &cp.Prefix, &cp.Suffix, &cp.Element, &cp.BlockID} {
 				r, ok := redactComment(*f)
 				if !ok {
 					return false
 				}
 				*f = r
 			}
-			views[i].Anchor = &cp
+			*slot = &cp
 		}
 	}
 	return true

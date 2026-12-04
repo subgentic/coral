@@ -16,6 +16,9 @@ import (
 //	ambiguous  the text is here more than once and nothing picks one place: never pinned to a guess
 //	gone       the text is not in this version
 //	unchecked  this version is too large to search
+//	text_changed  (#622) an HTML comment whose text is gone, placed on the same block, which still stands (carried_anchor says where)
+//
+// An HTML comment (#622) is looked for in the version's rendered text, and an area of a picture stands when the picture has the same size.
 //
 // A comment that is not found stays with its old version in the "From earlier versions" group; it is never moved. Replying, resolving, deleting and sending always act on the ORIGINAL comment by
 // its own artifact id (a carried comment's id on the newer version's URL is a 404), so a reply and an open ask stay in the thread of the version they were made on.
@@ -44,9 +47,20 @@ func reanchor(text string, a commentAnchor) (state string, start, end int) {
 	if a.Whole {
 		return carryFound, 0, 0 // a comment on the whole document is on the whole document of any version
 	}
+	state, pos := findQuote(text, a)
+	if state != carryFound {
+		return state, 0, 0
+	}
+	start = 1 + strings.Count(text[:pos], "\n")
+	end = start + strings.Count(a.Quote, "\n")
+	return carryFound, start, end
+}
+
+// findQuote is where an anchor's quote is in text: exactly one copy, or the one copy its context (the text before and after it) picks.
+func findQuote(text string, a commentAnchor) (state string, pos int) {
 	q := a.Quote
 	if q == "" {
-		return carryGone, 0, 0
+		return carryGone, -1
 	}
 	var at []int
 	for from := 0; ; {
@@ -60,28 +74,96 @@ func reanchor(text string, a commentAnchor) (state string, start, end int) {
 		}
 		from += i + 1
 	}
-	pos := -1
+	pos = -1
 	switch {
 	case len(at) == 0:
-		return carryGone, 0, 0
+		return carryGone, -1
 	case len(at) == 1:
 		pos = at[0]
 	default:
 		for _, p := range at {
 			if strings.HasSuffix(text[:p], a.Prefix) && strings.HasPrefix(text[p+len(q):], a.Suffix) && (a.Prefix != "" || a.Suffix != "") {
 				if pos >= 0 {
-					return carryAmbiguous, 0, 0 // two places have the same text and the same surroundings
+					return carryAmbiguous, -1 // two places have the same text and the same surroundings
 				}
 				pos = p
 			}
 		}
 		if pos < 0 {
-			return carryAmbiguous, 0, 0
+			return carryAmbiguous, -1
 		}
 	}
-	start = 1 + strings.Count(text[:pos], "\n")
-	end = start + strings.Count(q, "\n")
-	return carryFound, start, end
+	return carryFound, pos
+}
+
+// carryTextChanged: an HTML comment whose text is gone from the new version, placed on the same block (the agent's id on it, or the same
+// locator), which still stands (#622).
+const carryTextChanged = "text_changed"
+
+// reanchorHTML says where an html-text anchor stands in a version's rendered text (#622, the approved note, section 3): its quote, exactly or
+// picked by its context; else, when the text is gone, the block it was on, by the agent's id or by its locator, when exactly one block has it.
+// A block with no text of its own (a picture in the page) is found by its block alone. No fuzzy matching.
+func reanchorHTML(t htmlText, a commentAnchor) (string, *commentAnchor) {
+	if a.Quote != "" {
+		state, pos := findQuote(t.Text, a)
+		switch state {
+		case carryFound:
+			na := placeInText(t, pos, pos+len(a.Quote), nil)
+			na.Position = nil
+			if a.Position != nil { // a block's comment stays a block's comment
+				if b := t.blockAt(pos); b >= 0 {
+					na.Position = &b
+				}
+			}
+			return carryFound, &na
+		case carryAmbiguous:
+			return carryAmbiguous, nil
+		}
+	}
+	b := blockFor(t, a)
+	if b < 0 {
+		return carryGone, nil
+	}
+	text := t.blockText(b)
+	na := placeInText(t, t.Blocks[b].Start, t.Blocks[b].Start+len(text), &b)
+	if a.Quote == "" && text == "" {
+		return carryFound, &na
+	}
+	return carryTextChanged, &na
+}
+
+// blockFor is the one block of t that is a's block: the agent's id on it, else its locator; -1 when none or more than one has it.
+func blockFor(t htmlText, a commentAnchor) int {
+	match := func(same func(htmlBlock) bool) int {
+		found := -1
+		for i, b := range t.Blocks {
+			if same(b) {
+				if found >= 0 {
+					return -1
+				}
+				found = i
+			}
+		}
+		return found
+	}
+	if a.BlockID != "" {
+		if b := match(func(b htmlBlock) bool { return b.ID == a.BlockID }); b >= 0 {
+			return b
+		}
+	}
+	if a.Element != "" {
+		return match(func(b htmlBlock) bool { return b.Locator == a.Element })
+	}
+	return -1
+}
+
+// carryRegion says whether an area of a picture stands on this version: the same picture size, or it is not placed.
+func carryRegion(width, height int, a commentAnchor) (string, *commentAnchor) {
+	if a.Region == nil || width <= 0 || width != a.Region.Width || height != a.Region.Height {
+		return carryGone, nil
+	}
+	r := *a.Region
+	return carryFound, &commentAnchor{Region: &r}
 }
 
 // carriedComment is a comment of an earlier version with where it stands in the version being read.
@@ -100,6 +182,28 @@ func (h *SessionsHandler) carriedComments(r *http.Request, id string, n int, mem
 	checked := false
 	if b, err := readSmallFile(filepath.Join(h.artifactDir(), id), carryMaxText); err == nil {
 		text, checked = string(b), true
+	}
+	// #622: an HTML version's rendered text, made once when a comment needs it; a picture's size, read once from its header
+	var rendered htmlText
+	renderedState := 0 // 0 not made, 1 made, -1 none (not HTML, too large or too deep)
+	renderedOf := func() (htmlText, bool) {
+		if renderedState == 0 {
+			renderedState = -1
+			if meta, ok := h.artifactMeta(id); ok && htmlArtifact(meta) && checked {
+				if t, ok := renderedHTMLTextOf(filepath.Join(h.artifactDir(), id)); ok {
+					rendered, renderedState = t, 1
+				}
+			}
+		}
+		return rendered, renderedState == 1
+	}
+	picW, picH, picRead := 0, 0, false
+	pictureSize := func() (int, int) {
+		if !picRead {
+			picRead = true
+			picW, picH = h.pictureSize(id)
+		}
+		return picW, picH
 	}
 	var out []carriedComment
 	type found struct {
@@ -129,6 +233,21 @@ func (h *SessionsHandler) carriedComments(r *http.Request, id string, n int, mem
 				}
 			case t.AtS != nil && video:
 				c.state = carryFound
+			case anchorOfComment(t) != nil && anchorOfComment(t).Region != nil: // an area of a picture: the same size, or not placed (#622)
+				var na *commentAnchor
+				w, hh := pictureSize()
+				c.state, na = carryRegion(w, hh, *anchorOfComment(t))
+				c.anchor = na
+			case anchorOfComment(t) != nil && anchorOfComment(t).Space == anchorSpaceHTMLText: // a place in an HTML page, in the page's rendered text (#622)
+				ht, ok := renderedOf()
+				if !ok || scans >= carryMaxScans || scanned+len(text) > carryMaxScanned {
+					c.state = carryUnchecked
+					break
+				}
+				scans++
+				scanned += len(text)
+				carryScans.Add(1)
+				c.state, c.anchor = reanchorHTML(ht, *anchorOfComment(t))
 			case !checked:
 				c.state = carryUnchecked
 			default:

@@ -226,23 +226,15 @@ func (h *SessionsHandler) createReviewDraft(w http.ResponseWriter, r *http.Reque
 		errPayloadTooLarge(w, "a comment is at most "+strconv.Itoa(store.MaxArtifactCommentBody)+" bytes")
 		return
 	}
+	if !h.commentRate(w, caller) { // counted before the file is read to place the anchor (#622, Security step 1 point 5)
+		return
+	}
 	anchorJSON := ""
 	if in.ParentID == nil {
-		msg, unchecked := cleanAnchor(in.Anchor)
-		if msg != "" {
-			errBadRequest(w, msg)
+		var ok bool
+		if anchorJSON, ok = h.keptAnchor(w, id, textLike, in.Anchor, "draft"); !ok { // placed as a comment's is: a draft is sent as one (#622)
 			return
 		}
-		if unchecked {
-			commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the selected text could not be checked for secrets, so the draft was not kept")
-			return
-		}
-		if !textLike && !in.Anchor.Whole {
-			commentRefuse(w, http.StatusUnsupportedMediaType, "not_text", "this kind of file takes comments on the whole document only")
-			return
-		}
-		b, _ := json.Marshal(in.Anchor)
-		anchorJSON = string(b)
 	} else if in.Anchor != nil {
 		errBadRequest(w, "a reply has no anchor: it is in its thread")
 		return
@@ -258,9 +250,6 @@ func (h *SessionsHandler) createReviewDraft(w http.ResponseWriter, r *http.Reque
 	body, ok := redactComment(in.Body)
 	if !ok {
 		commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the draft could not be checked for secrets, so it was not kept")
-		return
-	}
-	if !h.commentRate(w, caller) {
 		return
 	}
 	if in.ParentID != nil { // a reply to a reply belongs to the thread's first comment, as for a comment

@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,7 +77,7 @@ func TestRenderedHTMLTextFollowsTheMarkingScriptsRules(t *testing.T) {
 		`h2 "Measurements" > img 1||`,
 	}, locs)
 	at := strings.Index(ht.Text, "It took")
-	assert.Equal(t, 6, ht.lineAt(at), "the paragraph's text starts on line 6 of the source")
+	assert.Equal(t, 7, ht.lineAt(at), "the line those words are on in the source, inside a text that starts on line 6")
 	assert.Equal(t, 1, ht.blockAt(at), "inside the first paragraph")
 }
 
@@ -225,4 +227,145 @@ func TestPlainTextAnchorKeepsNoneOfThePlacedFields(t *testing.T) {
 		assert.Nil(t, a[k], k)
 	}
 	assert.Equal(t, "text", a["quote"])
+}
+
+// versionsAs makes cmtDoc (v1) and cmtPic2 (v2) a series of two files of this name and type.
+func (rig *cmtRig) versionsAs(name, mediaType string, v1, v2 []byte) {
+	rig.t.Helper()
+	rig.file(cmtDoc, name, mediaType, v1)
+	rig.file(cmtPic2, name, mediaType, v2)
+	rig.twoVersions(string(v1), string(v2))
+}
+
+func htmlComment(rig *cmtRig, anchor map[string]any) int64 {
+	rig.t.Helper()
+	code, out := rig.do("POST", cp(cmtDoc), cmtAsOwner, map[string]any{"body": "on the page", "anchor": anchor, "board": "team-a"})
+	require.Equal(rig.t, http.StatusCreated, code, fmt.Sprint(out))
+	return int64(out["id"].(float64))
+}
+
+func TestHTMLCommentsAreCarriedByRenderedText(t *testing.T) {
+	rig := newCmtRig(t)
+	v1 := `<h2 id="m">Measurements</h2><table><tr><td>first</td><td id="t1">4 min</td></tr><tr><td>second</td><td>5 min</td></tr></table><p>The build is green.</p><img alt="x" src="data:,">`
+	// v2: markup only around the words (bold), the cell's text changed, the second row gone (its cell had no id)
+	v2 := `<p>A new intro.</p><h2 id="m">Measurements</h2><table><tr><td>first</td><td id="t1">3 min</td></tr></table><p>The <b>build</b> is <em>green</em>.</p><img alt="y" src="data:,">`
+	rig.versionsAs("report.html", "text/html", []byte(v1), []byte(v2))
+	green := htmlComment(rig, map[string]any{"space": "html-text", "quote": "build is green"})
+	cell := htmlComment(rig, map[string]any{"space": "html-text", "quote": "4 min", "position": 3})
+	gone := htmlComment(rig, map[string]any{"space": "html-text", "quote": "5 min"})
+	pic := htmlComment(rig, map[string]any{"space": "html-text", "quote": "", "position": 8})
+	byID := map[int64]map[string]any{}
+	for _, c := range rig.carriedOn() {
+		byID[int64(c["id"].(float64))] = c
+	}
+	require.Len(t, byID, 4)
+
+	assert.Equal(t, "found", byID[green]["carried"], "words wrapped in <b> and <em> read the same, so the comment is carried")
+	assert.Equal(t, `h2 "Measurements" > p 1`, byID[green]["carried_anchor"].(map[string]any)["element"])
+
+	assert.Equal(t, "text_changed", byID[cell]["carried"], "its text is gone, its block (the agent's id) is still there")
+	ca := byID[cell]["carried_anchor"].(map[string]any)
+	assert.Equal(t, "3 min", ca["quote"], "placed on the block as it reads now")
+	assert.Equal(t, "t1", ca["block_id"])
+
+	assert.Equal(t, "gone", byID[gone]["carried"], "the text is gone, and so is its block (no id, no block with its locator): no guess")
+	assert.Nil(t, byID[gone]["carried_anchor"])
+
+	assert.Equal(t, "found", byID[pic]["carried"], "a picture in the page has no text: found by its block")
+}
+
+func TestAnAreaIsCarriedOnlyToAPictureOfTheSameSize(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.versionsAs("shot.png", "image/png", pngOf(t, 40, 30), pngOf(t, 40, 30))
+	same := int64(0)
+	code, out := rig.do("POST", cp(cmtDoc), cmtAsOwner, map[string]any{"body": "here", "board": "team-a", "anchor": map[string]any{"region": map[string]any{"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}}})
+	require.Equal(t, http.StatusCreated, code, fmt.Sprint(out))
+	same = int64(out["id"].(float64))
+	c := rig.carriedOn()
+	require.Len(t, c, 1)
+	assert.Equal(t, float64(same), c[0]["id"])
+	assert.Equal(t, "found", c[0]["carried"])
+	assert.Equal(t, float64(0.1), c[0]["carried_anchor"].(map[string]any)["region"].(map[string]any)["x"])
+
+	require.NoError(t, os.WriteFile(filepath.Join(rig.h.artifactDir(), cmtPic2), pngOf(t, 80, 30), 0o644))
+	c = rig.carriedOn()
+	require.Len(t, c, 1)
+	assert.Equal(t, "gone", c[0]["carried"], "another size: shown unplaced")
+	assert.Nil(t, c[0]["carried_anchor"])
+}
+
+func TestAnAgentsListRedactsACarriedAnchorsNewText(t *testing.T) {
+	views := []commentView{{Body: "b", CarriedAnchor: &commentAnchor{Quote: "config: api_key=hunterhunterhunter1 here", Element: "p 1"}}}
+	require.True(t, redactCommentViews(views))
+	assert.NotContains(t, views[0].CarriedAnchor.Quote, "hunterhunterhunter1", "a carried anchor can hold the new version's text: it is checked like the rest")
+}
+
+// Security, #622 step 1 point 1: a review draft is placed as a comment is (it is sent as one).
+func TestReviewDraftAnchorsArePlacedAsCommentsAre(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.file(cmtHTML, "report.html", "text/html", []byte(reportHTML))
+	rig.file(cmtPhoto, "shot.png", "image/png", pngOf(t, 40, 30))
+	dp := func(id string) string { return "/api/artifacts/" + id + "/review-drafts" }
+	code, out := rig.do("POST", dp(cmtHTML), cmtAsOwner, map[string]any{"board": "team-a", "body": "x", "anchor": map[string]any{
+		"space": "html-text", "quote": "not in the file", "prefix": "forged", "element": "forged\x1b[31m", "block_id": "forged", "start_line": 7}})
+	assert.Equal(t, http.StatusBadRequest, code, fmt.Sprint(out))
+	assert.Equal(t, "not_in_text", out["code"])
+	code, out = rig.do("POST", dp(cmtHTML), cmtAsOwner, map[string]any{"board": "team-a", "body": "x", "anchor": map[string]any{"region": map[string]any{"x": -5, "y": 0, "w": 100, "h": 1}}})
+	assert.Equal(t, http.StatusUnsupportedMediaType, code, "an area is a picture's only: %v", out)
+	code, out = rig.do("POST", dp(cmtPhoto), cmtAsOwner, map[string]any{"board": "team-a", "body": "x", "anchor": map[string]any{"region": map[string]any{"x": -5, "y": 0, "w": 100, "h": 1}}})
+	assert.Equal(t, http.StatusBadRequest, code, fmt.Sprint(out))
+	assert.Equal(t, "bad_area", out["code"])
+
+	code, out = rig.do("POST", dp(cmtHTML), cmtAsOwner, map[string]any{"board": "team-a", "body": "x", "anchor": map[string]any{"space": "html-text", "quote": "build is green", "prefix": "forged", "element": "forged"}})
+	require.Equal(t, http.StatusCreated, code, fmt.Sprint(out))
+	raw := fmt.Sprint(out)
+	assert.NotContains(t, raw, "forged", "the draft keeps the server's context and locator, not the browser's")
+	assert.Contains(t, raw, `h1 "Weekly report" > p 1`)
+	code, out = rig.do("POST", dp(cmtPhoto), cmtAsOwner, map[string]any{"board": "team-a", "body": "x", "anchor": map[string]any{"region": map[string]any{"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5}}})
+	require.Equal(t, http.StatusCreated, code, "a picture's area can be drafted: %v", out)
+}
+
+// Security, #622 step 1 point 5: a refused anchor still counts as a write, so files are not read without limit.
+func TestRefusedAnchorsCountAsWrites(t *testing.T) {
+	rig := newCmtRig(t)
+	rig.file(cmtHTML, "report.html", "text/html", []byte(reportHTML))
+	last := 0
+	for i := 0; i <= maxCommentWrites; i++ {
+		last, _ = rig.do("POST", cp(cmtHTML), cmtAsOwner, map[string]any{"body": "x", "anchor": map[string]any{"space": "html-text", "quote": "nowhere"}})
+	}
+	assert.Equal(t, http.StatusTooManyRequests, last, "the write after the minute's limit is refused before the file is read")
+}
+
+// Security, #622 step 1 points 2-4: hostile files cost one pass, not a tree that re-creates every open formatting element, nor a rescan.
+func TestRenderedHTMLTextCostIsBounded(t *testing.T) {
+	cases := map[string]string{}
+	var b strings.Builder
+	b.WriteString("<p>")
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(&b, "<b a=%d>", i)
+	}
+	b.WriteString("</p>")
+	for b.Len() < 320<<10 {
+		b.WriteString("<p>x</p>")
+	}
+	cases["200 open formatting elements, then many paragraphs"] = b.String()
+	cases["125 nested headings around a large text"] = strings.Repeat("<h1><div>", 125) + strings.Repeat("word ", 700_000)
+	var c strings.Builder
+	c.WriteString("<script>" + strings.Repeat("s", 1<<20) + "</script>")
+	for c.Len() < 2<<20 {
+		c.WriteString("<p>a</x>b</p>")
+	}
+	cases["text the tokenizer splits, after a large script"] = c.String()
+	for name, src := range cases {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		start := time.Now()
+		_, _ = renderedHTMLText([]byte(src))
+		took := time.Since(start)
+		runtime.ReadMemStats(&after)
+		allocated := after.TotalAlloc - before.TotalAlloc
+		assert.Less(t, allocated, uint64(64*len(src)+(64<<20)), "%s: %d bytes allocated for a %d byte file", name, allocated, len(src))
+		assert.Less(t, took, 3*time.Second, name)
+	}
 }
