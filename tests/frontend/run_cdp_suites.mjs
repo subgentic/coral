@@ -185,6 +185,8 @@ const prodTier = flag('--prod-tier');
 const strictOnly = flag('--strict') || prodTier;
 const PROD_TIER_EXTRA = ['settings_autosave_browser.test.js'];
 // Left out of the prod-tier shard, each with its reason (printed at the start of the shard): they need what a default build does not have.
+// v2.1.28 only (Operator yes on task #23984, msg #308863): ask_answer_leaves_browser.test.js is left out of every run. It failed in four gates in a row (rows stay 2 after an answer) and its fix, task #24154 round 3, did not cure it in CI. Task #24154 round 4 takes this entry out again in the next release.
+const GATE_SKIPPED = { 'ask_answer_leaves_browser.test.js': 'a known red in the v2.1.28 trial gates; fix in task #24154 round 4' };
 const PROD_TIER_SKIPPED = { 'agent_state.test.js': 'drives the list through window._coralSetLiveSessions, a test hook the default build does not expose (trial 42922281825)' };
 const STRICT_SUITES = [
   'phone_landscape_fold_browser.test.js', // folding must preserve the real authenticated disclosure gate
@@ -691,7 +693,8 @@ for (const t of TMUX_SUITES) if (!suites.cdp.includes(t)) { console.error(`TMUX_
 // suite from one queue, and a long suite left to the end of an alphabetical queue would leave the other shards idle (#3916).
 const suiteDurations = loadDurations(durationsFile(here));
 let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
-  .filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
+  .filter(f => !(f in GATE_SKIPPED)).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
+for (const [n, why] of Object.entries(GATE_SKIPPED)) console.log(`skipped everywhere: ${n}: ${why}`);
 // Suites known to fail on Windows only (windows_known_reds.json, each with its reason) are left out there; every entry must still be a CDP suite.
 const windowsReds = JSON.parse(fs.readFileSync(path.join(here, 'windows_known_reds.json'), 'utf8'));
 delete windowsReds._about;
