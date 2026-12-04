@@ -26,6 +26,8 @@
         [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [more] var(--ir-more-w, 0px) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
+.ir-row.ir-opens { cursor: pointer; } /* a click anywhere on the row that is not a control opens it, its words and empty parts too (task #24162); a field keeps its own cursor */
+.ir-row.ir-opens :is(input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable=true]) { cursor: auto; }
 .ir-row > .ir-sel { grid-column: sel; display: flex; align-items: center; height: 22px; }
 .ir-row > .ir-rail { grid-column: rail; align-self: stretch; margin-block: -11px; background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); }
 .ir-row > .ir-kind { grid-column: kind; grid-row: 1; }

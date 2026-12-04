@@ -109,7 +109,7 @@ export const parts = {
         return line;
     },
     bodyBox(body) {
-        if (body instanceof Node) return own(body, 'ir-own ir-body-own');
+        if (body instanceof Node) { const w = own(body, 'ir-own ir-body-own'); w.dataset.irPass = ''; return w; } // the view's body: its controls are its own, an empty click opens the row (task #24162)
         const b = make('div', 'ir-body'), ps = (body.text?.length ? body.text : ['']).map(t => make('p', '', txt(t))); if (body.label) ps[0].prepend(make('span', 'ir-body-label', body.label), ' '); b.append(...ps); return b; // the label runs inline before the first line (mock v4)
     } };
 function segNode(s, i) {
@@ -226,6 +226,7 @@ export function rowOf(m, x = {}) {
     const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
     const { row, main, side } = r;
     if (refs.childElementCount) row.classList.add('ir-has-refs');
+    if (m.open || m.fold) row.classList.add('ir-opens'); // a click on it opens (or folds) it: the hand cursor says so (task #24162)
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
     if (table) {
@@ -239,7 +240,7 @@ export function rowOf(m, x = {}) {
     return r;
 }
 function choicesOf(c) {
-    if (c instanceof Node) { const w = make('div', 'ir-own ir-choices'); w.append(own(c, '')); return w; } // ownership covers only the view's controls, not the shared More bar
+    if (c instanceof Node) { const w = make('div', 'ir-own ir-choices'), o = own(c, ''); o.dataset.irPass = ''; w.append(o); return w; } // ownership covers only the view's controls, not the shared More bar
     const w = make('div', `ir-choices ir-choices-${c.show || 'always'}`);
     c.actions.forEach((a, i) => { const b = btn(`btn btn-small${a.primary ? ' btn-primary' : ''}${a.danger ? ' btn-danger' : ''}`, a.label, `choice:${i}`); if (a.title) b.title = a.title; w.append(b); });
     return w;
@@ -271,14 +272,14 @@ export function rowList(o = {}) {
 const visibleRows = list => [...list.querySelectorAll('.ir-row')].filter(r => !r.closest('[hidden]'));
 function toggleFold(row, m, open = !m.fold.open) { setFold(row, open); m.fold.onToggle(open); }
 function listClick(e) {
-    const list = e.currentTarget, t = e.target instanceof Element ? e.target : null; if (!t || t.closest('[data-ir-own]') || t.closest('.menu')) return;
+    const list = e.currentTarget, t = e.target instanceof Element ? e.target : null; if (!t || t.closest('[data-ir-own]')?.matches(':not([data-ir-pass])') || t.closest('.menu')) return; // a view's body and choices pass an empty click on to the row: only their controls are theirs (task #24162)
     const ctl = t.closest('[data-ir-ctl]'), c = ctl?.dataset.irCtl || '';
     if (c.startsWith('sort:')) { const h = heads.get(ctl.closest('.ir-head')), key = c.slice(5), col = h.columns.find(k => k.key === key); h.onSort(key, h.sort?.key === key ? (h.sort.dir === 'asc' ? 'desc' : 'asc') : col.firstDir || 'asc'); return; }
     const row = t.closest('.ir-row'), rec = row && list.contains(row) ? models.get(row) : null; if (!rec) return;
     const { m, x } = rec, mod = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button;
     const run = (f, href) => { if (href && mod) return; if (href) e.preventDefault(); f?.(ctl); };
     if (!ctl) {
-        if (t.closest('a, button, input, label, select, textarea, summary') || String(globalThis.getSelection?.() || '')) return;
+        if (t.closest('a, button, input, label, select, textarea, summary, [role=button], [contenteditable=true]') || String(globalThis.getSelection?.() || '')) return; // a drag that selected words does not open it
         if (list.classList.contains('ir-selecting') && m.select) { const box = row.querySelector('[data-ir-ctl=select]'); box.checked = !box.checked; m.select.checked = box.checked; m.select.onChange(box.checked, e); return; }
         if (m.fold && !m.fold.rowOpens) { toggleFold(row, m); return; } // a goal head folds on any empty click, its context line too
         m.open?.run(row); return;
