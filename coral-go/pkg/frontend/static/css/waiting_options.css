@@ -6,7 +6,7 @@
 .composer-waiting-dot[hidden] { display: none; }
 .composer-waiting .cni-link { min-height: var(--control-touch-height, 44px); padding: 0 2px; color: var(--link-text); font-size: inherit; text-decoration: none; }
 .composer-waiting .cni-link:hover, .composer-waiting-detail .composer-waiting-terminal:hover { text-decoration: underline; }
-#live-history-messages > .composer-waiting:not(.composer-waiting-empty) { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; box-sizing: border-box; height: var(--control-touch-height, 44px); margin: 0 0 calc(-1 * var(--control-touch-height, 44px)); padding: 0; color: var(--link-text); font-size: var(--fs-md); }
+#live-history-messages > .composer-waiting:not(.composer-waiting-empty) { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; box-sizing: border-box; height: var(--control-touch-height, 44px); width: 100%; margin: 0 auto calc(-1 * var(--control-touch-height, 44px)); padding: 0; color: var(--link-text); font-size: var(--fs-md); }
 #live-history-messages > .composer-waiting:not(.composer-waiting-empty)::before, #live-history-messages > .composer-waiting:not(.composer-waiting-empty)::after { content: ''; flex: 1 1 0; min-width: 16px; height: 1px; background: var(--border); }
 #live-history-messages > .composer-waiting .composer-waiting-say { flex: 0 1 auto; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 #live-history-messages > .composer-waiting #composer-waiting-text { overflow: hidden; text-overflow: ellipsis; }
