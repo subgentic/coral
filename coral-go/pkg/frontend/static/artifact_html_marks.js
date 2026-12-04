@@ -114,9 +114,9 @@ function coralMarksChild(channel) {
     function blockOf(t) { var ix = index(); for (var e = t; e && e.nodeType === 1; e = e.parentNode) { var b = ix.byEl.get(e); if (b !== undefined) return b; } return -1; }
     function outline(b) {
         if (!overlay) { overlay = D.createElement('div'); overlay.style.cssText = 'position:fixed;pointer-events:none;outline:2px solid #2563eb;outline-offset:1px;border-radius:2px;z-index:2147483647;display:none'; D.documentElement.appendChild(overlay); }
-        if (b < 0) { overlay.style.display = 'none'; return; }
+        if (b < 0) { overlay.style.display = 'none'; return; } // display-ok: in the file's own document (no dom_write.js there), and its CSS could undo a hidden attribute
         var r = index().blocks[b].el.getBoundingClientRect();
-        overlay.style.left = r.left + 'px'; overlay.style.top = r.top + 'px'; overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px'; overlay.style.display = 'block';
+        overlay.style.left = r.left + 'px'; overlay.style.top = r.top + 'px'; overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px'; overlay.style.display = 'block'; // display-ok: as above
     }
     function elementMessage(b) {
         var ix = index();
