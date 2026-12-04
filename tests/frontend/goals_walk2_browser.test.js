@@ -1,3 +1,4 @@
+const { COMPACT: ROW_MODE_PRELOAD } = require('./helpers/row_mode_fixture');
 // Goals and the task page, beta walk 2 fixes (task #23302, items 3 to 7 and 11 to 15 of the walk): the empty New goal's error sits under the title field; Flat tasks names each task's goal (number and title)
 // and its team, and a goal's number is drawn apart from a task's; a goal made while Flat tasks is on gets a toast link and a row (goals with no task are listed); the task page lists each stored file once and
 // with no sha256; the goal page names its team; the View menu marks the chosen view; a cancelled task reads Cancelled and Flat tasks is grouped by state; the Open and Done tables of a goal page share columns;
@@ -17,7 +18,7 @@ const team = 'walk2-' + Date.now().toString(36);
     const S = `(window.__coralStatic || '/static/')`;
     const post = (path, body, method = 'POST') => ev(`fetch('/api/board/${team}${path}',{method:'${method}',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify(body)})}).then(async r=>({status:r.status,body:await r.json().catch(()=>({}))}))`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + ROW_MODE_PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.removeItem('coral-goals-flat'); } catch (e) {}` });
         let G = null;
         for (const [w, h, mobile] of [[1280, 1000, false], [390, 1800, true]]) {
@@ -42,7 +43,7 @@ const team = 'walk2-' + Date.now().toString(36);
 
             // v5 replaces Driver with Team; hidden-character masking remains
             // exercised below on the unchanged Flat goal-only row.
-            assert.equal(await ev(`document.querySelectorAll('#group-table-view .goal-decision-head .ir-agent').length`),0,`${at}no driver in the compact columns`);
+            assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-head .ir-agent')].filter(n=>n.checkVisibility()).length`),0,`${at}no driver in the compact columns`);
 
             // G1 keeps secondary view and expansion controls inside Filters.
             await ev(`document.getElementById('inbox-goals-toggle').click();true`);
@@ -88,8 +89,8 @@ const team = 'walk2-' + Date.now().toString(36);
             await framesJs(1);
             for (const theme of ['light', 'dark']) {
                 await swapTheme(ev, theme);
-                const colours = await ev(`(() => { const t = document.querySelector('#group-table-view .goal-decision-flat .ir-task .ir-id'), g = document.querySelector('#group-table-view .goal-decision-flat .gl-goal-only .ir-id'); return g && t ? [getComputedStyle(g).color, getComputedStyle(t).color] : null; })()`);
-                assert.ok(colours && colours[0] !== colours[1], `${at}${theme}: a goal's number is not drawn like a task's: ` + JSON.stringify(colours));
+                const colours = await ev(`(() => { const t = document.querySelector('#group-table-view .goal-decision-flat .ir-task .ir-id'), g = document.querySelector('#group-table-view .goal-decision-flat .gl-goal-only .ir-id'); const probe=document.createElement('i');probe.style.color='var(--text-muted)';document.body.append(probe);const muted=getComputedStyle(probe).color;probe.style.color='var(--text-secondary)';const secondary=getComputedStyle(probe).color;probe.remove();return g && t ? {goal:getComputedStyle(g).color,task:getComputedStyle(t).color,muted,secondary,goalId:g.innerText,taskId:t.innerText} : null; })()`);
+                assert.ok(colours && colours.goal===(mobile?colours.secondary:colours.muted) && colours.task===colours.muted && /^(goal #|#G-)\d+$/.test(colours.goalId) && /^#\d+$/.test(colours.taskId), `${at}${theme}: shared muted numbers distinguish goal and task by their explicit prefixes: ` + JSON.stringify(colours));
                 await shot(`goals-walk2-flat-${w}-${theme}`);
             }
             await swapTheme(ev, 'light');

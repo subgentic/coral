@@ -30,7 +30,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
         await I.dispatchMouseEvent({ type: 'mouseMoved', x: r.x, y: r.y }); await I.dispatchMouseEvent({ type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount: 1 }); await I.dispatchMouseEvent({ type: 'mouseMoved', x: r.x + dx, y: r.y, button: 'left' }); await I.dispatchMouseEvent({ type: 'mouseReleased', x: r.x + dx, y: r.y, button: 'left', clickCount: 1 }); };
     const openRow = async rx => { assert.ok(await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-name')].find(x => ${rx}.test(x.textContent)); if (!b) return false; b.focus(); b.click(); return true; })()`), `no row ${rx}: ` + await ev(`(document.querySelector('#team-panel-artifacts') || document.body).innerText.slice(0, 300) + ' | ' + document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]').length`)); await settle(300); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
         await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await ev(`localStorage.removeItem('coral-detail-width'); true`);
@@ -52,7 +52,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64);
             const max = await ev(`Math.round(document.getElementById('team-page-row').getBoundingClientRect().width) - 380`);
             assert.ok(Math.abs((await width()) - max) <= 1, `End is the page's room less 380 (${await width()} / ${max})`); assert.ok(max > 800, 'and that is wide: ' + max);
             // task #23301: the list beside the pane is narrower than 600 px, so it reads as phone rows (no columns to drop): the row keeps its name and its time
-            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts .ia-table'), r = t.querySelector('.ir-row'); const seen = s => { const e = r && r.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0; }; return { w: Math.round(t.getBoundingClientRect().width), narrow: t.classList.contains('ir-narrow'), head: t.querySelectorAll('.ir-head .ir-hcell').length, name: seen('.ir-name'), time: seen('.ir-time') }; })()`);
+            const list = await ev(`(() => { const t = document.querySelector('#team-panel-artifacts .ia-table'), r = t.querySelector('.ir-row'); const seen = s => { const e = r && r.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0; }; return { w: Math.round(t.getBoundingClientRect().width), narrow: t.classList.contains('ir-narrow'), head: [...t.querySelectorAll('.ir-head .ir-hcell')].filter(n=>n.getClientRects().length&&getComputedStyle(n).display!=='none').length, name: seen('.ir-name'), time: seen('.ir-time') }; })()`);
             assert.ok(list.narrow && list.head === 0 && list.name && list.time, `the narrow list is phone rows that keep Name and Updated at the widest: ${JSON.stringify(list)}`);
             await shot('team-artifacts-preview-maximised');
             await key('Home', 'Home', 36); assert.equal(await width(), 280, 'Home is the narrowest');

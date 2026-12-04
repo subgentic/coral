@@ -4,7 +4,7 @@ const {connect}=require('./agent_view_harness');const {coralReady}=require('./he
 const before=process.env.CORAL_LAYOUT_BEFORE==='1';
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{
  const failures=[];
- await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+ await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD + require('./helpers/row_mode_fixture').COMPACT});
  for(const width of [1440,390])for(const theme of ['light','dark']){
  await Emulation.setDeviceMetricsOverride({width,height:1000,deviceScaleFactor:1,mobile:width===390});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await setTheme(ev,theme);
