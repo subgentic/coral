@@ -298,7 +298,7 @@
 1	preview_content.js	lang
 1	preview_content.js	safe
 1	preview_doc.js	DOC_CSP
-1	preview_doc.js	body
+1	preview_doc.js	cleanedBody(content)
 1	preview_doc.js	escapeSource(content)
 1	preview_pane.js	_fileIcon(tab)
 1	preview_pane.js	active
@@ -495,6 +495,7 @@
 1	task_detail_html.js	depStatusLabel
 1	task_detail_html.js	depTitle
 1	task_detail_html.js	depsHtml
+1	task_detail_html.js	done.map(artifactHtml).join('')
 1	task_detail_html.js	fields
 1	task_detail_html.js	formatCost(lc.cost_usd, { nullAsZero: true, zeroAsTwo: true, subCent: 'lt', precise: true })
 1	task_detail_html.js	formatCost(task.cost_usd, { nullAsZero: true, zeroAsTwo: true, subCent: 'lt', precise: true })
@@ -513,7 +514,6 @@
 1	task_detail_html.js	uriDisplay
 1	task_detail_html.js	uriDisplay ? `<div>${uriDisplay}</div>` : ''
 2	task_detail_html.js	warningClass
-1	task_detail_html.js	done.map(artifactHtml).join('')
 1	team_availability.js	(data.health_report || []).map(item => `<li>${escapeHtml(item)}</li>`).join('')
 1	team_availability.js	Object.entries(labels).filter(([key]) => data.summary[key] || key === 'available').map(([key,label]) => `<div 
 1	team_availability.js	a.tasks.length ? `<ul>${tasks(a.tasks)}</ul>` : ''

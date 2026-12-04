@@ -5,6 +5,7 @@
 //   panel_sandbox.js    the constant address of the panel host page
 //   artifact_scripts.js the constant address of the trusted-HTML host page (#14730, design v3 read and approved by Security)
 //   view_sandbox.js     the constant address of the custom-view host page
+//   artifact_html_marks.js the constant address of the plain HTML preview's marks host page (#622 revision 4, read and approved by Security; step 3a PASS)
 //   inbox_tab.js        the constant '/inbox'
 //   artifacts_tab.js    the constant '/artifacts'
 //   inbox_sidebar.js    the three constants of HUB_FRAMES (/inbox/hub/needs, /tasks, /saved): the Hub-served dashboard's own Inbox frames the Hub's pages (Goal #100)
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'coral-go', 'pkg', 'frontend', 'static');
 // Reef: a constant same-origin static artwork page; only the board query is data, encoded with URLSearchParams. Security reviews this sink in #22936.
-const ALLOWED = { 'reef_view.js': 1, 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
+const ALLOWED = { 'reef_view.js': 1, 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'artifact_html_marks.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
 const found = {};
 for (const f of fs.readdirSync(STATIC).filter(n => n.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(STATIC, f), 'utf8');

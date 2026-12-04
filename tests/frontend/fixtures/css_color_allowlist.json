@@ -5,6 +5,7 @@
   "file_icons.js": "file type icon colours are data (the brand colour of each language) and the folder glyph's grey, not theme colours",
   "board_accents.js": "the default of a board's colour picker (the accent's value, a user choice is stored as a hex)",
   "folder_tags.js": "the default of a folder tag's colour picker",
+  "artifact_html_marks.js": "the highlight of a marked passage, painted inside the previewed file's own document (a frame with no dashboard tokens)",
   "html_escape.js": "the fallback for a tag colour that is not a hex",
   "mobile_connect.js": "the QR code is drawn on white in both themes: a code on a dark panel does not scan",
   "native.js": "the desktop shell's own window chrome, drawn before the page's tokens exist",
@@ -69,6 +70,9 @@
   "css/view_list.css::black": 1
  },
  "source": {
+  "artifact_html_marks.js::rgba(234,88,12,.7)": 1,
+  "artifact_html_marks.js::rgba(245,158,11,.55)": 1,
+  "artifact_html_marks.js::rgba(250,204,21,.35)": 1,
   "board_accents.js::#58a6ff": 1,
   "board_export_render.js::#212126": 1,
   "board_export_render.js::#3a3a40": 1,

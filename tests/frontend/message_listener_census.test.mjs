@@ -6,6 +6,7 @@
 //   agent_ui.js       matches event.source to a mounted panel frame before acting
 //   panel_sandbox.js  e.source !== frame.contentWindow
 //   artifact_scripts.js  e.source !== frame.contentWindow (#14730: the trusted-HTML host frame; relays no file message except a clamped height)
+//   artifact_html_marks.js  e.source !== frame.contentWindow and origin 'null' (#622 revision 4: the marks host frame; its channel tells a stale load, the panel takes only shape-checked, rate-limited proposals; Security, step 3a PASS)
 //   view_sandbox.js   two: the dashboard side (answers only the view's own frame) and the bridge script inside the custom view (e.source !== window.parent)
 // node message_listener_census.test.mjs
 import assert from 'node:assert/strict';
@@ -14,8 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'coral-go', 'pkg', 'frontend', 'static');
-const WINDOW_LISTENERS = { 'agent_ui.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 2 };
+const WINDOW_LISTENERS = { 'agent_ui.js': 1, 'artifact_html_marks.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 2 };
 const CHANNEL_LISTENERS = {
+    'artifact_html_marks.js': 1, // the marking script INSIDE the preview's frame (W, its own window, not the dashboard's): it takes only its parent's messages (e.source !== P) on its load's channel (#622 revision 4)
     'ownership.js': 1,      // BroadcastChannel between this browser's own tabs: the message is an ownership claim, never acted on without the tab's own checks
     'team_artifacts_page.js': 1, // BroadcastChannel (the team page's Artifacts tab, #7453): the same 64-hex id of a deleted artifact, shape-checked, only used to drop its row
     'websocket.js': 2,      // the live feed's WebSocket to the server (set, and cleared on the old socket): a message from this page's own connection, not a window message

@@ -113,7 +113,7 @@ function coralMarksChild(channel) {
     // ── element mode: the block under the pointer is outlined; a click (on a touch screen, a second tap) comments on it
     function blockOf(t) { var ix = index(); for (var e = t; e && e.nodeType === 1; e = e.parentNode) { var b = ix.byEl.get(e); if (b !== undefined) return b; } return -1; }
     function outline(b) {
-        if (!overlay) { overlay = D.createElement('div'); overlay.style.cssText = 'position:fixed;pointer-events:none;outline:2px solid #2563eb;outline-offset:1px;border-radius:2px;z-index:2147483647;display:none'; D.documentElement.appendChild(overlay); }
+        if (!overlay) { overlay = D.createElement('div'); overlay.style.cssText = 'position:fixed;pointer-events:none;outline:2px solid #2563eb;outline-offset:1px;border-radius:4px;z-index:2147483647;display:none'; D.documentElement.appendChild(overlay); }
         if (b < 0) { overlay.style.display = 'none'; return; } // display-ok: in the file's own document (no dom_write.js there), and its CSS could undo a hidden attribute
         var r = index().blocks[b].el.getBoundingClientRect();
         overlay.style.left = r.left + 'px'; overlay.style.top = r.top + 'px'; overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px'; overlay.style.display = 'block'; // display-ok: as above
@@ -204,8 +204,8 @@ function coralMarksChild(channel) {
         if (all.length) highlights.set('coral-mark', new HighlightC(...all));
         if (active.length) highlights.set('coral-mark-active', new HighlightC(...active));
     }
-    function setMarks(list) {
-        marks = list; ranges = {};
+    function setMarks(next) {
+        marks = next; ranges = {};
         var ix = index(), out = [];
         for (var i = 0; i < marks.length; i++) {
             var r = null;
@@ -356,4 +356,3 @@ export async function mountMarks(wrapper, oldFrame, html, name) {
     return ctl;
 }
 
-export const marksChildSource = () => coralMarksChild.toString(); // for the tests: the host refuses a script that closes its element
