@@ -272,8 +272,8 @@ let hoverOver = false, hoverHeldSince = null;
 let actedRefresh = false, actedDeferred = false;
 const redrawDeferred = k => { const acted = actedDeferred; actedDeferred = false; actedRefresh = acted; try { refreshGroupTable(k); } finally { actedRefresh = false; } }; // the redraw the press hold kept back, drawn as what it was: the person's own result, or an arrival
 if (typeof document !== 'undefined') {
-    document.addEventListener('coral:action-start', e => { if (e.detail && open) e.detail.table = open; }); // the table on screen when the action began
-    document.addEventListener('coral:action-result', e => { const t = e.detail && e.detail.table; if (!t || t !== open) return; actedRefresh = true; try { refreshGroupTable(t.kind); } finally { actedRefresh = false; } }); // only that table, still on screen
+    document.addEventListener('coral:action-start', e => { if (e.detail && open) e.detail.table = open; });
+    document.addEventListener('coral:action-result', e => { const t = e.detail?.table; if (!t) return; actedRefresh = true; try { refreshGroupTable(t.kind); } finally { actedRefresh = false; } });
 }
 function showHeldNote(n) { // its drawing is lazy (group_held_note.js): it is only needed while a redraw is held
     importOnce('./group_held_note.js').then(m => { if (deferredKind !== null) m.drawHeldNote(n, p => { const k = deferredKind; deferredKind = null; hoverHeldSince = null; p.remove(); actedRefresh = true; try { refreshGroupTable(k); } finally { actedRefresh = false; } }); }, () => {});
