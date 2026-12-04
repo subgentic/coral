@@ -34,7 +34,7 @@ const QUESTION = 'Which stack should the team use for the walk?';
         if (process.platform === 'win32') {
             // A script cannot be a program on Windows. As a real Codex there is npm's .cmd shim that runs node on a script, which Coral unwraps to node.exe and the script (#16224): the same shape here, the script starting the stand-in with its environment.
             cliPath = nodePath.join(dir, 'codex.cmd');
-            fs.writeFileSync(nodePath.join(dir, 'codex.js'), `const c = require('node:child_process').spawn(${JSON.stringify(mockPath)}, process.argv.slice(2), { stdio: 'inherit', env: { ...process.env, ...${JSON.stringify(mockEnv)} } });\nc.on('exit', code => process.exit(code === null ? 1 : code));\n`);
+            fs.writeFileSync(nodePath.join(dir, 'codex.js'), `const c = require(${JSON.stringify(nodePath.join(__dirname, 'helpers', 'child_process.js'))}).spawn(${JSON.stringify(mockPath)}, process.argv.slice(2), { stdio: 'inherit', env: { ...process.env, ...${JSON.stringify(mockEnv)} } });\nc.on('exit', code => process.exit(code === null ? 1 : code));\n`);
             fs.writeFileSync(cliPath, ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0', '',
                 'IF EXIST "%dp0%\\node.exe" (', '  SET "_prog=%dp0%\\node.exe"', ') ELSE (', '  SET "_prog=node"', '  SET PATHEXT=%PATHEXT:;.JS;=;%', ')', '',
                 'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\codex.js" %*', ''].join('\r\n'));
