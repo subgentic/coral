@@ -49,20 +49,25 @@ const NAME = 'claude-' + SID;
             assert.deepEqual(zip.bytes, [80, 75, 3, 4, 0, 255, 254, 128], `${w}: with its exact bytes`);
             await ev(`window.__saved.splice(${before}, 1); true`);
 
-            // the open preview has the same button
+            // the open preview has it too: Download in its Share menu (task #24297)
+            const previewDownload = async () => {
+                await ev(`document.querySelector('#preview-toolbar [aria-controls="preview-file-share-menu"]').click(); true`);
+                await waitFor(`!!document.querySelector('#preview-file-share-menu [data-share="download"]')`, 'Download in the Share menu', 5000);
+                await ev(`document.querySelector('#preview-file-share-menu [data-share="download"]').click(); true`);
+            };
             await ev(`window.openFilePreview('out/report.html'); true`);
-            await waitFor(`!!document.querySelector('#preview-toolbar [data-action="download-file"]')`, 5000);
-            await ev(`document.querySelector('#preview-toolbar [data-action="download-file"]').click(); true`);
+            await waitFor(`!!document.querySelector('#preview-toolbar [aria-controls="preview-file-share-menu"]')`, 'the preview\'s Share button', 5000);
+            await previewDownload();
             await waitFor(`window.__saved.length === 2 && window.__saved[1].text !== null`, 5000);
             assert.equal(await ev(`window.__saved[1].name`), 'report.html', `${w}: the preview saves it too`);
 
             // a file that cannot be read says why and saves nothing
-            await ev(`window.__refuse = true; document.querySelector('#preview-toolbar [data-action="download-file"]').click(); true`);
+            await ev(`window.__refuse = true; true`); await previewDownload();
             await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(e => /report\\.html could not be read \\(404\\)\\. Nothing was saved/.test(e.textContent))`, 5000);
             assert.equal(await ev(`window.__saved.length`), 2, `${w}: nothing was saved`);
             await ev(`window.openFilePreview('out/bundle.zip'); true`);
             await waitFor(`(document.querySelector('#preview-toolbar .preview-toolbar-path') || {}).textContent === 'out/bundle.zip'`, 5000);
-            assert.equal(await ev(`!!document.querySelector('#preview-toolbar [data-action="download-file"]')`), true, `${w}: a zip's preview has Download too`);
+            assert.equal(await ev(`!!document.querySelector('#preview-toolbar [aria-controls="preview-file-share-menu"]')`), true, `${w}: a zip's preview has Share (with Download) too`);
         }
         console.log('PASS Download a file: a Files row and the open preview save the file under its name with its content, a failure says why and saves nothing, at 1280 and 390');
     } finally { await client.close(); }

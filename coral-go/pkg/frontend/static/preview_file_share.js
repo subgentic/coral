@@ -1,0 +1,108 @@
+/* The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): Share via Dropbox…, Open in Finder (Show in Explorer, Open in Files), Copy path,
+ * Copy artifact URL (the toolbar's link icon before: Share as artifact, #10269) and, under a line, Download (#17632). Loaded on the first press of Share. The menu is the shared
+ * menu button's (menu_button.js): arrows move, Escape, a click elsewhere or a choice closes it, and the focus goes back to Share. Dropbox and the file manager are for the person at
+ * this computer: an agent on another computer, or Coral through the Hub, has neither item. Share via Dropbox shows connected or not (the Operator, task #24297): its dialog says
+ * how to connect. */
+import { state } from './state.js';
+import { copyText, showToast } from './utils.js';
+import { serverFetch, sessionServer, serverUrl, currentServer, isCloud, isLocalServer } from './server_base.js';
+import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
+import { agentName, apiQs } from './agent_file_api.js';
+
+// The mock's icons: each is a constant, set as the item's markup with its name as text beside it.
+const ICONS = {
+    dropbox: '<path fill="currentColor" stroke="none" d="M7 4l5 3.3L7 10.6 2 7.3zm10 0l5 3.3-5 3.3-5-3.3zM2 13.7L7 10.4l5 3.3L7 17zm10 0l5-3.3 5 3.3-5 3.3zM7 18l5-3.3 5 3.3-5 3.3z"/>',
+    reveal: '<path d="M3 6.5A1.5 1.5 0 014.5 5H9l2 2.5h8.5A1.5 1.5 0 0121 9v8.5a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z"/>',
+    path: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 012-2h8"/>',
+    url: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    download: '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>',
+};
+
+// The file manager's words on this computer, from the server's "Show in Finder" / "Show in Explorer" / "Show in folder": the mock's Open in Finder, Show in Explorer and Open in Files.
+let revealWords = null;
+function fileManager() {
+    if (!revealWords) {
+        revealWords = fetch(serverUrl('/api/system/editors', currentServer()))
+            .then(r => (r.ok ? r.json() : {}))
+            .then(d => { const w = typeof d.reveal === 'string' ? d.reveal : ''; return /Finder/.test(w) ? 'Open in Finder' : /Explorer/.test(w) ? 'Show in Explorer' : w ? 'Open in Files' : ''; })
+            .catch(() => { revealWords = null; return ''; });
+    }
+    return revealWords;
+}
+
+/** The agent's file is on this computer, and this is its own dashboard (not the Hub). */
+const here = s => !isCloud() && isLocalServer(sessionServer(s)) && isLocalServer(currentServer());
+
+/** The file's path on its computer: in the folder the preview reads it from (the agent's repository, which the server names), or the agent's folder when it does not say. */
+async function fullPath(tab, s) {
+    const fp = tab.filepath;
+    if (/^([a-zA-Z]:[\\/]|[\\/])/.test(fp)) return fp;
+    let root = '';
+    try { root = (await (await fetch(serverUrl(`/api/sessions/live/${encodeURIComponent(agentName())}/file-content?${apiQs(fp)}`, currentServer()))).json()).working_directory || ''; } catch { /* the agent's folder below */ }
+    const agent = (state.liveSessions || []).find(a => a.name === s.name && sessionServer(a) === sessionServer(s));
+    root = root || (agent && agent.working_directory) || s.working_directory || '';
+    if (!root) return fp;
+    const sep = root.includes('\\') && !root.includes('/') ? '\\' : '/';
+    return root.replace(/[\\/]+$/, '') + sep + (sep === '\\' ? fp.replace(/\//g, '\\') : fp);
+}
+
+async function reveal(tab, s) {
+    try {
+        const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/reveal-file`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filepath: tab.filepath, session_id: s.session_id || '' }),
+        });
+        if (!resp.ok) { const err = await resp.json().catch(() => ({})); showToast(err.error || 'Could not show the file', true); }
+    } catch { showToast('Could not show the file', true); }
+}
+
+/** Open or close the menu of the Share button `button` for the preview tab `tab`. */
+export async function toggleShareMenu(button, tab) {
+    const { toggleMenu, closeMenus } = await importOnce('./menu_button.js');
+    if (button.getAttribute('aria-expanded') === 'true') { closeMenus({ restoreFocus: true }); return; }
+    const s = state.currentSession;
+    if (!s || s.type !== 'live') return;
+    let menu = document.getElementById(button.getAttribute('aria-controls'));
+    if (!menu) { // made on the first press: the start path carries only the button
+        menu = Object.assign(document.createElement('div'), { className: 'menu artifact-share-menu', id: button.getAttribute('aria-controls'), hidden: true });
+        menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Share');
+        button.after(menu);
+    }
+    const local = here(s);
+    const [words] = await Promise.all([local ? fileManager() : '', loadStyles('artifact_sharing.css')]);
+    if (!button.isConnected) return; // the toolbar was drawn again while the words were asked
+    const name = tab.filepath.split('/').pop();
+    const item = (key, label) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'menu-item' });
+        b.setAttribute('role', 'menuitem'); b.dataset.share = key;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+        svg.innerHTML = ICONS[key];
+        b.append(svg, Object.assign(document.createElement('span'), { textContent: label }));
+        return b;
+    };
+    const line = Object.assign(document.createElement('hr'), { className: 'menu-sep' }); line.setAttribute('role', 'separator');
+    menu.replaceChildren(...[
+        local && item('dropbox', 'Share via Dropbox…'),
+        local && words && item('reveal', words),
+        item('path', 'Copy path'),
+        item('url', 'Copy artifact URL'),
+        line,
+        item('download', 'Download'),
+    ].filter(Boolean));
+    menu.onclick = async e => {
+        const choice = e.target.closest('[data-share]')?.dataset.share;
+        if (!choice) return;
+        e.stopPropagation(); closeMenus({ restoreFocus: true });
+        if (choice === 'dropbox') {
+            const uri = await (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { quiet: true });
+            if (uri) (await importOnce('./dropbox_share.js')).openShareDialog({ hex: uri.split('/').pop(), filename: name, opener: button }).catch(() => showToast('Sharing could not be opened.', true));
+        } else if (choice === 'reveal') reveal(tab, s);
+        else if (choice === 'path') showToast((await copyText(await fullPath(tab, s))) ? 'Path copied' : 'Could not copy the path', false);
+        else if (choice === 'url') (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { copy: true });
+        else if (choice === 'download') (await importOnce('./file_download.js')).downloadFile(tab.filepath);
+    };
+    button.setAttribute('data-menu-layer', ''); // drawn in the top layer below Share, like the artifact preview's menu: the pane does not cut it and it does not open over the tabs
+    toggleMenu(button);
+}
