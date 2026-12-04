@@ -1,3 +1,4 @@
+// cdp-timeout: 300 (two crawls of about 30 pages: 76 s on the Mac and 121 s in CI, but past the runner's 180 s on epoch, where the kill came inside the finally and left the board and every row it plants, #24322)
 // #4853 (Security's sweep of how the dashboard renders labels a client or an agent controls): every string an API stores and
 // the dashboard later shows is planted through the real API with markup in it, the pages that show it are opened, and
 //  - a hook on every HTML sink (innerHTML, outerHTML, insertAdjacentHTML, createContextualFragment, DOMParser, document.write)
@@ -136,7 +137,7 @@ const HOOK = `(() => {
         await plant('agent-note', 'POST', `/api/sessions/live/${encodeURIComponent(name)}/notes`, { session_id: sid, content: P('agent-note') }, tok);
         await plant('personal-task', 'POST', '/api/agent/tasks', { title: P('personal-task-title'), body: P('personal-task-body') }, tok);
         const tag = await plant('tag', 'POST', '/api/tags', { name: P('tag-name'), color: '#336699' });
-        if (tag.data && tag.data.id) await plant('folder-tag', 'POST', `/api/folder-tags/${encodeURIComponent(path.basename(repo))}`, { tag_id: tag.data.id });
+        if (tag.data && tag.data.id && (await plant('folder-tag', 'POST', `/api/folder-tags/${encodeURIComponent(path.basename(repo))}`, { tag_id: tag.data.id })).status < 300) made.push(`/api/folder-tags/${encodeURIComponent(path.basename(repo))}/${tag.data.id}`); // taken off in the finally too (#24322)
         // #4875: a colour is stored only as #rgb, #rrggbb or #rrggbbaa (it goes into a style attribute); a CSS payload is a 400.
         const cssRefused = (await plant('tag-colour-css', 'POST', '/api/tags', { name: 'css-colour', color: 'red;position:fixed;inset:0;z-index:99999' })).status;
         const colourOk = (await plant('tag-colour-8hex', 'POST', '/api/tags', { name: 'ok-colour', color: '#12345678' })).status;
@@ -260,10 +261,11 @@ const HOOK = `(() => {
     } catch (e) {
         check('the suite ran', false, e.message);
     } finally {
+        // The rows first, newest first (a folder's tag before the tag): quick deletes, done before the agents' kills, which take longer (#24322: a run killed at its limit inside the finally left them all).
+        for (const u of [...made].reverse()) await ev(`fetch(${JSON.stringify(u)}, { method: 'DELETE' }).then(r => r.status)`).catch(() => {});
         if (standIn) await standIn.stop().catch(() => {});
         // the crawl clicks controls that can start agents of their own: the ones that were not there before are killed, and named, so a cause shows (#18904)
         if (before) { const extra = (await liveSessions(ev)).filter(x => !before.has(x.id)); if (extra.length) console.log('agents left by the crawl, killed: ' + JSON.stringify(extra)); await killSessions(ev, extra); }
-        for (const u of made) await ev(`fetch(${JSON.stringify(u)}, { method: 'DELETE' }).then(r => r.status)`).catch(() => {});
         try { if (/\/pwn-repo-/.test(repo)) fs.rmSync(repo, { recursive: true, force: true }); } catch { /* best effort */ }
         await removeBoards(ev, [BOARD]);
         for (const identifier of preloads) await Page.removeScriptToEvaluateOnNewDocument({ identifier }).catch(() => {});
