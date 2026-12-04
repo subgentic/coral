@@ -22,7 +22,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`(() => { window.__asks = [{ board: 'team', board_label: 'Sprout', kind: 'ask', id: 42, asker: 'Dev', text: '@Operator may I delete the old table?', at: new Date(Date.now() - 3600000).toISOString() }, { board: 'team', board_label: 'Sprout', kind: 'wait', id: 0, asker: 'QA', text: '@Operator waiting for your word on the release', at: new Date(Date.now() - 600000).toISOString() }];
                 window.__closes = []; window.__refuse = ''; const orig = window.fetch.bind(window);
                 window.fetch = (u, o) => { const url = String(u); const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
-                    if (url === '/api/operator-asks') return json(window.__asks);
+                    if (url === '/api/operator-asks') { const snap = window.__asks.slice(); return new Promise(r => setTimeout(r, window.__askDelay || 0)).then(() => json(snap)); } // the list as it was when asked, answered after __askDelay (a slow read)
                     if (/^\\/api\\/board\\/[^/]+\\/messages$/.test(url) && o && o.method === 'POST') { window.__asks = []; return json({ id: 99 }); }
                     const m = /^\\/api\\/board\\/([^/]+)\\/asks\\/(\\d+)\\/close$/.exec(url);
                     if (m && o && o.method === 'POST') { const body = JSON.parse(o.body); window.__closes.push({ board: m[1], id: Number(m[2]), body }); if (window.__refuse) return json({ error: window.__refuse }, 409); if (body.undo) window.__asks.push({ board: 'team', board_label: 'Sprout', kind: 'ask', id: 42, asker: 'Dev', text: '@Operator may I delete the old table?', at: new Date().toISOString() }); else window.__asks = window.__asks.filter(a => !(a.kind === 'ask' && a.id === Number(m[2]))); return json({ ok: true }); }
@@ -54,7 +54,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
             // answer it from the dialog: the toast, then the empty list's words
             await open('Dev'); await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-box')`, at + 'the dialog opens', 4000);
-            await ev(`(() => { const b = document.querySelector('dialog.inbox-ask-dialog .inbox-ask-box'); b.value = 'Yes, use 8450'; b.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('dialog.inbox-ask-dialog .inbox-ask-send').click(); return true; })()`);
+            // a list read is still on its way when the reply is sent (task #24342: on a loaded CI runner the read the live update starts came back with both rows after the reply,
+            // and the read the reply asked for was dropped, so the answered question stayed until the next read 15 s later)
+            await ev(`(async () => { window.__askDelay = 600; (await import((window.__coralStatic || '/static/') + 'operator_asks.js')).refreshOperatorAsks(true); return true; })()`);
+            await ev(`(() => { const b = document.querySelector('dialog.inbox-ask-dialog .inbox-ask-box'); b.value = 'Yes, use 8450'; b.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('dialog.inbox-ask-dialog .inbox-ask-send').click(); window.__askDelay = 0; return true; })()`);
             await waitFor(`[...document.querySelectorAll('.toast')].some(e => /Reply sent/.test(e.textContent))`, at + 'the toast says Reply sent', 6000).catch(() => check(at + 'the toast says Reply sent', false));
             await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, at + 'the dialog closes', 4000);
             await ev(`window.__asks = []; true`);
