@@ -162,6 +162,15 @@ func newStandIn(t *testing.T, name string, cfg standCfg) string {
 	return p
 }
 
+// setStandIn changes what a copy made by newStandIn does next: the copy reads standin.json at every start, so a test that needs many answers makes ONE copy (a copy of this binary is tens of MB, and nine of them in a row were slow enough on a loaded Windows runner to fail a test, #24289).
+func setStandIn(t *testing.T, stand string, cfg standCfg) {
+	t.Helper()
+	b, _ := json.Marshal(cfg)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(stand), "standin.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // removeAllWithRetry removes dir, trying again for a few seconds where the system refuses while a stand-in that was just stopped is still being torn down (Windows: access denied on its .exe). The error
 // after the last try is left to t.TempDir's own cleanup, which reports it.
 func removeAllWithRetry(dir string) {

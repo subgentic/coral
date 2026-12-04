@@ -220,6 +220,7 @@ func TestMinimalEnvIsTheUsersNamesOnly(t *testing.T) {
 // #12027: a failed connection says why, from ssh's own message, and keeps a cleaned, capped copy of it for the log; every kind is still ErrConnect.
 func TestRunNamesWhyItCouldNotConnect(t *testing.T) {
 	tg, _ := ParseTarget("user@box.example.com")
+	ssh := newStandIn(t, "ssh", standCfg{}) // one copy for every answer: the stand-in prints the text, ssh itself is never run and nothing is looked up
 	for stderr, want := range map[string]ConnectKind{
 		"user@box: Permission denied (publickey).\n":                       KindAuth,
 		"ssh: connect to host box port 22: Connection timed out\n":         KindTimeout,
@@ -230,17 +231,17 @@ func TestRunNamesWhyItCouldNotConnect(t *testing.T) {
 		"kex_exchange_identification: read: Connection reset by peer\n":    KindClosed,
 		"something nobody has seen before\n":                               KindOther,
 	} {
-		ssh := newStandIn(t, "ssh", standCfg{Stderr: stderr, Exit: 255})
-		_, err := Runner{SSH: ssh}.Run(context.Background(), tg, CmdUname)
+		setStandIn(t, ssh, standCfg{Stderr: stderr, Exit: 255})
+		res, err := Runner{SSH: ssh}.Run(context.Background(), tg, CmdUname)
 		var ce *ConnectError
 		if !errors.As(err, &ce) || ce.Kind != want || !errors.Is(err, ErrConnect) || errors.Is(err, ErrHostKey) {
-			t.Errorf("%q: %v (want %s)", stderr, err, want)
+			t.Errorf("%q: %v (want %s; the stand-in exited %d with stderr %q)", stderr, err, want, res.ExitCode, res.Stderr)
 		}
 	}
-	long := newStandIn(t, "ssh", standCfg{Stderr: "Permission denied \x1b[31m(publickey)\x1b[0m\n" + strings.Repeat("x", 1000) + "\n", Exit: 255})
-	_, err := Runner{SSH: long}.Run(context.Background(), tg, CmdUname)
+	setStandIn(t, ssh, standCfg{Stderr: "Permission denied \x1b[31m(publickey)\x1b[0m\n" + strings.Repeat("x", 1000) + "\n", Exit: 255})
+	_, err := Runner{SSH: ssh}.Run(context.Background(), tg, CmdUname)
 	var ce *ConnectError
-	if !errors.As(err, &ce) || strings.ContainsAny(ce.Stderr, "\x1b\n") || len(ce.Stderr) > 310 {
+	if !errors.As(err, &ce) || ce == nil || strings.ContainsAny(ce.Stderr, "\x1b\n") || len(ce.Stderr) > 310 {
 		t.Errorf("the kept text is cleaned and capped: %q", ce)
 	}
 }
