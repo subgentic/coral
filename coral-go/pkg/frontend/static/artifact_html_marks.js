@@ -275,6 +275,13 @@ export function createMarksController(frame) {
     let hello = false, pending = null, last = null, windowAt = 0, inWindow = 0, sentIds = new Set();
     const ctl = { on: {}, frame, placed: new Set(), mode: 'select' };
     const post = m => { if (frame.contentWindow) frame.contentWindow.postMessage({ ...m, channel }, '*'); };
+    // the panel redraws for a change of what is placed at most about once a second; a later change waits for the next second, so the last state is always drawn (Security, #622 step 3b review 4)
+    let rectsAt = 0, rectsTimer = 0;
+    const placedChanged = () => {
+        const wait = rectsAt + 1000 - Date.now();
+        if (wait <= 0) { rectsAt = Date.now(); ctl.on.rects?.(ctl.placed); return; }
+        if (!rectsTimer) rectsTimer = setTimeout(() => { rectsTimer = 0; if (!frame.isConnected) return; rectsAt = Date.now(); ctl.on.rects?.(ctl.placed); }, wait); // sleep-ok: the redraw cap, not a wait for an event
+    };
     ctl.load = () => ({ channel, script });
     ctl.reset = () => { hello = false; ctl.placed = new Set(); ctl.on.rects?.(ctl.placed); pending = last; }; // a new load is marked again when it says hello
     ctl.handle = e => {
@@ -294,7 +301,7 @@ export function createMarksController(frame) {
         case 'coral-marks-rects': if (Array.isArray(m.rects)) { // the panel hears only a CHANGE of what is placed: a flood of the same rects redraws nothing (Security, 3a review 5)
             const placed = new Set(m.rects.filter(r => r && r.placed === true && sentIds.has(r.id)).map(r => r.id));
             if (placed.size === ctl.placed.size && [...placed].every(id => ctl.placed.has(id))) break;
-            ctl.placed = placed; ctl.on.rects?.(ctl.placed); } break;
+            ctl.placed = placed; placedChanged(); } break;
         default: break; // unknown types are dropped
         }
         return true;

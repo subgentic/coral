@@ -15,6 +15,9 @@ const CLEAN_ROUNDS = 4;
  * page keeps its address only as data-coral-href (and a title, when it has none), never as href. A #fragment link stays: the marking script scrolls to it. */
 function unlink(root) {
     let n = 0;
+    for (const s of root.querySelectorAll('set, animate')) { // an SVG animation can set an href back on a click (Security, #622 step 3b review 3)
+        if (/href\s*$/i.test(s.getAttribute('attributeName') || '')) { s.remove(); n++; }
+    }
     for (const a of root.querySelectorAll('a, area')) {
         for (const name of ['href', 'xlink:href']) {
             const v = a.getAttribute(name);

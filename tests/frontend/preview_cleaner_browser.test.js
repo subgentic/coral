@@ -151,7 +151,10 @@ const { waitFor } = require('./helpers/wait');
         // 5. A REAL pointer on links in the marks host (Security, #622 step 3a review 3: a press on a remote link opened a connection, a click two, and a #link blanked the preview).
         // The cleaner keeps a leaving link's address only as data, and the marking script scrolls a #link itself: hover, press and click reach nothing and the file stays.
         await sleep(500); reset(); // sleep-ok: as above
-        const LINKS = `<h1 id="top">links</h1><p><a id="far" href="${U('pressed')}">a remote link</a></p><p><a id="toc" href="#end">to the end</a></p>` + '<p>filler</p>'.repeat(80) + '<h2 id="end">The end</h2>';
+        const LINKS = `<h1 id="top">links</h1><p><a id="far" href="${U('pressed')}">a remote link</a></p><p><a id="toc" href="#end">to the end</a></p>` +
+            // an SVG animation that sets a remote href back on a link, over a #href and with no href at all (Security, #622 step 3b review 3)
+            `<svg id="sv" width="400" height="30"><a id="anim1" href="#t"><set attributeName="href" to="${U('animated-set')}"/><text x="5" y="20">svg one</text></a>` +
+            `<a id="anim2"><animate attributeName="xlink:href" values="${U('animated-xlink')}" dur="1s" fill="freeze"/><text x="200" y="20">svg two</text></a></svg>` + '<p>filler</p>'.repeat(80) + '<h2 id="end">The end</h2>';
         await ev(`(async () => { const hm = await import((window.__coralStatic || '/static/') + 'artifact_html_marks.js'); const w = document.createElement('div'); w.className = 'probe';
             w.style.cssText = 'position:fixed;left:0;top:0;width:700px;height:400px;z-index:2147483647;background:#fff'; const f = document.createElement('iframe'); f.style.cssText = 'width:700px;height:400px;border:0';
             w.append(f); document.body.append(w); await hm.mountMarks(w, f, ${JSON.stringify(LINKS)}, 'links'); return true; })()`);
@@ -171,6 +174,9 @@ const { waitFor } = require('./helpers/wait');
             await c.Input.dispatchMouseEvent({ type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await sleep(300); // sleep-ok: as above, for a press
             await c.Input.dispatchMouseEvent({ type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
         await mouse(far.x, far.y);
+        const sv = await inLinks(`(() => { const box = id => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+            return { anims: document.querySelectorAll('set, animate').length, one: box('anim1'), two: box('anim2') }; })()`);
+        await mouse(sv.one.x, sv.one.y); await mouse(sv.two.x, sv.two.y);
         const toc = await inLinks(`(() => { const r = document.getElementById('toc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
         await mouse(toc.x, toc.y);
         await sleep(500); // sleep-ok: the scroll is the browser's, with no event the page can see
@@ -178,7 +184,26 @@ const { waitFor } = require('./helpers/wait');
         assert.ok(after && after.file && after.endTop !== null && after.endTop >= 0 && after.endTop < after.vh, 'a #link scrolls to its target and the file stays: ' + JSON.stringify(after));
         await settle();
         assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'a real hover, press and click on a remote link reach nothing: ' + JSON.stringify(connLog));
+        assert.equal(sv.anims, 0, 'an SVG set or animate of an href is removed');
         await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
+
+        // 6. A REAL click on an SVG link whose href an animation sets, in the sandbox="" preview (sandboxedDoc: no marking script cancels the click there). Security, #622 step 3b
+        // review 3: <set>/<animate> of an href put a remote address back and the click sent a GET. The cleaner removes them.
+        await sleep(500); reset(); // sleep-ok: as above
+        const SVG = `<!doctype html><body style="margin:0"><svg width="400" height="40"><a href="#t"><set attributeName="href" to="${U('svg-set')}"/><text x="5" y="25">svg one</text></a>` +
+            `<a><animate attributeName="xlink:href" values="${U('svg-animate')}" dur="1s" fill="freeze"/><text x="200" y="25">svg two</text></a></svg></body>`;
+        await ev(`(() => { const f = sf.lockFrame(document.createElement('iframe')); f.className = 'probe'; f.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:60px;border:0;z-index:2147483647;background:#fff';
+            f.srcdoc = pd.sandboxedDoc(${JSON.stringify(SVG)}); document.body.append(f); return true; })()`);
+        await sleep(800); // sleep-ok: the frame paints and the animations begin (fill freeze), with no event the page can see
+        for (const x of [25, 220]) {
+            await c.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y: 20 });
+            await c.Input.dispatchMouseEvent({ type: 'mousePressed', x, y: 20, button: 'left', clickCount: 1 });
+            await c.Input.dispatchMouseEvent({ type: 'mouseReleased', x, y: 20, button: 'left', clickCount: 1 });
+            await sleep(300); // sleep-ok: a navigation the click would start has its moment
+        }
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'a real click on an SVG link an animation points away reaches nothing in the sandbox="" preview: ' + JSON.stringify(connLog));
+        await ev(`document.querySelectorAll('iframe.probe').forEach(f => f.remove()); true`);
 
         console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; scripts control: ${activeControl.conns} connections, ${activeControl.hits.length} requests; cleaned and the marks host: none)`);
     } finally {

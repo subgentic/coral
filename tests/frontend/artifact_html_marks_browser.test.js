@@ -192,6 +192,13 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
         await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above
         const mut = await ev(`(() => { window.__acObs.disconnect(); return window.__acMut; })()`);
         check('a flood of unchanged rects does not redraw the panel', mut === 0, String(mut));
+        // a flood that changes what is placed every time redraws about once a second, not once a message (Security, #622 step 3b review 4)
+        await new Promise(r => setTimeout(r, 1100)); // sleep-ok: past the rate window and the redraw cap
+        await ev(`(() => { window.__acCb = 0; window.__acObs = new MutationObserver(() => { window.__acCb++; }); window.__acObs.observe(document.querySelector('.ac-panel'), { subtree: true, childList: true, attributes: true, characterData: true }); return true; })()`);
+        for (let i = 0; i < 20; i++) await forge({ type: 'coral-marks-rects', rects: i % 2 ? [] : [{ id: c1.id, placed: true }] });
+        await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the capped redraw lands within the next second
+        const redraws = await ev(`(() => { window.__acObs.disconnect(); return window.__acCb; })()`);
+        check('a flood that changes what is placed redraws at most about once a second', redraws <= 4, String(redraws));
         // a link in a scripts-on file: its #link scrolls in place and a leaving link goes nowhere (the file's own javascript: link still runs)
         check('with scripts on the file keeps its links', await inFile(SCRIPTED, `document.getElementById('js').getAttribute('href').startsWith('javascript:')`) === true);
         await forge({ type: 'coral-marks-selection', quote: 'NOT IN THE FILE', occurrence: 0, rect: { x: 1, y: 1, w: 1, h: 1 } });

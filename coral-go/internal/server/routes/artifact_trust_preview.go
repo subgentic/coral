@@ -23,7 +23,7 @@ import (
 // digest: the document the file was opened as (an upload's or a received row's doc_id) and its digest. Which document that is comes from the server's own records of the digest, never
 // from what the request says about them: `doc` names one (it counts only when a record of this digest is that document, on `board` when one is given), else the records of the digest on
 // `board` (all of them when no board is given) must be exactly ONE document. With none, two or more, or a record without a document id yet, nothing is remembered: GET says untrusted,
-// PUT answers {trusted: true, remembered: false} (the page runs the scripts this once and asks again next time) and DELETE removes nothing. The same bytes received from another team or
+// PUT answers {trusted: true, remembered: false} (the page runs the scripts this once and asks again next time) and DELETE still removes the trust of every document the view could mean (it only narrows). The same bytes received from another team or
 // uploaded by someone else are another document and ask again; a new version has a new digest and asks again. Kept on this computer (artifact_preview_trust_doc), undone by DELETE, at once.
 // Only the owner: a person at this computer or the Hub owner's stamped call (humanInputCaller); an agent's token never (the identity census lists the three routes as operator only); through
 // the Hub a grantee, guide or viewer is refused by the owner table. The page starts scripts only on an explicit {trusted: true}; every refusal and every error means "no scripts". Only HTML.
@@ -69,9 +69,9 @@ func (h *SessionsHandler) trustPreviewRoute(w http.ResponseWriter, r *http.Reque
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"id": id, "trusted": trusted, "remembered": docID != ""})
 		return
-	case http.MethodDelete:
-		if docID != "" {
-			if _, err := h.db.ExecContext(r.Context(), "DELETE FROM artifact_preview_trust_doc WHERE doc_id = ? AND hex = ?", docID, id); err != nil {
+	case http.MethodDelete: // Turn off removes the trust of every document this view could mean, so it never stays on behind a view that is ambiguous now (Security, #622 step 3b review 2)
+		for _, d := range trustDocsOfView(h.cfg.CoralDir(), id, doc, board) {
+			if _, err := h.db.ExecContext(r.Context(), "DELETE FROM artifact_preview_trust_doc WHERE doc_id = ? AND hex = ?", d, id); err != nil {
 				errInternalServer(w, "could not turn scripts off")
 				return
 			}
@@ -183,6 +183,21 @@ func trustDocOf(coralDir, digest, doc, board string) string {
 		found = d.doc
 	}
 	return found
+}
+
+// trustDocsOfView are the documents a view could mean, for turning scripts off: the named doc when it is a record of the digest (on board, when one is given), else every
+// document of the digest on board (on every board when board is ""). Removing their trust only ever narrows it.
+func trustDocsOfView(coralDir, digest, doc, board string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, d := range documentsOfDigest(coralDir, digest) {
+		if d.doc == "" || seen[d.doc] || (board != "" && d.board != board) || (doc != "" && d.doc != doc) {
+			continue
+		}
+		seen[d.doc] = true
+		out = append(out, d.doc)
+	}
+	return out
 }
 
 // trustableMediaType: only HTML is ever run (an SVG, a PDF or a script file is not).

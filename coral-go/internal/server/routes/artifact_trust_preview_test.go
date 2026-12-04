@@ -195,6 +195,18 @@ func TestTrustPreviewIsRememberedPerRecord(t *testing.T) {
 	assert.Equal(t, false, out["trusted"], "off for team a")
 	_, out = call(http.MethodGet, "?doc="+docB)
 	assert.Equal(t, true, out["trusted"], "team b's record is untouched")
+	// Turn off in a view that is ambiguous (two documents on team b) still turns off every document it could mean, and no other (Security, 3b review 2)
+	_, out = call(http.MethodPut, "?board=team-a")
+	require.Equal(t, true, out["remembered"])
+	_, out = call(http.MethodDelete, "?board=team-b")
+	assert.Equal(t, false, out["remembered"], "the view is still ambiguous")
+	_, out = call(http.MethodGet, "?doc="+docB)
+	assert.Equal(t, false, out["trusted"], "team b's trusted record is off after Turn off in its ambiguous view")
+	_, out = call(http.MethodGet, "?board=team-a")
+	assert.Equal(t, true, out["trusted"], "team a's record is not in team b's view and stays")
+	_, _ = call(http.MethodDelete, "")
+	_, out = call(http.MethodGet, "?board=team-a")
+	assert.Equal(t, false, out["trusted"], "Turn off from a bare link turns off every record of the digest")
 
 	// a received row is a document of its own
 	sum := sha256.Sum256([]byte("team-c"))
