@@ -1,3 +1,4 @@
 .fold-all[hidden] { display: none; }
 .fold-all .material-icons { font-size: var(--icon-size); }
+.fold-all.btn-icon { overflow: clip; } /* at 200% text the 36 px glyph (its ink 30 px, centred) is wider than the 32 px button: clipped to the button, its blank edges no longer push the Needs you bar 2 px wide beside the Row size toggle (needs_ledger) */
 @media (pointer: coarse), (max-width: 767px) { .fold-all.btn-icon { width: 44px; min-height: 44px; } }
