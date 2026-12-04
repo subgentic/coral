@@ -69,7 +69,7 @@ export const parts = {
     statusChip(text, tone = 'neutral') { const c = make('span', `chip ir-tone-${tone}`, text); c.title = text; return c; }, // the title carries the whole words when the track cuts them (task #22766)
     teamNode(team) {
         const w = make('span', 'ir-team');
-        w.append(team.key ? teamLabelLink(team.key, { full: team.full, name: team.name }) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
+        w.append(team.key ? teamLabelLink(team.key, { full: team.full, name: team.name, sub: team.sub }) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
         const a = w.querySelector('a, button'); if (a) a.dataset.irCtl = 'team'; w.title = w.textContent; return w;
     },
     agentNode(agent, showName = false) {

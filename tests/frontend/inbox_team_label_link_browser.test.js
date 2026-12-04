@@ -37,11 +37,12 @@ const BASE = require('./test_base').BASE;
         // Needs you: the label in each row's team slot (the row library's R1, .ir-team: "team · computer")
         const needs = await ev(`(async () => { const { build, keyRoute } = await import(${S} + 'routes.js');
             return { links: [...document.querySelectorAll('#group-table-view .nl-row .ir-team a.team-label-link')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), cell: a.closest('.ir-team').textContent.trim(), route: a.hasAttribute('data-route') })),
-                local: build({ ...keyRoute('team', 'alpha'), inbox: true }), remote: build({ ...keyRoute('team', '@box-2/alpha'), inbox: true }) }; })()`);
+                local: build({ ...keyRoute('team', 'alpha', 'tasks'), inbox: true }), remote: build({ ...keyRoute('team', '@box-2/alpha', 'tasks'), inbox: true }) }; })()`); // Needs you: the team link opens the team's Tasks (task #24129)
         assert.equal(needs.links.length, 2, 'each waiting agent row has its team name as a link: ' + JSON.stringify(needs));
         assert.ok(needs.links.every(l => l.text === 'alpha' && l.route && / · /.test(l.cell)), 'the link is the team name, the computer stays words after it: ' + JSON.stringify(needs.links));
         assert.deepEqual(needs.links.map(l => l.href).sort(), [needs.local, needs.remote].sort(), 'one link per computer, each on its own computer route: ' + JSON.stringify(needs));
         assert.notEqual(needs.local, needs.remote);
+        assert.ok(needs.links.every(l => /\/tasks$/.test(l.href)), 'a Needs you team link opens the Tasks tab: ' + JSON.stringify(needs.links));
         await shot('needs-1280-dark'); await theme('light'); await shot('needs-1280-light'); await theme('dark');
 
         // keyboard: Tab from the row reaches the link; Enter opens the team, not the row
