@@ -11,7 +11,7 @@
  /* Ordinary headers also hold Comments: let its natural width and both icons take their space before the name grows. */
  .artifact-viewer-header:has(> .artifact-viewer-sharewrap:not([hidden])) > .artifact-viewer-titlewrap:not(:has(> .artifact-viewer-title.is-open)) { flex-basis: 0; }
  /* Expanded Details moves Comments below the name, leaving Share and More beside it. */
- /* Draft reviews keep Share, Full screen, More and Close beside the clipped name (#24132). */
+ /* Draft reviews keep More, Full screen, Share and Close beside the clipped name (#24132). */
  .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header:has(> .artifact-viewer-sharewrap:not([hidden])) > .artifact-viewer-titlewrap:not(:has(> .artifact-viewer-title.is-open)) { flex-basis: 0; max-width: none; }
  .artifact-share-menu { min-width: min(13rem, calc(100% - 16px)); max-width: calc(100% - 16px); right: 8px; }
 }
