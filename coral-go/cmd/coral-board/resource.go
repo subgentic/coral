@@ -392,8 +392,9 @@ func resourceClaim(rest []string) {
 		return
 	}
 	var res struct {
-		Granted bool `json:"granted"`
-		Place   int  `json:"place"`
+		Granted bool   `json:"granted"`
+		Place   int    `json:"place"`
+		Steer   string `json:"steer"` // a wait on a plain resource while a pool box is free (#24197)
 		Entry   struct {
 			ID         int64  `json:"id"`
 			Member     string `json:"member"`
@@ -407,11 +408,14 @@ func resourceClaim(rest []string) {
 		fmt.Printf("You hold a slot of %s%s. As an agent, it goes back when THIS command (tool call) ends: claim and run the work in the same command. Release early with: coral-board resource release %s\n", rest[0], onWords(res.Entry.Machine, res.Entry.Member), rest[0])
 		claimHowTo(name)
 		if *run {
-			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine)
+			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member)
 		}
 		return
 	}
 	fmt.Printf("%s is busy: you are number %d in line.\n", rest[0], res.Place)
+	if res.Steer != "" {
+		fmt.Println(plainText(res.Steer))
+	}
 	claimHowTo(name)
 	if !*wait {
 		fmt.Println("Run the claim again with --wait to wait for your turn, or coral-board resource status " + rest[0] + " to look.")
@@ -444,7 +448,7 @@ func resourceClaim(rest []string) {
 			fmt.Printf("Your turn: you hold a slot of %s%s. As an agent, it goes back when THIS command (tool call) ends: claim and run the work in the same command. Release early with: coral-board resource release %s\n", rest[0], onWords(res.Entry.Machine, res.Entry.Member), rest[0])
 			claimHowTo(name)
 			if *run {
-				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine)
+				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member)
 			}
 			return
 		}
@@ -464,7 +468,7 @@ func resourceClaim(rest []string) {
 // runUnderClaim runs the command of `resource claim --run -- <command>` here, after the slot is granted, and ties the slot to the run itself (#18488): it renews the lease while the command runs (a run longer than the
 // lease keeps its slot), stops the command if the slot is lost (kicked, or the lease ran out), and gives the slot back when the command ends, whatever started this process: the shell that launched it ending, a
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
-func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine string) {
+func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string) {
 	command := heavyCommand(args)
 	// A named resource's definition is authoritative even when an old server
 	// reuses a sibling pool member's grant. Never turn that mismatch into a local run.
@@ -497,6 +501,11 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 		exitFn(2)
 		return
 	}
+	box := member
+	if box == "" {
+		box = name
+	}
+	printRanOn(box, me)
 	if remote {
 		fmt.Printf("%s: running on %s (over ssh)\n", plainText(name), plainText(machine))
 	}

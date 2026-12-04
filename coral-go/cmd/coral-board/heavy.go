@@ -160,6 +160,11 @@ func cmdHeavy() {
 	if remote {
 		how = "over ssh"
 	}
+	box := res.Entry.Member
+	if box == "" {
+		box = *pool
+	}
+	printRanOn(box, me)
 	fmt.Printf("[heavy] %s: running on %s (%s)\n", *pool, plainText(where), how)
 	// the slot is a lease: a run longer than it renews it while it runs (or the next agent is given the machine under it), and a run that has lost the slot is stopped
 	runCtx, cancelRun := context.WithCancel(ctx)
