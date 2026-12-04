@@ -31,6 +31,10 @@ const ROOM = 1.02;
         assert.ok(noticeRequests.some(e => /launch_disclosure\.js$/.test(e.name)), 'launch disclosure module is requested');
         assert.ok(noticeRequests.some(e => /\/api\/launch-disclosure(?:\?|$)/.test(e.name)), 'launch disclosure notice is requested');
         assert.ok(noticeRequests.every(e => e.startTime > fcp), 'launch disclosure assets load after first contentful paint');
+        // the Inbox badge's unread rule and its announcer start after first contentful paint too (task #24151: they raced it, and the scripts count went to 7 in 1 run of 8)
+        const inboxLate = JSON.parse(await ev(`JSON.stringify(performance.getEntriesByType('resource').filter(e => /\\/(needs_unread|inbox_announce)\\.js$/.test(e.name)).map(e => ({ name: e.name.replace(location.origin, ''), startTime: Math.round(e.startTime) })))`));
+        assert.ok(inboxLate.some(e => /needs_unread\.js$/.test(e.name)), 'the unread rule is loaded (after the paint): ' + JSON.stringify(inboxLate));
+        assert.ok(inboxLate.every(e => e.startTime > fcp), 'needs_unread.js and inbox_announce.js load after first contentful paint (' + fcp + ' ms): ' + JSON.stringify(inboxLate));
         console.log('page weight through first paint: ' + JSON.stringify({ ...now, fcp, urls: m.urls }));
         if (process.env.CORAL_UPDATE_WEIGHT) { fs.writeFileSync(BASELINE, JSON.stringify(now, null, 2) + '\n'); console.log('baseline written: ' + JSON.stringify(now)); return; }
         const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));

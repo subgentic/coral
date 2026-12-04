@@ -150,8 +150,8 @@ const { settle } = require('./helpers/wait');
         check('going away and back keeps the page (no second load)', inboxHits === 1, String(inboxHits));
 
         console.log('5. Nothing goes between the dashboard and the frame');
-        const own = fs.readFileSync(path.join(SW, 'inbox_tab.js'), 'utf8');
-        check('inbox_tab.js has no postMessage and no message listener', !/postMessage|addEventListener\(\s*['"]message['"]|onmessage|contentWindow/.test(own));
+        const own = ['inbox_tab.js', 'inbox_frame.js'].map(f => fs.readFileSync(path.join(SW, f), 'utf8')).join('\n'); // the frame is made in inbox_frame.js (task #24151)
+        check('inbox_tab.js and inbox_frame.js have no postMessage and no message listener', !/postMessage|addEventListener\(\s*['"]message['"]|onmessage|contentWindow/.test(own));
         const tpl = fs.readFileSync(path.join(__dirname, '..', '..', 'coral-go', 'pkg', 'frontend', 'templates', 'includes', 'views', 'inbox.html'), 'utf8');
         check('the template has no iframe, and the frame is made in code with the attributes above', !/<iframe/.test(tpl) && /createElement\('iframe'\)/.test(own) && /setAttribute\('allow', ''\)/.test(own));
 
@@ -171,7 +171,7 @@ const { settle } = require('./helpers/wait');
         const entry = await ev(`(() => { const e = document.querySelector('#nav-more-menu [data-arg="hub-inbox"]'); const b = e.querySelector('.nav-tab-badge'); return { count: b ? b.textContent : null, label: e.getAttribute('aria-label'), others: [...document.querySelectorAll('#nav-more-menu .nav-more-item')].filter(x => x !== e && x.querySelector('.nav-tab-badge')).length }; })()`);
         check('the Inbox entry shows the waiting number and says it', entry.count === '3' && /3 waiting for input/.test(entry.label || '') && entry.others === 0, JSON.stringify(entry));
         await ev(`document.querySelector('#nav-more-menu [data-arg="hub-inbox"]').click(); true`);
-        check('choosing it shows the view and the frame', await waitFor(`getComputedStyle(document.getElementById('inbox-view')).display !== 'none' && document.getElementById('inbox-frame').getAttribute('src') === '/inbox'`, 'the view', { soft: true, timeout: 6000 }));
+        check('choosing it shows the view and the frame', await waitFor(`getComputedStyle(document.getElementById('inbox-view')).display !== 'none' && document.getElementById('inbox-frame')?.getAttribute('src') === '/inbox'`, 'the view', { soft: true, timeout: 6000 }));
         check('the view list names the current view', await waitFor(`/Inbox/.test(document.getElementById('nav-select-label').textContent)`, 'the label', { soft: true, timeout: 4000 }), await ev(`document.getElementById('nav-select-label').textContent.trim()`));
         check('nothing scrolls sideways', (await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)) <= 0);
         await feed({ total: 4, waiting: 0 });
