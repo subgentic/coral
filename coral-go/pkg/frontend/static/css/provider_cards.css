@@ -61,8 +61,6 @@
 .launch-computer-dot[data-state="off"] { background: var(--text-muted); }
 .launch-computer-chip { color: var(--text-secondary); }
 .launch-computer-chip .btn { margin: 0; }
-/* A short window (200% zoom on a laptop, 720 x 450, #15303): Edit member's buttons stay on one row (the phone rule above gives Remove a row of its own and Move up and Move down half each), so the footer is one row, not three. */
-@media (max-height: 520px) { #launch-agent-remove, #launch-agent-move-up, #launch-agent-move-down { flex: 0 0 auto; } }
 /* one control height in the New agent dialog (#15889): 36 px, 44 px on a phone or touch; Thinking, Install and Choose a path used to be 44 on a computer */
 @media (pointer: coarse), (max-width: 767px) { .provider-card-body select.seg-source { min-height: var(--control-touch-height, 44px); } }
 /* The New agent dialog's persona menu (Save as persona, Export, Import; #6407, #10286): lazy with the dialog, not in the start sheet. */
