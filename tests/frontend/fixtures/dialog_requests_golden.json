@@ -172,7 +172,7 @@
     "agents": [
       {
         "name": "Orchestrator",
-        "prompt": "Lead the team.",
+        "prompt": "Lead the team.\n\nThe person who launched this team has not given it a task yet. Your first reply to them is exactly these two lines, with nothing before or after them:\n\nHi, I'm the Orchestrator of your team. Tell me what you want to make and I get it done with you.\n\nWhat do you want to work on first?\n\nThen wait for their answer.",
         "capabilities": {
           "allow": [
             "shell"
