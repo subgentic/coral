@@ -1734,7 +1734,7 @@ function agentWaitOf(s) {
     more.push(...AW.menuItems(it || s.review, ws, { addNote: () => openNeedsItem(s), openBoard: () => go(keyRoute('team', team)) }).filter(m => !/^Nudge /.test(m.label)));
     more.push({ label: 'Stop waiting', title: 'Take it off this list; nobody is told', run: () => { if (it) { WA.dismiss(it); renderInboxNav(true); } else importOnce('./artifact_review.js').then(async m => { const out = await m.ignoreRow(s.review.team, s.review); WA.dismissArtifact(s.review.id); m.sayIgnored(s.review.team, s.review, out); }).then(() => renderInboxNav(true)).catch(() => {}); } }); // the file and the request-changes comment that shares its row go together, as the #19904 card's Stop waiting did (inbox_controls_sendback item 8)
     return {
-        chip: kind === 'answered_ask' ? { text: 'Answered ask', tone: 'blue' } : kind === 'comment_sent' ? { text: 'Comment sent', tone: 'blue' } : { text: '↺ Sent back', tone: 'amber' },
+        chip: kind === 'answered_ask' ? { text: 'Answered ask', tone: 'purple' } : kind === 'comment_sent' ? { text: 'Comment sent', tone: 'purple' } : { text: '↺ Sent back', tone: 'purple' },
         title: it ? WA.titleOf(it) : null, kindLabel: kind === 'answered_ask' ? 'Answered ask' : kind === 'comment_sent' ? 'Comment sent' : '', line, note: kind === 'answered_ask' ? 'No reply or task update yet' : '', wake, actions, more,
         ask: it ? null : sentBackExcerpt(s.review, splitKey(s.review.team).server, splitKey(s.review.team).name), // a sent-back file says what you asked for, and the agent's reply, as its #19904 card did (inbox_file_header)
     };

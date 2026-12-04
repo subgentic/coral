@@ -37,7 +37,7 @@ function svg(name) {
 
 // ── words ──
 const STATES = { in_progress: ['In progress', 'blue', 'active'], review_pending: ['In review', 'purple', 'inreview'], blocked: ['Blocked', 'amber', 'blocked'], parked: ['Parked', 'amber', 'blocked'],
-    completed: ['Done', 'green', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Cancelled', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
+    completed: ['Done', 'neutral', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Cancelled', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
 /** A task's status as every view says it: { text, tone, ring }, or null when it is not known (no pill, an empty ring box). */
 export function taskState(status) { const s = STATES[status]; return s ? { text: s[0], tone: s[1], ring: s[2] } : null; }
 const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'Document', html: 'Web page', image: 'Image', table: 'CSV table', code: 'Code', message: 'Saved message', book: 'Knowledge' };
@@ -60,13 +60,14 @@ export const safeHref = h => typeof h === 'string' && !/[\t\r\n]/.test(h) && (/^
 const linkOr = (o, cls, text, ctl) => { if (o.href && !safeHref(o.href)) return make('span', cls, text); /* javascript:, data:, http: or protocol-relative: plain text, no link and no button */ const n = o.href ? make('a', cls, text) : o.run ? btn(cls, text) : make('span', cls, text); if (o.href) { n.href = o.href; n.setAttribute('data-route', ''); } if (ctl && (o.href || o.run)) n.dataset.irCtl = ctl; return n; };
 const own = (node, cls) => { const w = make('div', cls); w.dataset.irOwn = ''; w.append(node); return w; };
 export const parts = {
-    taskRing(state) { const s = taskState(state), i = make('span', `ir-ring ir-ring-${s ? `${s.ring} ir-tone-${s.tone}` : 'none'}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? `Task ${s.text.toLowerCase()}` : 'Task'); if (s) i.append(svg(s.ring)); return i; },
+    taskRing(state) { const s = taskState(state), i = make('span', `ir-ring ir-ring-${s ? `${s.ring} ir-tone-${state === 'completed' ? 'green' : s.tone}` : 'none'}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? `Task ${s.text.toLowerCase()}` : 'Task'); if (s) i.append(svg(s.ring)); return i; },
     kindIcon(m) {
         if (m.kind === 'task' && !m.icon) { const r = parts.taskRing(m.state); r.classList.add('ir-kind', 'ir-kind-task'); return r; }
-        const i = make('span', `ir-kind ir-kind-${m.kind}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', kindWord(m)); // m.icon: an ICON name or the view's own Node
+        const tone = m.kindTone || ({ question: 'amber', permission: 'amber', goal: 'purple' }[m.kind]) || (m.kind === 'item' && m.file && !/^(message|book)$/.test(m.file) ? 'blue' : 'neutral');
+        const i = make('span', `ir-kind ir-kind-${m.kind} ir-tone-${tone}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', kindWord(m)); // m.icon: an ICON name or the view's own Node
         i.append(m.icon instanceof Node ? m.icon : svg(m.icon || (m.kind === 'item' ? m.file || 'doc' : m.kind))); return i;
     },
-    statusChip(text, tone = 'neutral') { const c = make('span', `chip ir-tone-${tone}`, text); c.title = text; return c; }, // the title carries the whole words when the track cuts them (task #22766)
+    statusChip(text, tone = 'neutral') { const c = make('span', `chip ir-tone-${tone}`, text); c.title = text; if (text === 'New') c.classList.add('ir-new'); return c; }, // the title carries the whole words when the track cuts them (task #22766)
     teamNode(team) {
         const w = make('span', 'ir-team');
         w.append(team.key ? teamLabelLink(team.key, { full: team.full, name: team.name }) : linkOr(team, 'team-label-link', txt(team.text), 'team'));
