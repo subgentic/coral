@@ -339,12 +339,9 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     d.addEventListener('av-content', () => { syncHold(); syncSend(); }, { signal: lifetime.signal }); // the form's own Approve (approveWith, #15545) waits for the new content too
     const breadcrumb = document.createElement('nav'); breadcrumb.className = 'artifact-review-breadcrumb'; breadcrumb.hidden = true;
     find('.artifact-viewer-header')?.before(breadcrumb);
-    const closeDocument = document.createElement('button'); closeDocument.type = 'button'; closeDocument.className = 'btn artifact-review-close'; closeDocument.textContent = 'Close'; closeDocument.setAttribute('aria-label', 'Close document'); closeDocument.title = 'Close document'; closeDocument.hidden = true;
-    closeDocument.addEventListener('click', () => find('.artifact-viewer-close')?.click());
-    find('.artifact-viewer-actions')?.prepend(closeDocument);
     const show = (s) => {
         cur = s; draftWarned = false;
-        breadcrumb.hidden = closeDocument.hidden = !s || inline;
+        breadcrumb.hidden = !s || inline;
         breadcrumb.textContent = s ? `Inbox › Needs you › ${shown(s.row.name || 'Document')}${s.row.version ? ` · version ${s.row.version}` : ''}` : '';
         d.toggleAttribute('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
         form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.

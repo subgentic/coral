@@ -7,7 +7,7 @@
 .goal-review-nav{padding:0;border:0}
 .goal-review-status{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
 .goal-review-author{color:var(--text-secondary);overflow-wrap:anywhere}
-.goal-review-toolbar .artifact-review-refuse,.goal-review-toolbar .artifact-review-close{display:none}
+.goal-review-toolbar .artifact-review-refuse{display:none}
 .goal-detail-pane .artifact-review{padding:12px 16px;border-bottom:1px solid var(--border)}
 .goal-detail-pane .artifact-review-form{display:flex;flex-direction:column;gap:8px}
 .goal-detail-pane .artifact-review-form textarea{width:100%;box-sizing:border-box}

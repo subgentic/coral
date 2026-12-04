@@ -25,7 +25,7 @@ const {H1,STUB} = require('./helpers/artifact_versions_stub');
    await ev(STUB);
    await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${H1}',{filename:'release-plan.md',createdAt:'2026-11-01T10:00:00Z'})).then(()=>true)`);
    await waitFor(`!!document.querySelector('#artifact-viewer .av-newer')`,'newest-version link',12000);
-   await ev(`document.querySelector('#artifact-viewer .artifact-viewer-details-item').click();true`);
+   await ev(`document.querySelector('#artifact-viewer .artifact-viewer-details').click();true`);
    await shot('walk59-snapshot-'+width);
    assert.ok(hint,'chat points to Artifacts > Add files for CSV/text');
    assert.ok(!/Team Reminder|Resend Prompt|Board Protocol/.test(words),words);

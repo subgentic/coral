@@ -102,7 +102,7 @@ function setFullScreen(d, on, remember = false) {
     button.setAttribute('aria-pressed', String(on));
     button.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
     button.title = on ? 'Exit full screen (Esc)' : 'Full screen';
-    button.textContent = on ? '⤡' : '⤢';
+    button.querySelector('path').setAttribute('d', on ? 'M4 10h6V4M10 10 3 3M20 14h-6v6M14 14l7 7' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7');
     const fsItem = d.querySelector('.artifact-viewer-fullscreen-item');
     if (fsItem) fsItem.textContent = on ? 'Exit full screen' : 'Full screen';
     if (remember && _layoutType) browserLocal.set('coral-artifact-fullscreen:' + _layoutType, String(on));
@@ -164,16 +164,15 @@ function _build() {
     d.hidden = true;
     d.innerHTML = `<div class="modal-content dlg-flow artifact-viewer-content">
         <div class="artifact-viewer-header">
-            <h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2>
+            <div class="artifact-viewer-titlewrap"><h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2></div>
             <span class="artifact-viewer-chips"></span>
             <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-edit" hidden>Edit text</button><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span>
-            <button type="button" class="btn btn-icon artifact-viewer-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen">⤢</button>
+            <button type="button" class="btn btn-icon artifact-viewer-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
             <span class="artifact-viewer-morewrap">
                 <button type="button" class="btn btn-icon artifact-viewer-more" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-viewer-menu" aria-label="More actions" title="More actions">\u22ef</button>
                 <div class="menu artifact-viewer-menu" id="artifact-viewer-menu" role="menu" aria-label="More actions" hidden>
                     <button type="button" class="menu-item artifact-viewer-edit-item" role="menuitem" hidden>Edit text</button>
                     <button type="button" class="menu-item artifact-viewer-markup-item" role="menuitem" hidden>Mark up</button>
-                    <button type="button" class="menu-item artifact-viewer-details-item" role="menuitem">Details</button>
                     <button type="button" class="menu-item artifact-viewer-copyid-item" role="menuitem" title="The id that stays the same across versions" hidden>Copy file ID</button>
                     <button type="button" class="menu-item artifact-viewer-copy-id" role="menuitem" title="The id of this version only">Copy version ID</button>
                     <button type="button" class="menu-item artifact-viewer-agent-item" role="menuitem" title="Copies a line to paste to an agent: this file and where in the docs to read">Copy for an agent</button>
@@ -183,20 +182,25 @@ function _build() {
                     <a class="menu-item artifact-viewer-download" role="menuitem" rel="noopener noreferrer" download>Download</a>
                 </div>
             </span>
+            <span class="artifact-viewer-closewrap"><button type="button" class="btn btn-icon btn-quiet artifact-viewer-close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>
         </div>
         <div class="artifact-viewer-trail" hidden><button type="button" class="btn artifact-viewer-back"></button></div>
         <p class="artifact-viewer-source" role="note" hidden></p>
         <div class="artifact-viewer-readers" hidden></div>
         <p class="artifact-edit-send-note" role="status" hidden></p>
         <div class="artifact-viewer-main"><div class="artifact-viewer-body"></div></div>
-        <div class="modal-actions modal-footer artifact-viewer-foot"><button type="button" class="btn btn-primary artifact-edit-send-action" hidden>Send to agent</button><button type="button" class="btn artifact-viewer-close">Close</button></div>
+        <div class="modal-actions modal-footer artifact-viewer-foot"><button type="button" class="btn btn-primary artifact-edit-send-action" hidden>Send to agent</button></div>
     </div>`;
     _fileNavigation = attachFileNavigation(d, openArtifactViewer);
     d._sharing = artifactSharing(d);
     _details = makeDetails({ panel: d.querySelector('.artifact-viewer-readers'), remember: false, hide: true }); // closed on every open of the viewer: one open Details no longer fills the next file's screen (#12725)
-    d.querySelector('.artifact-viewer-details-item').addEventListener('click', () => _details.button.click());
     { const toggleFocus = _details.button.focus.bind(_details.button); _details.button.focus = o => { toggleFocus(o); if (document.activeElement !== _details.button) d.querySelector('.artifact-viewer-more')?.focus(o); }; } // closed on a phone the button is out of the header: Hide details hands the keyboard to ⋯, where Details is (#15033) // a phone's Details is an item of the ⋯ menu (the header has no room for the button, #15033)
-    _details.button.classList.add('artifact-viewer-details'); d.querySelector('.artifact-viewer-morewrap').before(_fileNavigation.row, _details.button);
+    _details.button.classList.add('artifact-viewer-details', 'btn', 'btn-icon', 'btn-quiet');
+    _details.button.setAttribute('aria-label', 'Details'); _details.button.title = 'Details';
+    _details.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>';
+    d.querySelector('.artifact-viewer-titlewrap').append(_details.button);
+    d.querySelector('.artifact-viewer-fullscreen').before(_fileNavigation.row, d.querySelector('.artifact-viewer-sharewrap'));
+    d.querySelector('.artifact-viewer-morewrap').after(d.querySelector('.artifact-viewer-actions'));
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)
@@ -280,12 +284,12 @@ function _build() {
     });
     _vchg = attachVersionChanges(d, { rows: () => _versions.rows(), hex: () => _hex, server: () => _lastOpts.server, name: () => _lastOpts.filename, mediaType: () => _lastOpts.mediaType, body: () => d.querySelector('.artifact-viewer-body'), show: row => openArtifactViewer(row.digest, { ..._lastOpts, filename: row.name || _lastOpts.filename, mediaType: row.media_type, createdAt: row.at, switched: true }), reload: () => openArtifactViewer(_hex, { ..._lastOpts, switched: true }) });
     _review = attachReview(d, { reviewTargets: () => _comments?.reviewTargets(), reload: hex => openArtifactViewer(hex || _hex, { ..._lastOpts, createdAt: hex && hex !== _hex ? '' : _lastOpts.createdAt, switched: true }) });
-    // On a phone Approve and Request changes sit in the bottom bar with Close, and Comments sits by the ⋯ button (two thin rows above the file, #12226); on a computer they are on the header row
+    // On a phone Request changes and Approve sit in the bottom bar, and Comments sits by the ⋯ button (two thin rows above the file, #12226); on a computer they are on the header row
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
         const approve = q('.artifact-review-approve'), changes = q('.artifact-review-changes'), toggle = q('.ac-toggle');
-        if (phone.matches) { foot.prepend(...[approve, changes].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-morewrap')); }
-        else { if (toggle) actions.prepend(toggle); actions.append(...[approve, changes].filter(Boolean)); }
+        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-morewrap')); }
+        else { if (toggle) actions.prepend(toggle); actions.append(...[changes, approve].filter(Boolean)); }
     };
     dock(); phone.addEventListener('change', dock); d.addEventListener('av-review-layout', dock);
     // Back or Forward changes the page under the viewer (#3532 routes): close it with the page.

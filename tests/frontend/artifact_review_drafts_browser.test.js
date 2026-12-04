@@ -103,9 +103,9 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             await ev(fixture); await open(HEX, 'draft-test', true);
             await shot(`review-header-${width}`);
             const layout = await ev(`(() => {
-                const controls = ['.artifact-review-close', '.artifact-review-changes', '.artifact-review-approve'].map(sel => {
+                const controls = ['.artifact-viewer-close', '.artifact-review-changes', '.artifact-review-approve'].map(sel => {
                     const b = document.querySelector(sel), r = b.getBoundingClientRect(), range = document.createRange();
-                    range.selectNodeContents(b); const label = range.getBoundingClientRect();
+                    range.selectNodeContents(b); const label = b.querySelector('svg')?.getBoundingClientRect() || range.getBoundingClientRect();
                     return { text: b.textContent, height: r.height, offset: Math.abs((label.top + label.bottom - r.top - r.bottom) / 2) };
                 });
                 const title = document.querySelector('.artifact-viewer-title-name'), r = title.getBoundingClientRect();
@@ -117,7 +117,7 @@ const HEX = 'd'.repeat(64), OTHER = 'e'.repeat(64);
             console.log('review header', width, JSON.stringify(layout));
             if (layout.pager.length && (layout.pager[0].border !== layout.pager[1].border || layout.pager[0].style !== layout.pager[1].style || layout.gap < 8)) headerProblems.push(width + ': pager boxes or spacing differ');
             if (!layout.titleVisible || layout.title !== 'Release plan') headerProblems.push(width + ': document title missing');
-            const shown = layout.controls.filter(b => b.height > 0); // a phone's Close is the bottom bar's (the viewer's phone layout, task #23425)
+            const shown = layout.controls.filter(b => b.height > 0); // Close is the header X; decisions keep their own phone bottom row (#24132)
             if (Math.max(...shown.map(b => b.height)) - Math.min(...shown.map(b => b.height)) > 1) headerProblems.push(width + ': unequal button heights');
             for (const b of layout.controls) if (b.offset > 2) headerProblems.push(width + ': ' + b.text + ' label off-centre by ' + b.offset);
             await click('.artifact-viewer-close');
