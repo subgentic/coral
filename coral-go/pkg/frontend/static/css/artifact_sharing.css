@@ -5,7 +5,13 @@
 .artifact-share-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 7; box-sizing: border-box; min-width: min(13rem, 100%); max-width: 100%; display: flex; flex-direction: column; }
 .artifact-share-menu[hidden], .artifact-share-menu .menu-item[hidden] { display: none; }
 .artifact-share-menu .menu-item { display: flex; align-items: center; justify-content: flex-start; text-align: left; text-decoration: none; color: var(--text-primary); cursor: pointer; }
-#preview-toolbar:has(.artifact-share-wrap) { position: relative; }
+#preview-toolbar:has(.artifact-share-wrap, #preview-file-share-menu) { position: relative; }
+/* The file preview's Share menu (task #24297, the approved mock): an icon and a name per 36 px row, Download under a line. */
+#preview-file-share-menu { min-width: 13rem; padding: 4px; }
+#preview-toolbar [aria-controls="preview-file-share-menu"][aria-expanded="true"] { color: var(--text-primary); background: var(--bg-hover); border: 1px solid var(--accent); }
+#preview-file-share-menu .menu-item { gap: 10px; min-height: 36px; }
+#preview-file-share-menu .menu-item svg { flex: none; color: var(--text-secondary); }
+#preview-file-share-menu .menu-sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 @media (max-width: 768px) {
  .artifact-viewer-sharewrap { order: 1; }
  /* Ordinary headers also hold Comments: let its natural width and both icons take their space before the name grows. */
@@ -14,4 +20,5 @@
  /* Draft reviews keep More, Full screen, Share and Close beside the clipped name (#24132). */
  .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header:has(> .artifact-viewer-sharewrap:not([hidden])) > .artifact-viewer-titlewrap:not(:has(> .artifact-viewer-title.is-open)) { flex-basis: 0; max-width: none; }
  .artifact-share-menu { min-width: min(13rem, calc(100% - 16px)); max-width: calc(100% - 16px); right: 8px; }
+ #preview-file-share-menu .menu-item { min-height: 44px; }
 }
