@@ -1,16 +1,16 @@
-/* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
- * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
+/* Shared Inbox, team and goal artifact rows: global modes, server sorting, selection and grouping.
+ * Agent artifact tables keep their DataTable adapter. Names and facts enter as text or owned DOM nodes. */
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
-const [{ rowList, rowOf, rowHeader, swapRows, groupBody, parts }, { el }, Item, { artifactSelection }] = await Promise.all([
+const [{ rowList, rowOf, rowHeader, setRowModes, swapRows, groupBody, parts }, { el }, Item, { artifactSelection }] = await Promise.all([
     importOnce('./inbox_row.js'), importOnce('./data_table.js'), importOnce('./artifact_item.js'), importOnce('./inbox_artifact_selection.js'), loadStyles('inbox_artifacts_table.css')]);
 const SORT_KEY = 'coral-artifact-table-sort';
 // One contract for header availability and the server's order. Never sort a loaded page.
 export const SORT_WORDS = { name: ['name', 'name_desc'], goal: ['goal', 'goal_desc'], type: ['type', 'type_desc'], size: ['size_asc', 'size'], team: ['team', 'team_desc'], uploader: ['uploader', 'uploader_desc'], status: ['status', 'status_desc'], updated: ['oldest', 'newest'] };
-const columns = [{key:'name',label:'Name'}, {key:'goal',label:'Goal'}, {key:'type',label:'Type'}, {key:'size',label:'Size',align:'end',firstDir:'desc'}, {key:'star',label:'Star',hideLabel:true}, {key:'team',label:'Team'}, {key:'uploader',label:'Uploaded by'}, {key:'status',label:'Status',align:'end'}, {key:'updated',label:'Updated',align:'end',firstDir:'desc'}];
+const columns = [{key:'name',label:'File',width:'minmax(0,1fr)'},{key:'version',label:'Version',width:'64px'},{key:'status',label:'Status',width:'minmax(5rem,13%)'},{key:'task',label:'Task',width:'80px'},{key:'team',label:'Team',width:'minmax(4rem,11%)'},{key:'agent',label:'By',width:'44px'},{key:'updated',label:'Updated',width:'70px',firstDir:'desc'}];
 // A page may contain many goals: keep its metadata reads to three concurrent requests.
 let goalReads = 0;
 const goalQueue = [];
@@ -20,27 +20,27 @@ async function readGoalLimited(run) {
 }
 const views = new WeakMap();
 const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
-const status = (words, review = 'To review') => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:review,tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
+const status = (words, review = 'To review') => /Approved/.test(words) ? {text:'Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'Changes requested',tone:'purple'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:review,tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
 const sizeWords = n => { const b = Number(n); return n == null || !Number.isFinite(b) ? '' : b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`; }; // inbox mock v4: 48 KB, 1.2 MB (task #22620)
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
-// A list narrower than this (the side panel is open beside it) reads in the phone row layout: the facts (type, size, goal) under the name, not columns that drop away until nothing is left (task #23301).
-const NARROW_PX = 600;
+// A list narrower than this (the side panel is open beside it) reads in the phone row layout: version, task and team metadata under the name, not columns that drop away until nothing is left (task #23301).
+const NARROW_PX = 760;
 const narrowList = () => { const h = document.querySelector('.inbox-artifacts-table'); return !!h && h.clientWidth > 0 && h.clientWidth < NARROW_PX; }; // the list's own box (its width is what the columns have)
 export function artifactsTable(cfg) {
-    const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey;
+    const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey, modes = { titleFields: ['version','task'], columns: columns.filter(c=>!(c.key==='team'&&(cfg.noTeam||cfg.group==='goal'||cfg.group==='task'))&&!(c.key==='task'&&cfg.group==='task')).concat(cfg.group==='goal'||cfg.group==='task'?[{key:'fold',label:'Expand group',width:'26px',hideLabel:true}]:[]) };
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
     cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',phone);
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
-    if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
+    if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,modes,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
     if (!v.watched && typeof ResizeObserver === 'function') { v.watched = true; v.narrow = !!phone; new ResizeObserver(() => { const n = isPhoneLayout() || narrowList(); if (n !== v.narrow) { v.narrow = n; v.signature = null; cfg.redraw?.(); } }).observe(v.el); } // the panel opening or closing narrows or widens the list: draw it again in the layout that fits
     const signature=JSON.stringify([cfg.rows,phone,st.sort,cfg.group,cfg.current,[...st.selected],st.select,cfg.footer?.text,cfg.footer?.more?.busy]);
     if(v.signature===signature)return v.result;
     v.signature=signature;
-    const {list} = v;
+    const {list} = v;setRowModes(list,modes);
     if(v.context!==cfg.selectable.contextKey){v.context=cfg.selectable.contextKey;v.goals=new Map();}
-    list.classList.toggle('ir-table', !phone);list.classList.toggle('ir-narrow', phone && !isPhoneLayout());list.classList.toggle('ia-noteam',!!cfg.noTeam);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
-    list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
+    list.classList.remove('ir-table');list.classList.toggle('ir-narrow', phone && !isPhoneLayout());list.classList.toggle('ia-noteam',!!cfg.noTeam);list.setAttribute('role','list');
+    list.setAttribute('aria-label', cfg.label); list.removeAttribute('aria-rowcount');
     let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
     st.sort ||= saved && SORT_WORDS[saved.key] && ['asc','desc'].includes(saved.dir) ? saved : {key:'updated',dir:'desc'};
     const order = (key,dir) => { st.sort={key,dir}; browserLocal.set(SORT_KEY,JSON.stringify(st.sort)); cfg.onPageSort(SORT_WORDS[key][dir==='desc'?1:0]); };
@@ -63,33 +63,31 @@ export function artifactsTable(cfg) {
     const all = items => ({checked:items.length>0&&items.every(i=>st.selected.has(keyOf(i))),indeterminate:items.some(i=>st.selected.has(keyOf(i)))&&!items.every(i=>st.selected.has(keyOf(i))),label:'Select artifacts',onChange:on=>{items.filter(eligible).forEach(i=>{if(on)st.selected.add(keyOf(i));else st.selected.delete(keyOf(i));});sync();}});
     const nodes=[];v.groups=[];
     const makeRow=(item,grouped=false,depth=grouped?1:0)=>{
-        const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.noGoal?null:cfg.goalCell(item),goal=goalLink?parts.contextLine([{goal:{id:Number(item.goal_id),title:item.goal_title,run:()=>goalLink.click()}}]):null,unverified=!!cfg.isUnverified?.(item),typ=unverified?'—':Item.typeText(item),size=unverified?'—':sizeWords(item.size)||'—'; // a link nobody verified gives no type or size (the file's own claims are not trusted)
-        if(goal){const link=goal.querySelector('.ir-link');if(link){link.title=goalLink.title;link.setAttribute('aria-label',goalLink.getAttribute('aria-label'));link.dataset.goalLink=String(item.goal_id);link.addEventListener('click',()=>goalLink.click());}}
-        const facts=el('span','artifact-fact-strip');facts.append(el('span','chip chip-tag dt-tag artifact-type',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
+        const name=Item.readableName(item),hex=Item.managedHex(item),goalLink=cfg.noGoal?null:cfg.goalCell(item),unverified=!!cfg.isUnverified?.(item),typ=unverified?'—':Item.typeText(item),size=unverified?'—':sizeWords(item.size)||'—'; // a link nobody verified gives no type or size (the file's own claims are not trusted)
+
         const bd=cfg.nameBadge?.(item),badge=bd&&!/^v\d/.test(bd.textContent)?bd:null; // the team's badges (where a received file is from, Link not verified, New comments, Superseded) stay on the row; the version is the row's own label
-        const m={kind:'item',key:keyOf(item),depth,file:fileKind(item),kindTone:artifactTypeTone(item),title:name,badges:badge?[{text:badge.textContent,tone:badge.classList.contains('dt-warning')?'amber':badge.classList.contains('team-artifact-badge-news')?'blue':'neutral'}]:[],version:item.version?`v${Number(item.version)}`:null,data:{key:keyOf(item)},
+        const m={kind:'item',key:keyOf(item),depth,file:fileKind(item),kindTone:artifactTypeTone(item),title:name,badges:badge?[{text:badge.textContent,tone:badge.classList.contains('dt-warning')?'amber':badge.classList.contains('team-artifact-badge-news')?'blue':'neutral'}]:[],data:{key:keyOf(item),'goal-id':String(item.goal_id||'')},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
-            open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
-            cols:[...(grouped||cfg.noGoal?[]:[{key:'goal',...(goal?{node:goal}:{text:'—'})}]),{key:'type',node:el('span','chip chip-tag dt-tag artifact-type',typ)},{key:'size',text:size,align:'end'}],
+            open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:[...(item.review_question || item.review_note ? [{quote:item.review_question || item.review_note}] : [])],
+            cols:[{key:'version',node:(()=>{const number=Number(item.version || item.version_number || 1),v=el('span','ir-artifact-version',String(number));v.setAttribute('aria-label',`version ${number}`);return v;})()},...(item.task_id?[{key:'task',node:(()=>{const t=el('button','ir-link',`task #${Number(item.task_id)}`);t.type='button';t.dataset.taskLink=String(item.task_id);t.addEventListener('click',()=>window.openTeamPage?.(item.board_id,{tab:'tasks',item:Number(item.task_id)}));return t;})()}]:[])],
             star:hex?{on:!!item.starred,run:async()=>{ const proxy=el('button');proxy.setAttribute('aria-pressed',String(!!item.starred));await cfg.starRun(item,proxy);v.signature=null;artifactsTable(cfg); }}:undefined,
-            team:!grouped&&!cfg.noTeam?(item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:{text:cfg.placeOf(item)}):undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item),cfg.noTeam?'For review':'To review'),time:{at:item.updated_at||item.created_at},
-            actions:[{label:'Copy',run:()=>cfg.copy(item)},{label:'Download',run:()=>cfg.download(item)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
-        if(phone)m.cols=[];
-        const r=rowOf(m,{phone,table:!phone}).row;if(badge){const slot=r.querySelector('.ir-badge');if(slot){badge.classList.add('chip','ir-badge',...[...slot.classList].filter(c=>c.startsWith('ir-tone-')));badge.classList.remove('dt-tag','dt-note');slot.replaceWith(badge);}}r.classList.toggle('artifact-child',grouped);if(cfg.current&&cfg.current===keyOf(item))r.setAttribute('aria-current','true');r.setAttribute('aria-selected',String(st.selected.has(keyOf(item))));r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
+            team:!grouped&&!cfg.noTeam?(item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:{text:cfg.placeOf(item)}):undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(item.tags?.includes('denied')?'Denied':item.tags?.includes('changes requested')?'Changes requested':cfg.statusOf(item),cfg.noTeam?'For review':'To review'),time:{at:item.updated_at||item.created_at},
+            actions:[{label:'Open',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)},{label:'Download',run:()=>cfg.download(item)}],more:[{label:'Copy link',run:()=>cfg.copy(item)},...(item.goal_id&&goalLink?[{label:'Open goal',run:()=>goalLink.click()}]:[]),{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
+        const r=rowOf(m,{phone,modes}).row;if(badge){const slot=r.querySelector('.ir-badge');if(slot){badge.classList.add('chip','ir-badge',...[...slot.classList].filter(c=>c.startsWith('ir-tone-')));badge.classList.remove('dt-tag','dt-note');slot.replaceWith(badge);}}r.classList.toggle('artifact-child',grouped);if(cfg.current&&cfg.current===keyOf(item))r.setAttribute('aria-current','true');r.setAttribute('aria-selected',String(st.selected.has(keyOf(item))));r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));r.querySelector('.ir-name')?.setAttribute('title',`${name} · ${typ} · ${size}`);return r;
     };
     list.querySelector('.ir-head')?.remove();
-    if(!phone) list.prepend(rowHeader({columns:columns.filter(c=>!((cfg.group==='goal'||cfg.group==='task')&&['goal','team'].includes(c.key))&&!(cfg.noGoal&&c.key==='goal')).map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));
+    list.prepend(rowHeader({modes,columns:modes.columns.map(c=>({...c,sort:!!SORT_WORDS[c.key==='agent'?'uploader':c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key,dir),select:all(cfg.rows.filter(eligible))}));
     if(cfg.group==='goal'||cfg.group==='task'){
         const byTask=cfg.group==='task',gk=item=>`${item.board_id}:${byTask?'t'+(item.task_id||0):item.goal_id||0}`; // Group by task (a goal's own page, task #23709): a head per task, its files under it
         const groups=new Map();for(const item of cfg.rows){const k=gk(item);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
-        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,headTitle=byTask?(first.task_id?Item.taskText(first):'No task'):first.goal_title||'No goal',body=groupBody(id,open,headTitle,{table:!phone});
+        for(const [key,items] of groups){const first=items[0],id=`artifact-goal-${encodeURIComponent(key)}`,open=v.folds.get(key)!==false,headTitle=byTask?(first.task_id?Item.taskText(first):'No task'):first.goal_title||'No goal',body=groupBody(id,open,headTitle,{});
             const meta=v.goals.get(key);
             if(!byTask&&first.goal_id&&!v.goals.has(key)&&cfg.readGoal){const context=v.context;v.goals.set(key,null);readGoalLimited(()=>v.context===context?cfg.readGoal(first):null).then(g=>{if(v.context!==context||!g||Number(g.id)!==Number(first.goal_id))return;v.goals.set(key,g);v.signature=null;cfg.redraw?.();}).catch(()=>{});}
             const n=items.length,reviews=items.filter(i=>/review|decision/i.test(cfg.statusOf(i))&&!/approved|denied|refused|requested/i.test(cfg.statusOf(i))).length;
             const summary=`${n} ${cfg.total>cfg.rows.length?'loaded ':''}artifact${n===1?'':'s'}${reviews?` · ${reviews} to review`:''}`;
             const words={proposed:'Proposed',active:'Active',blocked:'Blocked',done:'Done',dropped:'Dropped'},tones={proposed:'neutral',active:'blue',blocked:'amber',done:'green',dropped:'neutral'};
             const team={key:first.board_id,name:cfg.placeOf(first),full:cfg.placeOf(first)};
-            const head=rowOf({kind:first.goal_id&&!byTask?'goal':'collection',kindLabel:byTask?'Task':first.goal_id?'Goal':'Artifacts without a goal',context:[summary],team:cfg.noTeam?undefined:team,status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:byTask?undefined:first.goal_id||undefined,title:headTitle,open:first.goal_id&&!byTask?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,table:!phone,span:3}).row;
+            const head=rowOf({kind:first.goal_id&&!byTask?'goal':'collection',kindLabel:byTask?'Task':first.goal_id?'Goal':'Artifacts without a goal',context:[summary],team:cfg.noTeam?undefined:team,status:meta?.state?{text:words[meta.state]||'Unknown',tone:tones[meta.state]||'neutral'}:undefined,agent:meta?.driver?{name:meta.driver,board:first.board_id}:undefined,key:'goal:'+key,id:byTask?undefined:first.goal_id||undefined,title:headTitle,open:first.goal_id&&!byTask?{run:()=>importOnce('./nav.js').then(m=>m.go({view:'inbox-goals',sub:'goals',id:first.board_id,item:Number(first.goal_id)}))}:undefined,time:{at:items.map(i=>i.updated_at||i.created_at).filter(Boolean).sort().at(-1)},select:all(items.filter(eligible)),fold:{open,controls:id,onToggle:on=>v.folds.set(key,on)}},{phone,modes}).row;
             head.classList.add('artifact-goal-head');
             if(!phone){const caption=parts.contextLine([summary]);caption.classList.add('artifact-goal-caption');head.querySelector('.ir-name-cell')?.append(caption);head.setAttribute('aria-label',head.getAttribute('aria-label')+'. '+summary);}
             v.groups.push([head,items.filter(eligible)]);body.append(...items.map(i=>makeRow(i,true)));nodes.push(head,body);}

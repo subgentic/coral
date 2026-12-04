@@ -58,7 +58,14 @@ async function readJson(path) {
 }
 
 /** Read the board's goals. A failed read keeps the last list on screen, marked "as of <time>". */
-export async function loadGoals() {
+export // Creation time is view metadata for the Age column; keep it out of the startup model bundle.
+async function readGoalPage(path) {
+    const data=await readJson(path), page=toGoalList(data), raw=Array.isArray(data)?data:Array.isArray(data?.goals)?data.goals:[];
+    const dates=new Map(raw.map(g=>[Number(g.id),typeof (g.created_at??g.createdAt)==='string'?(g.created_at??g.createdAt):'']));
+    for(const g of page.goals)g.createdAt=dates.get(g.id)||'';
+    return page;
+}
+async function loadGoals() {
     if (!model.project) return;
     const project = model.project;
     model.loading = !model.goals.length;
@@ -66,9 +73,9 @@ export async function loadGoals() {
     let same = false, focusOpened = false;
     try {
         const settingsRead = readJson('/settings').then(s => Boolean(s && s.require_goal), () => false); // the list does not say whether the board requires a goal: its settings do (#7253)
-        let list = toGoalList(await readJson(LIST_PATH));
+        let list = await readGoalPage(LIST_PATH);
         for (let n = 0; list.cursor && n < 40; n++) { // the route pages (200 at most): read on until there is no cursor (#7239)
-            list = mergeGoalLists(list, toGoalList(await readJson(`${LIST_PATH}&cursor=${encodeURIComponent(list.cursor)}`)));
+            list = mergeGoalLists(list, await readGoalPage(`${LIST_PATH}&cursor=${encodeURIComponent(list.cursor)}`));
         }
         list.requireGoal = list.requireGoal || await settingsRead;
         if (project !== model.project) return;
@@ -193,7 +200,7 @@ function drawTableRaw(col) {
         st.anchor = key; drawList();
     };
     const selectable = shown.filter(W.isOpenGoal), all = selectable.length > 0 && selectable.every(g => st.selected.has(String(g.id)));
-    const tracker = goalTracker({ goals: shown.map(g => ({ ...g, board_id: model.project, updated_at: g.updatedAt, new_comments: g.newComments })),
+    const tracker = goalTracker({ goals: shown.map(g => ({ ...g, board_id: model.project, updated_at: g.updatedAt, created_at: g.createdAt, new_comments: g.newComments })),
         questions: g => operatorAsks().filter(a => a.board === splitKey(model.project).name && (a.server || LOCAL_SERVER) === splitKey(model.project).server && Number(a.goal_id) === g.id),
         openQuestion: a => a.answered ? importOnce('./activity_dialog.js').then(m => m.openThread({ ...a, team: model.project, item_id: a.id }, { openBoard: x => window.openTeamPage?.(x.team, { tab: 'messages', item: Number(x.item_id) }), openTask: x => window.openTeamPage?.(x.team, { tab: 'tasks', item: Number(x.task_id) }) })) : openAskDialog(a),
         teamPage: true, teamOf: () => splitKey(model.project).name, openTeam: () => {},

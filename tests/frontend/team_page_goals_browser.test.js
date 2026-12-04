@@ -17,12 +17,12 @@ const GOAL = 'Explore goals with two teams';
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     const click = async (sel, rx, what) => { assert.ok(await ev(`(() => { const e = window.__tp.find(${JSON.stringify(sel)}, ${rx}); if (!e) return false; e.click(); return true; })()`), `no visible ${what || sel} named ${rx}`); await settle(350); };
-    const headers = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return t ? [...t.querySelectorAll('th:not(.dt-check), [role=columnheader]:not([data-col=sel]):not([data-col=fold])')].map(h => window.__na.text(h)) : null; })()`);
+    const headers = () => ev(`[...window.__tp.page().querySelectorAll('.ir-mode-head .ir-hcell:not([data-col=sel])')].filter(e=>e.checkVisibility()).map(e=>e.textContent.replace(/[↕↑↓]/g,'').trim())`);
     const rowsOf = () => ev(`(() => { const m = window.__tp.page(); const t = m && [...m.querySelectorAll('table, [role=table], [role=grid]')].find(x => x.getClientRects().length); return m ? [...m.querySelectorAll('.goal-decision-head, .team-goals-tracker > .ir-list > .ir-row')].map(r => window.__na.text(r)) : null; })()`);
     const h2 = () => ev(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return e ? window.__na.text(e) : ''; })()`);
     const activeName = () => ev(`(() => { const e = document.activeElement; return e ? window.__na.text(e) : ''; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
         for (const [label, w, h, mobile] of VIEWS) {
             console.log(label);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -34,20 +34,20 @@ const GOAL = 'Explore goals with two teams';
             await S.run(`${label}: Goals is a table with the columns Goal, State, Progress, Updated, a row per goal, and a New goal button`, async () => {
                 assert.ok(await onGoals, 'the team page is open');
                 if (!mobile) { const hd = await headers(); assert.ok(hd, 'Goals has a table');
-                    assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 4), ['Goal', 'Progress', 'Status', 'Updated'], 'the columns'); } // a phone has the shared phone form (#12230): two-line rows, no column heads
+                    assert.deepEqual(hd.map(x => x.replace(/[↕↑↓]/g, '').replace(/\s+/g, ' ').trim()), ['Goal', 'Status', 'Tasks', 'To review', 'Team', 'Age', 'Updated'], 'the columns'); } // a phone has the shared phone form (#12230): two-line rows, no column heads
                 const rows = (await rowsOf()).filter(r => !/ no goal\b/.test(r)); assert.equal(rows.length, 2, `a row per goal (got ${rows.length}); the tasks with no goal are the last row (#7717)`);
                 assert.ok(rows.some(r => r.includes(GOAL)) && rows.some(r => r.includes('Plan the release notes')), 'the two goals are the rows');
                 assert.equal(await ev(`!!window.__tp.page().querySelector('.goal-decision-list-rows.ir-list')`), true, 'Goals uses the shared row library');
-                if (mobile) { const sides = await ev(`[...window.__tp.page().querySelectorAll('.goal-decision-head .ir-side')].map(e => e.textContent)`); assert.ok(sides.some(t => /\d+\/\d+/.test(t)), 'a phone row says the state and the task count (1/2): ' + JSON.stringify(sides)); }
-                assert.ok(await ev(`(() => { const rows = [...window.__tp.page().querySelectorAll('.goal-decision-head')]; return rows.length > 0 && rows.every(r => !r.querySelector('.ir-kind')?.getClientRects().length && !!r.querySelector('.ir-status .chip')); })()`), 'single-kind goals omit flags and retain state pills');
+                if (mobile) { const sides = await ev(`[...window.__tp.page().querySelectorAll('.goal-decision-head')].map(e => e.textContent)`); assert.ok(sides.some(t => /\d+\/\d+/.test(t)), 'a phone row says the state and the task count (1/2): ' + JSON.stringify(sides)); }
+                assert.ok(await ev(`(() => { const rows = [...window.__tp.page().querySelectorAll('.goal-decision-head')]; return rows.length > 0 && rows.every(r => !!r.querySelector('.ir-kind')?.getClientRects().length && !!r.querySelector('.ir-status .chip')); })()`), 'goals retain mock flags and retain state pills');
                 const progress = await ev(`(() => { const p = window.__tp.page().querySelector('.goal-decision-head .ir-prog'); return p && { text: p.textContent, label: p.getAttribute('aria-label') }; })()`);
-                assert.ok(progress && /\d+\/\d+ tasks done/.test(progress.text) && /\d+ of \d+ done/.test(progress.label), 'inline progress exposes task counts');
-                if (mobile) assert.equal(await ev(`!!window.__tp.page().querySelector('.ir-head')`), false, 'phone has two-band shared rows without column headers');
+                assert.ok(progress && /\d+\/\d+/.test(progress.text) && /\d+ of \d+ done/.test(progress.label), 'inline progress exposes task counts');
+                if (mobile) assert.equal(await ev(`!!window.__tp.page().querySelector('.ir-head')?.checkVisibility()`), false, 'phone has two-band shared rows without column headers');
                 else {
                     await ev(`window.__tp.page().querySelector('.ir-sort[data-ir-ctl="sort:name"]').click()`);
-                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"]').getAttribute('aria-sort')`), 'ascending');
+                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"] button').getAttribute('aria-label')?.split(', ').at(-1)`), 'ascending');
                     await ev(`window.__tp.page().querySelector('.ir-sort[data-ir-ctl="sort:name"]').click()`);
-                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"]').getAttribute('aria-sort')`), 'descending');
+                    assert.equal(await ev(`window.__tp.page().querySelector('.ir-hcell[data-col="name"] button').getAttribute('aria-label')?.split(', ').at(-1)`), 'descending');
                     const names = await ev(`Array.from(window.__tp.page().querySelectorAll('.goal-decision-title, .team-goals-tracker > .ir-list > .ir-row .ir-name'), e => e.textContent)`);
                     assert.deepEqual(names.slice(0, 2), ['Plan the release notes', GOAL], 'descending title sort');
                     assert.match(names.at(-1), /no goal/, 'no-goal navigation stays last');

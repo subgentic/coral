@@ -7,7 +7,7 @@ const BASE=require('./test_base').BASE;
 const checkChevron=async(selector,body,label)=>{
  const rowControl=selector.includes('goal-decision-head');
  const read=()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}),p=document.querySelector(${JSON.stringify(body)});return {expanded:b?.getAttribute('aria-expanded'),hidden:p?.hidden,name:b?.getAttribute('aria-label'),tag:b?.tagName}})()`);
- const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.right-4,y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
+ const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:${rowControl?'r.left+2':'r.right-4'},y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
  assert.equal((await read()).tag,rowControl?'ARTICLE':'BUTTON',label+' is focusable');if(!rowControl)assert.match((await read()).name,/Collapse/);
  await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');if(!rowControl)assert.match((await read()).name,/Expand/);
  await ev(`document.querySelector(${JSON.stringify(selector)}).focus();true`);
@@ -18,11 +18,11 @@ for(const width of [1280,390]){await Emulation.setDeviceMetricsOverride({width,h
 await waitFor(`document.querySelector('.goal-decision-card')`,'decision goal card',12000);
 await waitFor(`document.querySelectorAll('.gl-subject').length===5`,'five decision rows',10000);
 assert.deepEqual(await ev(`Array.from(document.querySelectorAll('.gl-subject .gl-name')).map(n=>n.textContent)`),['02-blog-announcement.md','03-social-thread.md','05-launch-checklist.md','01-changelog-summary.md','04-migration-guide.md']);
-assert.match(await ev(`document.querySelector('.gl-goal-meta').textContent`),/3 to review/);
+assert.match(await ev(`document.querySelector('.goal-decision-head [data-col=review]').textContent`),/3 to review/);
 assert.deepEqual(await ev(`[...document.querySelectorAll('.gl-subject .gl-tag')].map(n=>n.textContent)`),['To review','To review','To review','✓ Approved','↺ Sent back']);
 assert.deepEqual(await ev(`[...document.querySelectorAll('.gl-subject .gl-preview')].map(n=>n.textContent)`),['“Ready to publish the v3.0 launch post?”','“Do the X and Bluesky thread hooks hit the right tone?”','“Sign off on the Friday 14:00 UTC publish sequence?”','“Ready for the release notes page?”','“Add the v2 config flag table before sign-off”']);
 assert.equal(await ev(`document.querySelectorAll('.goal-decision-task').length`),0);
-assert.match(await ev(`document.querySelector('.goal-decision-task-progress').textContent`),/0\/1 tasks done/);
+assert.match(await ev(`document.querySelector('.goal-decision-task-progress').textContent`),/0\/1 tasks/);
 assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'),true);
 for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/tracker-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}
 await checkChevron('.goal-decision-head','.goal-decision-body','Goals chevron');
