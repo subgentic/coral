@@ -192,9 +192,30 @@ function rowLabel(m, team = '') {
 }
 const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('button, a, input, select')) { const w = make('span', 'ir-cell'); n.before(w); w.append(n); n = w; } n.dataset.col = col; n.setAttribute('role', role); return n; }; // a control keeps its own role inside a cell: a wrapper is the cell (task #22460)
 
+/** The root is the single mode source. Phone layouts always keep the Normal arrangement. */
+function rowSize() { return !isPhoneLayout() && document.documentElement.getAttribute('data-row-size') === 'compact' ? 'compact' : 'normal'; }
+const MODE_COLUMNS = [{ key: 'name', width: 'minmax(0, 1fr)' }, { key: 'status', width: '114px' }, { key: 'team', width: '104px' }, { key: 'agent', width: '28px' }, { key: 'updated', width: '62px' }];
+const modeColumns = mode => mode?.columns || MODE_COLUMNS;
+function modeField(node, key, columns) {
+    if (!node) return;
+    const i = columns.findIndex(c => c.key === key);
+    node.classList.add('ir-mode-field'); node.classList.toggle('ir-mode-omitted', i < 0); node.classList.toggle('ir-mode-compact-only', columns[i]?.normal === false);
+    node.style.setProperty('--ir-mode-column', String(i + 3));
+}
+function modeRow(row, mode) {
+    const columns = modeColumns(mode); row.classList.add('ir-mode-row');
+    const main = row.querySelector('.ir-main'), progress = row.querySelector('.ir-side > .ir-prog'), lines = [...main.querySelectorAll(':scope > .ir-context')];
+    if (progress || lines.length) { const detail = make('div', 'ir-mode-details'); detail.append(...(progress ? [progress] : []), ...lines); main.querySelector('.ir-title').after(detail); }
+    for (const [selector, key] of [['.ir-title > .ir-name', 'name'], ['.ir-ver', 'version'], ['.ir-side > .ir-team', 'team'], ['.ir-side > .ir-agent', 'agent'], ['.ir-side > .ir-status', 'status'], ['.ir-side > .ir-time', 'updated'], ['.ir-side > .ir-star', 'star'], ['.ir-side > .ir-fold', 'fold']]) modeField(row.querySelector(selector), key, columns);
+    row.querySelectorAll('.ir-col').forEach(n => modeField(n, n.dataset.col, columns));
+    row.querySelectorAll('.ir-prog:not(.ir-cols)').forEach(n => { modeField(n, 'progress', columns); for (const text of [...n.childNodes].filter(c => c.nodeType === 3)) { const words = make('span', 'ir-mode-progress-words', text.textContent); text.replaceWith(words); } });
+    const name = row.querySelector('.ir-name'), id = name?.querySelector(':scope > .ir-id');
+    if (id) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id)); name.append(words, id); }
+}
+
 /** The normal way in: a row from its model (spec section 3). x: { phone, table, span, moreMenu }; span: in a table, the data columns a goal head's title cell spans. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
 export function rowOf(m, x = {}) {
-    const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone, name = rowTitle(m), act = m.name != null ? txt(m.name) : name, lite = phone || noHover(); // act: the words a row's controls name it by (m.name, else its title), so two rows that start alike do not share a name // a table row is a normal two-band row on a phone (spec 12.1 point 8)
+    const phone = x.phone ?? isPhoneLayout(), table = !!x.table && !phone && !x.modes, name = rowTitle(m), act = m.name != null ? txt(m.name) : name, lite = phone || noHover(); // act: the words a row's controls name it by (m.name, else its title), so two rows that start alike do not share a name // a table row is a normal two-band row on a phone (spec 12.1 point 8)
     let sel = null;
     if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${act}`); }
     const title = make('div', 'ir-title');
@@ -238,6 +259,7 @@ export function rowOf(m, x = {}) {
         for (const [cls, col] of [['ir-star', 'star'], ['ir-team', 'team'], ['ir-agent', 'agent'], ['ir-status', 'status'], ['ir-time', 'time'], ['ir-fold', 'fold']]) { const n = side.querySelector(`:scope > .${cls}`); if (n) cellOf(n, col); }
         const a = side.querySelector(':scope > .ir-actions'); if (a) { a.setAttribute('role', 'cell'); a.setAttribute('aria-label', 'Actions'); }
     } else row.setAttribute('role', 'listitem');
+    if (x.modes) modeRow(row, x.modes);
     models.set(row, { m, x });
     return r;
 }
@@ -266,8 +288,9 @@ export function setFold(head, open) {
 
 /** The container (spec 4): opts { tag, label, select, star, fold, table, cls, kind }; kind declares a homogeneous list, so its matching rows omit the redundant kind icon. Its three listeners are the only ones; a click finds [data-ir-ctl], then the row, then its model. */
 export function rowList(o = {}) {
-    const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && 'ir-table', o.kind && `ir-only-${o.kind}`, o.cls].filter(Boolean).join(' '));
-    list.setAttribute('role', 'list'); if (o.table) list.setAttribute('role', 'table'); if (o.label) list.setAttribute('aria-label', o.label); list.tabIndex = -1;
+    const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && !o.modes && 'ir-table', o.kind && `ir-only-${o.kind}`, o.cls].filter(Boolean).join(' '));
+    if (o.modes) { Object.defineProperty(list, 'rowSize', { get: rowSize }); const columns = modeColumns(o.modes); list.classList.add('ir-modes'); list.style.setProperty('--ir-mode-template', ['var(--ir-sel-cw)', '20px', ...columns.map(c => c.width || (c.key === 'name' ? 'minmax(0, 1fr)' : 'auto'))].join(' ')); }
+    list.setAttribute('role', 'list'); if (o.table && !o.modes) list.setAttribute('role', 'table'); if (o.label) list.setAttribute('aria-label', o.label); list.tabIndex = -1;
     list.addEventListener('click', listClick); list.addEventListener('change', listChange); list.addEventListener('keydown', listKey);
     return list;
 }
@@ -353,7 +376,7 @@ export function swapRows(listEl, nodes) {
 
 /** Table lists only (spec 12.1): the header row. opts { columns: [{ key, label, sort, firstDir, align, hideLabel }], sort: { key, dir } | null, onSort(key, dir), select }. */
 export function rowHeader(o) {
-    const head = make('div', 'ir-head'); head.setAttribute('role', 'row'); heads.set(head, o);
+    const head = make('div', 'ir-head'); if (o.modes) head.classList.add('ir-mode-head'); head.setAttribute('role', 'row'); heads.set(head, o);
     const cell = (key, cls = '') => { const c = cellOf(make('span', `ir-hcell${cls}`), key, 'columnheader'); head.append(c); return c; };
     if (o.select) { const box = make('input', 'check'); box.type = 'checkbox'; box.checked = !!o.select.checked; box.indeterminate = !!o.select.indeterminate; box.dataset.irCtl = 'selectall'; box.setAttribute('aria-label', o.select.label || 'Select'); cell('sel').append(box); }
     for (const col of o.columns) {
@@ -362,5 +385,6 @@ export function rowHeader(o) {
         const b = btn('ir-sort', null, `sort:${col.key}`), on = o.sort?.key === col.key, arrow = make('span', 'ir-sort-arrow', on ? (o.sort.dir === 'asc' ? '↑' : '↓') : '↕');
         arrow.setAttribute('aria-hidden', 'true'); b.title = col.label; b.append(words, arrow); c.append(b); c.setAttribute('aria-sort', on ? (o.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     }
+    if (o.modes) { head.setAttribute('role', 'group'); head.setAttribute('aria-label', 'Sort columns'); const columns = modeColumns(o.modes); head.querySelectorAll('[data-col]').forEach(n => { modeField(n, n.dataset.col, columns); const direction = n.getAttribute('aria-sort'); n.setAttribute('role', 'presentation'); n.removeAttribute('aria-sort'); const control = n.querySelector('button'); if (control) control.setAttribute('aria-label', `${control.title}${direction && direction !== 'none' ? `, ${direction}` : ''}`); if (n.dataset.col === 'name') n.style.setProperty('--ir-mode-column', '2 / 4'); if (n.dataset.col === 'sel') { n.classList.remove('ir-mode-omitted'); n.style.setProperty('--ir-mode-column', '1'); } }); }
     return head;
 }
