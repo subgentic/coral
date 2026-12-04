@@ -9,7 +9,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const tap = async sel => { const r = await ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`); await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: r.x, y: r.y }] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); };
+    const tap = async sel => { const r = await ev(`(() => { const b = ([...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length > 0) || document.querySelector(${JSON.stringify(sel)})).getBoundingClientRect(); /* the one drawn: the page has a bar per view, and only one is shown */ return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`); await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [{ x: r.x, y: r.y }] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); };
     const state = () => ev(`(() => { const m = document.getElementById('nav-more-menu'); if (m.hidden) return { open: false }; const mr = m.getBoundingClientRect(), s = m.querySelector('[data-account-start], .nav-more-item'), items = [...m.querySelectorAll('.nav-more-item')].map(i => i.textContent.trim()), settings = [...m.querySelectorAll('.nav-more-item')].find(i => /Settings$/.test(i.textContent.trim())); const sr = settings && settings.getBoundingClientRect(); return { open: true, scrollTop: Math.round(m.scrollTop), scrolls: m.scrollHeight > m.clientHeight + 1, settingsVisible: !!sr && sr.top >= mr.top - 1 && sr.bottom <= mr.bottom + 1, last: items[items.length - 1], n: items.length }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -18,9 +18,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
         // #24303: the Inbox's Needs you page hides the top bar's account button on a phone by design (needs_ledger.css), so tapping it from /inbox passed only when the tap beat the ledger. The button is tapped on the page the app opens on, where it is drawn; the drawer checks below are unchanged.
         await waitFor(`!![...document.querySelectorAll('.phone-account-btn')].find(e => e.getClientRects().length > 0)`, 'the phone bar\'s account button', 10000, `[...document.querySelectorAll('.phone-account-btn')].map(b => ({ inTop: !!b.closest('#top-phone-bar'), shown: b.getClientRects().length > 0, path: location.pathname }))`);
         await ev(framesJs(4));
-        await ev(`[...document.querySelectorAll('.phone-account-btn')].find(e => e.getClientRects().length > 0).setAttribute('data-test-account', '1'); true`);
 
-        await tap('[data-test-account]');
+        await tap('.phone-account-btn');
         await waitFor(`!document.getElementById('nav-more-menu').hidden`, 'the drawer opens from the account button', 6000);
         await ev(framesJs(8));
         const a = await state();
