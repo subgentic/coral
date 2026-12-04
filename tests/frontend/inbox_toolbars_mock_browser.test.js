@@ -28,9 +28,9 @@ const GOALS = [
     // The toolbar's visible controls, left to right on its first line, with their words, height, edges and font.
     const controls = () => ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'); if (!row) return null; const rr = row.getBoundingClientRect();
         const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], .list-bar-menu, .inbox-needs-tabs, .skip-link');
-        const list = [...row.querySelectorAll('input[type=search], button:not([data-row-choice]), select, .row-size-toggle')].filter(vis).map(c => { const b = c.getBoundingClientRect(), cs = getComputedStyle(c);
+        const list = [...row.querySelectorAll('input[type=search], button, select')].filter(vis).map(c => { const b = c.getBoundingClientRect(), cs = getComputedStyle(c);
             let t = c.innerText; c.querySelectorAll('.material-icons').forEach(i => { t = t.replace(i.innerText, ''); }); // the words on screen: a hidden span and an icon's ligature are not words
-            return { name: c.matches('.row-size-toggle') ? 'row-size' : c.matches('input') ? 'search' : t.replace(/\\s+/g, ' ').trim(), aria: c.getAttribute('aria-label') || '', cls: String(c.className), h: Math.round(b.height * 10) / 10, top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), font: cs.fontSize, chevron: [...c.querySelectorAll('.material-icons')].some(i => i.getClientRects().length && /expand_more/.test(i.textContent)) }; });
+            return { name: c.matches('input') ? 'search' : t.replace(/\\s+/g, ' ').trim(), aria: c.getAttribute('aria-label') || '', cls: String(c.className), h: Math.round(b.height * 10) / 10, top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), font: cs.fontSize, chevron: [...c.querySelectorAll('.material-icons')].some(i => i.getClientRects().length && /expand_more/.test(i.textContent)) }; });
         return { rowRight: Math.round(rr.right), list: list.sort((a, b) => a.top - b.top || a.left - b.left), chips: [...row.querySelectorAll('.team-tb-pills')].some(vis), robot: [...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .agent-copy, #group-table-view .inbox-folder-toolbar .inbox-copy-for-agent')].some(vis),
             foldAll: [...row.querySelectorAll('.inbox-fold-all')].some(vis), over: document.documentElement.scrollWidth - innerWidth }; })()`);
     const tall = mobile => mobile ? 44 : 32;
@@ -69,7 +69,7 @@ const GOALS = [
             assert.equal(kind?.name, 'Kind: All', `${label}: Kind says its value, "Kind: All": ${JSON.stringify(words)}`);
             const order = words.map(t => t === 'search' ? 'search' : (t === 'Group by goal' || /^Group by:/.test(t)) ? 'group' : t === 'Show tasks' ? 'tasks' : /Filters/.test(t) ? 'filters' : /^Kind:/.test(t) ? 'kind' : t);
             if (!mobile) {
-                assert.deepEqual(order, ['search', 'group', 'tasks', 'kind', 'row-size', 'filters'], `${label}: search, Group by, Show tasks, Kind, then Filters (task #22925): ${JSON.stringify(words)}`);
+                assert.deepEqual(order, ['search', 'group', 'tasks', 'kind', 'filters'], `${label}: search, Group by, Show tasks, Kind, then Filters (task #22925): ${JSON.stringify(words)}`);
                 const filt = needs.list.find(c => /Filters/.test(c.name)); assert.ok(filt.right <= needs.rowRight + 2 && filt.left > needs.list.find(c => c.name === 'search').right, `${label}: Filters follows the controls, left-aligned, on the search's row (task #23103): ${JSON.stringify({ filt, rowRight: needs.rowRight })}`);
                 assert.ok(new Set(needs.list.map(c => c.top)).size === 1, `${label}: one line of controls: ${JSON.stringify(needs.list)}`);
             } else assert.ok(['group', 'kind'].every(k => order.includes(k)), `${label}: the phone's toolbar has Group by and Kind: ${JSON.stringify(words)}`);

@@ -11,7 +11,6 @@
  *
  *   more:      [{ label, title, run }] page actions besides the Primary
  *   agentCopy: { key, subject } the page's "Copy for an agent" item (agent_doc_map.js), put last in More */
-import { mountToggle } from './row_size_mount.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText, showToast } from './utils.js';
@@ -25,7 +24,7 @@ export const COPY_FOR_AGENT = 'Copy for an agent';
 /** Put `row` (a list toolbar's one row) into the page header layout. `idp`: an id prefix for the More menu. Returns the actions group. */
 export function pageHeader(row, { idp, more = [], agentCopy = null } = {}) {
     if (!row) return null;
-    row.classList.add('page-header'); mountToggle(row);
+    row.classList.add('page-header');
     row.querySelector(':scope > .page-header-actions')?.remove();
     const primary = row.querySelector(':scope > .team-tb-action'); // the toolbar's create button, drawn again at each draw
     const items = [...more];

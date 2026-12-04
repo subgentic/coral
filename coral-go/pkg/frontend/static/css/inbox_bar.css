@@ -38,7 +38,3 @@
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .nl-phone-chips.nl-filter-chips { margin-bottom: 8px; } /* a filtered result with nothing in it: the chip is next to the card under it (task #23496) */
     :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .inbox-folder-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-
-@media (min-width: 768px) {
-    :is(#group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]), .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .row-size-toggle { order: 3; }
-}

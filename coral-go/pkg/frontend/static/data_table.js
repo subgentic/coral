@@ -16,7 +16,6 @@
  *   state: tableState(), kept by the caller across redraws: the sort, and the selection (a set of row keys, kept while the rows are filtered or paged, cleared when selectable.contextKey changes).
  * Folded (the table's own box narrower than foldAt rem, 40 by default; 'fit' measures the unfolded columns; also at 200% text): fold 'column' is the two-line row (line 1 and line 2 cells), fold 'labeled' is the name, then "label value" lines
  * (the Analytics tables); scroll: a table of many columns scrolls sideways inside its box, shaded where more is to come, rather than being cut off; the header row is hidden and a "Sort by" select takes its place. Everything is built with the DOM and textContent: titles and names are written by agents. */
-import { mountToggle } from './row_size_mount.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { markAgent } from './agent_live.js';
@@ -497,7 +496,7 @@ export function dataTable(cfg) {
         select.addEventListener('change', () => { const c = columns.find(x => x.key === select.value); st.sort = null; sortBy(c, true); });
         const dir = button('btn dt-sortbar-dir', st.sort && st.sort.dir === 'desc' ? 'Descending' : 'Ascending', () => { const c = columns.find(x => x.key === select.value); sortBy(c); });
         dir.hidden = !st.sort && !!cfg.defaultSortLabel;
-        sortBar.append(label, select, dir); mountToggle(sortBar);
+        sortBar.append(label, select, dir);
     }
 
     function sortBy(c, keepDir) {
