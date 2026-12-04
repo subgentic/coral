@@ -103,6 +103,15 @@ func (p *PTYSessionTerminal) AgentUnknownShell(_ context.Context, name, _, sessi
 	return p.backend.OtherShell(key)
 }
 
+// AgentPaneAge implements PaneAgeChecker for the PTY backend.
+func (p *PTYSessionTerminal) AgentPaneAge(_ context.Context, name, _, sessionID string) (time.Duration, bool) {
+	key, err := p.keyFor(name, sessionID)
+	if err != nil {
+		return 0, false
+	}
+	return p.backend.SessionAge(key)
+}
+
 // AgentShellIdle implements ShellIdleChecker for the PTY backend.
 func (p *PTYSessionTerminal) AgentShellIdle(_ context.Context, name, _, sessionID string) (bool, string, bool) {
 	key, err := p.keyFor(name, sessionID)
@@ -144,6 +153,42 @@ func init() {
 	unknownShellPoll.Store(int64(150 * time.Millisecond))
 }
 
+// A pane Coral created a moment ago has had nobody in it: the shell its startup names (a login "-zsh" child of a slow rc file, under memory pressure) is not a person's. For such a pane the settle window is the
+// longer freshPaneSettle, so a team's new agents are not all refused (#24359); a shell that stays through it is refused as before, and an older pane keeps the plain window.
+var (
+	freshPaneMaxAge atomic.Int64
+	freshPaneSettle atomic.Int64
+)
+
+func init() {
+	freshPaneMaxAge.Store(int64(time.Minute))
+	freshPaneSettle.Store(int64(30 * time.Second))
+}
+
+// SetFreshPaneSettle sets how young a pane is "new" and how long its settle window is, and returns what puts them back (for the tests).
+func SetFreshPaneSettle(maxAge, window time.Duration) (restore func()) {
+	a, w := freshPaneMaxAge.Swap(int64(maxAge)), freshPaneSettle.Swap(int64(window))
+	return func() { freshPaneMaxAge.Store(a); freshPaneSettle.Store(w) }
+}
+
+// PaneAgeChecker is implemented by terminals that know how long ago Coral created an agent's pane.
+type PaneAgeChecker interface {
+	AgentPaneAge(ctx context.Context, name, agentType, sessionID string) (age time.Duration, ok bool)
+}
+
+// settleWindow is the settle window for this pane: the longer one while Coral's own new pane is younger than freshPaneMaxAge.
+func settleWindow(ctx context.Context, term any, name, agentType, sessionID string) time.Duration {
+	w := time.Duration(unknownShellSettle.Load())
+	if c, ok := term.(PaneAgeChecker); ok {
+		if age, ok := c.AgentPaneAge(ctx, name, agentType, sessionID); ok && age >= 0 && age < time.Duration(freshPaneMaxAge.Load()) {
+			if f := time.Duration(freshPaneSettle.Load()); f > w {
+				w = f
+			}
+		}
+	}
+	return w
+}
+
 // SetUnknownShellSettle sets the settle window and the poll interval, and returns what puts them back (for the tests).
 func SetUnknownShellSettle(window, poll time.Duration) (restore func()) {
 	w, p := unknownShellSettle.Swap(int64(window)), unknownShellPoll.Swap(int64(poll))
@@ -158,7 +203,7 @@ func SettledUnknownShell(ctx context.Context, term any, name, agentType, session
 	if sh == "" {
 		return ""
 	}
-	deadline := time.Now().Add(time.Duration(unknownShellSettle.Load()))
+	deadline := time.Now().Add(settleWindow(ctx, term, name, agentType, sessionID))
 	clean := 0                                     // clean looks in a row since a shell was last named
 	for clean > 0 || time.Now().Before(deadline) { // a clean look is confirmed by one more even past the window's end
 		select {

@@ -34,6 +34,7 @@ type session struct {
 	agentType  string
 	sessionID  string
 	workingDir string
+	created    time.Time // when Coral made the pane (a new pane has had nobody in it, #24359)
 
 	proc ptyProcess
 	// logFile is written by readLoop and closed by whichever ends first, readLoop at
@@ -108,6 +109,7 @@ func newSession(name, agentType, workDir, sessionID, command string, cols, rows 
 		agentType:   agentType,
 		sessionID:   sessionID,
 		workingDir:  workDir,
+		created:     time.Now(),
 		proc:        proc,
 		logFile:     logFile,
 		logPath:     logPath,
