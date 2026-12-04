@@ -31,7 +31,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/team/' + B + '/goals' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 3`, '1280 px: the goal rows', 15000);
-        check(await ev(`!!document.querySelector('#team-panel-goals .ir-head') && !document.querySelector('#team-panel-goals .goal-decision-head:not(.ir-trow)')`), '1280 px: a computer keeps its table (no phone rows)');
+        check(await ev(`!!document.querySelector('#team-panel-goals .ir-mode-head') && [...document.querySelectorAll('#team-panel-goals .goal-decision-head')].every(r=>r.classList.contains('ir-mode-row')&&r.getBoundingClientRect().height>=72)`), '1280 px: desktop Normal keeps shared two-line rows with the alternate column header');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('goals_phone_title_browser: ok');

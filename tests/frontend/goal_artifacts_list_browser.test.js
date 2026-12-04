@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const load = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await load('/');
         for (const [sid, jt] of [['orch', 'Orchestrator'], ['be', 'Backend Dev']]) assert.ok((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: sid, job_title: jt })).status < 300);
@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await open(G);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-artifacts-list .ir-row[data-key]:not(.artifact-goal-head)').length === 23`, 'the files on a phone', 15000);
-        assert.equal(await ev(`!!document.querySelector('#team-panel-goals .goal-artifacts-list .artifact-fact-strip')`), true, 'the phone fact strip');
+        assert.equal(await ev(`!!document.querySelector('#team-panel-goals .goal-artifacts-list .ir-mode-phone-meta')`), true, 'the phone metadata line');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         console.log('   ✓');
 
