@@ -336,7 +336,15 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		ev.Machine = ms.Resource.Machine // the grant says which machine it is on: a pool member's, or the resource's own (#14262: a claim for the mini named no machine, and heavy run took it for the Mac; #14354: heavy run builds the ssh alias from it)
 		ev.Where = ms.Resource.Where     // and whether that is here or remote
 	}
-	writeJSON(w, code, map[string]any{"granted": res.Granted, "place": res.Place, "entry": ev})
+	out := map[string]any{"granted": res.Granted, "place": res.Place, "entry": ev}
+	var all []resourcequeue.Status
+	if !res.Granted {
+		all = h.M.Queue().All()
+	}
+	if steer := resources.Steer(all, name, res.Granted, res.Entry.Via); steer != "" { // a wait on a plain Mac resource while a pool box is free (#24197)
+		out["steer"] = steer
+	}
+	writeJSON(w, code, out)
 }
 
 // Release answers POST /api/resources/{name}/release.

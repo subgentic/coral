@@ -260,6 +260,7 @@ func (m *BoardHealthMonitor) composeCheck(ctx context.Context, project, orch str
 	items = append(items, m.noReviewTaskItems(ctx, project, now)...)                                    // a task in review nobody was asked to review (#17832)
 	items = append(items, m.idleReviewItems(ctx, project, orch, subs, bySession, tasks, waits, now)...) // a review waiting 20+ minutes with its reviewer idle (#19910)
 	items = append(items, m.poolReviewItems(ctx, project, now)...)                                      // a review that has waited in the pool (#8957)
+	items = append(items, m.spreadWaitItems(ctx, now)...)                                               // an agent waits on one box while a capable one is free (#24197)
 	items = append(items, m.deviationItems(ctx, project, rcpt, tasks, parked, waits, subs, now)...)     // far past their own usual (#11729)
 	sleepers := m.sleeperTagsOf(ctx, project, subs, rcpt, tasks)
 	items = append(items, sleeperItems(sleepers, subs, now)...) // asleep with something for it: a wake, once acknowledged it stays off (#11803)
