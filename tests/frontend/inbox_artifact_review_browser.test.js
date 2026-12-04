@@ -120,8 +120,7 @@ const { coralReady } = require('./helpers/wait');
                 // the viewer's review bar: a pending review shows Approve and Request changes; the row's own buttons are the same two (no Mark reviewed any more)
                 assert.equal(await ev(`(() => { const a = (${row('Review file 01.txt')}).querySelector('.nl-actions'); return !a || a.hidden || !a.getClientRects().length; })()`),true,'a file row has no Approve or Request changes of its own: files open once and the decisions are the viewer\'s');
                 if(width===1280){
-                    await expand(); await ev(`(${row('Review file 01.txt')}).querySelector('.nl-file-open').click();true`);
-                    await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`,'the viewer shows Approve for a pending review',8000);
+                    await viewerOpen('Review file 01.txt'); // the prepared viewer: until it has opened, all but Close is hidden and the change request box cannot take the focus (task #24284)
                     assert.match(await ev(`document.querySelector('.artifact-review-state').textContent`),/Read, waiting for your decision/, 'the plan was opened once already: it is read and still waiting (#16670)');
                     await ev(`document.querySelector('.artifact-review-changes').click();true`);
                     // the form opens under the viewer's header, not as a box inside its row (walk 3 N21: it squeezed the name to 'RE…'), its buttons in one row with Send request the only filled one
@@ -131,6 +130,7 @@ const { coralReady } = require('./helpers/wait');
                     assert.equal(await ev(`document.querySelector('.artifact-review-form label').textContent`),'What should change?','the compose box does not guess the delivery recipient from the uploader');
                     await ev(`(()=>{const t=document.getElementById('artifact-review-text');t.value='Please add the totals row';const f=document.querySelector('.artifact-review-form');f.requestSubmit();f.requestSubmit();return true;})()`); // a second tap while the first request is on its way (a phone: Mobile Beta Tester)
                     await waitFor(`window.__decisions.some(d=>d.decision==='changes')`,'the change request was recorded',8000);
+                    await waitFor(`window.__comments.length>=2`,'the change request is sent to the agent',8000); // sent after the decision is recorded (task #24284)
                     const sent=await ev(`window.__comments`);
                     assert.equal(sent[0].anchor.whole,true,'a comment on the whole document'); assert.match(sent[0].body,/Please add the totals row/); assert.deepEqual(sent[1].sent,['Writer A'],'sent to the agent that uploaded it');
                     await waitFor(`/Changes requested/.test(document.querySelector('.artifact-review-state').textContent)`,'the state says Changes requested',8000);
