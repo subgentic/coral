@@ -37,3 +37,35 @@ func TestAStagedReleaseThatIsNotNewerThanTheInstalledOneIsNotOffered(t *testing.
 		})
 	}
 }
+
+// Task #24326: a failed try at a version this install already has or passed (v2.1.16 on a 2.1.29 build) is history, not a red banner on every screen. A failure of a newer version still is one.
+func TestAFailedUpdateToAVersionNotNewerThanTheInstalledOneIsNotReported(t *testing.T) {
+	for _, tc := range []struct {
+		name, to, installed string
+		reported            bool
+	}{
+		{"older (the live case)", "2.1.16", "2.1.29", false},
+		{"equal", "2.1.29", "2.1.29", false},
+		{"newer", "2.1.30", "2.1.29", true},
+		{"an installed version that is not a version still reports", "2.1.16", "dev", true},
+	} {
+		for _, result := range []string{"failed", "failed_rolled_back"} {
+			t.Run(tc.name+"/"+result, func(t *testing.T) {
+				rec := recordFrom(status.Out{Installed: tc.installed, LastApply: &status.Apply{At: "2026-12-01T10:00:00Z", From: "2.1.15", To: tc.to, Result: result}}, relaunchState{}, time.Now())
+				if tc.reported {
+					assert.Equal(t, updFailed, rec.State)
+					assert.NotNil(t, rec.LastResult)
+					return
+				}
+				assert.Equal(t, updNone, rec.State, "no banner")
+				assert.Nil(t, rec.LastResult)
+			})
+		}
+	}
+	t.Run("a relaunch that failed to a version not newer than the installed one", func(t *testing.T) {
+		now := time.Now()
+		rec := recordFrom(status.Out{Installed: "2.1.29"}, relaunchState{Failed: &relaunchFailure{At: now}, From: "2.1.29", To: "2.1.16"}, now)
+		assert.Equal(t, updNone, rec.State)
+		assert.Nil(t, rec.LastResult)
+	})
+}
