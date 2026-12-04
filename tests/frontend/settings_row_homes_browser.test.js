@@ -19,7 +19,7 @@ const HOMES = {
         await ev(`document.documentElement.dataset.theme = '${theme}'; document.documentElement.style.fontSize = '${size}px'; window.showSettingsModal().then(() => true)`);
         const failures = await ev(`(() => { const homes = ${JSON.stringify(HOMES)}, errors = []; for (const [group, ids] of Object.entries(homes)) for (const id of ids) { const nodes = document.querySelectorAll('#' + id); if (nodes.length !== 1 || nodes[0].closest('.settings-pane')?.dataset.group !== group) errors.push(id + ': ' + nodes.length + ' copies, group ' + nodes[0]?.closest('.settings-pane')?.dataset.group); }
             if (document.getElementById('app-version-label')) errors.push('duplicate version remains');
-            for (const id of ['settings-launch-in-worktree', 'tb-choice']) if (!document.getElementById(id)?.closest('details')) errors.push(id + ': missing Advanced fold');
+            if (!document.getElementById('settings-launch-in-worktree')?.closest('details')) errors.push('settings-launch-in-worktree: missing Advanced fold'); if (document.getElementById('tb-choice')?.closest('details')) errors.push('tb-choice: inside a fold (task #24360: the Terminal backend sits in the open, right after the default agent type)');
             if (!document.querySelector('#settings-pane-general details #settings-renderer-select')) errors.push('drawing engine outside Appearance Advanced'); return errors; })()`);
         assert.deepEqual(failures, [], `${width}/${theme}/${size}: row homes`);
         for (const [group, ids] of Object.entries(HOMES)) {
