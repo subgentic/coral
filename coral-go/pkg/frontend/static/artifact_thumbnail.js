@@ -1,9 +1,11 @@
 /* A reserved decorative footprint shared by artifact rows and version options.
  * Unsupported formats retain the established file-type artwork without reading bytes. */
 import { fileIconHtml } from './file_icons.js';
+import { importOnce } from './import_once.js';
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 export function artifactThumbnail(item = {}, { size = 16, url = '' } = {}) {
     const node = document.createElement('span');
-    node.className = 'artifact-thumbnail';
+    node.className = `artifact-thumbnail ir-tone-${artifactTypeTone(item)}`; // its type's color, everywhere a file icon is drawn (#24169, task #24228)
     node.setAttribute('aria-hidden', 'true');
     node.style.setProperty('--artifact-thumbnail-size', `${size}px`);
     node.innerHTML = fileIconHtml(String(item.name || item.filename || ''), item.media_type || item.content_type);

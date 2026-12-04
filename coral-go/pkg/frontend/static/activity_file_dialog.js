@@ -12,6 +12,7 @@ const { createComment, uploadCommentImage } = await importOnce('./artifact_comme
 const { createImageTray } = await importOnce('./artifact_comment_images.js');
 const { sendForReview } = await importOnce('./artifact_send_review.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const DECIDED = { approve: 'Approved', changes: 'Asked for changes', deny: 'Denied', ignore: 'Dismissed', save: 'Saved', unsave: 'Moved back', supersede: 'Superseded' };
@@ -21,7 +22,7 @@ export function openFileDecision(row, { openFile, onDone } = {}) {
     const hex = String(row.version || row.item_id || '').toLowerCase();
     const { server, name: board } = splitKey(row.team);
     const dlg = el('dialog', 'modal-content dlg-flow activity-thread-dialog activity-file-dialog'); dlg.setAttribute('aria-labelledby', 'activity-file-title');
-    const fk = fileKindOf(row.title), icon = el('span', `al-tile al-tile-file al-fk-${fk.kind}`); icon.setAttribute('aria-hidden', 'true'); // the file's own tile, as its row draws it (#19871)
+    const fk = fileKindOf(row.title), icon = el('span', `al-tile al-tile-file al-fk-${fk.kind} ir-tone-${artifactTypeTone({ name: row.title })}`); icon.setAttribute('aria-hidden', 'true'); // the file's own tile, as its row draws it (#19871)
     icon.append(fk.glyph ? el('span', 'al-glyph', fk.glyph) : el('span', 'material-icons', fk.icon));
     const title = el('h2', null, ''); title.id = 'activity-file-title'; title.append(el('span', 'activity-file-name', markHidden(row.title || 'a file', { strict: true })), el('span', `al-verdict al-v-${row.action}`, DECIDED[row.action] || 'Decided'));
     const who = row.asker ? `from ${markHidden(row.asker, { strict: true })}` : '';

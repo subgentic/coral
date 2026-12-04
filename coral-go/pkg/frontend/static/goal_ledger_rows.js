@@ -7,6 +7,7 @@ const { rowOf, taskState } = await importOnce('./inbox_row.js');
 const { taskHref, openTask } = await importOnce('./task_navigation.js');
 const { readableName, itemKey } = await importOnce('./artifact_item.js');
 const { isHeld, WAITS, NO_ONE } = await importOnce('./goal_backlog.js');
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 const clean = s => markHidden(String(s || ''), { strict: true });
 const stamp = s => s || '';
 const FILE = a => /image/.test(a.media_type || '') ? 'image' : /html/.test(a.media_type || '') ? 'html' : /csv|tab-separated|spreadsheet/.test(a.media_type || '') ? 'table' : /json|javascript|x-sh|x-python|x-go|xml/.test(a.media_type || '') ? 'code' : 'doc';
@@ -43,7 +44,7 @@ export function subjectModels(files, questions, { team, stateOf, openFile, openQ
         }
         const state = stateOf(a), [word, tone] = DECISION[state] || DECISION.shared, open = opener => openFile(a, opener, fileContext(a)), version = Number(a.version_number || a.version || a.file_latest_n || 0);
         const note = a.review_note || a.review_question;
-        return { kind: 'item', key: `f:${team}:${itemKey(a)}`, depth, file: FILE(a), title: clean(readableName(a)), ...(version >= 1 ? { version: `version ${version}` } : {}), done: ['approved', 'denied', 'sentback'].includes(state),
+        return { kind: 'item', key: `f:${team}:${itemKey(a)}`, depth, file: FILE(a), kindTone: artifactTypeTone({ ...a, name: readableName(a) }), title: clean(readableName(a)), ...(version >= 1 ? { version: `version ${version}` } : {}), done: ['approved', 'denied', 'sentback'].includes(state),
             cls: `list-row gl-row gl-subject${['approved', 'denied', 'sentback'].includes(state) ? ' gl-done' : ''}`, data: { 'file-key': itemKey(a), 'artifact-id': itemKey(a) }, inheritTeam: true,
             open: { run: open }, context: note ? [{ quote: clean(note) }] : [], status: { text: word, tone },
             agent: a.produced_by || a.uploaded_by || a.uploader ? { name: a.produced_by || a.uploaded_by || a.uploader, session: a.session_id } : undefined,

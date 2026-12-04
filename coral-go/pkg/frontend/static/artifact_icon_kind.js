@@ -1,5 +1,7 @@
 /* Artifact icon color follows file type, never its review state (Operator, #24169).
  * The ir-tone palette is shared with Inbox; text documents have one blue throughout. */
+import { loadStyles } from './lazy_styles.js';
+if (typeof document !== 'undefined') await loadStyles('inbox_row.css'); // the ir-tone palette, wherever a file icon is drawn (task #24228); a node test has no document
 const TONE_BY_EXT = {
     txt: 'blue', text: 'blue', md: 'blue', markdown: 'blue', log: 'blue', rtf: 'blue', doc: 'blue', docx: 'blue', odt: 'blue', pdf: 'blue',
     html: 'blue', htm: 'blue', css: 'blue', js: 'blue', mjs: 'blue', ts: 'blue', tsx: 'blue', jsx: 'blue', py: 'blue', go: 'blue', rs: 'blue', sh: 'blue', json: 'blue', yaml: 'blue', yml: 'blue', xml: 'blue',

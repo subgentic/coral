@@ -6,6 +6,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('saved_ledger.css'); // the count line and the kind switch
 const { rowList, rowOf, swapRows } = await importOnce('./inbox_row.js');
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 
 /** A file's kind (the glyph): a picture, a web page, a table, code, else a document. */
 export const fileKind = (media = '', name = '') => /^image\//.test(media) ? 'image' : /html/.test(media) || /\.html?$/i.test(name) ? 'html' : /csv|spreadsheet/.test(media) || /\.(csv|tsv|xlsx?)$/i.test(name) ? 'table'
@@ -22,7 +23,7 @@ export function toRow(r) {
     const said = r.label || r.name;
     return {
         kind: 'item', key: r.key, cls: `list-row sl-row sl-${r.kind}`, data: { key: r.key },
-        file: r.kind === 'file' ? fileKind(r.media, r.name) : 'message',
+        file: r.kind === 'file' ? fileKind(r.media, r.name) : 'message', kindTone: r.kind === 'file' ? artifactTypeTone({ name: r.name, media_type: r.media }) : undefined,
         title: r.name, name: said, version: r.version ? `version ${r.version}` : '', // name: the controls say the whole name ("Remove: <words> (1 of 2)"), so two that start alike never share one (#6541)
         open: { run: () => r.open(), label: `Open ${said}${r.version ? `, version ${r.version}` : ''}` },
         context: [r.kind !== 'file' && r.text ? { quote: unquote(r.text) } : '', r.goal ? goalSeg(r.goal) : ''],
