@@ -51,7 +51,7 @@
     },
     "queue_tab.js": {
       "count": 1,
-      "reason": "the Spread panel reads this computer's own spread report (GET /api/resources/spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's"
+      "reason": "the Spread panel reads this computer's own spread report (GET /api/resource-spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's"
     },
     "received_cap_notice.js": {
       "count": 1,

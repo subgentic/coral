@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/resources"
 )
@@ -25,7 +26,7 @@ func resourceSpread(rest []string) {
 		exitFn(1)
 		return
 	}
-	data, status, err := resourceCall("GET", "/spread?since="+url.QueryEscape(*since), nil)
+	data, status, err := apiCallRawAt("/api", "GET", "/resource-spread?since="+url.QueryEscape(*since), nil, 30*time.Second)
 	if err != nil || status != http.StatusOK {
 		resourceFail("Could not read the spread report", err, status, data)
 		return

@@ -20,16 +20,18 @@ import (
 
 // Config is the wrapper's own settings: its caps are constants of its own and a header can only lower them.
 type Config struct {
-	Root          string // ~/coral-test
-	Home          string
-	Shell         string // /bin/sh
-	Now           func() time.Time
-	MaxFiles      int
-	MaxBytes      int64
-	MaxSeconds    int
-	NodeCacheRoot string // where the node_modules caches live (default: coral-node-cache beside Root)
-	NpmCI         NpmCI  // builds one (default: npm ci --ignore-scripts); a test's stand-in
-	WatchStdin    bool   // end the command when the connection (the stream's stdin) ends: on for the real wrapper
+	Root             string // ~/coral-test
+	Home             string
+	Shell            string // /bin/sh
+	Now              func() time.Time
+	MaxFiles         int
+	MaxBytes         int64
+	MaxSeconds       int
+	NodeCacheRoot    string                            // where the node_modules caches live (default: coral-node-cache beside Root)
+	NodeCacheMinFree int64                             // the free space the cache folder needs before a build (0: DefaultNodeCacheMinFree)
+	FreeBytes        func(path string) (uint64, error) // a test's stand-in for the disk's free space
+	NpmCI            NpmCI                             // builds one (default: npm ci --ignore-scripts); a test's stand-in
+	WatchStdin       bool                              // end the command when the connection (the stream's stdin) ends: on for the real wrapper
 }
 
 func (c *Config) defaults() {

@@ -220,6 +220,7 @@ GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
+GET /api/resource-spread never
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
@@ -560,8 +561,10 @@ POST /api/reminders/agents/{sessionID}/switch never
 POST /api/reminders/{reminderID}/done never
 POST /api/resources/entries/{id}/move never
 POST /api/resources/{name}/claim never
+POST /api/resources/{name}/prelude never
 POST /api/resources/{name}/release never
 POST /api/resources/{name}/renew never
+POST /api/resources/{name}/unhealthy never
 POST /api/saved interact
 POST /api/scheduled/jobs never
 POST /api/scheduled/jobs/init-repo never

@@ -22,7 +22,7 @@ async function readSpread() {
     if (spreadAsked || Date.now() - spreadAt < 30000) return;
     spreadAsked = true;
     try {
-        const r = await fetch('/api/resources/spread?since=4h', { cache: 'no-store' });
+        const r = await fetch('/api/resource-spread?since=4h', { cache: 'no-store' });
         const next = r.ok ? await r.json() : null;
         spreadAt = Date.now();
         if (JSON.stringify(next) !== JSON.stringify(spread)) { spread = next; if (active) drawQueueTab(); }
@@ -87,9 +87,15 @@ export function drawQueueTab() {
     if (!rows.length && !AQ.queueUnavailable()) parts.push(emptyState(...(!all.length && AQ.queueLoaded() ? NOTHING : [spec.empty.line, spec.empty.hint]))); // no entry: the page says why (a search that matches none, a queue not read yet, nothing defined)
     else { const wrap = el('div', 'queue-tab-table'); wrap.dataset.machine = id; wrap.append(spec.node()); parts.push(wrap); }
     const sm = id === 'local' ? AQV.spreadModel(spread) : null; // a linked computer's queue is read through the Hub, read only: its spread is that computer's own Coral
-    if (sm && sm.rows.length) parts.push(V.panel('Spread across computers', 'the last 4 hours: each computer’s slots held now and its runs',
-        V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }),
-        AQV.spreadLines(sm)));
+    if (sm && sm.rows.length) { // the same numbers as Analytics' panel, laid out with this tab's own rules (the Analytics card styles do not load here)
+        const sec = el('section', 'queue-spread');
+        sec.setAttribute('aria-labelledby', 'queue-spread-h');
+        const h = el('h3', null, 'Spread across computers'); h.id = 'queue-spread-h';
+        const lines = el('ul', 'queue-spread-lines');
+        for (const l of sm.lines) lines.append(el('li', l.ok ? 'queue-spread-met' : 'queue-spread-not', (l.ok ? 'Met: ' : 'Not met: ') + l.text));
+        sec.append(h, el('p', 'queue-tab-note', 'The last 4 hours: each computer’s slots held now and its runs.'), V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }), lines);
+        parts.push(sec);
+    }
     // a table drawn again under a Kick waiting for its second press would take the press away: keep the one on screen
     if (document.querySelector('#queue-tab-body .queue-sure')) return;
     drawn = sig;
