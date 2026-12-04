@@ -283,12 +283,14 @@ func cmdPost() {
 
 	// Prepend @mentions if --to was provided
 	if toNames != "" {
-		var mentions []string
+		var names, mentions []string
 		for _, name := range strings.Split(toNames, ",") {
-			name = strings.TrimSpace(name)
-			if name != "" {
-				mentions = append(mentions, "@"+name)
+			if name = strings.TrimSpace(name); name != "" {
+				names = append(names, name)
 			}
+		}
+		for _, name := range clitext.MissingMentions(message, names) { // a name the post already starts with is not added again (task #24225)
+			mentions = append(mentions, "@"+name)
 		}
 		if len(mentions) > 0 {
 			message = strings.Join(mentions, " ") + " " + message

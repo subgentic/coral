@@ -395,7 +395,11 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 			m = h.bs.TaskReplyMentions(r.Context(), project, reply.recipients, body.SubscriberID)
 		}
 		reply.prefix, reply.notified = m.Prefix, m.Notified
-		body.Content = m.Prefix + body.Content
+		add := "" // a mention the text already starts with is not added again (task #24225); who is notified stays the same
+		for _, name := range clitext.MissingMentions(body.Content, m.Notified) {
+			add += "@" + name + ": "
+		}
+		body.Content = add + body.Content
 	}
 	var pictures map[string][]board.GoalImage
 	if body.Images != nil {
