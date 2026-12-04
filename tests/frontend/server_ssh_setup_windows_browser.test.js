@@ -53,7 +53,12 @@ const WINDOWS = `(() => {
             check(`${label}: no data folder field, the fixed folder is named`, await ev(`!document.getElementById('ssh-datadir-input') && /Coral-server folder/.test(document.querySelector('.ssh-windows-data').textContent)`));
             check(`${label}: the PC does not download the package itself`, await ev(`!document.getElementById('ssh-source-far') && !!document.getElementById('ssh-source-hub') && !!document.getElementById('ssh-source-upload')`));
             check(`${label}: the page fits`, await ev(noOverflow));
-            check(`${label}: the note is in the page's text colour with contrast, not hidden`, await ev(`(() => { const n = document.querySelector('.ssh-windows-note'), r = n.getBoundingClientRect(); return r.width > 150 && r.height > 20 && getComputedStyle(n).visibility === 'visible'; })()`));
+            check(`${label}: the note is in the page's text colour with contrast, not hidden`, await ev(`(() => { const n = document.querySelector('.ssh-windows-note'), r = n.getBoundingClientRect(); return r.width > 150 && r.height > 12 && getComputedStyle(n).visibility === 'visible'; })()`));
+            check(`${label}: only one short line shows first; the rest is behind "More about how it runs"`, await ev(`(() => { const d = document.querySelector('.ssh-windows-more'), n = document.querySelector('.ssh-windows-note'); return !!d && !d.open && d.querySelector('summary').textContent === 'More about how it runs' && n.textContent.length < 110 && !d.querySelector('.ssh-windows-data').checkVisibility(); })()`));
+            await ev(`document.querySelector('.ssh-windows-more summary').click(); true`); await settle(150);
+            check(`${label}: opening it shows the full text and the data folder`, await ev(`(() => { const d = document.querySelector('.ssh-windows-more'); return d.open && /scheduled task named Coral Server/.test(d.textContent) && d.querySelector('.ssh-windows-data').checkVisibility(); })()`));
+            await shot(`ssh-windows-more-open-${label}-dark`);
+            await ev(`document.querySelector('.ssh-windows-more summary').click(); true`); await settle(100);
             await shot(`ssh-windows-ready-${label}-dark`);
             await ev(`document.querySelector('.ssh-windows-note').scrollIntoView({ block: 'start' }); true`); await settle(150);
             await shot(`ssh-windows-note-${label}-dark`);
