@@ -23,6 +23,10 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 .dropbox-share-dialog .dropbox-share-body { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .dropbox-share-body > * { flex-shrink: 0; }
 .dropbox-share-dialog > .modal-header, .dropbox-share-dialog > .modal-footer, .dropbox-share-dialog > .dropbox-share-say { flex-shrink: 0; }
+/* Every line starts where the title starts (task #24315): the red line under the body has the body's 24 px edge (it sat on the dialog's border), and on a small
+   phone, where mobile.css gives the dialog itself 16 px and the header and footer that edge, the body and the red line add none of their own (the text sat 24 px in). */
+.dropbox-share-dialog > .dropbox-share-say { margin: 0; padding: 0 24px 8px; }
+@media (max-width: 479px) { .dropbox-share-dialog > .modal-body, .dropbox-share-dialog > .dropbox-share-say { padding-inline: 0; } }
 .dropbox-share-body .settings-input { width: 100%; box-sizing: border-box; }
 .dropbox-share-choices { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
 .dropbox-share-choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px 10px; cursor: pointer; min-height: 44px; box-sizing: border-box; }
