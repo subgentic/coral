@@ -198,7 +198,7 @@
 }
 .artifact-viewer-aka { font-weight: var(--fw-regular); color: var(--text-secondary); } /* the names the file had in its other versions, beside its own (task #23400) */
 
-/* Approved review toolbar (#24132): decisions, tools, and one Close at the end. */
+/* Review toolbar (#24132): filename/Details, decisions, More, zoom, Full screen, Share, Close. */
 .artifact-viewer-fullscreen svg, .artifact-viewer-close svg, .artifact-viewer-details svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .artifact-viewer .artifact-viewer-fullscreen[aria-pressed="true"] { background: transparent; border-color: var(--border); color: var(--accent); font-weight: var(--fw-medium); }
 .artifact-viewer-closewrap { display: inline-flex; align-items: center; flex: none; padding-inline-start: 12px; margin-inline-start: 4px; border-inline-start: 1px solid var(--border); }
@@ -207,6 +207,7 @@
     .av-draft-document[data-document-review] .artifact-viewer-actions { padding-inline-start: 12px; margin-inline-start: 4px; border-inline-start: 1px solid var(--border); }
 }
 @media (max-width: 768px) {
+    .artifact-viewer-header > .artifact-viewer-morewrap { order: 1; }
     .artifact-viewer-closewrap { order: 2; padding: 0; margin: 0; border: 0; }
     .artifact-viewer-close { min-width: 44px; min-height: 44px; }
 }

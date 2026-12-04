@@ -197,8 +197,9 @@ function _build() {
     _details.button.setAttribute('aria-label', 'Details'); _details.button.title = 'Details';
     _details.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>';
     d.querySelector('.artifact-viewer-titlewrap').append(_details.button);
-    d.querySelector('.artifact-viewer-fullscreen').before(_fileNavigation.row, d.querySelector('.artifact-viewer-sharewrap'));
-    d.querySelector('.artifact-viewer-morewrap').after(d.querySelector('.artifact-viewer-actions'));
+    d.querySelector('.artifact-viewer-actions').before(_fileNavigation.row);
+    d.querySelector('.artifact-viewer-fullscreen').before(d.querySelector('.artifact-viewer-morewrap'));
+    d.querySelector('.artifact-viewer-fullscreen').after(d.querySelector('.artifact-viewer-sharewrap'));
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)
