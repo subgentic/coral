@@ -131,6 +131,7 @@ function registerRouteHandlers() {
 
     route('jobs', () => go({ view: 'automations', folder: 'jobs' }, { replace: true })); // the old Jobs address: Jobs is a folder of Automations (Goal #74)
     route('automations', async r => { // /automations[/<folder>[/<id>]]: the folder or the job's page it names, the address stays
+        if (r.folder === 'queue') return go({ view: 'queue' }, { replace: true }); // the old Queue folder's address: the queue is its own tab (#16030, task #24210)
         switchNavTab('automations', { fromHistory: true });
         const m = await loadAutomations();
         if (await m.openAutomationsRoute(r) === false) notFound(r.folder === 'workflows' ? (r.run ? 'That workflow run was not found' : 'That workflow was not found') : 'That job was not found', { view: 'automations', folder: r.folder });
