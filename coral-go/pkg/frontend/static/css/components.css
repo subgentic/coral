@@ -756,6 +756,8 @@ dialog.modal-content:not([open]) { display: none; }
 }
 
 @media (max-width: 767px) { #launch-agent-remove { flex: 1 1 100%; } } /* Edit member's Remove on a row of its own, not wrapped off to the right (#10868; Move up and Move down are in the header since #16361)11015) */
+/* A short laptop window needs a single footer row before lazy provider-card styles arrive (#24153). */
+@media (max-height: 520px) { #launch-agent-remove { flex: 0 0 auto; } }
 .launch-modal-step > .modal-actions {
     position: sticky;
     bottom: -24px;

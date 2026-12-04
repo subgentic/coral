@@ -80,6 +80,9 @@ const R = `const r = e => { if (!e) return null; const b = e.getBoundingClientRe
         await waitFor(`getComputedStyle(document.getElementById('team-agents-list')).display !== 'none' && document.querySelectorAll('#team-agents-list > *').length > 0`, 'the default members', 8000);
         await ev(`window.showTeamAgentModal(document.querySelector('#team-agents-list > *')); true`);
         await waitFor(`document.getElementById('launch-modal').getAttribute('data-member') === 'edit'`, 'Edit member', 6000); await settle(800);
+        // Footer layout must work before the lazy provider-card stylesheet arrives (#24153).
+        // A slow/failed card stylesheet must not turn Remove into a full-width footer row.
+        await ev(`(() => { for (const sheet of document.styleSheets) if (sheet.href && sheet.href.includes('provider_cards.css')) sheet.disabled = true; return true; })()`);
         const mem = await ev(`(() => { ${R} const act = [...document.querySelectorAll('.launch-wizard > .modal-actions, .launch-modal-step > .modal-actions')].find(e => e.getClientRects().length); return { vp: innerHeight, actions: r(act), btns: [...act.querySelectorAll('.btn')].filter(b => b.getClientRects().length).map(b => b.textContent.trim() + ':' + r(b).y),
             kids: [...act.children].filter(c => c.getClientRects().length).map(c => c.tagName.toLowerCase() + '.' + [...c.classList].join('.') + ' ' + Math.round(c.getBoundingClientRect().width) + 'x' + Math.round(c.getBoundingClientRect().height) + ' ' + getComputedStyle(c).fontSize + ' [' + c.textContent.trim().replace(/\\s+/g, ' ').slice(0, 60) + ']') }; })()`); // every child the footer draws, with its size and font: the Windows CI red of task #24119 listed only the buttons
         check(mem.actions.h <= 72, `Edit member's footer is one row (${mem.actions.h} px): ` + JSON.stringify(mem));
