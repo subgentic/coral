@@ -44,13 +44,14 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const measure = () => ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
                 const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, Math.min(n.textContent.length - 1, 24)); range.setEnd(n, Math.min(n.textContent.length, 25)); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; break; }
                 return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2 }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
-            let q = await measure();
-            const points = [
+            let q;
+            const points = q => [
                 ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', q.box.rt - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
                 ['the bottom padding', (q.r.l + q.r.rt) / 2, q.r.b - 3], ['inside the words box, past the words', q.box.rt - 20, q.box.y], ['on a word', q.word.x, q.word.y],
             ];
-            for (const [name, x, y] of points) {
-                await reset(); const hit = await at(x, y);
+            for (let i = 0; i < 6; i++) {
+                await reset(); await settle(`${T} .nl-row.nl-question`); q = await measure(); // again each time: opening the question marks it read, and the list may redraw
+                const [name, x, y] = points(q)[i], hit = await at(x, y);
                 check(hit.cursor === 'pointer', `${tag}: question, ${name}: the hand (${JSON.stringify(hit)})`);
                 await click(x, y);
                 const opened = await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`, `${tag}: question, ${name}`, 3000).then(() => true, () => false);
