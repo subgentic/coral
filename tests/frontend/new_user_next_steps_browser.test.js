@@ -123,8 +123,11 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
         check(rc.again === false && rc.other === false, `nothing more to drop is false, and another server is not asked: ${JSON.stringify([rc.again, rc.other])}`);
         await ev(`import(${S} + 'browser.js').then(m => { m.recordRecentDir(${JSON.stringify(GONE)}); m.recordRecentDir(${JSON.stringify(EXISTS)}); return true; })`);
         await installNT(ev); await openNewTeam(ev, waitFor);
-        await waitFor(`!document.querySelector('#launch-team-dir-recents [data-dir=${JSON.stringify(GONE)}]')`, 'the missing folder dropped from the recent buttons', 8000).catch(() => {});
-        const tb = await ev(`[...document.querySelectorAll('#launch-team-dir-recents button')].map(b => b.dataset.dir)`);
+        await waitFor(`!!document.getElementById('btn-browse-team') && document.getElementById('btn-browse-team').getClientRects().length > 0`, 'step 1 with Browse', 8000);
+        await waitFor(`!Object.keys(localStorage).some(k => k.includes('coral-recent-dirs') && localStorage.getItem(k).includes(${JSON.stringify(GONE)}))`, 'the dialog drops the missing recent folder', 8000).catch(() => {});
+        await ev(`document.getElementById('btn-browse-team').click(); true`); // task #24358: the recent folders are in Browse
+        await waitFor(`!document.querySelector('#dir-browser-team .dir-browser-recent[data-dir=${JSON.stringify(GONE)}]') && !!document.querySelector('#dir-browser-team .dir-browser-recent')`, 'the missing folder dropped from the recent folders', 8000).catch(() => {});
+        const tb = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(b => b.dataset.dir)`);
         check(JSON.stringify(tb) === JSON.stringify([EXISTS]), `New team shows only the recent folder that exists: ${JSON.stringify(tb)}`);
         const fresh = async recents => { // a returning person: a new page whose browser still holds these recent folders
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -132,7 +135,7 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
         };
         await fresh([GONE]); await installNT(ev); await openNewTeam(ev, waitFor);
         await waitFor(`/[\\\\/]Coral[\\\\/]demo-team/.test(document.getElementById('launch-team-dir').value)`, 'the first folder offered once the stale one is dropped', 8000).catch(() => {});
-        const tf = await ev(`({ value: document.getElementById('launch-team-dir').value, buttons: document.querySelectorAll('#launch-team-dir-recents button').length })`);
+        const tf = await ev(`({ value: document.getElementById('launch-team-dir').value, buttons: document.querySelectorAll('#dir-browser-team .dir-browser-recent').length })`);
         check(/[\\/]Coral[\\/]demo-team$/.test(tf.value) && tf.buttons === 0, `a person left with only a missing folder is offered the first team's folder, no buttons: ${JSON.stringify(tf)}`);
         // the same for New agent's folder step
         await fresh([EXISTS, GONE]); await installNA(ev); await openNewAgent(ev, waitFor);

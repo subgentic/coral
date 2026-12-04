@@ -12,7 +12,15 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const shotDir = process.env.CORAL_SCREENSHOT_DIR;
-    const shot = async name => { if (!shotDir) return; fs.mkdirSync(shotDir, { recursive: true }); await Page.bringToFront(); await settle(300); const { data } = await Page.captureScreenshot({ format: 'png', fromSurface: true, captureBeyondViewport: false }); fs.writeFileSync(path.join(shotDir, name + '.png'), Buffer.from(data, 'base64')); };
+    const shot = async name => { // each picture of the dialog in dark and light (task #24358's side-by-side with the mock)
+        if (!shotDir) return; fs.mkdirSync(shotDir, { recursive: true }); await Page.bringToFront();
+        for (const theme of ['dark', 'light']) {
+            await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`); await settle(300);
+            const r = await ev(`(() => { const e = document.querySelector('#launch-modal [role=dialog]') || document.getElementById('launch-modal'), b = e.getBoundingClientRect(); return { x: Math.max(0, b.x), y: Math.max(0, b.y), width: Math.min(b.width, innerWidth), height: Math.min(b.height, innerHeight) }; })()`);
+            const { data } = await Page.captureScreenshot({ format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...r, scale: 1 } }); fs.writeFileSync(path.join(shotDir, `${name}-${theme}.png`), Buffer.from(data, 'base64'));
+        }
+        await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
+    };
     const dlg = `document.querySelector('#launch-step-team')`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -37,22 +45,25 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await ev(`!!document.getElementById('launch-team-trust')`), false, at + 'no Trust switch');
             // point 4 and 11: no "Choose a starting team" heading; one help line per field
             assert.ok(!/Choose a starting team/.test(await ev(`document.getElementById('launch-modal').textContent`)), at + 'no "Choose a starting team" heading');
-            // point 6: two choices, a new folder is the default
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#team-where .team-where-title')].map(e => e.textContent)`), ['A new folder', 'A project I already have'], at + 'the two choices');
-            assert.equal(await ev(`document.querySelector('#team-where input[value=new]').checked`), true, at + 'a new folder is the default');
-            assert.equal(await ev(`document.getElementById('team-where-existing').hidden`), true, at + 'recent folders and Browse wait under the second choice');
+            // task #24358 (mock v4): one question, the folder Coral makes as a path with Browse beside it, nothing else to pick
+            assert.equal(await ev(`document.querySelector('#team-where legend').textContent`), 'Where does this team work?', at + 'the one question');
+            assert.equal(await ev(`document.querySelectorAll('#team-where input[type=radio]').length`), 0, at + 'no radio choices');
+            assert.equal(await ev(`(() => { const b = document.getElementById('btn-browse-team'); return b.getClientRects().length > 0 && b.closest('.team-where-field') === document.getElementById('team-where-path').closest('.team-where-field'); })()`), true, at + 'Browse is on the path row');
+            assert.equal(await txt('#team-where-hint'), 'Coral makes this folder and starts git in it.', at + 'the line under the row');
             await ev(`(() => { const n = document.getElementById('team-board-name'); n.value = 'harbor-web'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await settle(300);
             await shot(`step1-${width}`);
-            await ev(`document.querySelector('#team-where input[value=existing]').click(); true`); await settle(400);
-            // point 5: recent folders by name with the path under it; no branch or state words
-            const recents = await ev(`[...document.querySelectorAll('#launch-team-dir-recents button')].map(b => [b.querySelector('.team-where-recent-name').textContent, b.querySelector('.team-where-recent-path').textContent])`);
-            assert.deepEqual(recents, [['harbor-web', '/work/harbor-web'], ['notes', '/work/notes']], at + 'recent folders by name, path under: ' + JSON.stringify(recents));
+            assert.equal(await txt('#team-where-path'), '~/Coral/harbor-web', at + 'the path follows the team name');
+            // the recent folders are the picker's: by name with the path, the home folder not offered
+            await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(500);
+            const recents = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(b => [b.querySelector('.dir-name').textContent, b.dataset.dir])`);
+            assert.deepEqual(recents, [['harbor-web', '/work/harbor-web'], ['notes', '/work/notes']], at + 'recent folders by name in Browse: ' + JSON.stringify(recents));
             assert.ok(!/detached|changed|behind/.test(await ev(`document.getElementById('team-where').textContent`)), at + 'no detached, N changed or N behind');
             // point 7: no setup check when nothing needs the person
             assert.equal(await ev(`(() => { const w = document.querySelector('[data-launch-where="team"]'); return !!w && !w.hidden && w.getClientRects().length > 0; })()`), false, at + 'no setup check shown: ' + await ev(`(document.querySelector('[data-launch-where="team"]') || {}).textContent`));
-            await ev(`document.querySelector('#launch-team-dir-recents button').click(); true`); await settle(500);
+            await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`); await settle(600);
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/work/harbor-web');
+            assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ~/Coral/harbor-web instead', at + 'the line after a folder is picked, with the way back');
             assert.match(await txt('#launch-team-trust-line'), /^Agents can run commands and change files in this folder\./, at + 'the plain line says what agents can do there');
             await shot(`step1-project-${width}`);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, at + 'Next goes to members', 8000); await settle(500);

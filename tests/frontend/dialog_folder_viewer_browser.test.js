@@ -52,10 +52,9 @@ const MD = '# Report title\n\nSome **bold** text.\n\n## A second heading\n\n- on
             await ev(`document.querySelector('#launch-modal .launch-back-btn, #launch-agent-back, [data-on-click="m-select-launch-type"][data-arg="back"]').click(); true`);
             await ev(`(() => { const c = [...document.querySelectorAll('#launch-modal button')].find(b => /new team/i.test(b.textContent)); if (c) c.click(); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, at + 'New team step 1', 8000);
-            // task #24302: New team has no folder field to sit beside; Browse is under "A project I already have", with the recent folders
-            await ev(`document.querySelector('#team-where input[value=existing]').click(); true`);
-            const t = await ev(`(() => { const b = document.getElementById('btn-browse-team'); return { inChoice: !!b.closest('#team-where-existing'), shown: b.getClientRects().length > 0, text: b.textContent.trim() }; })()`);
-            assert.ok(t.inChoice && t.shown && /^Browse/.test(t.text), at + 'New team: Browse is under "A project I already have": ' + JSON.stringify(t));
+            // task #24358: New team has no folder field to sit beside; Browse is on the one row with the path, always
+            const t = await ev(`(() => { const b = document.getElementById('btn-browse-team'); return { inChoice: !!b.closest('.team-where-field'), shown: b.getClientRects().length > 0, text: b.textContent.trim() }; })()`);
+            assert.ok(t.inChoice && t.shown && /^Browse/.test(t.text), at + 'New team: Browse is on the path row: ' + JSON.stringify(t));
             await shot(`launch-team-${w}`);
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); window.showOpenFolderModal(); true`);
             await waitFor(`!!document.getElementById('open-folder-modal') && getComputedStyle(document.getElementById('open-folder-modal')).display !== 'none'`, at + 'Open folder', 8000);
