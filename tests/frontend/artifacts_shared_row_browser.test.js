@@ -109,6 +109,7 @@ const WORLD = `(() => {
     await waitFor(`!!document.querySelector('.ia-table .ir-goal .ir-agent') && [...document.querySelectorAll('.ia-table .ir-goal .ir-status')].some(n=>n.textContent==='Active')`,'real goal metadata in group heads',6000);
     assert.ok(await ev(`[...document.querySelectorAll('.ia-table .artifact-goal-caption')].every(n=>/artifacts?/.test(n.textContent))`),'group head artifact summary');
     assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].some(n=>n.textContent.includes('No goal')&&!n.querySelector('.ir-kind-goal,.ir-flag'))`),'No goal has no goal flag');
+    assert.ok(await ev(`(()=>{const heads=[...document.querySelectorAll('.artifact-goal-head')].filter(n=>!n.textContent.includes('No goal'));return heads.length>0&&heads.every(n=>!n.querySelector('[data-ir-ctl=select]'))&&!!document.querySelector('.artifact-child [data-ir-ctl=select]');})()`),'a goal head has no checkbox; its files keep theirs (task #24167)');
     assert.ok(await ev(`[...document.querySelectorAll('.artifact-goal-head')].every(n=>n.querySelector('.ir-team .team-label-link'))`),'goal heads retain Team links');
     assert.ok(await ev(`[...document.querySelectorAll('.artifact-child .ir-name-cell')].every(n=>getComputedStyle(n,'::after').content==='none')`),'child rails have no horizontal tick');
     await shot('artifacts-grouped-'+width+'-'+theme);
