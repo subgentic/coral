@@ -39,7 +39,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
             // 1. the question: every empty point and its words open it, with the hand over each
             const q = await ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
-                const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: g.left + 160 }; break; }
+                const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, Math.min(n.textContent.length - 1, 24)); range.setEnd(n, Math.min(n.textContent.length, 25)); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; break; }
                 return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2 }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
             const points = [
                 ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', q.box.rt - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
@@ -60,10 +60,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
             // 3. a drag that selects words opens nothing
             await reset();
+            // across the same line of one text node (measured: x2 is the 25th letter), in small steps as a hand moves: one long jump left Linux Chrome with no selection
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x, y: q.word.y }); await press(q.word.x, q.word.y, 'mousePressed');
-            await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x2, y: q.word.y, button: 'left', buttons: 1 }); await press(q.word.x2, q.word.y, 'mouseReleased');
+            for (let i = 1; i <= 12; i++) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x + (q.word.x2 - q.word.x) * i / 12, y: q.word.y, button: 'left', buttons: 1 });
+            await press(q.word.x2, q.word.y, 'mouseReleased');
             await ev(`new Promise(r => setTimeout(() => r(true), 400))`); // sleep-ok: a dialog the drag wrongly opened has had time to come
-            check(await ev(`String(getSelection()).length > 3`), `${tag}: the drag selected words`);
+            const sel = await ev(`String(getSelection())`); check(sel.length > 3, `${tag}: the drag selected words: ${JSON.stringify({ sel, word: q.word })}`);
             check(!(await ev(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`)), `${tag}: a drag that selects words does not open the question`);
 
             // 4. a file row: empty points open it in the viewer, with the hand
