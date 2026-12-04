@@ -8,6 +8,7 @@ import { isHub } from './server_base.js';
 import { state } from './state.js';
 
 let _view = null;
+const ASK_NOTE = "Each agent will ask before it uses this folder's own settings and tools.";
 
 let _trustTimer = null, _trustGeneration = 0, _trustNote = '', _choicePath = '';
 let _trustFor = ''; // the folder the person chose: the one folder the launch trusts for the agents (#11889; task #24302: the toggle is gone, choosing the folder is the trust)
@@ -30,15 +31,15 @@ export function scheduleFolderTrust(event) {
     clearTimeout(_trustTimer); const generation = ++_trustGeneration;
     _trustFor = ''; _trustNote = ''; _view?.refresh();
     if (!chosen || isHub() || d.dataset.dirServer) return;
-    _choicePath = dir; _trustFor = dir; _view?.refresh();
+    _choicePath = dir; // nothing is trusted until the probe has answered and found the folder clean (Security's MUST, task #24302)
     _trustTimer = setTimeout(async () => {
-        const result = await probeTrust(dir); // unchecked: the choice stands
+        const result = await probeTrust(dir);
         if (generation !== _trustGeneration || d.value.trim() !== dir) return;
-        if (result?.refused) { _trustFor = ''; _trustNote = String(result.refused); _view?.refresh(); return; } // a shared place such as /tmp: the server will not trust it, so nothing is sent, and the line says why
+        if (result?.refused) { _trustNote = String(result.refused); _view?.refresh(); return; } // a shared place such as /tmp: the server will not trust it, so nothing is sent, and the line says why
         const names = ['.claude/settings.json', '.claude/settings.local.json', '.mcp.json', '.codex/config.toml'];
         const checked = result?.checked === true && result.files && names.every(name => typeof result.files[name] === 'boolean');
-        const found = checked ? names.filter(name => result.files[name]) : [];
-        _trustNote = found.length ? 'This folder has its own settings and tools (' + found.join(', ') + '); they run with the agents.' : '';
+        if (checked && !names.some(name => result.files[name])) _trustFor = dir; // the probe answered and found none of the four files: the choice is the trust
+        else _trustNote = ASK_NOTE; // files found, or the probe failed or timed out: no trust, each agent asks for itself
         _view?.refresh();
     }, 400);
 }

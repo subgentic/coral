@@ -59,7 +59,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             // point 3: Run settings is a closed expander with its current values on one line
             const runs = await ev(`(() => { const d = document.getElementById('team-runs-panel'); return { tag: d.tagName, open: d.open, values: document.getElementById('team-runs-values').textContent.trim() }; })()`);
             assert.ok(runs.tag === 'DETAILS' && runs.open === false && /·/.test(runs.values), at + 'Run settings is closed with its values on one line: ' + JSON.stringify(runs));
-            await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`); await settle(600); await shot(`step2-${width}`);
+            await settle(600); await shot(`step2-${width}`);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start'`, at + 'Next goes to start', 8000); await settle(500);
             // points 8-12: Launch is on with no goal; no goal switch, no Additional instructions, no Teach link; Advanced divider with Skills below Start
             const s3 = await ev(`(() => ({ go: document.getElementById('launch-team-go').disabled, goal: document.getElementById('team-goal').value, teach: /Teach me Coral/.test(document.getElementById('launch-modal').textContent), save: /Also save this as the team/.test(document.getElementById('launch-modal').textContent), extra: /Additional instructions/.test(document.getElementById('launch-modal').textContent),
@@ -67,7 +67,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(s3.go, false, at + 'Launch team is on with an empty box'); assert.equal(s3.goal, '');
             assert.ok(!s3.teach && !s3.save && !s3.extra, at + 'no Teach link, goal switch or Additional instructions: ' + JSON.stringify(s3));
             assert.deepEqual(s3.tabs, ['Start', '--Advanced', 'Workflow', 'Health check', 'Messaging', 'Skills'], at + 'Start, then the Advanced divider with the rest under it');
-            await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`); await settle(600); await shot(`step3-${width}`);
+            await settle(600); await shot(`step3-${width}`);
             await ev(`document.getElementById('launch-team-go').click(); true`);
             await waitFor(`window.__launches.length === 1`, at + 'the launch request', 8000);
             const q = await ev(`window.__launches[0]`);
