@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/safefs"
 )
 
 // trustPreviewRoute: GET, PUT and DELETE /api/artifacts/{id}/trust-preview[?doc=<document id>][&board=<board>] (#14730, design v3, Security's conditions; #622, design revision 4).
@@ -127,20 +129,21 @@ func documentsOfDigest(coralDir, digest string) []digestDoc {
 	for _, r := range recordsOfDigest(coralDir, digest) {
 		out = append(out, digestDoc{doc: docIDOf(r.rec), board: r.rec.Board})
 	}
-	boards, err := os.ReadDir(filepath.Join(coralDir, "artifacts", "received"))
+	received := filepath.Join(coralDir, "artifacts", "received")
+	boards, err := os.ReadDir(received)
 	if err != nil {
 		return out
 	}
+	root, err := safefs.OpenRoot(received) // a row is read inside the received folder, a regular file, never through a link, at most maxArtifactMetaBytes
+	if err != nil {
+		return out
+	}
+	defer root.Close()
 	for _, b := range boards {
 		if !b.IsDir() || !boardDirName.MatchString(b.Name()) {
 			continue
 		}
-		path := filepath.Join(coralDir, "artifacts", "received", b.Name(), digest+".json")
-		st, err := os.Lstat(path)
-		if err != nil || !st.Mode().IsRegular() || st.Size() > maxArtifactMetaBytes { // never through a link
-			continue
-		}
-		data, err := os.ReadFile(path)
+		data, err := root.ReadFile(filepath.Join(b.Name(), digest+".json"), maxArtifactMetaBytes)
 		var rec crossTeamArtifactRecord
 		if err != nil || json.Unmarshal(data, &rec) != nil || rec.ID != digest {
 			continue
