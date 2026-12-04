@@ -17,10 +17,10 @@ const BASE = require('./test_base').BASE;
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installNT(ev);
         await stubModels(ev); await openNewTeam(ev, waitFor);
         await t.to(3);
-        await S.run('Start tab: What should the team work on? and Additional instructions span the pane under their label, not the right column only (#8479)', async () => {
+        await S.run('Start tab: What should the team work on? spans the pane under its label, not the right column only (#8479; Additional instructions is gone, task #24302)', async () => {
             await tab('Start');
-            const r = await ev(`(() => { const d = window.__nt.dlg(${N.team}); return ['team-goal', 'team-custom-instructions'].map(id => { const t = document.getElementById(id), row = t && t.closest('.sv-row'); if (!t || !row) return null; const a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); return { id, left: Math.round(a.left - b.left), right: Math.round(b.right - a.right) }; }); })()`);
-            for (const x of r) { assert.ok(x, 'both text areas are on the Start tab'); assert.ok(x.left <= 2 && x.right <= 2, `${x.id} spans its row (left gap ${x.left}, right gap ${x.right})`); }
+            const r = await ev(`(() => { const d = window.__nt.dlg(${N.team}); return ['team-goal'].map(id => { const t = document.getElementById(id), row = t && t.closest('.sv-row'); if (!t || !row) return null; const a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); return { id, left: Math.round(a.left - b.left), right: Math.round(b.right - a.right) }; }); })()`);
+            for (const x of r) { assert.ok(x, 'the text area is on the Start tab'); assert.ok(x.left <= 2 && x.right <= 2, `${x.id} spans its row (left gap ${x.left}, right gap ${x.right})`); }
         });
         await S.run('Health check (a settings_view, #8455): no (i) icons, a line for each switch, the dependent rows off until Send health check is on', async () => {
             await tab('Health check');
@@ -45,11 +45,11 @@ const BASE = require('./test_base').BASE;
             assert.ok(r.font && !/mono|courier/i.test(r.font), `the prompt is in the product font (got ${r.font})`);
             await mem.cancel(); await settle(250);
         });
-        await S.run('at 200% text the heading "Choose a starting team" stays whole and its line wraps under it', async () => {
+        await S.run('at 200% text the help line over the template cards ("Pick a template, then edit its members.") wraps inside the dialog (the heading is gone, task #24302)', async () => {
             await ev(`document.documentElement.style.fontSize = '200%'; true`); await settle(300);
-            const r = await ev(`(() => { const d = window.__nt.dlg(${N.team}); const lab = [...d.querySelectorAll('.team-pick-heading')].filter(window.__na.vis).find(l => /Choose a starting team/i.test(l.textContent)); if (!lab) return null; const rects = [...lab.getClientRects()]; const lh = parseFloat(getComputedStyle(lab).lineHeight) || lab.getBoundingClientRect().height; return { lines: rects.length, h: Math.round(lab.getBoundingClientRect().height), lh: Math.round(lh) }; })()`);
-            assert.ok(r, 'the heading is there'); assert.equal(r.lines, 1, `the heading is one box (${JSON.stringify(r)})`);
-            assert.ok(r.h <= r.lh * 2 + 2, `the heading wraps at most once at 200% (height ${r.h}, line ${r.lh})`);
+            const r = await ev(`(() => { const d = window.__nt.dlg(${N.team}); const lab = [...d.querySelectorAll('.team-pick-sub')].filter(window.__na.vis).find(l => /Pick a template/i.test(l.textContent)); if (!lab) return null; const rects = [...lab.getClientRects()]; const lh = parseFloat(getComputedStyle(lab).lineHeight) || lab.getBoundingClientRect().height; return { lines: rects.length, h: Math.round(lab.getBoundingClientRect().height), lh: Math.round(lh) }; })()`);
+            assert.ok(r, 'the help line is there'); assert.equal(r.lines, 1, `the help line is one box (${JSON.stringify(r)})`);
+            assert.ok(r.h <= r.lh * 3 + 2, `the help line wraps at most twice at 200% (height ${r.h}, line ${r.lh})`);
         });
         S.finish();
     } finally { await client.close(); }

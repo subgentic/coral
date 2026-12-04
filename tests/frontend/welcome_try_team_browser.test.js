@@ -22,13 +22,7 @@ const BASE = require('./test_base').BASE;
         const models = await ev(`import((window.__coralStatic || '/static/') + 'agent_config_form.js').then(m => [...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => m.getAgentConfig(r.dataset.acfId).model || ''))`);
         assert.deepEqual(models, ['opus', 'sonnet', 'sonnet'], 'the Orchestrator runs on the opus alias, Lead Dev and QA on the sonnet alias, none on Default: ' + JSON.stringify(models));
         assert.equal(await ev(`document.getElementById('team-goal').value`), '', 'the first-task box opens empty (task #22821)');
-        await waitFor(`!!document.querySelector('.team-teach-link')`, 'the Teach me Coral instead link');
-        await ev(`document.querySelector('.team-teach-link').click(); true`);
-        await waitFor(`document.getElementById('team-goal').value.length > 20`, 'the link writes the tutorial');
-        const task = await ev(`document.getElementById('team-goal').value`);
-        assert.match(task, /teaching me how to use Coral and how to work with an agent team/, task);
-        assert.match(task, /Load the Getting started skill first/, task);
-        assert.match(task, /questions with buttons/, task);
+        assert.equal(await ev(`!!document.querySelector('.team-teach-link')`), false, 'no Teach me Coral instead link (task #24302): the box stays empty, and the Orchestrator, which carries the tour skill, introduces itself');
         // #18808 (the Operator: "should this go for every member?"): the tour's guide is the Orchestrator's own skill; 'Skills for every member' starts with nothing chosen.
         await waitFor(`document.querySelectorAll('#team-skills-host .skills-pick').length > 0`, 'the skills list is drawn');
         assert.equal(await ev(`document.querySelectorAll('#team-skills-host input[type=checkbox]:checked').length`), 0, 'nothing is ticked under Skills for every member');
@@ -36,14 +30,12 @@ const BASE = require('./test_base').BASE;
         assert.ok(guideId, 'the getting-started-team skill is approved on this server');
         await waitFor(`(() => { const r = [...document.querySelectorAll('#team-agents-list .team-agent-row')].find(x => /Orchestrator/.test(x.querySelector('.team-agent-role-name').textContent)); return !!r && (r.dataset.skills || '').includes(${JSON.stringify(guideId)}); })()`, 'the Orchestrator carries the guide as its own skill');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].filter(r => !/Orchestrator/.test(r.querySelector('.team-agent-role-name').textContent)).map(r => r.dataset.skills || '')`), ['', ''], 'Lead Dev and QA carry no skill');
-        assert.equal(await ev(`!!document.getElementById('team-save-goal')?.checked`), false, 'a tour is not a goal: the first task is not saved as one');
         await ev(`window.hideLaunchModal(); true`);
         await ev(`document.querySelector('.sidebar-new-btn-full[data-arg="team"]').click(); true`);
         await waitFor(`!!document.querySelector('#team-goal') && document.querySelectorAll('#team-agents-list .team-agent-row').length > 0`, 'plain New team opens');
         const plain = await rows();
         assert.deepEqual(plain, ['Orchestrator', 'Lead', 'Reviewer'], 'plain New team keeps the default members: ' + JSON.stringify(plain));
         assert.equal(await ev(`document.getElementById('team-goal').value`), '', 'and an empty first task');
-        assert.equal(await ev(`document.getElementById('team-save-goal')?.checked`), true, 'and saves the goal as before');
         // #18747: the tour team runs on the provider the person set as their default: Orchestrator on its top model, Lead Dev and QA on its everyday one.
         const cfgs = () => ev(`import((window.__coralStatic || '/static/') + 'agent_config_form.js').then(m => [...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const c = m.getAgentConfig(r.dataset.acfId); return [c.agentType, c.model || '']; }))`);
         const tour = async type => {

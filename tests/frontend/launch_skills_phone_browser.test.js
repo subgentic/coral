@@ -46,7 +46,15 @@ const SKILLS = [
         };
 
         await ev(`window.showLaunchModal(); window._selectLaunchType('team'); true`);
-        await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none' && !document.getElementById('team-skills-row').hidden`, 'the team step with its skills row', 8000);
+        await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none' && !!document.getElementById('launch-team-dir')`, 'the team step', 8000);
+        // the skills moved to Launch options > Advanced > Skills (task #24302): step 3, its Skills tab
+        await ev(`(() => { const n = document.getElementById('team-board-name'); n.value = 'skills-phone'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        for (const stage of ['members', 'start']) {
+            await ev(`import((window.__coralStatic || '/static/') + 'team_dialogs.js').then(m => m.teamStepMove(1)); true`);
+            await waitFor(`document.getElementById('launch-step-team').dataset.stage === '${stage}'`, `team step ${stage}`, 8000);
+        }
+        await ev(`(() => { const b = [...document.querySelectorAll('#team-start-host [role=tab]')].find(x => x.getAttribute('aria-label') === 'Skills' || /^Skills/.test(x.textContent.trim())); b.click(); return true; })()`);
+        await waitFor(`!document.getElementById('team-skills-row').hidden && !!document.querySelector('#team-skills-host details')`, 'the Skills tab shows the skills row', 8000);
         const team = await measure('team-skills-host');
         await new Promise(r => setTimeout(r, 300)); // sleep-ok: the opened list is laid out
         await shot('skills-team-390');

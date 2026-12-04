@@ -23,9 +23,12 @@ const N = {
     teamName: /^Team name/i, folder: /^Folder/i, recents: /^Recent folders$/i, machine: /^Computer$/i, address: /^Another computer's address$/i,
     template: /template/i, bulk: /^Workers' model/i, orchBulk: /^Orchestrators' model/i, section: /section$/i,
     cancel: /^Cancel$/i, back: /^Back$/i, next: /^Next$/i, launch: /^Launch team$/i, save: /^Save member$/i, addMember: /^\+?\s*Add member$/i, addOrch: /^Add Orchestrator$/i,
-    tabs: ['Start', 'Workflow', 'Health check', 'Messaging'], memberTabs: ['Agent', 'Permissions', 'Skills', 'Advanced'], // the sections of a member's settings page; its role and prompt are the persona page before it (#7861)
+    tabs: ['Start', 'Workflow', 'Health check', 'Messaging', 'Skills'], memberTabs: ['Agent', 'Permissions', 'Skills', 'Advanced'], // the sections of a member's settings page; its role and prompt are the persona page before it (#7861)
 };
-const stepLine = ev => ev(`(() => { const d = window.__nt.dlg(${N.team}); if (!d) return ''; const hits = [...d.querySelectorAll('*')].filter(window.__na.vis).map(e => window.__na.text(e)).filter(t => /^Step \\d of 3: /.test(t)); hits.sort((a, b) => a.length - b.length); return hits[0] || ''; })()`);
+// The step the dialog is on, said as the suites always read it ("Step 2 of 3: Members"): the step line shows names without numbers now (task #24302), so the number is the open step's place in it and the words are the old ones.
+const STEP_WORDS = ['Your team', 'Members', 'Start and team settings'];
+const STEP_JS = `(() => { const d = window.__nt.dlg(${N.team}); if (!d) return ''; const nav = d.querySelector('#team-step-nav'); const items = nav ? [...nav.querySelectorAll('span:not(.team-step-sep):not(.team-step-tick), strong')].filter(e => !e.closest('.team-step-tick')) : []; const at = items.findIndex(e => e.getAttribute('aria-current') === 'step'); return at < 0 ? '' : 'Step ' + (at + 1) + ' of 3: ' + ${JSON.stringify(STEP_WORDS)}[at]; })`;
+const stepLine = ev => ev(`(${STEP_JS})()`);
 // Open New team as a person does: the Launch dialog, then the Team choice.
 async function openNewTeam(ev, waitFor) {
     await ev(`(async () => { await window.showLaunchModal(); const c = document.querySelector('#launch-step-chooser [data-arg="team"]'); if (c && c.getClientRects().length) c.click(); return true; })()`);
@@ -40,7 +43,7 @@ const T = (ev, waitFor) => {
         type: (sel, rx, v, within = N.team) => ev(`(() => { const e = window.__nt.find(window.__nt.dlg(${within}), ${JSON.stringify(sel)}, ${rx}); if (!e) return false; e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`),
         has: (sel, rx, within = N.team) => ev(`!!window.__nt.find(window.__nt.dlg(${within}), ${JSON.stringify(sel)}, ${rx})`),
         pick: async (rx, text, within = N.team) => { if (rx === N.template) await openMore(); return ev(`(() => { const s = window.__nt.find(window.__nt.dlg(${within}), 'select', ${rx}); if (!s) return false; const o = [...s.options].find(o => ${text}.test(o.textContent)); if (!o) return false; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`) },
-        step: n => waitFor(`/^Step ${n} of 3/.test((() => { const d = window.__nt.dlg(${N.team}); return d ? [...d.querySelectorAll('*')].filter(window.__na.vis).map(e => window.__na.text(e)).filter(x => /^Step \\d of 3: /.test(x)).sort((a, b) => a.length - b.length)[0] || '' : ''; })())`, `step ${n} of 3`, 5000),
+        step: n => waitFor(`/^Step ${n} of 3/.test((${STEP_JS})())`, `step ${n} of 3`, 5000),
         // to(n): fills what each step needs and presses Next; a step that does not come up says which one, so a setup that fails is not swallowed (#7511: new_team_members had 4 of 9 scenarios red on Windows with an empty log).
         to: async (n, { name = 'alpha', folder = '/work/payments-app', template, task = 'Build a small invoice calculator with tests and a README' } = {}) => { // task: step 3's first-task box opens empty and Launch team is off until it has words (task #22821); '' leaves it empty
             const need = async (ok, what) => assert_(await ok, `the setup to step ${n} did not come up: ${what}`);

@@ -63,11 +63,8 @@ const BASE = require('./test_base').BASE;
         await mem.setRole('Writer'); await mem.section('Agent'); await settle(300); await setProvider('Codex');
         await mem.save(); await settle(400);
 
-        // S10: the goal switch off, with Require a goal on (a new team's default)
+        // S10 (the goal switch) is gone: the first task is always the team's goal (task #24302)
         await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await settle(300);
-        await ev(`(() => { const s = document.getElementById('team-save-goal'); if (s.checked) s.click(); return true; })()`); await settle(300);
-        const goalLine = await ev(`document.getElementById('team-goal-state').textContent`);
-        check(/requires a goal/i.test(goalLine) && /still gets one/i.test(goalLine), `S10: Off says the first task still gets a goal, since the team requires one: ${goalLine}`);
 
         await t.click('button', N.launch);
         await waitFor(`window.__qa.launch.length === 1`, 'the launch request', 6000);

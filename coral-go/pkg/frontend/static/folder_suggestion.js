@@ -47,6 +47,18 @@ export function offerSuggestion(input, line, name, { afterCoralMade = false } = 
     showLine(input, line, true);
 }
 
+/** "A new folder" (New team, task #24302): the field is <root>/Coral/<name>, a name no recent folder uses, whatever else was in the field. Coral makes it at the launch (create_dir). */
+export function setNewFolder(input, name, line) {
+    if (!input) return;
+    const dir = freshFolder(input.dataset.coralRoot, name, getRecentDirs(LOCAL_SERVER));
+    if (!dir) return;
+    const same = input.value.trim() === dir && input.dataset.suggested === dir;
+    input.value = dir; input.dataset.suggested = dir;
+    input.onfocus = () => input.dataset.suggested === input.value && input.select();
+    if (!same) input.dispatchEvent(new Event('input', { bubbles: true }));
+    showLine(input, line, true);
+}
+
 /** The folder said with ~ for the home folder on macOS and Linux; on Windows, where ~ is not a convention, as the field holds it (C:\\Users\\name\\Coral\\team): the operator's rule (#11865, v2.0.29's Windows red). */
 export function tildeFolder(root, value) {
     const r = String(root || '').replace(/\/+$/, '');

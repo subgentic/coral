@@ -39,23 +39,25 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.ok(await ev(`!!window.__nt.dlg(${N.team})`), 'no role=dialog named "New team"');
             assert.match(await stepLine(ev), /^Step 1 of 3: Your team/);
         });
-        await S.run('step 1: Team name and Folder say Required in words and aria-required, Browse, Cancel and Next, no Back, no tabs, no Machine with one machine, no Launch', async () => {
-            for (const [sel, rx, what] of [['input', N.teamName, 'Team name'], ['input', N.folder, 'Folder']]) {
-                assert.ok(await t.has(sel, rx), `${what} field`);
-                assert.ok(await ev(`(() => { const i = window.__nt.find(window.__nt.dlg(${N.team}), ${JSON.stringify(sel)}, ${rx}); return i.required || i.getAttribute('aria-required') === 'true' || /required/i.test(window.__na.name(i)); })()`), `${what} is marked required (aria-required, required, or in its name)`);
-            }
+        await S.run('step 1: Team name says Required in words and aria-required; two choices for where the team works (a new folder, a project I already have); Cancel and Next, no Back, no tabs, no Machine with one machine, no Launch (task #24302)', async () => {
+            assert.ok(await t.has('input', N.teamName), 'Team name field');
+            assert.ok(await ev(`(() => { const i = window.__nt.find(window.__nt.dlg(${N.team}), 'input', ${N.teamName}); return i.required || i.getAttribute('aria-required') === 'true' || /required/i.test(window.__na.name(i)); })()`), 'Team name is marked required (aria-required, required, or in its name)');
             assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Required/, 'the word Required is on the page');
-            assert.ok(await t.has('button', /^Browse/i), 'Browse');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#team-where .team-where-title')].map(e => e.textContent)`), ['A new folder', 'A project I already have'], 'the two choices');
+            assert.equal(await ev(`document.querySelector('#team-where input[value=new]').checked`), true, 'a new folder is the default');
+            assert.ok(!(await t.has('button', /^Browse/i)), 'Browse is under "A project I already have", not on the page until that is chosen');
             for (const rx of [N.cancel, N.next]) assert.ok(await t.has('button', rx), `${rx}`);
             for (const rx of [N.back, N.launch]) assert.ok(!(await t.has('button', rx)), `no ${rx} on step 1`);
             assert.ok(!(await t.has('select', N.machine)), 'no Machine select with one machine');
             assert.ok(!(await ev(`!![...window.__nt.dlg(${N.team}).querySelectorAll('[role=tablist]')].filter(window.__na.vis).length`)), 'no tabs on step 1');
         });
-        await S.run('step 1: the three recent folders are a group named "Recent folders" that starts with "Recent:", and pressing one fills the folder', async () => {
-            const g = await ev(`(() => { const d = window.__nt.dlg(${N.team}); const g = [...d.querySelectorAll('[role=group]')].filter(window.__na.vis).find(e => ${N.recents}.test(window.__na.name(e))); return g ? { text: window.__na.text(g), b: [...g.querySelectorAll('button')].map(x => window.__na.text(x)) } : null; })()`);
-            assert.ok(g, 'a role=group named "Recent folders"'); assert.match(g.text, /^Recent:/); assert.deepEqual(g.b, ['payments-app', 'website', 'docs']);
-            await t.click('button', /^payments-app$/);
-            assert.equal(await ev(`window.__nt.find(window.__nt.dlg(${N.team}), 'input', ${N.folder}).value`), '/work/payments-app');
+        await S.run('step 1: "A project I already have" lists the recent folders by name with the path under it, Browse beside them, and pressing one fills the folder', async () => {
+            await ev(`document.querySelector('#team-where input[value=existing]').click(); true`);
+            const g = await ev(`(() => { const d = window.__nt.dlg(${N.team}); const g = [...d.querySelectorAll('[role=group]')].filter(window.__na.vis).find(e => ${N.recents}.test(window.__na.name(e))); return g ? [...g.querySelectorAll('button')].map(x => [x.querySelector('.team-where-recent-name').textContent, x.querySelector('.team-where-recent-path').textContent]) : null; })()`);
+            assert.deepEqual(g, [['payments-app', '/work/payments-app'], ['website', '/work/website'], ['docs', '/work/docs']], 'a role=group named "Recent folders", each folder by name with its path under it: ' + JSON.stringify(g));
+            assert.ok(await t.has('button', /^Browse/i), 'Browse');
+            await t.click('button', /^payments-app/);
+            assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/work/payments-app');
         });
         await S.run('step 1: Next is always on; pressing it with something missing says the first thing wrong on one red line (and under the field), nothing before the first press', async () => {
             await reopen();
@@ -137,7 +139,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await t.click('button', /^Undo/i); await settle(250);
             assert.deepEqual(await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`), before, 'Undo restores the member in its place');
         });
-        await S.run('step 3 is "Step 3 of 3: Start and team settings": a vertical tablist Start, Workflow, Health check, Messaging (Start open), recap above Back, Cancel and Launch team, no Next', async () => {
+        await S.run('step 3 is "Step 3 of 3: Launch options": a vertical tablist Start, Workflow, Health check, Messaging, Skills (Start open), recap above Back, Cancel and Launch team, no Next', async () => {
             await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             assert.match(await stepLine(ev), /^Step 3 of 3: Start and team settings/);
             const tabs = await ev(`(() => { const tl = window.__nt.tablist(window.__nt.dlg(${N.team})); return tl ? { o: tl.getAttribute('aria-orientation'), t: [...tl.querySelectorAll('[role=tab]')].filter(window.__na.vis).map(x => ({ n: window.__na.name(x), s: x.getAttribute('aria-selected') })) } : null; })()`);
@@ -146,8 +148,8 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.ok(!(await t.has('button', N.next)), 'no Next on step 3'); await footer(N.launch, 'step 3');
             assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /alpha: \d+ members?, \/work\/payments-app/, 'the recap: "<team>: N members, <folder>"');
         });
-        await S.run('step 3 Start: What should the team work on? and Additional instructions; no team-wide Mode or Provider anywhere in the dialog', async () => {
-            for (const rx of [/^What should the team work on/i, /^Additional instructions/i]) assert.ok(await t.has('textarea', rx), `${rx}`);
+        await S.run('step 3 Start: What should the team work on? and no Additional instructions (task #24302); no team-wide Mode or Provider anywhere in the dialog', async () => {
+            assert.ok(await t.has('textarea', /^What should the team work on/i), 'the first-task box'); assert.ok(!(await t.has('textarea', /^Additional instructions/i)), 'no Additional instructions');
             assert.ok(!(await ev(`!!window.__nt.find(window.__nt.dlg(${N.team}), 'select, [role=radiogroup]', /^(Mode|Permission mode|Provider)$/i)`)), 'no team-wide Mode or Provider (each member has its own)');
         });
         S.finish();

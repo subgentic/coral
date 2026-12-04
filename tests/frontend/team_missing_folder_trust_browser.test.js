@@ -6,7 +6,7 @@ const BASE = require('./test_base').BASE;
 (async () => {
  const {client, Page, Emulation, ev, waitFor, PRELOAD, install} = await connect();
  const failures = [];
- const inspect = () => ev(`(() => { const t=document.getElementById('launch-team-trust'), l=document.getElementById('launch-team-trust-line'); return { toggle: !t.closest('.sv-row').hidden, line: !l.closest('.sv-row').hidden, text: l.textContent, warning: t.closest('.sv-row').textContent }; })()`);
+ const inspect = () => ev(`(() => { const l=document.getElementById('launch-team-trust-line'); return { toggle: !!document.getElementById('launch-team-trust'), line: !l.closest('.sv-row').hidden, text: l.textContent }; })()`);
  const shot = async name => {if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/'+name+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
  try {
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
@@ -17,7 +17,7 @@ const BASE = require('./test_base').BASE;
    await ev(`(async()=>{await window.showLaunchModal();window._selectLaunchType('team');return true;})()`);
    await waitFor(`document.getElementById('launch-step-team').dataset.stage==='team'`,'team folder step');
    const setDir = async (dir,suggested) => {
-    await ev(`(() => { const d=document.getElementById('launch-team-dir'); d.value=${JSON.stringify(dir)}; ${suggested?'d.dataset.suggested=d.value;':'delete d.dataset.suggested;'} d.dispatchEvent(new Event('input',{bubbles:true}));d.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+    await ev(`(() => { const d=document.getElementById('launch-team-dir'); d.dataset.whereMode=${JSON.stringify(suggested?'new':'existing')}; d.value=${JSON.stringify(dir)}; ${suggested?'d.dataset.suggested=d.value;':'delete d.dataset.suggested;'} d.dispatchEvent(new Event('input',{bubbles:true}));d.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
     // Next calls the same check immediately, avoiding dependence on the input debounce.
     await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(1))`);
     await ev(framesJs(4));
@@ -25,16 +25,16 @@ const BASE = require('./test_base').BASE;
    await ev(`(() => {const n=document.getElementById('team-board-name');n.value='folder-check';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
    await setDir('/home/test/Coral/folder-check',true);
    let v=await inspect();
-   if(v.toggle||!v.line||v.text!=='Coral will start these agents in this folder and try to record trust in their existing settings. Agents may still ask; you can answer together in Needs you.') failures.push(`${width}: suggested missing folder: ${JSON.stringify(v)}`);
+   if(v.toggle||!v.line||v.text!=='Agents can run commands and change files in this folder.') failures.push(`${width}: suggested missing folder: ${JSON.stringify(v)}`);
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await setDir('/work/new-team',false);
    v=await inspect();
-   if(!v.toggle||v.line||!v.warning.includes('Coral will not trust /work/new-team unless this is on')||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral creates this folder.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
+   if(v.toggle||!v.line||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral creates this folder.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await ev(`document.getElementById('launch-team-dir').scrollIntoView({block:'center'});true`);await shot(`team-new-folder-${width}`);
    await setDir('/work/existing',false); v=await inspect();
-   if(!v.toggle||v.line||!v.warning.includes('Coral will not trust /work/existing unless this is on')) failures.push(`${width}: existing folder: ${JSON.stringify(v)}`);
+   if(v.toggle||!v.line) failures.push(`${width}: existing folder: ${JSON.stringify(v)}`);
   }
-  assert.deepEqual(failures,[]);console.log('PASS suggested missing folder explains trust; typed new and existing folders keep consent');
+  assert.deepEqual(failures,[]);console.log('PASS suggested missing folder explains trust; typed new and existing folders say the same line, with no switch');
  } finally {await client.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

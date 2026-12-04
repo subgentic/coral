@@ -2,7 +2,6 @@
  * the address of another computer, and a git worktree with its base branch. The pieces other modules fill (the name's notice, Browse, the recent folders, the folder list) stay in the page
  * under their ids and are moved under their field (field.live); the fields keep their ids, so the rest of the dialog reads them as before. Step 3 is its own page (team_launch_settings.js). */
 import { mountSettingsView } from './settings_view.js';
-import { joinBrowse, FOLDER_ON_THIS_COMPUTER } from './dir_row.js';
 import { boardNameProblem } from './utils.js';
 import { onBuilt } from './lazy_dom.js';
 import { isHub } from './server_base.js';
@@ -10,44 +9,36 @@ import { state } from './state.js';
 
 let _view = null;
 
-let _trustTimer = null, _trustGeneration = 0, _defaultUsed = false, _trustNote = '', _choicePath = '';
-let _trustFor = ''; // the folder the person ticked "Trust this folder" for: a tick names its path, and is of no use for another
-
-
-/** A tick for one folder does not carry to another: when the folder is no longer the ticked one the switch goes back to off. */
-export function dropStaleTrustTick() {
-    const t = document.getElementById('launch-team-trust'), d = document.getElementById('launch-team-dir');
-    if (t && t.checked && (!d || d.value.trim() !== _trustFor)) { _view?.set('trust', false); _trustFor = ''; _defaultUsed = true; }
-}
+let _trustTimer = null, _trustGeneration = 0, _trustNote = '', _choicePath = '';
+let _trustFor = ''; // the folder the person chose: the one folder the launch trusts for the agents (#11889; task #24302: the toggle is gone, choosing the folder is the trust)
 
 /** A remembered folder is not consent. Reset every time the team form opens. */
 export function resetFolderTrust() {
-    clearTimeout(_trustTimer); _trustGeneration++; _defaultUsed = false; _trustFor = ''; _trustNote = ''; _choicePath = '';
-    _view?.set('trust', false);
+    clearTimeout(_trustTimer); _trustGeneration++; _trustFor = ''; _trustNote = ''; _choicePath = '';
+    _view?.refresh();
 }
 
-/** Only a person's new choice or Coral's own fresh suggestion gets a default.
- * Script/link/restored values do not. One debounce, and no late answer can
- * restore a tick the person removed or carry consent to another folder. */
+/** Choosing the folder is the trust (task #24302, the Operator's mock v6: "Choosing the folder is the trust"): a project folder the person picks launches trusted, as the old toggle did when it was on, and a folder Coral makes is the
+ * server's (create_dir). Only a person's own choice counts (a script, a link or a restored value gets none), set at once so a quick Launch carries it, and taken back if the server says the place is shared (the probe's refusal).
+ * The probe also names settings and tools the folder carries itself, so the one line says they run with the agents. */
 export function scheduleFolderTrust(event) {
     const d = document.getElementById('launch-team-dir'), dir = d?.value.trim();
-    const chosen = !!dir && (event?.isTrusted || d.dataset.trustChosen === dir || usesSuggestion(d));
+    const chosen = !!dir && (event?.isTrusted || d.dataset.trustChosen === dir) && !usesSuggestion(d);
     if (d) delete d.dataset.trustChosen;
     if (dir && dir === _choicePath) return;
     _choicePath = '';
     clearTimeout(_trustTimer); const generation = ++_trustGeneration;
-    dropStaleTrustTick(); _trustNote = ''; _view?.refresh();
-    if (!chosen || _defaultUsed || isHub() || d.dataset.dirServer) return;
-    _choicePath = dir;
+    _trustFor = ''; _trustNote = ''; _view?.refresh();
+    if (!chosen || isHub() || d.dataset.dirServer) return;
+    _choicePath = dir; _trustFor = dir; _view?.refresh();
     _trustTimer = setTimeout(async () => {
-        const result = await probeTrust(dir); // unchecked stays off
+        const result = await probeTrust(dir); // unchecked: the choice stands
         if (generation !== _trustGeneration || d.value.trim() !== dir) return;
-        if (result?.refused) { _trustNote = result.refused; _trustFor = ''; _defaultUsed = true; _view?.set('trust', false); _view?.refresh(); return; }
+        if (result?.refused) { _trustFor = ''; _trustNote = String(result.refused); _view?.refresh(); return; } // a shared place such as /tmp: the server will not trust it, so nothing is sent, and the line says why
         const names = ['.claude/settings.json', '.claude/settings.local.json', '.mcp.json', '.codex/config.toml'];
         const checked = result?.checked === true && result.files && names.every(name => typeof result.files[name] === 'boolean');
         const found = checked ? names.filter(name => result.files[name]) : [];
-        _trustNote = found.length ? 'This folder has its own settings and tools: ' + found.join(', ') + '; trusting lets them run.' : checked ? '' : 'The folder could not be checked. Tick only if you trust its settings and tools.';
-        if (checked && !found.length) { _defaultUsed = true; _trustFor = dir; _view?.set('trust', true); }
+        _trustNote = found.length ? 'This folder has its own settings and tools (' + found.join(', ') + '); they run with the agents.' : '';
         _view?.refresh();
     }, 400);
 }
@@ -55,26 +46,24 @@ export function scheduleFolderTrust(event) {
 /** Trust ticked on a folder already in the field: the server refuses a shared place, so untick and say why before Launch (#17339 F5). */
 const probeTrust = dir => fetch('/api/filesystem/trust-probe?path=' + encodeURIComponent(dir), { signal: AbortSignal.timeout(3000) }).then(r => r.json()).catch(() => null);
 
-/** True when the person ticked "Trust this folder" for the folder that is in the field now, and the switch shows: the one case the launch asks for trust (#11889). */
+/** True when the launch asks the server to trust the folder in the field now: the person chose it and the server did not refuse it (#11889). */
 export function trustTicked() {
-    const t = document.getElementById('launch-team-trust'), d = document.getElementById('launch-team-dir');
-    const row = t?.closest('.sv-row');
-    return !!(t && t.checked && d && row && !row.hidden && d.value.trim() === _trustFor);
+    const d = document.getElementById('launch-team-dir');
+    return !!(d && !isHub() && _trustFor && d.value.trim() === _trustFor);
 }
 
-/** True when the suggested folder is known to be there already: Coral makes none then, so it trusts nothing without the person's tick (#11889). */
-export function suggestionExists(input) { return !!input && input.dataset.exists === input.value.trim(); }
+/** The line under the folder choice: what an agent may do there, and (when the folder has its own settings and tools) what happens to them. */
+const trustLineText = () => 'Agents can run commands and change files in this folder.' + (_trustNote ? ' ' + _trustNote : '');
 
-const folderWillBeCreated = d => !!d && usesSuggestion(d) && !suggestionExists(d);
 
-/** Ask the machine whether the suggested folder exists and redraw the trust rows: the line "Coral will ... trust it for them" is for a folder Coral makes, not one that was already there. */
+/** Ask the machine whether the suggested folder exists (a folder that is there already is not "made"). */
 export async function syncSuggestionExists() {
     const d = document.getElementById('launch-team-dir');
     if (!d) return;
     const dir = d.value.trim();
     if (!usesSuggestion(d)) { delete d.dataset.exists; _view?.refresh(); return; }
     let exists = false;
-    try { exists = (await fetch('/api/filesystem/list?path=' + encodeURIComponent(dir))).ok; } catch { /* unknown: the line stays, the server decides */ }
+    try { exists = (await fetch('/api/filesystem/list?path=' + encodeURIComponent(dir))).ok; } catch { /* unknown: the server decides */ }
     if (d.value.trim() !== dir) return; // the field changed while it was asked
     if (exists) d.dataset.exists = dir; else delete d.dataset.exists;
     _view?.refresh();
@@ -137,25 +126,19 @@ function mount(modal) {
         { key: 'name', type: 'text', id: 'team-board-name', label: 'Team name', required: true, requiredMessage: 'Team name is required', messageAsIs: true, placeholder: 'e.g. auth-feature, sprint-42',
             help: "A team is a group of agents working on one board. Letters, digits, - and _.", attrs: { maxlength: '64' }, live: ['team-board-name-hint'],
             validate: v => boardNameProblem(String(v || '').trim()), setup: e => e.setAttribute('data-on-input', 'm-validate-team-name') },
-        { key: 'dir', type: 'path', id: 'launch-team-dir', label: 'Folder for this team', help: FOLDER_ON_THIS_COMPUTER, required: true, requiredMessage: 'Choose a folder for the team', messageAsIs: true, placeholder: 'Choose a folder', attrs: { 'data-coral-root': root },
-            live: [{ id: 'btn-browse-team', wide: true, describes: false }, { id: 'launch-team-dir-recents', wide: true, describes: false }, { id: 'launch-team-dir-suggest', describes: false }, { id: 'launch-team-dir-new', describes: true }, { id: 'launch-team-dir-shared', describes: true }, { id: 'dir-browser-team', wide: true, describes: false }] },
-        // Trusting the folder (#11889): a folder Coral makes is trusted for the agents that ask, and says so; an existing folder is trusted only when the person ticks it, naming the path. Neither shows through Coral Hub
-        // (the server ignores the tick there). The server decides what it may trust: this is what is said and what is sent.
-        { key: 'trustLine', type: 'custom', wide: true, label: ' ', render: slot => { const p = document.createElement('p'); p.id = 'launch-team-trust-line'; p.className = 'sv-help'; p.textContent = 'Coral will start these agents in this folder and try to record trust in their existing settings. Agents may still ask; you can answer together in Needs you.'; slot.append(p); },
-            visibleWhen: () => { const d = document.getElementById('launch-team-dir'); return !isHub() && folderWillBeCreated(d); } },
-        { key: 'trust', type: 'toggle', id: 'launch-team-trust', label: 'Trust this folder: its settings and tools can run', default: true, help: 'Coral tries to record trust in existing CLI settings. Agents may still ask.',
-            helpOf: () => { const f = document.getElementById('launch-team-dir')?.value.trim() || 'this folder'; // off: say plainly what that means, so a typed folder is not taken for one Coral trusts (#12413)
-                return (_trustNote ? _trustNote + ' ' : '') + (document.getElementById('launch-team-trust')?.checked ? 'On, ' + f + " will be trusted where the CLI already has settings. Agents may still ask; answer together in Needs you. Untick to leave trust to each agent."
-                    : 'Coral will not trust ' + f + " unless this is on, so each agent's CLI asks about the folder when it starts."); },
-            visibleWhen: () => { const d = document.getElementById('launch-team-dir'); return !isHub() && !!(d && d.value.trim() && !folderWillBeCreated(d)); } },
+        // Where the team works (task #24302): two choices, not a path field. The field below keeps the folder (its id is what the rest of the dialog reads); its row shows only a problem.
+        { key: 'where', type: 'custom', wide: true, label: ' ', render: slot => { slot.id = 'team-where-slot'; } }, // team_dialogs.js (loaded with the dialog, off the start path) draws the choice here (team_folder_choice.js)
+        { key: 'dir', type: 'path', id: 'launch-team-dir', label: 'Folder for this team', required: true, requiredMessage: 'Choose a folder for the team', messageAsIs: true, placeholder: 'Choose a folder', attrs: { 'data-coral-root': root },
+            live: [{ id: 'launch-team-dir-new', describes: true }, { id: 'launch-team-dir-shared', describes: true }] },
+        // One plain line (task #24302): choosing the folder is the trust; what an agent may do there. A folder with settings and tools of its own says what happens to them.
+        { key: 'trustLine', type: 'custom', wide: true, label: ' ', render: slot => { const p = document.createElement('p'); p.id = 'launch-team-trust-line'; p.className = 'sv-help'; p.textContent = trustLineText(); slot.append(p); },
+            visibleWhen: () => { const p = document.getElementById('launch-team-trust-line'); if (p) p.textContent = trustLineText(); return !!document.getElementById('launch-team-dir')?.value.trim(); } },
         { key: 'server', type: 'text', id: 'team-board-server', label: "Another computer's address", placeholder: 'e.g. http://remote-computer:8420' },
         { key: 'worktree', type: 'toggle', id: 'launch-team-worktree', label: 'Launch in a git worktree', default: false, help: 'The team works on its own branch in an isolated copy of the repository.' },
         { key: 'base', type: 'text', id: 'launch-team-base-branch', label: 'Base branch', placeholder: "the repo's current branch", visibleWhen: v => !!v.worktree },
     ];
     _view = mountSettingsView(host, { mode: 'form', fields });
-    // The folder the person ticked "Trust this folder" for: registered here, when the form is built, not at load (a page-wide listener at start shows in the startup golden, #11889).
-    modal.addEventListener('change', e => { if (!e.target || e.target.id !== 'launch-team-trust') return; clearTimeout(_trustTimer); _trustGeneration++; _defaultUsed = true; _trustFor = e.target.checked ? (document.getElementById('launch-team-dir')?.value.trim() || '') : ''; _view?.refresh(); const g = _trustGeneration; _trustFor && probeTrust(_trustFor).then(r => g === _trustGeneration && r?.refused && (_trustNote = r.refused, _trustFor = '', _view?.set('trust', false))); }); // the sentence under the switch follows it
-    joinBrowse('launch-team-dir', 'btn-browse-team'); // Browse at the input's right, as Open folder has it (#9489)
+    { const row = rowOf('launch-team-dir'); if (row) { row.classList.add('team-dir-row'); for (const c of row.children) if (!c.classList.contains('sv-error')) c.classList.add('sr-only'); } }
     const server = document.getElementById('team-board-server'); if (server) server.disabled = true; // the machine's own entry reveals it (launch_dialog.js _syncTeamAddress)
     showTeamAddress(false);
     showTeamWorktree(false);

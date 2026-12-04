@@ -47,6 +47,7 @@ const BASE = require('./test_base').BASE;
             assert.deepEqual(await roles(), ['Orchestrator']);
             assert.match(await rowText('Orchestrator'), /Gets the first task/);
             assert.ok(!(await t.has('button', N.addOrch)), 'the Add Orchestrator button is gone'); assert.ok(!(await nextOff()), 'Next is on');
+            await ev(`document.getElementById('team-runs-panel').open = true; true`); // Run settings is a closed expander (task #24302)
             assert.ok(await t.has('select', N.orchBulk), 'Orchestrators run as is available with the Blank team Orchestrator');
         });
         await S.run('Add Orchestrator again after a worker is there still adds it at the top (a team that has workers but no Orchestrator)', async () => {

@@ -71,41 +71,17 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
             if (zoom === 100) check(g.h <= (w >= 390 ? 72 : 130), `${w} ${theme}: the banner is short (two lines at 320, where the words and both buttons do not fit), ${g.h} px of ${g.vh} (it was a quarter of the screen)`);
             else { check(g.h <= g.vh * 0.4, `${w} ${theme} at ${zoom}% text: the banner is at most 40% of the screen, ${g.h} px of ${g.vh}`); check(g.col >= 8 * 16 * 2 - 4, `${w} ${theme} at ${zoom}% text: the words keep a column of 8em, not a sliver: ${g.col} px`); }
         }
-        // (5) the goal switch of the team's first task says its state in words (#11336: a newcomer "ticks" it, which turns it off)
+        // (5) the team's first task has no goal switch and no extra-instructions box (task #24302): the first task is always saved as the team's goal, and an empty box is fine
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`import(${S} + 'team_launch_settings.js').then(m => { window.__tls = m; const h = document.createElement('div'); h.id = 'team-start-host'; document.body.append(h); m.mountTeamLaunchSettings(); return true; })`);
-        await waitFor(`!!document.getElementById('team-goal-state')`, 'the goal state line', 8000);
-        const gs = await ev(`(() => { const m = window.__tls;
-            const st = () => { const e = document.getElementById('team-goal-state'); return e ? e.textContent : null; }, sw = document.getElementById('team-save-goal'), task = document.getElementById('team-goal');
-            const out = { empty: st(), described: sw && sw.getAttribute('aria-describedby') };
-            task.value = 'Build a thing'; task.dispatchEvent(new Event('input', { bubbles: true })); out.withTask = st();
-            sw.click(); out.off = st(); out.read = m.readTeamLaunchSettings().save_goal;
-            sw.click(); out.backOn = st(); out.readOn = m.readTeamLaunchSettings().save_goal; document.getElementById('team-start-host').remove(); return out; })()`);
-        check(/^On: a first task/.test(gs.empty || ''), `the switch starts on and says so before a task is written: ${JSON.stringify(gs.empty)}`);
-        check(gs.described === 'team-goal-state', `the switch is described by that line: ${gs.described}`);
-        check(/^On: the first task will also be the team's goal/.test(gs.withTask || ''), `with a task written: ${JSON.stringify(gs.withTask)}`);
-        // a new team starts with Workflow > Require a goal on, which makes the first task a goal anyway: Off says so (task #23419, walk 7 S10)
-        check(/^Off, but this team requires a goal for every task \(Workflow > Require a goal\)/.test(gs.off || '') && gs.read === false, `clicked once it says Off (the goal Require a goal still makes) and sends no goal: ${JSON.stringify([gs.off, gs.read])}`);
-        check(/^On: the first task will also/.test(gs.backOn || '') && gs.readOn === true, `clicked again it says On: ${JSON.stringify([gs.backOn, gs.readOn])}`);
-        // (5a) with Require a goal turned off, Off says plainly that the first task is not saved as a goal
-        await ev(`import(${S} + 'team_launch_settings.js').then(m => { const h = document.createElement('div'); h.id = 'team-start-host'; document.body.append(h); m.mountTeamLaunchSettings(); return true; })`);
-        await waitFor(`!!document.getElementById('team-goal-state')`, 'the goal state line again', 8000);
-        const gs2 = await ev(`(() => { const host = document.getElementById('team-start-host');
-            const req = [...host.querySelectorAll('input[type=checkbox], [role=switch]')].find(e => /^Require a goal/.test(((e.closest('.sv-row') || e.parentNode).textContent || '').trim()));
-            if (!req || req.disabled) { host.remove(); return { req: !!req, disabled: !!req?.disabled }; }
-            if (req.checked ?? req.getAttribute('aria-checked') === 'true') req.click();
-            const sw = document.getElementById('team-save-goal'); sw.click();
-            const out = { req: true, off: document.getElementById('team-goal-state')?.textContent || null, read: window.__tls.readTeamLaunchSettings() };
-            host.remove(); return { req: out.req, off: out.off, saveGoal: out.read.save_goal, requireGoal: !!out.read.board?.require_goal }; })()`);
-        check(gs2.req && /^Off: the first task will not be saved as a goal/.test(gs2.off || '') && gs2.saveGoal === false && !gs2.requireGoal, `with Require a goal off, Off says the first task is not saved as a goal: ${JSON.stringify(gs2)}`);
-        // (5b) #17339 F12: the team dialog mounts this step every time it opens, on a host that stays: the goal line is still one line after the dialog was opened twice and a field was typed in
-        await ev(`import(${S} + 'team_launch_settings.js').then(m => { const h = document.createElement('div'); h.id = 'team-start-host'; document.body.append(h); m.mountTeamLaunchSettings(); m.mountTeamLaunchSettings(); return true; })`);
-        await waitFor(`!!document.getElementById('team-goal-state')`, 'the goal state line after two mounts', 8000);
-        await ev(`(() => { const task = document.getElementById('team-goal'); task.value = 'x'; task.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-        const lines = await ev(`document.querySelectorAll('#team-start-host .team-goal-state').length`);
-        check(lines === 1, `the goal line is drawn once after the dialog was opened twice: ${lines}`);
-        await ev(`document.getElementById('team-start-host').remove(); true`);
+        await waitFor(`!!document.getElementById('team-goal')`, 'the first-task box', 8000);
+        const gs = await ev(`(() => { const m = window.__tls, host = document.getElementById('team-start-host');
+            const out = { saveSwitch: !!document.getElementById('team-save-goal'), instructions: !!document.getElementById('team-custom-instructions'), teach: !!host.querySelector('.team-teach-link'), goalLine: !!document.getElementById('team-goal-state'), saved: m.readTeamLaunchSettings().save_goal, problem: m.readTeamLaunchSettings().problem };
+            host.remove(); return out; })()`);
+        check(!gs.saveSwitch && !gs.instructions && !gs.teach && !gs.goalLine, `no goal switch, no Additional instructions, no Teach me Coral link, no goal line: ${JSON.stringify(gs)}`);
+        check(gs.saved === true && !gs.problem, `the first task is always saved as the goal, and an empty box is no problem: ${JSON.stringify(gs)}`);
+        await ev(`document.getElementById('team-start-host')?.remove(); true`);
         // (6) New Agent says Claude is not signed in, with how (#11336): a notice under the provider, Launch stays on, nothing for another provider
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -209,7 +185,7 @@ const TEAM = `qa-next-steps-${Date.now() % 100000}`;
         // (4) plain words
         const root = require('node:path').join(__dirname, '..', '..', 'coral-go', 'pkg', 'frontend', 'static'), read = f => require('node:fs').readFileSync(require('node:path').join(root, f), 'utf8'); // the sources that write the words
         const t = read('task_create.js'), g = read('goal_editor.js'), d = read('team_dialogs.js'); // the goal form is the New goal screen's editor since #12724 (it was goals_view.js)
-        const words = { draft: /Hold back as a draft/.test(t) && !/Create as draft/.test(t), order: /Order of work \(advanced\)/.test(t) && !/Workflow and prerequisites/.test(t), start: /Start once the tasks it waits for/.test(t) && !/Proceed when prerequisites/.test(t), driver: /chip\('Driver', dr, 'goal-new-driver'\)/.test(g) && /The agent who looks after this goal/.test(g) && /aria-description/.test(g) && !/Driver, the agent who looks after it/.test(g), orch: /The Orchestrator plans the work and hands tasks to the others/.test(d) };
+        const words = { draft: /Hold back as a draft/.test(t) && !/Create as draft/.test(t), order: /Order of work \(advanced\)/.test(t) && !/Workflow and prerequisites/.test(t), start: /Start once the tasks it waits for/.test(t) && !/Proceed when prerequisites/.test(t), driver: /chip\('Driver', dr, 'goal-new-driver'\)/.test(g) && /The agent who looks after this goal/.test(g) && /aria-description/.test(g) && !/Driver, the agent who looks after it/.test(g) }; // the members line says only 'N members' now (task #24302, one help line at most)
         check(Object.values(words).every(Boolean), `plain words in the task form, the goal form and the members line: ${JSON.stringify(words)}`);
     } finally { await removeBoards(ev, [TEAM]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'new-user next steps:\n  ' + problems.join('\n  '));

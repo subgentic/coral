@@ -85,7 +85,7 @@ async function refresh(p) {
     try { where = await ask(server, '/api/launch/where', { path: dir }); } catch { if (p.seq === mine) draw(p, null, [], null, '', null); return; }
     if (p.seq !== mine) return;
     // the recents' own branch and state: a few more reads, each its own repository (a computer that cannot answer leaves that row bare)
-    const recents = (where.recent || []).filter(r => r !== where.path).slice(0, 3);
+    const recents = p.kind === 'team' ? [] : (where.recent || []).filter(r => r !== where.path).slice(0, 3);
     const states = await Promise.all(recents.map(r => ask(server, '/api/launch/where', { path: r }).catch(() => null)));
     if (p.seq !== mine) return;
     const type = kindType(p.kind);
@@ -234,7 +234,11 @@ function drawBranch(p, where, here) {
 /** The items of the setup check, from what was read: { tone: 'ok' | 'warn' | 'fail' | 'info' | 'unknown', title, detail, fix: { label, run, primary } }. */
 function checkItems(p, where, cli, type, checks, others = []) {
     const here = computerName(), items = [];
-    if (!where.exists) return [{ tone: 'warn', title: 'This folder does not exist yet', detail: 'Coral can create it when you launch.' }];
+    if (!where.exists) {
+        if (p.kind !== 'team') return [{ tone: 'warn', title: 'This folder does not exist yet', detail: 'Coral can create it when you launch.' }];
+        // New team (task #24302): nothing to say here. A new folder is Coral's to make, and a folder the person typed that is not there is checked by the step itself when Next is pressed (can it be made, is it a file), in words
+        return [];
+    }
     if (!where.is_repo) {
         items.push({ tone: 'info', title: 'Not a git repository', detail: 'It works in the folder as it is: there is no branch or worktree to pick.' });
     } else {
@@ -283,10 +287,11 @@ function draw(p, where, recents, cli, type, checks, others) {
     const here = computerName();
     p.blockers = [];
     if (!where) { host.append(node('p', 'launch-where-note', `${here} did not answer, so its folders could not be read. Nothing was changed.`)); announce(p); return; }
-    const rec = drawRecents(p, where, recents, here); if (rec) host.append(rec);
+    const rec = p.kind === 'team' ? null : drawRecents(p, where, recents, here); if (rec) host.append(rec); // New team lists its recent folders itself, by name (team_folder_choice.js)
     if (where.is_repo && p.kind !== 'team') host.append(drawBranch(p, where, here));
 
-    const items = checkItems(p, where, cli, type, checks, others);
+    let items = checkItems(p, where, cli, type, checks, others);
+    if (p.kind === 'team') items = items.filter(i => i.tone === 'fail'); // New team shows the check only when something needs the person: no passed, not-checked or warning rows (task #24302)
     p.blockers = items.filter(i => i.tone === 'fail');
     if (items.length) {
         const sec = node('div', 'launch-where-sec launch-where-check'); sec.setAttribute('role', 'group'); sec.setAttribute('aria-label', 'Setup check');
@@ -313,6 +318,7 @@ function draw(p, where, recents, cli, type, checks, others) {
         if (fails) { sec.setAttribute('data-blocks-launch', ''); sec.dataset.whereBlocks = ''; }
         host.append(sec);
     }
+    host.hidden = p.kind === 'team' && !host.childNodes.length; // New team: nothing needs the person, so nothing is drawn (task #24302)
     announce(p);
 }
 
