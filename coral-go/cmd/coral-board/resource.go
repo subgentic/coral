@@ -522,7 +522,9 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	if t, err := time.Parse(time.RFC3339Nano, leaseUntil); err == nil {
 		lease = time.Until(t)
 	}
+	renewed := make(chan struct{}) // closed when the renewer has stopped: the slot is not given back while a renew may still be on its way
 	go func() {
+		defer close(renewed)
 		defer safego.Recover("resource/renew")
 		tick := time.NewTicker(heavyRenewEvery(lease))
 		defer tick.Stop()
@@ -585,6 +587,8 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	default:
 	}
 	code = heavyFinalCode(code, wasLost)
+	cancelRun() // the run is over: stop the renewer and wait for a renew already sent, so none lands after the release (it did on a slow Windows runner)
+	<-renewed
 	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 	fmt.Printf("%s given back (exit %d)\n", plainText(name), code)
 	if code != 0 {
