@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -75,4 +77,34 @@ func TestArtifactMarksHostRunsOnlyItsNoncedScript(t *testing.T) {
 	csp2, body2, _ := get()
 	assert.NotEqual(t, csp, csp2, "a fresh nonce for each response")
 	assert.NotContains(t, body2, nonce)
+}
+
+// #622 (Security's review of step 3a, INFO 7): the host pages carry their policy in their headers, so only their exact routes serve them; an escaped name, another case, a trailing slash or the
+// build-prefixed static paths are not found, never the template without its policy.
+func TestHostPagesAreServedOnlyByTheirExactRoutes(t *testing.T) {
+	s := &Server{}
+	r := chi.NewRouter()
+	s.registerStatic(r)
+	get := func(p string) *http.Response {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		return rec.Result()
+	}
+	for _, p := range []string{"/static/artifact_marks_host.html", "/static/artifact_host.html"} {
+		resp := get(p)
+		require.Equal(t, http.StatusOK, resp.StatusCode, p)
+		require.NotEmpty(t, resp.Header.Get("Content-Security-Policy"), p+": with its policy")
+	}
+	for _, p := range []string{"/static/artifact%5Fmarks_host.html", "/static/artifact%5Fhost.html", "/static/ARTIFACT_MARKS_HOST.HTML", "/static/artifact_marks_host.html/",
+		"/static/./artifact_marks_host.html", "/static/b/" + s.staticVersion + "/artifact_marks_host.html", "/static/b/x/artifact_host.html", "/static/bb/x/artifact_marks_host.html"} {
+		resp := get(p)
+		if resp.StatusCode == http.StatusOK {
+			assert.NotEmpty(t, resp.Header.Get("Content-Security-Policy"), p+": answered, so it must be the exact route with its policy")
+			continue
+		}
+		assert.Contains(t, []int{http.StatusNotFound, http.StatusMovedPermanently, http.StatusFound, http.StatusBadRequest}, resp.StatusCode, p)
+		if loc := resp.Header.Get("Location"); loc != "" {
+			assert.Contains(t, []string{"/static/artifact_marks_host.html", "/static/artifact_host.html", "../artifact_marks_host.html", "artifact_marks_host.html"}, loc, p+": a redirect only to the exact route")
+		}
+	}
 }

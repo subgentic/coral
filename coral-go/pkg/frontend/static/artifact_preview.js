@@ -202,9 +202,10 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         if (ctx.isStale()) return;
         const redrawn = () => body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true })); // the viewer's "Sandboxed" chip follows the banner that is there now
         const marks = await importOnce('./artifact_html_marks.js').catch(() => null); // Coral's marking script runs with the file's (#622); without it, no marks
+        const { cleanedBody } = await importOnce('./preview_doc.js'); // what loads with no script is removed in every mode (#622 revision 4 section 4); the file's links stay, its code may use them
         if (ctx.isStale()) return;
         scripts.drawScripted(wrapper, {
-            html: content, name, hex, marks: marks ? { create: marks.createMarksController, announce: marks.announceMarks } : null,
+            html: cleanedBody(content, { links: false }), name, hex, marks: marks ? { create: marks.createMarksController, announce: marks.announceMarks } : null,
             turnOff: async () => {
                 scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
                 const state = await scripts.writeTrust(hex, server, false);

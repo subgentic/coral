@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -403,5 +404,24 @@ func TestRenderedHTMLTextCostIsBounded(t *testing.T) {
 		allocated := after.TotalAlloc - before.TotalAlloc
 		assert.Less(t, allocated, uint64(64*len(src)+(64<<20)), "%s: %d bytes allocated for a %d byte file", name, allocated, len(src))
 		assert.Less(t, took, 3*time.Second, name)
+	}
+}
+
+// #622 (Security's review of step 3a, NIT): a block longer than a quote may be is commented on by its first 2 KB, cut on a character as the browser cuts it; its whole text, or a cut
+// that is not the block's start, is still refused.
+func TestAnElementCommentOnALongBlockQuotesItsStart(t *testing.T) {
+	rig := newCmtRig(t)
+	long := strings.Repeat("é long paragraph text ", 200) // over 2 KB, with two-byte characters so the cut falls on a character
+	rig.file(cmtHTML, "long.html", "text/html", []byte("<h1>Title</h1><p>"+long+"</p>"))
+	block := strings.TrimSpace(long)
+	cut := cutQuote(block)
+	require.Less(t, len(cut), len(block))
+	require.True(t, utf8.ValidString(cut))
+	code, out := rig.do("POST", cp(cmtHTML), cmtAsOwner, map[string]any{"body": "long", "anchor": map[string]any{"space": "html-text", "quote": cut, "position": 1}})
+	require.Equal(t, http.StatusCreated, code, fmt.Sprint(out))
+	assert.Equal(t, cut, out["anchor"].(map[string]any)["quote"])
+	for _, q := range []string{block, cut[1:], cut[:len(cut)-3]} {
+		code, _ = rig.do("POST", cp(cmtHTML), cmtAsOwner, map[string]any{"body": "x", "anchor": map[string]any{"space": "html-text", "quote": q, "position": 1}})
+		assert.Equal(t, http.StatusBadRequest, code)
 	}
 }

@@ -115,7 +115,7 @@ func (h *SessionsHandler) placeAnchor(id string, a *commentAnchor) *anchorRefusa
 	switch {
 	case a.Position != nil: // a click on a block: its position, and its text to show the page is the one the server reads
 		p := *a.Position
-		if p < 0 || p >= len(t.Blocks) || t.blockText(p) != a.Quote {
+		if p < 0 || p >= len(t.Blocks) || cutQuote(t.blockText(p)) != a.Quote { // a block over the quote's limit is quoted by its start, cut where the browser cuts it
 			return refuseNotInText
 		}
 		start, end = t.Blocks[p].Start, t.Blocks[p].Start+len(t.blockText(p))
@@ -149,6 +149,18 @@ func redactPlacedContext(t htmlText, start int, a *commentAnchor) bool {
 	}
 	a.Prefix, a.Suffix = contextBefore(before, len(before), htmlContextBytes), contextAfter(after, 0, htmlContextBytes)
 	return true
+}
+
+// cutQuote is s cut to maxCommentQuote bytes on a rune boundary (as placeInText cuts a long quote and the browser cuts a long block's text).
+func cutQuote(s string) string {
+	if len(s) <= maxCommentQuote {
+		return s
+	}
+	end := maxCommentQuote
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
 }
 
 // placeInText is the html-text anchor for t's text from start to end: the quote (a long one cut to maxCommentQuote on a rune boundary), its

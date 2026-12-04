@@ -120,7 +120,7 @@ function coralMarksChild(channel) {
     }
     function elementMessage(b) {
         var ix = index();
-        return { type: 'coral-marks-element', quote: blockText(ix, b), position: b, rect: box(ix.blocks[b].el.getBoundingClientRect()) };
+        return { type: 'coral-marks-element', quote: utf8Cut(blockText(ix, b), 2048), position: b, rect: box(ix.blocks[b].el.getBoundingClientRect()) }; // a long block's first 2 KB, as the server cuts it
     }
     D.addEventListener('mousemove', function (e) { if (mode === 'element' && !touchPending) outline(blockOf(e.target)); }, true);
     D.addEventListener('pointerdown', function (e) {
@@ -144,6 +144,26 @@ function coralMarksChild(channel) {
         if (id) up({ type: 'coral-marks-click', id: id });
     }, true);
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mode === 'element') { setMode('select'); up({ type: 'coral-marks-clear' }); } }, true);
+    // A link never leaves the preview (Security, #622 step 3a review 3): its navigation is cancelled after the file's own handlers have had it (they may cancel it themselves), and a
+    // #fragment link scrolls here, where the browser would resolve it against the host page's address and blank the preview.
+    W.addEventListener('click', function (e) {
+        if (e.defaultPrevented || mode === 'element') return;
+        var t = e.target, a = null;
+        while (t && t !== D) { var n = t.localName; if ((n === 'a' || n === 'area') && t.getAttribute) { a = t; break; } t = t.parentNode; }
+        if (!a) return;
+        var href = a.getAttribute('href');
+        if (href === null && a.getAttributeNS) href = a.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        if (href === null) return;
+        href = href.trim();
+        if (/^javascript:/i.test(href)) return; // runs in place with the file's scripts on (and is refused by the policy with them off): never a navigation
+        e.preventDefault();
+        if (href.charAt(0) !== '#') return;
+        var id = href.slice(1);
+        try { id = decodeURIComponent(id); } catch (err) { /* as written */ }
+        if (!id || id.toLowerCase() === 'top') { W.scrollTo(0, 0); return; }
+        var to = D.getElementById(id) || D.getElementsByName(id)[0];
+        if (to && to.scrollIntoView) to.scrollIntoView();
+    }, false);
     function setMode(m) { mode = m; touchPending = null; if (overlay) outline(-1); if (D.documentElement) D.documentElement.style.cursor = m === 'element' ? 'pointer' : ''; }
 
     // ── marks: the open comments' places, lit with the CSS Custom Highlight API (the page's DOM is not changed)
@@ -267,10 +287,14 @@ export function createMarksController(frame) {
         switch (m.type) {
         case 'coral-marks-hello': hello = true; if (pending) { post(pending); pending = null; } if (ctl.mode === 'element') post({ type: 'coral-marks-mode', mode: 'element' }); break;
         case 'coral-marks-selection': { const quote = cleanQuote(m.quote), occurrence = wholeNumber(m.occurrence, 100000), rect = finiteRect(m.rect, frame); if (quote && occurrence !== null && rect) ctl.on.selection?.({ quote, occurrence, rect }); break; }
-        case 'coral-marks-element': { const quote = cleanQuote(m.quote), position = wholeNumber(m.position, 1000000), rect = finiteRect(m.rect, frame); if (quote !== null && position !== null && rect) ctl.on.element?.({ quote, position, rect }); break; }
+        case 'coral-marks-element': { if (ctl.mode !== 'element') break; // only while the person has element mode on: a file's script cannot open the composer by itself (Security, 3a review 4)
+            const quote = cleanQuote(m.quote), position = wholeNumber(m.position, 1000000), rect = finiteRect(m.rect, frame); if (quote !== null && position !== null && rect) ctl.on.element?.({ quote, position, rect }); break; }
         case 'coral-marks-clear': if (ctl.mode === 'element') { ctl.mode = 'select'; ctl.on.mode?.('select'); } ctl.on.clear?.(); break;
         case 'coral-marks-click': { const id = wholeNumber(m.id, Number.MAX_SAFE_INTEGER); if (id && sentIds.has(id)) ctl.on.click?.(id); break; }
-        case 'coral-marks-rects': if (Array.isArray(m.rects)) { ctl.placed = new Set(m.rects.filter(r => r && r.placed === true && sentIds.has(r.id)).map(r => r.id)); ctl.on.rects?.(ctl.placed); } break;
+        case 'coral-marks-rects': if (Array.isArray(m.rects)) { // the panel hears only a CHANGE of what is placed: a flood of the same rects redraws nothing (Security, 3a review 5)
+            const placed = new Set(m.rects.filter(r => r && r.placed === true && sentIds.has(r.id)).map(r => r.id));
+            if (placed.size === ctl.placed.size && [...placed].every(id => ctl.placed.has(id))) break;
+            ctl.placed = placed; ctl.on.rects?.(ctl.placed); } break;
         default: break; // unknown types are dropped
         }
         return true;
@@ -297,6 +321,7 @@ export function announceMarks(wrapper, ctl) {
  * `on.mode(mode)`; `setMarks([{id, quote, prefix, suffix, position, active}])`, `show(id)`, `setMode('select'|'element')`. */
 export async function mountMarks(wrapper, oldFrame, html, name) {
     const { cleanedBody } = await importOnce('./preview_doc.js');
+    if (!oldFrame.isConnected) return null; // replaced while the cleaner loaded (a scripted preview drawn meanwhile): a late plain one must not take its place
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}`);
     frame.setAttribute('sandbox', 'allow-scripts');

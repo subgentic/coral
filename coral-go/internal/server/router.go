@@ -1137,14 +1137,14 @@ func (s *Server) registerStatic(r *chi.Mux) {
 	r.Get("/static/artifact_marks_host.html", serveArtifactMarksHost(staticFS))
 	// Files: ETag + no-cache revalidation, gzip for text (static_assets.go). Directories
 	// and misses keep the old no-store FileServer behaviour.
-	r.Handle("/static/*", http.StripPrefix("/static/", staticAssetHandler(staticSub, noCacheHandler(http.FileServer(http.FS(staticSub))), cacheRevalidate)))
+	r.Handle("/static/*", refuseHostPagesElsewhere(http.StripPrefix("/static/", staticAssetHandler(staticSub, noCacheHandler(http.FileServer(http.FS(staticSub))), cacheRevalidate))))
 	// The shell's static URLs load from /static/b/<build>/ (immutable); relative
 	// module imports, CSS url()s and import.meta.url-based URLs inherit the
 	// prefix. Plain /static/ paths above keep working (service worker,
 	// panel_host.html, links, older pages).
-	r.Handle("/static/b/*", versionedStaticHandler(staticSub, s.staticVersion))
+	r.Handle("/static/b/*", refuseHostPagesElsewhere(versionedStaticHandler(staticSub, s.staticVersion)))
 	if bundleFS != nil {
-		r.Handle("/static/bb/*", versionedStaticHandlerAt("/static/bb/", bundleFS, s.staticVersion))
+		r.Handle("/static/bb/*", refuseHostPagesElsewhere(versionedStaticHandlerAt("/static/bb/", bundleFS, s.staticVersion)))
 	}
 
 	// API spec for custom views

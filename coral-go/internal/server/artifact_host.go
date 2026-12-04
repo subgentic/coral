@@ -6,7 +6,28 @@ import (
 	"encoding/base64"
 	"io/fs"
 	"net/http"
+	"path"
+	"strings"
 )
+
+// refuseHostPagesElsewhere: the two host pages (artifact_host.html, artifact_marks_host.html) carry their policy in their response headers, so they are served ONLY by their exact routes
+// (serveArtifactHost, serveArtifactMarksHost). Any other spelling that reaches a generic static handler (an escaped name such as artifact%5Fmarks_host.html, the /static/b/<build>/ and
+// /static/bb/ prefixes, a trailing slash) is not found: the plain file server would send the template with no policy (#622, Security's review of step 3a).
+func refuseHostPagesElsewhere(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isHostPagePath(r.URL.Path) {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// isHostPagePath: does the (decoded) path name one of the host pages, in any case?
+func isHostPagePath(p string) bool {
+	b := strings.ToLower(path.Base(strings.TrimRight(p, "/")))
+	return b == "artifact_host.html" || b == "artifact_marks_host.html"
+}
 
 // serveArtifactHost serves the host document with its own response headers: never the dashboard's policy, never cached.
 func serveArtifactHost(staticFS fs.FS) http.HandlerFunc {

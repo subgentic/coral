@@ -177,6 +177,19 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
         await forge({ type: 'coral-marks-unknown', quote: 'x' });
         await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above
         check('an oversized quote, a rect that is not finite and an unknown type are dropped', await ev(`document.querySelector('.ac-selbtn').hidden`) === true);
+        // Security's review of step 3a (4 and 5): an element message the person did not ask for (element mode off) opens nothing, and a flood of the same rects redraws nothing
+        await forge({ type: 'coral-marks-element', quote: 'Weekly report', position: 0, rect: { x: 1, y: 1, w: 1, h: 1 } });
+        await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above
+        check('an element message with element mode off opens no composer', await ev(`!document.querySelector('.ac-panel .ac-composer .ac-quote')`) === true);
+        await forge({ type: 'coral-marks-rects', rects: [] }); await forge({ type: 'coral-marks-rects', rects: [] });
+        await new Promise(r => setTimeout(r, 1100)); // sleep-ok: the next second's messages, past the rate window
+        await ev(`(() => { window.__acMut = 0; window.__acObs = new MutationObserver(l => { window.__acMut += l.length; }); window.__acObs.observe(document.querySelector('.ac-panel'), { subtree: true, childList: true, attributes: true, characterData: true }); return true; })()`);
+        for (let i = 0; i < 15; i++) await forge({ type: 'coral-marks-rects', rects: [] });
+        await new Promise(r => setTimeout(r, 400)); // sleep-ok: as above
+        const mut = await ev(`(() => { window.__acObs.disconnect(); return window.__acMut; })()`);
+        check('a flood of unchanged rects does not redraw the panel', mut === 0, String(mut));
+        // a link in a scripts-on file: its #link scrolls in place and a leaving link goes nowhere (the file's own javascript: link still runs)
+        check('with scripts on the file keeps its links', await inFile(SCRIPTED, `document.getElementById('js').getAttribute('href').startsWith('javascript:')`) === true);
         await forge({ type: 'coral-marks-selection', quote: 'NOT IN THE FILE', occurrence: 0, rect: { x: 1, y: 1, w: 1, h: 1 } });
         await waitFor(`!document.querySelector('.ac-selbtn').hidden`, 'a forged selection is only a proposal', 5000);
         await ev(`document.querySelector('.ac-selbtn').click(); true`);

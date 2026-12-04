@@ -148,6 +148,38 @@ const { waitFor } = require('./helpers/wait');
         assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'the marks host: no connection and no request from any script, handler, WebRTC, form, link or static hint: ' + JSON.stringify(connLog));
         await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
 
+        // 5. A REAL pointer on links in the marks host (Security, #622 step 3a review 3: a press on a remote link opened a connection, a click two, and a #link blanked the preview).
+        // The cleaner keeps a leaving link's address only as data, and the marking script scrolls a #link itself: hover, press and click reach nothing and the file stays.
+        await sleep(500); reset(); // sleep-ok: as above
+        const LINKS = `<h1 id="top">links</h1><p><a id="far" href="${U('pressed')}">a remote link</a></p><p><a id="toc" href="#end">to the end</a></p>` + '<p>filler</p>'.repeat(80) + '<h2 id="end">The end</h2>';
+        await ev(`(async () => { const hm = await import((window.__coralStatic || '/static/') + 'artifact_html_marks.js'); const w = document.createElement('div'); w.className = 'probe';
+            w.style.cssText = 'position:fixed;left:0;top:0;width:700px;height:400px;z-index:2147483647;background:#fff'; const f = document.createElement('iframe'); f.style.cssText = 'width:700px;height:400px;border:0';
+            w.append(f); document.body.append(w); await hm.mountMarks(w, f, ${JSON.stringify(LINKS)}, 'links'); return true; })()`);
+        let lh = []; for (let i = 0; i < 50 && lh.length < 1; i++) { lh = await hostsReady(); if (!lh.length) await sleep(100); } // sleep-ok: polls the target list, which has no event here
+        assert.equal(lh.length, 1, 'the links file is in a marks host');
+        const inLinks = async (expression) => { const { sessionId } = await c.Target.attachToTarget({ targetId: lh[0].targetId, flatten: true });
+            try { await c.send('Page.enable', {}, sessionId); let child = null; for (let i = 0; i < 50 && !child; i++) { const { frameTree } = await c.send('Page.getFrameTree', {}, sessionId); child = (frameTree.childFrames || [])[0]; if (!child) await sleep(100); } // sleep-ok: the child is written when the host has the file
+                if (!child) return null;
+                const { executionContextId } = await c.send('Page.createIsolatedWorld', { frameId: child.frame.id, worldName: 'links' }, sessionId);
+                const r = await c.send('Runtime.evaluate', { contextId: executionContextId, returnByValue: true, expression }, sessionId); return r.result.value; }
+            finally { await c.Target.detachFromTarget({ sessionId }).catch(() => {}); } };
+        for (let i = 0; i < 50 && !(await inLinks(`!!document.getElementById('far')`)); i++) await sleep(100); // sleep-ok: the file is written into the child after the host loads
+        const far = await inLinks(`(() => { const a = document.getElementById('far'), r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), kept: a.getAttribute('data-coral-href'), x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        assert.equal(far.href, null, 'a leaving link has no href in the plain preview');
+        assert.equal(far.kept, U('pressed'), 'its address is kept as data');
+        const mouse = async (x, y) => { await c.Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await sleep(300); // sleep-ok: a hover that would preconnect has its moment
+            await c.Input.dispatchMouseEvent({ type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await sleep(300); // sleep-ok: as above, for a press
+            await c.Input.dispatchMouseEvent({ type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
+        await mouse(far.x, far.y);
+        const toc = await inLinks(`(() => { const r = document.getElementById('toc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        await mouse(toc.x, toc.y);
+        await sleep(500); // sleep-ok: the scroll is the browser's, with no event the page can see
+        const after = await inLinks(`(() => { const e = document.getElementById('end'); return { file: !!document.getElementById('far'), endTop: e ? Math.round(e.getBoundingClientRect().top) : null, vh: innerHeight }; })()`);
+        assert.ok(after && after.file && after.endTop !== null && after.endTop >= 0 && after.endTop < after.vh, 'a #link scrolls to its target and the file stays: ' + JSON.stringify(after));
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'a real hover, press and click on a remote link reach nothing: ' + JSON.stringify(connLog));
+        await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
+
         console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; scripts control: ${activeControl.conns} connections, ${activeControl.hits.length} requests; cleaned and the marks host: none)`);
     } finally {
         await c.close().catch(() => {});
