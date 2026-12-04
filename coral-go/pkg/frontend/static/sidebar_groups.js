@@ -237,7 +237,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
 
 /** Opens a group as a table in the centre. */
 export function openGroupTable(kind, key, { focus = false } = {}) {
-    open = { kind, key };
+    open = open?.kind === kind && open.key === key ? open : { kind, key };
     if (kind === 'hub-inbox') clearPhonePageName(key); // the phone bar's Tasks page ends when the Inbox's own tab is anything else (#11401)
     if (!drawTable()) { open = null; return false; }
     showView('group-table-view');
@@ -272,7 +272,7 @@ let hoverOver = false, hoverHeldSince = null;
 let actedRefresh = false, actedDeferred = false;
 const redrawDeferred = k => { const acted = actedDeferred; actedDeferred = false; actedRefresh = acted; try { refreshGroupTable(k); } finally { actedRefresh = false; } }; // the redraw the press hold kept back, drawn as what it was: the person's own result, or an arrival
 if (typeof document !== 'undefined') {
-    document.addEventListener('coral:action-start', e => { if (e.detail && open) e.detail.table = open; }); // the table on screen when the action began
+    document.addEventListener('coral:action-start', e => { if (e.detail) e.detail.table = open; }); // the table on screen when the action began
     document.addEventListener('coral:action-result', e => { const t = e.detail && e.detail.table; if (!t || t !== open) return; actedRefresh = true; try { refreshGroupTable(t.kind); } finally { actedRefresh = false; } }); // only that table, still on screen
 }
 function showHeldNote(n) { // its drawing is lazy (group_held_note.js): it is only needed while a redraw is held
@@ -291,13 +291,13 @@ if (typeof document !== 'undefined') {
 
 export function refreshGroupTable(kind) {
     const src = sources.get(kind);
-    if (open && open.kind === kind) {
+    if (open?.kind === kind) {
         if (src?.holdRedraw && holding()) { deferredKind = kind; if (actedRefresh) actedDeferred = true; flushLater(); return; } // the person's own result keeps being theirs while the press hold lets go of it (#14483)
         // A refresh that would draw the same rows (a status poll, a count) is not held and says nothing, and one with no new row (newCount 0: a flag that settled as the data loaded) is held for its 2 s without the line: "Some new waiting" with nothing new grew the list under the pointer, and the held line went at the next real draw (task #23247).
-        if (src?.holdRedraw && hoverOver && !actedRefresh && deferredKind === null && document.getElementById('group-table-view')?.style.display !== 'none' && drawTable({ onlyIfSame: true }) === true) return;
-        if (src?.holdRedraw && hoverOver && !actedRefresh) { if (hoverHeldSince === null) hoverHeldSince = Date.now(); const n = src.newCount?.(), cap = n == null ? 1e4 : 2e3; if (n || Date.now() - hoverHeldSince < cap) { deferredKind = kind; if (n !== 0) showHeldNote(n); if (!n) setTimeout(() => { const k = deferredKind; if (k && !holding()) { deferredKind = null; refreshGroupTable(k); } }, cap + 100); return; } hoverHeldSince = null; }
         const host = document.getElementById('group-table-view');
-        if (!host || host.style.display === 'none') { open = null; return; }
+        if (src?.holdRedraw && hoverOver && !actedRefresh && deferredKind === null && host?.style.display !== 'none' && drawTable({ onlyIfSame: true }) === true) return;
+        if (src?.holdRedraw && hoverOver && !actedRefresh) { if (hoverHeldSince === null) hoverHeldSince = Date.now(); const n = src.newCount?.(), cap = n == null ? 1e4 : 2e3; if (n || Date.now() - hoverHeldSince < cap) { deferredKind = kind; if (n !== 0) showHeldNote(n); if (!n) setTimeout(() => { const k = deferredKind; if (k && !holding()) { deferredKind = null; refreshGroupTable(k); } }, cap + 100); return; } hoverHeldSince = null; }
+        if (host?.style.display === 'none' || !host) { open = null; return; }
         if (drawTable()) return;
         open = null;
         if (!openFirstGroupTable(kind)) src?.empty?.();
