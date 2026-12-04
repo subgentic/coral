@@ -20,16 +20,16 @@ const { coralReady } = require('./helpers/wait');
             await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'tips-run'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = ${JSON.stringify(teamDir('tips-run'))}; d.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('launch-team-next').click(); } true`);
             await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, `${w}: step 2`, 8000);
             await ev(`document.getElementById('launch-team-next').click(); true`);
-            await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start' && document.querySelectorAll('#team-start-host .settings-tab .menu-item-state').length >= 4`, `${w}: step 3 with its side list`, 10000);
+            await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start' && document.querySelectorAll('#team-start-host .settings-tab').length >= 5`, `${w}: step 3 with its side list`, 10000);
             const tabs = await ev(`[...document.querySelectorAll('#team-start-host .settings-tab')].filter(t => t.getClientRects().length).map(t => ({ id: t.dataset.section, text: (() => { const n = t.querySelector('.settings-tab-name'), st = t.querySelector('.menu-item-state'); return (n.firstChild.textContent + ' ' + (st ? st.textContent : '')).trim(); })(), title: t.title, desc: (t.getAttribute('aria-describedby') || '').split(' ').map(i => (document.getElementById(i) || {}).textContent || '').join(' ').replace(/\\s+/g, ' ').trim() }))`);
-            if (tabs.length < 4) { problems.push(`${w}: the side list has its four tabs (${tabs.length})`); continue; }
+            if (tabs.length < 5) { problems.push(`${w}: the side list has its five tabs (${tabs.length})`); continue; }
             for (const t of tabs) {
                 if (!t.title || t.title.length < 15 || t.title.length > 110) problems.push(`${w}: "${t.text}" has a short tip as its tooltip (it is "${t.title}")`);
-                if (!t.desc.includes(t.title) && t.title) problems.push(`${w}: "${t.text}": a screen reader hears the tip after the state (it hears "${t.desc}")`);
+                if (!t.desc.includes(t.title) && t.title) problems.push(`${w}: "${t.text}": a screen reader hears the tip (it hears "${t.desc}")`);
                 if (t.title && t.text.includes(t.title)) problems.push(`${w}: "${t.text}": the tip is not visible words`);
             }
             const words = tabs.map(t => t.text).join(' | ');
-            if (!/^Start (set|needed|optional) \| Workflow [A-Za-z ]+ \| Health check (on|off: no stuck-agent checks) \| Messaging (on: other computers|off: this team only)$/.test(words)) problems.push(`${w}: the visible words say what each state is (${words})`); // #11368: a bare "off" told a newcomer nothing
+            if (words !== 'Start | Workflow | Health check | Messaging | Skills') problems.push(`${w}: the tabs are plain names, with no status words under them (${words})`); // task #24302: the status words went, one help line at most
             await ev(`window.hideLaunchModal(); true`);
         }
     } finally { await client.close(); }

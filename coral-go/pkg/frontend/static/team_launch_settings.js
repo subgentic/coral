@@ -28,6 +28,15 @@ const healthRows = () => healthFields({
     onReset: view => { for (const [k, v] of Object.entries(healthToValues(HEALTH_DEFAULTS))) view.set(k, v); },
 }).filter(f => f.key !== 'recipient' && !f.key.endsWith('_nudge')); // no members to pick from yet
 
+/** What each tab of the side list is, in a short plain line: its tooltip, and what a screen reader hears (#10719). The visible words do not grow; the status words under the tabs are gone (task #24302), the tips stay. */
+const TIPS = {
+    start: 'The first task for the team, if you have one.',
+    workflow: 'How the agents share the folder. It is guidance only: no worktrees are created.',
+    health: 'Checks on stuck or idle agents. Uses tokens each time.',
+    messaging: 'Lets this team message and share files with teams on other computers, through Coral Hub.',
+    skills: 'Skills every member of the team starts with.',
+};
+
 /** Draw the step with a new team's own values (every time the team dialog opens: nothing from the last team stays). */
 export function mountTeamLaunchSettings() {
     const host = document.getElementById('team-start-host');
@@ -63,6 +72,14 @@ export function mountTeamLaunchSettings() {
                 { key: 'skills', type: 'custom', wide: true, label: ' ', render: slot => { const row = document.getElementById('team-skills-row'); const none = document.createElement('p'); none.className = 'team-skills-none sv-help'; none.textContent = 'No approved skills to choose from.'; slot.append(...(row ? [row] : []), none); } },
             ] },
         ],
+    });
+    _view.ready.then(() => { // a tip on each tab: its tooltip, and a hidden description a screen reader says after the name
+        for (const [id, text] of Object.entries(TIPS)) {
+            const tab = host.querySelector(`.settings-tab[data-section="${id}"]`); if (!tab) continue;
+            tab.title = text;
+            const tip = document.createElement('span'); tip.hidden = true; tip.id = `team-start-tip-${id}`; tip.textContent = tab.title; host.append(tip); // a hidden description, said after the name
+            tab.setAttribute('aria-describedby', tip.id);
+        }
     });
     // the Advanced divider (task #24302): Start is alone above it; Workflow, Health check, Messaging and Skills sit under it
     _view.ready.then(() => { const tabs = host.querySelector('.settings-tabs'), first = tabs?.querySelector('.settings-tab[data-section="workflow"]'); if (!tabs || !first || tabs.querySelector('.team-advanced-divider')) return; const d = document.createElement('div'); d.className = 'team-advanced-divider'; d.setAttribute('role', 'presentation'); d.textContent = 'Advanced'; tabs.insertBefore(d, first); });

@@ -23,7 +23,7 @@ const BASE = require('./test_base').BASE;
             const summary = await ev(`(async () => { const d = await import(${S}+'team_dialogs.js'), a = await import(${S}+'agent_config_form.js'); const row = document.querySelector('#team-agents-list .team-agent-row'); window.T.state.settings.default_model_claude='claude-haiku-5-5'; a.setAgentConfig(row.dataset.acfId,{...a.getAgentConfig(row.dataset.acfId),model:''}); d._syncTeamMembers(); return row.querySelector('.team-agent-summary').textContent; })()`);
             check(/Haiku 5\.5/.test(summary), width + ': member summary names inherited model: ' + summary);
             await t.click('button', NT.N.next); await t.step(3);
-            check(await ev(`/Templates do not save goals or the first task/i.test(document.getElementById('team-start-host').textContent)`), width + ': Start explains template exclusions');
+            check(await ev(`!/Templates do not save goals or the first task/i.test(document.getElementById('team-start-host').textContent)`), width + ': Start has no template-exclusion paragraph (task #24302: one help line per field at most)');
             await t.click('button', NT.N.cancel);
             await TP.seed(ev, team);
             await ev(`window.openTeamPage(${JSON.stringify(team)})`);
