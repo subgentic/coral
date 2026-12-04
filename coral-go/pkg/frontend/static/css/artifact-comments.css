@@ -250,8 +250,6 @@
 .ac-draft-privacy, .ac-draft-save-hint { color: var(--text-secondary); }
 .ac-whole-label { margin: 0; font-size: var(--fs-base); }
 .ac-draft-save-hint { margin: 4px 0; font-size: var(--fs-sm); }
-.artifact-review-breadcrumb { display: none; padding: 16px 24px 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-.artifact-review-breadcrumb[hidden] { display: none; }
 /* A document opened for review is a workspace on a computer: its document and comments scroll together under the review header. */
 /* On a phone a review is the viewer's own phone layout (task #23425): the full-width dialog, Request changes and Approve in the bottom bar, Comments in its pane. The workspace below is for a computer. */
 @media (min-width: 768px) {
@@ -273,11 +271,6 @@
 
 
     .av-draft-document[data-document-review] .artifact-review-refuse { display: none; }
-
-    .av-draft-document[data-document-review] .artifact-review-breadcrumb:not([hidden]) { display: block; }
-}
-@media (max-width: 767px) {
-    .av-draft-document[data-document-review] .artifact-review-breadcrumb:not([hidden]) { display: block; padding: 10px 12px 0; font-size: var(--fs-sm); } /* the approved mock's phone crumb */
 }
 @media (max-width: 767px) {
     .ac-draft-bar > .btn { width: 100%; }
