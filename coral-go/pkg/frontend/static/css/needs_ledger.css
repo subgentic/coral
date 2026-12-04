@@ -343,6 +343,8 @@
 }
 /* a row's select box sits in its label (needs_ledger.js alias): at a mouse it is the box's own size; on a touch screen it is a 44 px target that takes no more room than the box's column */
 .needs-ledger .ir-sel > .nl-row-hit { margin: 0; align-self: center; }
+@media (pointer:coarse) { .needs-ledger .ir-list.ir-has-select .ir-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { margin-left: 7px; } } /* a touch screen centres a 16 px box in its 30 px cell (22 px on a phone, below): a goal's flag (no box, task #24167) starts where the boxes do */
+@media (pointer:coarse) and (max-width: 767px) { .needs-ledger .ir-list.ir-selecting .ir-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { margin-left: 3px; } }
 @media (pointer:coarse) { .needs-ledger .ir-sel > .nl-row-hit { justify-content: center; align-items: center; margin: -11px; } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .needs-ledger .ir-list[class] .ir-row:has(> .ir-kind > .material-icons) { --ir-kind-w: max(27px, calc(var(--icon-size) + 4px)); } } /* a phone's row with a font glyph (a question, a proposal) widens its kind column with large text: at 32 px text the glyph is 36 px and the title clears it (inbox_phone_edge, task #22535); a file's 18 px SVG keeps 27 px */
 /* A permission (Gemini NEEDS-MUST-4, mock v4): its first choice, Allow, is the one primary button beside outlined choices, and the row's L3 already shows the command, so the prompt's own question line ("Allow running <command>?") is not said again under it. A hook note (#21209) stays. */

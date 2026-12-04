@@ -98,6 +98,7 @@
 .artifact-fact-strip .ir-context { min-width: 0; overflow: hidden; }
 .artifact-fact-strip .ir-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-table.ir-table .artifact-goal-head > .ir-sel { align-self: start; padding-top: 14px; }
+.ia-table.ir-table .artifact-goal-head[data-ir-kind=goal]:has(> .ir-sel:empty) .ir-name-cell { margin-left: -25px; } /* no box on a goal's head (task #24167): its flag moves over the 16 px box column and the 9 px gap, in line with its files' boxes (the Operator's review) */
 /* Goal heads retain Team beside the driver; children inherit Team and have no track. */
 .ia-table.ir-table .artifact-goal-head { grid-template-columns: 16px minmax(0,1fr) var(--ia-tm) 108px var(--ia-st) 72px 26px; }
 .ia-table.ir-table .artifact-goal-head .ir-name-cell.ir-span { grid-column: 2; }
