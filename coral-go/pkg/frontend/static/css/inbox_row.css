@@ -122,7 +122,7 @@
    keep the bar below their content; choices carry the bar in their own flex line. */
 @media (min-width: 768px) and (pointer: fine) {
     .ir-row:not(.ir-trow) { grid-template-rows: auto; }
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; margin-top: 6px; } /* the Operator on task #24184 (replaces #23568's first-line More): every action, the ⋯ last at the far right, on the action line under the top line, the same for every row kind; the time ends the top line at the right */
+    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: start; margin-top: 6px; } /* start: 6 px under the top line on every row, also beside a tall note (Operator, round 3) */ /* the Operator on task #24184 (replaces #23568's first-line More): every action, the ⋯ last at the far right, on the action line under the top line, the same for every row kind; the time ends the top line at the right */
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
     .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 4px; } /* a table row too: its bar on its own line under the cells, never over status and time */
     .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; }
