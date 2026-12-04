@@ -181,6 +181,11 @@ async function toReady(host, mode, extra) {
     assert.ok(/Coral-server folder/.test(host.querySelector('.ssh-windows-data').textContent));
     assert.equal(host.querySelector('#ssh-source-far'), null, 'the PC never downloads the package itself');
     assert.ok(host.querySelector('#ssh-source-hub') && host.querySelector('#ssh-source-upload'));
+    assert.equal(host.querySelector('.ssh-source legend').textContent, 'Get Coral from');
+    assert.ok(/Download locally, push over SSH/.test(host.querySelector('.ssh-source').textContent) && /Install a file I already downloaded/.test(host.querySelector('.ssh-source').textContent));
+    assert.equal(host.querySelectorAll('.ssh-source-info').length, 2, 'each choice has a More info');
+    assert.ok(host.querySelector('.ssh-source').compareDocumentPosition(host.querySelector('.ssh-advanced')) & 4, 'Advanced follows the source');
+    assert.ok(host.querySelector('.ssh-advanced').compareDocumentPosition(host.querySelector('.ssh-windows-more')) & 4, 'More about how it runs is last');
     host.querySelector('[data-ssh-go]').click();
     await until(() => runBody, 'the run');
     assert.equal(runBody.backend, 'pty');

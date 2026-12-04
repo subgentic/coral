@@ -341,7 +341,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     /** Where the release package comes from (#15691, set up and upgrade): built here, when the person opens the dialog (no start bytes). Three choices; the hub verifies a package it sends or was given exactly as it verifies one the computer downloads, and refuses one that does not match the signed release. */
     function drawSource(root) {
         const box = el('fieldset', 'ssh-source');
-        box.append(el('legend', 'ssh-subhead', 'Where the package comes from'));
+        const win = isWindows(st.plan && st.plan.system);
+        box.append(el('legend', 'ssh-subhead', win ? 'Get Coral from' : 'Where the package comes from'));
         const choices = [
             { source: 'far', title: 'This computer downloads it', text: 'That computer fetches the release from GitHub itself, after this hub has checked the signed list of hashes. It needs to reach GitHub.' },
             { source: 'hub', title: 'The hub downloads it and sends it', text: 'This hub downloads and verifies the release, then copies it to that computer over SSH. That computer needs no access to GitHub, and checks the hash again before installing.' },
@@ -352,12 +353,17 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             const label = el('label', 'ssh-backend-opt');
             const r = el('input', 'check'); r.type = 'radio'; r.name = 'ssh-source'; r.value = value; r.id = `ssh-source-${value}`; r.checked = st.source === value;
             r.addEventListener('change', () => { if (r.checked) { st.source = value; st.error = ''; draw(); } });
-            const body = el('span', 'ssh-backend-text'); body.append(el('strong', '', title), el('span', '', text));
+            const body = el('span', 'ssh-backend-text');
+            if (win) { // short title; the sentence is behind More info (Operator, task #24047)
+                const shortTitle = value === 'hub' ? 'Download locally, push over SSH' : 'Install a file I already downloaded';
+                const info = el('details', 'ssh-more ssh-source-info'); info.append(el('summary', '', 'More info'), el('span', 'ssh-help', text));
+                body.append(el('strong', '', shortTitle), info);
+            } else body.append(el('strong', '', title), el('span', '', text));
             label.append(r, body);
             box.append(label);
         }
         if (st.source === 'upload') {
-            const fields = [['package', 'Release package (the .tar.gz for that computer)', 'ssh-upload-package'], ['sums', 'SHA256SUMS.txt (only if this hub cannot reach GitHub)', 'ssh-upload-sums'], ['bundle', 'SHA256SUMS.txt.sigstore.json (with the file above)', 'ssh-upload-bundle']];
+            const fields = [['package', win ? 'Release package (the .zip for that computer)' : 'Release package (the .tar.gz for that computer)', 'ssh-upload-package'], ['sums', 'SHA256SUMS.txt (only if this hub cannot reach GitHub)', 'ssh-upload-sums'], ['bundle', 'SHA256SUMS.txt.sigstore.json (with the file above)', 'ssh-upload-bundle']];
             for (const [k, label, id] of fields) {
                 const l = el('label', 'ssh-label', label); l.htmlFor = id;
                 const inp = el('input', 'field ssh-input'); inp.type = 'file'; inp.id = id; inp.disabled = !!st.uploading;
@@ -478,12 +484,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const p = st.plan;
         root.append(el('p', 'ssh-intro', `Connected to ${p.target}. ${p.system ? systemLabel(p.system) + '.' : ''}`.trim()));
         if (macNote(p.system)) root.append(el('p', 'ssh-note ssh-mac-note', macNote(p.system)));
-        if (windowsNote(p.system)) {
-            root.append(el('p', 'ssh-note ssh-windows-note', WINDOWS_SHORT));
-            const more = el('details', 'ssh-more ssh-windows-more');
-            more.append(el('summary', '', 'More about how it runs'), el('p', 'ssh-help', windowsNote(p.system)), el('p', 'ssh-help ssh-windows-notmux', 'Windows has no tmux, so agents run as background processes of Coral and end when Coral restarts.'), el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.'));
-            root.append(more);
-        }
+        if (windowsNote(p.system)) root.append(el('p', 'ssh-note ssh-windows-note', WINDOWS_SHORT));
         const keys = p.host_keys || [];
         if (keys.length) {
             root.append(el('h5', 'ssh-subhead', 'Check the host key'));
@@ -503,14 +504,17 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             root.append(row);
         }
         if (kind() === SETUP) {
-            if (isWindows(p.system)) { // Windows has no tmux: no choice is shown, the answer is pty. The port is rarely changed: under Advanced.
+            if (isWindows(p.system)) { // Windows has no tmux: no choice is shown, the answer is pty. Where Coral comes from first, then Advanced (the port) and More about how it runs.
                 st.backend = 'pty';
+                drawSource(root);
                 const adv = el('details', 'ssh-more ssh-advanced');
                 adv.append(el('summary', '', 'Advanced'));
                 drawPort(adv);
                 root.append(adv);
-            } else { drawBackend(root); drawDataDir(root); drawPort(root); }
-            drawSource(root);
+                const more = el('details', 'ssh-more ssh-windows-more');
+                more.append(el('summary', '', 'More about how it runs'), el('p', 'ssh-help', windowsNote(p.system)), el('p', 'ssh-help ssh-windows-notmux', 'Windows has no tmux, so agents run as background processes of Coral and end when Coral restarts.'), el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.'));
+                root.append(more);
+            } else { drawBackend(root); drawDataDir(root); drawPort(root); drawSource(root); }
         }
         if (kind() === UPGRADE) {
             const v = versions();
