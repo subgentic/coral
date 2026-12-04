@@ -22,8 +22,14 @@ import (
 // manifest is checked before every use: a cache that no longer matches is thrown away and built again, so what one run changed is never what the next one uses. The mode bits stop a command from writing
 // into it; the same account could chmod them back, which is why the manifest check, not the bits, is what a run relies on.
 
-// manifestName is the manifest file, beside node_modules in the cache folder.
-const manifestName = "manifest.json"
+// manifestDirName is the folder, beside the caches, that holds each cache's manifest. A manifest is the cache's digest, so it is kept OUTSIDE the cache folder (a run that edits a file there cannot also rewrite
+// the record that vouches for it), in a folder no run is told about, mode 0500 with 0400 files (Security's MUST 1, task #24199).
+const manifestDirName = ".manifests"
+
+// RunFault is an error the run's own files caused (its lockfile does not install): the caller refuses the run with the reason, never marks the box sick and never retries.
+type RunFault struct{ Msg string }
+
+func (e *RunFault) Error() string { return e.Msg }
 
 type manifestEntry struct {
 	Path   string `json:"path"`
@@ -101,8 +107,8 @@ func fileSum(p string) (string, int64, error) {
 }
 
 // verifyCache says why the cache folder no longer matches its manifest ("" when it does): a missing, changed or extra entry.
-func verifyCache(cacheDir string) string {
-	raw, err := os.ReadFile(filepath.Join(cacheDir, manifestName))
+func verifyCache(cacheDir, manifestPath string) string {
+	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return "no manifest"
 	}
@@ -163,7 +169,7 @@ func defaultNpmCI(shell string) NpmCI {
 			if len(tail) > 300 {
 				tail = tail[len(tail)-300:]
 			}
-			return fmt.Errorf("npm ci: %v: %s", err, oneLine(tail))
+			return &RunFault{Msg: fmt.Sprintf("npm ci: %v: %s", err, oneLine(tail))}
 		}
 		return nil
 	}
@@ -193,6 +199,11 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 		return err
 	}
 	cacheDir := filepath.Join(root, key)
+	mdir := filepath.Join(root, manifestDirName)
+	if err := os.MkdirAll(mdir, 0o700); err != nil {
+		return err
+	}
+	manifestPath := filepath.Join(mdir, key+".json")
 	lock := cacheDir + ".lock"
 	// one builder at a time per lockfile: the others wait for the folder to appear
 	for i := 0; ; i++ {
@@ -214,10 +225,12 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 	}
 	defer os.Remove(lock)
 	if _, err := os.Stat(cacheDir); err == nil {
-		if why := verifyCache(cacheDir); why != "" {
+		if why := verifyCache(cacheDir, manifestPath); why != "" {
 			if err := removeAll(cacheDir); err != nil { // what a run changed is never used again
 				return err
 			}
+			_ = os.Chmod(mdir, 0o700)
+			_ = os.Remove(manifestPath)
 		}
 	}
 	if _, err := os.Stat(cacheDir); err != nil {
@@ -247,15 +260,18 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 			return err
 		}
 		raw, _ := json.Marshal(m)
-		if err := os.WriteFile(filepath.Join(tmp, manifestName), raw, 0o644); err != nil {
-			return err
-		}
 		for _, n := range []string{"package.json", "package-lock.json"} {
 			_ = os.Remove(filepath.Join(tmp, n))
 		}
 		if err := makeReadOnly(tmp); err != nil {
 			return err
 		}
+		_ = os.Chmod(mdir, 0o700)
+		_ = os.Remove(manifestPath)
+		if err := os.WriteFile(manifestPath, raw, 0o400); err != nil {
+			return err
+		}
+		_ = os.Chmod(mdir, 0o500)
 		if err := os.Rename(tmp, cacheDir); err != nil {
 			return err
 		}

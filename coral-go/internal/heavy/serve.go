@@ -126,6 +126,10 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	}
 	if h.NodeDir != "" {
 		if err := ensureNodeModules(ctx, cfg, dir, h.NodeDir, h.Prelude, env); err != nil {
+			var rf *RunFault
+			if errors.As(err, &rf) {
+				return refuse("%s", oneLine(rf.Msg)) // the run's own lockfile does not install: not the box's fault
+			}
 			return setupFail("node_modules cache: %s", oneLine(err.Error()))
 		}
 	}

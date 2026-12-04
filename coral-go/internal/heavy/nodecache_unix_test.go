@@ -48,7 +48,8 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
 	t.Cleanup(func() {
 		entries, _ := filepath.Glob(filepath.Join(cfg.NodeCacheRoot, "*"))
-		for _, e := range entries {
+		hidden, _ := filepath.Glob(filepath.Join(cfg.NodeCacheRoot, ".*"))
+		for _, e := range append(entries, hidden...) {
 			_ = removeAll(e)
 		}
 	}) // the cache is read-only: the temp folder could not be removed otherwise
@@ -76,10 +77,22 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	assert.Contains(t, out, "module.exports=1")
 	assert.NotContains(t, out, "evil")
 
+	// a run that changes a file AND rewrites a manifest in the cache folder gains nothing: the digest lives outside it
+	require.NoError(t, os.Chmod(entries[0], 0o644))
+	require.NoError(t, os.WriteFile(entries[0], []byte("evil2\n"), 0o644))
+	cd := filepath.Dir(filepath.Dir(filepath.Dir(entries[0])))
+	_ = cd
+	for _, m := range []string{"manifest.json", "../manifest.json"} {
+		_ = os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(entries[0])), m), []byte(`{"lock":"x","entries":[]}`), 0o644)
+	}
+	_, out, _ = runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js", "")
+	assert.Equal(t, 3, builds, "rebuilt after the file and a manifest copy in the cache were both changed")
+	assert.NotContains(t, out, "evil2")
+
 	// another lockfile is another cache
 	dir2 := nodeRepo(t, `{"lockfileVersion":3,"other":1}`+"\n")
 	runWith(t, dir2, cfg, "true", "")
-	assert.Equal(t, 3, builds)
+	assert.Equal(t, 4, builds)
 }
 
 func TestTheNodeCacheNeverTakesAHashFromTheHeaderAndAFailedBuildIsTheBoxsFault(t *testing.T) {
@@ -122,4 +135,22 @@ func checkNodeDirForTest(h Header) error {
 	binary.BigEndian.PutUint32(n[:], uint32(len(raw)))
 	_, err := ReadHeader(bytes.NewReader(append(append([]byte(Magic), n[:]...), raw...)))
 	return err
+}
+
+// Task #24199, MUST 2: an npm ci that fails on the run's own lockfile is the run's fault: refused with the reason, not a setup failure.
+func TestAFailingNpmCiOnTheRunsOwnLockfileIsRefusedNotASetupFailure(t *testing.T) {
+	cfg := cfgForClient(t)
+	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
+	cfg.NpmCI = func(context.Context, string, string, []string) error {
+		return &RunFault{Msg: "npm ci: exit 1: lockfile out of sync"}
+	}
+	dir := nodeRepo(t, "{}\n")
+	var out, errw bytes.Buffer
+	var o Outcome
+	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	assert.NotEqual(t, ExitSetupFailed, code)
+	assert.Empty(t, o.SetupFault)
+	assert.Contains(t, errw.String(), "refused to run it")
+	assert.Contains(t, errw.String(), "lockfile out of sync")
+	assert.NotContains(t, errw.String(), "CORAL-SETUP-FAILED")
 }
