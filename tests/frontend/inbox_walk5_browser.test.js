@@ -3,7 +3,7 @@
 //     what is sent is still Codex's own label;
 //  4. the remembered tab opens unless it is empty and the other has items: a page that remembered Waiting on an agent opens on Waiting on you, and the remembered choice is kept;
 //  8. Activity's times say their zone: the first day head names it, and a time's hover is the whole date with the zone;
-//  and a review opened while another page shows opens over the Inbox (its breadcrumb says Inbox › Needs you).
+//  and a review opened while another page shows opens over the Inbox, with no 'Inbox › Needs you › name' line over its title (task #24314: it crowded the app window's buttons and repeated the title).
 // Isolated dev server; the agent is mocked (agent_view_harness), its chat reply, the answer, Activity and the file are stubbed.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -69,13 +69,16 @@ const CUT = QUESTION.slice(0, 199).trimEnd() + '…'; // the server's one line o
             assert.ok(/PST/.test(zone.hover), `${tag}: a time's hover names the zone too: ${JSON.stringify(zone)}`);
             await shot('activity-zone');
 
-            // the review dialog opens over the Inbox, the page its breadcrumb names
+            // the review dialog opens over the Inbox
             await ev(`window.switchNavTab('agents'); true`);
             await waitFor(`document.body.getAttribute('data-nav-tab') === 'agents'`, `${tag}: on the Agents page`, 5000);
             await ev(`import(${S} + 'inbox_sidebar.js').then(m => m.openReview({ hex: '${'b'.repeat(64)}', team: 'todo-builders', name: 'plan.md', media_type: 'text/markdown', reviewKey: 'k-plan' })).then(() => true)`);
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden])')`, `${tag}: the review dialog`, 8000);
             assert.equal(await ev(`document.body.getAttribute('data-nav-tab')`), 'hub-inbox', `${tag}: the review opened over the Inbox, not over the Agents page`);
+            await waitFor(`(document.querySelector('#artifact-viewer .artifact-viewer-title')?.textContent || '').includes('plan.md')`, `${tag}: the review's title`, 8000);
             await shot('review-over-inbox');
+            const crumb = await ev(`(() => { const d = document.getElementById('artifact-viewer'); return { el: !!d.querySelector('.artifact-review-breadcrumb'), text: [...d.querySelectorAll('*')].filter(e => !e.children.length && e.getClientRects().length && /Inbox\s*›/.test(e.textContent)).map(e => e.textContent.trim()) }; })()`);
+            assert.ok(!crumb.el && !crumb.text.length, `${tag}: no 'Inbox › Needs you › name' line over the review's title (task #24314): ` + JSON.stringify(crumb));
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
         }
         console.log('PASS walk 5 Inbox: trust row read whole with plain words, the tab with items, Activity zone, the review over the Inbox');

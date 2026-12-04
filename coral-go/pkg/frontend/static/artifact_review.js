@@ -337,12 +337,8 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const syncHold = () => { const older = !!d.dataset.vcOlder; approve.disabled = approveNote.disabled = deciding || !!d.dataset.contentPending || older; changes.disabled = refuse.disabled = older; changes.title = refuse.title = older ? 'Review decisions apply to the latest version.' : ''; if (older) approve.title = 'Review decisions apply to the latest version.'; }; // the new version's content has not rendered: the old text must not sit under 'Approve v2' (#15636)
     d.addEventListener('av-hold', () => { syncHold(); paintApprove(); }, { signal: lifetime.signal }); // an older version is shown in the version picker: its decisions are off (task #23425)
     d.addEventListener('av-content', () => { syncHold(); syncSend(); }, { signal: lifetime.signal }); // the form's own Approve (approveWith, #15545) waits for the new content too
-    const breadcrumb = document.createElement('nav'); breadcrumb.className = 'artifact-review-breadcrumb'; breadcrumb.hidden = true;
-    find('.artifact-viewer-header')?.before(breadcrumb);
     const show = (s) => {
         cur = s; draftWarned = false;
-        breadcrumb.hidden = !s || inline;
-        breadcrumb.textContent = s ? `Inbox › Needs you › ${shown(s.row.name || 'Document')}${s.row.version ? ` · version ${s.row.version}` : ''}` : '';
         d.toggleAttribute('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
         form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.
         const waiting = !!s && (s.state === 'pending' || s.state === 'changes');
