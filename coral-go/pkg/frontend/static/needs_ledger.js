@@ -215,7 +215,7 @@ export function needsLedger(cfg) {
         if (wait?.kindLabel) m.kindLabel = wait.kindLabel; // an answered ask's icon is named for what the row is (#20067 row 14)
         if (file) { m.file = /image\//.test(row.review.media_type || '') ? 'image' : /html/.test(row.review.media_type || '') ? 'html' : 'doc'; const v = Number(row.review.version) || Number((/^version (\d+)/.exec(row.review.version_line || '') || [])[1]) || 0; const line = versionLineOf(row.review); if (line || v > 1) m.version = v ? `version ${v}` : line.replace(/^(version \d+) of .*$/, '$1'); } // mock v4: "version N" beside the name, never the name again (Gemini NEEDS-MUST-3)
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
-        const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = team; else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
+        const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = { ...team, sub: 'tasks' }; /* Needs you: the team link opens the team's Tasks (task #24129) */ else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
         const node = rowOf(m).row; checks.push({ input: alias(node, m, fresh), items: [row] });
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)

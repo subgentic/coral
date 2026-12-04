@@ -6,10 +6,10 @@ import { teamLabel } from './server_status.js';
 
 /** key: the team's identity key (server + board). full: the words the row shows ("team · computer"; default: the label the page uses); name: the team's own words at the start of full (default: its label).
  * When full does not start with name (a hidden name was masked) the whole label is the link. cls: the class of the span that holds it. */
-export function teamLabelLink(key, { full = '', name = '', cls = 'team-label' } = {}) {
+export function teamLabelLink(key, { full = '', name = '', cls = 'team-label', sub = null } = {}) {
     full = full || teamLabel(key); name = name || keyLabel(key);
     const head = full.startsWith(name) ? name : full, wrap = document.createElement('span'), a = document.createElement('a');
-    a.className = 'team-label-link'; a.href = build({ ...keyRoute('team', key), inbox: true }); a.setAttribute('data-route', ''); a.textContent = head; a.setAttribute('aria-label', `Open ${head} team page`);
+    a.className = 'team-label-link'; a.href = build({ ...keyRoute('team', key, sub), inbox: true }); a.setAttribute('data-route', ''); a.textContent = head; a.setAttribute('aria-label', `Open ${head} team page`);
     wrap.className = cls; wrap.append(a);
     if (full.length > head.length) wrap.append(document.createTextNode(full.slice(head.length))); // " · computer"
     return wrap;
