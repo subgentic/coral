@@ -1,7 +1,7 @@
 // Needs you through Coral Hub, the coral-hub beta (#14419, v2.0.58):
 //   - a phone's rows have no Dismiss of their own (the card is one tap), so the question's dialog must have it: through the Hub the owner's dialog shows Dismiss and sends exactly the close route's call
 //     (POST /api/remote/<computer>/api/board/<team>/asks/<id>/close, {note}); a grantee's refusal (403 owner_only) takes Dismiss away and says why;
-//   - the Yes/No dialog's two buttons say Yes and No in words beside their check and cross (they were icons alone), each still a 44 px target, nothing overflowing;
+//   - the Yes/No dialog's two buttons say Approve and Deny in words, as its row does (task #24102; they were icons alone), each still a 44 px target, nothing overflowing;
 //   - a file row's name and its question line do not touch on a phone card (at least 1 px between the name's glyphs and the question's text; task #22535, mock v4:
 //     the line's box is padded for 44 px link targets, so the gap is read from its text, not its box).
 // The Hub (cloud mode) with two computers is the stubbed Hub world (helpers/hub_world.js); the questions, the file and the close answers are stubbed on top. 1280 and 390 px.
@@ -68,10 +68,10 @@ const { coralReady } = require('./helpers/wait');
             // the Yes/No question (m1, id 7): words on the buttons, and Dismiss through the Hub
             await openRow('Approve the search index migration');
             const f = await foot();
-            check(f.yn.length === 2 && /Yes/.test(f.yn[0].text) && /No/.test(f.yn[1].text), `${at}the Yes/No buttons say Yes and No in words: ` + JSON.stringify(f.yn));
+            check(f.yn.length === 2 && f.yn[0].text === 'Approve' && f.yn[1].text === 'Deny', `${at}the Yes/No buttons say Approve and Deny in words (task #24102): ` + JSON.stringify(f.yn));
             check(f.yn.every(b => b.h >= 44 && b.w >= 44), `${at}and each is a 44 px target: ` + JSON.stringify(f.yn));
             check(f.overflowX === 0 && f.yn.every(b => b.right <= f.vw), `${at}and nothing is pushed off the screen: ` + JSON.stringify([f.overflowX, f.vw]));
-            check(f.yn.length === 2 && f.yn.every(b => b.inside && b.hit), `${at}both Yes and No are fully inside every box that holds them up to the dialog, and hit-testable: ` + JSON.stringify(f.yn));
+            check(f.yn.length === 2 && f.yn.every(b => b.inside && b.hit), `${at}both Approve and Deny are fully inside every box that holds them up to the dialog, and hit-testable: ` + JSON.stringify(f.yn));
             check(f.yn.every(b => !b.scrolled), `${at}and none of those boxes scrolls sideways: ` + JSON.stringify(f.yn));
             check(f.dismiss && f.dismissBox >= 36, `${at}through the Hub the owner's dialog has Dismiss: ` + JSON.stringify(f));
             await snap('yes-no');
@@ -94,5 +94,5 @@ const { coralReady } = require('./helpers/wait');
         }
     } finally { try { await restoreLaunchNotice(ev); } catch (e) {} await client.close(); }
     if (failures.length) { console.error('FAIL\n  ' + failures.join('\n  ')); process.exit(1); }
-    console.log('PASS through Coral Hub: Dismiss in the dialog for the owner, Yes and No in words, a phone card with room between name and question, at 390 and 1280');
+    console.log('PASS through Coral Hub: Dismiss in the dialog for the owner, Approve and Deny in words, a phone card with room between name and question, at 390 and 1280');
 })().catch(e => { console.error(e); process.exit(1); });
