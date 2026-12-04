@@ -15,6 +15,10 @@ const { coralReady } = require('./helpers/wait');
 // Page-level readers that run on their own timers, not because a session was selected: the Hub indicator's poll, the Inbox's local Live links read (#21030) and the auto-wake check (6 s after the page opens). On a slow runner their
 // timers land inside a traced step (v2.1.11 gate: GET /api/live/links), on a fast one they land between steps, so the trace leaves them out. Every other request, new ones included, still changes the pinned trace.
 const BACKGROUND = ['GET /api/cloud/status', 'GET /api/live/links', 'GET /api/system/auto-wake'];
+// The files panel follows the session feed on its own timer (changed_files.js followChangedFiles: a changed-file count moved, then a POST .../files/refresh after FOLLOW_DELAY_MS). On a slow shared runner that timer lands
+// inside whichever step is being traced (v2.1.29 gate, epoch part 3/9), on a fast one it does not: it is the page's own follow, like the readers above, not what selecting an agent starts. A selection's own read of the list
+// (GET .../files) stays in the trace.
+const FOLLOW = String(/^POST \/api\/sessions\/live\/[^/]+\/files\/refresh(\?|$)/);
 const RECORD = `(() => {
     window.__seen = { fetches: [], sockets: [] };
     const realFetch = window.fetch;
@@ -48,7 +52,7 @@ const RECORD = `(() => {
                 path: location.pathname,
                 commands: JSON.stringify(T.state.currentCommands || null),
                 tasks: [(T.state.currentAgentTasks || []).length, (T.state.currentBoardTasks || []).length, (T.state.currentAgentEvents || []).length],
-                fetches: [...new Set(window.__seen.fetches)].filter(f => !${JSON.stringify(BACKGROUND)}.includes(f)).sort(), sockets: window.__seen.sockets.slice(),
+                fetches: [...new Set(window.__seen.fetches)].filter(f => !${JSON.stringify(BACKGROUND)}.includes(f) && !${FOLLOW}.test(f)).sort(), sockets: window.__seen.sockets.slice(),
             };
         })()`;
         const run = async (name, setup, calls) => {
