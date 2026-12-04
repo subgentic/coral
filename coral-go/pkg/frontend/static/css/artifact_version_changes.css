@@ -37,7 +37,7 @@
 .vc-state p { color: var(--text-secondary); }
 .vc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .vc-on .av-bar, .vc-on .artifact-newer-banner { display: none; }
-@media (min-width: 769px) { .vc-on .artifact-viewer-header .artifact-viewer-title { min-width: 180px; flex-basis: 180px; } } /* the name stays readable: the version chip left the header row, so the rest would otherwise squeeze it */ /* the picker below the header replaces the version bar and its older-version banner */
+@media (min-width: 769px) { .vc-on .artifact-viewer-header .artifact-viewer-titlewrap { min-width: calc(180px + var(--control-compact-height) + var(--space-xs)); flex-basis: calc(180px + var(--control-compact-height) + var(--space-xs)); } } /* the name stays readable: the version chip left the header row, so the rest would otherwise squeeze it */ /* the picker below the header replaces the version bar and its older-version banner */
 @media (max-width: 768px) {
     .vc-main, .vc-baseline, .vc-older { padding: 8px 12px; gap: 6px; }
     .vc-main .vc-field, .vc-baseline .vc-field { width: 100%; justify-content: space-between; }
