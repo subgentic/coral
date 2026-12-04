@@ -11,7 +11,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
 const REPO = 'subgentic/coral';
-const MID = 'feat/free-width'; // 33 characters: named Reminders now leaves 162px at 1280, so the full value is retained but truncated (designer #301438)
+const MID = 'feat/free-width'; // "subgentic/coral : feat/free-width", 33 characters: the Reminders control is icon-only again (task #24357), so it fits a 1280 header whole
 const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-dot-rings-and-honour-reduced-motion';
 
 (async () => {
@@ -49,8 +49,8 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             let g = await geo();
             console.log(tag, JSON.stringify(g));
             if (!mobile) {
-                check(`${tag}: the 33-character branch yields to the named Reminders control, retaining its full text`, g.shown && g.cut && g.text === `${REPO} : ${MID}` && g.textW < g.natural, JSON.stringify([g.cut, g.textW, g.natural, g.gapBefore]));
-                check(`${tag}: the name is whole beside it and the branch fills the free width`, !g.labelCut && g.gapBefore >= 8 && g.gapBefore <= 24);
+                check(`${tag}: a 33-character repo : branch is whole beside the icon-only Reminders control`, g.shown && !g.cut && g.text === `${REPO} : ${MID}`, JSON.stringify([g.cut, g.textW, g.natural, g.gapBefore]));
+                check(`${tag}: the name is whole beside it`, !g.labelCut);
                 check(`${tag}: the branch sits against the buttons, as before`, g.gapAfter !== null && g.gapAfter <= 12, String(g.gapAfter));
                 check(`${tag}: one row, nothing off screen`, g.headerH === one.headerH && g.over <= 0 && g.btnOut === 0 && g.btns > 0, JSON.stringify([one.headerH, g.headerH, g.over, g.btnOut, g.btns]));
                 await shot(`branch-free-width-${tag}`);
