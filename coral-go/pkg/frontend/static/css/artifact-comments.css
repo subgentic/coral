@@ -90,7 +90,7 @@
     .artifact-viewer.ac-on .artifact-viewer-content { --dlg-max: 100vw; width: 100vw; max-height: 100%; height: 100%; border-radius: 0; } /* mobile.css caps a dialog at --dlg-max with !important: the review fills the phone's 390 px (task #23425) */
     /* The title gets a row of its own when the buttons would leave it a letter (320 px), and the buttons share the next. */
     .artifact-viewer-header { flex-wrap: wrap; row-gap: 0; }
-    .artifact-viewer-title { flex: 1 0 100%; order: -1; padding-bottom: 2px; }
+    .artifact-viewer-titlewrap { flex: 1 0 100%; order: -1; padding-bottom: 2px; }
     .artifact-viewer-header .artifact-viewer-download { margin-left: auto; }
     .artifact-viewer-header .artifact-viewer-newtab:not([hidden]) { margin-left: auto; }
     .artifact-viewer-header .artifact-viewer-newtab:not([hidden]) + .artifact-viewer-download { margin-left: 0; } /* the two buttons sit together at the right */
@@ -251,14 +251,12 @@
 .ac-whole-label { margin: 0; font-size: var(--fs-base); }
 .ac-draft-save-hint { margin: 4px 0; font-size: var(--fs-sm); }
 .artifact-review-breadcrumb { display: none; padding: 16px 24px 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-.artifact-review-breadcrumb[hidden], .artifact-review-close[hidden] { display: none; }
+.artifact-review-breadcrumb[hidden] { display: none; }
 /* A document opened for review is a workspace on a computer: its document and comments scroll together under the review header. */
-.artifact-review-close { display: none; }
 /* On a phone a review is the viewer's own phone layout (task #23425): the full-width dialog, Request changes and Approve in the bottom bar, Comments in its pane. The workspace below is for a computer. */
 @media (min-width: 768px) {
     .av-draft-document[data-document-review] .artifact-viewer-header { flex-wrap: wrap; padding: 16px 24px; }
     .av-draft-document[data-document-review] .artifact-viewer-actions { display: flex; flex-wrap: wrap; }
-    .av-draft-document[data-document-review] .artifact-review-close { order: 0; }
     .av-draft-document[data-document-review] .artifact-review-changes { order: 1; }
     .av-draft-document[data-document-review] .artifact-review-approve { order: 2; }
     .av-draft-document[data-document-review] .artifact-viewer-foot { display: none; }
@@ -273,7 +271,6 @@
 
     .av-draft-document[data-document-review] .artifact-review-refuse { display: none; }
 
-    .av-draft-document[data-document-review] .artifact-review-close:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
     .av-draft-document[data-document-review] .artifact-review-breadcrumb:not([hidden]) { display: block; }
 }
 @media (max-width: 767px) {
@@ -283,7 +280,7 @@
     .ac-draft-bar > .btn { width: 100%; }
     .av-draft-document[data-document-review] .artifact-viewer-fullscreen { display: inline-flex; order: 1; flex: none; min-width: 44px; width: 44px; padding-inline: 0; min-height: 44px; align-items: center; justify-content: center; } /* #21851: the expand icon stays in a review's top bar on a phone, beside the ⋯ in the name's row (the viewer's phone header hides it elsewhere) */
     .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .ac-toggle { order: 3; } /* Comments drops below the name, the expand icon and ⋯, which share the name's row */
-    .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .artifact-viewer-title:not(.is-open) { flex: 1 1 calc(100% - 108px); max-width: calc(100% - 108px); min-width: 0; } /* the expand icon (44 px) and ⋯ (44 px) with their gaps stay in the name's row */
+    .artifact-viewer.av-draft-document[data-document-review] .artifact-viewer-header > .artifact-viewer-titlewrap:not(:has(> .artifact-viewer-title.is-open)) { flex: 1 1 0; max-width: none; min-width: 0; } /* Share, expand, More and Close keep their targets while the name takes the remaining room (#24132). */
     .av-draft-document[data-document-review] .ac-panel:not([hidden]) { display: block; overflow-y: auto; } /* the pane's draft composer and Send bar flow and scroll together inside the sheet */
     .av-draft-document[data-document-review] .ac-panel > .ac-composer { position: static; margin: 0; padding: 0; } /* the draft composer sits in the pane's flow, above the Send bar, not over it */
 }

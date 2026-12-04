@@ -36,7 +36,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!document.querySelector('.artifact-review-form').hidden`, `${w}: the change-request form opens`, 4000);
             await ev(framesJs(3));
             await shot(`form-open-${w}`);
-            assert.equal(await foot(), !mobile, `${w}: ${mobile ? 'the bottom bar is hidden while the note form is open' : 'the desktop bar (only Close) is unchanged'}`);
+            assert.equal(await foot(), false, `${w}: ${mobile ? 'the bottom bar is hidden while the note form is open' : 'the empty desktop footer stays hidden; Close is in the header'}`);
+            assert.ok(await ev(`document.querySelector('.artifact-viewer-header .artifact-viewer-close').getClientRects().length>0`), `${w}: the header X stays reachable while the form is open`);
             const open = await approves();
             assert.deepEqual(open, mobile ? ['Approve with comment'] : ['Approve', 'Approve with comment'], `${w}: ${mobile ? 'the form' + "'" + 's Approve with comment is the only Approve control on a phone' : 'the header keeps its Approve beside the form (the desktop bar is unchanged)'}: ` + JSON.stringify(open));
             const btns = await ev(`[...document.querySelectorAll('.artifact-review-form button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(t => t !== 'Add image')`); // Add image is the picture picker, not a decision

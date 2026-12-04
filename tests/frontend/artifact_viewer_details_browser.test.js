@@ -1,4 +1,4 @@
-// The file viewer's Details (#12725, the Operator: the details header "fills half the screen with no clear way to collapse it"): Details is a visible button in the header row, beside the ⋯ menu (it was an entry inside
+// The file viewer's Details (#12725, the Operator: the details header "fills half the screen with no clear way to collapse it"): Details is an icon beside the filename (it was an entry inside
 // the menu), the viewer opens with it closed every time (one open Details no longer keeps every file's header expanded: the open state was one switch for the whole browser), and open, it is at most a quarter of the window,
 // so the file keeps the rest. 1440 and 390 px; the file's bytes are a stubbed fetch (as artifact_viewer_slim_footer_browser does it). Isolated dev server.
 const assert = require('node:assert/strict');
@@ -30,20 +30,16 @@ const HEX = 'd'.repeat(64);
             await open();
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-body') && document.querySelector('#artifact-viewer .details-toggle') && !document.querySelector('#artifact-viewer .details-toggle').hidden`, `${tag}: the Details button`, 8000);
             let s = await state();
-            if (!mobile) {
-                assert.ok(s.btnShown && s.inHeader && !s.inMenu, `${tag}: Details is a visible button in the header row, not in the menu: ${JSON.stringify(s)}`);
-                assert.ok(s.btnH >= 28, `${tag}: it is a target (${s.btnH} px)`);
-            } else { // a phone (#15033, the Operator): Details is an item of the ⋯ menu; its button is in the header only while Details is open, to close it
-                const item = await ev(`(() => { const i = document.querySelector('#artifact-viewer .artifact-viewer-details-item'); return !!i && !!i.closest('.artifact-viewer-menu') && getComputedStyle(i).display !== 'none'; })()`);
-                assert.ok(!s.btnShown && s.inHeader && item, `${tag}: Details is an item of the ⋯ menu, its button is out of the header while closed: ${JSON.stringify([s, item])}`);
-            }
+            assert.ok(s.btnShown && s.inHeader && !s.inMenu, `${tag}: Details is visible beside the filename: ${JSON.stringify(s)}`);
+            assert.ok(s.btnH >= (mobile ? 44 : 32), `${tag}: Details keeps its control height`);
+            assert.ok(await ev(`(() => { const b=document.querySelector('#artifact-viewer .artifact-viewer-details');return !!b.closest('.artifact-viewer-titlewrap')&&!!b.querySelector('svg')&&!b.textContent.trim()&&b.getAttribute('aria-label')==='Details'&&b.title==='Details'; })()`), `${tag}: icon-only Details is named and has a tooltip`);
             assert.equal(s.expanded, 'false', `${tag}: closed to begin with`);
             const closed = await ev(`(() => { const v = document.getElementById('artifact-viewer'), g = v.querySelector('.artifact-viewer-goal'); return { goalShown: !!g && g.getClientRects().length > 0, above: Math.round(v.querySelector('.artifact-viewer-body').getBoundingClientRect().top - v.querySelector('.artifact-viewer-content').getBoundingClientRect().top) }; })()`);
             const fromPos = await ev(`(() => { const v = document.getElementById('artifact-viewer'), f = v.querySelector('.artifact-viewer-from'), t = v.querySelector('.artifact-viewer-title'), h = v.querySelector('.artifact-viewer-header'), r = e => e.getBoundingClientRect(); return { inDetails: !!f && !!f.closest('.artifact-viewer-readers'), shown: !!f && f.getClientRects().length > 0, text: f.textContent.slice(0, 20) }; })()`);
             assert.ok(fromPos.inDetails && !fromPos.shown && /Orchestrator/.test(fromPos.text), `${tag}: the From line is in Details, not drawn in the one-row header (#19771): ` + JSON.stringify(fromPos));
             assert.ok(!closed.goalShown, `${tag}: closed, the goal is not in the header: ` + JSON.stringify(closed));
             assert.ok(closed.above <= (mobile ? 150 : 130), `${tag}: closed, the header is one title row and one line above the file (${closed.above} px)`);
-            await ev(mobile ? `document.querySelector('#artifact-viewer .artifact-viewer-details-item').click(); true` : `document.querySelector('#artifact-viewer .details-toggle').click(); true`); // a phone opens it from the ⋯ menu's item
+            await ev(`document.querySelector('#artifact-viewer .details-toggle').click(); true`); // the visible filename icon opens it at both widths
             s = await state();
             assert.ok(s.panelShown && s.expanded === 'true', `${tag}: the button opens it: ${JSON.stringify(s)}`);
             assert.ok(s.panelH <= s.win * 0.25 + 2, `${tag}: open, it is at most a quarter of the window (${s.panelH} of ${s.win}): ${JSON.stringify(s)}`);
