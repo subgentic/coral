@@ -1,15 +1,15 @@
 {
  "about": "what showSettingsModal filled in, scenario by scenario, for settings_modal_trace_browser.test.js: sha256 of every control, list, status line and request, and a readable line",
  "hashes": {
-  "empty settings": "785644a5ffc81839679699e2aace1a8cf41cf0fb05be72f68964a61072ac80f4",
-  "every setting set": "f99e9546dbe8056c3858a2b6f51fa016c2391fb8b40eeb52f9bfdd4fd79beb6d",
-  "custom themes and an odd poll interval": "458a4788746c89105137450b6651e4c97d74bd55872748f8eb31322844fb457f",
-  "requests fail": "9110212d225a28cee7debfba5695b8b23c2c54c575c9da1caebf77eb0d71686c",
-  "the provider fields and models answer": "3a86621cdfa0c225965741f3740637bc78f518e31bb6d6907977155484d21df4",
-  "a group asked for": "92208c8b5b749cb4063e74e4cdd69311b99834623a8a66fbb3c51bbaabfac962",
-  "browser settings": "59b5c12d62fb9b9414484df280eeb9a2c0c97b28054354f4afcfedd278815fc0",
-  "hub: every setting set": "2700db1802a7004196d689d1b49b84a0aecad10f540f45e7596991381ccd99f1",
-  "hub: empty settings": "49c86bcabf2e6e331ea391cbb46125d7fda9dc0c812bebb598c17af090c8fa08"
+  "empty settings": "bf2537281fd6f26cb032d29d3a7e3123782e6a0ba9a083085faa9dd20b181bee",
+  "every setting set": "d52eb1d47c24bae4fceef787591f9114d58384bac2690fc9506054cbe4ea6a95",
+  "custom themes and an odd poll interval": "8775953f97b27ff8eacc954618ca75afd2be863b7a137b1ede99a5f070099d72",
+  "requests fail": "45ab33040536519e88615d1d3f38859b83e0bdcc2efc118d2bd4bd5fcd6daa6c",
+  "the provider fields and models answer": "e64bed1949c750b72ef48aa80c68cb1a8d06746fc867e7efabd667eabac68537",
+  "a group asked for": "91f5330d36ea1fd58b5282a79fa60334cc22fb00871ae94d06b32c14211c8e37",
+  "browser settings": "922579b5de40ab19d258f8dea054bed3ed23bcfda3e868704e70291c9b1eb0a7",
+  "hub: every setting set": "daf02dc19e7640d3ade6b33969767d4b3c89990569589d553ed965148967cc42",
+  "hub: empty settings": "5ca19df777fb8f7e7daa9a6d749f6957485ebcde2c3b44d076808a89d867f638"
  },
  "lines": {
   "empty settings": "95 controls | notice  | version null | apiKey Not configured|Loading... | hidden rows 1 | fetches GET /api/agent-models ; GET /api/auth/sessions ; GET /api/board/projects ; GET /api/cloud/links ; GET /api/cloud/status ; GET /api/custom-modes ; GET /api/history-import ; GET /api/settings ; GET /api/system/api-key ; GET /api/system/artifact-store ; GET /api/system/auth-status ; GET /api/system/cli-check ; GET /api/system/codex-trust-hooks ; GET /api/system/database-security ; GET /api/system/hub-mode ; GET /api/system/hub-operator ; GET /api/system/message-search-index ; GET /api/system/privacy ; GET /api/system/status ; GET /api/system/telemetry ; GET /api/system/terminal-backend ; GET /api/system/terminal-logs ; GET /api/themes | values settings-group-select=general, settings-theme=dark, settings-group-by-team=true, settings-show-scrollbars=true, settings-terminal-font-size=13, settings-terminal-scrollback=20000, settings-renderer-select=xterm, settings-inbox-file=true, settings-inbox-done=true, settings-inbox-release=true, settings-inbox-decided=true, settings-inbox-digest=true",
