@@ -70,7 +70,7 @@ const { coralReady } = require('./helpers/wait');
             v = await view();
             check(`${tag}: Show all opens the other five, and they scroll inside the bounded Options module`, v.moreShown && v.all === 'Show fewer' && v.boxOnScreen && v.scrolls && v.itemsH <= 361, JSON.stringify(v));
 
-            // the typing hint: only while a message is waiting
+            // no typing hint (task #24301): it came into the box while a message was waiting and moved the chat
             await ev(`document.getElementById('composer-waiting-dismiss').click(); true`);
             await waitFor(`document.getElementById('composer-waiting-text').textContent === ''`, 'the line goes', 6000);
             const hint = extra => ev(`(() => { const rows = window._coralGetLiveSessions().map(r => r.session_id === 'dm-agent-id' ? { ...r, notices_paused: false, paused_until: null, notices_holding: true, board_unread: 0, ...${JSON.stringify(extra)} } : r); window._coralSetLiveSessions(rows);
@@ -78,9 +78,9 @@ const { coralReady } = require('./helpers/wait');
             await hint({});
             check(`${tag}: typing with nothing waiting: no hint above the box`, !(await view()).bar, JSON.stringify(await view()));
             await hint({ board_unread: 2 });
-            check(`${tag}: typing with a message waiting: the hint shows`, (await view()).bar === true);
+            check(`${tag}: typing with a message waiting: no hint above the box (task #24301)`, !(await view()).bar, JSON.stringify(await view()));
             await hint({ board_unread: 0 });
-            check(`${tag}: delivered: the hint goes`, !(await view()).bar);
+            check(`${tag}: delivered: still no hint`, !(await view()).bar);
         }
     } finally { await client.close(); }
     if (results.some(r => !r)) { console.error(`${results.filter(r => !r).length} of ${results.length} failed`); process.exit(1); }
