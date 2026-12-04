@@ -490,7 +490,7 @@ function _totalsNotRead(resp) {
     _costTotal = 0;
     let line = document.getElementById('cost-totals-failed');
     if (!line) { line = document.createElement('p'); line.id = 'cost-totals-failed'; line.className = 'cost-note'; line.setAttribute('role', 'status'); document.querySelector('#cost-page .cost-header')?.after(line); }
-    line.textContent = resp && resp.status ? `Could not load the totals (the server answered ${resp.status}). Refresh to try again.` : 'Could not load the totals. Refresh to try again.';
+    line.textContent = resp && resp.status ? `Could not load the totals (error ${resp.status}). Refresh to try again.` : 'Could not load the totals. Refresh to try again.';
 }
 
 export function _costTimeRangeChanged() {
