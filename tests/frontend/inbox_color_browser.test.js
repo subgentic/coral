@@ -22,6 +22,7 @@ for(const theme of ['dark','light']){
 await ev(`document.documentElement.dataset.theme='${theme}';document.getAnimations().filter(a=>a instanceof CSSTransition).forEach(a=>a.finish());document.fonts.ready`);await ev(framesJs(3));
 const rows=await ev(`(()=>{const box=document.querySelector('#colour-build');return [...box.querySelectorAll('.ir-row')].map(r=>({key:r.dataset.needsKey||r.dataset.rowKey,icon:r.querySelector('.ir-kind').className,status:[...r.querySelectorAll('.ir-status .chip')].map(c=>({text:c.textContent,cls:c.className})),title:getComputedStyle(r.querySelector('.ir-title')).color}));})()`);
 for(const [key,tone] of [['file','blue'],['question','amber'],['permission','amber'],['plan','purple'],['goal','purple'],['run','red']])assert.match(rows.find(r=>r.key===key).icon,new RegExp('ir-tone-'+tone),theme+' '+key+' icon');
+assert.equal(await ev(`document.querySelector('[data-needs-key=goal] .nl-other-text')?.textContent || ''`),'','goal title is not repeated in the body');
 assert.ok(rows.find(r=>r.key==='question').status.some(c=>c.text==='Waiting'&&c.cls.includes('amber')));
 assert.ok(rows.find(r=>r.key==='file').status.some(c=>c.text==='To review'&&c.cls.includes('blue')));
 const ratios=await ev(`(()=>{
