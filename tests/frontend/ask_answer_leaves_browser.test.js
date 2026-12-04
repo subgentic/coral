@@ -23,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
                 if (/^\\/api\\/board\\/team\\/messages/.test(url) && o && o.method === 'POST') { const b = JSON.parse(o.body); window.__asks = window.__asks.filter(a => a.id !== b.reply_to); return new Promise(res => setTimeout(() => res(json({ id: 900 })), 600)); }
                 return orig(u, o); }; return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
-        await waitFor(`document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length === 2`, 'both questions are listed', 10000);
+        await waitFor(`document.querySelectorAll('#group-table-view button[aria-label^="Answer the question of"]').length === 2`, 'both questions are listed', 10000);
         // the pointer rests on the other question's row
         const p = await ev(`(() => { const r = document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')[1].getBoundingClientRect(); return { x: Math.round(r.left + 120), y: Math.round(r.top + r.height / 2) }; })()`);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: p.x, y: p.y });
@@ -36,8 +36,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('needs')).then(() => true)`);
         await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, 'the dialog closes', 6000);
         await new Promise(r => setTimeout(r, 700)); // sleep-ok: well under the 25 s the walk saw, and past the redraw
-        const st = await ev(`({ rows: document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length, dev: !!document.querySelector('button[aria-label="Answer the question of Dev"]'), note: (document.querySelector('#group-table-view .group-table-held') || {}).textContent || '' })`);
-        check('the answered question has left the list at once', st.rows === 1 && !st.dev, JSON.stringify(st));
+        const st = await ev(`({ rows: document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length, asks: document.querySelectorAll('#group-table-view button[aria-label^="Answer the question of"]').length, others: [...document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)')].filter(r => !r.querySelector('button[aria-label^="Answer the question of"]')).map(r => r.textContent.trim().slice(0, 80)), dev: !!document.querySelector('button[aria-label="Answer the question of Dev"]'), note: (document.querySelector('#group-table-view .group-table-held') || {}).textContent || '' })`);
+        // only the two stubbed questions are counted: the real server this page reads also lists whatever the suites running beside this one leave waiting (a row that arrives from them is not this suite's to count; #24154 round 4)
+        check('the answered question has left the list at once', st.asks === 1 && !st.dev, JSON.stringify(st));
         check('no "new waiting" line for nothing new', st.note === '', JSON.stringify(st));
     } finally { await client.close(); }
     if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
