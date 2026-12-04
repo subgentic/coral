@@ -355,7 +355,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             r.addEventListener('change', () => { if (r.checked) { st.source = value; st.error = ''; draw(); } });
             const body = el('span', 'ssh-backend-text');
             if (win) { // short title; the sentence is behind More info (Operator, task #24047)
-                const shortTitle = value === 'hub' ? 'Download locally, push over SSH' : 'Install a file I already downloaded';
+                const shortTitle = value === 'hub' ? 'The hub downloads it and sends it' : 'Install a file I already downloaded';
                 const info = el('details', 'ssh-more ssh-source-info'); info.append(el('summary', '', 'More info'), el('span', 'ssh-help', text));
                 body.append(el('strong', '', shortTitle), info);
             } else body.append(el('strong', '', title), el('span', '', text));
