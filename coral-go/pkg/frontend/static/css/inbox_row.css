@@ -23,9 +23,11 @@
 .ir-row {
     display: grid; position: relative; min-width: 0; padding: 11px 14px; align-items: start;
     grid-template-columns: [sel] var(--ir-sel-cw) [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
-        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [more] var(--ir-more-w, 0px) [end];
+        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
+.ir-row.ir-opens { cursor: pointer; } /* a click anywhere on the row that is not a control opens it, its words and empty parts too (task #24162); a field keeps its own cursor */
+.ir-row.ir-opens :is(input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable=true]) { cursor: auto; }
 .ir-row > .ir-sel { grid-column: sel; display: flex; align-items: center; height: 22px; }
 .ir-row > .ir-rail { grid-column: rail; align-self: stretch; margin-block: -11px; background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); }
 .ir-row > .ir-kind { grid-column: kind; grid-row: 1; }
@@ -55,7 +57,7 @@
 .ir-name { text-decoration: none; }
 .ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
-.ir-body { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); }
+.ir-body { grid-column: main; justify-self: start; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); } /* a note (Activity's "Your note:") stays under the title, as wide as its words: it does not run under the team, status and time (Operator on task #24184) */
 .ir-body p { margin: 0; }
 .ir-body p + p { margin-top: 6px; }
 .ir-own { margin-top: 8px; }
@@ -118,12 +120,10 @@
    keep the bar below their content; choices carry the bar in their own flex line. */
 @media (min-width: 768px) and (pointer: fine) {
     .ir-row:not(.ir-trow) { grid-template-rows: auto; }
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
+    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; margin-top: 6px; } /* the Operator on task #24184 (replaces #23568's first-line More): every action, the ⋯ last at the far right, on the action line under the top line, the same for every row kind; the time ends the top line at the right */
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
     .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 4px; } /* a table row too: its bar on its own line under the cells, never over status and time */
-    .ir-row.nl-goal > .ir-side > .ir-actions { grid-row: 1; grid-column: status / fold; align-self: center; height: 0; min-height: 0; } /* a goal head's Open goal sits on the time line, over the status and time that hide on hover, left of the chevron; the row does not grow (#23857) */
-    .ir-row.nl-goal:is(:hover, :focus-within, .ir-refocus) > .ir-side > :is(.ir-status, .ir-time) { visibility: hidden; }
-    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; margin-right: calc(-1 * var(--ir-more-w, 0px)); }
+    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
 
@@ -187,7 +187,7 @@
     .ir-main > .ir-title > :is(a, button).ir-name { padding-block: 12px; margin-block: -12px; } /* a 44 px tap target for the title: the box grows, the lines do not (a button is inline-block, so the margin takes its padding back) */
     .ir-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-main > :is(.ir-title, .ir-context, .ir-quote-line) { margin-right: 72px; }
     .ir-main > * { max-width: none; }
-    .ir-body { padding: 8px 10px; font-size: var(--fs-md); }
+    .ir-body { grid-column: main / end; justify-self: stretch; padding: 8px 10px; font-size: var(--fs-md); } /* a phone's note fills its row, as before */
     .ir-choices-phone { display: flex !important; }
     .ir-choices-hover { visibility: visible; }
     .ir-row > .ir-side { grid-column: main / end; grid-row: auto; display: flex; align-items: center; gap: 5px; margin-top: 10px; min-width: 0; }
@@ -280,19 +280,6 @@
 @media (max-width: 767px), (pointer: coarse) {
     .ir-list { --ir-btn: var(--control-touch-height); }
     :root .ir-row .ir-choices .btn { min-width: var(--ir-btn); }
-}
-
-/* Operator #23568, 14:00Z: desktop More belongs to the first line, not the action line. */
-@media (min-width: 768px) and (pointer: fine) {
-    .ir-list:has(.ir-more) { --ir-more-w: 38px; }
-    .ir-row .ir-more { position: absolute; top: 6px; right: 14px; }
-    .ir-side > .ir-actions:not(:has(> .btn:not(.ir-more))) { min-height: 0; }
-    .ir-trow, .ir-head { padding-right: calc(14px + var(--ir-more-w, 0px)); }
-    .ir-trow .ir-more { top: 5px; }
-}
-
-@media (min-width: 768px) and (pointer: fine) {
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions:has(> .btn:not(.ir-more)) { margin-top: 6px; }
 }
 
 /* Approved Inbox colour meanings (#24168); colour belongs only to the icon and status. */

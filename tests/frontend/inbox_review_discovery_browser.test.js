@@ -48,13 +48,13 @@ const BASE = require('./test_base').BASE;
    await ev(`${head}.querySelector('.ir-name').click();true`);
    await waitFor(`${head}.querySelector('.nl-group-toggle').getAttribute('aria-expanded')==='false'`,'goal title collapses group');
    if(width===1280){assert.ok(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),'desktop: Open goal is a button in the hover bar (#23846)');
-    const geo=()=>ev(`(()=>{const h=${head},r=h.getBoundingClientRect(),b=[...h.querySelectorAll('.ir-actions button')].find(x=>x.textContent==='Open goal').getBoundingClientRect(),t=h.querySelector('.ir-time').getBoundingClientRect(),f=h.querySelector('.ir-fold').getBoundingClientRect();return{h:Math.round(r.height),btnTop:Math.round(b.top),timeTop:Math.round(t.top),timeBottom:Math.round(t.bottom),btnBottom:Math.round(b.bottom),btnLeft:Math.round(b.left),foldLeft:Math.round(f.left),right:Math.round(b.right)}})()`);
+    const geo=()=>ev(`(()=>{const h=${head},r=h.getBoundingClientRect(),b=[...h.querySelectorAll('.ir-actions button')].find(x=>x.textContent==='Open goal').getBoundingClientRect(),t=h.querySelector('.ir-time').getBoundingClientRect(),f=h.querySelector('.ir-fold').getBoundingClientRect();return{h:Math.round(r.height),btnTop:Math.round(b.top),timeTop:Math.round(t.top),timeBottom:Math.round(t.bottom),btnBottom:Math.round(b.bottom),btnLeft:Math.round(b.left),foldLeft:Math.round(f.left),right:Math.round(b.right),rowRight:Math.round(r.right)}})()`);
     const rest=await geo(),at=await ev(`(()=>{const r=${head}.getBoundingClientRect();return{x:Math.round(r.left+r.width/3),y:Math.round(r.top+10)}})()`);
     await Input.dispatchMouseEvent({type:'mouseMoved',x:at.x,y:at.y});await ev(require('./helpers/wait').framesJs(4));
     const hov=await geo();
     assert.equal(hov.h,rest.h,'hovering a goal head does not change its height (#23857): '+JSON.stringify({rest,hov}));
-    assert.ok(hov.btnTop<hov.timeBottom&&hov.btnBottom>hov.timeTop,'the Open goal button sits on the time line, not under it (#23857): '+JSON.stringify(hov));
-    assert.ok(hov.right<=hov.foldLeft+1,'the button stays left of the chevron: '+JSON.stringify(hov));
+    assert.ok(hov.btnTop>=hov.timeBottom-1,'the Open goal button is on the action line under the time, as every row\'s actions are (the Operator, task #24184; was on the time line, #23857): '+JSON.stringify(hov));
+    assert.ok(Math.abs(hov.right-(hov.rowRight-14))<=1,'the action line ends at the row\'s right inset: '+JSON.stringify(hov));
     if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/review-discovery-hover-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
     await Input.dispatchMouseEvent({type:'mouseMoved',x:1,y:1});}
    else{assert.equal(await ev(`[...${head}.querySelectorAll('.ir-actions button')].some(b=>b.textContent==='Open goal')`),false,'phone: no Open goal button in the bar');
