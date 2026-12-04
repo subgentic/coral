@@ -59,7 +59,7 @@ export const macNote = system => (/^Darwin /.test(String(system || '')) ? MAC_NO
 /** What a Windows PC's setup says before the start (task #24047, Security's MUST 7 of #23907): Coral there runs as a scheduled task of that user. "" for any other computer. */
 export const WINDOWS_NOTE = 'Coral on Windows runs as a scheduled task named Coral Server, as that user, and starts at each logon of that user. Its agents can use that user\'s saved sign-ins. No administrator is needed. Stop and Remove turn this off.';
 export const isWindows = system => /^Windows_NT /.test(String(system || ''));
-export const WINDOWS_SHORT = 'Coral will run here as a scheduled task of this user. No administrator is needed.';
+export const WINDOWS_SHORT = 'Coral will run here as a scheduled task of this user, with that user\'s saved sign-ins. No administrator is needed.';
 export const windowsNote = system => (isWindows(system) ? WINDOWS_NOTE : '');
 /** The system as the person reads it: the answer the hub read ("Windows_NT AMD64") is not a name. */
 export const systemLabel = system => (isWindows(system) ? (/ ARM64$/.test(system) ? 'Windows (Arm)' : 'Windows (x64)') : String(system || ''));
