@@ -153,7 +153,7 @@ async function toReady(host, mode, extra) {
     assert.ok(/each login/.test(MAC_NOTE) && /keychain/.test(MAC_NOTE) && /Stop and Remove turn this off/.test(MAC_NOTE), MAC_NOTE);
 }
 { // a Windows PC's setup (task #24047): the note before the start, the system by name, no tmux, a fixed data folder, and no download by the PC itself (Security's MUST 7 of #23907)
-    const { windowsNote, WINDOWS_NOTE, WINDOWS_SHORT, systemLabel, isWindows } = await importUi('server_ssh_setup');
+    const { windowsNote, WINDOWS_NOTE, systemLabel, isWindows } = await importUi('server_ssh_setup');
     assert.equal(windowsNote('Windows_NT AMD64'), WINDOWS_NOTE);
     assert.equal(windowsNote('Linux x86_64'), '');
     assert.equal(windowsNote(undefined), '');
@@ -166,7 +166,7 @@ async function toReady(host, mode, extra) {
     await toReady(host, 'setup');
     const text = host.textContent;
     assert.ok(/Windows \(x64\)\./.test(text) && !/Windows_NT/.test(text), 'the system is named: ' + text);
-    assert.equal(host.querySelector('.ssh-windows-note').textContent, WINDOWS_SHORT, 'one short line before the start');
+    assert.equal(host.querySelector('.ssh-windows-note'), null, 'no short line before the start (the Operator removed it)');
     const more = host.querySelector('details.ssh-windows-more');
     assert.ok(more && !more.open, 'the rest is behind a closed More');
     assert.equal(more.querySelector('summary').textContent, 'More about how it runs');
