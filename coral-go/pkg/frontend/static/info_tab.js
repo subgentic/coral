@@ -116,7 +116,7 @@ function fillFields(info, server, s) {
     const promptShown = !!info.prompt, pr = $('info-prompt');
     pr.textContent = promptShown ? info.prompt : ''; pr.classList.add('info-clamp'); setHidden($('info-prompt-block'), !promptShown);
     const more = $('info-prompt-more'); more.setAttribute('aria-expanded', 'false'); setText(more, 'Show more'); setHidden(more, true);
-    if (promptShown) requestAnimationFrame(() => { if (pr.isConnected && pr.scrollHeight > pr.clientHeight + 1) setHidden(more, false); }); // only a prompt that is cut has Show more
+    if (promptShown) requestAnimationFrame(fitPromptMore);
     const boardShown = !!info.board_name, boardVal = $('info-board');
     show('info-row-board', boardShown); boardVal.replaceChildren();
     if (boardShown) boardVal.append(link(info.board_label || keyLabel(identityKey(server, info.board_name)), () => { if (window.selectBoardProject) window.selectBoardProject(identityKey(server, info.board_name)); }));
@@ -134,27 +134,31 @@ function updateInstrSub() {
     if ($('info-instr-sub')) $('info-instr-sub').textContent = parts.join(' · ');
 }
 
-const FOLD_KEY = 'coral.info-sections', FOLD_DEFAULT = { reminders: true, instr: true, tools: true, tech: false };
-const folds = () => { try { return { ...FOLD_DEFAULT, ...JSON.parse(browserLocal.getItem(FOLD_KEY) || '{}') }; } catch { return { ...FOLD_DEFAULT }; } };
 function setFold(sec, open) {
     const btn = $(`info-sec-${sec}-toggle`); if (!btn) return;
     btn.setAttribute('aria-expanded', String(open)); setHidden($(`info-sec-${sec}-body`), !open);
+    if (open && sec === 'instr') fitPromptMore(); // a closed section has no size: the prompt is measured when it is opened (task #24242)
 }
-/** Each section remembers whether it was open, for every agent (Technical starts closed, the others open). */
-function applyFolds() { for (const [k, v] of Object.entries(folds())) setFold(k, v); }
+/** Only a prompt that is cut has Show more; one shown whole (Show less) keeps it. */
+function fitPromptMore() {
+    const pr = $('info-prompt'), more = $('info-prompt-more');
+    if (!pr?.isConnected || !more || more.getAttribute('aria-expanded') === 'true' || $('info-prompt-block')?.hidden || !pr.getClientRects().length) return;
+    setHidden(more, !(pr.scrollHeight > pr.clientHeight + 1));
+}
+/** Every section starts closed each time the tab is shown or another agent is picked: nothing is remembered between looks (the Operator on task #24242). */
+function closeFolds() { for (const sec of document.querySelectorAll('#info-tab .info-sec[data-sec]')) setFold(sec.dataset.sec, false); }
 document.addEventListener('click', e => { // listener-ok: one lazy listener for the tab's section heads
     const btn = e.target.closest?.('.info-sec-toggle'); if (!btn || !btn.closest('#info-tab')) return;
     const sec = btn.closest('.info-sec').dataset.sec, open = btn.getAttribute('aria-expanded') !== 'true';
     setFold(sec, open);
-    try { browserLocal.setItem(FOLD_KEY, JSON.stringify({ ...folds(), [sec]: open })); } catch { /* storage off: the fold still works for this look */ }
 });
-applyFolds();
+try { browserLocal.removeItem('coral.info-sections'); } catch { /* storage off */ } // the open sections an earlier version remembered (task #24242)
 
 /** Fills the tab for the agent on screen. Called when the tab is shown and when another agent is picked while it is open. */
 export async function showInfoTab() {
     const mine = ++tabGen, server = currentServer(), s = state.currentSession; // before any await: this look's agent and computer
     const current = () => mine === tabGen;
-    clearRows(); clearFields(); say(''); // the grid stays hidden until THIS agent's answer is in
+    clearRows(); clearFields(); say(''); closeFolds(); // the grid stays hidden until THIS agent's answer is in; its sections start closed (task #24242)
     if (!s || s.type !== 'live') { say('Pick an agent to see its info.'); return; }
     const name = s.name, sid = s.session_id;
     try {

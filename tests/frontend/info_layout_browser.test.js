@@ -56,9 +56,12 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         assert.deepEqual(await ev(`window.__selected`), ['coral-hub'], 'Team opens the team');
         await waitFor(`window.__copied === '/Users/you/Software/coral-hub'`, 'the folder path copied');
 
-        console.log('The four sections, in order; Reminders with its count and a small + Add; Technical closed');
+        console.log('The four sections, in order, all closed (task #24242); Reminders with its count and a small + Add');
         assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-title')].map(h => h.querySelector('button > span').textContent)`), ['Reminders', 'Instructions and memory', 'Skills and tools', 'Technical']);
-        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-toggle')].map(b => b.getAttribute('aria-expanded'))`), ['true', 'true', 'true', 'false']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-toggle')].map(b => b.getAttribute('aria-expanded'))`), ['false', 'false', 'false', 'false']);
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-body')].map(b => b.hidden)`), [true, true, true, true], 'every section starts closed');
+        if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`document.getElementById('info-tab').scrollTop = 0; document.getElementById('agentic-panel-info').scrollTop = 0; true`); await shot('info-1280-closed'); }
+        await ev(`['reminders', 'instr', 'tools'].forEach(k => document.getElementById('info-sec-' + k + '-toggle').click()); true`);
         assert.equal(await text('#info-reminders-count'), '0'); assert.equal(await text('#info-reminders-action button'), '+ Add');
         assert.match(await text('#info-reminders'), /None\. A reminder sends this agent a message at a time you choose\./);
         assert.equal(await ev(`!!document.querySelector('.agent-rem-new.btn-primary')`), false, 'no large blue New reminder button');
@@ -90,14 +93,16 @@ const PROMPT = 'You are the DevOps engineer of this team. You own the release wo
         await ev(`document.getElementById('info-tab').scrollTop = 0; document.getElementById('agentic-panel-info').scrollTop = 0; true`);
         await ev(`document.getElementById('info-sec-tech-toggle').click(); true`);
 
-        console.log('A section remembers whether it was open, for every agent');
-        await ev(`document.getElementById('info-sec-instr-toggle').click(); true`);
-        assert.equal(await ev(`document.getElementById('info-sec-instr-body').hidden`), true);
+        console.log('Nothing is remembered: an open section is closed again for the next agent and on coming back (task #24242)');
+        assert.equal(await ev(`document.getElementById('info-sec-instr-body').hidden`), false);
         await ev(`window.__m.add('other', 'A', 3, { sleeping: false, session_id: 'sid-other' }); window.selectLiveSession('other', 'claude', 'sid-other', 'local'); true`);
         await waitFor(`document.getElementById('info-agent-name').textContent === 'DevOps Engineer' && !document.getElementById('info-tab-grid').hidden`, 'the next agent');
-        assert.equal(await ev(`document.getElementById('info-sec-instr-body').hidden`), true, 'closed for the next agent too');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-body')].map(b => b.hidden)`), [true, true, true, true], 'all closed for the next agent');
         await ev(`document.getElementById('info-sec-instr-toggle').click(); window.selectLiveSession('devops', 'claude', 'sid-devops', 'local'); true`);
         await waitFor(`!document.getElementById('info-tab-grid').hidden && document.querySelectorAll('#info-memory li').length === 4`, 'back');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.info-sec-body')].map(b => b.hidden)`), [true, true, true, true], 'all closed again on coming back');
+        assert.equal(await ev(`localStorage.getItem('coral.info-sections')`), null, 'no open state is kept');
+        await ev(`['reminders', 'instr', 'tools'].forEach(k => document.getElementById('info-sec-' + k + '-toggle').click()); true`);
 
         console.log('Reminders set: the count, the cards; more than six files: Show all');
         await ev(`window.__rem = [{ id: 1, name: 'Check the gate run every 30 min', schedule_kind: 'interval', every_minutes: 30, target_session: 'sid-devops', target_board: 'coral-hub', state: 'open', delivery: 'pending' }, { id: 2, name: 'Post the release summary', schedule_kind: 'daily', at: '18:00', timezone: 'UTC', target_session: 'sid-devops', target_board: 'coral-hub', state: 'open', delivery: 'pending' }];

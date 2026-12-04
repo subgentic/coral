@@ -214,7 +214,7 @@ const PV = "document.getElementById('preview-body')";
                 await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(rootPx || '')}; true`);
                 await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); true`); // the earlier cases' toasts are not part of this look
                 await show(); await waitFor(`document.querySelectorAll('#info-memory button').length === 2`, `${tag}: two files`);
-                await ev(`document.getElementById('info-sec-tech-toggle').getAttribute('aria-expanded') === 'true' || document.getElementById('info-sec-tech-toggle').click(); true`); // the long path is under Technical, closed until it is opened
+                await ev(`['tech', 'instr'].forEach(k => document.getElementById('info-sec-' + k + '-toggle').getAttribute('aria-expanded') === 'true' || document.getElementById('info-sec-' + k + '-toggle').click()); true`); // the long path is under Technical and the files under Instructions and memory, closed until they are opened (task #24242)
                 if (rootPx) {
                     // A person's wheel must reach the long path and final section; scrollIntoView also scrolls overflow:hidden and hid this regression.
                     const wheel = await ev(`(() => {
