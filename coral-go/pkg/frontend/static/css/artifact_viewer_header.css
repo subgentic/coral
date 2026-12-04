@@ -234,3 +234,27 @@
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-actions,
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-closewrap { padding-inline-start: 0; margin-inline-start: 0; }
 }
+
+/* #24142: only the HTML page grows; the review controls and comments do not. */
+.artifact-preview-zoom { display: inline-flex; flex: none; }
+.artifact-preview-zoom[hidden] { display: none; }
+.artifact-preview-zoom .btn { min-width: 32px; padding-inline: 8px; border-radius: 0; }
+.artifact-preview-zoom .btn:first-child { border-radius: 6px 0 0 6px; }
+.artifact-preview-zoom .btn:last-child { border-radius: 0 6px 6px 0; }
+.artifact-preview-zoom .btn:nth-child(2) { min-width: 56px; border-inline: 0; font-variant-numeric: tabular-nums; }
+.artifact-zoom-viewport { flex: 1 1 0; min-height: 240px; min-width: 0; overflow: auto; }
+.artifact-zoom-stage { position: relative; }
+.artifact-linked-preview .artifact-zoom-stage > iframe { position: absolute; top: 0; left: 0; min-height: 0; max-width: none; transform-origin: top left; }
+@media (max-width: 768px) {
+    .artifact-viewer-header > .artifact-preview-zoom { order: 3; margin-inline-end: auto; }
+    .artifact-preview-zoom .btn { min-width: 44px; min-height: 44px; }
+    .has-preview-zoom .artifact-viewer-header { row-gap: 8px; }
+    .has-preview-zoom .artifact-viewer-header > .ac-toggle { order: 3; margin-inline-start: auto; }
+    .has-preview-zoom .artifact-viewer-header::after { content: ''; flex-basis: 100%; order: 2; }
+}
+
+@media (pointer: coarse) { .artifact-preview-zoom .btn { min-width: 44px; min-height: 44px; } }
+/* The HTML-only tools consume title space before wrapping Close onto another row. */
+@media (min-width: 769px) and (max-width: 1279px) {
+    .artifact-viewer.has-preview-zoom .artifact-viewer-title:not(.is-open) { flex-basis: 0; }
+}

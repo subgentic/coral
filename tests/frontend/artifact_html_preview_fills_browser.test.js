@@ -6,7 +6,7 @@ const CDP = require('chrome-remote-interface');
 
 const BASE = require('./test_base').BASE;
 const LONG_HEX = 'a'.repeat(64), SHORT_HEX = 'b'.repeat(64);
-const LONG = '<!doctype html><html><body style="margin:0"><h1>Acceptance</h1>' + Array.from({ length: 120 }, (_, i) => `<p>Row ${i + 1}: one line of the table</p>`).join('') + '<p id="last-line">THE LAST ELEMENT</p></body></html>';
+const LONG = '<!doctype html><html><body style="margin:0"><h1>Acceptance</h1><img id=zoom-picture width=160 height=80 src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2280%22%3E%3Crect width=%22160%22 height=%2280%22 fill=%22teal%22/%3E%3C/svg%3E">' + Array.from({ length: 120 }, (_, i) => `<p>Row ${i + 1}: one line of the table</p>`).join('') + '<p id="last-line">THE LAST ELEMENT</p></body></html>';
 const SHORT = '<!doctype html><html><body><p id="last-line">Just one line</p></body></html>';
 
 (async () => {
@@ -45,6 +45,37 @@ const SHORT = '<!doctype html><html><body><p id="last-line">Just one line</p></b
             await ev(`import(${S}+'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(LONG_HEX)}, { filename: 'pi-acceptance-table.html', mediaType: 'text/html' }))`);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-body iframe')`, 'the frame');
             { const until = Date.now() + 8000; while (!(await inFrame(`!!document.getElementById('last-line')`))) { if (Date.now() > until) throw new Error('timed out waiting for the document in the frame (' + targets.size + ' targets)'); await new Promise(r => setTimeout(r, 50)); } }
+            await waitFor(`!!document.querySelector('.artifact-preview-zoom:not([hidden])')`, 'preview zoom controls');
+            // CDP child-frame quads are local coordinates: inspect the composited teal image
+            // pixels instead, so the assertion measures the actual on-screen result.
+            const imageWidth = async () => {
+                await require('./helpers/wait').nextFrame(ev);
+                const shot = await Page.captureScreenshot({ format: 'png' });
+                if (process.env.CORAL_SCREENSHOT_DIR) {
+                    const fs = require('node:fs'), path = require('node:path');
+                    const zoom = await ev(`document.querySelector('.artifact-preview-zoom button:nth-child(2)').textContent`);
+                    fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true });
+                    fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR, `html-zoom-${tag}-${zoom}.png`), Buffer.from(shot.data, 'base64'));
+                }
+                return ev(`new Promise((resolve,reject)=>{const image=new Image();image.onerror=reject;image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let widest=0;for(let y=0;y<canvas.height;y++){let run=0;for(let x=0;x<canvas.width;x++){const i=(y*canvas.width+x)*4;if(pixels[i]===0&&pixels[i+1]===128&&pixels[i+2]===128){run++;widest=Math.max(widest,run)}else run=0}}resolve(widest)};image.src='data:image/png;base64,${shot.data}'})`);
+            };
+            const beforeWidth = await imageWidth();
+            await ev(`document.querySelector('.artifact-preview-zoom button:last-child').focus()`);
+            for (let i = 0; i < 4; i++) await client.Input.dispatchKeyEvent({ type: 'keyDown', key: '+', code: 'Equal', modifiers: 4 });
+            assert.equal(await ev(`document.querySelector('.artifact-preview-zoom button:nth-child(2)').textContent`), '200%', `${tag}: Cmd+ zooms the active preview`);
+            assert.ok(beforeWidth >= 159 && beforeWidth <= 161, `${tag}: the original image is visible at its 160px width`);
+            const afterWidth = await imageWidth();
+            assert.ok(Math.abs(afterWidth - beforeWidth * 2) < 1, `${tag}: image rendered width doubles: ${beforeWidth} -> ${afterWidth}`);
+            await client.Input.dispatchKeyEvent({ type: 'keyDown', key: '-', code: 'Minus', modifiers: 4 });
+            assert.equal(await ev(`document.querySelector('.artifact-preview-zoom button:nth-child(2)').textContent`), '175%');
+            await client.Input.dispatchKeyEvent({ type: 'keyDown', key: '0', code: 'Digit0', modifiers: 4 });
+            assert.ok(Math.abs(await imageWidth() - beforeWidth) < 1, `${tag}: Cmd0 restores the image`);
+            await ev(`document.querySelector('.artifact-preview-zoom button:last-child').click()`);
+            assert.equal(await ev(`document.querySelector('.artifact-preview-zoom button:nth-child(2)').textContent`), '125%');
+            await ev(`document.querySelector('.artifact-preview-zoom button:nth-child(2)').click()`);
+            assert.equal(await ev(`document.querySelector('#artifact-viewer iframe').getAttribute('sandbox')`), '');
+            assert.equal(await ev(`document.querySelector('#artifact-viewer iframe').contentDocument`), null);
+            assert.ok(await ev(`Array.from(document.querySelectorAll('.artifact-preview-zoom button')).every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})`), `${tag}: zoom controls fit`);
             let g = await ev(geometry);
             assert.ok(g && Math.abs(g.bodyB - g.frameB) <= 2, `${tag}: the frame's bottom reaches the dialog body's bottom (within 2 px): ${JSON.stringify(g)}`);
             assert.ok(g.frameT >= g.noteB - 1 && g.frameH >= 240, `${tag}: the frame sits under the banner and is not a strip: ${JSON.stringify(g)}`);
