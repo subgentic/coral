@@ -1,18 +1,13 @@
-// Geometry from the approved Goals v5 mock (#23923), deliberately separate
-// from the two-band row grammar still used by Team Goals and Flat tasks.
+// Goals uses the shared arrangements. Check geometry for the effective global mode.
 const assert = require('node:assert/strict');
 async function assertGoalColumns(ev, scope, width) {
- const m = await ev(`(()=>{const root=document.querySelector(${JSON.stringify(scope)}),q=s=>root.querySelector(s),visible=e=>!!(e.getClientRects().length&&e.getBoundingClientRect().width>0),r=e=>e?.getBoundingClientRect(),rows=[...root.querySelectorAll('.gc-row')].filter(visible),heads=rows.filter(e=>e.classList.contains('goal-decision-head'));
- return{headers:[...root.querySelectorAll('.gc-heading>span')].map(e=>e.textContent),headerVisible:visible(q('.gc-heading')),overflow:root.scrollWidth>root.clientWidth+1,
- rows:rows.map(e=>({height:r(e).height,status:r(e.querySelector('.ir-status'))?.left,title:e.querySelector('.ir-name')?.textContent,radius:getComputedStyle(e).borderRadius,line:getComputedStyle(e).borderBottomWidth})),
- goals:heads.map(e=>({id:e.querySelector('.ir-title>.ir-id')?.textContent,phone:e.querySelector('.gc-phone-meta')?.textContent,fold:visible(e.querySelector('.ir-fold')),target:r(e.querySelector('.ir-name')).height,expanded:e.getAttribute('aria-expanded')})),
- reviews:[...root.querySelectorAll('.ir-item .gc-review-action')].filter(visible).map(e=>({height:r(e).height,width:r(e).width,text:e.textContent}))};})()`);
- assert.deepEqual(m.headers,['Goal','Status','Tasks','To review','Team','Age','Updated'],'approved column order');
- assert.equal(m.overflow,false,`${width}: list stays within the page`);
- assert.ok(m.goals.length,'goals are present');
- assert.ok(m.goals.every(g=>/^#G-\d+$/.test(g.id)&&!g.fold&&/^(true|false)$/.test(g.expanded)),`${width}: grey goal identities, no chevron, explicit expansion state`);
- assert.ok(m.rows.every(r=>r.title&&parseFloat(r.line)===1&&parseFloat(r.radius)===0),`${width}: named rows and thin separators, no nested boxes`);
- if(width<768){assert.equal(m.headerVisible,false);assert.ok(m.goals.every(g=>g.phone&&g.target>=44),`${width}: one metadata strip and accessible title targets ${JSON.stringify(m.goals)}`);assert.ok(m.rows.every(r=>r.height>=44),`${width}: touch row targets`);assert.ok(m.reviews.every(r=>r.height>=44&&r.width>=44),`${width}: direct review touch targets`);}
- else {assert.equal(m.headerVisible,true);assert.ok(m.rows.every(r=>r.height>=34&&r.height<=40),`${width}: compact 38px goals and 34px children`);const starts=m.rows.map(r=>r.status);assert.ok(Math.max(...starts)-Math.min(...starts)<=1,`${width}: shared Status column across goal/task/file`);}
+ const m=await ev(`(()=>{const root=document.querySelector(${JSON.stringify(scope)}),visible=e=>!!e&&e.getClientRects().length>0&&e.getBoundingClientRect().width>0,rows=[...root.querySelectorAll('.ir-row.ir-mode-row')].filter(visible),goals=rows.filter(e=>e.classList.contains('goal-decision-head'));return{compact:innerWidth>=768&&document.documentElement.dataset.rowSize==='compact',headers:[...root.querySelectorAll('.ir-mode-head .ir-head-text')].map(e=>e.textContent),header:visible(root.querySelector('.ir-mode-head')),overflow:root.scrollWidth>root.clientWidth+1,rows:rows.map(e=>({height:e.getBoundingClientRect().height,status:e.querySelector('.ir-status')?.getBoundingClientRect().left,title:e.querySelector('.ir-name')?.textContent})),goals:goals.map(e=>({id:e.querySelector('.ir-id .ir-mode-compact-text')?.textContent,normal:e.querySelector('.ir-id .ir-mode-normal-text')?.textContent,team:e.querySelector('.ir-team')?.textContent,expanded:e.getAttribute('aria-expanded')}))};})()`);
+ assert.deepEqual(m.headers,['Goal','Status','Tasks','To review','Team','Age','Updated'],'shared column order');
+ assert.equal(m.overflow,false,`${width}: list fits`);
+ assert.ok(m.goals.length&&m.goals.every(g=>/^#G-\d+$/.test(g.id)&&/^goal #\d+$/.test(g.normal)&&/^(true|false)$/.test(g.expanded)),'identities and expansion state');
+ assert.ok(m.rows.every(r=>r.title),'named rows');
+ assert.equal(m.header,m.compact,'headers only in desktop Compact');
+ if(m.compact){assert.ok(m.rows.every(r=>r.height>=38&&r.height<=40),'shared 38px rows');const starts=m.rows.map(r=>r.status).filter(Number.isFinite);assert.ok(Math.max(...starts)-Math.min(...starts)<=1,'Status columns align');}
+ else assert.ok(m.rows.every(r=>r.height>=44),'Normal touch row targets');
 }
-module.exports = { assertGoalColumns };
+module.exports={assertGoalColumns};

@@ -1,13 +1,14 @@
+const { COMPACT: ROW_MODE_PRELOAD } = require('./helpers/row_mode_fixture');
 // Goals v5 folds from the named row with no chevron; mouse and keyboard retain the expansion contract (#23923).
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {connect}=require('./agent_view_harness'),{coralReady,framesJs}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
-(async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Emulation.setTimezoneOverride({timezoneId:'UTC'});
+(async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD + ROW_MODE_PRELOAD});await Emulation.setTimezoneOverride({timezoneId:'UTC'});
 // #22184: hit the actual right-hand chevron, then use native button keyboard activation.
 const checkChevron=async(selector,body,label)=>{
  const rowControl=selector.includes('goal-decision-head');
  const read=()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}),p=document.querySelector(${JSON.stringify(body)});return {expanded:b?.getAttribute('aria-expanded'),hidden:p?.hidden,name:b?.getAttribute('aria-label'),tag:b?.tagName}})()`);
- const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.right-4,y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
+ const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:${rowControl?'r.left+2':'r.right-4'},y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
  assert.equal((await read()).tag,rowControl?'ARTICLE':'BUTTON',label+' is focusable');if(!rowControl)assert.match((await read()).name,/Collapse/);
  await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');if(!rowControl)assert.match((await read()).name,/Expand/);
  await ev(`document.querySelector(${JSON.stringify(selector)}).focus();true`);
