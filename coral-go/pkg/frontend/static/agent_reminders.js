@@ -59,7 +59,8 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         if (slots) slots.count.textContent = String(rows.length);
         if (!rows.length) cards.append(el('p', 'chief-check-hint', slots ? 'None. A reminder sends this agent a message at a time you choose.' : 'No reminders yet. Add one to start.'));
         for (const r of rows) {
-            const card = el('section', 'chief-check-card'); card.append(el('h4', 'agent-rem-text', r.instruction || r.name)); // the whole text, wrapped: the name is its first 60 characters (task #24241)
+            const card = el('section', 'chief-check-card'), head = el('div', 'agent-rem-head'), acts = el('div', 'agent-rem-icons');
+            head.append(el('h4', 'agent-rem-text', r.instruction || r.name), acts); card.append(head); // the whole text, wrapped (the name is its first 60 characters), with Edit and Delete as icons at its top right (the Operator, task #24241)
             const when = el('p', 'chief-check-hint', `${whenWords(r)}${r.paused ? ' · Off' : ''} · ${who}`);
             if (r.schedule_kind === 'cron') when.title = `Cron line: ${r.at}`; // the line behind the words (#21330)
             card.append(when);
@@ -72,19 +73,19 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
             const waiting = Number.isFinite(next) ? `Next: ${localTime(next)}` : 'Waiting for its scheduled time.';
             status.append(document.createTextNode(off ? 'This reminder is off.' : fired ? `Waiting for ${who} to mark it done.` : due ? (r.delivery === 'failed' ? 'Delivery failed; waiting to retry.' : 'Waiting to reach the agent.') : waiting));
             card.append(status);
-            const acts = el('div', 'chief-check-actions');
-            const remove = button('Delete', async () => {
-                if (remove.dataset.confirm !== 'yes') { remove.dataset.confirm = 'yes'; remove.textContent = 'Confirm delete'; return; }
+            const remove = button('', async () => {
+                if (remove.dataset.confirm !== 'yes') { remove.dataset.confirm = 'yes'; remove.className = 'btn btn-small btn-danger agent-rem-confirm'; remove.textContent = 'Confirm delete'; remove.removeAttribute('title'); remove.setAttribute('aria-label', `Confirm: delete the reminder ${r.name}`); return; } // the icon asks first, in words
                 remove.disabled = true;
                 const x = await fetch(`${list}/${encodeURIComponent(r.id)}`, { method: 'DELETE' }).catch(() => null);
                 if (!x || !x.ok) { remove.disabled = false; say.textContent = 'Could not delete that reminder.'; say.className = 'chief-check-error agent-rem-say'; return; }
                 rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = 'Reminder deleted.';
             });
-            remove.setAttribute('aria-label', `Delete the reminder ${r.name}`);
+            remove.className = 'btn btn-quiet btn-icon agent-rem-icon ic-delete'; remove.dataset.remDelete = String(r.id); remove.title = 'Delete'; remove.setAttribute('aria-label', `Delete the reminder ${r.name}`);
             if (!off) { // a reminder that has fired or is off cannot be changed (the server answers reminder_finished): set a new one
-                const edit = button('Edit', () => editor(r)); edit.dataset.remEdit = String(r.id); edit.setAttribute('aria-label', `Edit the reminder ${r.name}`); acts.append(edit);
+                const edit = button('', () => editor(r), 'btn btn-quiet btn-icon agent-rem-icon'); const pen = el('span', 'material-icons', 'edit'); pen.setAttribute('aria-hidden', 'true'); edit.append(pen);
+                edit.dataset.remEdit = String(r.id); edit.title = 'Edit'; edit.setAttribute('aria-label', `Edit the reminder ${r.name}`); acts.append(edit);
             }
-            acts.append(remove); card.append(acts); cards.append(card);
+            acts.append(remove); cards.append(card);
         }
     }
     /** Chief's check editor, for a reminder: the same dialog, fields, unsaved-changes guard and buttons. With a reminder it edits that one, prefilled (PATCH /api/reminders/{id}, as coral-board remind edit does):

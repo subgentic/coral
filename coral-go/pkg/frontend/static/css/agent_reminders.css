@@ -6,3 +6,7 @@
 .agent-rem .chief-check-actions button { min-height: 44px; }
 .agent-rem-chip { margin-right: 6px; background: var(--bg-tertiary); color: var(--text-primary); }
 .agent-rem-chip-due { color: var(--warning-text); background: rgba(var(--warning-rgb), .1); }
+.agent-rem-head { display: flex; align-items: flex-start; gap: 8px; align-self: stretch; } /* the text, with Edit and Delete as icons at the card's top right (the Operator, task #24241) */
+.agent-rem-head > .agent-rem-text { flex: 1; min-width: 0; margin: 0; }
+.agent-rem-icons { display: flex; flex: none; align-items: center; gap: 2px; margin: -12px -8px -12px 0; } /* the 44 px targets reach into the card's padding: the glyphs sit on the text's first line */
+.agent-rem-icons > button { min-height: var(--control-touch-height, 44px); } /* 44 px tall, as the text buttons under the cards were */

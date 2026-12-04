@@ -57,8 +57,8 @@ const { coralReady } = require('./helpers/wait');
             const over = await ev(`(() => { const t = document.getElementById('agentic-panel-info'); const b = [...document.querySelectorAll('#info-reminders button')]; return { side: t.scrollWidth > t.clientWidth + 1, short: b.filter(x => parseFloat(getComputedStyle(x).minHeight) < 44 || (x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().height < 44)).map(x => x.textContent) }; })()`);
             assert.equal(over.side, false, 'nothing runs past the panel sideways'); assert.deepEqual(over.short, [], 'buttons are 44 px tall (the phone sheet is not opened by this harness, so its buttons are held to the style rule)');
 
-            await ev(`[...[...document.querySelectorAll('#info-reminders .chief-check-card')][0].querySelectorAll('button')].find(b => /delete/i.test(b.textContent)).click(); true`);
-            await ev(`[...[...document.querySelectorAll('#info-reminders .chief-check-card')][0].querySelectorAll('button')].find(b => /delete/i.test(b.textContent)).click(); true`);
+            await ev(`[...document.querySelectorAll('#info-reminders .chief-check-card')][0].querySelector('[data-rem-delete]').click(); true`);
+            await ev(`[...document.querySelectorAll('#info-reminders .chief-check-card')][0].querySelector('[data-rem-delete]').click(); true`);
             await waitFor(`window.__rem.deletes.length === 1`, 'the delete');
             await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 1`, 'one left');
 

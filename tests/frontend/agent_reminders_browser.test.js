@@ -53,7 +53,11 @@ const BASE = require('./test_base').BASE;
             await layer(); await mount();
             const rows = await rowTexts();
             check(`${theme}: only this agent's two reminders are listed, with their schedule and "off" for a paused one`, rows.length === 2 && /Check CI/.test(rows[0]) && /Every 15 minutes/.test(rows[0]) && /Once, Nov 18, 2026,? 9:00\sAM · Off/.test(rows[1]), JSON.stringify(rows));
-            check(`${theme}: a reminder that is on has Edit; one that is off has only Delete`, (await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card')].map(c => [...c.querySelectorAll('button')].map(b => b.textContent).join('+')).join('|')`)) === 'Edit+Delete|Delete');
+            check(`${theme}: a reminder that is on has Edit; one that is off has only Delete`, (await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card')].map(c => [...c.querySelectorAll('button')].map(b => b.title).join('+')).join('|')`)) === 'Edit+Delete|Delete');
+            { // the Operator (task #24241 round 2): Edit and Delete are icons at the card's top right, named for a screen reader, on the text's first line
+                const g = await ev(`(() => { const c = document.querySelector('#ar-host .agent-rem-list .chief-check-card'), cr = c.getBoundingClientRect(), t = c.querySelector('.agent-rem-text').getBoundingClientRect(), bs = [...c.querySelectorAll('button')]; return { icons: bs.every(b => b.classList.contains('btn-icon') && !b.textContent.replace(/edit/, '').trim()), named: bs.map(b => b.getAttribute('aria-label')), right: cr.right - Math.max(...bs.map(b => b.getBoundingClientRect().right)) <= 24, top: bs.every(b => b.getBoundingClientRect().top - cr.top <= 24), beside: bs.every(b => b.getBoundingClientRect().left >= t.right), below: [...c.children].slice(1).every(x => x.getBoundingClientRect().top >= Math.max(...bs.map(b => b.getBoundingClientRect().bottom)) - 6) }; })()`);
+                check(`${theme}: Edit and Delete are icons at the card's top right, beside the text: ` + JSON.stringify(g), g.icons && g.right && g.top && g.beside && g.below && /^Edit the reminder /.test(g.named[0]) && /^Delete the reminder /.test(g.named[1]));
+            }
             check(`${theme}: a name with markup stays text and nothing ran`, !(await ev(`!!document.querySelector('#ar-host img') || !!window.__pwn`)));
             const au = await auditRegion(ev, ['#ar-host'], { focus: ['#ar-host .agent-rem-new'] });
             check(`${theme}: readable (4.5:1) with a focus ring (${au.checked} checked)`, au.fails.length === 0, JSON.stringify(au.fails.slice(0, 2)));
@@ -92,7 +96,7 @@ const BASE = require('./test_base').BASE;
             await ev(`[...document.querySelectorAll('dialog.chief-check-editor button')].find(b => b.textContent === 'Discard changes').click(); true`); await settle(200);
             check(`${theme}: after Discard changes the editor is gone`, !(await ev(`!!document.querySelector('dialog.chief-check-editor')`)));
 
-            const del = `[...document.querySelector('#ar-host .agent-rem-list .chief-check-card').querySelectorAll('button')].find(b => /delete/i.test(b.textContent))`;
+            const del = `document.querySelector('#ar-host .agent-rem-list .chief-check-card [data-rem-delete]')`;
             await ev(`${del}.click(); true`); await settle(150);
             check(`${theme}: the first Delete asks to confirm and removes nothing`, (await ev(`window.__rem.deletes`)).length === 0 && (await ev(`${del}.textContent`)) === 'Confirm delete');
             await ev(`${del}.click(); true`); await settle(300);
@@ -106,7 +110,7 @@ const BASE = require('./test_base').BASE;
             if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`${card}.scrollIntoView({ block: 'center' }); true`); await shot(`reminders-card-1280-${theme}`); }
             check(`${theme}: the card's title is the whole text, not its first 60 characters`, (await ev(`${card}.querySelector('h4').textContent`)) === long);
             check(`${theme}: a one-time reminder made in Los Angeles reads in the viewer's time (UTC here), like its Next line`, await ev(`/Once, Dec 4, 2030,? 2:30\\sPM/.test(${card}.textContent) && /Next: Dec 4, 2030,? 2:30\\sPM/.test(${card}.textContent) && !/America|· UTC/.test(${card}.textContent)`), await ev(`${card}.textContent`));
-            await ev(`[...${card}.querySelectorAll('button')].find(b => b.textContent === 'Edit').click(); true`); await settle(200);
+            await ev(`${card}.querySelector('[data-rem-edit]').click(); true`); await settle(200);
             const pre = await ev(`(() => { const d = document.querySelector('dialog.chief-check-editor'); return d && { h: d.querySelector('h2').textContent, text: d.querySelector('textarea').value, kind: d.querySelector('select').value, when: d.querySelector('input').value, save: d.querySelector('button[type=submit]').textContent }; })()`);
             await shot(`reminders-edit-1280-${theme}`);
             check(`${theme}: Edit opens the editor prefilled with the whole text and the time in the viewer's zone`, pre && pre.h === 'Edit reminder' && pre.text === long && pre.kind === 'once' && pre.when === '2030-12-04T14:30' && pre.save === 'Save changes', JSON.stringify(pre));
