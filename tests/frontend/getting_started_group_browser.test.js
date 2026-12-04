@@ -15,7 +15,7 @@ for(const width of [1280,390])for(const theme of ['light','dark']){
  assert.match(await ev(`${h}.textContent`),/Getting started.*5 steps.*From Coral/);
  assert.equal(await ev(`${body}.querySelectorAll('.nl-row').length`),5);
  assert.equal(await ev(`${body}.hidden`),false,'starts open');
- assert.ok(await ev(`${h}.getBoundingClientRect().height<=75`),'onboarding head stays two compact lines');
+ assert.ok(await ev(`${h}.getBoundingClientRect().height<=(innerWidth>=768&&matchMedia('(pointer: fine)').matches?85:75)`),'onboarding head stays two compact lines (at a mouse its second line holds the action line, the ⋯ at its right, as on every row: the Operator, task #24184)');
  assert.equal(await ev(`!!${h}.querySelector('.ir-id,.ir-team:not(:empty),.ir-status:not(:empty)')||${h}.textContent.includes('Open goal')`),false,'not a real goal');
  assert.equal(await ev(`[...document.querySelectorAll('.nl-group-head')].at(-1)===${h}`),true,'sorted after goals and untied items');
  await ev(`${h}.querySelector('.ir-name').click();true`);assert.equal(await ev(`${body}.hidden`),true,'title folds');

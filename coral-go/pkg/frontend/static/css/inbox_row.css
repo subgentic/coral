@@ -23,7 +23,7 @@
 .ir-row {
     display: grid; position: relative; min-width: 0; padding: 11px 14px; align-items: start;
     grid-template-columns: [sel] var(--ir-sel-cw) [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
-        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [more] var(--ir-more-w, 0px) [end];
+        [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
 .ir-row.ir-opens { cursor: pointer; } /* a click anywhere on the row that is not a control opens it, its words and empty parts too (task #24162); a field keeps its own cursor */
@@ -122,12 +122,10 @@
    keep the bar below their content; choices carry the bar in their own flex line. */
 @media (min-width: 768px) and (pointer: fine) {
     .ir-row:not(.ir-trow) { grid-template-rows: auto; }
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; }
+    .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 2; align-self: center; margin-top: 6px; } /* the Operator on task #24184 (replaces #23568's first-line More): every action, the ⋯ last at the far right, on the action line under the top line, the same for every row kind; the time ends the top line at the right */
     .ir-row:not(.ir-trow):has(> .ir-main > :nth-child(3)) > .ir-side > .ir-actions { grid-row: auto; order: 99; }
     .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto var(--ir-btn); padding-bottom: 4px; } /* a table row too: its bar on its own line under the cells, never over status and time */
-    .ir-row.nl-goal > .ir-side > .ir-actions { grid-row: 1; grid-column: status / fold; align-self: center; height: 0; min-height: 0; } /* a goal head's Open goal sits on the time line, over the status and time that hide on hover, left of the chevron; the row does not grow (#23857) */
-    .ir-row.nl-goal:is(:hover, :focus-within, .ir-refocus) > .ir-side > :is(.ir-status, .ir-time) { visibility: hidden; }
-    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; margin-right: calc(-1 * var(--ir-more-w, 0px)); }
+    .ir-trow > .ir-side > .ir-actions { grid-row: 2; grid-column: 2 / -1; justify-content: flex-end; }
 }
 .ir-star[aria-pressed=true], .ir-star-mark { color: var(--warning); }
 
@@ -286,15 +284,3 @@
     :root .ir-row .ir-choices .btn { min-width: var(--ir-btn); }
 }
 
-/* Operator #23568, 14:00Z: desktop More belongs to the first line, not the action line. */
-@media (min-width: 768px) and (pointer: fine) {
-    .ir-list:has(.ir-more) { --ir-more-w: 38px; }
-    .ir-row .ir-more { position: absolute; top: 6px; right: 14px; }
-    .ir-side > .ir-actions:not(:has(> .btn:not(.ir-more))) { min-height: 0; }
-    .ir-trow, .ir-head { padding-right: calc(14px + var(--ir-more-w, 0px)); }
-    .ir-trow .ir-more { top: 5px; }
-}
-
-@media (min-width: 768px) and (pointer: fine) {
-    .ir-row:not(.ir-trow) > .ir-side > .ir-actions:has(> .btn:not(.ir-more)) { margin-top: 6px; }
-}
