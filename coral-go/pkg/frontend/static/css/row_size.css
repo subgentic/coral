@@ -6,7 +6,8 @@
     .row-size-toggle { display: none; }
 }
 
-.row-size-setting > .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-sm); white-space: normal; }
+.row-size-setting { flex-wrap: wrap; } /* at 200% text on a phone the two do not fit side by side: Compact goes under Normal rather than being cut (phone_targets_census_b, task #24243) */
+.row-size-setting > .btn { flex: 1 1 0; min-width: max-content; padding-inline: var(--space-sm); white-space: normal; }
 .row-size-setting > .btn > svg { flex: none; }
 
 .row-size-toggle { box-sizing: border-box; height: var(--toolbar-control-h, var(--control-compact-height)); }
