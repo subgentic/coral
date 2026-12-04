@@ -91,7 +91,7 @@ const TEAM = 'fold-' + Date.now().toString(36);
 
             // Goals: each goal folds its tasks; Flat tasks has nothing to fold
             await select('goals');
-            await waitFor(`document.querySelectorAll('#group-table-view .gc-row').length >= 3`, `${at}: Goals rows`, 15000);
+            await waitFor(`document.querySelectorAll('#group-table-view .goal-decision-head').length >= 1 && document.querySelectorAll('#group-table-view .ir-row').length >= 3`, `${at}: Goals rows`, 15000);
             await cycle(at, 'goals', w, h, mobile);
             assert.equal(await ev(`document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu .inbox-fold-all, #group-table-view .goals-fold-all').length`), 0, `${at}: Goals has the one control: no Collapse all left in Filters (task #23923's moved out)`);
 
