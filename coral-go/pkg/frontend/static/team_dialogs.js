@@ -1041,7 +1041,7 @@ function _validateTeamName() {
     if (!input || !hint || !form) return true;
     const value = input.value.trim();
     hint.textContent = "";
-    if (!value) { form.error('name', ''); return false; }
+    if (!value) { form.error('name', input.getAttribute('aria-invalid') === 'true' ? 'Team name is required' : ''); return false; } // an empty name that is flagged stays flagged: the dialog's open path re-checks the name after the board names load, and a Launch pressed meanwhile must keep its "required" (task #24343, a Windows flake)
     const problem = boardNameProblem(value); // a bad name is flagged on its field (aria-invalid), which marks its section in the list while the person is elsewhere
     form.error('name', problem);
     if (problem) return false;

@@ -62,7 +62,10 @@ const HEX='d'.repeat(64);
             assert.equal(box.globalFirstIsComposer,false,'the document-wide selector belongs to another form');
             assert.deepEqual(box.globalRect,[0,0],'the hidden board picker reproduces the reported global 0x0 reading');
             assert.ok(box.w>0&&box.h>0&&box.rects>0,'the actual composer picker has a layout box');
-            assert.equal(await ev(`(()=>{const b=document.querySelector('${root} .ac-composer .ac-add-image'),r=b.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return h===b||b.contains(h);})()`),true,'picker is physically clickable');
+            // Under load (a Windows runner, task #24343) the composer can still be settling when the box is read: wait until the centre hits the picker, naming what covers it if it never does, then click where it is now.
+            const hitAt=`(()=>{const b=document.querySelector('${root} .ac-composer .ac-add-image'),r=b.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return (h===b||b.contains(h))?'':(h?h.tagName+'#'+h.id+'.'+String(h.className):'nothing')+' at '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height);})()`;
+            try{await waitFor(`${hitAt}===''`,'picker is physically clickable',3000);}catch(e){assert.fail('picker is physically clickable: the centre hits '+await ev(hitAt));}
+            Object.assign(box,await ev(`(()=>{const r=document.querySelector('${root} .ac-composer .ac-add-image').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`));
             let timer;const opened=new Promise((resolve,reject)=>{choose=resolve;timer=setTimeout(()=>reject(Error('image picker did not open')),3000);});
             await client.Input.dispatchMouseEvent({type:'mouseMoved',x:box.x,y:box.y});
             await client.Input.dispatchMouseEvent({type:'mousePressed',x:box.x,y:box.y,button:'left',clickCount:1});
