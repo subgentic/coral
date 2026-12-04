@@ -28,8 +28,20 @@ const QUESTION = 'Which stack should the team use for the walk?';
         const command = [`coral-board task add ${q(TASK)} --priority low --body ${q('Made by the Codex stand-in.')}`, `coral-board post --ask ${q('@Operator ' + QUESTION)}`, `coral-agent artifact upload ${q(nodePath.join(dir, 'plan.md'))} --tag ${q('for review')} --question ${q('Approve the walk plan?')}`].join(' && ');
         // the notice the new task sends gets the same answer, so the reply stays the member's last message
         fs.writeFileSync(nodePath.join(dir, 'replies.json'), JSON.stringify([{ text: REPLY, tool: { name: 'shell', command, run: true } }, { when: 'tasks available', text: REPLY }]));
-        fs.writeFileSync(nodePath.join(dir, 'codex'), '#!/bin/sh\nMOCK_AGENT_CODEX=1 MOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES=' + q(nodePath.join(dir, 'replies.json')) + (process.env.CODEX_HOME ? ' CODEX_HOME=' + q(process.env.CODEX_HOME) : '') + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
-        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_codex: ${JSON.stringify(nodePath.join(dir, 'codex'))} }) }).then(r => r.ok)`);
+        const mockEnv = { MOCK_AGENT_CODEX: '1', MOCK_AGENT_FIRST_TURN: '1', MOCK_AGENT_READY: '1', MOCK_AGENT_QUIET: '1', MOCK_AGENT_REPLIES: nodePath.join(dir, 'replies.json') };
+        if (process.env.CODEX_HOME) mockEnv.CODEX_HOME = process.env.CODEX_HOME;
+        let cliPath = nodePath.join(dir, 'codex');
+        if (process.platform === 'win32') {
+            // A script cannot be a program on Windows. As a real Codex there is npm's .cmd shim that runs node on a script, which Coral unwraps to node.exe and the script (#16224): the same shape here, the script starting the stand-in with its environment.
+            cliPath = nodePath.join(dir, 'codex.cmd');
+            fs.writeFileSync(nodePath.join(dir, 'codex.js'), `const c = require('node:child_process').spawn(${JSON.stringify(mockPath)}, process.argv.slice(2), { stdio: 'inherit', env: { ...process.env, ...${JSON.stringify(mockEnv)} } });\nc.on('exit', code => process.exit(code === null ? 1 : code));\n`);
+            fs.writeFileSync(cliPath, ['@ECHO off', 'GOTO start', ':find_dp0', 'SET dp0=%~dp0', 'EXIT /b', ':start', 'SETLOCAL', 'CALL :find_dp0', '',
+                'IF EXIST "%dp0%\\node.exe" (', '  SET "_prog=%dp0%\\node.exe"', ') ELSE (', '  SET "_prog=node"', '  SET PATHEXT=%PATHEXT:;.JS;=;%', ')', '',
+                'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\codex.js" %*', ''].join('\r\n'));
+        } else {
+            fs.writeFileSync(cliPath, '#!/bin/sh\n' + Object.entries(mockEnv).map(([k, v]) => k + '=' + q(v)).join(' ') + ' exec ' + q(mockPath) + ' "$@"\n', { mode: 0o755 });
+        }
+        await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_codex: ${JSON.stringify(cliPath)} }) }).then(r => r.ok)`);
         const folder = nodePath.join(await ev(`String(document.body.dataset.coralRoot || '')`), 'coral-home', 'codex-mock-team'); // the one place a launch makes a folder
         const body = { board_name: 'codex-mock-team', working_dir: folder, create_dir: true, agent_type: 'codex', agents: [{ name: 'Orchestrator', agent_type: 'codex', permission_mode: 'default', flags: ['--permission-mode', 'acceptEdits'], prompt: 'Say hello and ask me which stack to use.' }] };
         const reply = await ev(`fetch('/api/sessions/launch-team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body)}) }).then(r => r.json())`);
