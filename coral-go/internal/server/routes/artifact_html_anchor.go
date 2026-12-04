@@ -106,6 +106,9 @@ func (h *SessionsHandler) placeAnchor(id string, a *commentAnchor) *anchorRefusa
 	if !ok || !htmlArtifact(meta) {
 		return refuseNotHTML
 	}
+	if !objectNameRe.MatchString(id) { // artifactMeta checked it too: the id names a file, 64 lower-case hex only
+		return refuseNotHTML
+	}
 	t, ok := renderedHTMLTextOf(filepath.Join(h.artifactDir(), id))
 	if !ok {
 		return refuseTooLargeToAnchor
@@ -218,6 +221,9 @@ func (h *SessionsHandler) placeRegion(id string, a *commentAnchor) *anchorRefusa
 
 // pictureSize is a PNG, JPEG, GIF or WebP artifact's size in pixels, read from its header; 0, 0 for anything else.
 func (h *SessionsHandler) pictureSize(id string) (int, int) {
+	if !objectNameRe.MatchString(id) { // the id names a file: 64 lower-case hex only (no separator, no dot dot)
+		return 0, 0
+	}
 	meta, ok := h.artifactMeta(id)
 	if !ok {
 		return 0, 0
@@ -247,6 +253,9 @@ func (h *SessionsHandler) pictureSize(id string) (int, int) {
 // artifactMeta reads an artifact's sidecar.
 func (h *SessionsHandler) artifactMeta(id string) (agentArtifactMeta, bool) {
 	var meta agentArtifactMeta
+	if !objectNameRe.MatchString(id) { // the id names a file: 64 lower-case hex only (no separator, no dot dot)
+		return meta, false
+	}
 	data, err := readSmallFile(filepath.Join(h.artifactDir(), id+".json"), 64<<10)
 	if err != nil || json.Unmarshal(data, &meta) != nil {
 		return meta, false

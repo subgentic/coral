@@ -195,7 +195,7 @@ func (h *SessionsHandler) carriedComments(r *http.Request, id string, n int, mem
 	renderedOf := func() (htmlText, bool) {
 		if renderedState == 0 {
 			renderedState = -1
-			if meta, ok := h.artifactMeta(id); ok && htmlArtifact(meta) && checked {
+			if meta, ok := h.artifactMeta(id); ok && htmlArtifact(meta) && checked && objectNameRe.MatchString(id) {
 				if t, ok := renderedHTMLTextOf(filepath.Join(h.artifactDir(), id)); ok {
 					rendered, renderedState = t, 1
 				}
