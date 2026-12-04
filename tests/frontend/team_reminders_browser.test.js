@@ -28,7 +28,8 @@ const BASE = require('./test_base').BASE;
             return R(u, o); }; return true; })()`);
     const open = async () => {
         await ev(`document.getElementById('team-settings-workspace')?.remove(); import(${S} + 'team_working_mode.js').then(m => m.showTeamWorkingMode(${JSON.stringify(TEAM)}, { page: (document.getElementById('qa-ts-host') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' }))) })); true`);
-        await waitFor(`!!document.querySelector('#team-settings-workspace .settings-tab[data-section=reminders]')`, 'the settings page', 15000);
+        // loaded: the prompt preview is filled after the groups a refused read removes are gone (the reminders tab, drawn first, is then not there to wait for: task #24270)
+        await waitFor(`!!document.querySelector('#team-settings-workspace .settings-tab') && !/^(Loading|$)/.test(document.querySelector('#team-settings-workspace .prompt-inspection-content')?.textContent.trim() || '')`, 'the settings page', 15000);
         await settle(200);
     };
     const tab = () => ev(`document.querySelector('#team-settings-workspace .settings-tab[data-section=reminders]') ? true : false`);
