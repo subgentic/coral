@@ -43,7 +43,7 @@ const PAGE = `https://hub.example.test/dropbox/share/srv_1/${H3}`;
 
                 console.log(`${tag}: before (no Hub view)`);
                 await open();
-                check(`${tag}: no Hub view says to connect Dropbox`, /Connect Dropbox in Settings/.test(await text()));
+                check(`${tag}: no Hub view says to connect Dropbox`, /isn.t connected on this computer/.test(await text()));
                 await shot(`share-hub-before-${w}-${theme}`);
 
                 console.log(`${tag}: through Coral Hub`);
