@@ -5,6 +5,7 @@
 //   panel_sandbox.js    the constant address of the panel host page
 //   artifact_scripts.js the constant address of the trusted-HTML host page (#14730, design v3 read and approved by Security)
 //   view_sandbox.js     the constant address of the custom-view host page
+//   artifact_html_marks.js the constant address of the plain HTML preview's marks host page (#622 revision 4, read and approved by Security; step 3a PASS)
 //   inbox_tab.js        the constant '/inbox'
 //   artifacts_tab.js    the constant '/artifacts'
 //   inbox_sidebar.js    the three constants of HUB_FRAMES (/inbox/hub/needs, /tasks, /saved): the Hub-served dashboard's own Inbox frames the Hub's pages (Goal #100)
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'coral-go', 'pkg', 'frontend', 'static');
 // Reef: a constant same-origin static artwork page; only the board query is data, encoded with URLSearchParams. Security reviews this sink in #22936.
-const ALLOWED = { 'reef_view.js': 1, 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
+const ALLOWED = { 'reef_view.js': 1, 'artifact_preview.js': 1, 'artifact_scripts.js': 1, 'artifact_html_marks.js': 1, 'panel_sandbox.js': 1, 'view_sandbox.js': 1, 'inbox_tab.js': 1, 'artifacts_tab.js': 1, 'inbox_sidebar.js': 2 }; // inbox_sidebar.js: two, both from HUB_FRAMES (the constants below): the frame's creation, and the re-set when a kept frame's address changed (#17584)
 const found = {};
 for (const f of fs.readdirSync(STATIC).filter(n => n.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(STATIC, f), 'utf8');
@@ -36,7 +37,9 @@ assert.deepEqual(found, ALLOWED, `the dashboard's iframe addresses: ${JSON.strin
 // panel_sandbox.js and view_sandbox.js explain why), or be built in an HTML string. Both are counted here too, so a new one needs a look.
 // #17818: artifact_versions.js draws the Before / after of an HTML file's versions with the same lockFrame + sandboxedDoc as artifact_list_compare.js (Security reviews the sink).
 // #17522: comparison HTML uses lockFrame + sandboxedDoc, with no script-trust path. Security reviews the new sink.
-const SRCDOC = { 'artifact_list_compare.js': 1, 'artifact_preview.js': 1, 'artifact_versions.js': 1, 'custom_views.js': 1, 'preview_content.js': 1 };
+// #627: those five (the artifact preview, version compare, version history, a hub view's source and the Files tab) now go through sandbox_frame.js
+// fillFrame, the one place an inert preview gets its document: preview_doc.js's CSP <meta> and its cleaner (link hints, meta refresh, nested frames).
+const SRCDOC = { 'sandbox_frame.js': 1 };
 const srcdocFound = {};
 for (const f of fs.readdirSync(STATIC).filter(n => n.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(STATIC, f), 'utf8');

@@ -21,13 +21,13 @@ const {guardSettings}=require('./helpers/settings_guard');
   await open(3.1);
   await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe') || document.querySelector('#artifact-viewer .inline-preview-artifact-fallback')?.textContent.includes('Preview is limited to')`,'preview or size fallback',15000);
   await shot('artifact-limit-before-or-default');
-  await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe')`,'3.1 MB default HTML preview',15000);
+  await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe[src$="artifact_marks_host.html"]')`,'3.1 MB default HTML preview (the marks host, #622)',15000);
   await shot('artifact-limit-default');
   // The actual sandbox is opaque. Read first paint through CDP, never weaken it.
   const paint=async()=>{
    // A DOM nodeId is invalidated when the replacement iframe becomes an OOPIF.
    // A Runtime object handle remains stable across that debugger-tree update.
-   const frameObject=await client.Runtime.evaluate({expression: "document.querySelector('#artifact-viewer .artifact-linked-preview iframe')",returnByValue:false});
+   const frameObject=await client.Runtime.evaluate({expression: "document.querySelector('#artifact-viewer .artifact-linked-preview iframe[src$=\"artifact_marks_host.html\"]')",returnByValue:false});
    const {node}=await client.DOM.describeNode({objectId:frameObject.result.objectId});
    await client.Runtime.releaseObject({objectId:frameObject.result.objectId});
    assert.ok(node.frameId,'preview iframe has a frame id');
@@ -36,14 +36,17 @@ const {guardSettings}=require('./helpers/settings_guard');
    const target=await new Promise((resolve,reject)=>{
     let timer;
     const cleanup=()=>{clearTimeout(timer);client.removeListener('Target.targetCreated',found);client.removeListener('Target.targetInfoChanged',found);};
-    const found=({targetInfo})=>{if(targetInfo.targetId===node.frameId&&targetInfo.url==='about:srcdoc'){cleanup();resolve(targetInfo);}};
+    const found=({targetInfo})=>{if(targetInfo.targetId===node.frameId&&/artifact_marks_host\.html$/.test(targetInfo.url)){cleanup();resolve(targetInfo);}};
     client.on('Target.targetCreated',found);client.on('Target.targetInfoChanged',found);
     timer=setTimeout(()=>{cleanup();reject(Error('preview sandbox target did not become ready'));},15000);
     client.Target.getTargets().then(({targetInfos})=>targetInfos.forEach(targetInfo=>found({targetInfo})),error=>{cleanup();reject(error);});
    });
    const {sessionId}=await client.Target.attachToTarget({targetId:target.targetId,flatten:true});
-   try {await client.send('Page.enable',{},sessionId); const tree=await client.send('Page.getFrameTree',{},sessionId);
-    const {executionContextId}=await client.send('Page.createIsolatedWorld',{frameId:tree.frameTree.frame.id,worldName:'preview-measure'},sessionId);
+   try {await client.send('Page.enable',{},sessionId);
+    // The plain preview is the marks host (#622): the file is the host's child frame, written once the host has the file.
+    let child=null; for(const until=Date.now()+15000;!child&&Date.now()<until;){const tree=await client.send('Page.getFrameTree',{},sessionId);child=(tree.frameTree.childFrames||[])[0];if(!child)await new Promise(r=>setTimeout(r,50));}
+    assert.ok(child,'the marks host wrote the file into its child frame');
+    const {executionContextId}=await client.send('Page.createIsolatedWorld',{frameId:child.frame.id,worldName:'preview-measure'},sessionId);
     const result=await client.send('Runtime.evaluate',{contextId:executionContextId,awaitPromise:true,returnByValue:true,expression:`new Promise(async(resolve,reject)=>{if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));if(!document.body.textContent.includes('Large artifact ready'))return reject(Error('wrong preview'));const p=performance.getEntriesByName('first-contentful-paint')[0];if(p)return resolve(p.startTime);const obs=new PerformanceObserver(list=>{const p=list.getEntries().find(e=>e.name==='first-contentful-paint');if(p){obs.disconnect();resolve(p.startTime)}});obs.observe({type:'paint',buffered:true});setTimeout(()=>reject(Error('first paint missing')),15000)})`},sessionId);
     assert.ok(!result.exceptionDetails,JSON.stringify(result.exceptionDetails));return result.result.value;
    } finally {await client.Target.detachFromTarget({sessionId}).catch(()=>{});}
@@ -51,7 +54,7 @@ const {guardSettings}=require('./helpers/settings_guard');
   timings['3.1MB']={firstContentfulPaintMs:await paint(),...await ev('({openToPreviewMs:performance.now()-window.__openedAt,longTasksMs:window.__longTasks})')};
   console.log('3.1 MB timing:',timings['3.1MB']);
   await open(16);
-  await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe')`,'16 MB default HTML preview',15000);
+  await waitFor(`!!document.querySelector('#artifact-viewer .artifact-linked-preview iframe[src$="artifact_marks_host.html"]')`,'16 MB default HTML preview (the marks host, #622)',15000);
   timings['16MB']={firstContentfulPaintMs:await paint(),...await ev('({openToPreviewMs:performance.now()-window.__openedAt,longTasksMs:window.__longTasks})')};
   console.log('16 MB timing:',timings['16MB']);
   await shot('artifact-limit-16mb');

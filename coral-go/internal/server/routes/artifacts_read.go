@@ -85,8 +85,14 @@ func (h *SessionsHandler) getAgentArtifact(w http.ResponseWriter, r *http.Reques
 	// An agent chose these bytes and their type: an HTML or SVG upload must not
 	// run on the dashboard's origin when someone opens its link.
 	if r.URL.Query().Get("open") == "1" && serveArtifactToRead(w, r, f, meta.MediaType, meta.Name, info.Size(), func() bool {
-		var n int
-		return h.db.GetContext(r.Context(), &n, "SELECT COUNT(*) FROM artifact_preview_trust WHERE hex = ?", id) == nil && n > 0
+		// remembered per record (#622): the document of the view the tab was opened from (doc, board), resolved from the server's own records as the trust route does
+		q := r.URL.Query()
+		doc, board, ok := trustViewParams(q.Get("doc"), q.Get("board"), len(q["doc"]), len(q["board"]))
+		if !ok {
+			return false
+		}
+		trusted, err := h.previewTrusted(r.Context(), trustDocOf(h.cfg.CoralDir(), id, doc, board), id)
+		return err == nil && trusted
 	}) { // the viewer's Open in new tab (#11836): a readable tab, never a download
 		return
 	}

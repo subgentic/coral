@@ -24,7 +24,12 @@ const SHORT = '<!doctype html><html><body><p id="last-line">Just one line</p></b
     const targets = new Map();
     client.Target.attachedToTarget(({ sessionId, targetInfo }) => { targets.set(sessionId, targetInfo); });
     client.Target.detachedFromTarget(({ sessionId }) => { targets.delete(sessionId); });
-    const inFrame = async (expression) => { const ids = [...targets.keys()].filter(id => targets.get(id).type === 'iframe'); const id = ids[ids.length - 1]; if (!id) return null; try { const r = await client.send('Runtime.evaluate', { expression, returnByValue: true }, id); return r.exceptionDetails ? null : r.result.value; } catch (e) { return null; } };
+    const inFrame = async (expression) => { const ids = [...targets.keys()].filter(id => targets.get(id).type === 'iframe'); const id = ids[ids.length - 1]; if (!id) return null;
+        // The plain preview is the marks host (#622): the file is in the host's child frame, read in an isolated world there (it scrolls the same document).
+        try { await client.send('Page.enable', {}, id); const { frameTree } = await client.send('Page.getFrameTree', {}, id); const child = (frameTree.childFrames || [])[0];
+            if (!child) { const r = await client.send('Runtime.evaluate', { expression, returnByValue: true }, id); return r.exceptionDetails ? null : r.result.value; } // a plain srcdoc frame (the Knowledge pane's preview)
+            const { executionContextId } = await client.send('Page.createIsolatedWorld', { frameId: child.frame.id, worldName: 'fills-test' }, id);
+            const r = await client.send('Runtime.evaluate', { expression, returnByValue: true, contextId: executionContextId }, id); return r.exceptionDetails ? null : r.result.value; } catch (e) { return null; } };
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
         await client.Target.setAutoAttach({ autoAttach: true, waitForDebuggerOnStart: false, flatten: true });

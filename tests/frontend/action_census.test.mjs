@@ -83,7 +83,8 @@ for (const f of HTML) {
         if (/\bsrc=/.test(m[1]) || /type="application\/json"/.test(m[1])) continue;
         // panel_host.html, view_host.html and artifact_host.html are the sandboxed hosts of agent panels, custom views and a trusted HTML file (#14730): loaded by URL
         // into an opaque-origin frame, each with its own CSP (they exist so that the dashboard's is not inherited).
-        if (rel(f) === 'static/panel_host.html' || rel(f) === 'static/view_host.html' || rel(f) === 'static/artifact_host.html') continue;
+        // artifact_marks_host.html (#622 revision 4) is the plain preview's host: the same opaque-origin frame, its policy in headers, and its one script Coral's, run by a per-response nonce.
+        if (rel(f) === 'static/panel_host.html' || rel(f) === 'static/view_host.html' || rel(f) === 'static/artifact_host.html' || rel(f) === 'static/artifact_marks_host.html') continue;
         assert.fail(`${rel(f)}: an inline <script> (the dashboard CSP has no unsafe-inline): <script${m[1]}>`);
     }
 }

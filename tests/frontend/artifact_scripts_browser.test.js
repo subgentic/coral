@@ -28,13 +28,13 @@ const OTHER = 'cd'.repeat(32);
         const { targetInfos } = await client.Target.getTargets();
         const iframes = targetInfos.filter(t => t.type === 'iframe');
         const host = iframes.find(t => /artifact_host\.html/.test(t.url));
-        const target = underHost ? host : iframes.find(t => t.url === 'about:srcdoc');
+        // The plain preview is the marks host (#622): the file is in its child frame, as it is under the scripts host.
+        const target = underHost ? host : iframes.find(t => /artifact_marks_host\.html/.test(t.url));
         if (!target) return null;
         const { sessionId } = await client.Target.attachToTarget({ targetId: target.targetId, flatten: true });
         try {
             await client.send('Page.enable', {}, sessionId);
             const { frameTree } = await client.send('Page.getFrameTree', {}, sessionId);
-            if (!underHost) return await evalIn(sessionId, frameTree.frame.id);
             const child = (frameTree.childFrames || [])[0];
                 return child ? await evalIn(sessionId, child.frame.id) : null;
         } finally { await client.Target.detachFromTarget({ sessionId }).catch(() => {}); }
@@ -53,8 +53,9 @@ const OTHER = 'cd'.repeat(32);
                     const t = /\\/api\\/artifacts\\/([a-f0-9]{64})\\/trust-preview/.exec(url);
                     if (t) { window.__trustCalls.push(method + ' ' + t[1]);
                         if (window.__trustMode === 'fail' && method === 'GET') return json({ error: 'boom' }, 500);
+                        if (window.__trustMode === 'once') return json({ id: t[1], trusted: method === 'PUT', remembered: false }); // #622: the server cannot tell one record (the same bytes twice): it remembers nothing
                         if (method === 'PUT') window.__trust.add(t[1]); if (method === 'DELETE') window.__trust.delete(t[1]);
-                        return json({ id: t[1], trusted: window.__trust.has(t[1]) }); }
+                        return json({ id: t[1], trusted: window.__trust.has(t[1]), remembered: true }); }
                     if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : (window.__versions || []));
                     if (/\\/api\\/artifacts\\/[a-f0-9]{64}/.test(url)) return Promise.resolve(new Response(window.__bodyBytes || window.__body, { status: 200, headers: { 'Content-Type': 'text/html' } }));
                     return orig(u, o); };
@@ -73,7 +74,8 @@ const OTHER = 'cd'.repeat(32);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the Run scripts… offer`, 5000);
             assert.equal((await text('.artifact-scripts-ask')).trim(), 'Allow scripts', `${w}: the choice explains what runs`);
             assert.ok(await q('.artifact-scripts-ask'), `${w}: Run scripts… is shown`);
-            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame has the empty sandbox`);
+            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), 'allow-scripts', `${w}: the plain frame is the marks host (#622): only Coral's nonce'd script runs`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('src')`), /\/artifact_marks_host\.html$/, `${w}: the plain frame is the marks host`);
             await sleep(400); // sleep-ok: a negative: a script that was going to run in the plain frame would have by now
             assert.equal(await frameText(false), 'idle', `${w}: no script ran in the plain preview`);
             await shot('scripts-offer-' + w);
@@ -84,7 +86,7 @@ const OTHER = 'cd'.repeat(32);
             assert.equal(await ev(`document.querySelectorAll('#artifact-viewer .artifact-scripts-sure').length`), 1, `${w}: exactly one confirmation`);
             assert.equal((await text('.artifact-scripts-go')).trim(), 'Allow scripts', `${w}: the confirmation has a distinct decision label`);
             assert.ok(!/disabled/.test(await text('.artifact-linked-notice')), `${w}: the banner does not say scripts are disabled above the question (#15324)`);
-            assert.equal((await ev(`(() => {const p=document.querySelector('.artifact-scripts-sure p').cloneNode(true); p.querySelector('.artifact-scripts-actions')?.remove(); return p.textContent;})()`)).trim(), 'This file can run scripts. They can draw and animate. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Do not trust a file you would not open.', `${w}: the confirmation says what the design says`);
+            assert.equal((await ev(`(() => {const p=document.querySelector('.artifact-scripts-sure p').cloneNode(true); p.querySelector('.artifact-scripts-actions')?.remove(); return p.textContent;})()`)).trim(), 'This file can run scripts. They can draw and animate. Scripts can send data out of this computer. Coral blocks ordinary web requests, cookies and files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Do not trust a file you would not open.', `${w}: the confirmation says what the design says`);
             const banner = await ev(`(() => {const box=document.querySelector('.artifact-scripts-sure').getBoundingClientRect(), words=document.querySelector('.artifact-scripts-sure > p').getBoundingClientRect(), actions=document.querySelector('.artifact-scripts-actions').getBoundingClientRect(); return {right:Math.abs(actions.right-box.right), left:Math.abs(words.left-box.left), sameRow:Math.abs((words.top+words.bottom-actions.top-actions.bottom)/2)<2};})()`);
             assert.ok(banner.right<=1 && banner.left<=1, `${w}: text left and actions right like the banner: `+JSON.stringify(banner));
             if (w>=768) assert.ok(banner.sameRow, `${w}: text and buttons share the desktop row`);
@@ -105,7 +107,7 @@ const OTHER = 'cd'.repeat(32);
             assert.equal(f.sandbox, 'allow-scripts allow-forms', `${w}: the frame is sandboxed with allow-scripts and allow-forms (a page's own submit handler runs, task #23398) and nothing else`);
             assert.equal(f.allow, '', `${w}: no device or feature is allowed`);
             assert.equal(f.ref, 'no-referrer'); assert.equal(f.src, '/static/artifact_host.html');
-            assert.ok(f.barOutside && /Scripts are on/.test(f.bar) && /no web requests, no cookies, no files/.test(f.bar) && /a form can add to the page but cannot send anything out/.test(f.bar) && /kept here for this version of the file/.test(f.bar) && !/blocks them/.test(f.bar) && f.off, `${w}: the bar is outside the frame, says Scripts are on and holds Turn off: ` + JSON.stringify(f));
+            assert.ok(f.barOutside && /Scripts are on/.test(f.bar) && /Scripts can send data out of this computer\. Coral blocks ordinary web requests, cookies and files/.test(f.bar) && /a form can add to the page but cannot send anything out/.test(f.bar) && /kept here for this version of the file/.test(f.bar) && !/blocks them/.test(f.bar) && f.off, `${w}: the bar is outside the frame, says Scripts are on and holds Turn off: ` + JSON.stringify(f));
             assert.ok(!f.plainBanner && f.chipHidden, `${w}: the plain banner and its chip are gone while scripts are on: ` + JSON.stringify(f));
             await waitFor(`true`, 'tick', 100);
             // #14783: the header says Scripts on, the ⋯ menu offers Turn off scripts, and Sandboxed is gone
@@ -134,7 +136,7 @@ const OTHER = 'cd'.repeat(32);
             await click('.artifact-scripts-off');
             await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar') && !!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: Turn off`, 10000);
             assert.equal(await ev(`window.__trust.has(${JSON.stringify(HEX)})`), false, `${w}: the trust is deleted`);
-            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame is back`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('src')`), /\/artifact_marks_host\.html$/, `${w}: the plain frame (the marks host) is back`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden`), false, `${w}: the Sandboxed chip is back with the plain banner`);
             assert.equal(await frameText(true), null, `${w}: no host frame is left running`);
 
@@ -157,6 +159,18 @@ const OTHER = 'cd'.repeat(32);
             assert.ok(!(await q('.artifact-scripts-bar')), `${w}: a failed trust read means no scripts`);
             assert.equal(await frameText(true), null, `${w}: and no host frame`);
             await ev(`window.__trustMode = 'ok'`);
+
+            // 6b. #622, remembered per record: when the server cannot tell one record, Allow scripts runs them this once, says so, and the next open asks again
+            await ev(`window.__trust.clear(); window.__trustMode = 'once'`);
+            await open(); await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the offer (once)`, 10000);
+            await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+            await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, `${w}: on this once`, 10000);
+            { let ran = null; for (let i = 0; i < 200 && ran !== 'RAN'; i++) { ran = await frameText(true); if (ran !== 'RAN') await sleep(50); } assert.equal(ran, 'RAN', `${w}: the file's script ran this once`); }
+            assert.ok(/this time only/.test(await ev(`document.querySelector('#artifact-viewer').textContent`)), `${w}: the viewer says it is this time only`);
+            assert.ok(await ev(`window.__trustCalls.some(c => c.startsWith('PUT '))`), `${w}: the click was sent`);
+            await open(); await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the next open asks again`, 10000);
+            assert.ok(!(await q('.artifact-scripts-bar')), `${w}: and runs nothing`);
+            await ev(`window.__trustMode = 'ok'; window.__trust.add(${JSON.stringify(HEX)})`); // as step 6 left it: step 7 needs the digest trusted
 
             // 7. the bytes are not the trusted digest (a file changed under its name, or a swapped response): off, with the reason
             await ev(`window.__body = '<p id="o">swapped</p><script>1<\\/script>'`);

@@ -926,10 +926,15 @@ CREATE TABLE IF NOT EXISTS artifact_keep (
     kept_at TEXT NOT NULL
 );
 
--- HTML files whose preview the owner trusted to run its scripts (#14730, design v3): per EXACT bytes (the object's digest) on this computer; a new version has a new digest and is untrusted again; undone by deleting the row.
-CREATE TABLE IF NOT EXISTS artifact_preview_trust (
-    hex        TEXT PRIMARY KEY,
-    trusted_at TEXT NOT NULL
+-- HTML files whose preview the owner trusted to run its scripts (#14730; #622, design revision 4): per RECORD, never per digest: the document a "Run scripts" click was made in
+-- (an upload's or a received row's doc_id) and its exact bytes (the object's digest). The same bytes received from another team, or uploaded by someone else, are another document and ask
+-- again; a new version has a new digest and asks again. Undone by deleting the row. The digest-only table it replaces is dropped: its rows grant nothing (people click once more).
+DROP TABLE IF EXISTS artifact_preview_trust;
+CREATE TABLE IF NOT EXISTS artifact_preview_trust_doc (
+    doc_id     TEXT NOT NULL,
+    hex        TEXT NOT NULL,
+    trusted_at TEXT NOT NULL,
+    PRIMARY KEY (doc_id, hex)
 );
 
 -- Artifacts the Operator stars (#9819), to find them again: per artifact id (the object's digest) and per computer; no effect on what is stored or pruned.

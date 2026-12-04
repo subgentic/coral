@@ -71,7 +71,7 @@ func isHTMLName(name string) bool {
 	return strings.HasSuffix(n, ".html") || strings.HasSuffix(n, ".htm")
 }
 
-// serveHTMLPage draws an HTML file in the new tab as the dialog draws it: by default under hubproxy.PreviewCSP (sandboxed, no script, its inline styles apply); when the owner has trusted this exact version to run its scripts (the dialog's "Run this page's scripts", artifact_preview_trust),
+// serveHTMLPage draws an HTML file in the new tab as the dialog draws it: by default under hubproxy.PreviewCSP (sandboxed, no script, its inline styles apply); when the owner has trusted this exact version to run its scripts (the dialog's "Run this page's scripts", artifact_preview_trust_doc: per record, #622),
 // under htmlScriptsCSP. Either way the document has an opaque origin and nothing it runs reaches the dashboard. It reports whether it answered.
 func serveHTMLPage(w http.ResponseWriter, f io.ReadSeeker, filename string, scripts bool) bool {
 	raw, err := io.ReadAll(io.LimitReader(f, maxRenderedHTML+1))

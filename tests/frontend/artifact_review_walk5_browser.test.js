@@ -48,7 +48,7 @@ const HEX = crypto.createHash('sha256').update(PAGE).digest('hex');
                 const json = (o, s = 200) => Promise.resolve(new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } }));
                 window.fetch = (u, o) => { const url = String(u), method = (o && o.method) || 'GET';
                     if (!url.includes('${HEX}')) return real(u, o);
-                    if (/trust-preview/.test(url)) { if (method === 'PUT') window.__trust.add('${HEX}'); if (method === 'DELETE') window.__trust.delete('${HEX}'); return json({ id: '${HEX}', trusted: window.__trust.has('${HEX}') }); }
+                    if (/trust-preview/.test(url)) { if (method === 'PUT') window.__trust.add('${HEX}'); if (method === 'DELETE') window.__trust.delete('${HEX}'); return json({ id: '${HEX}', trusted: window.__trust.has('${HEX}'), remembered: true }); }
                     if (/\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : []);
                     return Promise.resolve(new Response(page, { status: 200, headers: { 'Content-Type': 'text/html' } })); };
                 return true; })()`);

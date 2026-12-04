@@ -61,7 +61,7 @@ const HEX = crypto.createHash('sha256').update(TODO_HTML).digest('hex');
             window.fetch = (u, o) => { const url = String(u), method = (o && o.method) || 'GET';
                 const t = /\\/api\\/artifacts\\/([a-f0-9]{64})\\/trust-preview/.exec(url);
                 if (t) { if (method === 'PUT') window.__trust.add(t[1]); if (method === 'DELETE') window.__trust.delete(t[1]);
-                    return json({ id: t[1], trusted: window.__trust.has(t[1]) }); }
+                    return json({ id: t[1], trusted: window.__trust.has(t[1]), remembered: true }); }
                 if (/\\/api\\/artifacts\\/[a-f0-9]{64}\\/(versions|comments)/.test(url)) return json(/comments/.test(url) ? { comments: [], locked: false, you: { kind: 'owner', can_comment: true, can_lock: true }, limits: {} } : []);
                 if (/\\/api\\/artifacts\\/[a-f0-9]{64}/.test(url)) return Promise.resolve(new Response(window.__body, { status: 200, headers: { 'Content-Type': 'text/html' } }));
                 return orig(u, o); };

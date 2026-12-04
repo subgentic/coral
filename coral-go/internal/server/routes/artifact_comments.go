@@ -62,6 +62,16 @@ type commentAnchor struct {
 	Side     string `json:"side,omitempty"`
 	Base     string `json:"base,omitempty"`
 	Withheld bool   `json:"withheld,omitempty"`
+	// A comment on a place in an HTML preview (#622): Space is "html-text", and the quote is of the page's rendered text (artifact_html_text.go).
+	// The browser sends the quote with Occurrence (which copy, from 0), or a block's text with Position (its place among the commentable blocks);
+	// the server writes Prefix, Suffix, Element (the block's locator), BlockID (the agent's id on it) and the source lines (placeAnchor).
+	Space      string `json:"space,omitempty"`
+	Occurrence int    `json:"occurrence,omitempty"`
+	Position   *int   `json:"position,omitempty"`
+	Element    string `json:"element,omitempty"`
+	BlockID    string `json:"block_id,omitempty"`
+	// A comment on an area of a picture (#622): fractions of its size, and its size in pixels (placeRegion).
+	Region *commentRegion `json:"region,omitempty"`
 }
 
 // commentLimiter allows each author maxCommentWrites writes in any minute, in memory; the table of authors is bounded so a stream of new identities cannot grow it.
@@ -145,7 +155,7 @@ type commentView struct {
 	// With ?series=1 only (#6459): the version the comment was written on, and for a comment of an EARLIER version, where its text stands in the version being read.
 	Version       *int           `json:"version,omitempty"`
 	FromVersion   *int           `json:"from_version,omitempty"`
-	Carried       string         `json:"carried,omitempty"` // found, ambiguous, gone or unchecked
+	Carried       string         `json:"carried,omitempty"` // found, text_changed (#622), ambiguous, gone or unchecked
 	CarriedAnchor *commentAnchor `json:"carried_anchor,omitempty"`
 	// The owner's list only (#6462): the agents this thread was sent to. Never in a viewer's, an agent's or a Coral Hub answer.
 	Asks []commentAskView `json:"asks,omitempty"`
@@ -519,15 +529,16 @@ func cleanAnchor(a *commentAnchor) (msg string, unchecked bool) {
 	if a == nil {
 		return "an anchor is required (the selected text, or whole: true)", false
 	}
+	placedBlock := a.Space == anchorSpaceHTMLText && a.Position != nil // a block with no text of its own (a picture in the page) is still a place
 	if a.Whole {
 		*a = commentAnchor{Whole: true}
-	} else if strings.TrimSpace(a.Quote) == "" {
+	} else if strings.TrimSpace(a.Quote) == "" && a.Region == nil && !placedBlock {
 		return "the anchor needs the selected text or whole: true", false
 	}
-	if len(a.Quote) > maxCommentQuote || len(a.Prefix) > maxCommentContext || len(a.Suffix) > maxCommentContext {
+	if len(a.Quote) > maxCommentQuote || len(a.Prefix) > maxCommentContext || len(a.Suffix) > maxCommentContext || len(a.Element) > 4*maxCommentContext || len(a.BlockID) > 128 {
 		return "the selected text is too long to anchor a comment", false
 	}
-	for _, t := range []string{a.Quote, a.Prefix, a.Suffix} {
+	for _, t := range []string{a.Quote, a.Prefix, a.Suffix, a.Element, a.BlockID} {
 		if !utf8.ValidString(t) || strings.ContainsRune(t, 0) {
 			return "the anchor is not valid text", false
 		}
@@ -535,7 +546,7 @@ func cleanAnchor(a *commentAnchor) (msg string, unchecked bool) {
 	if a.StartLine < 0 || a.EndLine < 0 || a.StartLine > 10_000_000 || a.EndLine > 10_000_000 || (a.EndLine != 0 && a.EndLine < a.StartLine) {
 		return "the line range is not valid", false
 	}
-	for _, f := range []*string{&a.Quote, &a.Prefix, &a.Suffix} {
+	for _, f := range []*string{&a.Quote, &a.Prefix, &a.Suffix, &a.Element, &a.BlockID} {
 		if *f == "" {
 			continue
 		}
@@ -704,6 +715,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		in.Anchor = &commentAnchor{Whole: true}
 	}
 	anchorJSON := ""
+	counted := false
 	if team, sid, _, isDiff := parseDiffSubject(id); isDiff {
 		if n, err := h.ss.CountCommentsUnder(r.Context(), "diff:"+team+":"+sid+":"); err == nil && n >= maxDiffCommentsPerSession {
 			commentRefuse(w, http.StatusConflict, "too_many_comments", "this agent's diff already has the most comments it can hold")
@@ -718,21 +730,14 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		b, _ := json.Marshal(in.Anchor)
 		anchorJSON = string(b)
 	} else if in.ParentID == nil {
-		msg, unchecked := cleanAnchor(in.Anchor)
-		if msg != "" {
-			errBadRequest(w, msg)
+		if !h.commentRate(w, caller) { // counted before the file is read to place the anchor (#622, Security step 1 point 5)
 			return
 		}
-		if unchecked {
-			commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the selected text could not be checked for secrets, so the comment was not kept")
+		counted = true
+		var ok bool
+		if anchorJSON, ok = h.keptAnchor(w, id, textLike, in.Anchor, "comment"); !ok {
 			return
 		}
-		if !textLike && !in.Anchor.Whole { // a picture, a PDF, a frame of HTML...: the whole document, not a place in text it does not have
-			commentRefuse(w, http.StatusUnsupportedMediaType, "not_text", "this kind of file takes comments on the whole document only")
-			return
-		}
-		b, _ := json.Marshal(in.Anchor)
-		anchorJSON = string(b)
 	}
 	imagesJSON := ""
 	if len(in.Images) > 0 {
@@ -751,7 +756,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the comment could not be checked for secrets, so it was not kept")
 		return
 	}
-	if !h.commentRate(w, caller) {
+	if !counted && !h.commentRate(w, caller) {
 		return
 	}
 	if in.ParentID != nil && caller.Kind == commentCallerOwner { // the Operator may answer anywhere in a thread: a reply to a reply belongs to the thread's first comment (#15034)
@@ -1066,16 +1071,20 @@ func redactCommentViews(views []commentView) bool {
 			return false
 		}
 		views[i].Body = body
-		if a := views[i].Anchor; a != nil {
+		for _, slot := range []**commentAnchor{&views[i].Anchor, &views[i].CarriedAnchor} { // a carried anchor can hold the new version's text (#622: a block whose text changed)
+			a := *slot
+			if a == nil {
+				continue
+			}
 			cp := *a
-			for _, f := range []*string{&cp.Quote, &cp.Prefix, &cp.Suffix} {
+			for _, f := range []*string{&cp.Quote, &cp.Prefix, &cp.Suffix, &cp.Element, &cp.BlockID} {
 				r, ok := redactComment(*f)
 				if !ok {
 					return false
 				}
 				*f = r
 			}
-			views[i].Anchor = &cp
+			*slot = &cp
 		}
 	}
 	return true

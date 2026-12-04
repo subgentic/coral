@@ -3,7 +3,7 @@ import { importOnce } from './import_once.js';
 import { serverUrl, artifactPath } from './server_base.js';
 import { renderMarkdownStrict } from './utils.js';
 import { markHidden } from './visible_marks.js';
-import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { lockFrame, fillFrame } from './sandbox_frame.js';
 import { loadStyles } from './lazy_styles.js';
 const { diffLines } = await importOnce('./artifact_versions.js');
 const LIMIT = 2 * 1024 * 1024;
@@ -74,7 +74,7 @@ export async function showComparison(dialog, opts, before, after) {
             const col = node('section', 'version-compare-pane'), heading = node('h3', '', `v${v.n}`), preview = node('div', 'version-compare-preview');
             col.append(heading, preview); grid.append(col);
             if (data.text !== null && (/html/i.test(data.type) || /\.x?html?$/i.test(opts.name || ''))) {
-                const frame = node('iframe'); frame.setAttribute('aria-label', `Rendered v${v.n}`); lockFrame(frame); frame.srcdoc = sandboxedDoc(data.text); preview.append(frame); return;
+                const frame = node('iframe'); frame.setAttribute('aria-label', `Rendered v${v.n}`); lockFrame(frame); fillFrame(frame, data.text); preview.append(frame); return;
             }
             await (await importOnce('./artifact_preview.js')).renderArtifact(preview, `coral://artifacts/${v.hex}`, { server: opts.server, board: opts.board, filename: opts.name, mediaType: data.type }, { signal, isStale: () => stale() || token !== mode, renderContent: (el, text, path) => { if (/\.(md|markdown|mdown)$/i.test(path || '')) { const prose = node('div', 'prose'); prose.innerHTML = renderMarkdownStrict(text); el.replaceChildren(prose); } else el.replaceChildren(node('pre', '', text)); }, setMeta() {}, openEntry() {} });
         }));
