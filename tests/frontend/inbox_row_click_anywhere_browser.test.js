@@ -43,10 +43,11 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(await settle(`${T} .nl-row.nl-question`), `${tag}: the Needs you list settles`);
             const measure = () => ev(`(() => { const row = document.querySelector('${T} .nl-row.nl-question'), r = row.getBoundingClientRect(), a = row.querySelector('.nl-actions button').getBoundingClientRect(), b = row.querySelector('.nl-question-box').getBoundingClientRect();
                 const range = document.createRange(), text = row.querySelector('.nl-question-box'), walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT); let n, word = null; while ((n = walker.nextNode())) if (n.textContent.trim().length > 6) { range.setStart(n, 2); range.setEnd(n, 5); const g = range.getBoundingClientRect(); range.setStart(n, Math.min(n.textContent.length - 1, 24)); range.setEnd(n, Math.min(n.textContent.length, 25)); const e = range.getClientRects()[0] || g; word = { x: g.left + g.width / 2, y: g.top + g.height / 2, x2: e.top === g.top ? e.left + e.width / 2 : g.left + 60 }; break; }
-                return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2 }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
+                const more = [...row.querySelectorAll('.ir-more')].map(m => m.getBoundingClientRect()).find(m => m.width && m.top <= a.top + a.height / 2 && m.bottom >= a.top + a.height / 2); // the ⋯ at the end of the Answer line (task #24184)
+                return { r: { l: r.left, t: r.top, rt: r.right, b: r.bottom }, a: { rt: a.right, y: a.top + a.height / 2, end: more ? more.left : Infinity }, box: { rt: b.right, y: b.top + b.height / 2, b: b.bottom }, word }; })()`);
             let q;
             const points = q => [
-                ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', q.box.rt - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
+                ['beside Answer', q.a.rt + 24, q.a.y], ['far right of the Answer strip', Math.min(q.box.rt, q.a.end) - 20, q.a.y], ['right of the words box', Math.min(q.box.rt + 30, q.r.rt - 8), q.box.y],
                 ['the bottom padding', (q.r.l + q.r.rt) / 2, q.r.b - 3], ['inside the words box, past the words', q.box.rt - 20, q.box.y], ['on a word', q.word.x, q.word.y],
             ];
             for (let i = 0; i < 6; i++) {
