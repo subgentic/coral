@@ -1,8 +1,7 @@
-/* The Inbox's Collapse all / Expand all (task #24045, the Operator: "I need an expand all, collapse all icon in our pages in the inbox"): one icon button on the toolbar row of every Inbox view, right after
+/* The Inbox's Collapse all / Expand all (task #24045, the Operator: "I need an expand all, collapse all icon in our pages in the inbox"): one icon button on the toolbar row of every Inbox view, just left of
  * Filters. When any fold in the view's list is open it folds them all (unfold_less, "Collapse all"); when all are shut it opens them all (unfold_more, "Expand all"). It is hidden when the list has no folds
  * (Group by goal off, Goals' Flat tasks, an ungrouped Activity or Files). Each fold goes through its own list's onToggle, so the folds are remembered as a click on a chevron remembers them. */
 import { importOnce } from './import_once.js';
-import { isPhoneLayout } from './phone_layout.js';
 const { foldAllButton } = await importOnce('./fold_all_button.js');
 
 const buttons = new Set();
@@ -11,7 +10,7 @@ const paneOf = b => b && b.isConnected ? pane() : null;
 // A list's fold heads, read from the page: each head's own fold control (inbox_row.js) and whether it is open. Read from the DOM, not the row library's models: a view may load the library by another URL (its own copy).
 const foldsOf = (list, shown) => [...list.querySelectorAll('.ir-row .ir-fold[aria-expanded]')].filter(f => !shown || !f.closest('.ir-row').parentElement?.closest('[hidden]'));
 const lists = pane => pane ? [...pane.querySelectorAll('.ir-list')].filter(l => !l.closest('.inbox-folder-toolbar') && !l.closest('[hidden]')) : [];
-/** Right after Filters (on a phone just before it), wherever the view put it (Needs you moves it among its row's controls). Where the bar hides Filters (a phone's Files) it ends the row. A phone's Needs you has no Filters on its bar: its control row is its Group and Tasks chips (mock v3,
+/** Just left of Filters, wherever the view put it (Needs you moves it among its row's controls). Where the bar hides Filters (a phone's Files) it ends the row. A phone's Needs you has no Filters on its bar: its control row is its Group and Tasks chips (mock v3,
  * task #23162), and the button ends that row. */
 function place(b) {
     if (!b._bar.isConnected) return; // a bar being drawn again: placed when it is back
@@ -19,8 +18,7 @@ function place(b) {
     if (chips && chips.getClientRects().length) { if (chips.lastElementChild !== b) chips.append(b); return; }
     if (!filters?.isConnected) return;
     if (!filters.getClientRects().length) { if (filters.parentElement.lastElementChild !== b) filters.parentElement.append(b); return; } // a phone's Files has no Filters on its bar (Sort and Group only): the row's end
-    if (isPhoneLayout()) { if (filters.previousElementSibling !== b) filters.before(b); } // a phone: just left of Filters, which keeps the row's right edge (inbox_bar_same_slots)
-    else if (filters.nextElementSibling !== b) filters.after(b);
+    if (filters.previousElementSibling !== b) filters.before(b); // just left of Filters (the Operator's review of task #24045); on a phone Filters keeps the row's right edge (inbox_bar_same_slots)
 }
 // A list drawn again in two steps (Needs you's counts, then its rows) has no folds for a moment: a shown button waits 300 ms before it hides, so it does not blink off and on.
 function sync(b) { place(b); clearTimeout(b._hide); if (!b.hidden && b._isOpen() === null) { b._hide = setTimeout(() => b.sync(), 300); return; } b.sync(); }

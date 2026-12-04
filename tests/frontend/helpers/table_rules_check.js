@@ -9,7 +9,7 @@ const { showTasksTab } = require('./tasks_tab');
 const fs = require('node:fs');
 const { connect } = require('../agent_view_harness');
 const BASE = require('../test_base').BASE;
-const { coralReady } = require('./wait');
+const { coralReady, framesJs } = require('./wait');
 const { removeBoards } = require('./board_cleanup');
 const { DATA_WORLD } = require('./census_world');
 const B = 'tbl-rules-' + Date.now().toString(36);
@@ -177,6 +177,7 @@ module.exports.run = GROUP => (async () => {
                 for (const w of [1440,1280,1024,900,390]) for (const text of [100,200]) {
                     await S.mount('mixed',w);
                     await ev(`document.documentElement.style.fontSize='${text===200?'32px':''}';true`);
+                    await ev(framesJs(3, 500)); // the top bar fits its tabs a frame after a text-size change (nav_tabs.js: a ResizeObserver, then the next frame); measured before that, a fresh page could read the old row (task #24045)
                     const sample=await ev(`(()=>{const root=document.querySelector('.needs-ledger'),R=n=>n.getBoundingClientRect(),rows=[...root.querySelectorAll('.nl-row')];return {overflow:document.documentElement.scrollWidth-innerWidth,rows:rows.length,kinds:[...root.querySelectorAll('.nl-row>.nl-icon')].map(n=>n.getAttribute('aria-label')),bounded:rows.every(n=>{const r=R(n);return r.left>=-1&&r.right<=innerWidth+1}),titles:rows.every(n=>!!n.querySelector('.nl-title')?.textContent.trim()),handles:root.querySelectorAll('.dt-resize').length};})()`);
                     assert.ok(sample.rows>=4&&sample.titles,'the seeded mixed rows keep their titles');
                     assert.ok(sample.overflow<=1&&sample.bounded,`Needs ledger ${w}/${text} stays inside the viewport: `+JSON.stringify(sample));
