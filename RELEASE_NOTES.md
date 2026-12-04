@@ -1,5 +1,107 @@
 # Release Notes
 
+## v2.1.29 — File colours by type, Collapse all, one-click first team, and Hub SSH install for Macs and Windows
+
+Task numbers in brackets. Built on v2.1.26, and includes everything planned for v2.1.27 and v2.1.28. The v2.1.28 tag has no release: its Mac server package step failed, so this release replaces it. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **File icons coloured by type** (#24169, #24228): documents blue, images purple, tables amber, video red, audio green, others grey, on every file icon: artifact tables, Activity and its file dialog, Saved, a goal's files, Needs you, team mail and the version list. Inbox kind icons and status chips have their meaning colours back.
+- **Collapse all / Expand all** (#24045): one icon just left of Filters on every view with folds.
+- **Inbox rows** (#24162, #24184, #24167): a click anywhere that is not a control opens the row; every action and the ⋯ sit on the second line with the time far right; a goal row has no checkbox and its flag lines up with the rows under it; a row's title is not repeated in its body.
+- **Review toolbar** (#24132, #24142): the approved order (Request changes, Approve, More, zoom, Full screen, Share, Close), zoom controls and keyboard shortcuts for HTML previews, and on a phone Comments, Share, More and Close keep one row. A desktop viewer keeps its Approved status after the decision (#24101).
+- **Questions** (#24102, #24129): a Yes/No question's dialog says Approve and Deny like its row; the four buttons are one size; the answer box keeps its focus while the agent's output arrives (#24202).
+
+#### First open
+
+- The New team dialog is simpler (#24302): short step names with ticks, two folder choices (a new folder in ~/Coral or a project you already have, with recent folders), Run settings on one line, an optional goal, and Launch team always on. A folder is trusted only when it has no agent settings or tools of its own; otherwise each agent asks first.
+- A new install lands on one first-team card: pick Claude Code or Codex when both are ready ("Starts on"), and the team launches on that provider with its own flags in one click.
+- The Orchestrator's chat opens with its introduction and suggestions as pills under it.
+- With no coding tool installed, the New team dialog lists the six tools with their install commands.
+- Team templates use the providers you have installed.
+- With no provider installed, the Agents page shows an Install a Supported Provider panel; the first team goes in ~/Coral/demo-team (#24070).
+- Arrow keys, Home and End move the "Starts on" choice, and three ready providers fit the card (#24076).
+- The starting chat uses the Operator-approved words and matches the composer; the guide's What to try first works after the first team launches (#24082).
+
+#### Text size
+
+- Settings has a text size control (app zoom; it left the menus, #24170). At 130% and above, titles, Goals headings and columns, chips, notices and dialogs wrap or fold instead of being cut off.
+
+#### Goals and Inbox
+
+- The Goals list is compact, with its filters in Filters; on a phone, Start goal sits beside the title.
+- Proposed goals sit in Backlog and hold their tasks until the Operator starts them.
+- Inbox goal rows are named by title, with no #N.
+- An answered or dismissed Inbox row leaves at once; a refused Dismiss puts it back.
+
+#### Sidebar and agents
+
+- Pin agents under the Orchestrator.
+- A row whose chip or time wraps grows instead of covering the model and task lines; a name stays on its mark's line when Wake shows.
+- The Agent Info tab has a summary on top and four sections; a memory or instruction file opens in Coral's read-only preview.
+- Restart starts the agent with the team's current knowledge.
+- Provider sign-in state reads the same everywhere; sign-in terminals are named for their CLI, in a "sign-in" folder group.
+
+#### Chat
+
+- The waiting marker is centred on the transcript with the right sidebar open or closed (#24171).
+- Waiting messages are a transcript marker with floating Options.
+- Jump to latest sits in its own lane at 200% text.
+- The chat stays at the bottom while new output arrives; only scrolling up unpins it.
+- Typing no longer shows a "Coral's messages wait a minute after you type" line, so the chat box stops jumping up and down as you type (#24301).
+
+#### Review dialog and files
+
+- The viewer header stays on one row at 1024 px with a decision waiting.
+- A review is prepared before its content and toolbar show, and an open viewer keeps its focus when it updates.
+- Automatic read tags no longer reload the open review series.
+- A clipped artifact title on a phone has a 44 px tap target.
+
+#### Task page
+
+- One flat Linked list replaces the groupings; the task preview card stays open through chat output and sidebar redraws.
+
+#### Hub
+
+- Hub SSH install supports Windows (#24046, #24047): it detects the PC, checks the portable ZIP on the hub, installs a per-user scheduled task, and refuses plainly when it cannot. The set-up page asks only where Coral comes from; the rest is under More info and Advanced.
+- Hub SSH install supports Macs: a launchd user agent, signed and notarized Mac server tarballs in the release (their build step now writes to the right folder), and plain sentences for its refusals.
+- A computer over its limit reads "This account has reached its computer limit; contact support to raise it."
+- Dropbox sharing uses Coral's own app key again, with your own key as the fallback.
+
+#### Board and Automations
+
+- A post on a task or with --to does not repeat a mention its text already starts with (#24225).
+- Automations has no Queue folder or Resources heading; /automations/queue opens the Queue tab (#24210).
+
+#### Test runs across computers (goal #246)
+
+- Coral routes a test run to a free computer marked as a runner, prints "[coral] ran on" with the box's name, retries once on another box when a box's set-up fails, and keeps a read-only node_modules cache per lockfile (#24196, #24197, #24198, #24199, #24213). A Spread panel shows where runs went.
+- `coral-board resource claim --run` stops its lease renewer before it gives the slot back, and each renew is bounded to 15 s (#24246, #24259).
+
+#### Reliability
+
+- Many browser tests now wait for what they measure, and slow Go packages are sharded. Flaky suites fixed in this release: settings_opencode (#24234), artifact_passage_keyboard (#24245), ask_answer_leaves (#24154), team_page_messages (#24244), select_session_trace (#24252).
+- The first review opening is guarded by a 100 ms median budget on the Mac.
+- mock-agent has a Codex mode for tests.
+
+### Test and gate fixes in this release
+
+- The New team dialog keeps the Launch tab's tooltip and the team name's required mark (#24341, #24343); its browser suites wait for the folder picker.
+- limit_waits_card no longer depends on timing (#24311).
+- Gated on `fb6399de00`: go-tests, go-race, cdp-gate, windows-tests, Encryption package verification and both Linux runner dry runs green (cdp-gate part 8/9 passed on a rerun after the known `needs_tablet` flake, fixed for the next release in #24342).
+
+### Not in this release
+
+- The Reminders card's Edit button and full text (#24241), Agent Info sections starting closed (#24242), HTML preview pinch zoom (#24145) and the Row size setting (Compact or Normal rows, with Goals and Artifacts: #24206, #24207, #24237) come in the next release.
+
+### Known issues
+
+- On a slow or memory-starved Mac, launching a new team can refuse every agent with "this terminal is running -zsh" (#24359). Start the agent in its terminal, or restart the terminal.
+- Share to Google is still experimental and off by default.
+- The Hub sharing switches and Coral Live stay off.
+
 ## v2.1.28 — One-click first team, text size, a compact Goals list, pinned agents, and Hub SSH install for Macs
 
 Built on v2.1.26, and includes everything planned for v2.1.27. A prerelease until the Operator promotes it.
