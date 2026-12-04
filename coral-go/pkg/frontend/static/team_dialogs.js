@@ -1029,7 +1029,9 @@ async function _syncRunsSummary() {
 function _syncRunsValues() {
     const out = _eo('team-runs-values'); if (!out) return;
     const word = id => { const sel = _eo(id); const o = sel && sel.selectedOptions && sel.selectedOptions[0]; return o ? o.textContent.trim() : ''; };
-    const line = kind => [word(`team-set-${kind}-provider`), word(`team-set-${kind}-model`) || 'default model', word(`team-set-${kind}-mode`)].filter(Boolean).join(' \u00b7 ');
+    const asked = { default: 'agents ask first', plan: 'agents plan first', acceptEdits: 'agents edit without asking', auto: 'agents work without asking', dontAsk: 'agents work without asking', bypassPermissions: 'agents work without asking' }; // the mock's words for the mode (task #24327)
+    const mode = kind => { const v = _eo(`team-set-${kind}-mode`)?.value; return asked[v] || word(`team-set-${kind}-mode`); };
+    const line = kind => [word(`team-set-${kind}-provider`), word(`team-set-${kind}-model`) || 'default model', mode(kind)].filter(Boolean).join(' \u00b7 ');
     const orch = line('orch'), workers = line('workers');
     out.textContent = !orch ? '' : workers && workers !== orch ? `Orchestrator: ${orch} \u00b7 Workers: ${workers}` : orch;
 }

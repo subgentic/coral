@@ -25,7 +25,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
                     if (p.pathname === '/api/sessions/launch-team' && m === 'POST') { window.__launches.push(JSON.parse(o.body)); return json({ agents: [{ name: 'Orchestrator', session_id: 's1' }] }); }
                     if (p.pathname === '/api/filesystem/list' && (p.searchParams.get('path') || '').startsWith('/work/')) return json({ path: p.searchParams.get('path'), entries: [] });
                     if (p.pathname === '/api/filesystem/is-git') return json({ is_git: false });
-                    if (p.pathname === '/api/filesystem/trust-probe') return json({ checked: true, files: { '.claude/settings.json': false, '.claude/settings.local.json': false, '.mcp.json': false, '.codex/config.toml': false } });
+                    if (p.pathname === '/api/filesystem/trust-probe') return json({ checked: true, files: { '.claude/settings.json': false, '.claude/settings.local.json': false, '.mcp.json': (p.searchParams.get('path') || '').endsWith('/notes'), '.codex/config.toml': false } });
                     return real(u, o); }; return true; })()`);
             await openNewTeam(ev, waitFor);
             await settle(600);
@@ -55,9 +55,21 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/work/harbor-web');
             assert.match(await txt('#launch-team-trust-line'), /^Agents can run commands and change files in this folder\./, at + 'the plain line says what agents can do there');
             await shot(`step1-project-${width}`);
+            // task #24327 (UI/UX SHOULDs): the recent folders are a plain list (no boxes), and the new folder's row does not leave a blank gap above the project row
+            assert.equal(await ev(`getComputedStyle(document.querySelector('.team-where-recent')).borderTopWidth`), '0px', at + 'recent folders are a plain list, not boxed cards');
+            const gap = await ev(`(() => { const a = document.querySelector('#team-where input[value=new]').closest('label').getBoundingClientRect(), b = document.querySelector('#team-where input[value=existing]').closest('label').getBoundingClientRect(); return Math.round(b.top - a.bottom); })()`);
+            assert.ok(gap <= 14, at + 'no blank gap between the two choices when a project is picked: ' + gap + ' px');
+            await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`); await settle(300); await shot(`step1-project-light-${width}`); await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`);
+            await ev(`document.querySelectorAll('#launch-team-dir-recents button')[1].click(); true`);
+            await waitFor(`/Each agent will ask before it uses this folder's own settings and tools/.test(document.getElementById('launch-team-trust-line').textContent)`, at + 'a folder with its own tools says each agent asks');
+            await shot(`step1-ask-${width}`);
+            await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(700); await shot(`step1-browse-${width}`);
+            await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(300);
+            await ev(`document.querySelector('#launch-team-dir-recents button').click(); true`); await waitFor(`!/Each agent will ask/.test(document.getElementById('launch-team-trust-line').textContent) && document.getElementById('launch-team-dir').value === '/work/harbor-web'`, at + 'back on the clean folder'); await settle(500);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, at + 'Next goes to members', 8000); await settle(500);
             // point 3: Run settings is a closed expander with its current values on one line
             const runs = await ev(`(() => { const d = document.getElementById('team-runs-panel'); return { tag: d.tagName, open: d.open, values: document.getElementById('team-runs-values').textContent.trim() }; })()`);
+            assert.match(runs.values, /agents work without asking/, at + 'Run settings says what the mode means, not Auto: ' + runs.values); assert.ok(!/\bAuto\b/.test(runs.values), at + 'no bare Auto'); const counted = await ev(`(() => { const c = document.getElementById('team-agents-count'), l = c.closest('.sv-row').querySelector(':scope > .sr-only'); return { count: c.textContent, hidden: !!l }; })()`); assert.deepEqual(counted, { count: '3 members', hidden: true }, at + 'Members: one line, the number in front: ' + JSON.stringify(counted));
             assert.ok(runs.tag === 'DETAILS' && runs.open === false && /·/.test(runs.values), at + 'Run settings is closed with its values on one line: ' + JSON.stringify(runs));
             await settle(600); await shot(`step2-${width}`);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start'`, at + 'Next goes to start', 8000); await settle(500);

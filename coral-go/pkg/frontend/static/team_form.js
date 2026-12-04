@@ -115,6 +115,7 @@ function mountMembers(modal) {
         { key: 'members', type: 'custom', label: 'Members', wide: true, render: slot => { slot.append(take('#team-agents-count'), take('.team-agents-container')); } },
     ];
     _members = mountSettingsView(host, { mode: 'form', fields });
+    { const row = document.getElementById('team-agents-count')?.closest('.sv-row'); if (row) for (const c of row.children) if (!c.contains(document.getElementById('team-agents-count')) && !c.classList.contains('sv-error')) c.classList.add('sr-only'); } // the count is the line ("3 members"): the label above it is for screen readers only (task #24327)
     for (const [id, cls] of [['team-template-picks', 'team-row-cards'], ['team-runs-panel', 'team-row-runs']]) modal.querySelector('#' + id)?.closest('.sv-row')?.classList.add(cls); // the rows around the cards and the panel keep to the mock's spacing (team_template_tiles.css)
     showTeamDescribe(false);
 }
