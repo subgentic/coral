@@ -215,7 +215,7 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     assert.match(rowTime(atN(0), 'clock', NOW), /\d{1,2}:\d{2}/);
     const t = parts.timeNode('2026-11-29T11:46:00Z'); assert.equal(t.dateTime, '2026-11-29T11:46:00Z'); assert.ok(t.title);
     assert.deepEqual(taskState('in_progress'), { text: 'In progress', tone: 'blue', ring: 'active' }); assert.deepEqual(taskState('review_pending'), { text: 'In review', tone: 'purple', ring: 'inreview' });
-    assert.deepEqual(taskState('completed'), { text: 'Done', tone: 'green', ring: 'done' }); assert.deepEqual(taskState('pending'), { text: 'Queued', tone: 'neutral', ring: 'waiting' }); assert.equal(taskState('nonsense'), null);
+    assert.deepEqual(taskState('completed'), { text: 'Done', tone: 'neutral', ring: 'done' }); assert.deepEqual(taskState('pending'), { text: 'Queued', tone: 'neutral', ring: 'waiting' }); assert.equal(taskState('nonsense'), null); assert.ok(parts.taskRing('completed').classList.contains('ir-tone-green'), 'Done chip is neutral but its task state ring remains green');
     for (const s of ['in_progress', 'review_pending', 'blocked', 'parked', 'completed', 'pending', 'skipped', 'draft']) { const r = parts.taskRing(s); assert.equal(r.querySelector('svg').namespaceURI, 'http://www.w3.org/2000/svg', s); assert.equal(r.getAttribute('role'), 'img'); }
 }
 { // linkOr: an href only for an in-app route or https (Security's MUST, task #22459); every other scheme draws plain text, no link, no button
