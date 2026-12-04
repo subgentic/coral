@@ -294,8 +294,8 @@
 }
 
 /* Approved Inbox colour meanings (#24168); colour belongs only to the icon and status. */
-.ir-list, .ir-row { --ir-purple: var(--sh-decorator); }
-[data-theme="light"] :is(.ir-list, .ir-row) {
+.ir-list, .ir-row, .artifact-table { --ir-purple: var(--sh-decorator); }
+[data-theme="light"] :is(.ir-list, .ir-row, .artifact-table) {
     --ir-purple: #6639ba; /* 4.5:1 on the row and its 14% chip tint (#24168). */
 }
 .ir-kind.ir-tone-neutral { --ir-tone: var(--text-secondary); }

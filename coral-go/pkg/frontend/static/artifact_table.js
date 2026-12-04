@@ -2,10 +2,13 @@
  * Complete lists sort locally. Paged lists ask the server for the order, every column in both directions (#8945: name, type, tags, size, updated). */
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('inbox_row.css'); // One shared ir-tone palette for Inbox and artifact rows.
 const DT = await importOnce('./data_table.js');
 const Tags = await importOnce('./artifact_tags.js');
 const { artifactThumbnail } = await importOnce('./artifact_thumbnail.js');
 const { readableName, itemKey, sizeText, typeText, isUnverified, uploaderText, isOperatorUpload } = await importOnce('./artifact_item.js');
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 const SORT_KEY = 'coral-artifact-table-sort';
 const keys = ['uploader', 'name', 'type', 'tags', 'size', 'updated'];
 function artifactSort() {
@@ -38,7 +41,7 @@ export function artifactTable(cfg) {
             const wrap = DT.el('span', 'dt-title-cell');
             // Browse owns the filename mapping and decorative SVG markup.
             const icon = artifactThumbnail({ ...item, name: readableName(item) }, { url: cfg.thumbnailURL?.(item) });
-            icon.classList.add('artifact-name-icon');
+            icon.classList.add('artifact-name-icon', `ir-tone-${artifactTypeTone(item)}`);
             wrap.append(icon, b);
             if (badge) wrap.append(badge);
             const star = cfg.star?.(item); // the star: a glyph when starred, a button at a hover (artifact_star.js, #9834)

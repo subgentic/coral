@@ -394,7 +394,10 @@
 .dt-one-line .dt-title-cell > .dt-primary { min-width: 44px; }
 .artifact-table td[data-key="details"], .artifact-table th[data-key="details"] { padding-left: 0; padding-right: 0; text-align: center; }
 
-.artifact-name-icon { display: inline-flex; flex: 0 0 16px; }
+.artifact-name-icon { display: inline-flex; flex: 0 0 16px; color: var(--ir-tone, var(--text-secondary)); }
+.artifact-name-icon.ir-tone-neutral { --ir-tone: var(--text-secondary); }
+.artifact-name-icon svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
+.artifact-name-icon svg [fill]:not([fill="none"]) { fill: currentColor; }
 /* a goal screen's one-line rows (#8952): the row button is a target of its own, 24 px, 44 px on a phone */
 .goal-list .dt-primary { display: block; min-height: 1.5rem; line-height: 1.5rem; }
 @media (max-width: 767px), (pointer: coarse) { .goal-list .dt-primary { min-height: var(--control-touch-height, 44px); line-height: var(--control-touch-height, 44px); } }

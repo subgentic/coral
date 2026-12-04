@@ -1,5 +1,6 @@
 /* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
  * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
@@ -66,7 +67,7 @@ export function artifactsTable(cfg) {
         if(goal){const link=goal.querySelector('.ir-link');if(link){link.title=goalLink.title;link.setAttribute('aria-label',goalLink.getAttribute('aria-label'));link.dataset.goalLink=String(item.goal_id);link.addEventListener('click',()=>goalLink.click());}}
         const facts=el('span','artifact-fact-strip');facts.append(el('span','chip chip-tag dt-tag artifact-type',typ),el('span','',size));if(goal&&!grouped){facts.append(' · ',goal);}
         const bd=cfg.nameBadge?.(item),badge=bd&&!/^v\d/.test(bd.textContent)?bd:null; // the team's badges (where a received file is from, Link not verified, New comments, Superseded) stay on the row; the version is the row's own label
-        const m={kind:'item',key:keyOf(item),depth,file:fileKind(item),title:name,badges:badge?[{text:badge.textContent,tone:badge.classList.contains('dt-warning')?'amber':badge.classList.contains('team-artifact-badge-news')?'blue':'neutral'}]:[],version:item.version?`v${Number(item.version)}`:null,data:{key:keyOf(item)},
+        const m={kind:'item',key:keyOf(item),depth,file:fileKind(item),kindTone:artifactTypeTone(item),title:name,badges:badge?[{text:badge.textContent,tone:badge.classList.contains('dt-warning')?'amber':badge.classList.contains('team-artifact-badge-news')?'blue':'neutral'}]:[],version:item.version?`v${Number(item.version)}`:null,data:{key:keyOf(item)},
             select:{checked:st.selected.has(keyOf(item)),disabled:!eligible(item),label:`Select ${name}`,onChange:(on,e)=>select(item,on,e)},
             open:{run:opener=>{if(phone&&st.select){if(eligible(item))select(item,!st.selected.has(keyOf(item)));}else cfg.open(item,opener?.closest('.ir-row')||opener);}},context:phone?[{node:facts}]:[],
             cols:[...(grouped||cfg.noGoal?[]:[{key:'goal',...(goal?{node:goal}:{text:'—'})}]),{key:'type',node:el('span','chip chip-tag dt-tag artifact-type',typ)},{key:'size',text:size,align:'end'}],
