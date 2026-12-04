@@ -28,7 +28,7 @@ const BASE = require('./test_base').BASE;
     };
     // the visible controls of the top row, left to right, by what they are
     const bar = () => ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'), rr = row.getBoundingClientRect();
-        const what = e => e.matches('.row-size-toggle') ? 'row-size' : e.matches('.list-bar-search-wrap') ? 'search' : e.matches('.al-visible-group') ? 'group' : e.matches('.al-important') ? 'important' : e.matches('.list-bar-toggle') ? 'filters' : e.matches('.inbox-folder-head') ? 'title' : e.className;
+        const what = e => e.matches('.list-bar-search-wrap') ? 'search' : e.matches('.al-visible-group') ? 'group' : e.matches('.al-important') ? 'important' : e.matches('.list-bar-toggle') ? 'filters' : e.matches('.inbox-folder-head') ? 'title' : e.className;
         const kids = [...row.children].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.matches('.list-bar-count'));
         return { rowRight: Math.round(rr.right), items: kids.map(e => { const r = e.getBoundingClientRect(); return { what: what(e), text: (e.matches('.al-visible-group') ? e.querySelector(':scope > button') : e).innerText.replace(/\\s+/g, ' ').trim(), top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), h: Math.round(r.height) }; }) }; })()`);
     try {
@@ -38,7 +38,7 @@ const BASE = require('./test_base').BASE;
             await open(1280, theme);
             assert.equal(await ev(`!!document.querySelector('.al-bar .al-important')`), true, at + 'the Important toggle is there with the first rows (no late draw, task #22576)');
             const b = await bar(), order = b.items.map(i => i.what).filter(w => w !== 'title');
-            assert.deepEqual(order, ['search', 'group', 'important', 'row-size', 'filters'], at + 'search, Group by, Important, then the Filters icon (mock v4): ' + JSON.stringify(b.items.map(i => [i.what, i.text])));
+            assert.deepEqual(order, ['search', 'group', 'important', 'filters'], at + 'search, Group by, Important, then the Filters icon (mock v4): ' + JSON.stringify(b.items.map(i => [i.what, i.text])));
             assert.equal(await ev(`!!document.querySelector('.al-switch, .al-kind-menu, #inbox-activity-kind')`), false, at + 'no Important | Everything switch and no Kind button');
             const by = Object.fromEntries(b.items.map(i => [i.what, i]));
             assert.equal(by.group.text.replace(/expand_more/, '').trim(), 'Group by: Day', at + "the Group by button says 'Group by: Day'");
@@ -48,7 +48,7 @@ const BASE = require('./test_base').BASE;
             assert.ok(b.items.filter(i => i.what !== 'title').every(i => Math.abs(mid(i) - mid(by.search)) <= 4), at + 'one row under the title: every control is centred on the search line: ' + JSON.stringify(b.items));
             assert.ok(by.filters.left >= by.search.right - 1 && by.filters.right <= b.rowRight + 2, at + `the Filters icon follows the search on its row (${by.filters.right} of ${b.rowRight}; task #23103)`);
             assert.ok(by.important.left - by.group.right >= 0 && by.important.left - by.group.right <= 24, at + 'Important follows Group by, left-aligned with the other filters (task #23103)');
-            assert.ok(by.filters.left - by['row-size'].right <= 16, at + 'the Filters icon right after Important, at the end');
+            assert.ok(by.filters.left - by.important.right <= 16, at + 'the Filters icon right after Important, at the end');
             assert.ok(by.search.right - by.search.left <= 200 && by.search.right - by.search.left >= 158, at + `the search is the mock's size, about 190 px (${by.search.right - by.search.left})`);
             const hs = await ev(`(()=>{const h=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom),h:Math.round(r.height)};};return {group:h('.al-bar .al-visible-group > button'),search:h('.al-bar .list-bar-search-wrap input'),important:h('.al-bar .al-important')};})()`);
             assert.ok([hs.group, hs.search, hs.important].every(x => x.h === 32) && hs.group.top === hs.important.top && hs.group.bottom === hs.important.bottom, at + "Group by, the search and Important are the mock's 32 px and share one top and bottom (Designer MUST on task #22621: Group by was 38 px): " + JSON.stringify(hs));

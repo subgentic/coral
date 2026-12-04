@@ -1,4 +1,3 @@
-import { mountToggle } from './row_size_mount.js';
 const HJ = await importOnce('./hub_join.js');
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
@@ -564,7 +563,6 @@ function inboxNeedsToolbar() {
         let tools = node.querySelector('.nl-toolbar-actions'); if (!tools) { tools = DT.el('div', 'nl-toolbar-actions'); (node.querySelector('.list-bar-search-row') || node).append(tools); }
         for (const selector of ['.nl-visible-group', '.nl-show-tasks', '.inbox-fold-all', '#inbox-needs-toggle']) { const control = node.querySelector(selector); if (control) tools.insertBefore(control, tools.querySelector(':scope > .inbox-kind-control')); } // before Kind, which stays last and is not moved: its open menu stays open (task #22815); Collapse all goes just left of Filters, where inbox_fold_all.js places it, so the two never move it back and forth (task #24045)
     }
-    mountToggle(node.querySelector('.list-bar-search-row'));
     node.querySelector('.inbox-fold-all')?.sync();
     if (extra) { extra.append(...node.querySelectorAll('.inbox-copy-for-agent')); extra.hidden = ledger; } // no robot on Waiting on you (the Orchestrator's ruling); Collapse all sits just left of Filters (the Operator, task #24045)
 

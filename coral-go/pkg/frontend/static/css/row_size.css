@@ -1,14 +1,6 @@
-/* One Row size control, shared by Settings and every list toolbar (#24206). */
+/* One Row size control, in Settings > Appearance (#24206). */
 .row-size-control { --accent-dim: color-mix(in srgb, var(--link-text) 14%, transparent); --text-on-accent: var(--link-text); flex: none; vertical-align: middle; }
 .row-size-control > .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); }
-.row-size-toggle > .btn { padding: 0; width: var(--control-compact-height); min-width: var(--control-compact-height); height: 100%; min-height: 0; }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .row-size-toggle { display: none; }
-}
-
 .row-size-setting { flex-wrap: wrap; } /* at 200% text on a phone the two do not fit side by side: Compact goes under Normal rather than being cut (phone_targets_census_b, task #24243) */
 .row-size-setting > .btn { flex: 1 1 0; min-width: max-content; padding-inline: var(--space-sm); white-space: normal; }
 .row-size-setting > .btn > svg { flex: none; }
-
-.row-size-toggle { box-sizing: border-box; height: var(--toolbar-control-h, var(--control-compact-height)); }
-@media (pointer: coarse) { .row-size-toggle { height: auto; } .row-size-toggle > .btn { width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); } } /* a touch target on a tablet, as .list-bar-toggle beside it (text200_wide, task #24270) */

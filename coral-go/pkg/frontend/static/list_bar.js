@@ -3,7 +3,6 @@
  * set(). The server does the work: the bar only collects what to ask for. Each panel gives a spec (its fields, sorts and words) and a model (its filters: EMPTY, clean, chips, isFiltered, without; the panel's
  * own *_filters.js, which is pure). The classes are list-bar-* (agentic.css, touch.css); the ids come from the spec so two bars never share one. */
 
-import { mountToggle } from './row_size_mount.js';
 import { markHidden } from './visible_marks.js';
 import { MORE_DOTS_SVG } from './html_escape.js';
 import { browserLocal } from './safe_storage.js';
@@ -136,7 +135,6 @@ export function buildListBar(spec, onChange, hooks = {}) {
     const more = spec.more && (typeof spec.more === 'function' || spec.more.length) && !noSearch ? buildMoreMenu(p, spec.more, spec.moreNoun || '') : null;
     if (noSearch) searchRow.hidden = true; else searchRow.append(...(lead ? [lead] : []), wrap, count, ...(tog ? [tog] : []), ...(chev ? [chev] : []), ...(tail ? [tail] : []), ...(more ? [more] : []));
 
-    if (!noSearch) mountToggle(searchRow);
     const controls = make('div', 'list-bar-controls');
     const filterBtn = make('button', 'list-bar-filter-btn', 'Filters'); filterBtn.type = 'button';
     filterBtn.setAttribute('aria-haspopup', 'true'); filterBtn.setAttribute('aria-expanded', 'false'); filterBtn.setAttribute('aria-controls', `${p}-menu`);
@@ -148,7 +146,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
     if (inline) { if (sort) sort.wrap.classList.remove('list-bar-sort'); }
     else if (collapsible) { if (sort) sort.wrap.classList.remove('list-bar-sort'); }
     else controls.append(...[hasFilters ? filterBtn : null, sort ? sort.wrap : null].filter(Boolean));
-    if (noSearch && !inline) { controls.append(count); mountToggle(controls); }
+    if (noSearch && !inline) controls.append(count);
 
     const menu = make('div', 'list-bar-menu'); menu.id = `${p}-menu`; menu.hidden = true; menu.setAttribute('role', 'group'); menu.setAttribute('aria-label', 'Filters');
     const fields = spec.fields.map(buildField);
@@ -173,7 +171,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
     if (noSearch) node.classList.add('list-bar-nosearch');
     node.append(...(noSearch ? [] : [searchRow]), ...(controls.children.length ? [controls] : []), ...(hasFilters ? [menu] : []), ...(inline || (collapsible && !noSearch) ? [] : [chipList]), live);
     // a collapsible bar's chips sit IN its search row, after the pills and before the Filters icon (#9078): the row keeps one height with and without a filter on; what does not fit is cut with an ellipsis (the Filters panel has them all)
-    if (collapsible && !noSearch && !inline) { chipList.classList.add('list-bar-chips-inrow'); searchRow.insertBefore(chipList, searchRow.querySelector('.row-size-toggle, .list-bar-toggle, .list-bar-more')); }
+    if (collapsible && !noSearch && !inline) { chipList.classList.add('list-bar-chips-inrow'); searchRow.insertBefore(chipList, searchRow.querySelector('.list-bar-toggle, .list-bar-more')); }
     if (collapsible) node.classList.add('list-bar-collapsible');
     if (lead) node.classList.add('list-bar-has-header');
 

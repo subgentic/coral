@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const VIEWS = [['1280x800', 1280, 800, false], ['390x844', 390, 844, true]];
 const TEAM = `qa-toolbar-${Date.now() % 100000}`;
 // what each tab's row must hold: the pills, the Filters icon, More, and the action's words
-const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['Board', { pills: false, filters: true, more: true }], ['Tasks', { pills: true, many: true, filters: false, action: '+ Task' }],
+const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['Board', { pills: false, filters: true, more: true }], ['Tasks', { pills: true, filters: false, action: '+ Task' }],
     ['Agents', { pills: true, filters: false }], ['Artifacts', { pills: false, filters: true, more: true }], ['Knowledge', { pills: false, filters: false, action: 'Distill knowledge' }]];
 
 (async () => {
@@ -49,7 +49,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     assert.equal(t.filters, filters, `${tab}: the Filters icon ${filters ? 'is' : 'is not'} there`);
                     assert.equal(t.more, !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
                     assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : mobile && tab === 'Knowledge' ? 'Distill' : (want.action || ''), `${tab}: the action`); /* a phone's Knowledge says Distill, as mock v4's sub-bar (its name stays Distill knowledge) */ // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
-                    if (want.pills) assert.ok(subbar ? t.select && t.working : mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${subbar ? 'the compact select and the Working pill' : mobile ? 'a phone has the compact select' : want.many ? 'the strip plus Row size needs the compact select at 1280' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select, working: t.working })})`);
+                    if (want.pills) assert.ok(subbar ? t.select && t.working : mobile || want.many ? t.select && !t.pills : t.pills && !t.select, `${tab}: ${subbar ? 'the compact select and the Working pill' : mobile ? 'a phone has the compact select' : want.many ? 'seven pills with counts need 62 rem: the compact select stands in at 1280 (#9861)' : 'the pills are on the line'} (${JSON.stringify({ pills: t.pills, select: t.select, working: t.working })})`);
                     else assert.ok(!t.pills && !t.select, `${tab}: no pills`);
                     assert.ok(t.last, `${tab}: the action is the last control at the right`);
                     if (tab === 'Goals') { // the tasks that serve no goal are the table's last row, not a line under the toolbar

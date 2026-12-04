@@ -20,8 +20,8 @@ const ITEMS = [
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const rows = () => ev(`[...document.querySelectorAll('#group-table-view .sl-row .ir-name')].filter(b => b.getClientRects().length).length`);
     const bar = () => ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'); if (!row) return null; const rr = row.getBoundingClientRect(); const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-        const name = e => e.matches('.row-size-toggle') ? 'row-size' : e.matches('input') ? 'search' : (e.innerText || '').replace(/\\s+/g, ' ').replace([...e.querySelectorAll('.material-icons')].map(i => i.textContent).join(''), '').trim() || e.getAttribute('aria-label') || '';
-        const list = [...row.querySelectorAll('input[type=search], button:not([data-row-choice]), select, .row-size-toggle')].filter(e => vis(e) && !e.closest('.list-bar-menu')).map(e => { const b = e.getBoundingClientRect(); return { name: name(e), aria: e.getAttribute('aria-label') || '', left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), h: Math.round(b.height * 10) / 10, w: Math.round(b.width) }; });
+        const name = e => e.matches('input') ? 'search' : (e.innerText || '').replace(/\\s+/g, ' ').replace([...e.querySelectorAll('.material-icons')].map(i => i.textContent).join(''), '').trim() || e.getAttribute('aria-label') || '';
+        const list = [...row.querySelectorAll('input[type=search], button, select')].filter(e => vis(e) && !e.closest('.list-bar-menu')).map(e => { const b = e.getBoundingClientRect(); return { name: name(e), aria: e.getAttribute('aria-label') || '', left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), h: Math.round(b.height * 10) / 10, w: Math.round(b.width) }; });
         const q = row.querySelector('input[type=search]');
         return { rowRight: Math.round(rr.right), list: list.sort((a, b) => Math.round((a.top + a.h / 2) / 12) - Math.round((b.top + b.h / 2) / 12) || a.left - b.left), placeholder: q?.getAttribute('placeholder') || '', qName: q?.getAttribute('aria-label') || '',
             openDone: [...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .team-tb-pills, #group-table-view .inbox-folder-toolbar .team-tb-select')].some(vis),
@@ -51,7 +51,7 @@ const ITEMS = [
             const filters = b.list.find(c => /Filters/.test(c.aria) || /Filters/.test(c.name));
             assert.ok(filters, `${label}: the Filters icon stays (the Orchestrator's ruling on task #22754): ${JSON.stringify(b.list)}`);
             if (!mobile) {
-                assert.deepEqual(order, ['search', 'all', 'files', 'messages', 'row-size', 'filters'], `${label}: search, All, Files, Messages, then Filters: ${JSON.stringify(names)}`);
+                assert.deepEqual(order, ['search', 'all', 'files', 'messages', 'filters'], `${label}: search, All, Files, Messages, then Filters: ${JSON.stringify(names)}`);
                 assert.equal(b.placeholder, 'Search saved items', `${label}: the search says "Search saved items" as the mock does`);
                 const q = b.list.find(c => c.name === 'search');
                 assert.ok(q.w >= 180 && q.w <= 200, `${label}: the search is about 190 px wide (mock), not the whole row: ${q.w}`);

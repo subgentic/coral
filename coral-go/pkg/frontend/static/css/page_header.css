@@ -9,5 +9,3 @@
 .list-bar-search-row.gt-toolbar.page-header > .list-bar-toggle, .list-bar-search-row.gt-toolbar.page-header > .list-bar-more { order: 6; }
 .page-header-more { position: relative; display: inline-flex; }
 .page-header .page-header-actions .btn { margin: 0; }
-
-.list-bar-search-row.gt-toolbar.page-header > .row-size-toggle { order: 6; }
