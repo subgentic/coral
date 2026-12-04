@@ -1,4 +1,4 @@
-// #23921 (goal #360): the text size. Chosen in Settings > Appearance or with A− / A+ in the menu, it scales the page's text, is kept over a reload, and at the largest size (175%) the Inbox, a chat, a review document,
+// #23921 (goal #360): the text size. Chosen in Settings > Appearance, it scales the page's text, is kept over a reload, and at the largest size (175%) the Inbox, a chat, a review document,
 // the Goals list and Settings read cleanly at 1280 and 390: no sideways scroll, no control off the edge, no words printed over other words, no title cut while its row has room for a second line. In the apps
 // (_coralAppZoom) the window zooms instead, and Cmd/Ctrl + - 0 are Coral's. Real server, a mock agent for the chat, a stand-in agent for the file and the question.
 const assert = require('node:assert/strict');
@@ -73,22 +73,18 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
         // In a browser Ctrl/Cmd + - stay the browser's: the page does not take them.
         assert.equal(await ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'-',ctrlKey:true,metaKey:false,bubbles:true,cancelable:true});document.body.dispatchEvent(e);return e.defaultPrevented||window.__coralTextSize.get()!==175})()`), false);
 
-        // The menu's row: A− and A+, the menu stays open.
+        // The menu has no Text size row (task #24170, the Operator: it is in Settings): the gear menu keeps Appearance, Keyboard shortcuts and Settings.
         await ev(`document.querySelector('[aria-controls="top-bar-settings-menu"]').click(); true`);
-        await waitFor(`!!document.querySelector('#top-bar-settings-menu .text-size-step')`, 'the menu has the Text size row');
-        await ev(`document.querySelector('#top-bar-settings-menu [aria-label="Smaller text"]').click(); true`);
-        await waitFor(`window.__coralTextSize.get() === 150 && document.getElementById('top-bar-settings-menu').style.display !== 'none' && document.querySelector('#top-bar-settings-menu .text-size-now').textContent === '150%'`, 'A− is one step down and the menu stays');
-        await ev(`document.querySelector('#top-bar-settings-menu [aria-label="Larger text"]').click(); true`);
-        await waitFor(`window.__coralTextSize.get() === 175 && document.querySelector('#top-bar-settings-menu [aria-label="Larger text"]').getAttribute('aria-disabled') === 'true'`, 'A+ goes back, and says it is at the end');
+        await waitFor(`!!document.querySelector('#top-bar-settings-menu [data-on-click="m-appearance"]')`, 'the gear menu is open');
+        assert.equal(await ev(`document.querySelectorAll('#top-bar-settings-menu .text-size-step, #top-bar-settings-menu .nav-text-size, #top-bar-text-size').length`), 0, 'the gear menu has no Text size row');
         await ev(`window.__coralTextSize.set(130); true`); await shot('1280-menu'); await ev(`window.__coralTextSize.set(175); true`);
         await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
-        // The phone's account drawer has the same row.
+        // The phone's account drawer has none either (a touch first, as a finger would: the module that once put the row in is loaded then).
         await screen(390, 844, true); await go('/');
-        await ev(`window.__coralTextSize.set(130); window.dispatchEvent(new Event('pointerdown')); document.querySelector('[data-account]').click(); true`); /* a touch loads the row's module, as a finger would */
-        await waitFor(`!!document.querySelector('#nav-more-menu .text-size-step')`, 'the phone drawer has the Text size row');
-        await ev(`document.querySelector('#nav-more-menu [aria-label="Larger text"]').click(); true`);
-        await waitFor(`window.__coralTextSize.get() === 150 && !document.getElementById('nav-more-menu').hidden && document.querySelector('#nav-more-menu .text-size-now').textContent === '150%'`, 'A+ in the drawer is one step up and the drawer stays open');
-        await ev(`window.__coralTextSize.set(130); true`);
+        await ev(`window.__coralTextSize.set(130); window.dispatchEvent(new Event('pointerdown')); document.querySelector('[data-account]').click(); true`);
+        await waitFor(`!!document.querySelector('#nav-more-menu [data-on-click="m-appearance"]') && !document.getElementById('nav-more-menu').hidden`, 'the phone drawer is open');
+        await settle(900); //
+        assert.equal(await ev(`document.querySelectorAll('#nav-more-menu .text-size-step, #nav-more-menu .nav-text-size').length`), 0, 'the phone drawer has no Text size row');
         await shot('390-menu');
         await ev(`window.__coralTextSize.set(175); true`);
         await screen(1280, 860, false);

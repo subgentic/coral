@@ -72,7 +72,7 @@ try { window.__coralStatic = new URL('./', document.currentScript.src).pathname;
     // scale: how many times larger the page's text is than its layout's pixels expect (1 under a native zoom, which shrinks those pixels itself)
     window.__coralTextSize = { steps: STEPS, get: function () { return size; }, set: set, step: step, scale: function () { return zooms() ? 1 : size / 100; } };
     apply(false);
-    // The menus' Text size rows are text_size.js's to put in: it is loaded at the first touch or key, as a module of the page (the same file importOnce serves).
+    // text_size.js (the sign-in notice's one line; the Settings picker imports it itself) is loaded at the first touch or key, as a module of the page (the same file importOnce serves).
     var loaded = false;
     function load() { if (loaded || !base || !document.head) return; loaded = true; var m = document.createElement('script'); m.type = 'module'; m.src = base + 'text_size.js'; document.head.appendChild(m); }
     if (size !== 100) { if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 1500 }); else setTimeout(load, 1500); } // a larger or smaller text has controls to place (the sign-in notice's one line opens on a tap)
