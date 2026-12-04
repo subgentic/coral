@@ -8,7 +8,7 @@
 // viewer, needs_actions_b; Save for later is the bookmark icon of #22132, needs_save_later_icon; no star, star placement retired by the Orchestrator 2026-11-28 09:33; More is a phone's ⋯ only,
 // needs_menu_fit); the team beside the wait at the top right (the team is in the sender line, needs_ledger); the question under the sender (v19 puts the sender under the question); the message
 // directly above a footer (there is no footer).
-// Operator #23568 (14:00Z): desktop More now follows the wait in its own first-line slot.
+// The Operator on task #24184: the wait ends the first line at the right; More is on the action line (no first-line More slot since then, moreSlot 0).
 // Measure actual visible controls, including on hover; the wait must remain unclipped and uncovered.
 // On the shared row (#22474, mock v4): the title's line is measured from its first line of text, since a phone's title carries a 44 px tap padding that makes its box start above the row; the check is unchanged.
 const assert = require('node:assert/strict');

@@ -78,7 +78,7 @@ const team = 'row-' + Date.now().toString(36);
                 M.assertLinedUp(rest, at); M.assertBodyCap(rest, at);
                 for (const t of tasks) assert.equal(t.kind - heads[0].kind, 30, `${at}a task is one level (30 px) in ` + JSON.stringify(t));
                 for (const t of tasks) assert.ok(t.h <= 88, `${at}a title-only row stays compact, at most 88 px (Inbox mock v4, #23568 removes the reserved third line) ` + JSON.stringify(t));
-                M.assertSameHeight(rest, at, { goalHead: 62 }); // #23568: equal content stays equal height; no reserved third line. A goal head is 62 px with its Open goal on the time line (#23857, task #23867)
+                M.assertSameHeight(rest, at, { goalHead: 82 }); // #23568: equal content stays equal height. A goal head is 82 px: its Open goal and ⋯ are on the action line under the top line, as on every row (the Operator, task #24184; was 62 px with Open goal on the time line, #23857)
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(h => ![...h.querySelectorAll('.ir-context .ir-link')].some(b => b.textContent === 'Open goal') && !h.querySelector('.ir-id') && [...h.querySelectorAll('.ir-actions button')].some(b => b.textContent === 'Open goal'))`), `${at}Open goal is a hover-bar button, not a link in the line; no #N on a goal head (#23846)`);
                 for (const sel of ['.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });

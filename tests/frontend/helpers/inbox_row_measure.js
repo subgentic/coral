@@ -1,7 +1,7 @@
 // The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
 //   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
 //   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
-//   assertHover(o)               desktop: a hover on sel shows its worded actions at the shared right inset below the title, More at the first-line top-right (#23568 14:00Z), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
+//   assertHover(o)               desktop: a hover on sel shows its worded actions at the shared right inset below the title, the ⋯ last on that line at the right inset (the Operator, task #24184), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertSameHeight(rows, at)  desktop: every item row of words alone (no body, at most 2 lines under the title, none wrapped) is one height, borders aside, list and table rows apart; rows with equal content have equal height. Goal group heads (a fold, no bar) are exempt (task #22901); a Needs you goal head (.nl-goal) is held to its own height, o.goalHead (task #23867)
 //   assertGoalHeadHeight(rows, at, h)  any width: every goal head (.nl-goal) whose line does not wrap is h px high, borders aside
@@ -44,10 +44,10 @@ async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone })
     if (!was.star && row.star) { const s = row.star, stop = Math.min(...[row.inlineTeam ? null : row.teamL, row.agent, ...row.hover.map(h => h.box[0])].filter(x => x != null)); assert.ok(s[0] >= row.titleR - 1 && s[2] <= stop + 1 && s[2] - s[0] <= 45, `${at}${what}: a star hidden at rest shows inside its own slot, after the title and before team, agent and actions ` + JSON.stringify([s, row.titleR, stop])); } // QA2's SHOULD on the amendment
     const actions = row.hover.map(b => b.box);
     assert.ok((actions.length || row.more) && row.pill === was.pill && row.time === was.time && actions.every(b => b[1] >= row.titleB - 1), `${at}${what}: worded actions remain below the title; status and time stay visible ` + JSON.stringify(row));
-    if (row.more) assert.ok(Math.abs(row.more[1]+row.more[3]-row.titleT-row.titleB)<=2, `${at}${what}: desktop More centers on the first line (Operator #23568 14:00Z) ` + JSON.stringify(row.more));
+    if (row.more) assert.ok(row.more[1] >= row.titleB - 1 && Math.abs(row.more[2] - (row.rowR - 14)) <= 1 && actions.every(b => Math.abs(b[1] + b[3] - row.more[1] - row.more[3]) <= 2), `${at}${what}: the ⋯ is on the action line under the title, last, at the right inset (the Operator, task #24184) ` + JSON.stringify([row.more, actions, row.rowR]));
     if (actions.length) {
-        const right = Math.max(...actions.map(b => b[2])), left = Math.min(...actions.map(b => b[0]));
-        assert.ok(left >= row.rowR - 14 - zone - 1 && Math.abs(right - (row.rowR - 14)) <= 1, `${at}${what}: remaining actions retain the shared right inset ` + JSON.stringify(actions));
+        const right = Math.max(...actions.map(b => b[2])), left = Math.min(...actions.map(b => b[0])), end = row.more ? row.more[0] - 6 : row.rowR - 14;
+        assert.ok(left >= row.rowR - 14 - zone - 1 && Math.abs(right - end) <= 1, `${at}${what}: the actions end at the shared right inset, or 6 px before the ⋯ ` + JSON.stringify(actions));
     }
     assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
     for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);
@@ -80,7 +80,7 @@ async function assertFocusSwap({ ev, Input, framesJs, scope, sel, rest, at = '',
 // #23568 replaces the reserved third line: compare rows with the same actual context line count.
 function assertSameHeight(rows, at = '', { goalHead } = {}) {
     assertGoalHeadHeight(rows, at, goalHead); // a goal group head is not an item row, but its own height is still measured (task #23867)
-    const items = rows.filter(r => !/nl-goal/.test(r.cls || '') && (r.hasBar || !r.fold)); // a goal group head keeps its own height (a fold; its Open goal bar sits on the time line since #23857): the Orchestrator's round-2 scope
+    const items = rows.filter(r => !/nl-goal/.test(r.cls || '') && (r.hasBar || !r.fold)); // a goal group head keeps its own height (a fold; its Open goal is on the action line under the top line, task #24184): the Orchestrator's round-2 scope
     for (const trow of [false, true]) for (const words of [0, 1, 2]) for (const wordBar of [false, true]) {
         const plain = items.filter(r => r.trow === trow && !r.body.length && !r.choices.length && r.words === words && r.wordBar === wordBar && !r.wraps); // a line that wraps is a longer row, not a jump
         if (plain.length > 1) assert.ok(Math.max(...plain.map(r => r.hx)) - Math.min(...plain.map(r => r.hx)) <= 1, `${at}every item row ${trow ? 'in a table ' : ''}has the same height (goal group heads exempt), equal content lines keep equal height (#23568) ` + JSON.stringify(plain.map(r => [r.title, r.hx, r.words, r.LH])));
