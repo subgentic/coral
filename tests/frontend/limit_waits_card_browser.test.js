@@ -28,6 +28,9 @@ const BODY = () => ({
         await ev(`(() => { window.__lw = { reqs: [], status: 200, body: ${JSON.stringify(BODY())} };
             const R = window.fetch.bind(window);
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
+                // The page's team spend also adds every team with spend to the Team select (cost_dashboard.js). It is answered with none here, so the select holds only the
+                // stubbed answer's teams, never a board an earlier suite left with spend on the shared server (task #24311: the gate saw an extra 'b-5d2s5kj42u').
+                if (url.pathname === '/api/token-usage/by-team') return Promise.resolve(new Response(JSON.stringify({ teams: window.__spendTeams || [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (url.pathname === '/api/analytics/limit-waits') { window.__lw.reqs.push(url.search); const b = window.__lw.body; const answer = window.__lw.status === 200 ? { ...b, team: url.searchParams.get('team') || '' } : { error: 'no' }; return Promise.resolve(new Response(JSON.stringify(answer), { status: window.__lw.status, headers: { 'Content-Type': 'application/json' } })); }
                 return R(u, o); };
             return true; })()`);
