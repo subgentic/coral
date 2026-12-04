@@ -29,7 +29,6 @@ import { renderToolCard } from './chat_tool_cards.js';
 import { bubbleSource } from './chat_messages.js';
 import './chat_kept_pages.js';
 import './chat_jump_latest.js';
-import { sendPromptAnswer } from './chat_prompt_empty.js';
 import './command_autosize.js';
 import './chat_announce.js';
 import { wireMessageActions } from './message_actions.js';
@@ -126,13 +125,17 @@ for (const type of ["pointerover", "touchstart", "focusin"]) {
 }
 
 
+// A prompt card's answer is sent by prompt_answer.js, off the start path and loaded when the first answer is sent (task #24082). A failed load says so as a failed send does.
+const sendAnswer = (...a) => importOnce('./prompt_answer.js').then(m => m.sendPromptAnswer(...a), () => { showToast("Could not send the answer. Use the terminal.", true); return false; });
+
 document.addEventListener("click", (e) => {
     const btn = e.target.closest && e.target.closest("#live-history-messages .cni-answer");
-    if (!btn || btn.disabled || btn.nodeName !== "BUTTON") return;
+    if (!btn || btn.disabled || btn._answering || btn.nodeName !== "BUTTON") return; // _answering: a second click while prompt_answer.js loads (before it disables the card) is not a second answer
     const card = ownPromptCard(btn);
     if (!card) return;
-    btn.classList.add("sending");
-    sendPromptAnswer(card, Number(btn.dataset.n), btn.dataset.label, btn.dataset.action).then(ok => {
+    btn.classList.add("sending"); btn._answering = true;
+    sendAnswer(card, Number(btn.dataset.n), btn.dataset.label, btn.dataset.action).then(ok => {
+        btn._answering = false;
         if (!ok) btn.classList.remove("sending");
     });
 });
@@ -151,6 +154,6 @@ document.addEventListener("submit", (e) => {
             input.focus();
             return;
         }
-        sendPromptAnswer(ownPromptCard(form), Number(form.dataset.n), form.dataset.label, "text", text).then(ok => { if (ok && sid) A.clearCardImages(sid); });
+        sendAnswer(ownPromptCard(form), Number(form.dataset.n), form.dataset.label, "text", text).then(ok => { if (ok && sid) A.clearCardImages(sid); });
     }).catch(() => showToast("Could not send the answer. Use the terminal.", true));
 });

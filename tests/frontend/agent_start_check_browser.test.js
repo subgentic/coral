@@ -20,7 +20,7 @@ const { connect } = require('./agent_view_harness');
         await open('sc-fresh', 'claude', 40);
         let w = await words();
         assert.match(w.title, /^Starting Claude\.\.\. (4\d) s$/, 'at 40 s it counts: ' + JSON.stringify(w));
-        assert.match(w.hint, /first screen is not up\./, 'with the ordinary hint: ' + w.hint);
+        assert.match(w.hint, /first screen is not up yet\./, 'with the ordinary hint: ' + w.hint);
         assert.equal(w.secsHidden, 'true', 'the seconds are not announced');
         await open('sc-late', 'claude', 100);
         w = await words();
