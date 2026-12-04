@@ -481,7 +481,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (windowsNote(p.system)) {
             root.append(el('p', 'ssh-note ssh-windows-note', WINDOWS_SHORT));
             const more = el('details', 'ssh-more ssh-windows-more');
-            more.append(el('summary', '', 'More about how it runs'), el('p', 'ssh-help', windowsNote(p.system)), el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.'));
+            more.append(el('summary', '', 'More about how it runs'), el('p', 'ssh-help', windowsNote(p.system)), el('p', 'ssh-help ssh-windows-notmux', 'Windows has no tmux, so agents run as background processes of Coral and end when Coral restarts.'), el('p', 'ssh-help ssh-windows-data', 'Its data is kept in the Coral-server folder under that user\'s AppData\\Local; only that user can open it.'));
             root.append(more);
         }
         const keys = p.host_keys || [];
@@ -502,7 +502,16 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
             row.append(cb, el('span', '', ' These fingerprints are the computer I mean to set up.'));
             root.append(row);
         }
-        if (kind() === SETUP) { drawBackend(root); if (!isWindows(p.system)) drawDataDir(root); drawPort(root); drawSource(root); }
+        if (kind() === SETUP) {
+            if (isWindows(p.system)) { // Windows has no tmux: no choice is shown, the answer is pty. The port is rarely changed: under Advanced.
+                st.backend = 'pty';
+                const adv = el('details', 'ssh-more ssh-advanced');
+                adv.append(el('summary', '', 'Advanced'));
+                drawPort(adv);
+                root.append(adv);
+            } else { drawBackend(root); drawDataDir(root); drawPort(root); }
+            drawSource(root);
+        }
         if (kind() === UPGRADE) {
             const v = versions();
             const dl = el('dl', 'facts servers-facts');
