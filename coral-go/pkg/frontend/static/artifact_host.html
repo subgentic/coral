@@ -12,6 +12,7 @@
   'use strict';
   var CHILD_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   var MAX_HTML = 64 * 1024 * 1024 + 16 * 1024, MAX_HEIGHT = 20000;
+  var zoomPending = null, zoomTick = 0, zoomWindow = 0, zoomCount = 0;
   var child = null, started = false, loads = 0, storeWindow = 0, storeCount = 0, formSaid = false, MAX_STORE = 256 * 1024;
   function up(m) { window.parent.postMessage(m, '*'); }
   window.addEventListener('message', function (e) {
@@ -23,7 +24,17 @@
     }
     // What the file may send out, each rebuilt here from checked fields (nothing else of its message is kept, and the dashboard checks again): a whole number (its height), a change to its localStorage, a notice that a form was stopped.
     if (!child || e.source !== child.contentWindow) return;
-    if (m.type === 'coral-artifact-height' && typeof m.height === 'number' && isFinite(m.height)) {
+    if (m.type === 'coral-artifact-zoom') {
+      // Artifact code may spoof zoom in its own preview: presentation only, never gesture authentication.
+      if (Array.isArray(m) || Object.keys(m).length !== 2 || !['in', 'out', 'reset'].includes(m.op)) return;
+      var nowZoom = Date.now(); if (nowZoom - zoomWindow >= 1000) { zoomWindow = nowZoom; zoomCount = 0; }
+      if (++zoomCount > 30) return;
+      zoomPending = m.op;
+      if (!zoomTick) zoomTick = requestAnimationFrame(function () {
+        zoomTick = 0; var op = zoomPending; zoomPending = null;
+        if (child && child.isConnected) up({ type: 'coral-artifact-zoom', op: op });
+      });
+    } else if (m.type === 'coral-artifact-height' && typeof m.height === 'number' && isFinite(m.height)) {
       up({ type: 'coral-artifact-height', height: Math.max(0, Math.min(MAX_HEIGHT, Math.floor(m.height))) });
     } else if (m.type === 'coral-artifact-storage' && typeof m.key === 'string' && m.key.length <= 256 && (m.op === 'remove' || (m.op === 'set' && typeof m.value === 'string' && m.value.length <= MAX_STORE))) {
       var now = Date.now(); if (now - storeWindow > 1000) { storeWindow = now; storeCount = 0; } // at most 100 changes a second: a file that writes in a loop is ignored, not obeyed
@@ -54,6 +65,17 @@
     var send = function (m) { try { window.parent.postMessage(m, '*'); } catch (e) {} };
     try { localStorage.length; } catch (e) { Object.defineProperty(window, 'localStorage', { value: new S(seed, send), configurable: false }); }
     try { sessionStorage.length; } catch (e) { Object.defineProperty(window, 'sessionStorage', { value: new S({}, null), configurable: false }); }
+    // Only this already script-enabled document gets gesture listeners. No privileges are added.
+    document.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey || e.altKey || !Number.isFinite(e.deltaY) || e.deltaY === 0) return;
+      e.preventDefault(); send({ type: 'coral-artifact-zoom', op: e.deltaY < 0 ? 'in' : 'out' });
+    }, { capture: true, passive: false });
+    document.addEventListener('keydown', function (e) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      var op = e.key === '+' || e.key === '=' ? 'in' : e.key === '-' ? 'out' : e.key === '0' ? 'reset' : null;
+      if (!op) return;
+      e.preventDefault(); send({ type: 'coral-artifact-zoom', op: op });
+    }, true);
     document.addEventListener('securitypolicyviolation', function (e) { if (String(e.violatedDirective).indexOf('form-action') === 0) send({ type: 'coral-artifact-blocked-form' }); });
   }
   function shimFor(seed) { // the seed is data, written as a JSON literal that cannot close the script element
