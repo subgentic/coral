@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- The HOST of an HTML file's plain preview (#622, the approved note revision 4, section 4): the file's own scripts do not run, Coral's marking
+     script does. Served by URL (/static/artifact_marks_host.html) with its policy in headers (artifactMarksHostCSP in internal/server), and
+     templated per response with a fresh nonce: script-src 'nonce-...' only, no 'unsafe-inline', hash or 'strict-dynamic'. The dashboard frames it
+     with sandbox="allow-scripts" (an opaque origin) and posts the file's HTML (already cleaned, preview_doc.js) and the marking script ONCE; the
+     host writes both into a child srcdoc frame, which inherits this policy: the marking script carries the nonce, the file's scripts, handlers
+     and javascript: links do not, so they do not run. frame-src about: keeps the child from loading anything else; a second load removes it.
+     A narrow relay, nothing else crosses: coral-marks-* messages, each rebuilt here from checked fields, and the dashboard checks again. -->
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block;background:#fff}</style></head>
+<body><script nonce="{{CORAL_NONCE}}">
+(function () {
+  'use strict';
+  var NONCE = document.currentScript.nonce; // read here, before anything else is in this document
+  var CHILD_CSP = "default-src 'none'; script-src 'nonce-" + NONCE + "'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  var MAX_HTML = 64 * 1024 * 1024 + 16 * 1024, MAX_SCRIPT = 64 * 1024, MAX_QUOTE = 4096, MAX_CTX = 512, MAX_MARKS = 500;
+  var child = null, started = false, loads = 0, channel = '', windowAt = 0, inWindow = 0;
+  function up(m) { window.parent.postMessage(m, '*'); }
+  function down(m) { if (child && child.contentWindow) child.contentWindow.postMessage(m, '*'); }
+  function str(v, n) { return typeof v === 'string' && v.length <= n ? v : null; }
+  function whole(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi ? v : null; }
+  function rect(r) {
+    if (!r || typeof r !== 'object') return null;
+    var o = {}, k = ['x', 'y', 'w', 'h'];
+    for (var i = 0; i < k.length; i++) { var v = r[k[i]]; if (typeof v !== 'number' || !isFinite(v)) return null; o[k[i]] = Math.max(-100000, Math.min(100000, v)); }
+    return o;
+  }
+  // What the marking script may send up, rebuilt from checked fields (nothing else of its message is kept): at most 20 a second.
+  function fromChild(m) {
+    var now = Date.now(); if (now - windowAt > 1000) { windowAt = now; inWindow = 0; }
+    if (++inWindow > 20) return;
+    var t = m.type, q, r, n;
+    if (t === 'coral-marks-hello' || t === 'coral-marks-clear') up({ type: t, channel: channel });
+    else if (t === 'coral-marks-selection') { q = str(m.quote, MAX_QUOTE); n = whole(m.occurrence, 0, 100000); r = rect(m.rect); if (q && n !== null && r) up({ type: t, channel: channel, quote: q, occurrence: n, rect: r }); }
+    else if (t === 'coral-marks-element') { q = str(m.quote, MAX_QUOTE); n = whole(m.position, 0, 1000000); r = rect(m.rect); if (q !== null && n !== null && r) up({ type: t, channel: channel, quote: q, position: n, rect: r }); }
+    else if (t === 'coral-marks-click') { n = whole(m.id, 1, 9007199254740991); if (n !== null) up({ type: t, channel: channel, id: n }); }
+    else if (t === 'coral-marks-rects' && Array.isArray(m.rects)) {
+      var out = [];
+      for (var i = 0; i < m.rects.length && i < MAX_MARKS; i++) { var e = m.rects[i]; if (!e || typeof e !== 'object') continue; n = whole(e.id, 1, 9007199254740991); if (n === null) continue; out.push({ id: n, placed: e.placed === true, rect: rect(e.rect) }); }
+      up({ type: t, channel: channel, rects: out });
+    }
+  }
+  // What the dashboard may send down, rebuilt the same way.
+  function fromParent(m) {
+    var t = m.type, n;
+    if (t === 'coral-marks-set' && Array.isArray(m.marks)) {
+      var marks = [];
+      for (var i = 0; i < m.marks.length && i < MAX_MARKS; i++) {
+        var k = m.marks[i]; if (!k || typeof k !== 'object') continue;
+        n = whole(k.id, 1, 9007199254740991); var q = str(k.quote, MAX_QUOTE), p = str(k.prefix || '', MAX_CTX), s = str(k.suffix || '', MAX_CTX), pos = k.position == null ? null : whole(k.position, 0, 1000000);
+        if (n === null || q === null || p === null || s === null) continue;
+        marks.push({ id: n, quote: q, prefix: p, suffix: s, position: pos, active: k.active === true });
+      }
+      down({ type: t, channel: channel, marks: marks });
+    } else if (t === 'coral-marks-show') { n = whole(m.id, 1, 9007199254740991); if (n !== null) down({ type: t, channel: channel, id: n }); }
+    else if (t === 'coral-marks-mode' && (m.mode === 'select' || m.mode === 'element')) down({ type: t, channel: channel, mode: m.mode });
+  }
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || typeof m !== 'object' || typeof m.type !== 'string') return;
+    if (e.source === window.parent) {
+      if (m.type === 'coral-artifact-load') {
+        if (started || typeof m.html !== 'string' || m.html.length > MAX_HTML) return;
+        var marks = m.marks, script = marks && str(marks.script, MAX_SCRIPT), ch = marks && str(marks.channel, 64);
+        if (!script || /<\/script/i.test(script) || !ch || !/^[0-9a-z]{16,64}$/.test(ch)) return; // the marking script is Coral's: it never closes its own element
+        started = true; channel = ch;
+        start(m.html, script);
+      } else if (started && m.channel === channel && m.type.indexOf('coral-marks-') === 0) fromParent(m);
+      return;
+    }
+    if (!child || e.source !== child.contentWindow || m.channel !== channel || m.type.indexOf('coral-marks-') !== 0) return;
+    fromChild(m);
+  });
+  function start(html, script) {
+    var f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.setAttribute('csp', CHILD_CSP);
+    f.setAttribute('allow', '');
+    f.referrerPolicy = 'no-referrer';
+    // A document can navigate ITSELF (a meta refresh the cleaner missed): this host's frame-src about: forbids it, and a second load removes the frame.
+    f.addEventListener('load', function () { if (++loads > 1) { f.remove(); child = null; up({ type: 'coral-artifact-navigated' }); } });
+    f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CHILD_CSP + '"><script nonce="' + NONCE + '">(' + script + ')(' + JSON.stringify(channel) + ')<\/script>' + html;
+    child = f;
+    document.body.appendChild(f);
+  }
+  up({ type: 'coral-artifact-host-ready' });
+})();
+</script></body></html>

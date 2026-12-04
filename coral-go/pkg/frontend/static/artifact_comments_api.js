@@ -21,7 +21,7 @@ function normalizeComment(c) {
         asks: Array.isArray(c.asks) ? c.asks.map(k => ({ agent: String(k.agent || ''), open: !!k.open, replies: Math.max(0, Number(k.replies) || 0), seen: !!k.seen, limitReached: !!k.limit_reached, readAt: typeof k.read_at === 'string' ? k.read_at : '', nudged: !!k.nudged, queued: !!k.queued })) : [], // the agents asked into this thread, on the owner's list only (#6462)
         // the artifact (version) the comment was written on, and, read with series=1 for a later version, where its text stands in the version on show: found, ambiguous, gone or unchecked (#6459)
         images: Array.isArray(c.images) ? c.images.map(i => ({ hex: String((i && i.hex) || ''), name: String((i && i.name) || ''), contentType: String((i && i.content_type) || '') })).filter(i => /^[0-9a-f]{64}$/.test(i.hex)) : [], // the pictures the comment carries, in the order they were sent (#11651)
-        artifactId: c.artifact_id || '', version: c.version == null ? null : c.version, fromVersion: c.from_version == null ? null : c.from_version, carried: c.carried || '',
+        artifactId: c.artifact_id || '', version: c.version == null ? null : c.version, fromVersion: c.from_version == null ? null : c.from_version, carried: c.carried || '', carriedAnchor: c.carried_anchor && typeof c.carried_anchor === 'object' ? c.carried_anchor : null, // where a carried comment is in this version (#622: an HTML preview marks it there)
     };
 }
 

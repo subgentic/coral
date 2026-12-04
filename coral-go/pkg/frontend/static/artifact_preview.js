@@ -148,7 +148,7 @@ function _renderManifest(body, manifest, filename, ctx, server) {
     });
 }
 
-function _renderSandboxed(body, { url, content, name, isStale }) {
+function _renderSandboxed(body, { url, content, name, isStale, marks }) {
     const wrapper = document.createElement('div');
     wrapper.className = 'artifact-linked-preview';
     const note = document.createElement('p');
@@ -171,6 +171,8 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
         });
         wrapper.append(status);
         frame.src = url;
+    } else if (marks) { // the single-artifact viewer: Coral's marking script runs in the preview, the file's own scripts do not (#622)
+        importOnce('./artifact_html_marks.js').then(m => { if (!isStale() && frame.isConnected) return m.mountMarks(wrapper, frame, content, name); }).catch(() => { if (!isStale() && frame.isConnected) fillFrame(frame, content); });
     } else {
         fillFrame(frame, content);
     }
@@ -187,7 +189,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         const scripts = await importOnce('./artifact_scripts.js');
         if (ctx.isStale()) return;
         const plain = (line) => {
-            _renderSandboxed(body, { content, name, isStale: ctx.isStale });
+            _renderSandboxed(body, { content, name, isStale: ctx.isStale, marks: true });
             const w = body.querySelector('.artifact-linked-preview');
             if (line) scripts.drawNote(w, line);
             return w;
@@ -199,8 +201,10 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         if ((await scripts.sha256Hex(content)) !== hex) { scripts.drawNote(wrapper, 'Scripts are off: Coral could not check that this is the version you trusted.'); return; }
         if (ctx.isStale()) return;
         const redrawn = () => body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true })); // the viewer's "Sandboxed" chip follows the banner that is there now
+        const marks = await importOnce('./artifact_html_marks.js').catch(() => null); // Coral's marking script runs with the file's (#622); without it, no marks
+        if (ctx.isStale()) return;
         scripts.drawScripted(wrapper, {
-            html: content, name, hex,
+            html: content, name, hex, marks: marks ? { create: marks.createMarksController, announce: marks.announceMarks } : null,
             turnOff: async () => {
                 scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
                 const state = await scripts.writeTrust(hex, server, false);
@@ -297,7 +301,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) { _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); _docxText(body, opened, [type, declaredType], filenameHints, source, ctx); } return; }
             if (ctx.isStale()) return;
             if (isHTML) {
-                _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
+                _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale, marks: !!(options.scripts && opened && !isCloud()) });
                 rendered = true;
                 // Scripts: only in the single-artifact viewer (it passes options.scripts), for a stored file, on a computer that is not the Hub (#14730: its host header is not live there yet).
                 if (options.scripts && opened && !isCloud() && !ctx.isStale()) await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });

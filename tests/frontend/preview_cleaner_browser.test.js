@@ -95,7 +95,59 @@ const { waitFor } = require('./helpers/wait');
         await settle();
         assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'artifact viewer, scripts off: no connection and no request');
 
-        console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; cleaned: none)`);
+        await waitFor(ev, `[...document.querySelectorAll('#artifact-viewer iframe')].some(f => /artifact_marks_host\.html/.test(f.src))`, 'the viewer drew the marks host (#622)', { timeout: 10000 });
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'artifact viewer, the marks host: no connection and no request');
+        await ev(`(() => { const c = document.querySelector('#artifact-viewer .artifact-viewer-close'); if (c) c.click(); return true; })()`);
+
+        // 4. The marks host (#622, revision 4 section 7): Coral's nonce'd marking script runs there; the file's own script, on...= handler,
+        // external script with integrity=, WebRTC (not covered by connect-src), a form submit and a clicked link must reach nothing.
+        const RTC = `const pc = new RTCPeerConnection({ iceServers: [{ urls: 'turn:127.0.0.1:${P}?transport=tcp', username: 'u', credential: 'p' }] }); pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o));`;
+        const active = {
+            'script: fetch, image, WebRTC': `<script>fetch('${U('fetch')}'); new Image().src = '${U('img')}'; ${RTC}</script>`,
+            'handler: WebRTC': `<img src="data:," onerror="${RTC.replace(/"/g, '&quot;')}">`,
+            'external script with integrity': `<script src="${U('ext.js')}" integrity="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="></script>`,
+            'form submit': `<form action="${U('form')}" method="post"><input name="a" value="b"><button>go</button></form>`,
+            'clicked remote link': `<a id="l" href="${U('link')}">go</a>`,
+            'meta refresh': `<meta http-equiv="refresh" content="0;url=${U('refresh')}">`,
+        };
+        const activeNames = Object.keys(active), activePage = n => `<h1>${n}</h1>${active[n]}<p>after</p>`;
+        // CONTROL: the same files in a frame where scripts run with no policy must reach the collector
+        await sleep(500); reset(); // sleep-ok: late connections from the viewer land before the counts are reset
+        await ev(`(() => { for (const html of ${JSON.stringify(activeNames.map(activePage))}) { const f = document.createElement('iframe'); f.className = 'probe'; f.setAttribute('sandbox', 'allow-scripts'); f.srcdoc = html; document.body.append(f); } return true; })()`);
+        await settle();
+        const activeControl = { conns, hits: [...hits] };
+        assert.ok(activeControl.conns > 0 && activeControl.hits.length > 0, `CONTROL: the files' scripts reach the collector when they run: ${JSON.stringify(activeControl)}`);
+        await ev(`document.querySelectorAll('iframe.probe').forEach(f => f.remove()); true`);
+        await sleep(500); reset(); // sleep-ok: as above
+        await ev(`(async () => { const hm = await import((window.__coralStatic || '/static/') + 'artifact_html_marks.js');
+            for (const html of ${JSON.stringify([...activeNames.map(activePage), ...names.map(page)])}) { const w = document.createElement('div'); w.className = 'probe'; const f = document.createElement('iframe'); w.append(f); document.body.append(w); await hm.mountMarks(w, f, html, 'probe'); }
+            return true; })()`);
+        // the person clicks the link and the form's button in each file (the debugger reaches the opaque-origin frames, the page cannot)
+        const hostsReady = async () => { const { targetInfos } = await c.Target.getTargets(); return targetInfos.filter(t => t.type === 'iframe' && /artifact_marks_host\.html/.test(t.url)); };
+        let hosts = [];
+        for (let i = 0; i < 50 && hosts.length < activeNames.length + names.length; i++) { hosts = await hostsReady(); await sleep(100); } // sleep-ok: polls the target list, which has no event here
+        assert.equal(hosts.length, activeNames.length + names.length, 'every file is in a marks host');
+        let clicked = 0, marking = 0;
+        for (const h of hosts) {
+            const { sessionId } = await c.Target.attachToTarget({ targetId: h.targetId, flatten: true });
+            try {
+                await c.send('Page.enable', {}, sessionId);
+                const { frameTree } = await c.send('Page.getFrameTree', {}, sessionId);
+                const child = (frameTree.childFrames || [])[0];
+                if (!child) continue;
+                const { executionContextId } = await c.send('Page.createIsolatedWorld', { frameId: child.frame.id, worldName: 'probe' }, sessionId);
+                const r = await c.send('Runtime.evaluate', { contextId: executionContextId, returnByValue: true, expression: `(() => { let n = 0; document.querySelectorAll('a#l').forEach(a => { a.click(); n++; }); document.querySelectorAll('form button').forEach(b => { b.click(); n++; }); return { n, marking: typeof CSS.highlights === 'object' && !!document.scripts[0] && /coral-marks-hello|marks/.test(document.scripts[0].textContent) }; })()` }, sessionId);
+                clicked += r.result.value.n; if (r.result.value.marking) marking++;
+            } finally { await c.Target.detachFromTarget({ sessionId }).catch(() => {}); }
+        }
+        assert.equal(clicked, 2, 'the link and the form were clicked');
+        assert.equal(marking, hosts.length, "Coral's marking script is first in every file's frame");
+        await settle();
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'the marks host: no connection and no request from any script, handler, WebRTC, form, link or static hint');
+        await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
+
+        console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; scripts control: ${activeControl.conns} connections, ${activeControl.hits.length} requests; cleaned and the marks host: none)`);
     } finally {
         await c.close().catch(() => {});
         collector.close();

@@ -218,7 +218,9 @@ export function attachComments(dialog, body, host, opts = {}) {
     const liveStop = () => { ctxGen++; clearInterval(liveTimer); liveTimer = 0; };
     document.addEventListener('visibilitychange', () => { if (!document.hidden && liveTimer) liveTick(); });
 
-    const { locate, hover, paint, forget } = createHighlights({ st, dialog, body, panel, threads, groupOf, render });
+    const { locate, hover, paint: paintText, forget } = createHighlights({ st, dialog, body, panel, threads, groupOf, render });
+    const paint = (relocate = true) => { paintText(relocate); st.frame?.sync(); }; // an HTML preview's marks follow the same threads (#622)
+    const placed = id => st.ranges.has(id) || !!st.frame?.placed.has(id); // the comment's place is on show: in the drawn text, or marked in an HTML preview
 
     // ── the panel
     // What has focus in the panel, so a redraw (every action redraws it) puts it back on the same control, or, when that control is gone (a posted comment's composer), on the current card.
@@ -414,8 +416,8 @@ export function attachComments(dialog, body, host, opts = {}) {
         }
         if (st.composing && st.composing.parentId === c.id) li.append(composer());
         // a click on the card (not its buttons, links or boxes), or Enter on the card, goes to its text in the document (task #23138): a whole-document comment is only made current, one whose text changed says so
-        const go = () => { if (st.ranges.has(c.id)) jumpTo(c.id); else { activate(c.id, true); if (st.orphan.has(c.id)) announce('Its text changed: it is not in the document now'); } };
-        if (st.ranges.has(c.id)) li.tabIndex = 0;
+        const go = () => { if (placed(c.id)) jumpTo(c.id); else { activate(c.id, true); if (st.orphan.has(c.id)) announce('Its text changed: it is not in the document now'); } };
+        if (placed(c.id)) li.tabIndex = 0;
         li.addEventListener('click', (e) => { if (e.target.closest('button, textarea, a, input, select, .ac-ask') || panelSelection()) return; go(); }); // the picker's own clicks (a checkbox) are not a click on the card: drawing it again would drop the box that was ticked
         li.addEventListener('keydown', (e) => { if (e.target !== li || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return; e.preventDefault(); go(); });
         // The card and its highlight light each other while the pointer is on either (a click makes them current).
@@ -431,7 +433,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         // Send to agent (#6357, #6456): the owner, on this computer, for a thread of this board that is open; never through Coral Hub. Hidden while an ask is queued (sent but not yet read or replied: the status line says where it stands, and the button would just confuse; #17734).
         if (!st.reviewDrafts?.snapshot().data?.drafts_supported && top && canAsk(c) && !(c.asks || []).some(k => k.open && k.agent && !k.replies && !(k.readAt || k.seen))) { const b = act('Send to agent', () => openAsk(c)); b.classList.add('ac-ask-open'); b.setAttribute('aria-label', `Send the comment by ${nameSaid(c)} to an agent`); b.setAttribute('aria-expanded', String(!!st.ask && st.ask.id === c.id)); row.append(b); }
         // not an .ac-act: it writes nothing, so a read-only viewer has it too
-        if (top && st.ranges.has(c.id)) { const j = btn('ac-jump', 'Show in text', `Show the text of the comment by ${who} in the document`); j.addEventListener('click', () => jumpTo(c.id)); row.append(j); }
+        if (top && placed(c.id)) { const j = btn('ac-jump', 'Show in text', `Show the text of the comment by ${who} in the document`); j.addEventListener('click', () => jumpTo(c.id)); row.append(j); }
         return row;
     }
     const act = (text, label, fn) => { if (typeof label === 'function') { fn = label; label = ''; } const b = btn('ac-act', text, label); b.addEventListener('click', fn); return b; };
@@ -455,6 +457,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     function jumpTo(id) {
         if (sheet()) setSheet(false); // first: a phone's sheet covers the text, and the page under it is laid out again when it goes
         activate(id, true);
+        if (!st.ranges.has(id) && st.frame?.placed.has(id)) st.frame.show(id); // a mark in an HTML preview: the frame scrolls to it and lights it
         flash(id);
         body.focus({ preventScroll: true });
     }
@@ -467,7 +470,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         clearTimeout(flashTimer); flashTimer = setTimeout(() => hl.delete('ac-flash'), 1200);
     }
     function step(dir) {
-        const ids = [...panel.querySelectorAll('.ac-card')].map(c => Number(c.dataset.id)).filter(id => st.ranges.has(id));
+        const ids = [...panel.querySelectorAll('.ac-card')].map(c => Number(c.dataset.id)).filter(placed);
         if (!ids.length) { announce('No comments on this text'); return; }
         const at = ids.indexOf(st.active);
         const id = ids[at < 0 ? (dir > 0 ? 0 : ids.length - 1) : (at + dir + ids.length) % ids.length];
@@ -531,6 +534,26 @@ export function attachComments(dialog, body, host, opts = {}) {
     });
     body.addEventListener('mouseleave', () => hover(null));
 
+    // ── an HTML preview's marks (#622): its controller announces itself when the preview is drawn, and the panel binds to it
+    function bindFrame(wrapper) {
+        const ctl = wrapper && wrapper.coralMarks;
+        if (!ctl || st.frameCtl === ctl) return; // bound already, or binding (the module is loading)
+        st.frame?.detach(); st.frame = null; st.frameSel = null; st.frameCtl = ctl;
+        const lifetime = st.lifetime;
+        importOnce('./artifact_comment_frame.js').then(m => {
+            if (lifetime !== st.lifetime || st.frameCtl !== ctl || !ctl.frame.isConnected) return;
+            st.frame = m.bindFrameComments(ctl, wrapper, {
+                st, threads, groupOf, render,
+                placeSelButton, hideSelButton: () => { selBtn.hidden = true; },
+                compose: anchor => { st.composing = { anchor }; st.error = ''; selBtn.hidden = true; userSet(true); render(); focusComposer(); },
+                fromMark: id => { st.active = id; st.scrollCard = true; paint(false); userSet(true); syncThread(id); },
+            });
+            st.frame.sync();
+        }).catch(() => { /* no marks: whole-document comments as before */ });
+    }
+    const unbindFrame = () => { st.frame?.detach(); st.frame = null; st.frameCtl = null; st.frameSel = null; };
+    body.addEventListener('coral-marks-ready', e => bindFrame(e.target));
+
     // ── the Comment button by a selection
     let selTimer = 0;
     function selectionAnchor() {
@@ -546,10 +569,17 @@ export function attachComments(dialog, body, host, opts = {}) {
         return a ? { anchor: a, rect: r.getBoundingClientRect() } : null;
     }
     function syncSelButton() {
+        if (st.frameSel) { const own = window.getSelection?.(); if (!own || own.isCollapsed) return; st.frameSel = null; } // a selection in an HTML preview places the button itself (placeSelButton), until one is made out here
         if (!shown()) { selBtn.hidden = true; return; }
         const s = selectionAnchor();
         selBtn.hidden = !s;
         if (!s) return;
+        placeSelButton(s.rect);
+    }
+    function placeSelButton(rect) {
+        if (!shown()) { selBtn.hidden = true; return; }
+        selBtn.hidden = false;
+        const s = { rect };
         // the button's own width, kept inside the dialog (it was cut at the dialog's right edge, #15231), and below the selection, or above it when there is no room below
         const box = (dialog.querySelector('.artifact-viewer-content') || dialog).getBoundingClientRect(), wide = selBtn.offsetWidth || 120, tall = selBtn.offsetHeight || 36, lo = Math.max(8, box.left + 8), hi = Math.min(window.innerWidth - 8, box.right - 8) - wide;
         let x = Math.max(lo, Math.min(s.rect.right - 40, hi)), below = s.rect.bottom + 6, y = below + tall <= Math.min(window.innerHeight, box.bottom) - 8 ? below : Math.max(8, s.rect.top - tall - 6);
@@ -560,7 +590,8 @@ export function attachComments(dialog, body, host, opts = {}) {
     document.addEventListener('selectionchange', () => { if (!shown()) return; clearTimeout(selTimer); selTimer = setTimeout(syncSelButton, 120); });
     selBtn.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
     selBtn.addEventListener('click', () => {
-        const s = selectionAnchor();
+        const s = st.frameSel ? { anchor: st.frameSel } : selectionAnchor();
+        st.frameSel = null;
         if (!s) return;
         st.composing = { anchor: s.anchor }; st.error = ''; selBtn.hidden = true;
         window.getSelection().removeAllRanges();
@@ -664,7 +695,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         sheetOpen: () => isOpen(), setSheet: (open) => setSheet(open),
         /** A new artifact is on show. */
         // The computer whose artifact it is: the caller's, else the one on show (the rule renderArtifact reads the content by); a bare /api/ route is the hub's own and 404s there (#6245).
-        open(hex, server, board, series = false) { st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = false; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); },
+        open(hex, server, board, series = false) { unbindFrame(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = false; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); },
         /** The document was drawn: `text` says whether it is text the comments apply to. */
         /** The document drawn is not text the comments can point into (HTML in its frame, a picture, a PDF, a table, a video, a download): the panel is there for a comment on the whole document. */
         /** Mark up in the viewer (#12367): the marked copy of the picture on show starts a comment on the whole file, in the tray with the text box ready, and the panel (a phone's sheet) opens on it. Resolves false when this person cannot comment here. */
@@ -687,6 +718,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         },
         async docWhole() {
             st.source = ''; st.text = false; st.whole = true;
+            bindFrame(body.querySelector('.artifact-linked-preview'));
             const video = body.querySelector('video'), hex = st.hex, lifetime = st.lifetime;
             if (video && !st.video) {
                 try {
@@ -703,6 +735,6 @@ export function attachComments(dialog, body, host, opts = {}) {
             refresh();
         },
         docRendered(source, text) { st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); refresh(); },
-        close() { st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
+        close() { unbindFrame(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
     };
 }

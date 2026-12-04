@@ -1,6 +1,9 @@
 package server
 
 import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
 	"io/fs"
 	"net/http"
 )
@@ -32,3 +35,45 @@ const artifactHostCSP = "default-src 'none'; script-src 'unsafe-inline'; style-s
 const artifactHostPermissions = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), encrypted-media=(), " +
 	"fullscreen=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), " +
 	"screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()"
+
+// serveArtifactMarksHost serves the host of an HTML file's plain preview (#622, the approved note revision 4, section 4): Coral's marking script
+// runs there, the file's own scripts do not. The page is templated per response with a fresh nonce, the only script source its policy allows,
+// and it is never cached (a cached page would reuse a nonce).
+func serveArtifactMarksHost(staticFS fs.FS) http.HandlerFunc {
+	page, err := fs.ReadFile(staticFS, "static/artifact_marks_host.html")
+	return func(w http.ResponseWriter, r *http.Request) {
+		nonce, ok := marksNonce()
+		if err != nil || !ok || bytes.Count(page, []byte(marksNoncePlaceholder)) != 1 {
+			http.Error(w, "the preview host is not available", http.StatusInternalServerError)
+			return
+		}
+		h := w.Header()
+		h.Set("Content-Security-Policy", artifactMarksHostCSP(nonce))
+		h.Set("Content-Type", "text/html; charset=utf-8")
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-DNS-Prefetch-Control", "off")
+		h.Set("Permissions-Policy", artifactHostPermissions)
+		_, _ = w.Write(bytes.Replace(page, []byte(marksNoncePlaceholder), []byte(nonce), 1))
+	}
+}
+
+const marksNoncePlaceholder = "{{CORAL_NONCE}}"
+
+// marksNonce is 18 random bytes, base64url: the page's one script source.
+func marksNonce() (string, bool) {
+	b := make([]byte, 18)
+	if _, err := rand.Read(b); err != nil {
+		return "", false
+	}
+	return base64.RawURLEncoding.EncodeToString(b), true
+}
+
+// artifactMarksHostCSP is the policy of /static/artifact_marks_host.html: only the script carrying this response's nonce runs (no 'unsafe-inline',
+// hash or 'strict-dynamic'), nothing is fetched or connected to, and the one child frame (the file's, srcdoc, which inherits this policy) can go
+// nowhere. The sandbox has allow-scripts only: no same origin, no forms, popups or navigation of the top. The test pins every directive.
+func artifactMarksHostCSP(nonce string) string {
+	return "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; " +
+		"frame-src about:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+}

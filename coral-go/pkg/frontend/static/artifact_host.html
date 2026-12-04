@@ -13,16 +13,62 @@
   var CHILD_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   var MAX_HTML = 64 * 1024 * 1024 + 16 * 1024, MAX_HEIGHT = 20000;
   var child = null, started = false, loads = 0, storeWindow = 0, storeCount = 0, formSaid = false, MAX_STORE = 256 * 1024;
+  var channel = '', marksScript = '', marksAt = 0, marksCount = 0, MAX_SCRIPT = 64 * 1024, MAX_QUOTE = 4096, MAX_CTX = 512, MAX_MARKS = 500;
   function up(m) { window.parent.postMessage(m, '*'); }
+  function down(m) { if (child && child.contentWindow) child.contentWindow.postMessage(m, '*'); }
+  // Coral's marking script (#622, the approved note revision 4, section 4): put first in the child, before the file. The file's scripts run
+  // there too and CAN send messages shaped like its messages; each is rebuilt here from checked fields, and the dashboard checks again: at worst
+  // one proposes a quote, which the server checks against the file and the person sees before it is saved.
+  function str(v, n) { return typeof v === 'string' && v.length <= n ? v : null; }
+  function whole(v, lo, hi) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi ? v : null; }
+  function rect(r) {
+    if (!r || typeof r !== 'object') return null;
+    var o = {}, k = ['x', 'y', 'w', 'h'];
+    for (var i = 0; i < k.length; i++) { var v = r[k[i]]; if (typeof v !== 'number' || !isFinite(v)) return null; o[k[i]] = Math.max(-100000, Math.min(100000, v)); }
+    return o;
+  }
+  function marksUp(m) {
+    var now = Date.now(); if (now - marksAt > 1000) { marksAt = now; marksCount = 0; }
+    if (++marksCount > 20) return;
+    var t = m.type, q, r, n;
+    if (t === 'coral-marks-hello' || t === 'coral-marks-clear') up({ type: t, channel: channel });
+    else if (t === 'coral-marks-selection') { q = str(m.quote, MAX_QUOTE); n = whole(m.occurrence, 0, 100000); r = rect(m.rect); if (q && n !== null && r) up({ type: t, channel: channel, quote: q, occurrence: n, rect: r }); }
+    else if (t === 'coral-marks-element') { q = str(m.quote, MAX_QUOTE); n = whole(m.position, 0, 1000000); r = rect(m.rect); if (q !== null && n !== null && r) up({ type: t, channel: channel, quote: q, position: n, rect: r }); }
+    else if (t === 'coral-marks-click') { n = whole(m.id, 1, 9007199254740991); if (n !== null) up({ type: t, channel: channel, id: n }); }
+    else if (t === 'coral-marks-rects' && Array.isArray(m.rects)) {
+      var out = [];
+      for (var i = 0; i < m.rects.length && i < MAX_MARKS; i++) { var e = m.rects[i]; if (!e || typeof e !== 'object') continue; n = whole(e.id, 1, 9007199254740991); if (n === null) continue; out.push({ id: n, placed: e.placed === true, rect: rect(e.rect) }); }
+      up({ type: t, channel: channel, rects: out });
+    }
+  }
+  function marksDown(m) {
+    var t = m.type, n;
+    if (t === 'coral-marks-set' && Array.isArray(m.marks)) {
+      var marks = [];
+      for (var i = 0; i < m.marks.length && i < MAX_MARKS; i++) {
+        var k = m.marks[i]; if (!k || typeof k !== 'object') continue;
+        n = whole(k.id, 1, 9007199254740991); var q = str(k.quote, MAX_QUOTE), p = str(k.prefix || '', MAX_CTX), s = str(k.suffix || '', MAX_CTX), pos = k.position == null ? null : whole(k.position, 0, 1000000);
+        if (n === null || q === null || p === null || s === null) continue;
+        marks.push({ id: n, quote: q, prefix: p, suffix: s, position: pos, active: k.active === true });
+      }
+      down({ type: t, channel: channel, marks: marks });
+    } else if (t === 'coral-marks-show') { n = whole(m.id, 1, 9007199254740991); if (n !== null) down({ type: t, channel: channel, id: n }); }
+    else if (t === 'coral-marks-mode' && (m.mode === 'select' || m.mode === 'element')) down({ type: t, channel: channel, mode: m.mode });
+  }
   window.addEventListener('message', function (e) {
     var m = e.data;
     if (!m || typeof m !== 'object') return;
     if (e.source === window.parent) {
-      if (m.type === 'coral-artifact-load' && !started && typeof m.html === 'string' && m.html.length <= MAX_HTML) { started = true; start(m.html, cleanSeed(m.storage)); }
+      if (m.type === 'coral-artifact-load' && !started && typeof m.html === 'string' && m.html.length <= MAX_HTML) {
+        var mk = m.marks, sc = mk && str(mk.script, MAX_SCRIPT), ch = mk && str(mk.channel, 64);
+        if (sc && !/<\/script/i.test(sc) && ch && /^[0-9a-z]{16,64}$/.test(ch)) { marksScript = sc; channel = ch; } // Coral's: it never closes its own element
+        started = true; start(m.html, cleanSeed(m.storage));
+      } else if (started && channel && typeof m.type === 'string' && m.type.indexOf('coral-marks-') === 0 && m.channel === channel) marksDown(m);
       return;
     }
     // What the file may send out, each rebuilt here from checked fields (nothing else of its message is kept, and the dashboard checks again): a whole number (its height), a change to its localStorage, a notice that a form was stopped.
     if (!child || e.source !== child.contentWindow) return;
+    if (channel && typeof m.type === 'string' && m.type.indexOf('coral-marks-') === 0) { if (m.channel === channel) marksUp(m); return; }
     if (m.type === 'coral-artifact-height' && typeof m.height === 'number' && isFinite(m.height)) {
       up({ type: 'coral-artifact-height', height: Math.max(0, Math.min(MAX_HEIGHT, Math.floor(m.height))) });
     } else if (m.type === 'coral-artifact-storage' && typeof m.key === 'string' && m.key.length <= 256 && (m.op === 'remove' || (m.op === 'set' && typeof m.value === 'string' && m.value.length <= MAX_STORE))) {
@@ -67,7 +113,8 @@
     f.referrerPolicy = 'no-referrer';
     // A document can navigate ITSELF; this host's CSP (frame-src about:) forbids it, and a second load removes the frame.
     f.addEventListener('load', function () { if (++loads > 1) { f.remove(); child = null; up({ type: 'coral-artifact-navigated' }); } });
-    f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CHILD_CSP + '">' + shimFor(seed) + html;
+    var marks = marksScript ? '<script>(' + marksScript + ')(' + JSON.stringify(channel) + ')<\/script>' : '';
+    f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CHILD_CSP + '">' + marks + shimFor(seed) + html;
     child = f;
     document.body.appendChild(f);
   }

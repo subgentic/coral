@@ -14,7 +14,7 @@ export function addToggle(body, opts) {
         back.className = 'back-link artifact-html-back';
         back.textContent = '← HTML preview';
         back.addEventListener('click', async () => {
-            render(body, { content, name: filename, isStale: ctx.isStale });
+            render(body, { content, name: filename, isStale: ctx.isStale, marks: !!(options.scripts && opened && !isCloud()) });
             if (ctx.resetContent) ctx.resetContent();
             if (options.scripts && opened && !isCloud() && !ctx.isStale()) await scripts(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
             if (!ctx.isStale()) addToggle(body, opts);

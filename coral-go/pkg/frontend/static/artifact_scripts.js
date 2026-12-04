@@ -163,21 +163,24 @@ function button(label, className, onClick) {
 }
 
 /** The running frame: the host document, scripts only, the HTML handed over once when both the host is ready and Coral's check passed. */
-function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull }) {
+function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull, marks: makeMarks }) {
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}, scripts on`);
     frame.setAttribute('sandbox', 'allow-scripts allow-forms');
     frame.setAttribute('allow', '');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     let ready = false, sent = false, lastHeightAt = -Infinity;
+    const marks = makeMarks ? makeMarks(frame) : null; // Coral's marking script, first in the file's frame (#622): comments on a place in the page
+    frame.coralMarks = marks;
     const handler = e => {
         if (e.source !== frame.contentWindow) return; // only this host
+        if (marks && marks.handle(e)) return;
         const m = e.data;
         if (!m || typeof m !== 'object') return;
         if (m.type === 'coral-artifact-host-ready') {
-            if (ready) sent = false; // the host frame was reloaded (a move, Expand): hand the HTML over again
+            if (ready) { sent = false; marks?.reset(); } // the host frame was reloaded (a move, Expand): hand the HTML over again
             ready = true;
-            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html, storage: readStore(hex) }, '*'); }
+            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html, storage: readStore(hex), ...(marks ? { marks: marks.load() } : {}) }, '*'); }
         } else if (m.type === 'coral-artifact-height') {
             // the file's one message: a whole number, never taller than the window, and at most one every 250 ms (a file that asks over and over is ignored, not obeyed)
             const now = Date.now();
@@ -203,7 +206,7 @@ const ON_WORDS = `Scripts are on for this version of the file. ${SCRIPT_LIMITS} 
 let hold = null;
 const OFF_WORDS = 'Scripts are off for this file.'; // the plain preview's own words while the question is open (drawOffer)
 const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
-export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
+export function drawScripted(wrapper, { html, name, hex, turnOff, line, marks }) {
     const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
     const strip = bar('artifact-scripts-bar', h?.folded ? SHORT_WORDS : `${ON_WORDS} `);
     if (h?.folded) { strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); }
@@ -212,7 +215,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     strip.append(off);
     let said = false; const sayOnce = text => { if (said) return; said = true; wrapper.insertBefore(bar('artifact-scripts-line', text), frame); };
     const frame = scriptFrame(html, name, {
-        hex,
+        hex, marks: marks && marks.create,
         onBlockedForm: () => sayOnce('The file tried to send a form out of Coral. That is stopped: a form here can only add to the page itself.'),
         onStoreFull: why => sayOnce(why === 'quota' ? "This browser has no room to keep the file's data, so the newest part is not kept." : 'The file kept more in the browser than Coral keeps for one version of a file, so the newest part is not kept.'),
         onNavigated: () => {
@@ -226,6 +229,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
     wrapper.append(frame);
+    if (frame.coralMarks && marks) marks.announce(wrapper, frame.coralMarks);
     if (h && h.top != null) { const gap = h.top - (frame.getBoundingClientRect().top - wrapper.getBoundingClientRect().top); if (gap > 0) strip.style.minHeight = `${Math.round(strip.getBoundingClientRect().height + gap)}px`; } // a shorter bar is held to the height the question had
     return frame;
 }

@@ -40,8 +40,12 @@ const escapeSource = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /** The srcdoc for artifact HTML: a CSP <meta> first, then the content cleaned by cleanPreviewHTML. Content that does not settle,
  * or that the cleaner cannot read, is shown as its source instead (#627). */
 export function sandboxedDoc(content) {
+    return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${DOC_CSP}">${cleanedBody(content)}`;
+}
+
+/** The file as a preview shows it: cleaned by cleanPreviewHTML, or its source when it does not settle (the marks host, #622, takes this). */
+export function cleanedBody(content) {
     let clean = null;
     try { clean = cleanPreviewHTML(content); } catch { clean = null; }
-    const body = clean === null ? `<pre style="white-space:pre-wrap">${escapeSource(content)}</pre>` : clean;
-    return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${DOC_CSP}">${body}`;
+    return clean === null ? `<pre style="white-space:pre-wrap">${escapeSource(content)}</pre>` : clean;
 }

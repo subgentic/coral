@@ -28,13 +28,13 @@ const OTHER = 'cd'.repeat(32);
         const { targetInfos } = await client.Target.getTargets();
         const iframes = targetInfos.filter(t => t.type === 'iframe');
         const host = iframes.find(t => /artifact_host\.html/.test(t.url));
-        const target = underHost ? host : iframes.find(t => t.url === 'about:srcdoc');
+        // The plain preview is the marks host (#622): the file is in its child frame, as it is under the scripts host.
+        const target = underHost ? host : iframes.find(t => /artifact_marks_host\.html/.test(t.url));
         if (!target) return null;
         const { sessionId } = await client.Target.attachToTarget({ targetId: target.targetId, flatten: true });
         try {
             await client.send('Page.enable', {}, sessionId);
             const { frameTree } = await client.send('Page.getFrameTree', {}, sessionId);
-            if (!underHost) return await evalIn(sessionId, frameTree.frame.id);
             const child = (frameTree.childFrames || [])[0];
                 return child ? await evalIn(sessionId, child.frame.id) : null;
         } finally { await client.Target.detachFromTarget({ sessionId }).catch(() => {}); }
@@ -73,7 +73,8 @@ const OTHER = 'cd'.repeat(32);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the Run scripts… offer`, 5000);
             assert.equal((await text('.artifact-scripts-ask')).trim(), 'Allow scripts', `${w}: the choice explains what runs`);
             assert.ok(await q('.artifact-scripts-ask'), `${w}: Run scripts… is shown`);
-            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame has the empty sandbox`);
+            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), 'allow-scripts', `${w}: the plain frame is the marks host (#622): only Coral's nonce'd script runs`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('src')`), /\/artifact_marks_host\.html$/, `${w}: the plain frame is the marks host`);
             await sleep(400); // sleep-ok: a negative: a script that was going to run in the plain frame would have by now
             assert.equal(await frameText(false), 'idle', `${w}: no script ran in the plain preview`);
             await shot('scripts-offer-' + w);
@@ -134,7 +135,7 @@ const OTHER = 'cd'.repeat(32);
             await click('.artifact-scripts-off');
             await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar') && !!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: Turn off`, 10000);
             assert.equal(await ev(`window.__trust.has(${JSON.stringify(HEX)})`), false, `${w}: the trust is deleted`);
-            assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame is back`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('src')`), /\/artifact_marks_host\.html$/, `${w}: the plain frame (the marks host) is back`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden`), false, `${w}: the Sandboxed chip is back with the plain banner`);
             assert.equal(await frameText(true), null, `${w}: no host frame is left running`);
 
