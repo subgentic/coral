@@ -20,6 +20,8 @@ const AUTH = 'https://www.dropbox.com/oauth2/authorize?client_id=test&state=s1';
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; await sleep(300); /* sleep-ok: a screenshot waits out transitions */ fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${name}.png`), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const text = () => ev(`document.getElementById('dropbox-share-dialog')?.textContent || ''`);
     const hasButton = re => ev(`[...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].some(b => ${re}.test(b.textContent))`);
+    // Each line's text starts where the title starts (task #24315: at 390 the body's own 24 px sat inside the phone dialog's 16 px, and the red line had no edge at all)
+    const edges = sel => ev(`(() => { const t = document.getElementById('dropbox-share-title').getBoundingClientRect().left; return [...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => !e.hidden && e.textContent.trim()).map(e => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getClientRects()[0].left - t); }); })()`);
     const press = re => ev(`(() => { const b = [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].find(b => ${re}.test(b.textContent)); if (b) b.click(); return !!b; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -59,6 +61,8 @@ const AUTH = 'https://www.dropbox.com/oauth2/authorize?client_id=test&state=s1';
             check(`${tag}: the dialog offers Connect Dropbox as its primary button`, await ev(`/Connect Dropbox/.test(document.querySelector('#dropbox-share-dialog .modal-footer .btn-primary')?.textContent || '')`));
             check(`${tag}: Cancel is there too`, await hasButton('/^Cancel$/'));
             check(`${tag}: says Dropbox opens in a new tab`, /opens in a new tab/.test(await text()));
+            const lines = await edges('#dropbox-share-dialog .modal-body > p');
+            check(`${tag}: the first line and the hint start at the title's left edge`, lines.length === 2 && lines.every(d => Math.abs(d) <= 1), JSON.stringify(lines));
             check(`${tag}: no sideways scroll`, await ev(`document.documentElement.scrollWidth <= innerWidth + 1`));
             check(`${tag}: the footer fits the dialog`, await ev(`(() => { const d = document.getElementById('dropbox-share-dialog').getBoundingClientRect(); return [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1; }); })()`));
 
@@ -83,6 +87,8 @@ const AUTH = 'https://www.dropbox.com/oauth2/authorize?client_id=test&state=s1';
             await waitFor(`/cancelled or didn't finish/.test(document.getElementById('dropbox-share-dialog').textContent)`, 'the cancelled message', 8000);
             check(`${tag}: a denied sign-in is said and the dialog stays open`, await ev(`document.getElementById('dropbox-share-dialog').open`));
             check(`${tag}: Connect Dropbox is offered again`, await hasButton('/Connect Dropbox/'));
+            const said = await edges('#dropbox-share-dialog .dropbox-share-say');
+            check(`${tag}: the cancelled line starts at the title's left edge`, said.length === 1 && Math.abs(said[0]) <= 1, JSON.stringify(said));
             await shot(`share-connect-${w}-4-denied`);
 
             console.log(`${tag}: closed while waiting`);
