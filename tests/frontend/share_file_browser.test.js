@@ -46,10 +46,12 @@ const URI = 'coral://artifacts/' + 'ab12cd34'.repeat(8);
             await waitFor(`window.__copied.length === 1`, 3000);
             assert.equal(await ev(`window.__copied[0]`), URI, `${w}: Copy link copies the whole link`);
 
-            // the open preview has the same button
+            // the open preview has it too: Copy artifact URL in its Share menu (task #24297)
             await ev(`(async () => { window.openFilePreview('out/report.md'); return true; })()`);
-            await waitFor(`!!document.querySelector('#preview-toolbar [data-action="share-file"]')`, 5000);
-            await ev(`window.__refuse = true; document.querySelector('#preview-toolbar [data-action="share-file"]').click(); true`);
+            await waitFor(`!!document.querySelector('#preview-toolbar [aria-controls="preview-file-share-menu"]')`, 'the preview\'s Share button', 5000);
+            await ev(`document.querySelector('#preview-toolbar [aria-controls="preview-file-share-menu"]').click(); true`);
+            await waitFor(`!!document.querySelector('#preview-file-share-menu [data-share="url"]')`, 'Copy artifact URL in the Share menu', 5000);
+            await ev(`window.__refuse = true; document.querySelector('#preview-file-share-menu [data-share="url"]').click(); true`);
             await waitFor(`window.__posts.length === 2`, 3000);
             await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(e => /File too large/.test(e.textContent))`, 3000);
         }

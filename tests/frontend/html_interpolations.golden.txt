@@ -304,7 +304,7 @@
 1	preview_pane.js	_fileIcon(tab)
 1	preview_pane.js	active
 1	preview_pane.js	buttons
-2	preview_pane.js	icon
+1	preview_pane.js	icon
 1	preview_pane.js	preview
 1	preview_pane.js	renderMarkdownStrict(content)
 1	preview_pane.js	unshare

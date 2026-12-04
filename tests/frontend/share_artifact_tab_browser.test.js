@@ -57,8 +57,8 @@ const HEX = '5'.repeat(64);
 
             // the viewer's own Share button is whole
             await ev(`window.switchAgenticTab('files', 'top'); window.openFilePreview('out/report.md'); true`);
-            await waitFor(`!!document.querySelector('#preview-toolbar [data-action="share-file"]')`, `${w}: the viewer's Share button`, 8000);
-            const g = await ev(`(() => { const b = document.querySelector('#preview-toolbar [data-action="share-file"]'), t = document.getElementById('preview-toolbar'), r = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
+            await waitFor(`!!document.querySelector('#preview-toolbar [data-action="share-menu"]')`, `${w}: the viewer's Share button`, 8000); // Share opens a menu since task #24297
+            const g = await ev(`(() => { const b = document.querySelector('#preview-toolbar [data-action="share-menu"]'), t = document.getElementById('preview-toolbar'), r = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
                 let clipped = ''; for (let p = b.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow !== 'visible') { const q = p.getBoundingClientRect(); if (r.top < q.top - 0.5 || r.bottom > q.bottom + 0.5 || r.right > q.right + 0.5 || r.left < q.left - 0.5) clipped = (p.id || p.className) + ':' + [q.top, q.right, q.bottom, q.left].map(Math.round); } if (getComputedStyle(p).position === 'fixed') break; }
                 const all = [...t.querySelectorAll('button, .inline-preview-actions')].map(e => e.className.split(' ').slice(-2).join('.') + ':' + [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom].map(Math.round));
                 return { all, r: [r.top, r.right, r.bottom, r.left].map(Math.round), bar: [tr.top, tr.right, tr.bottom, tr.left].map(Math.round), clipped, w: Math.round(r.width), h: Math.round(r.height) }; })()`);

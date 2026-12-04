@@ -146,7 +146,6 @@ function _modeBtn(mode, icon, title, tab) {
     return `<button class="inline-preview-mode-btn${tab.mode === mode ? ' active' : ''}" data-action="mode" data-mode="${escapeAttr(mode)}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"><span class="material-icons" aria-hidden="true">${icon}</span></button>`;
 }
 
-const _fileBtn = (action, icon, title, label) => `<button class="btn btn-quiet btn-icon btn-xs inline-preview-mode-btn" data-action="${escapeAttr(action)}" title="${escapeAttr(title)}" aria-label="${escapeAttr(label)}"><span class="material-icons" aria-hidden="true">${icon}</span></button>`;
 
 function _renderToolbar(tab) {
     const bar = document.getElementById('preview-toolbar');
@@ -176,8 +175,8 @@ function _renderToolbar(tab) {
         _modeBtn('preview', 'visibility', 'Preview', tab),
         binary ? '' : _modeBtn('edit', 'edit', 'Edit', tab),
         !binary && tab.mode === 'edit' ? `<button class="inline-preview-save" data-action="save">Save</button>` : '',
-        _fileBtn('download-file', 'download', 'Download', `Download ${_fileName(tab.filepath)}`), // #17632
-        _fileBtn('share-file', 'link', 'Share as artifact', `Share ${_fileName(tab.filepath)} as an artifact`), // #10269
+        // Share (task #24297, the approved mock): Dropbox, the file manager, Copy path, Copy artifact URL (the link icon, #10269) and Download (#17632) are its menu, filled by preview_file_share.js
+        `<button class="btn btn-quiet btn-icon btn-xs inline-preview-mode-btn" data-action="share-menu" title="Share" aria-haspopup="menu" aria-expanded="false" aria-controls="preview-file-share-menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.5 5 8 2.5 10.5 5M4 7.5V13h8V7.5"/></svg></button>`,
     ].join('');
     bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(tab.filepath)}">${escapeHtml(tab.filepath)}</span>
         <div class="inline-preview-actions">${buttons}</div>`;
@@ -193,8 +192,7 @@ function _onToolbarClick(e) {
         _renderToolbar(tab);
     } else if (btn.dataset.action === 'unshare') tab.unshare?.(() => closeTab(tab.id));
     else if (btn.dataset.action === 'save') saveTab(tab, btn);
-    else if (btn.dataset.action === 'download-file') importOnce('./file_download.js').then(m => m.downloadFile(tab.filepath));
-    else if (btn.dataset.action === 'share-file') importOnce('./share_file.js').then(m => m.shareFileAsArtifact(tab.filepath));
+    else if (btn.dataset.action === 'share-menu') { e.stopPropagation(); importOnce('./preview_file_share.js').then(m => m.toggleShareMenu(btn, tab)); } // a click elsewhere closes a menu: this one is not elsewhere
 }
 
 /* ── Open / switch / close ─────────────────────────────────── */
