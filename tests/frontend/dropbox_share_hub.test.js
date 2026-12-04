@@ -63,18 +63,18 @@ const { JSDOM } = require('jsdom');
         `https://hub.example.test/other/srv_1/${hex}`, `https://hub.example.test/dropbox/share/srv_1/${hex}?x=1`, `https://hub.example.test/dropbox/share/srv_1/${'B'.repeat(64)}`, '', null]) {
         await open({ connected: false, hub: { offered: true, url: bad, flagged: false } });
         assert.ok(!find(/Share on Coral Hub/), 'not offered: ' + bad);
-        assert.match(text(), /Connect Dropbox in Settings/);
+        assert.match(text(), /isn.t connected on this computer/);
     }
     await open({ connected: false, hub: { offered: true, url: 'http://127.0.0.1:8421/dropbox/share/srv_1/' + hex, flagged: false } });
     assert.ok(find(/Share on Coral Hub/), 'a loopback development Hub may be http');
 
     // Not offered, tagged internal, or no hub field: the old sentence, or the internal one.
     await open({ connected: false, hub: { offered: false } });
-    assert.match(text(), /Connect Dropbox in Settings/);
+    assert.match(text(), /isn.t connected on this computer/);
     await open({ connected: false, hub: { offered: false, blocked: 'internal' } });
     assert.match(text(), /tagged internal is never sent through Coral Hub/);
     await open({ connected: false });
-    assert.match(text(), /Connect Dropbox in Settings/);
+    assert.match(text(), /isn.t connected on this computer/);
     assert.ok(!find(/Share on Coral Hub/));
 
     // A local Dropbox wins: its dialog says so, and a Hub view in the reply is ignored.
