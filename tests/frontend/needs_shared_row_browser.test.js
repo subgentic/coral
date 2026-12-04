@@ -42,9 +42,9 @@ const team = 'row-' + Date.now().toString(36);
                 const R = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 const TASKS = { 412: ['Cart summary responsive layout', 'review_pending', 'UI Dev', ${G.a}], 418: ['Copy pass for empty cart screen', 'completed', 'Designer', ${G.a}], 389: ['Rotate webhook signing key schedule', 'in_progress', 'Release Pilot', ${G.b}], 421: ['Conflict resolver for offline edits', 'in_progress', 'API Builder', ${G.c}], 430: ['Release notes for webhooks', 'pending', 'Release Pilot', ${G.b}] };
                 window.__addFile = (...a) => { items.push(file(...a)); return true; };
-                window.__taskReads = [];
+                window.__taskReads = []; window.__taskReadAt = [];
                 window.fetch = (url, opts = {}) => { const pageURL = new URL(String(url), location.href);
-                    if (pageURL.pathname === '/api/board/tasks' && pageURL.searchParams.has('id')) { window.__taskReads.push(pageURL.search); const ids = pageURL.searchParams.getAll('id').map(Number); return json({ tasks: ids.filter(i => TASKS[i]).map(i => ({ id: i, title: TASKS[i][0], status: TASKS[i][1], assigned_to: TASKS[i][2], goal_id: TASKS[i][3], board_id: '${team}' })) }); }
+                    if (pageURL.pathname === '/api/board/tasks' && pageURL.searchParams.has('id')) { window.__taskReads.push(pageURL.search); window.__taskReadAt.push(Date.now()); const ids = pageURL.searchParams.getAll('id').map(Number); return json({ tasks: ids.filter(i => TASKS[i]).map(i => ({ id: i, title: TASKS[i][0], status: TASKS[i][1], assigned_to: TASKS[i][2], goal_id: TASKS[i][3], board_id: '${team}' })) }); }
                     if (pageURL.pathname === '/api/team-artifacts') { const page = window.__reviewFixturePage(pageURL, location.href, { '${team}': items }); if (page) return json(page); }
                     if (pageURL.pathname === '/api/operator-asks') return json([
                         { board: '${team}', kind: 'ask', id: 41, asker: 'Orchestrator', text: 'Keep guest checkout enabled on the new mobile drawer?\\nAnalytics from the staging run show 38% of mobile shoppers check out without an account.', at: ago(14), goal_id: ${G.a}, goal_title: 'Checkout flow refresh for Q4 launch', task_id: 412, task_title: 'Cart summary responsive layout' },
@@ -52,13 +52,26 @@ const team = 'row-' + Date.now().toString(36);
                     const u = window.__reviewFixtureURL(String(url), location.origin); if (u.pathname === '/api/board/${team}/artifacts' && (opts.method || 'GET') === 'GET') return json({ project: '${team}', artifacts: items, has_more: false });
                     return R(url, opts); }; return true; })()`);
             const AGENT = { name: 'rp', session_id: '00000001-0000-4000-8000-0000000000bb', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Release Pilot', working_directory: '/repo/rp', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run: npm run migrate -- --dry-run --region staging-eu', waiting_since: new Date(Date.now() - 360000).toISOString(), board_project: team, board_subscriber: 'Release Pilot', board_task: { id: 389, status: 'in_progress', goal_id: G.b, goal_title: 'Usage alerts and billing webhooks', title: 'Rotate webhook signing key schedule', board: team }, sleeping: false };
+            // the files and the questions this fixture serves are read before Needs you draws: the page loaded with the server's own (none), and a read the test forced later drew the files
+            // after the rows were in, so Show tasks asked again for their tasks (task #24195). A real first load reads them before it draws; the list then asks for every task once.
+            await ev(`Promise.all([import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)), import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true))]).then(() => true)`);
             await ev(`(async () => { const { state } = await import(${S} + 'state.js'); const m = await import(${S} + 'inbox_tab.js'); state.liveSessions = [${JSON.stringify(AGENT)}]; m.updateInboxTab(); window.switchNavTab('hub-inbox'); await m.selectInboxTab('needs'); return true; })()`);
             await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-group-head.nl-goal').length === 3 && document.querySelectorAll('${T} .nl-row').length === 6`, `${at}three goals and six items`, 20000);
+            const rowsAt = Date.now(); // task #24195: the rows draw at once, only the task chips wait for the one read; the time to the chips is logged
             await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`);
             await waitFor(`document.querySelectorAll('${T} .nl-task').length === 4`, `${at}the four tasks the rows name, read after the first paint`, 10000).catch(async e => { console.error('task reads', await ev(`JSON.stringify([window.__taskReads, document.querySelectorAll('${T} .nl-task').length, [...document.querySelectorAll('${T} .nl-row')].map(r => r.dataset.depth + ' ' + r.textContent.slice(0, 60))])`)); throw e; });
-            await waitFor(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal .ir-status, ${T} .nl-task .ir-status')].every(s => s.textContent.trim()) && document.querySelectorAll('${T} .nl-task .ir-status .chip').length === 4`, `${at}each goal's state and each task's, read after the first paint`, 15000); await ev(framesJs(6));
-            if (w === 1280) assert.equal(await ev(`window.__taskReads.length`), 1, `${at}one request for every task the rows name ` + JSON.stringify(await ev(`window.__taskReads`)));
+            await waitFor(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal .ir-status, ${T} .nl-task .ir-status')].every(s => s.textContent.trim()) && document.querySelectorAll('${T} .nl-task .ir-status .chip').length === 4`, `${at}each goal's state and each task's, read after the first paint`, 15000);
+            console.log(`${at}task chips ${Date.now() - rowsAt} ms after the six rows`); await ev(framesJs(6));
+            if (w === 1280) {
+                assert.equal(await ev(`window.__taskReads.length`), 1, `${at}one request for every task the rows name ` + JSON.stringify(await ev(`window.__taskReads`)));
+                assert.deepEqual(await ev(`new URLSearchParams(window.__taskReads[0]).getAll('id').map(Number).sort((a, b) => a - b)`), [389, 412, 418, 421], `${at}the one request names the four tasks: the agent's, the questions' and the files' rows, drawn apart on a loaded machine, wait for each other (task #24195)`);
+                // spec 11: three polls ask nothing more (here, not after the hovers: the answers are kept 60 s, and a loaded machine can spend that long on the hovers)
+                for (let k = 0; k < 3; k++) { await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(framesJs(4)); }
+                await new Promise(r => setTimeout(r, 2200)); // sleep-ok: proving a negative, no task read comes inside taskFacts' 2 s window
+                assert.equal(await ev(`document.querySelectorAll('${T} .nl-task').length`), 4, `${at}after three polls the task rows are still there`);
+                assert.equal(await ev(`window.__taskReads.length`), 1, `${at}three polls within the minute ask nothing`);
+            }
             const rest = await ev(M.readRowsJs(T)), heads = rest.filter(r => /nl-group-head/.test(r.cls)), tasks = rest.filter(r => /nl-task/.test(r.cls)), items = rest.filter(r => /nl-row/.test(r.cls));
             M.assertRowNames(rest, at);
             assert.equal(await ev(`document.querySelectorAll('${T} .ir-brief').length`), 0, `${at}no Done-when brief under a goal in Needs you (mock v4)`);
@@ -83,16 +96,11 @@ const team = 'row-' + Date.now().toString(36);
                 for (const sel of ['.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 }); await ev('document.activeElement?.blur(); true'); await ev(framesJs(4));
-                // spec 11: one request a computer after the first paint; three polls ask nothing more
-                assert.equal(await ev(`window.__taskReads.length`), 1, `${at}one request for every task the rows name ` + JSON.stringify(await ev(`window.__taskReads`)));
-                for (let k = 0; k < 3; k++) { await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(framesJs(4)); }
-                await new Promise(r => setTimeout(r, 2200)); // sleep-ok: proving a negative, no task read comes inside taskFacts' 2 s window
-                assert.equal(await ev(`document.querySelectorAll('${T} .nl-task').length`), 4, `${at}after three polls the task rows are still there`);
-                assert.equal(await ev(`window.__taskReads.length`), 1, `${at}three polls within the minute ask nothing`);
-                // a row with a new task arrives: one more request, naming only that task
+                // a row with a new task arrives: one more request, naming that task (and, past the 60 s the answers are kept, the others again)
+                const kept = await ev(`Date.now() - window.__taskReadAt[0] < 55e3`), readsBefore = await ev(`window.__taskReads.length`);
                 await ev(`(window.__addFile(4, 'release-notes.md', 2, ${G.b}, 'Usage alerts and billing webhooks', 430, 'Release notes for webhooks', 'Release Pilot', 'Read before the tag?'), import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true))`);
-                await waitFor(`window.__taskReads.length === 2`, `${at}the new task is asked for`, 8000);
-                assert.deepEqual(await ev(`new URLSearchParams(window.__taskReads[1]).getAll('id')`), ['430'], `${at}only the new task's id`);
+                await waitFor(`window.__taskReads.slice(${readsBefore}).some(q => new URLSearchParams(q).getAll('id').includes('430'))`, `${at}the new task is asked for`, 8000);
+                if (kept) assert.deepEqual(await ev(`window.__taskReads.slice(1).map(q => new URLSearchParams(q).getAll('id')).find(ids => ids.includes('430'))`), ['430'], `${at}only the new task's id, in one more request`);
             } else {
                 M.assertPhoneStrip(rest, at);
                 assert.ok(await ev(`(() => { const heads = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')]; return heads.length > 0 && heads.every(h => !h.querySelector('[data-ir-ctl=select], input[type=checkbox]')); })()`), `${at}no checkbox on a goal's head on a phone either (task #24167)`);
@@ -130,11 +138,15 @@ const team = 'row-' + Date.now().toString(36);
                 await ev(`document.querySelector('${T} .nl-summary .btn-quiet:last-child')?.click(); true`);
             }
             if (!mobile) { // Show tasks Off: no task rows, each item one level in with its task named on its line; nothing is asked
-                const before = await ev(`window.__taskReads.length`);
                 assert.equal(await ev(`document.querySelectorAll('.nl-show-tasks').length + ':' + document.querySelectorAll('.nl-visible-group:not(.nl-show-tasks)').length`), '1:1', `${at}one Group by and one Show tasks after many draws`);
                 await ev(`(() => { const b = document.querySelector('.nl-show-tasks > button'); b.click(); return true; })()`);
                 await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length === 7`, `${at}Off: no task rows`, 8000);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row')].every(r => r.dataset.depth === '1' && /task #\\d+/.test(r.textContent))`), `${at}Off: each item one level in, its task on its line`);
+                // a read a draw scheduled while On still goes (on a loaded machine the 60 s the answers are kept can run out during the test, task #24195); after that, Off asks nothing, polls too
+                await new Promise(r => setTimeout(r, 2200)); // sleep-ok: lets a read scheduled before Off (2 s at most) go
+                const before = await ev(`window.__taskReads.length`);
+                for (let k = 0; k < 3; k++) { await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(framesJs(4)); }
+                await new Promise(r => setTimeout(r, 2200)); // sleep-ok: proving a negative, no task read comes inside taskFacts' 2 s window
                 assert.equal(await ev(`window.__taskReads.length`), before, `${at}Off asks nothing`); assert.equal(await ev(`[...document.querySelectorAll('.nl-show-tasks > button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false', `${at}the button says Off`);
                 await ev(`localStorage.removeItem('coral-inbox-needs-show-tasks'); true`);
             }
