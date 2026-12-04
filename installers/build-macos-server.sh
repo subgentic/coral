@@ -23,6 +23,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 stage=$(mktemp -d "${TMPDIR:-/tmp}/coral-macserver.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 pkg="$stage/pkg"; mkdir -p "$pkg" "$out"
+out=$(cd "$out" && pwd) # absolute: the tarball is written from inside "$pkg", and the workflow passes a relative OUT_DIR (dist/server)
 for cmd in $COMMANDS; do
   cp "$slice/$cmd" "$pkg/$cmd"
 done
