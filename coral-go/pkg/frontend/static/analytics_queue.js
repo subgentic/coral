@@ -40,6 +40,28 @@ export function queueModel(data) {
     return { before, since, live, waitUnavailable, days, rows, cutDay, cutWhen: `${cutDay} ${cutTime}`, resources: data.resources || [], agents: data.by_agent || [], patterns: data.by_pattern || [], hasHistory: !!data.history, hasQueue: data.queue !== false };
 }
 
+/** The Spread panel's content (task #24213): the same numbers as `coral-board resource spread`, from the `spread` part of the read. Null when the read has none (the queue's own record is not open). */
+export function spreadModel(sp) {
+    if (!sp) return null;
+    const boxes = sp.boxes || [], waits = sp.long_waits || [], falls = sp.fallbacks || [];
+    const kinds = b => Object.entries(b.by_kind || {}).sort(([a], [c]) => a.localeCompare(c)).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
+    const rows = boxes.map(b => [b.box, `${b.held} of ${b.slots}`, D.fmtCount(b.runs), kinds(b)]);
+    const lines = [
+        { ok: !!sp.accepted_boxes, text: `Test commands ran on ${sp.boxes_used || 0} computer${sp.boxes_used === 1 ? '' : 's'} (the goal is 3 or more).` },
+        { ok: !!sp.accepted_waits, text: waits.length ? `${waits.length} ${waits.length === 1 ? 'wait' : 'waits'} over 5 minutes while a capable, healthy computer had a free slot: ${waits.slice(0, 3).map(w => `${w.resource} ${Math.round(w.waited_s / 60)} min, ${w.free_box} was free`).join('; ')}.` : 'No wait over 5 minutes while a capable, healthy computer had a free slot.' },
+        { ok: !!sp.accepted_falls, text: falls.length ? `${falls.length} ${falls.length === 1 ? 'run' : 'runs'} fell back to a heavier queue after a setup fault.` : `No run fell back to a heavier queue after a setup fault (${sp.setup_faults || 0} ${sp.setup_faults === 1 ? 'fault' : 'faults'}).` },
+    ];
+    return { rows, lines };
+}
+
+/** The three results as a list of words ("Met:" / "Not met:", never colour alone). */
+export function spreadLines(sm) {
+    const lines = el('ul', 'atab-spread-lines');
+    lines.setAttribute('aria-label', 'Spread results');
+    for (const l of sm.lines) lines.append(el('li', l.ok ? 'atab-good' : 'atab-bad', (l.ok ? 'Met: ' : 'Not met: ') + l.text));
+    return lines;
+}
+
 function pending(text) { const n = el('p', 'atab-pending'); n.append(el('b', null, 'Collecting. '), document.createTextNode(text)); return n; }
 
 /** The page's content for one read: an array of nodes. */
@@ -52,6 +74,11 @@ export function drawQueue(data, phone) {
         { label: 'Slot-request posts, since', value: q.live ? rateWords(q.since, q.since.slot_posts, q.since.slot_posts_per_day, 'posts') : 'Not yet', delta: less(q.since.slot_posts_per_day, q.before.slot_posts_per_day), good: q.since.slot_posts_per_day <= q.before.slot_posts_per_day ? true : false, note: `before: ${rateWords(q.before, q.before.slot_posts, q.before.slot_posts_per_day, 'posts')}` },
         { label: 'Median wait for a slot, since', value: q.waitUnavailable ? 'Unavailable' : q.live && q.since.wait_samples ? minWords(q.since.wait_median_min) : 'No samples', note: q.waitUnavailable ? 'the queue’s own record is not available on this computer' : q.before.wait_samples ? `before: about ${minWords(q.before.wait_median_min)} (an estimate)` : 'before: no samples' },
     ]));
+    const sm = spreadModel(data.spread);
+    if (sm) {
+        out.push(V.panel('Spread across computers', 'the last 4 hours: each computer’s slots held now and its runs',
+            sm.rows.length ? V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }) : say('No computer is defined on this computer.', true), spreadLines(sm)));
+    }
     out.push(V.panel('Before and after the queue', `the queue went live ${q.cutWhen} UTC`,
         V.plainTable(['Measure', `Before (${q.before.days || 0} days)`, q.live ? `Since (${q.since.days} days)` : 'Since'], q.rows, { right: [1, 2], label: 'Before and after the resource queue' }),
         say('Before the queue the numbers are read from the team’s own HEAVY RUN START and END posts and from posts asking for a slot, so they are estimates. Since the queue the wait is the queue’s own record.')));

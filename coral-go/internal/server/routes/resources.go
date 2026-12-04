@@ -70,15 +70,16 @@ type entryView struct {
 }
 
 type resourceView struct {
-	Prelude  string   `json:"prelude,omitempty"` // #24199: the box's setup line, the Operator's text
-	Name     string   `json:"name"`
-	Slots    int      `json:"slots"`
-	Machine  string   `json:"machine,omitempty"`
-	Where    string   `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
-	MaxLease int      `json:"max_lease_seconds"`
-	Members  []string `json:"members,omitempty"` // a pool: its members, in the order they are tried
-	Allowed  []string `json:"allowed,omitempty"`
-	Match    []string `json:"match,omitempty"`
+	Prelude    string   `json:"prelude,omitempty"`     // #24199: the box's setup line, the Operator's text; shown to the Operator at this computer only (#24213)
+	HasPrelude bool     `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
+	Name       string   `json:"name"`
+	Slots      int      `json:"slots"`
+	Machine    string   `json:"machine,omitempty"`
+	Where      string   `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
+	MaxLease   int      `json:"max_lease_seconds"`
+	Members    []string `json:"members,omitempty"` // a pool: its members, in the order they are tried
+	Allowed    []string `json:"allowed,omitempty"`
+	Match      []string `json:"match,omitempty"`
 	// Description is the resource's own how-to (#17560); Stats the machine as it is now (a minute old at most). Plain text: the page and the CLI escape it.
 	Description string            `json:"description,omitempty"`
 	Facts       map[string]string `json:"facts,omitempty"` // #17586: what the box can run (os, go, cores ...), its weight when work is spread, and what a pool's commands need of a member
@@ -156,6 +157,7 @@ func (h *ResourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, st := range h.M.Queue().All() {
 		out = append(out, viewStatus(st))
 	}
+	hidePrelude(r, out)
 	h.addGoals(r.Context(), out)
 	h.addStuck(out)
 	h.addMachines(out)
@@ -259,6 +261,7 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	one := []resourceView{viewStatus(st)}
+	hidePrelude(r, one)
 	h.addStuck(one)
 	h.addMachines(one) // a pool's holds say which machine they are on here too (#13751)
 	h.addStats(one)
@@ -498,10 +501,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) and the box's `prelude` (shell text its runs start with) are the Operator's alone, at this computer: never an Orchestrator,
 	// never a request that came through the Hub (Security's MUSTs on steps 1 and 4, tasks #24198 and #24199). An Orchestrator who redefines the box keeps the values it has; asking to change one is refused.
 	old, _ := h.M.Queue().Status(name)
-	operatorHere := func() bool {
-		a := callerActor(r)
-		return a.Kind == ActorOperator && a.IsOperator() && r.Header.Get(tunnel.ViaHeader) == ""
-	}
+	operatorHere := func() bool { return operatorAtThisComputer(r) }
 	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !operatorHere() {
 		if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
 			writeError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
@@ -525,7 +525,86 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, _ := h.M.Queue().Status(name)
-	writeJSON(w, http.StatusOK, viewStatus(st))
+	one := []resourceView{viewStatus(st)}
+	hidePrelude(r, one)
+	writeJSON(w, http.StatusOK, one[0])
+}
+
+// Spread answers GET /api/resources/spread?since=4h (task #24213): the spread report, names and counts only, from the queue's history and its state now. The computer owner's alone, like the list.
+func (h *ResourcesHandler) Spread(w http.ResponseWriter, r *http.Request) {
+	if refuseNonOwner(w, r) {
+		return
+	}
+	since := 4 * time.Hour
+	if v := r.URL.Query().Get("since"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 || d > resources.HistoryDays*24*time.Hour {
+			errBadRequest(w, "since is a length of time such as 4h, at most the record's length")
+			return
+		}
+		since = d
+	}
+	hist := h.M.History()
+	if hist == nil {
+		writeError(w, http.StatusServiceUnavailable, "no_history", "the queue's own record is not open on this computer")
+		return
+	}
+	h.reap()
+	hist.Flush()
+	now := time.Now().UTC()
+	evs, err := hist.Events(now.Add(-since), now.Add(time.Minute))
+	if err != nil {
+		errInternalServer(w, "the read failed")
+		return
+	}
+	rep := resources.BuildSpread(evs, h.M.Queue().All(), now.Add(-since), now)
+	rep.Dropped = hist.Dropped()
+	writeJSON(w, http.StatusOK, rep)
+}
+
+// operatorAtThisComputer is the Operator's own request here: not an Orchestrator, not an agent, not a request through the Hub.
+func operatorAtThisComputer(r *http.Request) bool {
+	a := callerActor(r)
+	return a.Kind == ActorOperator && a.IsOperator() && r.Header.Get(tunnel.ViaHeader) == ""
+}
+
+// hidePrelude keeps a box's setup line (shell text) out of every view but the Operator's own: the others see only that there is one (task #24213, QA 2's SHOULD on #24199). The run that needs it asks for it with Prelude.
+func hidePrelude(r *http.Request, views []resourceView) {
+	if operatorAtThisComputer(r) {
+		return
+	}
+	for i := range views {
+		if views[i].Prelude != "" {
+			views[i].HasPrelude, views[i].Prelude = true, ""
+		}
+	}
+}
+
+// Prelude answers POST /api/resources/{name}/prelude: the box's setup line, to the agent that holds a slot on that box right now (it is what its run starts with) and to nobody else.
+func (h *ResourcesHandler) Prelude(w http.ResponseWriter, r *http.Request) {
+	_, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	name := chi.URLParam(r, "name")
+	for _, st := range h.M.Queue().All() {
+		for _, e := range st.Holders {
+			box := e.Member
+			if box == "" {
+				box = st.Resource.Key
+			}
+			if box == name && e.Agent == who {
+				b, err := h.M.Queue().Status(name)
+				if err != nil {
+					h.fail(w, err)
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]string{"prelude": b.Resource.Prelude})
+				return
+			}
+		}
+	}
+	writeError(w, http.StatusForbidden, "not_holder", "only an agent holding a slot on that box is told its setup line")
 }
 
 // Remove answers DELETE /api/resources/{name}.

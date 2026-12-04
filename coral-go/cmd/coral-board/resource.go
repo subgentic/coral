@@ -46,6 +46,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
   resource remove <name>                          The Operator or an Orchestrator
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
+  resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
   resource route [--usual | -- <command>]          Dry run, nothing is claimed or run: which resource the shell hook would claim for a command (or for the usual test commands), and why`
 
 // resourcePoll is how often a waiting claim looks again; a test shortens it.
@@ -91,6 +92,8 @@ func cmdResource() {
 		resourceKick(rest)
 	case "route":
 		resourceRoute(rest)
+	case "spread":
+		resourceSpread(rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown resource command: "+sub)
 		fmt.Fprintln(os.Stderr, resourceUsageText)

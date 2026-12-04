@@ -365,7 +365,7 @@ func preludeOf(member string) string {
 	if member == "" {
 		return ""
 	}
-	data, status, err := resourceCall("GET", "/"+url.PathEscape(member), nil)
+	data, status, err := resourceCall("POST", "/"+url.PathEscape(member)+"/prelude", map[string]string{"subscriber_id": resolveSubscriberID()})
 	if err != nil || status != http.StatusOK {
 		return ""
 	}

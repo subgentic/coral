@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,31 +69,40 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	assert.NotEqual(t, 0, code, "the cache is read-only")
 
 	// a cache that does not match its manifest is thrown away and built again, never used
-	entries, _ := filepath.Glob(filepath.Join(cfg.NodeCacheRoot, "*", "node_modules", "left-pad", "index.js"))
-	require.Len(t, entries, 1)
+	entries := []string{currentCacheFile(t, cfg.NodeCacheRoot)}
+	firstGen := filepath.Dir(filepath.Dir(filepath.Dir(entries[0])))
 	require.NoError(t, os.Chmod(entries[0], 0o644))
 	require.NoError(t, os.WriteFile(entries[0], []byte("evil\n"), 0o644))
 	_, out, _ = runWith(t, dir, cfg, nodeMark+"cat tests/frontend/node_modules/left-pad/index.js", "")
 	assert.Equal(t, 2, builds, "rebuilt")
 	assert.Contains(t, out, "module.exports=1")
 	assert.NotContains(t, out, "evil")
+	_, err := os.Stat(firstGen)
+	assert.NoError(t, err, "the replaced generation stays for the slots still linked to it: a new one was built and the name swapped")
+	entries = []string{currentCacheFile(t, cfg.NodeCacheRoot)}
+	assert.NotEqual(t, firstGen, filepath.Dir(filepath.Dir(filepath.Dir(entries[0]))))
 
 	// a run that changes a file AND rewrites a manifest in the cache folder gains nothing: the digest lives outside it
 	require.NoError(t, os.Chmod(entries[0], 0o644))
 	require.NoError(t, os.WriteFile(entries[0], []byte("evil2\n"), 0o644))
-	cd := filepath.Dir(filepath.Dir(filepath.Dir(entries[0])))
-	_ = cd
-	for _, m := range []string{"manifest.json", "../manifest.json"} {
-		_ = os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(entries[0])), m), []byte(`{"lock":"x","entries":[]}`), 0o644)
+	gd := filepath.Dir(filepath.Dir(filepath.Dir(entries[0])))
+	for _, m := range []string{"manifest.json", "node_modules/manifest.json"} {
+		_ = os.WriteFile(filepath.Join(gd, m), []byte(`{"lock":"x","entries":[]}`), 0o644)
 	}
 	_, out, _ = runWith(t, dir, cfg, nodeMark+"cat tests/frontend/node_modules/left-pad/index.js", "")
 	assert.Equal(t, 3, builds, "rebuilt after the file and a manifest copy in the cache were both changed")
 	assert.NotContains(t, out, "evil2")
 
+	// a changed mode alone (a file made writable) is a changed cache
+	entries = []string{currentCacheFile(t, cfg.NodeCacheRoot)}
+	require.NoError(t, os.Chmod(entries[0], 0o644))
+	runWith(t, dir, cfg, "true", "")
+	assert.Equal(t, 4, builds, "the manifest records modes")
+
 	// another lockfile is another cache
 	dir2 := nodeRepo(t, `{"lockfileVersion":3,"other":1}`+"\n")
 	runWith(t, dir2, cfg, nodeMark+"true", "")
-	assert.Equal(t, 4, builds)
+	assert.Equal(t, 5, builds)
 }
 
 func TestTheNodeCacheNeverTakesAHashFromTheHeaderAndAFailedBuildIsTheBoxsFault(t *testing.T) {
@@ -175,4 +185,32 @@ func TestAGoOnlyCommandNeverBuildsTheNodeCache(t *testing.T) {
 	for _, c := range []string{"node run_cdp_suites.mjs", "cd tests/frontend && npm ci && node x.mjs", "npm run test:cloud", "bash -c 'npx vitest'", ": node; true"} {
 		assert.True(t, usesNode(c), c)
 	}
+}
+
+// currentCacheFile is left-pad's index.js in the generation the cache's name points at now.
+func currentCacheFile(t *testing.T, root string) string {
+	t.Helper()
+	des, err := os.ReadDir(root)
+	require.NoError(t, err)
+	for _, d := range des {
+		if d.Type()&os.ModeSymlink != 0 && !strings.HasPrefix(d.Name(), ".") {
+			real, err := filepath.EvalSymlinks(filepath.Join(root, d.Name()))
+			require.NoError(t, err)
+			return filepath.Join(real, "node_modules", "left-pad", "index.js")
+		}
+	}
+	t.Fatal("no cache name in " + root)
+	return ""
+}
+
+// Task #24213: npm ci that fails because the BOX cannot run it is a box fault (closes the box, retries); a failure of the run's own lockfile is the run's.
+func TestClassifyNpmTellsBoxFaultsFromRunFaults(t *testing.T) {
+	boxy := []string{"npm ERR! ENOSPC: no space left on device, write", "sh: npm: command not found", "EACCES: permission denied, mkdir '/x'"}
+	for _, tail := range boxy {
+		var rf *RunFault
+		assert.False(t, errors.As(classifyNpm(errors.New("exit status 1"), tail), &rf), tail)
+	}
+	var rf *RunFault
+	assert.True(t, errors.As(classifyNpm(errors.New("exit status 1"), "npm ERR! `npm ci` can only install with an existing package-lock.json"), &rf))
+	assert.True(t, errors.As(classifyNpm(errors.New("exit status 1"), "npm ERR! 404 Not Found - GET https://registry.npmjs.org/no-such-pkg"), &rf))
 }

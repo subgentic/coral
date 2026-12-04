@@ -139,6 +139,7 @@ type Event struct {
 	Held     time.Duration // released, kicked, expired and gone while holding: time held
 	Why      string        // #14222: on an end event, why the hold or place ended: released (the agent), call ended, idle, lease (ran out), gone (the session ended), cap, kicked (a person), away (a kept place nobody came back to), left, resource removed. "" for the other kinds
 	Renews   int           // on an end event: how many times the hold's lease was renewed
+	Member   string        // task #24213: on a pool entry's events, the machine it was granted ("" while waiting); on "unhealthy", the machine a setup fault closed
 }
 
 // note records an event of e, to be told to the sink after the lock is let go.
@@ -153,7 +154,7 @@ func (q *Queue) noteWhy(kind, why string, e *Entry) {
 	if q.cfg.OnEvent == nil {
 		return
 	}
-	ev := Event{At: now, Kind: kind, Resource: e.Resource, Agent: e.Agent, Task: e.Task, Entry: e.ID, Via: e.Via, Pattern: e.Pattern, Why: why}
+	ev := Event{At: now, Kind: kind, Resource: e.Resource, Agent: e.Agent, Task: e.Task, Entry: e.ID, Via: e.Via, Pattern: e.Pattern, Why: why, Member: e.Member}
 	if why != "" {
 		ev.Renews = e.Renews
 	}
@@ -714,6 +715,9 @@ func (q *Queue) MarkUnhealthy(pool, agent string, d time.Duration) (string, erro
 		q.sick = map[string]time.Time{}
 	}
 	q.sick[e.Member] = q.now().Add(d)
+	if q.cfg.OnEvent != nil {
+		q.pend = append(q.pend, Event{At: q.now(), Kind: "unhealthy", Resource: pool, Agent: agent, Entry: e.ID, Member: e.Member, Held: d})
+	}
 	return e.Member, nil
 }
 

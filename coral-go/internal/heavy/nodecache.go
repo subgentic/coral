@@ -14,13 +14,18 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 )
 
-// The box's node_modules cache (task #24199, Security's MUST 5): one folder per package-lock.json (by the SHA-256 of the lockfile the wrapper reads itself, and the box's OS and CPU), built once by
-// `npm ci --ignore-scripts` in a folder of the wrapper's own, then made read-only and recorded in a manifest (every file's size and SHA-256, every link's target). Each run gets a LINK to it, not a copy, and the
-// manifest is checked before every use: a cache that no longer matches is thrown away and built again, so what one run changed is never what the next one uses. The mode bits stop a command from writing
-// into it; the same account could chmod them back, which is why the manifest check, not the bits, is what a run relies on.
+// The box's node_modules cache (task #24199, Security's MUST 5): one cache per package-lock.json (by the SHA-256 of the lockfile the wrapper reads itself, and the box's OS and CPU), built once by
+// `npm ci --ignore-scripts` in a folder of the wrapper's own, then made read-only and recorded in a manifest (every file's size, mode and SHA-256, every link's target). Each run gets a LINK to it, not a copy, and the
+// manifest is checked before every use: a cache that no longer matches is not used. A fresh generation is built and the cache's name swapped to it with one rename (task #24213), so a slot still running on the
+// old one keeps it; replaced generations are deleted a day later. The mode bits stop a command from writing into the cache.
+//
+// RESIDUAL RISK, accepted by Security: the manifest (the digest that vouches for the cache) sits in .manifests/ beside the caches, in the same box account a run's command runs as. That account could change the
+// folder's mode and rewrite a cache AND its manifest together, so a command that does that poisons the later runs of the same lockfile on that box. The manifest keeps a run from changing the cache by accident or by
+// editing a file alone; closing the account-level gap means keeping the digest off the box, on the Mac that sends the run (it already holds the lockfile), and sending it in the header: a later change, not this one.
 
 // manifestDirName is the folder, beside the caches, that holds each cache's manifest. A manifest is the cache's digest, so it is kept OUTSIDE the cache folder (a run that edits a file there cannot also rewrite
 // the record that vouches for it), in a folder no run is told about, mode 0500 with 0400 files (Security's MUST 1, task #24199).
@@ -33,7 +38,8 @@ func (e *RunFault) Error() string { return e.Msg }
 
 type manifestEntry struct {
 	Path   string `json:"path"`
-	Kind   string `json:"kind"` // "file", "dir" or "link"
+	Kind   string `json:"kind"`           // "file", "dir" or "link"
+	Mode   uint32 `json:"mode,omitempty"` // the permission bits of a file or folder (a changed mode is a changed cache)
 	Size   int64  `json:"size,omitempty"`
 	SHA256 string `json:"sha256,omitempty"`
 	Target string `json:"target,omitempty"`
@@ -79,13 +85,21 @@ func buildManifest(root, lock string) (manifest, error) {
 			}
 			m.Entries = append(m.Entries, manifestEntry{Path: rel, Kind: "link", Target: t})
 		case d.IsDir():
-			m.Entries = append(m.Entries, manifestEntry{Path: rel, Kind: "dir"})
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			m.Entries = append(m.Entries, manifestEntry{Path: rel, Kind: "dir", Mode: uint32(info.Mode().Perm())})
 		case d.Type().IsRegular():
 			sum, size, err := fileSum(p)
 			if err != nil {
 				return err
 			}
-			m.Entries = append(m.Entries, manifestEntry{Path: rel, Kind: "file", Size: size, SHA256: sum})
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			m.Entries = append(m.Entries, manifestEntry{Path: rel, Kind: "file", Size: size, SHA256: sum, Mode: uint32(info.Mode().Perm())})
 		default:
 			return fmt.Errorf("%s: not a file, folder or link", rel)
 		}
@@ -160,6 +174,21 @@ func removeAll(root string) error {
 // puts a stand-in in Config.NpmCI.
 type NpmCI func(ctx context.Context, dir, prelude string, env []string) error
 
+// classifyNpm says whose fault a failed `npm ci` is: the BOX's when npm is not there (exit 127, "not found") or the disk or the folder is not usable ("no space left", "permission denied" on the cache folder, a read-only
+// file system); the box then closes for a while and the run goes to another one. Anything else (a lockfile that does not install, a missing package, a registry refusing a name) is the run's own files' fault: refused with
+// the reason, no mark on the box, no retry (task #24213, the follow-up to #24199's review). Network errors are the run's too: another box would see the same registry.
+func classifyNpm(err error, tail string) error {
+	low := strings.ToLower(tail)
+	var ee *exec.ExitError
+	exit127 := errors.As(err, &ee) && ee.ExitCode() == 127
+	for _, w := range []string{"no space left", "enospc", "read-only file system", "erofs", "eacces", "permission denied", "command not found", "npm: not found", "enoent: no such file or directory, mkdir"} {
+		if exit127 || strings.Contains(low, w) {
+			return fmt.Errorf("npm ci: %v: %s", err, oneLine(tail)) // the box's
+		}
+	}
+	return &RunFault{Msg: fmt.Sprintf("npm ci: %v: %s", err, oneLine(tail))}
+}
+
 func defaultNpmCI(shell string) NpmCI {
 	return func(ctx context.Context, dir, prelude string, env []string) error {
 		cmd := exec.CommandContext(ctx, shell, "-c", prelude+"\nnpm ci --ignore-scripts --no-audit --no-fund")
@@ -169,7 +198,7 @@ func defaultNpmCI(shell string) NpmCI {
 			if len(tail) > 300 {
 				tail = tail[len(tail)-300:]
 			}
-			return &RunFault{Msg: fmt.Sprintf("npm ci: %v: %s", err, oneLine(tail))}
+			return classifyNpm(err, tail)
 		}
 		return nil
 	}
@@ -198,14 +227,13 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return err
 	}
-	cacheDir := filepath.Join(root, key)
+	linkName := filepath.Join(root, key) // a symlink to the current generation folder (key.g<time>); a run links to the generation itself, so swapping the name never moves what a running slot uses
 	mdir := filepath.Join(root, manifestDirName)
 	if err := os.MkdirAll(mdir, 0o700); err != nil {
 		return err
 	}
-	manifestPath := filepath.Join(mdir, key+".json")
-	lock := cacheDir + ".lock"
-	// one builder at a time per lockfile: the others wait for the folder to appear
+	lock := linkName + ".lock"
+	// one builder at a time per lockfile: the others wait
 	for i := 0; ; i++ {
 		if err := os.Mkdir(lock, 0o700); err == nil {
 			break
@@ -224,57 +252,95 @@ func ensureNodeModules(ctx context.Context, cfg Config, runDir, nodeDir, prelude
 		}
 	}
 	defer os.Remove(lock)
-	if _, err := os.Stat(cacheDir); err == nil {
-		if why := verifyCache(cacheDir, manifestPath); why != "" {
-			if err := removeAll(cacheDir); err != nil { // what a run changed is never used again
-				return err
-			}
-			_ = os.Chmod(mdir, 0o700)
-			_ = os.Remove(manifestPath)
+	gen := ""
+	if t, err := os.Readlink(linkName); err == nil {
+		gen = filepath.Base(t)
+		if why := verifyCache(filepath.Join(root, gen), filepath.Join(mdir, gen+".json")); why != "" {
+			gen = "" // what a run changed is never used again: a NEW generation is built and the name swapped to it; the old one stays for the slots that already link to it, and goes later
 		}
 	}
-	if _, err := os.Stat(cacheDir); err != nil {
-		tmp, err := os.MkdirTemp(root, ".build-")
+	if gen == "" {
+		var err error
+		if gen, err = buildGeneration(ctx, cfg, root, mdir, linkName, key, src, sum, prelude, env); err != nil {
+			return err
+		}
+	}
+	collectGenerations(root, mdir, key, gen)
+	return os.Symlink(filepath.Join(root, gen, "node_modules"), link)
+}
+
+// generationKeep is how long a replaced generation stays before it is deleted (a run may link to it for as long as its time limit).
+const generationKeep = 24 * time.Hour
+
+// buildGeneration runs `npm ci` in a folder of the wrapper's own, records the manifest outside the cache, makes the tree read-only and swaps the cache's name to it with one rename. It returns the generation's folder name.
+func buildGeneration(ctx context.Context, cfg Config, root, mdir, linkName, key, src, sum, prelude string, env []string) (string, error) {
+	tmp, err := os.MkdirTemp(root, ".build-")
+	if err != nil {
+		return "", err
+	}
+	defer removeAll(tmp)
+	for _, n := range []string{"package.json", "package-lock.json"} {
+		b, err := os.ReadFile(filepath.Join(src, n))
 		if err != nil {
-			return err
+			return "", err
 		}
-		defer removeAll(tmp)
-		for _, n := range []string{"package.json", "package-lock.json"} {
-			b, err := os.ReadFile(filepath.Join(src, n))
-			if err != nil {
-				return err
-			}
-			if err := os.WriteFile(filepath.Join(tmp, n), b, 0o600); err != nil {
-				return err
-			}
+		if err := os.WriteFile(filepath.Join(tmp, n), b, 0o600); err != nil {
+			return "", err
 		}
-		npm := cfg.NpmCI
-		if npm == nil {
-			npm = defaultNpmCI(cfg.Shell)
+	}
+	npm := cfg.NpmCI
+	if npm == nil {
+		npm = defaultNpmCI(cfg.Shell)
+	}
+	if err := npm(ctx, tmp, prelude, env); err != nil {
+		return "", err
+	}
+	for _, n := range []string{"package.json", "package-lock.json"} {
+		_ = os.Remove(filepath.Join(tmp, n))
+	}
+	if err := makeReadOnly(tmp); err != nil {
+		return "", err
+	}
+	m, err := buildManifest(filepath.Join(tmp, "node_modules"), sum) // after the modes are set: the manifest records them
+	if err != nil {
+		return "", err
+	}
+	raw, _ := json.Marshal(m)
+	gen := fmt.Sprintf("%s.g%d", key, time.Now().UnixNano())
+	_ = os.Chmod(mdir, 0o700)
+	err = os.WriteFile(filepath.Join(mdir, gen+".json"), raw, 0o400)
+	_ = os.Chmod(mdir, 0o500)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, filepath.Join(root, gen)); err != nil {
+		return "", err
+	}
+	swap := filepath.Join(root, ".swap-"+gen)
+	if err := os.Symlink(gen, swap); err != nil {
+		return "", err
+	}
+	if err := os.Rename(swap, linkName); err != nil {
+		_ = os.Remove(swap)
+		return "", err
+	}
+	return gen, nil
+}
+
+// collectGenerations deletes this key's generations other than the current one that are older than generationKeep, with their manifests.
+func collectGenerations(root, mdir, key, current string) {
+	old, _ := filepath.Glob(filepath.Join(root, key+".g*"))
+	for _, g := range old {
+		name := filepath.Base(g)
+		if name == current {
+			continue
 		}
-		if err := npm(ctx, tmp, prelude, env); err != nil {
-			return err
+		if st, err := os.Stat(g); err != nil || time.Since(st.ModTime()) < generationKeep {
+			continue
 		}
-		m, err := buildManifest(filepath.Join(tmp, "node_modules"), sum)
-		if err != nil {
-			return err
-		}
-		raw, _ := json.Marshal(m)
-		for _, n := range []string{"package.json", "package-lock.json"} {
-			_ = os.Remove(filepath.Join(tmp, n))
-		}
-		if err := makeReadOnly(tmp); err != nil {
-			return err
-		}
+		_ = removeAll(g)
 		_ = os.Chmod(mdir, 0o700)
-		_ = os.Remove(manifestPath)
-		if err := os.WriteFile(manifestPath, raw, 0o400); err != nil {
-			return err
-		}
+		_ = os.Remove(filepath.Join(mdir, name+".json"))
 		_ = os.Chmod(mdir, 0o500)
-		if err := os.Rename(tmp, cacheDir); err != nil {
-			return err
-		}
 	}
-	return os.Symlink(filepath.Join(cacheDir, "node_modules"), link)
 }
