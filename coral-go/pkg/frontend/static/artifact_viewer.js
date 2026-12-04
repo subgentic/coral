@@ -43,6 +43,8 @@ const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, load
     Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css')])
 ]);
 
+const { attachArtifactZoom } = await importOnce('./artifact_zoom.js');
+
 const HEX_RE = /^[a-f0-9]{64}$/;
 let _dialog = null;
 let _onClose = null;
@@ -271,6 +273,7 @@ function _build() {
     const syncMarkUp = () => { d.querySelector('.artifact-viewer-markup').hidden = d.querySelector('.artifact-viewer-markup-item').hidden = !(_isPicture && _canWrite); };
     d._markUp = { picture: on => { _isPicture = on; syncMarkUp(); }, write: on => { _canWrite = on; syncMarkUp(); } };
     _comments = attachComments(d, d.querySelector('.artifact-viewer-body'), d.querySelector('.artifact-viewer-main'), { inlineWhole: true, shown: () => !d.hidden && !_editor, hint: () => 'To approve, use Approve on the file: writing here does not approve it.', hintOn: () => !!d.dataset.reviewPending, readOnly: () => _lastOpts.sourceNamed === false, uploader: () => _lastOpts.uploader, onCanWrite: ok => d._markUp.write(ok), preferenceKey: () => _layoutType ? 'coral-artifact-comments:' + _layoutType : null });
+    attachArtifactZoom(d);
     _versions = attachVersions(d, {
         aka: (was, now) => { const t = d.querySelector('.artifact-viewer-title'); t.querySelector('.artifact-viewer-aka')?.remove(); const words = [was && `was ${was}`, now && `now ${now}`].filter(Boolean).join(' · '); if (words) t.append(Object.assign(document.createElement('span'), { className: 'artifact-viewer-aka', textContent: ` · ${words}` })); },
         version: n => { const t = d.querySelector('.artifact-viewer-title'); t.querySelector('.artifact-viewer-version')?.remove(); if (n > 1) t.append(Object.assign(document.createElement('span'), { className: 'artifact-viewer-version', textContent: ` · version ${n}` })); }, // Coral numbers the versions: the name is the agent's (#11865)
