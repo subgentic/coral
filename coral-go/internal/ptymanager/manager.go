@@ -663,6 +663,17 @@ func (m *PTYBackend) OtherShell(name string) (shell string, ok bool) {
 	return sh, true
 }
 
+// SessionAge is how long ago Coral made the session's pane; ok is false when the session is gone.
+func (m *PTYBackend) SessionAge(name string) (time.Duration, bool) {
+	m.mu.RLock()
+	s, found := m.sessions[name]
+	m.mu.RUnlock()
+	if !found {
+		return 0, false
+	}
+	return time.Since(s.created), true
+}
+
 // ShellTree is a one-line picture of what is below the session's shell (process names and states only), for the log when a launch line is refused (#12222); "" when it cannot be drawn.
 func (m *PTYBackend) ShellTree(name string) string {
 	m.mu.RLock()

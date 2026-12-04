@@ -94,3 +94,30 @@ func TestAShellMissedOnceIsStillRefused(t *testing.T) {
 	assert.Equal(t, "", SettledUnknownShell(t.Context(), late, "claude-x", "", ""), "a clean look is confirmed by one more, past the window if need be")
 	assert.EqualValues(t, 3, late.looks.Load())
 }
+
+// #24359: a pane Coral created a moment ago is given a longer window than the 2 s one: its shell's startup (an rc file, under memory pressure) can name a child "-zsh" for longer, and every agent of a new
+// team was refused. The same shell in an older pane (or one that stays through the longer window too) is refused as before.
+type youngPaneTerminal struct {
+	startupTerminal
+	age time.Duration
+}
+
+func (y *youngPaneTerminal) AgentPaneAge(context.Context, string, string, string) (time.Duration, bool) {
+	return y.age, true
+}
+
+func TestAYoungPaneWaitsOutASlowStartupShellButAnOldPaneDoesNot(t *testing.T) {
+	fastSettle(t, 100*time.Millisecond, 5*time.Millisecond)
+	t.Cleanup(SetFreshPaneSettle(time.Minute, 2*time.Second))
+	// the startup child is named for 40 looks (200 ms at 5 ms): longer than the plain window, shorter than the young pane's
+	young := &youngPaneTerminal{startupTerminal: startupTerminal{named: 40, shell: "-zsh"}, age: 3 * time.Second}
+	assert.Equal(t, "", SettledUnknownShell(t.Context(), young, "claude-x", "", ""), "a new pane's slow startup is not a person's shell")
+
+	old := &youngPaneTerminal{startupTerminal: startupTerminal{named: 40, shell: "-zsh"}, age: 10 * time.Minute}
+	assert.Equal(t, "-zsh", SettledUnknownShell(t.Context(), old, "claude-x", "", ""), "an older pane keeps the plain window: the guard is unchanged")
+
+	stays := &youngPaneTerminal{startupTerminal: startupTerminal{named: 1 << 30, shell: "-zsh"}, age: 3 * time.Second}
+	fastSettle(t, 100*time.Millisecond, 5*time.Millisecond)
+	t.Cleanup(SetFreshPaneSettle(time.Minute, 300*time.Millisecond))
+	assert.Equal(t, "-zsh", SettledUnknownShell(t.Context(), stays, "claude-x", "", ""), "a shell that stays through the longer window is still refused")
+}
