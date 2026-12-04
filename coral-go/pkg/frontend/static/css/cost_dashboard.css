@@ -509,3 +509,6 @@
 .modal-content label.cost-export-choice { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; text-align: left; cursor: pointer; }
 .modal-content label.cost-export-choice input[type="radio"] { flex: none; width: auto; margin: 0; }
 .cost-export-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
+
+/* The Waste card is read after the page is drawn: its place is kept so the sections below do not jump when it arrives (task #24324). */
+#cost-waste:empty { min-height: 260px; }
