@@ -22,7 +22,7 @@ assert.equal(await ev(`document.querySelector('.gl-goal-meta').textContent.inclu
 assert.equal(await ev(`[...document.querySelectorAll('.gl-subject.ir-item .ir-agent')].every(e=>!e.getClientRects().length)`),true,'producer shortcuts move to detail pages in approved v5');
 await waitFor(`document.querySelector('.gl-state-menu button')`,'State menu');
 assert.equal(await ev(`document.querySelector('.list-bar-search-row .team-tb-pills')===null`),true,'state tabs replaced by one menu');
-assert.equal(await ev(`!!document.querySelector('.inbox-folder-toolbar .list-bar-search-row :is(.list-bar-toggle + .inbox-fold-all, .inbox-fold-all:has(+ .list-bar-toggle))')&&document.querySelector('.inbox-folder-toolbar .agent-copy')===null`),true,'toolbar has Collapse all beside Filters (after it; on a phone just before it) and no robot (task #24045: the one control of the Inbox; was in Filters, #23923)');
+assert.equal(await ev(`!!document.querySelector('.inbox-folder-toolbar .list-bar-search-row .inbox-fold-all:has(+ .list-bar-toggle)')&&document.querySelector('.inbox-folder-toolbar .agent-copy')===null`),true,'toolbar has Collapse all just left of Filters (the Operator review) and no robot (task #24045: the one control of the Inbox; was in Filters, #23923)');
 await ev(framesJs(2));
 assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth`),true,'page fits');
 assert.equal(await ev(`(()=>{const b=document.querySelector('.goal-decision-card').getBoundingClientRect();return [...document.querySelectorAll('.goal-ledger-task-state')].every(e=>{const r=e.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right})})()`),true,'task tags stay inside goal');
