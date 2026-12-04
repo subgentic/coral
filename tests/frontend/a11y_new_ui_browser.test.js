@@ -35,7 +35,7 @@ const LABELS = ['Feels like a slideshow', "Doesn't show the game", 'Tone/story i
     const type = async text => { await Input.insertText({ text }); await settle(40); };
     const focused = () => ev(`(() => { const a = document.activeElement; if (!a || a === document.body) return { none: true };
         const r = a.getBoundingClientRect(); const cs = getComputedStyle(a);
-        return { tag: a.tagName.toLowerCase(), cls: String(a.className || '').split(' ').slice(0, 2).join('.'), id: a.id || '', label: (a.getAttribute('aria-label') || a.textContent || a.placeholder || '').trim().replace(/\\s+/g, ' ').slice(0, 40),
+        return { tag: a.tagName.toLowerCase(), cls: String(a.className || '').split(' ').slice(0, 2).join('.'), classes: String(a.className || '').split(/\\s+/), id: a.id || '', label: (a.getAttribute('aria-label') || a.textContent || a.placeholder || '').trim().replace(/\\s+/g, ' ').slice(0, 40),
             onScreen: r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight, hidden: cs.visibility === 'hidden' || !a.getClientRects().length, ariaChecked: a.getAttribute('aria-checked') }; })()`);
     const desc = f => f.none ? 'nothing' : `${f.tag}${f.id ? '#' + f.id : ''}.${f.cls} "${f.label}"`;
 
@@ -93,7 +93,7 @@ const LABELS = ['Feels like a slideshow', "Doesn't show the game", 'Tone/story i
             // ═══ 1. the viewer and its comments
             await setup(view); await openViewer();
             let f = await focused();
-            check(`${tag}: the viewer takes focus on its Close button`, f.cls.includes('artifact-viewer-close'), desc(f));
+            check(`${tag}: the viewer takes focus on its Close button`, f.classes?.includes('artifact-viewer-close'), desc(f)); // the whole class list: the header's icon Close is btn btn-icon btn-quiet artifact-viewer-close (e7cf0855c8)
             let ax = await axUnder('#artifact-viewer');
             check(`${tag}: every control in the viewer has a name (${JSON.stringify(unnamed(ax))})`, ax && unnamed(ax).length === 0);
             if (view.phone) {
