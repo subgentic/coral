@@ -93,12 +93,9 @@ const team = 'row-' + Date.now().toString(36);
                 await ev(`(window.__addFile(4, 'release-notes.md', 2, ${G.b}, 'Usage alerts and billing webhooks', 430, 'Release notes for webhooks', 'Release Pilot', 'Read before the tag?'), import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true))`);
                 await waitFor(`window.__taskReads.length === 2`, `${at}the new task is asked for`, 8000);
                 assert.deepEqual(await ev(`new URLSearchParams(window.__taskReads[1]).getAll('id')`), ['430'], `${at}only the new task's id`);
-                // Select mode at a mouse: a goal's box picks its rows
-                await ev(`document.querySelector('${T} .nl-group-head.nl-goal [data-ir-ctl=select]').click(); true`);
-                await waitFor(`/selected/.test(document.querySelector('${T} .nl-summary strong')?.textContent || '')`, `${at}a goal's box selects its rows`, 5000);
-                await ev(`document.querySelector('${T} .nl-summary .btn-quiet:last-child')?.click(); true`);
             } else {
                 M.assertPhoneStrip(rest, at);
+                assert.ok(await ev(`(() => { const heads = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')]; return heads.length > 0 && heads.every(h => !h.querySelector('[data-ir-ctl=select], input[type=checkbox]')); })()`), `${at}no checkbox on a goal's head on a phone either (task #24167)`);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has ${'⋯ (Open goal on a phone, #23846) and ▾'}`);
                 assert.equal(await ev(`[...document.querySelectorAll('${T} .nl-phone-chip')].map(b => b.textContent).join('|')`), 'Group: Goal|Tasks: On', `${at}the phone says Group by and Show tasks under its header (mock v4)`);
                 assert.ok(await ev(`(() => { const c = document.querySelector('${T} .nl-phone-chips').getBoundingClientRect(), r = document.querySelector('${T} .ir-list').getBoundingClientRect(); return c.height > 0 && c.bottom <= r.top; })()`), `${at}the chips sit above the list`);
@@ -110,6 +107,27 @@ const team = 'row-' + Date.now().toString(36);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-actions .btn')].filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().width < 300)`), `${at}a choice is its own width, not the row's`);
             }
             for (const theme of ['dark', 'light']) { await swapTheme(ev, theme); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'drawn', 5000); await shot(`needs-shared-row-${w}-${theme}`); } await swapTheme(ev, 'light');
+            if (mobile) { // a phone's Select mode: the items show their boxes; a goal's head shows none (task #24167)
+                await ev(`document.querySelector('.nl-phone-select').click(); true`);
+                await waitFor(`!!document.querySelector('${T} .ir-list.ir-selecting')`, `${at}Select mode is on`, 5000); await ev(framesJs(3)); await shot(`needs-shared-row-${w}-select`);
+                assert.ok(await ev(`(() => { const seen = e => !!e && e.getClientRects().length > 0, heads = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')]; return heads.length > 0 && heads.every(h => !seen(h.querySelector('input[type=checkbox]'))) && [...document.querySelectorAll('${T} .nl-row[data-needs-key]:not(.nl-group-head) [data-ir-ctl=select]')].some(seen); })()`), `${at}in Select mode the items show their boxes and a goal's head none`);
+                await ev(`document.querySelector('.nl-phone-select').click(); true`); await waitFor(`!document.querySelector('${T} .ir-list.ir-selecting')`, `${at}Select mode is off`, 5000);
+            }
+            if (!mobile) { // after the shots: Mark as read changes the counts and shows a notice
+                // task #24167 (the Operator: a goal row should not be selectable): no box on a goal's head, its empty box column keeps the flag in line; its items keep their boxes
+                assert.ok(await ev(`(() => { const heads = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')], item = document.querySelector('${T} .nl-row[data-needs-key]:not(.nl-group-head):not(.nl-task) > .ir-sel'), w = e => Math.round(e.getBoundingClientRect().width); return heads.length > 0 && !!item && heads.every(h => !h.querySelector('[data-ir-ctl=select], input[type=checkbox]') && h.querySelector(':scope > .ir-sel') && w(h.querySelector(':scope > .ir-sel')) === w(item) && w(item) > 0); })()`), `${at}a goal's head has no checkbox; its empty box column is as wide as an item's`);
+                const itemBoxes = `[...document.querySelectorAll('${T} .nl-row[data-needs-key]:not(.nl-group-head):not(.nl-task) [data-ir-ctl=select]:not(:disabled)')]`;
+                const picked = await ev(`(() => { const head = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')].find(h => h.querySelector('.ir-name').textContent.includes('Checkout flow')), body = document.getElementById(head.querySelector('[data-ir-ctl=fold]').getAttribute('aria-controls')); const boxes = [...body.querySelectorAll('.nl-row[data-needs-key]:not(.nl-task) [data-ir-ctl=select]:not(:disabled)')]; boxes.forEach(b => b.click()); return boxes.length; })()`);
+                assert.ok(picked >= 2, `${at}the open goal's items have their own boxes (${picked})`);
+                await waitFor(`(document.querySelector('${T} .nl-summary strong')?.textContent || '') === '${picked} selected'`, `${at}the items picked inside an open goal are the selection: ${picked} selected`, 5000);
+                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-summary button')].some(b => b.textContent === 'Mark as read' && !b.disabled)`), `${at}bulk actions are offered for items inside a goal`);
+                await ev(`[...document.querySelectorAll('${T} .nl-summary button')].find(b => b.textContent === 'Mark as read').click(); true`);
+                await waitFor(`!/selected/.test(document.querySelector('${T} .nl-summary strong')?.textContent || '')`, `${at}Mark as read runs on the picked items and clears the selection`, 8000);
+                await ev(`document.querySelector('${T} .nl-summary .nl-check').click(); true`); // Select all: items only, never a goal
+                const all = await ev(`${itemBoxes}.length`);
+                await waitFor(`(document.querySelector('${T} .nl-summary strong')?.textContent || '') === '${all} selected' && !document.querySelector('${T} .nl-group-head.nl-goal.nl-is-selected')`, `${at}Select all counts the ${all} items and no goal`, 5000);
+                await ev(`document.querySelector('${T} .nl-summary .btn-quiet:last-child')?.click(); true`);
+            }
             if (!mobile) { // Show tasks Off: no task rows, each item one level in with its task named on its line; nothing is asked
                 const before = await ev(`window.__taskReads.length`);
                 assert.equal(await ev(`document.querySelectorAll('.nl-show-tasks').length + ':' + document.querySelectorAll('.nl-visible-group:not(.nl-show-tasks)').length`), '1:1', `${at}one Group by and one Show tasks after many draws`);
