@@ -87,10 +87,5 @@ state.servers[1] = { id: 'new-1', label: '<img src=x onerror=alert(1)>', status:
 QT.drawQueueTab();
 assert.equal(document.querySelector('#queue-tab-body img'), null);
 
-// the Automations folder is the way to the tab
-const moved = AQ.movedTable();
-assert.deepEqual(moved.rows, []);
-assert.match(moved.empty.line, /own tab/);
-assert.equal(moved.empty.go.action, 'queue-tab-open'); // the browser suite presses it
-console.log('PASS Queue tab: picker, linked computer read-only through the hub link, last queue kept, refusal said, Automations links to it');
+console.log('PASS Queue tab: picker, linked computer read-only through the hub link, last queue kept, refusal said');
 process.exit(0);

@@ -1,5 +1,5 @@
 // #16030 (the Operator, 2026-11-13): the Queue tab. This computer's queue, and each linked computer's through the hub's link, read only; one that stops answering keeps the last queue with when it was last seen;
-// Automations keeps a link to the tab. 1280 and 390 px, light and dark, isolated dev server. Screenshots with CORAL_SCREENSHOT_DIR.
+// Automations has no Queue folder; its old address opens this tab (task #24210). 1280 and 390 px, light and dark, isolated dev server. Screenshots with CORAL_SCREENSHOT_DIR.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -67,12 +67,14 @@ const { setTheme } = require('./helpers/contrast');
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
-        // Automations keeps a link to the tab
-        await ev(`window.openAutomationsFolder('queue'); true`);
-        await waitFor(`!![...document.querySelectorAll('button')].find(b => /Open the Queue tab/.test(b.textContent))`, 'the Automations link', 8000);
-        await ev(`[...document.querySelectorAll('button')].find(b => /Open the Queue tab/.test(b.textContent)).click(); true`);
-        await waitFor(`location.pathname === '/queue'`, 'the link opens the tab', 6000).catch(e => problems.push(e.message.slice(0, 200)));
+        // Automations has no Queue folder (task #24210): its folders are what needs attention and the library, and the old folder's address lands on this tab
+        await ev(`window.switchNavTab('automations'); true`);
+        await waitFor(`document.querySelectorAll('#automations-nav-list .view-list-item').length > 0`, 'the Automations folders', 8000);
+        const folders = await ev(`({ items: [...document.querySelectorAll('#automations-nav-list .view-list-item')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()), titles: [...document.querySelectorAll('#automations-nav-list .view-list-title')].map(t => t.textContent.trim()) })`);
+        if (folders.items.some(t => /Queue/.test(t)) || folders.titles.some(t => /Resources/i.test(t))) problems.push('Automations still lists the queue: ' + JSON.stringify(folders));
+        await Page.navigate({ url: BASE + '/automations/queue' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        await waitFor(`location.pathname === '/queue' && document.body.getAttribute('data-nav-tab') === 'queue' && !!document.getElementById('queue-tab-body') && document.getElementById('queue-tab-body').getBoundingClientRect().width > 0`, 'the old /automations/queue address opens the Queue tab', 8000).catch(e => problems.push(e.message.slice(0, 200)));
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS Queue tab: this computer, a linked computer read only, last queue kept, Automations link, 1280 and 390 light and dark');
+        console.log('PASS Queue tab: this computer, a linked computer read only, last queue kept, no Queue folder in Automations and its old address opens the tab, 1280 and 390 light and dark');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
