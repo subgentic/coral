@@ -20,9 +20,14 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(backs[0].w >= 44 && backs[0].h >= 44, 'the arrow is a 44 px target: ' + JSON.stringify(backs));
         // the hidden copy in the session header has the same name (a lookup never finds an unnamed arrow)
         assert.equal(await ev(`[...document.querySelectorAll('[data-on-click="mobile-back"]')].every(e => /^Back to agents$/.test(e.getAttribute('aria-label') || ''))`), true, 'every back arrow in the chat has the accessible name "Back to agents"');
-        // one tap on it: the agent list, with the bottom bar
+        // the bottom bar's Inbox tab, on screen and tappable (task #24115, QA2 on #24105): hidden in the chat, so the arrow is the way to it
+        const INBOX = `(() => { const b = document.querySelector('#phone-nav .phone-nav-slot[data-phone-nav="nav-inbox"]'); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), on: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; })()`;
+        assert.equal(await ev(INBOX), null, 'in the chat the bottom bar (and its Inbox tab) is hidden');
+        // one tap on it: the agent list, with the bottom bar and its Inbox tab
         await ev(`document.querySelector('[data-on-click="mobile-back"]:not(.mobile-back-btn)').click(); true`);
         await waitFor(`(() => { const l = document.getElementById('mobile-agent-list'); return !!l && l.checkVisibility(); })()`, 'the agent list after the arrow', 8000);
-        console.log('PASS the phone chat: the back arrow is named "Back to agents", is a 44 px target and returns to the agent list');
+        const inbox = await ev(INBOX);
+        assert.ok(inbox && inbox.on && inbox.w >= 44 && inbox.h >= 44, 'after the arrow the bottom bar\'s Inbox tab shows, on screen, a 44 px target: ' + JSON.stringify(inbox));
+        console.log('PASS the phone chat: the back arrow is named "Back to agents", is a 44 px target and returns to the agent list, with the bottom bar\'s Inbox tab on show');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
