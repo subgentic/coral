@@ -64,8 +64,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x, y: q.word.y }); await press(q.word.x, q.word.y, 'mousePressed');
             for (let i = 1; i <= 12; i++) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: q.word.x + (q.word.x2 - q.word.x) * i / 12, y: q.word.y, button: 'left', buttons: 1 });
             await press(q.word.x2, q.word.y, 'mouseReleased');
+            const sel = await ev(`String(getSelection())`); // read at once: a later redraw of the list (a fetch that lands late, on a slow Linux run) replaces the row and drops the selection
+            check(sel.length > 3, `${tag}: the drag selected words: ${JSON.stringify({ sel, word: q.word })}`);
             await ev(`new Promise(r => setTimeout(() => r(true), 400))`); // sleep-ok: a dialog the drag wrongly opened has had time to come
-            const sel = await ev(`String(getSelection())`); check(sel.length > 3, `${tag}: the drag selected words: ${JSON.stringify({ sel, word: q.word })}`);
             check(!(await ev(`!!document.querySelector('dialog.inbox-ask-dialog[open]')`)), `${tag}: a drag that selects words does not open the question`);
 
             // 4. a file row: empty points open it in the viewer, with the hand
