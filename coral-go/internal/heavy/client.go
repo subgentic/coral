@@ -435,8 +435,9 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	<-waitDone
 	_ = conn.Stdin.Close()
 	<-outDone
-	// the command could not have started: the wrapper never said so (and an older one, which says nothing, had not been sent all the files). Only then is a failure the box's, not the command's (#24198).
-	notStarted := !w.running.Load() && (w.accept.Load() || !w.sentAll.Load())
+	// A failure is the BOX's (a run that may be tried once on another box) only when the command cannot be running (Security's MUST 8, task #24198): the wrapper itself said setup-failed, or the connection
+	// failed before the wrapper accepted the header (it never read one) with the files not all sent. After the wrapper accepted and before it said started the command MAY already run, so that is never a fault.
+	notStarted := !w.running.Load() && !w.accept.Load() && !w.sentAll.Load()
 	if o.Outcome != nil {
 		o.Outcome.Started = !notStarted
 	}
@@ -447,7 +448,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	}
 	if why := w.stalled(); why != "" {
 		fmt.Fprintf(o.Err, "[heavy] the command never started on the other machine, so the run was stopped: %s\n", why)
-		fault("the run stalled before its command started: " + why)
+		fault("the run stalled before its command started: " + why) // only while the files were still being sent: after the wrapper accepted, the command may run
 		return ExitStalled, nil
 	}
 	tail := tr.Trailer()
@@ -464,6 +465,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		reason := strings.TrimPrefix(tail, "setup-failed: ")
 		if o.Outcome != nil {
 			o.Outcome.SetupFault = oneLine(reason) // a box fault the wrapper itself marked, before the command started
+			o.Outcome.Started = false
 		}
 		return ExitSetupFailed, nil
 	case strings.HasPrefix(tail, "refused: "):

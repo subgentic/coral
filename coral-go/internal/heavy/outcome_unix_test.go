@@ -51,7 +51,15 @@ func TestARunSeparatesABoxFaultFromTheCommandsOwnFailure(t *testing.T) {
 
 	code, o, _ = run(wordsTransport(Trailer+MarkAccepted+"\n"), "true")
 	assert.Equal(t, ExitConnection, code)
-	assert.NotEmpty(t, o.SetupFault, "the wrapper accepted and the connection ended before it said started: the box's")
+	assert.Empty(t, o.SetupFault, "the wrapper accepted and the connection ended before it said started: the command MAY already run, so it is never tried again (Security's MUST 8)")
+
+	code, o, _ = run(wordsTransport(""), "true")
+	assert.Equal(t, ExitConnection, code)
+	assert.Empty(t, o.SetupFault, "no word from the box and the files all sent (an older wrapper may run the command silently): not tried again")
+
+	code, o, _ = run(brokenStdinTransport(), "true")
+	assert.Equal(t, ExitConnection, code)
+	assert.NotEmpty(t, o.SetupFault, "the wrapper never accepted and the files did not all go: the command cannot be running")
 
 	code, o, _ = run(wordsTransport(Trailer+MarkAccepted+"\n"+Trailer+MarkStarted+"\n"), "true")
 	assert.Equal(t, ExitConnection, code)
@@ -63,4 +71,19 @@ func TestARunSeparatesABoxFaultFromTheCommandsOwnFailure(t *testing.T) {
 
 	assert.Equal(t, "a b", oneLine("a\nb"), "one plain line")
 	require.Less(t, len(oneLine(string(make([]byte, 500)))), 201)
+}
+
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+func (brokenWriter) Close() error              { return nil }
+
+// brokenStdinTransport is a connection that takes no bytes and says nothing.
+func brokenStdinTransport() Transport {
+	return func(ctx context.Context) (Conn, error) {
+		outR, outW := io.Pipe()
+		errR, errW := io.Pipe()
+		go func() { outW.Close(); errW.Close() }()
+		return Conn{Stdin: brokenWriter{}, Stdout: outR, Stderr: errR, Wait: func() error { return errors.New("exit status 255") }}, nil
+	}
 }
