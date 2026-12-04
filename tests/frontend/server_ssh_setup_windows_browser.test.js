@@ -49,7 +49,7 @@ const WINDOWS = `(() => {
             check(`${label}: the system is named, not the raw answer`, /Windows \(x64\)\./.test(text) && !/Windows_NT/.test(text));
             check(`${label}: before the start it says a scheduled task, each logon, saved sign-ins, no administrator, and that Stop and Remove turn it off`,
                 /scheduled task named Coral Server/.test(text) && /each logon/.test(text) && /saved sign-ins/.test(text) && /No administrator is needed/.test(text) && /Stop and Remove turn this off/.test(text));
-            check(`${label}: tmux is closed and says Windows has none`, await ev(`document.getElementById('ssh-backend-tmux').disabled === true && /Windows has no tmux/.test(document.querySelector('.ssh-backend').textContent)`));
+            check(`${label}: no terminal choice is shown; the port is under a closed Advanced`, await ev(`(() => { const a = document.querySelector('details.ssh-advanced'); return !document.querySelector('.ssh-backend') && !document.getElementById('ssh-backend-tmux') && !!a && !a.open && a.querySelector('summary').textContent === 'Advanced' && !a.querySelector('#ssh-port-input').checkVisibility(); })()`));
             check(`${label}: no data folder field, the fixed folder is named`, await ev(`!document.getElementById('ssh-datadir-input') && /Coral-server folder/.test(document.querySelector('.ssh-windows-data').textContent)`));
             check(`${label}: the PC does not download the package itself`, await ev(`!document.getElementById('ssh-source-far') && !!document.getElementById('ssh-source-hub') && !!document.getElementById('ssh-source-upload')`));
             check(`${label}: the page fits`, await ev(noOverflow));
@@ -58,7 +58,10 @@ const WINDOWS = `(() => {
             await ev(`document.querySelector('.ssh-windows-more summary').click(); true`); await settle(150);
             check(`${label}: opening it shows the full text and the data folder`, await ev(`(() => { const d = document.querySelector('.ssh-windows-more'); return d.open && /scheduled task named Coral Server/.test(d.textContent) && d.querySelector('.ssh-windows-data').checkVisibility(); })()`));
             await shot(`ssh-windows-more-open-${label}-dark`);
-            await ev(`document.querySelector('.ssh-windows-more summary').click(); true`); await settle(100);
+            await ev(`document.querySelector('.ssh-windows-more summary').click(); document.querySelector('.ssh-advanced summary').click(); true`); await settle(150);
+            check(`${label}: opening Advanced shows the port`, await ev(`document.getElementById('ssh-port-input').checkVisibility()`));
+            await shot(`ssh-windows-advanced-open-${label}-dark`);
+            await ev(`document.querySelector('.ssh-advanced summary').click(); true`); await settle(100);
             await shot(`ssh-windows-ready-${label}-dark`);
             await ev(`document.querySelector('.ssh-windows-note').scrollIntoView({ block: 'start' }); true`); await settle(150);
             await shot(`ssh-windows-note-${label}-dark`);

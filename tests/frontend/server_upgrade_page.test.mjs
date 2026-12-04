@@ -171,8 +171,12 @@ async function toReady(host, mode, extra) {
     assert.ok(more && !more.open, 'the rest is behind a closed More');
     assert.equal(more.querySelector('summary').textContent, 'More about how it runs');
     assert.ok(more.textContent.includes(WINDOWS_NOTE), 'the full text is in it');
-    assert.ok(/Windows has no tmux/.test(host.querySelector('.ssh-backend').textContent));
-    assert.equal(host.querySelector('#ssh-backend-tmux').disabled, true);
+    assert.equal(host.querySelector('.ssh-backend'), null, 'no terminal choice is shown on Windows');
+    assert.equal(host.querySelector('#ssh-backend-tmux'), null);
+    assert.ok(/Windows has no tmux/.test(host.querySelector('.ssh-windows-more').textContent), 'said in More');
+    const adv = host.querySelector('details.ssh-advanced');
+    assert.ok(adv && !adv.open && adv.querySelector('#ssh-port-input'), 'the port is under a closed Advanced');
+    assert.equal(adv.querySelector('summary').textContent, 'Advanced');
     assert.equal(host.querySelector('#ssh-datadir-input'), null, 'no data folder field: it is fixed there');
     assert.ok(/Coral-server folder/.test(host.querySelector('.ssh-windows-data').textContent));
     assert.equal(host.querySelector('#ssh-source-far'), null, 'the PC never downloads the package itself');
