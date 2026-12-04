@@ -1,5 +1,5 @@
 // #20715 (the Operator: "The top bar for html reviews is not using our single bar that md uses."): a sandboxed HTML file under review has the same ONE header row a Markdown file has, with the
-// same buttons in the same order: the name, the version picker, Changes, the status, Comments, Approve, Request changes, the pager, Details, ⋯. Only the Sandboxed label is the HTML file's own.
+// shared buttons in the same order: the name, the version picker, Changes, the status, Comments, Approve, Request changes, the pager, Details, ⋯. HTML additionally has the approved Preview zoom tools (#24142).
 // The same stubbed three versions as the Markdown header suite, served as HTML for the second file. 1280 and 390 px.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -49,7 +49,15 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(html.over, [], at + 'nothing runs past the HTML header');
             const words = b => b.items.map(i => i.w).filter(x => x !== 'Sandboxed');
             assert.equal(await ev(`(e => !!e && !e.hidden && !!e.closest('.artifact-viewer-menu') && e.textContent === 'Sandboxed')(document.querySelector('.artifact-viewer-sandbox'))`), true, at + 'the Sandboxed label is an item of the ⋯ menu');
-            assert.deepEqual(words(html).filter(x => !/^release-plan|^Built/.test(x)), words(md).filter(x => !/^release-plan|^Built/.test(x)), at + 'the same buttons in the same order as Markdown ' + JSON.stringify(words(html)));
+            assert.deepEqual(words(html).filter(x => x !== 'Preview zoom' && !/^release-plan|^Built/.test(x)), words(md).filter(x => !/^release-plan|^Built/.test(x)), at + 'the shared buttons in the same order as Markdown ' + JSON.stringify(words(html)));
+            const zoom = await ev(`(() => { const group = document.querySelector('.artifact-preview-zoom'), full = document.querySelector('.artifact-viewer-fullscreen'), title = document.querySelector('.artifact-viewer-title'); const g = group.getBoundingClientRect(), f = full.getBoundingClientRect(), t = title.getBoundingClientRect(); return { count: document.querySelectorAll('.artifact-preview-zoom:not([hidden])').length, buttons: [...group.querySelectorAll('button')].map(b => b.textContent), beforeFull: !!(group.compareDocumentPosition(full) & Node.DOCUMENT_POSITION_FOLLOWING), leftOfFull: g.right <= f.left + 1, belowTitle: g.top >= t.bottom, right: g.right }; })()`);
+            assert.equal(zoom.count, 1, at + 'one HTML-only zoom group');
+            assert.deepEqual(zoom.buttons, ['−', '100%', '+'], at + 'the approved zoom controls');
+            assert.ok(zoom.beforeFull && zoom.right <= w, at + 'zoom is before Full screen and fits: ' + JSON.stringify(zoom));
+            assert.ok(mobile ? zoom.belowTitle : zoom.leftOfFull, at + 'zoom is in the phone second row or desktop tools group: ' + JSON.stringify(zoom));
+            const placement = await ev(`(() => { const q = s => document.querySelector(s), r = s => q(s).getBoundingClientRect(), z = r('.artifact-preview-zoom'), c = r('.ac-toggle'); return { detailsWithName: q('.artifact-viewer-titlewrap').contains(q('.artifact-viewer-details')), commentsRow: Math.abs(z.top + z.height / 2 - c.top - c.height / 2) < 2, commentsFit: c.right <= innerWidth && c.left >= z.right - 1 }; })()`);
+            assert.ok(placement.detailsWithName, at + 'Details stays beside the filename');
+            if (mobile) assert.ok(placement.commentsRow && placement.commentsFit, at + 'zoom and Comments share one phone row: ' + JSON.stringify(placement));
             await ev(`document.querySelector('.artifact-viewer-more').click(); true`); await new Promise(r => setTimeout(r, 200)); // sleep-ok: the menu draws
             await shot(`header-html-menu-${w}`);
             await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`); await new Promise(r => setTimeout(r, 200)); // sleep-ok: the theme paints
@@ -57,6 +65,6 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
             await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
         }
-        console.log('PASS an HTML review has the same one header row and buttons as a Markdown review, at 1280 and 390 px');
+        console.log('PASS an HTML review keeps the shared Markdown header controls and adds the approved zoom tools at 1280, 1024 and 390 px');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
