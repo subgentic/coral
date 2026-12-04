@@ -238,6 +238,7 @@
 /* ── Cumulative Spend Chart ─────────────────────────────── */
 
 .cost-chart-container {
+    min-height: 204px; /* the chart's 180 and the container's padding: "Loading chart data..." is one line (task #24339) */
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 12px;
@@ -387,7 +388,7 @@
     .cost-swatch { forced-color-adjust: none; border-color: CanvasText; }
 }
 .cost-card-change { margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-label); color: var(--text-muted); }
-.cost-card-change:empty { display: none; }
+.cost-card-change:empty { display: block; min-height: 1lh; } /* the change line against the period before arrives with the read: its line is kept (task #24339) */
 .cost-card-calendar span { display: block; } /* Today and This month are a line each: the card is narrow, so a joined line wrapped into the sparkline */
 .cost-card-calendar { margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-label); color: var(--text-secondary); }
 .cost-card-calendar:empty { display: none; }
@@ -511,4 +512,14 @@
 .cost-export-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* The Waste card is read after the page is drawn: its place is kept so the sections below do not jump when it arrives (task #24324). */
-#cost-waste:empty { min-height: 260px; }
+#cost-waste:empty { min-height: 273px; }
+
+/* The Overview's late sections keep their place until their read answers, so the data arriving does not push the page down under the reader (task #24339). Measured on a held read at 1280:
+ * Limit waits 0 -> 260, Cumulative spend 196 -> 273, Cost by team 20 -> its chart (323; 379 on a phone). */
+#cost-limit-waits:empty { min-height: 260px; }
+#cost-series-overview:empty { display: block; min-height: 323px; } /* a chart of three teams and its legend, measured */
+@media (max-width: 600px) { #cost-limit-waits:empty { min-height: 328px; } #cost-waste:empty { min-height: 359px; } #cost-series-overview:empty { min-height: 379px; } } /* on a phone the lines stack: these are taller */
+/* The page header grew 44 px when the first read answered: the left block took the width of "Change against ..." and the live indicator, and the controls wrapped to a second row. The left block now takes the room the
+ * controls leave and its range line wraps inside it, with a second line kept for what arrives (the shift the live walk #24333 saw at 1280, task #24339). */
+@media (min-width: 601px) { .cost-header-left { flex: 1 1 12rem; min-width: 0; } .cost-range-line { min-height: 2lh; align-content: flex-start; } }
+@media (max-width: 600px) { .cost-card-calendar:empty { display: block; min-height: 2lh; } } /* Today and This month, a line each on a phone's stacked card, arrive with the read */
