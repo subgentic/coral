@@ -471,9 +471,9 @@ export function syncNeedsInputCard(container, session) {
     const key = JSON.stringify(info) + (phoneBar() ? '|bar' : ''); // the form of the answers follows the window's width
     const shape = JSON.stringify(info, (k, v) => (k === "checked" ? undefined : v)); // the card but for its boxes' marks
     promptLive();
-    const isNew = !el;
     if (!el) {
         el = document.createElement("div");
+        el._wantsKeyboard = true;
         el.className = "chat-needs-input";
         el.setAttribute("role", "alert");
         ownPromptCards.add(el);
@@ -512,11 +512,10 @@ export function syncNeedsInputCard(container, session) {
     const queued = container.querySelector(":scope > .pending-messages.pending-queued");
     if (queued) {
         if (el.nextElementSibling !== queued) container.insertBefore(el, queued);
-    } else if (container.lastElementChild !== el) {
+    } else if (!el.contains(document.activeElement) && container.lastElementChild !== el) { // a card the person is typing in is not moved: moving it drops the keyboard (task #24202)
         container.appendChild(el);
     }
     watchCardInView(el);
-    if (isNew) el._wantsKeyboard = true;
     if (el._wantsKeyboard) importOnce('./needs_input_focus.js').then(m => { if (m.takeKeyboard(el)) el._wantsKeyboard = false; }); // until it has had its turn: a card lifted out for a moment while the chat draws, or drawn before its answers, asks again at its next draw (#18822)
 }
 
