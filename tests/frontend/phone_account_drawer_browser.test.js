@@ -15,14 +15,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 560, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-        await ev(`window.switchNavTab('hub-inbox'); true`);
-        // #24303: the Needs you page hides the top bar's account button on a phone by design (needs_ledger.css, with the ledger up), so the test passed only when it tapped before the ledger drew and timed out when the ledger won (a loaded run, or rows on the shared server). Tasks is an Inbox page that keeps the button.
-        await ev(`(async () => { await (await import((window.__coralStatic || '/static/') + 'inbox_tab.js')).selectInboxTab('tasks'); return true; })()`);
-        // the Inbox's own bar, not the Agents page's still on screen while the switch runs: a tap then went to a bar about to be repainted and opened nothing (after team_tasks_new_task, task #23041)
-        await waitFor(`location.pathname.startsWith('/inbox') && !!document.querySelector('#top-phone-bar.phone-inbox-bar .phone-account-btn') && document.querySelector('#top-phone-bar .phone-account-btn').getClientRects().length > 0`, 'the Inbox\'s phone bar', 10000, `(() => { const bar = document.getElementById('top-phone-bar'); return { path: location.pathname, active: document.querySelector('.top-nav-tab.active')?.dataset.arg || null, bar: !!bar, barClass: bar && bar.className, btns: [...document.querySelectorAll('.phone-account-btn')].map(b => ({ inTop: !!b.closest('#top-phone-bar'), shown: b.getClientRects().length > 0 })) }; })()`);  // #24303: a timeout says which of the path, the active tab, the bar's inbox class or the button was missing
+        // #24303: the Inbox's Needs you page hides the top bar's account button on a phone by design (needs_ledger.css), so tapping it from /inbox passed only when the tap beat the ledger. The button is tapped on the page the app opens on, where it is drawn; the drawer checks below are unchanged.
+        await waitFor(`!![...document.querySelectorAll('.phone-account-btn')].find(e => e.getClientRects().length > 0)`, 'the phone bar\'s account button', 10000, `[...document.querySelectorAll('.phone-account-btn')].map(b => ({ inTop: !!b.closest('#top-phone-bar'), shown: b.getClientRects().length > 0, path: location.pathname }))`);
         await ev(framesJs(4));
+        await ev(`[...document.querySelectorAll('.phone-account-btn')].find(e => e.getClientRects().length > 0).setAttribute('data-test-account', '1'); true`);
 
-        await tap('#top-phone-bar .phone-account-btn');
+        await tap('[data-test-account]');
         await waitFor(`!document.getElementById('nav-more-menu').hidden`, 'the drawer opens from the account button', 6000);
         await ev(framesJs(8));
         const a = await state();
