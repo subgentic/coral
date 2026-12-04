@@ -176,8 +176,11 @@ func recordFrom(out status.Out, st relaunchState, now time.Time) UpdaterRecord {
 		rec.Latest = s.Version
 	}
 	if a := out.LastApply; a != nil {
-		rec.LastResult = &UpdateResult{At: parseTime(a.At), From: a.From, To: a.To, By: a.By, Result: resultWord(a.Result)}
-		if rec.State != updStaged && (a.Result == "failed" || a.Result == "failed_rolled_back" || a.Result == "restart_failed") {
+		stale := a.Result != "relaunched" && a.To != "" && updatecheck.NotNewer(a.To, out.Installed) // a failed try at a version this install already has or passed (v2.1.16 on a 2.1.29 build): history, not a failure to report (#24326)
+		if !stale {
+			rec.LastResult = &UpdateResult{At: parseTime(a.At), From: a.From, To: a.To, By: a.By, Result: resultWord(a.Result)}
+		}
+		if !stale && rec.State != updStaged && (a.Result == "failed" || a.Result == "failed_rolled_back" || a.Result == "restart_failed") {
 			rec.State = updFailed
 		}
 	}
@@ -199,7 +202,7 @@ func recordFrom(out status.Out, st relaunchState, now time.Time) UpdaterRecord {
 		}
 	}
 	// A relaunch that ended with no swap and no result of the updater's own (never ready, or the updater ended first) is a failed attempt the person is told about (#5982).
-	if f := st.Failed; f != nil && (out.LastApply == nil || parseTime(out.LastApply.At).Before(f.At)) && out.Installed == st.From {
+	if f := st.Failed; f != nil && !(st.To != "" && updatecheck.NotNewer(st.To, out.Installed)) && (out.LastApply == nil || parseTime(out.LastApply.At).Before(f.At)) && out.Installed == st.From {
 		rec.LastResult = &UpdateResult{At: f.At, From: st.From, To: st.To, By: st.By, Result: resultRefused}
 		if rec.State != updApplying {
 			rec.State = updFailed
