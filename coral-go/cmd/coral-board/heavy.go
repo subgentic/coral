@@ -94,6 +94,8 @@ func cmdHeavy() {
 		} `json:"entry"`
 	}
 	last := -1
+	attempt := 0
+retry:
 	for {
 		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "parent_pid": os.Getppid()})
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
@@ -192,8 +194,24 @@ func cmdHeavy() {
 		}
 	}()
 	var code int
+	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemote(runCtx, command, *timeout, where)
+		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome)
+		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
+			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
+			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
+			cancelRun()
+			fmt.Printf("[coral] CORAL-SETUP-FAILED on %s: %s. That box is closed to new runs for %d minutes; trying the pool once more.\n", plainText(res.Entry.Member), plainText(outcome.SetupFault), int(resourcequeue.MaxUnhealthy/time.Minute))
+			_, _, _ = resourceCall("POST", "/"+*pool+"/unhealthy", map[string]any{"subscriber_id": me})
+			release()
+			attempt++
+			last = -1
+			goto retry
+		}
+		if outcome.SetupFault != "" && res.Entry.Member != "" { // the second box failed too: close it as well, and say so; no third try
+			fmt.Printf("[coral] CORAL-SETUP-FAILED on %s: %s. Not tried again: the command did not start on two boxes.\n", plainText(res.Entry.Member), plainText(outcome.SetupFault))
+			_, _, _ = resourceCall("POST", "/"+*pool+"/unhealthy", map[string]any{"subscriber_id": me})
+		}
 	} else {
 		code = heavyRunLocal(runCtx, command)
 	}
@@ -274,6 +292,11 @@ func heavyRunRemote(ctx context.Context, command string, timeout time.Duration, 
 
 // heavyRunRemoteWatched is heavyRunRemote that stops a run making no progress for startWithin before its command starts, and tells onStage how far it got (#23727; 0 and nil: as heavyRunRemote).
 func heavyRunRemoteWatched(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string)) int {
+	return heavyRunRemoteOutcome(ctx, command, timeout, where, startWithin, onStage, nil)
+}
+
+// heavyRunRemoteOutcome is heavyRunRemoteWatched that also says how the run ended (task #24198): whether its command started, and the box's fault when it failed before that.
+func heavyRunRemoteOutcome(ctx context.Context, command string, timeout time.Duration, where string, startWithin time.Duration, onStage func(string), outcome *heavy.Outcome) int {
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
@@ -320,7 +343,7 @@ func heavyRunRemoteWatched(ctx context.Context, command string, timeout time.Dur
 		secs = heavy.DefaultSeconds
 	}
 	code, err := heavy.Run(ctx, heavy.RunOptions{Worktree: top, Subdir: filepath.ToSlash(sub), Command: command, Agent: resolveSubscriberID(), MaxSeconds: secs, Env: env,
-		Out: os.Stdout, Err: os.Stderr, Transport: tr, StartWithin: startWithin, OnStage: onStage})
+		Out: os.Stdout, Err: os.Stderr, Transport: tr, StartWithin: startWithin, OnStage: onStage, Outcome: outcome})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] "+err.Error())
 		return 1

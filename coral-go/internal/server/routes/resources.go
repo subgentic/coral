@@ -368,6 +368,23 @@ func (h *ResourcesHandler) Release(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "left_line": queued && !body.KeepPlace})
 }
 
+// Unhealthy answers POST /api/resources/{name}/unhealthy (the pool's name): the caller's run on the box it holds failed before its command started, so the pool gives that box no new claim for 15 minutes
+// (task #24198). Only the holder of that box's slot may say so, and only for that box; the time is the queue's own, never the caller's.
+func (h *ResourcesHandler) Unhealthy(w http.ResponseWriter, r *http.Request) {
+	_, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	h.reap()
+	member, err := h.M.Queue().MarkUnhealthy(chi.URLParam(r, "name"), who, resourcequeue.MaxUnhealthy)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	slog.Warn("[resource] a box failed its setup and is closed to new pool claims", "pool", chi.URLParam(r, "name"), "box", member, "minutes", int(resourcequeue.MaxUnhealthy/time.Minute))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "box": member, "minutes": int(resourcequeue.MaxUnhealthy / time.Minute)})
+}
+
 // Renew answers POST /api/resources/{name}/renew.
 func (h *ResourcesHandler) Renew(w http.ResponseWriter, r *http.Request) {
 	body, who, ok := h.agent(w, r)
@@ -474,6 +491,20 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	for _, a := range body.Allowed {
 		if a = cleanText(a, 128); a != "" {
 			allowed = append(allowed, a)
+		}
+	}
+	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) is the Operator's alone, at this computer: never an Orchestrator, never a request that came through the Hub (Security's MUST
+	// on step 1, task #24198). An Orchestrator who redefines the box keeps the value it has; asking to change it is refused.
+	old, _ := h.M.Queue().Status(name)
+	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] {
+		if a := callerActor(r); a.Kind != ActorOperator || !a.IsOperator() || r.Header.Get(tunnel.ViaHeader) != "" {
+			if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
+				writeError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
+				return
+			}
+			if len(body.Facts) > 0 { // facts given without it replace the list: it is kept as it is (no facts at all keeps the whole old list, runner too)
+				body.Facts[resourcequeue.RunnerFact] = old.Resource.Facts[resourcequeue.RunnerFact]
+			}
 		}
 	}
 	desc := cleanDescription(body.Description)

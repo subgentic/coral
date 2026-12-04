@@ -182,6 +182,9 @@ func (q *Queue) eligible(x *Entry, m string) bool {
 	if mr == nil || !Meets(mr.Facts, x.Needs) {
 		return false
 	}
+	if t := q.sick[m]; t.After(q.now()) { // its last run failed before the command could start (#24198): no new pool claim until then
+		return false
+	}
 	if x.Via == "hook" && mr.Where != WhereHere && mr.Facts[RunnerFact] != "yes" { // fail closed (Security, task #24196): the shell hook sends a run in the agent's place only to a box the Operator marked runner=yes; a remote one that is not, or does not say where it is, is never chosen
 		return false
 	}
