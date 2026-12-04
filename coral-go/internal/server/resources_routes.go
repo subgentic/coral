@@ -134,6 +134,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
 	r.Post("/api/resources/{name}/renew", h.Renew)
+	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
 	r.Put("/api/resources/{name}", h.Define)
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)

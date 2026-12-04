@@ -77,6 +77,13 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		fmt.Fprintf(errw, "%srefused: %s\n", Trailer, fmt.Sprintf(format, a...))
 		return ExitRefused
 	}
+	// setupFail is a fault of the box before the command started (not a rule the run broke): the marked line and exit code let the caller try another box once (#24198, Security's MUST 8).
+	setupFail := func(format string, a ...any) int {
+		reason := fmt.Sprintf(format, a...)
+		fmt.Fprintf(errw, "CORAL-SETUP-FAILED: %s\n", reason)
+		fmt.Fprintf(errw, "%ssetup-failed: %s\n", Trailer, reason)
+		return ExitSetupFailed
+	}
 	h, err := ReadHeader(in)
 	if err != nil {
 		return refuse("%v", err)
@@ -88,7 +95,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		if errors.Is(err, ErrExists) {
 			return refuse("the run folder exists")
 		}
-		return refuse("the run folder: %v", err)
+		return setupFail("the run folder: %v", err)
 	}
 	defer func() { _ = RemoveRun(cfg.Root, h.Agent, h.Run) }()
 	lim := Limits{Files: cfg.MaxFiles, Bytes: cfg.MaxBytes}
@@ -105,7 +112,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		return refuse("%v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "tmp"), 0o700); err != nil {
-		return refuse("%v", err)
+		return setupFail("the run's temp folder: %v", err)
 	}
 	secs := cfg.MaxSeconds
 	if h.MaxSeconds > 0 && h.MaxSeconds < secs {
@@ -128,13 +135,13 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	}
 	outR, outW, err := os.Pipe() // our own pipes: the command's end is the only one open in this process after the start, and the wait for the output has a limit
 	if err != nil {
-		return refuse("%v", err)
+		return setupFail("pipes: %v", err)
 	}
 	errR, errW, err := os.Pipe()
 	if err != nil {
 		outR.Close()
 		outW.Close()
-		return refuse("%v", err)
+		return setupFail("pipes: %v", err)
 	}
 	cmd.Stdout, cmd.Stderr = outW, errW
 	if err := cmd.Start(); err != nil {
@@ -142,7 +149,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		outW.Close()
 		errR.Close()
 		errW.Close()
-		return refuse("cannot start: %v", err)
+		return setupFail("cannot start the shell: %v", err)
 	}
 	outW.Close()
 	errW.Close()

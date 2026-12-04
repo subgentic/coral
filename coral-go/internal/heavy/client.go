@@ -346,7 +346,16 @@ type RunOptions struct {
 	// StartWithin stops a run that makes no progress for this long before its command starts (#23727): no file bytes taken, no word from the wrapper, no output. 0 never stops one. A wrapper that says
 	// MarkAccepted is held to MarkStarted too; an older one, which says neither, is watched only while the files are sent, so a command that runs quietly is never taken for a stall.
 	StartWithin time.Duration
-	OnStage     func(stage string) // told as the run moves on: StageSending, StageStarting, StageRunning (from the run's own goroutines)
+	// Outcome, when not nil, says how the run ended in the terms of #24198: whether the command started, and whether the box failed before it could (SetupFault, a one-line reason). A command that started
+	// never has a SetupFault: it is not tried again anywhere (Security's MUST 8).
+	Outcome *Outcome
+	OnStage func(stage string) // told as the run moves on: StageSending, StageStarting, StageRunning (from the run's own goroutines)
+}
+
+// Outcome is what Run says of how a run ended besides its exit code.
+type Outcome struct {
+	Started    bool   // the command was running on the box
+	SetupFault string // the box failed before the command started: the reason; "" when it did not
 }
 
 // The stages a run goes through before its command's output (OnStage, #23727).
@@ -388,6 +397,9 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	w := newStartWatch(o.StartWithin, o.OnStage, fs.Bytes)
 	conn, err := o.Transport(runCtx)
 	if err != nil {
+		if o.Outcome != nil {
+			o.Outcome.SetupFault = "the connection could not be started: " + oneLine(err.Error())
+		}
 		return ExitConnection, fmt.Errorf("heavy: starting the connection: %w", err)
 	}
 	var wg sync.WaitGroup
@@ -423,8 +435,19 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	<-waitDone
 	_ = conn.Stdin.Close()
 	<-outDone
+	// the command could not have started: the wrapper never said so (and an older one, which says nothing, had not been sent all the files). Only then is a failure the box's, not the command's (#24198).
+	notStarted := !w.running.Load() && (w.accept.Load() || !w.sentAll.Load())
+	if o.Outcome != nil {
+		o.Outcome.Started = !notStarted
+	}
+	fault := func(reason string) {
+		if o.Outcome != nil && notStarted {
+			o.Outcome.SetupFault = oneLine(reason)
+		}
+	}
 	if why := w.stalled(); why != "" {
 		fmt.Fprintf(o.Err, "[heavy] the command never started on the other machine, so the run was stopped: %s\n", why)
+		fault("the run stalled before its command started: " + why)
 		return ExitStalled, nil
 	}
 	tail := tr.Trailer()
@@ -437,6 +460,12 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 	case strings.HasPrefix(tail, "killed: "):
 		fmt.Fprintf(o.Err, "[heavy] the other machine stopped the command: %s\n", strings.TrimPrefix(tail, "killed: "))
 		return ExitKilled, nil
+	case strings.HasPrefix(tail, "setup-failed: "):
+		reason := strings.TrimPrefix(tail, "setup-failed: ")
+		if o.Outcome != nil {
+			o.Outcome.SetupFault = oneLine(reason) // a box fault the wrapper itself marked, before the command started
+		}
+		return ExitSetupFailed, nil
 	case strings.HasPrefix(tail, "refused: "):
 		fmt.Fprintf(o.Err, "[heavy] the other machine refused to run it: %s\n", strings.TrimPrefix(tail, "refused: "))
 		return ExitRefused, nil
@@ -452,6 +481,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		}
 	}
 	fmt.Fprintf(o.Err, "[heavy] connection problem, not the command's exit code: %s\n", why)
+	fault(why)
 	return ExitConnection, nil
 }
 
@@ -590,4 +620,19 @@ func (w *startWatch) watch(ctx context.Context, done <-chan struct{}, cancel fun
 			}
 		}
 	}
+}
+
+// oneLine is a reason as one short plain line: no line breaks or control characters, at most 200 bytes.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.TrimSpace(s)
+	if len(s) > 200 {
+		s = strings.ToValidUTF8(s[:200], "")
+	}
+	return s
 }

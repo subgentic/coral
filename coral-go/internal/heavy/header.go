@@ -17,7 +17,7 @@ const (
 	Magic      = "CORAL-HEAVY/1\n"
 	MaxHeader  = 16 << 10         // the header's length, a cap of the wrapper's own
 	MaxCommand = 8192             // the command's length
-	Trailer    = "[coral-heavy] " // a line the wrapper writes to stderr last: "exit N", "killed: why" or "refused: why"
+	Trailer    = "[coral-heavy] " // a line the wrapper writes to stderr last: "exit N", "killed: why", "refused: why" or "setup-failed: why"
 	// Marks: lines with the Trailer's prefix the wrapper writes on the way, not last (#23727). The client takes them out of the output and learns how far the run got: an older client passes them over as
 	// trailers that something came after, so they change nothing for it.
 	MarkAccepted = "accepted" // the header was read: the files come next
@@ -27,9 +27,10 @@ const (
 	DefaultBytes   = 512 << 20
 	DefaultSeconds = 7200 // the hard cap: twice the longest lease
 
-	ExitRefused = 125 // the wrapper would not run it
-	ExitKilled  = 124 // the wrapper stopped it (a time cap, the connection)
-	ExitStalled = 123 // the client stopped a run that made no progress before its command started (#23727)
+	ExitSetupFailed = 122 // the box could not get as far as starting the command (its disk, its shell, the connection): a box fault, never the command's own (#24198); the run may be tried once on another box
+	ExitRefused     = 125 // the wrapper would not run it
+	ExitKilled      = 124 // the wrapper stopped it (a time cap, the connection)
+	ExitStalled     = 123 // the client stopped a run that made no progress before its command started (#23727)
 )
 
 // Header is what a run says of itself. Every cap in it may only LOWER the wrapper's own.

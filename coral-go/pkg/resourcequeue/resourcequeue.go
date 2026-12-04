@@ -211,9 +211,10 @@ type Queue struct {
 	res     map[string]*Resource
 	entries []*Entry
 	nextID  int64
-	spans   map[string][]span  // finished holds per member over the last UseWindow, for the spread (#17586)
-	pend    []Event            // events noted under the lock, told to the sink after it (OnEvent)
-	ended   map[string]HoldEnd // the last end of each agent's hold per resource (#22131): a renew that is refused says why and when
+	spans   map[string][]span    // finished holds per member over the last UseWindow, for the spread (#17586)
+	sick    map[string]time.Time // member -> until when a pool gives it no new claim: its last run failed before the command could start (#24198)
+	pend    []Event              // events noted under the lock, told to the sink after it (OnEvent)
+	ended   map[string]HoldEnd   // the last end of each agent's hold per resource (#22131): a renew that is refused says why and when
 }
 
 // HoldEnd is why and when an agent's hold of a resource last ended (#22131): Kind is the end event's (released, expired, gone, kicked), Why its reason (lease, gone, idle, job ended, ...).
@@ -654,6 +655,41 @@ const MaxStage = 120
 
 // SetStage records how far agent's run under its hold of key got (#23727): shown on the holder's line while the run has not started. An empty stage clears it. The text is the caller's; it is cut to MaxStage
 // runes and kept to one line.
+// MaxUnhealthy is the longest a box is closed to new pool claims by one setup fault (the design note: 15 minutes).
+const MaxUnhealthy = 15 * time.Minute
+
+// MarkUnhealthy closes the box agent holds in pool to NEW pool claims for d (at most MaxUnhealthy): its run failed before the command started. Only the agent that holds a slot of that box may say so, and only
+// for that box; an agent's own claim by the box's name is still its own choice. It returns the member's name.
+func (q *Queue) MarkUnhealthy(pool, agent string, d time.Duration) (string, error) {
+	q.mu.Lock()
+	defer q.unlockEmit()
+	if _, ok := q.res[pool]; !ok {
+		return "", ErrNoResource
+	}
+	e := q.entryFor(pool, agent)
+	if e == nil || e.Waiting() || e.Member == "" {
+		return "", ErrNotHolder
+	}
+	if d <= 0 || d > MaxUnhealthy {
+		d = MaxUnhealthy
+	}
+	if q.sick == nil {
+		q.sick = map[string]time.Time{}
+	}
+	q.sick[e.Member] = q.now().Add(d)
+	return e.Member, nil
+}
+
+// UnhealthyUntil is when member m is open to new pool claims again (zero: it is open now).
+func (q *Queue) UnhealthyUntil(m string) time.Time {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if t := q.sick[m]; t.After(q.now()) {
+		return t
+	}
+	return time.Time{}
+}
+
 func (q *Queue) SetStage(key, agent, stage string) error {
 	q.mu.Lock()
 	defer q.unlockEmit()
