@@ -13,7 +13,7 @@ const BOX = `window.__tp.find('textarea, input[type=text], [role=textbox]', /^Me
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const { settle, coralReady } = require('./helpers/wait').bind(ev);
+    const { settle, coralReady, waitStable } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -29,6 +29,7 @@ const BOX = `window.__tp.find('textarea, input[type=text], [role=textbox]', /^Me
                 assert.equal(await ev(`(() => { const all = window.__tp.allTabs(); return all.length > 6 ? window.__tp.tabLabel(all[6]) : ''; })()`), 'Board', 'Board is the seventh tab (a phone has it behind More)');
             });
             await S.run(`${label}: Messages shows the board's messages and a text box named "Message the team" with a Send button, and the header and tab strip stay put`, async () => {
+                await waitStable(`JSON.stringify([window.__tp.box(window.__tp.h1()), window.__tp.box(window.__tp.tablist())])`, 'the header and tab strip at rest before they are measured', 400, { timeout: 8000 }); // a phone's h1 is as wide as the header's other parts leave it: measured while they still load, the width "moved" by a few px on the Board tab (task #24244)
                 const base = await rect(ev); await goTab(ev, settle, 'Board'); await settle(600);
                 assert.ok(await ev(`/A message for the team page suites\\./.test(window.__na.text(window.__tp.page()))`), 'the seeded message is shown');
                 assert.ok(await ev(`!!${BOX}`), 'a text box named Message the team');
