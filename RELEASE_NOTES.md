@@ -1,5 +1,64 @@
 # Release Notes
 
+## v2.1.28 — One-click first team, text size, a compact Goals list, pinned agents, and Hub SSH install for Macs
+
+Built on v2.1.26, and includes everything planned for v2.1.27. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### First open
+
+- A new install lands on one first-team card: pick Claude Code or Codex when both are ready ("Starts on"), and the team launches on that provider with its own flags in one click.
+- The Orchestrator's chat opens with its introduction and suggestions as pills under it.
+- With no coding tool installed, the New team dialog lists the six tools with their install commands.
+- Team templates use the providers you have installed.
+
+#### Text size
+
+- Settings and the menu have a text size control (app zoom). At 130% and above, titles, Goals headings and columns, chips, notices and dialogs wrap or fold instead of being cut off.
+
+#### Goals and Inbox
+
+- The Goals list is compact, with its filters in Filters; on a phone, Start goal sits beside the title.
+- Proposed goals sit in Backlog and hold their tasks until the Operator starts them.
+- Inbox goal rows are named by title, with no #N.
+- An answered or dismissed Inbox row leaves at once; a refused Dismiss puts it back.
+
+#### Sidebar and agents
+
+- Pin agents under the Orchestrator.
+- A row whose chip or time wraps grows instead of covering the model and task lines; a name stays on its mark's line when Wake shows.
+- The Agent Info tab has a summary on top and four sections; a memory or instruction file opens in Coral's read-only preview.
+- Restart starts the agent with the team's current knowledge.
+- Provider sign-in state reads the same everywhere; sign-in terminals are named for their CLI, in a "sign-in" folder group.
+
+#### Chat
+
+- Waiting messages are a transcript marker with floating Options.
+- Jump to latest sits in its own lane at 200% text.
+- The chat stays at the bottom while new output arrives; only scrolling up unpins it.
+
+#### Review dialog and files
+
+- The viewer header stays on one row at 1024 px with a decision waiting.
+- A review is prepared before its content and toolbar show, and an open viewer keeps its focus when it updates.
+- Automatic read tags no longer reload the open review series.
+- A clipped artifact title on a phone has a 44 px tap target.
+
+#### Task page
+
+- One flat Linked list replaces the groupings; the task preview card stays open through chat output and sidebar redraws.
+
+#### Hub
+
+- Hub SSH install supports Macs: a launchd user agent, signed and notarized Mac server tarballs in the release, and plain sentences for its refusals.
+- A computer over its limit reads "This account has reached its computer limit; contact support to raise it."
+- Dropbox sharing uses Coral's own app key again, with your own key as the fallback.
+
+#### Reliability
+
+- Many browser tests now wait for what they measure, and slow Go packages are sharded.
+
 ## v2.1.26 — Dark by default, task preview cards everywhere, the goal page's Artifacts tab, and signed uploads over 1 MiB
 
 Built on v2.1.25. A prerelease until the Operator promotes it.
