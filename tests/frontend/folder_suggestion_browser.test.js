@@ -59,15 +59,15 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await clearRecents();
             await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, 'New team step 1', 8000);
-            const s = await dirState('launch-team-dir', /Coral makes it/);
-            assert.ok(/[\\/]Coral[\\/]demo-team$/.test(s.value) && s.note && s.described, JSON.stringify(s));
+            const s = await ev(`({ value: document.getElementById('launch-team-dir').value, text: document.getElementById('team-where-path').textContent, tip: document.getElementById('team-where-path').title, hint: document.getElementById('team-where-hint').textContent, label: document.querySelector('#team-where legend').textContent })`);
+            assert.ok(/[\\/]Coral[\\/]demo-team$/.test(s.value) && /^Coral makes this folder and starts git in it\./.test(s.hint), JSON.stringify(s)); // task #24358: the path is on the row, the line under it says Coral makes it
             // #11865: the folder is said with ~ for the home folder (the user name is not the first thing read), the whole path is the tooltip, and the words say what the folder is for
             const win = /^[A-Za-z]:|\\/.test(s.value); // a Windows home: the path as the field holds it, ~ is not a convention there (the Operator's rule, v2.0.29)
-            assert.equal(s.text, `${win ? s.value : '~/Coral/demo-team'}. Coral makes it.`, JSON.stringify(s));
+            assert.equal(s.text, win ? s.value : '~/Coral/demo-team', JSON.stringify(s));
             // the rule itself, on any computer: ~ on a POSIX home, the real path on a Windows one
             assert.deepEqual(await ev(`import((window.__coralStatic || '/static/') + 'folder_suggestion.js').then(m => [m.tildeFolder('/Users/pat', '/Users/pat/Coral/x'), m.tildeFolder('C:\\\\Users\\\\Pat', 'C:\\\\Users\\\\Pat\\\\Coral\\\\x'), m.tildeFolder('', '/a/b'), m.tildeFolder('/Users/pat', '/work/other')])`), ['~/Coral/x', 'C:\\Users\\Pat\\Coral\\x', '/a/b', '/work/other'], 'the tilde form is for POSIX homes only');
             assert.equal(s.tip, s.value, 'the whole path is the tooltip');
-            assert.match(s.label, /^Folder for this team/, 'the field is named for what it is: ' + s.label);
+            assert.equal(s.label, 'Where does this team work?', 'the row is named by the question: ' + s.label);
         });
         await S.run('New team: the suggested folder and its line follow the name the person types (#15079)', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`);
@@ -77,8 +77,8 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`(() => { const n = document.getElementById('team-board-name'); n.focus(); return true; })()`);
             await client.Input.insertText({ text: 'build-an-app' });
             await waitFor(`/build-an-app$/.test(document.getElementById('launch-team-dir').value)`, 'the folder takes the typed name', 4000).catch(() => {});
-            const t = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('launch-team-dir-suggest').textContent, hidden: document.getElementById('launch-team-dir-suggest').hidden })`);
-            assert.ok(/[\\/]Coral[\\/]build-an-app$/.test(t.value) && /Coral\/build-an-app|build-an-app/.test(t.line) && !/demo-team/.test(t.line), 'the folder and its line name the typed team: ' + JSON.stringify(t));
+            const t = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('team-where-path').textContent })`);
+            assert.ok(/[\\/]Coral[\\/]build-an-app$/.test(t.value) && /Coral\/build-an-app|build-an-app/.test(t.line) && !/demo-team/.test(t.line), 'the folder and its row name the typed team: ' + JSON.stringify(t));
         });
         await S.run('New team: typing a path into the suggested Folder replaces it, never appends to it (#16652)', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`);
@@ -86,15 +86,14 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0 && /Coral[\\\\/]demo-team$/.test(document.getElementById('launch-team-dir').value)`, 'the suggested folder', 8000);
             // task #24302: a path is typed inside Browse ("A project I already have"), into its own field; it becomes the whole value, the suggestion goes
-            await ev(`document.querySelector('#team-where input[value=existing]').click(); true`);
             await ev(`document.getElementById('btn-browse-team').click(); true`);
             await waitFor(`!!document.getElementById('team-where-typed-path') && document.getElementById('team-where-typed-path').getClientRects().length > 0`, 'the path field inside Browse', 6000);
             await ev(`document.getElementById('team-where-typed-path').focus(); true`);
             await client.Input.insertText({ text: '/tmp/mine' });
             await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-            const v = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('launch-team-dir-suggest').hidden })`);
+            const v = await ev(`({ value: document.getElementById('launch-team-dir').value, line: document.getElementById('team-where-hint').textContent })`);
             assert.equal(v.value, '/tmp/mine', 'the typed path is the whole value, not added to the suggestion: ' + JSON.stringify(v));
-            assert.equal(v.line, true, 'and the suggestion line goes');
+            assert.match(v.line, /^The agents read and change the files in this folder\./, 'and the line says the agents work in it');
             await ev(`(() => { const i = document.getElementById('launch-team-dir'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return true; })()`);
             await client.Input.insertText({ text: '2' });
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/tmp/mine2', 'further typing is ordinary typing');
@@ -104,7 +103,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
         await S.run('New team: a long Windows path in the note wraps inside the dialog (390 px, 200% text)', async () => {
             await client.Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
             await ev(`document.documentElement.style.fontSize = '200%'; true`);
-            const r = await ev(`(() => { const n = document.getElementById('launch-team-dir-suggest'); n.hidden = false; const bs = String.fromCharCode(92);
+            const r = await ev(`(() => { const n = document.getElementById('team-where-path'); const bs = String.fromCharCode(92);
                 n.textContent = '/private/tmp/coral-test-qa-engineer/D:' + bs + 'a' + bs + '_temp/coral-cdp-8RYiBH/shard1/home/Coral/first-team. The team' + String.fromCharCode(39) + 's agents work in this folder. Coral creates it for you.'; // the path a run under a Windows-named temp folder drew: 'D:' + backslashes in a long path, which Chrome will not break (48 px past the dialog at 200% text)
                 const box = n.getBoundingClientRect(), up = n.parentElement.getBoundingClientRect();
                 return { shown: n.getClientRects().length > 0, w: n.clientWidth, sw: n.scrollWidth, over: n.scrollWidth - n.clientWidth, right: Math.round(box.right), parentRight: Math.round(up.right), vw: innerWidth, fs: getComputedStyle(n).fontSize, ow: getComputedStyle(n).overflowWrap }; })()`);

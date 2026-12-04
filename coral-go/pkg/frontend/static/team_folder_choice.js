@@ -1,11 +1,9 @@
-/* New team, step 1: where the team works (task #24302, the Operator's mock v6 section 5). Two choices, not a path field: "A new folder" (the default: Coral makes <root>/Coral/<name> at the launch) or "A project I already have"
- * (its recent folders by name with the path under it, and Browse, inside which a path can still be typed). The folder itself stays in #launch-team-dir, the one field the rest of the dialog reads; its row shows only a problem
- * (css: team_template_tiles.css). The mode is on the field's `data-where-mode` ('new' | 'existing'), which the setup check (launch_where.js) reads. */
-import { getRecentDirs } from './browser.js';
-import { LOCAL_SERVER } from './server_base.js';
+/* New team, step 1: where the team works (task #24358, UI/UX's approved mock v4). One question, one path, one Browse: the row shows ~/Coral/<team name> (Coral makes it at the launch, and the path follows the name) and Browse…
+ * beside it; the folder picker holds the recent folders, and a path can still be typed inside it. A folder picked there replaces the path, and "Use ~/Coral/<name> instead" goes back. The folder itself stays in #launch-team-dir,
+ * the one field the rest of the dialog reads (css: team_template_tiles.css). The mode is on its `data-where-mode` ('new' | 'existing'), which the setup check (launch_where.js) reads. */
 
 import { importOnce } from './import_once.js';
-const { setNewFolder } = await importOnce('./folder_suggestion.js');
+const { setNewFolder, tildeFolder, suggestedFolder } = await importOnce('./folder_suggestion.js');
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const dirInput = () => document.getElementById('launch-team-dir');
@@ -16,32 +14,40 @@ export const teamWhereMode = () => dirInput()?.dataset.whereMode || 'new';
 /** The folder a new team would get: its name's own folder (the name as typed, else demo-team, the first team's too: task #24070). */
 const currentName = () => document.getElementById('team-board-name')?.value.trim() || 'demo-team';
 
+const tilde = v => { const r = dirInput()?.dataset.coralRoot || ''; return tildeFolder(r, v); };
+
 function paint() {
-    const mode = teamWhereMode();
-    for (const r of document.querySelectorAll('#team-where input[name="team-where"]')) r.checked = r.value === mode;
-    const ex = document.getElementById('team-where-existing'); if (ex) ex.hidden = mode !== 'existing';
+    const mode = teamWhereMode(), d = dirInput(), v = d?.value.trim() || '';
     document.getElementById('team-form-host')?.setAttribute('data-where', mode);
+    const path = document.getElementById('team-where-path'); if (path) { path.textContent = v ? tilde(v) : '…'; path.title = v; }
+    const hint = document.getElementById('team-where-hint'); if (!hint) return;
+    const reset = document.getElementById('team-where-reset'), line = document.getElementById('team-where-line');
+    const again = mode === 'existing' && !!d?.dataset.coralRoot && teamWhereMode() === 'existing';
+    line.textContent = mode === 'new' ? 'Coral makes this folder and starts git in it.' : 'The agents read and change the files in this folder.';
+    reset.hidden = !again; if (again) reset.textContent = `Use ${tilde(suggestedPath())} instead`;
 }
 
-/** "A new folder": the field holds <root>/Coral/<name>, which Coral makes at the launch (create_dir). */
+/** <root>/Coral/<name> for the name now in the team name box. */
+function suggestedPath() { const d = dirInput(); return d?.dataset.coralRoot ? suggestedFolder(d.dataset.coralRoot, currentName()) : ''; }
+
+/** The default: the field holds <root>/Coral/<name>, which Coral makes at the launch (create_dir). */
 export function useNewFolder() {
     const d = dirInput(); if (!d) return;
     d.dataset.whereMode = 'new'; delete d.dataset.dirServer;
-    if (d.dataset.coralRoot) setNewFolder(d, currentName(), document.getElementById('launch-team-dir-suggest'));
+    if (d.dataset.coralRoot) setNewFolder(d, currentName(), null);
     paint();
 }
 
-/** "A project I already have": the field is empty until a recent folder or Browse fills it. */
+/** A folder the person picked (Browse, or one typed in its window): the field holds it, and the choice is the trust. */
 export function useExistingFolder(dir = '') {
     const d = dirInput(); if (!d) return;
     d.dataset.whereMode = 'existing'; delete d.dataset.suggested;
     d.value = dir; d.dataset.trustChosen = dir;
     d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true }));
-    document.getElementById('launch-team-dir-suggest')?.setAttribute('hidden', '');
     paint();
 }
 
-/** The mode a dialog opens in: a new folder, or the project folder Settings names as the default. */
+/** The mode a dialog opens in: the new folder, or the project folder Settings names as the default. */
 export function openWhere(settingsDir) {
     const d = dirInput(); if (!d) return;
     delete d.dataset.suggested; d.value = '';
@@ -49,46 +55,33 @@ export function openWhere(settingsDir) {
     useNewFolder();
 }
 
-/** The recent folders as the choice's list: the folder's name, its path under it. No branch, no state words. */
-export function drawRecentFolders(server = LOCAL_SERVER) {
-    const box = document.getElementById('launch-team-dir-recents'); if (!box) return;
-    const dirs = getRecentDirs(server).slice(0, 3);
-    const cur = dirInput()?.value.trim();
-    box.replaceChildren(...dirs.map(d => {
-        const b = el('button', 'team-where-recent'); b.type = 'button'; b.dataset.dir = d; b.dataset.team = '1'; b.setAttribute('data-on-click', 'launch-dir-recent');
-        b.setAttribute('aria-pressed', String(d === cur));
-        const name = d.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || d, root = dirInput()?.dataset.coralRoot || '';
-        b.append(el('span', 'team-where-recent-name', name), el('span', 'team-where-recent-path', root && d.startsWith(root) ? '~' + d.slice(root.length) : d));
-        b.title = d;
-        return b;
-    }));
-}
+/** Kept for the dialog's recents refresh: the recent folders are the folder picker's own list now, so nothing is drawn in the step. */
+export function drawRecentFolders() { /* the picker lists them (browser.js) */ }
 
-/** The choice, drawn into the form's slot: the two radios, and under the second its recent folders and Browse. */
+/** The question, its path and Browse on one row, the line under it, and the picker's panel. */
 export function renderWhere(slot) {
     const fs = el('fieldset', 'team-where'); fs.id = 'team-where';
-    fs.append(el('legend', 'team-where-legend', 'Where does the team work?'));
-    const opt = (value, title) => {
-        const l = el('label', 'team-where-opt'), r = el('input'); r.type = 'radio'; r.name = 'team-where'; r.value = value;
-        const t = el('span', 'team-where-text'); t.append(el('span', 'team-where-title', title)); l.append(r, t); return { l, t, r };
-    };
-    const a = opt('new', 'A new folder'), b = opt('existing', 'A project I already have');
-    const suggest = document.getElementById('launch-team-dir-suggest');
-    if (suggest) { suggest.classList.add('team-where-sub'); a.t.append(suggest); } // "~/Coral/<name>. Coral makes it." (folder_suggestion.js)
-    b.t.append(el('span', 'team-where-sub', 'The agents read and change the files in it.'));
-    const ex = el('div', 'team-where-existing'); ex.id = 'team-where-existing'; ex.hidden = true;
-    const recents = document.getElementById('launch-team-dir-recents') || el('div'); recents.id = 'launch-team-dir-recents'; recents.className = 'team-where-recents'; recents.setAttribute('role', 'group'); recents.setAttribute('aria-label', 'Recent folders');
-    const browse = document.getElementById('btn-browse-team') || el('button', 'btn'); browse.textContent = 'Browse…'; browse.classList.remove('sv-live-wide');
+    fs.append(el('legend', 'team-where-legend', 'Where does this team work?'));
+    const row = el('div', 'team-where-field'), path = el('span', 'team-where-path', '…'); path.id = 'team-where-path';
+    const browse = document.getElementById('btn-browse-team') || el('button', 'btn'); browse.textContent = 'Browse…'; browse.classList.remove('sv-live-wide'); browse.classList.add('team-where-browse');
+    row.append(path, browse);
+    const hint = el('p', 'team-where-hint'); hint.id = 'team-where-hint';
+    const line = el('span'); line.id = 'team-where-line';
+    const reset = el('button', 'team-where-reset'); reset.type = 'button'; reset.id = 'team-where-reset'; reset.hidden = true;
+    hint.append(line, ' ', reset);
     const typed = el('div', 'team-where-typed'); typed.id = 'team-where-typed'; typed.hidden = true;
     const typedIn = el('input', 'field'); typedIn.type = 'text'; typedIn.id = 'team-where-typed-path'; typedIn.autocomplete = 'off'; typedIn.spellcheck = false; typedIn.placeholder = 'or type a folder path'; typedIn.setAttribute('aria-label', 'Type a folder path');
     typed.append(typedIn);
     const panel = document.getElementById('dir-browser-team');
-    ex.append(recents, browse, typed, ...(panel ? [panel] : []));
-    for (const id of ['launch-team-dir-new', 'launch-team-dir-shared']) { const n = document.getElementById(id); if (n) ex.append(n); }
-    fs.append(a.l, b.l, ex);
+    fs.append(row, hint, typed, ...(panel ? [panel] : []));
+    for (const id of ['launch-team-dir-new', 'launch-team-dir-shared', 'launch-team-dir-recents']) { const n = document.getElementById(id); if (n) { n.hidden = true; fs.append(n); } }
+    document.getElementById('launch-team-dir-suggest')?.remove(); // the line under the row says it now
     slot.append(fs);
-    a.r.addEventListener('change', () => { if (a.r.checked) useNewFolder(); });
-    b.r.addEventListener('change', () => { if (b.r.checked) useExistingFolder(); });
+    if (panel) {
+        new MutationObserver(() => { typed.hidden = panel.style.display === 'none'; }).observe(panel, { attributes: true, attributeFilter: ['style'] }); // the path field lives inside Browse: it goes when the list closes
+        new MutationObserver(() => { const home = (dirInput()?.dataset.coralRoot || '').replace(/[\\/]+$/, ''); if (home) for (const r of panel.querySelectorAll('.dir-browser-recent')) if (r.dataset.dir.replace(/[\\/]+$/, '') === home) r.remove(); }).observe(panel, { childList: true, subtree: true }); // the home folder is not a project to offer a team
+    }
+    reset.addEventListener('click', () => { useNewFolder(); browse.focus(); });
     typedIn.addEventListener('keydown', e => {
         if (e.key !== 'Enter' || e.isComposing) return;
         e.preventDefault(); e.stopPropagation();
@@ -102,9 +95,17 @@ export function renderWhere(slot) {
 
 /** Browse opens its list with a field to type a path in, inside it (a path stays possible, the field is not on the page). */
 export function wireWhere(modal) {
-    modal.addEventListener('input', e => { // a folder put in the field any other way than the suggestion is "a project I already have"
-        const d = e.target; if (!d || d.id !== 'launch-team-dir' || d.dataset.whereMode === 'existing' || d.dataset.suggested === d.value.trim()) return;
-        d.dataset.whereMode = 'existing'; paint();
+    modal.addEventListener('input', e => { // a folder put in the field any other way than the suggestion is a project the person chose
+        const d = e.target; if (!d) return;
+        if (d.id === 'team-board-name') { queueMicrotask(paint); return; } // team_dialogs.js moves the suggested folder with the name; the line under it follows
+        if (d.id !== 'launch-team-dir') return;
+        if (d.dataset.whereMode !== 'existing' && d.dataset.suggested !== d.value.trim()) d.dataset.whereMode = 'existing';
+        paint();
+    });
+    modal.addEventListener('change', e => { // the picker's list writes the folder and fires only change
+        const d = e.target; if (d?.id !== 'launch-team-dir') return;
+        if (d.dataset.whereMode !== 'existing' && d.dataset.suggested !== d.value.trim()) d.dataset.whereMode = 'existing';
+        paint();
     });
     modal.addEventListener('click', e => {
         const t = e.target.closest && e.target.closest('#btn-browse-team'); if (!t) return;

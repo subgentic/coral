@@ -90,24 +90,15 @@
 .team-runs-panel > summary .team-runs-values { color: var(--text-secondary); font-size: var(--fs-md); min-width: 0; overflow-wrap: anywhere; }
 .team-runs-panel[open] > summary { margin-bottom: 12px; }
 /* New team, step 1 (task #24302): two choices for where the team works; the folder field behind them shows only a problem */
-.team-where { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
-.team-where-legend { padding: 0; margin: 0 0 4px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
-.team-where-opt { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; min-height: 44px; }
-.team-where-opt input[type="radio"] { margin: 4px 0 0; flex: none; width: auto; min-height: 0; }
-.team-where-text { display: grid; gap: 2px; min-width: 0; }
-.team-where-title { font-weight: var(--fw-strong); }
-.team-where-sub { color: var(--text-secondary); font-size: var(--fs-md); margin: 0; overflow-wrap: anywhere; }
-.team-where-existing { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: 28px; align-items: flex-start; }
-.team-where-existing[hidden], .team-where-typed[hidden] { display: none; }
-.team-where-recents { display: grid; gap: 6px; flex: 1 1 100%; }
-.team-where-recent { display: grid; gap: 1px; text-align: start; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
-.team-where-recent[aria-pressed="true"] { border-color: var(--accent); }
-.team-where-recent-name { font-weight: var(--fw-strong); }
-.team-where-recent-path { color: var(--text-secondary); font-size: var(--fs-md); font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
-.team-where-typed { flex: 1 1 100%; }
+.team-where { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.team-where-field { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 6px 6px 6px 12px; background: var(--bg-primary, transparent); min-width: 0; }
+.team-where-path { flex: 1; min-width: 0; font-size: var(--fs-md); font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
+.team-where-browse { flex: none; min-height: 44px; }
+.team-where-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.team-where-reset { background: none; border: 0; padding: 0; min-height: 44px; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-align: start; }
+.team-where-typed[hidden] { display: none; }
 .team-where-typed .field { width: 100%; }
-.team-where-existing .dir-browser { flex: 1 1 100%; }
+.team-where-legend { padding: 0; margin: 0 0 4px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
 /* the folder field: its value is the one the dialog reads; the person sees the choice above, and the field's row only to say a problem */
 #team-form-host #launch-team-dir { min-width: 44px; min-height: 44px; } /* clipped away, but never a control smaller than a finger */
 #team-form-host .team-dir-row { position: relative; padding-block: 0; border: 0; } /* the folder field's row: its input is kept for the form and is clipped away (sr-only); only a problem with it is shown (.sv-error, .field-error) */
-#team-form-host .team-where-opt { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; }
