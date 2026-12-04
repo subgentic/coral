@@ -562,7 +562,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			default: // never blocks the run
 			}
 		}
-		code = heavyRunRemoteOutcome(runCtx, command, 0, machine, remoteStartWithin, stage, nil, member)
+		code = heavyRunRemoteOutcome(runCtx, command, 0, machine, remoteStartWithin, stage, nil, boxOf(member, name))
 		close(stages)
 		<-sent
 		if code == heavy.ExitStalled {

@@ -394,7 +394,7 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		command = "cd " + shellQuote(clean) + " && " + command
 	}
 	nodeDir := ""
-	for _, c := range []string{path.Clean(filepath.ToSlash(o.Subdir)), "tests/frontend"} { // the folder whose lockfile keys the box's node_modules cache: the one the command runs in, or the dashboard's tests
+	for _, c := range nodeCandidates(o.Subdir, o.Command) { // the folder whose lockfile keys the box's node_modules cache: the one the command runs in, or the dashboard's tests
 		if c == "." || c == "" || strings.HasPrefix(c, "..") || strings.HasPrefix(c, "/") {
 			continue
 		}
@@ -650,3 +650,17 @@ func oneLine(s string) string {
 	}
 	return s
 }
+
+// nodeCandidates are the folders whose lockfile could key the box's node_modules cache: none unless the command itself uses node (a Go-only run must not wait on, or fail because of, an npm install it never reads);
+// then the folder the command runs in, or the dashboard's tests.
+func nodeCandidates(subdir, command string) []string {
+	if !usesNode(command) {
+		return nil
+	}
+	return []string{path.Clean(filepath.ToSlash(subdir)), "tests/frontend"}
+}
+
+var nodeWords = regexp.MustCompile(`(^|[\s;&|('"])(node|npm|npx|yarn|pnpm|mocha|vitest|jest)([\s;&|)]|$)|run_cdp_suites|test:cloud|\.mjs\b`)
+
+// usesNode says whether a command line runs node or an npm script.
+func usesNode(command string) bool { return nodeWords.MatchString(command) }

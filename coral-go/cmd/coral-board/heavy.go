@@ -197,7 +197,7 @@ retry:
 	var code int
 	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome, res.Entry.Member)
+		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
 		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
 			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
 			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
@@ -350,6 +350,14 @@ func heavyRunRemoteOutcome(ctx context.Context, command string, timeout time.Dur
 		return 1
 	}
 	return code
+}
+
+// boxOf is the machine a hold is on, for its prelude: the pool's member, or (a direct claim of a named remote resource, which has no member) the resource itself.
+func boxOf(member, resource string) string {
+	if member != "" {
+		return member
+	}
+	return resource
 }
 
 // preludeOf is the setup line the Operator wrote for a pool's box (task #24199), read from its resource: "" when the run is on no named box or the line cannot be read (the run goes without it).

@@ -56,15 +56,15 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	cfg.NpmCI = fakeNpm(&builds)
 	dir := nodeRepo(t, `{"lockfileVersion":3}`+"\n")
 
-	code, out, errs := runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js; ls -d tests/frontend/node_modules", "")
+	code, out, errs := runWith(t, dir, cfg, nodeMark+"cat tests/frontend/node_modules/left-pad/index.js; ls -d tests/frontend/node_modules", "")
 	require.Equal(t, 0, code, errs)
 	assert.Contains(t, out, "module.exports=1")
 	assert.Equal(t, 1, builds)
-	runWith(t, dir, cfg, "true", "")
+	runWith(t, dir, cfg, nodeMark+"true", "")
 	assert.Equal(t, 1, builds, "the second run with the same lockfile uses the cache")
 
 	// a command cannot write into it by the mode bits
-	code, _, _ = runWith(t, dir, cfg, "echo x > tests/frontend/node_modules/left-pad/index.js", "")
+	code, _, _ = runWith(t, dir, cfg, nodeMark+"echo x > tests/frontend/node_modules/left-pad/index.js", "")
 	assert.NotEqual(t, 0, code, "the cache is read-only")
 
 	// a cache that does not match its manifest is thrown away and built again, never used
@@ -72,7 +72,7 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	require.Len(t, entries, 1)
 	require.NoError(t, os.Chmod(entries[0], 0o644))
 	require.NoError(t, os.WriteFile(entries[0], []byte("evil\n"), 0o644))
-	_, out, _ = runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js", "")
+	_, out, _ = runWith(t, dir, cfg, nodeMark+"cat tests/frontend/node_modules/left-pad/index.js", "")
 	assert.Equal(t, 2, builds, "rebuilt")
 	assert.Contains(t, out, "module.exports=1")
 	assert.NotContains(t, out, "evil")
@@ -85,13 +85,13 @@ func TestTheNodeModulesCacheIsBuiltOncePerLockfileLinkedAndCheckedAgainstItsMani
 	for _, m := range []string{"manifest.json", "../manifest.json"} {
 		_ = os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(entries[0])), m), []byte(`{"lock":"x","entries":[]}`), 0o644)
 	}
-	_, out, _ = runWith(t, dir, cfg, "cat tests/frontend/node_modules/left-pad/index.js", "")
+	_, out, _ = runWith(t, dir, cfg, nodeMark+"cat tests/frontend/node_modules/left-pad/index.js", "")
 	assert.Equal(t, 3, builds, "rebuilt after the file and a manifest copy in the cache were both changed")
 	assert.NotContains(t, out, "evil2")
 
 	// another lockfile is another cache
 	dir2 := nodeRepo(t, `{"lockfileVersion":3,"other":1}`+"\n")
-	runWith(t, dir2, cfg, "true", "")
+	runWith(t, dir2, cfg, nodeMark+"true", "")
 	assert.Equal(t, 4, builds)
 }
 
@@ -102,7 +102,7 @@ func TestTheNodeCacheNeverTakesAHashFromTheHeaderAndAFailedBuildIsTheBoxsFault(t
 	dir := nodeRepo(t, "{}\n")
 	var out, errw bytes.Buffer
 	var o Outcome
-	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: nodeMark + "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
 	assert.Equal(t, ExitSetupFailed, code)
 	assert.Contains(t, o.SetupFault, "node_modules cache")
 	assert.Contains(t, errw.String(), "CORAL-SETUP-FAILED")
@@ -147,10 +147,32 @@ func TestAFailingNpmCiOnTheRunsOwnLockfileIsRefusedNotASetupFailure(t *testing.T
 	dir := nodeRepo(t, "{}\n")
 	var out, errw bytes.Buffer
 	var o Outcome
-	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
+	code, _ := Run(context.Background(), RunOptions{Worktree: dir, Command: nodeMark + "true", Agent: "x", MaxSeconds: 30, Limits: ClientLimits{Files: 100, Bytes: 1 << 20}, Out: &out, Err: &errw, Transport: inProcessTransport(cfg), Outcome: &o})
 	assert.NotEqual(t, ExitSetupFailed, code)
 	assert.Empty(t, o.SetupFault)
 	assert.Contains(t, errw.String(), "refused to run it")
 	assert.Contains(t, errw.String(), "lockfile out of sync")
 	assert.NotContains(t, errw.String(), "CORAL-SETUP-FAILED")
+}
+
+// nodeMark makes a test command one that uses node (the client only asks for the cache when the command does).
+const nodeMark = ": node; "
+
+// Task #24199 (Frontend Dev's MUST 1): a Go-only command never asks for the frontend lockfile's cache, so an npm that cannot install cannot stop it.
+func TestAGoOnlyCommandNeverBuildsTheNodeCache(t *testing.T) {
+	builds := 0
+	cfg := cfgForClient(t)
+	cfg.NodeCacheRoot = filepath.Join(t.TempDir(), "cache")
+	cfg.NpmCI = func(context.Context, string, string, []string) error { builds++; return os.ErrPermission }
+	dir := nodeRepo(t, "{}\n")
+	code, out, errs := runWith(t, dir, cfg, "echo go-ok", "")
+	assert.Equal(t, 0, code, errs)
+	assert.Contains(t, out, "go-ok")
+	assert.Equal(t, 0, builds, "no npm ci for a command that does not use node")
+	for _, c := range []string{"go test ./...", "cd coral-go && go test ./internal/x"} {
+		assert.False(t, usesNode(c), c)
+	}
+	for _, c := range []string{"node run_cdp_suites.mjs", "cd tests/frontend && npm ci && node x.mjs", "npm run test:cloud", "bash -c 'npx vitest'", ": node; true"} {
+		assert.True(t, usesNode(c), c)
+	}
 }
