@@ -25,6 +25,7 @@ const HTML = [
     '<img id="pic" src="data:," onerror="document.getElementById(\'o\').textContent=\'HANDLER\'" alt="x" width="40" height="20">',
     '<p><a id="js" href="javascript:document.getElementById(\'o\').textContent=\'LINK\'">a link</a></p>',
     '<script>document.getElementById("o").textContent = "RAN";</script>',
+    `<!-- run ${crypto.randomBytes(8).toString('hex')} -->`, // a file of its own per run: a stress run reuses the server, and an earlier run's comments would be on the same digest
 ].join('\n');
 const HEX = crypto.createHash('sha256').update(HTML).digest('hex');
 const DATA = process.env.CORAL_TEST_DATA_DIR || '';
@@ -102,7 +103,8 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
         check('the marking script runs: it sees the highlight registry', await inFile(PLAIN, `typeof CSS.highlights === 'object'`) === true);
 
         // 2. A selection in the preview: Add comment, the composer, and the server places it
-        await waitFor(`!!document.querySelector('.ac-panel .ac-whole') || !!document.querySelector('.ac-panel .empty-state')`, 'the panel to load', 20000);
+        try { await waitFor(`!!document.querySelector('.ac-panel .ac-whole') || !!document.querySelector('.ac-panel .empty-state')`, 'the panel to load', 20000); }
+        catch (e) { console.log('the panel was: ' + await ev(`(document.querySelector('.ac-panel') || {}).outerHTML?.slice(0, 1500)`)); throw e; }
         check('the second copy is selected in the file', await selectIn(PLAIN, 'p:nth-of-type(2)', 'build is green'));
         await waitFor(`!!document.querySelector('.ac-selbtn') && !document.querySelector('.ac-selbtn').hidden`, 'Add comment by the selection in the preview', 5000);
         const btn = await ev(`(() => { const b = document.querySelector('.ac-selbtn').getBoundingClientRect(), f = [...document.querySelectorAll('#artifact-viewer iframe')].find(f => /artifact_marks_host/.test(f.src)).getBoundingClientRect(); return { inside: b.top >= f.top && b.top <= f.bottom + 40 }; })()`);

@@ -14,7 +14,8 @@ const { waitFor } = require('./helpers/wait');
 (async () => {
     let conns = 0; const hits = [];
     const collector = http.createServer((req, res) => { hits.push(req.method + ' ' + req.url); res.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>reached</h1>'); });
-    collector.on('connection', () => { conns++; });
+    const connLog = []; // what each connection was (its first bytes: an HTTP request, or 0001/0003 for a STUN/TURN message), so a failure says what reached the collector
+    collector.on('connection', sock => { conns++; const e = { at: Date.now(), first: '' }; connLog.push(e); sock.once('data', b => { e.first = b.subarray(0, 4).toString('hex'); }); });
     await new Promise(r => collector.listen(0, '127.0.0.1', r));
     const P = collector.address().port, U = p => `http://127.0.0.1:${P}/${p}`;
 
@@ -44,7 +45,7 @@ const { waitFor } = require('./helpers/wait');
     };
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const settle = async () => { let last = -1; for (let i = 0; i < 20 && last !== conns + hits.length; i++) { last = conns + hits.length; await sleep(500); } await sleep(1500); }; // sleep-ok: the check is that NOTHING arrives, so there is no event to wait for: wait until the counts stop moving, then a little longer
-    const reset = () => { conns = 0; hits.length = 0; };
+    const reset = () => { conns = 0; hits.length = 0; connLog.length = 0; };
     try {
         await c.Page.enable();
         await c.Page.navigate({ url: base }); await c.Page.loadEventFired();
@@ -119,7 +120,7 @@ const { waitFor } = require('./helpers/wait');
         const activeControl = { conns, hits: [...hits] };
         assert.ok(activeControl.conns > 0 && activeControl.hits.length > 0, `CONTROL: the files' scripts reach the collector when they run: ${JSON.stringify(activeControl)}`);
         await ev(`document.querySelectorAll('iframe.probe').forEach(f => f.remove()); true`);
-        await sleep(500); reset(); // sleep-ok: as above
+        await settle(); reset(); // the control's late connections (a TURN-over-TCP retry under a slow CPU) land before the counts are reset
         await ev(`(async () => { const hm = await import((window.__coralStatic || '/static/') + 'artifact_html_marks.js');
             for (const html of ${JSON.stringify([...activeNames.map(activePage), ...names.map(page)])}) { const w = document.createElement('div'); w.className = 'probe'; const f = document.createElement('iframe'); w.append(f); document.body.append(w); await hm.mountMarks(w, f, html, 'probe'); }
             return true; })()`);
@@ -144,7 +145,7 @@ const { waitFor } = require('./helpers/wait');
         assert.equal(clicked, 2, 'the link and the form were clicked');
         assert.equal(marking, hosts.length, "Coral's marking script is first in every file's frame");
         await settle();
-        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'the marks host: no connection and no request from any script, handler, WebRTC, form, link or static hint');
+        assert.deepEqual({ conns, hits }, { conns: 0, hits: [] }, 'the marks host: no connection and no request from any script, handler, WebRTC, form, link or static hint: ' + JSON.stringify(connLog));
         await ev(`document.querySelectorAll('div.probe').forEach(f => f.remove()); true`);
 
         console.log(`preview_cleaner_browser.test.js: ok (control reached the collector: ${control.conns} connections, ${control.hits.length} requests; scripts control: ${activeControl.conns} connections, ${activeControl.hits.length} requests; cleaned and the marks host: none)`);
