@@ -220,6 +220,11 @@ func SettledUnknownShell(ctx context.Context, term any, name, agentType, session
 	return sh
 }
 
+// LogUnknownShellRefusal logs a refused launch line with the process names and states below the pane's shell (never arguments), so the next refusal can be told apart (#12222, #24370): every refusal path logs it.
+func LogUnknownShellRefusal(ctx context.Context, term any, name, agentType, sessionID, shell string) {
+	slog.Info("[terminal] a launch line was refused: a shell of unknown contents is in the terminal", "session", name, "shell", shell, "tree", shellTreeOf(ctx, term, name, agentType, sessionID))
+}
+
 // UnknownShellRefusal is what Coral says when it types no launch line into a terminal running a shell of unknown contents.
 func UnknownShellRefusal(shell string) string {
 	return "this terminal is running " + shell + ": Coral can't see what runs in it, so it typed nothing. Start the agent yourself in that terminal, or restart the terminal."
@@ -236,7 +241,7 @@ func AgentExitedForLaunch(ctx context.Context, term any, name, agentType, sessio
 		return false, fg, ""
 	}
 	if sh := UnknownShell(ctx, term, name, agentType, sessionID); sh != "" {
-		slog.Info("[terminal] a launch line was refused: a shell of unknown contents is in the terminal", "session", name, "shell", sh, "tree", shellTreeOf(ctx, term, name, agentType, sessionID)) // the process names and states only, so the next one can be told apart (#12222)
+		LogUnknownShellRefusal(ctx, term, name, agentType, sessionID, sh)
 		return false, sh, UnknownShellRefusal(sh)
 	}
 	return true, fg, ""
