@@ -294,11 +294,15 @@
 }
 
 /* Approved Inbox colour meanings (#24168); colour belongs only to the icon and status. */
-.ir-list, .ir-row, .artifact-table { --ir-purple: var(--sh-decorator); }
-[data-theme="light"] :is(.ir-list, .ir-row, .artifact-table) {
+.ir-list, .ir-row, .artifact-table, .artifact-thumbnail, .al-tile-file { --ir-purple: var(--sh-decorator); }
+[data-theme="light"] :is(.ir-list, .ir-row, .artifact-table, .artifact-thumbnail, .al-tile-file) {
     --ir-purple: #6639ba; /* 4.5:1 on the row and its 14% chip tint (#24168). */
 }
 .ir-kind.ir-tone-neutral { --ir-tone: var(--text-secondary); }
+/* A file's icon is drawn in its type's color wherever it is (#24169, task #24228): artifact_icon_kind.js names the tone and loads this sheet. */
+:is(.artifact-thumbnail, .al-tile-file)[class*=ir-tone-] { color: var(--ir-tone, var(--text-secondary)); }
+.artifact-thumbnail svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
+.artifact-thumbnail svg [fill]:not([fill="none"]) { fill: currentColor; }
 .ir-kind > .inbox-kind-icon { color: inherit; }
 .ir-status .chip.ir-new { color: var(--link-text); background: transparent; }
 .ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }

@@ -5,6 +5,7 @@
 import { importOnce } from './import_once.js';
 const { decisionOf } = await importOnce('./operator_activity_filters.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
+const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 const { rowList, rowOf, swapRows, groupBody } = await importOnce('./inbox_row.js');
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -97,7 +98,7 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
     const team = at.depth && at.goalTeam === r.team ? null : r.team;
     return {
         kind, key: x.keyOf(r), depth: at.depth || 0, cls: `al-row${r.action === 'wait_send' ? ' is-noise' : ''}`, data: { key: x.keyOf(r), kind: tileKind(r) || 'other' },
-        file: kind === 'item' ? fileGlyph(r) : undefined,
+        file: kind === 'item' ? fileGlyph(r) : undefined, kindTone: kind === 'item' && r.item_kind === 'file' ? artifactTypeTone({ name: r.title }) : undefined, // a file's type color, as on Artifacts (task #24228)
         id: kind === 'goal' || kind === 'task' ? r.item_id : undefined,
         title: p.on, version: r.file_n ? (r.file_latest_n > r.file_n ? `version ${r.file_n} of ${r.file_latest_n}` : `version ${r.file_n}`) : '',
         open: open ? { run: () => x.openRow(r), label: `Open ${kind === 'goal' || kind === 'task' ? `#${r.item_id} ` : ''}${p.on}` } : undefined, // the words it shows, its #id too, so its name holds them (WCAG 2.5.3)
