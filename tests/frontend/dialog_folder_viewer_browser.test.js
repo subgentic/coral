@@ -1,4 +1,4 @@
-// #9489 (the visual audit part 2, items 1 and 6): the artifact viewer follows the dialog rule (no Close X; a Close button at its foot, Escape) and the folder field's Browse button sits in one place with one label:
+// #9489 (the visual audit part 2, items 1 and 6): the artifact viewer follows the dialog rule (a labelled Close icon at the right of its header, nothing at its foot, Escape: the approved review toolbar, #24132) and the folder field's Browse button sits in one place with one label:
 // at the input's right, in New agent, New team and Open folder alike. 1280 and 390 px. The artifact's bytes are stubbed at the page's fetch; the rest is the real server.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,8 +25,10 @@ const MD = '# Report title\n\nSome **bold** text.\n\n## A second heading\n\n- on
             await waitFor(`!!document.querySelector('#qa-9489 a.board-artifact-link[href^="/api/artifacts/"]')`, at + 'the artifact link', 8000);
             await ev(`document.querySelector('#qa-9489 a.board-artifact-link').click(); true`);
             await waitFor(`!!document.querySelector('#artifact-viewer:not([hidden])')`, at + 'the viewer', 8000);
-            const v = await ev(`(() => { const d = document.getElementById('artifact-viewer'), c = d.querySelector('.artifact-viewer-close'), box = d.querySelector('.artifact-viewer-content').getBoundingClientRect(), r = c.getBoundingClientRect(); return { text: c.textContent.trim(), inHeader: !!c.closest('.artifact-viewer-header'), atFoot: r.bottom <= box.bottom + 1 && r.top > box.top + box.height / 2, xs: [...d.querySelectorAll('button')].filter(b => /^[✕×x]$/i.test(b.textContent.trim())).length }; })()`);
-            assert.deepEqual([v.text, v.inHeader, v.atFoot, v.xs], ['Close', false, true, 0], at + 'the viewer has a Close button at its foot and no X: ' + JSON.stringify(v));
+            const v = await ev(`(() => { const d = document.getElementById('artifact-viewer'), c = d.querySelector('.artifact-viewer-close'), box = d.querySelector('.artifact-viewer-content').getBoundingClientRect(), r = c.getBoundingClientRect(); return { label: c.getAttribute('aria-label'), icon: !!c.querySelector('svg') && c.textContent.trim() === '', inHeader: !!c.closest('.artifact-viewer-header'), footClose: !![...d.querySelectorAll('.artifact-viewer-foot button')].find(b => /^close$/i.test(b.textContent.trim()) || b.classList.contains('artifact-viewer-close')), target: Math.round(Math.min(r.width, r.height)), atRight: r.right <= box.right + 1 && r.left > box.left + box.width / 2, xs: [...d.querySelectorAll('button')].filter(b => /^[✕×x]$/i.test(b.textContent.trim())).length }; })()`);
+            // the approved review toolbar (#24132, Operator): Close is the last icon of the header, not a text button at the foot; the glyph X of the old dialog rule stays out
+            assert.deepEqual([v.label, v.icon, v.inHeader, v.footClose, v.atRight, v.xs], ['Close', true, true, false, true, 0], at + 'the viewer closes with an icon at the right of its header, labelled Close, and has no Close in its foot: ' + JSON.stringify(v));
+            assert.ok(v.target >= (mobile ? 44 : 28), at + 'a real target: ' + JSON.stringify(v));
             await shot(`viewer-${w}`);
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click(); true`);
             await waitFor(`!document.querySelector('#artifact-viewer:not([hidden])')`, at + 'Close closes the viewer', 8000);

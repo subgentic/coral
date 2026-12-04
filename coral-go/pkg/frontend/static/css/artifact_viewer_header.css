@@ -258,11 +258,12 @@
 }
 
 @media (max-width: 768px) {
-    .artifact-viewer .artifact-viewer-header > .artifact-viewer-titlewrap { min-width: min(100%, calc(6rem + var(--control-touch-height) + var(--space-xs))); }
+    .artifact-viewer .artifact-viewer-header > .artifact-viewer-titlewrap { min-width: min(100%, calc(4rem + var(--control-touch-height) + var(--space-xs))); } /* the filename's room is the Details icon and a few letters: Comments, Share, More and Close (44 px each) keep one row at 390 on a Mac's wider font (task #24251) */
 }
 @media (min-width: 769px) and (max-width: 1100px) {
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-header { column-gap: var(--space-xs); }
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-header > .artifact-viewer-titlewrap { flex: 1 1 0; min-width: min(7rem, 100%); }
+    @media (max-width: 900px) { .artifact-viewer[data-review-pending="1"] .artifact-viewer-header > .artifact-viewer-titlewrap { min-width: min(11.25rem, 100%); } } /* a tablet: the filename and its Details icon keep 180 px and the tools wrap under them; from 901 up the header stays one row (task #24251) */
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-chips > .artifact-review-state { max-width: 6rem; }
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-actions,
     .artifact-viewer[data-review-pending="1"] .artifact-viewer-closewrap { padding-inline-start: 0; margin-inline-start: 0; }
