@@ -1,0 +1,68 @@
+/* Sending a prompt card's answer (task #24082: moved out of chat_prompt_empty.js, which is on the start path, and loaded when an answer is first sent; no behaviour change). */
+import { state } from './state.js';
+import { showToast } from './utils.js';
+import { serverFetch, sessionServer } from './server_base.js';
+import { responseError } from './server_status.js';
+import { reportSendError, noteHooksAnswered } from './terminal_gone.js';
+import { announcePrompt, promptOptionsBySession, setPrompt, syncNeedsInputCard } from './needs_input_card.js';
+import { noteOwnAnswer, answeredElsewhere } from './held_sends.js';
+
+// Answering: the server re-reads the terminal and sends the digit (plus the
+// typed text for a text option) only if that option is still on screen with
+// this label.
+export async function sendPromptAnswer(card, n, label, action, text) {
+    const session = state.currentSession;
+    if (!session || session.type !== "live") return false;
+    const controls = card ? Array.from(card.querySelectorAll(".cni-answer, .cni-text-form button, .cni-text-form input:not(.cni-attach-input)")) : [];
+    // A disabled control loses focus: remember which one had it, and put it back (a toggle keeps it) or, when the card goes with the answer, move it to the message box (#5252).
+    const hadFocus = card && card.contains(document.activeElement) ? document.activeElement : null;
+    controls.forEach(c => { c.disabled = true; });
+    const giveFocusBack = (to) => { if (hadFocus && to && to.isConnected) to.focus({ preventScroll: true }); };
+    try {
+        const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/answer-prompt`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(action === "submit"
+                ? { session_id: session.session_id, agent_type: session.agent_type || "", submit: true }
+                : { session_id: session.session_id, agent_type: session.agent_type || "", n, label, text: text || "" }),
+        });
+        if (!resp.ok) {
+            if (resp.status === 409 && answeredElsewhere(session.session_id)) { controls.forEach(c => { c.disabled = false; }); return false; } // another device answered it first: said under the box, not an error (#10301)
+            const { text, code } = await responseError(resp, sessionServer(session), "Could not send the answer. Use the terminal.");
+            reportSendError(session, text, code); // under the composer (#3218)
+            controls.forEach(c => { c.disabled = false; });
+            giveFocusBack(hadFocus);
+            return false;
+        }
+        if (action === "toggle") {
+            // A box of a multi-select question: nothing is answered. The card shows the screen the server
+            // read after the toggle (the mark it confirmed), never a mark flipped here (#5232).
+            const po = (await resp.json().catch(() => null) || {}).prompt_options;
+            if (po) setPrompt(session.session_id, po);
+            const container = document.getElementById("live-history-messages");
+            if (container) syncNeedsInputCard(container, session);
+            controls.forEach(c => { c.disabled = false; });
+            giveFocusBack(hadFocus);
+            const row = ((po && po.options) || []).find(o => Number(o.n) === n);
+            if (row) announcePrompt(`${row.label}, ${row.checked ? "checked" : "not checked"}`);
+            return true;
+        }
+        // The card refreshes from the terminal: the next question, the review
+        // step, or gone once the tool runs.
+        noteOwnAnswer(session.session_id, (await resp.clone().json().catch(() => null) || {}).at); // so the note about another device's answer is not said to this one
+        promptOptionsBySession.delete(session.session_id);
+        noteHooksAnswered();
+        if (action === "submit") announcePrompt("Answer sent");
+        if (action !== "chat") giveFocusBack(document.getElementById("command-input")); // the card goes with its answer: focus goes to the message box
+        if (action === "chat") {
+            const input = document.getElementById("command-input");
+            if (input) input.focus();
+            showToast("Type your reply below");
+        }
+        return true;
+    } catch {
+        showToast("Could not send the answer. Use the terminal.", true);
+        controls.forEach(c => { c.disabled = false; });
+        return false;
+    }
+}

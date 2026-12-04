@@ -114,7 +114,7 @@ async function device(name) {
         console.log('2. a question answered on one device');
         await both(d => d.ev(`window.__push({ waiting_for_input: true, held_messages: null })`));
         // A answers; the server records it and the row carries it.
-        await A.ev(`import(${S} + 'chat_prompt_empty.js').then(m => m.sendPromptAnswer(null, 1, 'Red', 'select', ''))`);
+        await A.ev(`import(${S} + 'prompt_answer.js').then(m => m.sendPromptAnswer(null, 1, 'Red', 'select', ''))`);
         assert.ok(await A.ev(`window.__calls.some(c => c[1] === 'answer-prompt')`), 'A answered');
         await both(d => d.ev(`window.__push({ waiting_for_input: false, last_answer: { label: 'Red', at: 111 } })`));
         await B.waitFor(`/Answered “Red” from another device\\./.test(document.getElementById('composer-queued').textContent)`, 'B: the note about the answer', 4000);
@@ -125,7 +125,7 @@ async function device(name) {
         await both(d => d.ev(`window.__push({ waiting_for_input: true, last_answer: null })`));
         await B.ev(`window.__answerStatus = 409; true`);
         await both(d => d.ev(`window.__push({ waiting_for_input: false, last_answer: { label: 'Blue', at: 222 } })`));
-        await B.ev(`import(${S} + 'chat_prompt_empty.js').then(m => m.sendPromptAnswer(null, 2, 'Green', 'select', ''))`);
+        await B.ev(`import(${S} + 'prompt_answer.js').then(m => m.sendPromptAnswer(null, 2, 'Green', 'select', ''))`);
         assert.equal(await composerError(B), '', 'B: no error under the box');
         assert.match((await queue(B)).note, /Answered “Blue” from another device\./);
         // Words the server could not check come as an empty label: the answer is still said to have happened.
