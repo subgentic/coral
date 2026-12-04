@@ -28,7 +28,7 @@ const HEX = 'c'.repeat(64);
         await ev(draftReviewStub(HEX));
         await ev(`import(${S} + 'safe_storage.js').then(({ browserLocal }) => { browserLocal.set('coral-artifact-comments-open', 'open'); browserLocal.set('coral-artifact-comments:text/markdown', 'open'); return true; })`);
         await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer(${JSON.stringify(HEX)}, { filename: 'plan.md', board: 'kb-team' })); true`);
-        await waitFor(`!!document.querySelector('.ac-card[data-id="1"] .ac-replybox')`, 'the thread', 10000);
+        await waitFor(`!!document.querySelector('.ac-card[data-id="1"] .ac-replybox') && !document.getElementById('artifact-viewer').classList.contains('av-opening')`, 'the thread, and the viewer done opening', 10000); // while it opens the viewer is visibility:hidden, so a focus() there does nothing, and the opening ends by focusing Close (in the header since e7cf0855c8): a person cannot click Reply before it shows (task #24285)
         await ev(`document.querySelector('.ac-card[data-id="1"] .ac-replybox').click(); true`);
         await waitFor(`!!document.querySelector('.ac-card .ac-input')`, 'the reply box', 4000);
         await ev(`(() => { const ta = document.querySelector('.ac-card .ac-input'); ta.focus(); ta.value = 'Thanks'; ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
