@@ -54,7 +54,7 @@ function statusLines(id) {
 /** The navbar is a list that grows: one entry now (Resources, this view); another kind of queue is one more item. */
 const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }];
 const matches = r => !query || [r.agent, r.resource, r.note, r.project, r.goal_title, r.member, r.task ? `#${r.task}` : '', r.state === 'free' ? 'free' : r.state].join(' ').toLowerCase().includes(query);
-const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, count: rows.filter(r => r.state !== 'free').length })) }], current: 'resources' });
+const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, count: rows.length })) }], current: 'resources' }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
 function drawNav(rows) {
     const list = document.getElementById('queue-nav-list'); if (!list) return;
     const spec = navSpec(rows);
@@ -81,7 +81,7 @@ export function drawQueueTab() {
     const spec = AQ.queueTable(rows, !!query);
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (id === 'local') readSpread();
-    const sig = JSON.stringify([spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.filter(r => r.state !== 'free').length]);
+    const sig = JSON.stringify([spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length]);
     if (sig === drawn && host.firstChild) return;
     if (document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
     if (!rows.length && !AQ.queueUnavailable()) parts.push(emptyState(...(!all.length && AQ.queueLoaded() ? NOTHING : [spec.empty.line, spec.empty.hint]))); // no entry: the page says why (a search that matches none, a queue not read yet, nothing defined)
