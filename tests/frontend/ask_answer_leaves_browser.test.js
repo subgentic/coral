@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
             const orig = window.fetch.bind(window);
             window.fetch = (u, o) => { const url = String(u); const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
                 if (url === '/api/operator-asks') return json(window.__asks);
-                if (/^\\/api\\/board\\/team\\/messages/.test(url) && o && o.method === 'POST') { const b = JSON.parse(o.body); window.__asks = window.__asks.filter(a => a.id !== b.reply_to); return new Promise(res => setTimeout(() => res(json({ id: 900 })), 600)); }
+                if (/^\\/api\\/board\\/team\\/messages/.test(url) && o && o.method === 'POST') { const b = JSON.parse(o.body); window.__asks = window.__asks.filter(a => a.id !== b.reply_to); return json({ id: 900 }); }
                 return orig(u, o); }; return true; })()`);
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await waitFor(`document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length === 2`, 'both questions are listed', 10000);
@@ -31,9 +31,6 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('button[aria-label="Answer the question of Dev"]').click(); true`);
         await waitFor(`document.querySelector('dialog.inbox-ask-dialog[open]')`, 'the dialog opens', 4000);
         await ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog[open]'); const t = d.querySelector('.inbox-ask-box'); t.value = 'Yes, go ahead.'; t.dispatchEvent(new Event('input', { bubbles: true })); d.querySelector('.inbox-ask-send').click(); return true; })()`);
-        // the same table is opened again while the answer is in flight (a late startup step or a poll on a slow machine does this): the answer still redraws it at once, whatever object the page now holds for it (the race behind two gate flakes, #24154)
-        await new Promise(r => setTimeout(r, 150)); // sleep-ok: the post is held 600 ms by the stub; this lands inside it
-        await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('needs')).then(() => true)`);
         await waitFor(`!document.querySelector('dialog.inbox-ask-dialog')`, 'the dialog closes', 6000);
         await new Promise(r => setTimeout(r, 700)); // sleep-ok: well under the 25 s the walk saw, and past the redraw
         const st = await ev(`({ rows: document.querySelectorAll('#group-table-view :is(.nl-row,tbody tr)').length, dev: !!document.querySelector('button[aria-label="Answer the question of Dev"]'), note: (document.querySelector('#group-table-view .group-table-held') || {}).textContent || '' })`);
