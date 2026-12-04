@@ -164,6 +164,13 @@ func (h *ResourceQueueAnalyticsHandler) Read(w http.ResponseWriter, r *http.Requ
 		}
 		out["dropped"] = m.History().Dropped()
 	}
+	if m != nil && m.History() != nil { // task #24213: the spread report's last four hours, the same numbers as `coral-board resource spread`
+		if sev, err := m.History().Events(now.Add(-4*time.Hour), now.Add(time.Minute)); err == nil {
+			rep := resources.BuildSpread(sev, m.Queue().All(), now.Add(-4*time.Hour), now)
+			rep.Dropped = m.History().Dropped()
+			out["spread"] = rep
+		}
+	}
 	out["resources"], out["by_agent"], out["by_pattern"], out["per_day"], out["by_hour"], out["queue_wait_s"] = h.fromHistory(m, evs, since, until, now)
 
 	var posts []board.HeavyPost
