@@ -24,7 +24,7 @@ const artifactUsageText = `Usage: coral-agent artifact upload <file> [--name NAM
        coral-agent artifact review <coral://artifacts/digest | file id> [--question TEXT]
        coral-agent artifact download <coral://artifacts/digest | file id | file id@version> [--output FILE] [--force]
        coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | ->
-       coral-agent artifact comments <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash>
+       coral-agent artifact comments [--open] <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash>
 Run coral-agent artifact upload --help, artifact review --help, artifact download --help, artifact reply --help or artifact comments --help for one of them.`
 
 const artifactUploadUsageText = `Usage: coral-agent artifact upload <file> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
