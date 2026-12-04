@@ -18,11 +18,9 @@ import { skillCount } from './needs_skills.js';
 import { operatorAsks, refreshOperatorAsks, onOperatorAsksChanged } from './operator_asks.js';
 import { isCloud, nativeInbox, nativeNeeds } from './server_base.js';
 import { importOnce } from './import_once.js';
-import { markReady } from './ready.js';
 import { askWords } from './session_state.js';
 import './safe_markdown.js'; // the shared Inbox renderer's wrapper: the lazy Inbox modules import it, and a lazy module imports only what loads at startup (import_hygiene)
 
-const INBOX_URL = '/inbox';
 document.addEventListener('coral:reviews-changed', e => { countsRefresh?.(!e.detail?.countsUnchanged); updateInboxTab(); });
 onProposalsChanged(updateInboxTab); // what agents asked to add and wait for the Operator's approval is a Needs you row (#11389)
 onRunsChanged(updateInboxTab); // a failed run nobody has opened is a Needs you row (#9296)
@@ -32,7 +30,9 @@ document.addEventListener('coral:question-read', updateInboxTab); // #22675
 document.addEventListener('coral:welcome-changed', updateInboxTab); // a welcome item done, dismissed or hidden redraws Needs you (#11443)
 
 let unread = null; // the list's unread rule, lazy (#22675)
-importOnce('./needs_unread.js').then(m => { unread = m; updateInboxTab(); });
+// It loads after the dashboard is painted (task #24151: it raced the first paint, page_weight_browser): startup_status.js calls this at first contentful paint. A tab opened in the background
+// paints, and so counts, when it is shown: the badge is not seen before that, and the announcement speaks only while the Inbox is on screen.
+export const inboxPainted = () => importOnce('./needs_unread.js').then(m => { unread = m; updateInboxTab(); });
 const countUnread = rows => (unread ? unread.countUnread(rows) : 0); // before the rule loads nothing is counted: never a number above the unread rows (#22725)
 /** How many agents are waiting for input right now, from the feed's list. */
 export function waitingCount() {
@@ -100,7 +100,7 @@ export function updateInboxTab() {
     }
     _hooks.goals?.(); // goals that moved (a goal finished) are read again, at most every 30 s and not in a hidden tab: the age tick no longer reads them
     _hooks.needs?.(); // the Needs you rows, once the sidebar is loaded and while the Inbox is on screen
-    importOnce('./inbox_announce.js').then(m => m.announceNewlyWaiting(tab)); // lazy (#22675: start bytes); calls resolve in order, so the first look is still the baseline
+    if (unread) importOnce('./inbox_announce.js').then(m => m.announceNewlyWaiting(tab)); // lazy (#22675: start bytes), after the paint with the unread rule (task #24151); calls resolve in order, so the first look is still the baseline
     document.dispatchEvent(new CustomEvent('coral:needs-updated'));
 }
 
@@ -145,18 +145,7 @@ export function showInboxTabContent({ folder = '', quiet = false } = {}) {
         if (local) local.hidden = false;
         return importOnce('./inbox_sidebar.js').then(m => m.showInbox({ folder, quiet })).catch(() => {}); // the groups, their tables and a task's or a message's page
     }
-    if (document.getElementById('inbox-frame')) return;
-    // Made here, not in the page: a page that never shows the tab (a hub visit that stays on Agents) carries no empty frame.
-    const frame = document.createElement('iframe');
-    frame.id = 'inbox-frame';
-    frame.className = 'inbox-frame';
-    frame.dataset.coralHook = 'inbox-frame';
-    frame.setAttribute('aria-label', 'Inbox'); // a title would be a tooltip over the content
-    frame.setAttribute('referrerpolicy', 'no-referrer');
-    frame.setAttribute('allow', ''); // no camera, microphone, geolocation or other powerful features
-    frame.addEventListener('load', () => markReady('hubFrameLoaded'), { once: true }); // window.__coralReady (#12124)
-    frame.setAttribute('src', INBOX_URL);
-    view.append(frame);
+    return importOnce('./inbox_frame.js').then(m => m.showInboxFrame(view)); // the hub's page in a frame: lazy (task #24151: start bytes)
 }
 
 updateInboxTab();

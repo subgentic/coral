@@ -138,7 +138,7 @@
       "hook": "inbox-frame",
       "legacy": "inbox-frame",
       "files": [
-        "static/inbox_tab.js"
+        "static/inbox_frame.js"
       ]
     },
     {

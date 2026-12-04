@@ -4,6 +4,7 @@ import { isSignedOut } from './overload.js';
 import { fetchSystemStatus } from './system_status.js';
 import { showDatabaseWarning, showDataFolderWarning, showFirewallWarning, showSecurityWarning } from './update_check.js';
 import { importOnce } from './import_once.js';
+import { inboxPainted } from './inbox_tab.js';
 import { dashboardSessionsLoaded, dashboardStartupComplete, dashboardFailed } from './dashboard_analytics.js';
 import { loadLiveSessions } from './api.js';
 import { isCloud } from './server_base.js';
@@ -55,6 +56,7 @@ async function recheckDatabases() {
 }
 
 export function pollStartupStatus() {
+    afterFirstContentfulPaint(inboxPainted); // the Inbox badge's unread rule, after the dashboard is painted, local or on the hub (task #24151)
     const el = document.getElementById('startup-loading');
     if (!el) { _settlePollListLoad(); return; }
     let firstCheck = true;   // the first answer may be the one the page's other startup callers share; a retry must be fresh
