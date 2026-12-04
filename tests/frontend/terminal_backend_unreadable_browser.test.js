@@ -1,6 +1,6 @@
 // Task #24360: the Terminal backend row in Settings > Defaults never vanishes without a word. A read of GET /api/system/terminal-backend that fails
 // (a slow or low-memory machine) hid all its rows with nothing in their place and no way back; now the row says "Couldn't read the terminal backend"
-// with Retry, and Try again brings the switch once the read works. Drives Chrome over CDP against the isolated dev server.
+// with Retry, and Retry brings the switch once the read works. Drives Chrome over CDP against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
