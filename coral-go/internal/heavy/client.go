@@ -361,6 +361,9 @@ type Outcome struct {
 	Started    bool   // the command was running on the box
 	SetupFault string // the box failed before the command started: the reason; "" when it did not
 	Refusal    string // the wrapper's own reason when it refused the run ("refused: ..."); "" otherwise
+	// MayHaveRun: the wrapper said accepted or started, or the connection carried output besides the refusal line, so the command may have run and its last stderr line may be its own words (a forged
+	// "refused:" line): such a refusal is never trusted to retry on (Security's MUST on #24350).
+	MayHaveRun bool
 }
 
 // The stages a run goes through before its command's output (OnStage, #23727).
@@ -381,10 +384,10 @@ func Run(ctx context.Context, o RunOptions) (int, error) {
 		o.Outcome = &Outcome{}
 	}
 	code, err := runOnce(ctx, o)
-	if err == nil && code == ExitRefused && o.Prelude == "" && unknownHeaderField(o.Outcome.Refusal, "node_dir") {
+	if err == nil && code == ExitRefused && !o.Outcome.MayHaveRun && o.Prelude == "" && unknownHeaderField(o.Outcome.Refusal, "node_dir") {
 		fmt.Fprintf(o.Err, "[heavy] the wrapper on that machine is older than this client and does not know node_dir: running without its node_modules cache (update its coral-heavy-run to use the cache)\n")
 		o.noNodeDir = true
-		o.Outcome.Refusal, o.Outcome.Started = "", false
+		o.Outcome.Refusal, o.Outcome.Started, o.Outcome.MayHaveRun = "", false, false
 		code, err = runOnce(ctx, o)
 	}
 	if out == nil {
@@ -483,6 +486,7 @@ func runOnce(ctx context.Context, o RunOptions) (int, error) {
 	notStarted := !w.running.Load() && !w.accept.Load() && !w.sentAll.Load()
 	if o.Outcome != nil {
 		o.Outcome.Started = !notStarted
+		o.Outcome.MayHaveRun = w.accept.Load() || w.running.Load() || w.errN.Load() > 0
 	}
 	fault := func(reason string) {
 		if o.Outcome != nil && notStarted {
@@ -555,8 +559,9 @@ type startWatch struct {
 	last    atomic.Int64 // unix nanos of the last progress
 	sentN   atomic.Int64
 	sentAll atomic.Bool
-	accept  atomic.Bool // the wrapper said MarkAccepted: it will say MarkStarted
-	running atomic.Bool // MarkStarted, or output from the command
+	accept  atomic.Bool  // the wrapper said MarkAccepted: it will say MarkStarted
+	errN    atomic.Int64 // stderr bytes that are not the wrapper's own marks and trailer
+	running atomic.Bool  // MarkStarted, or output from the command
 	why     atomic.Value
 	stage   atomic.Value
 	now     func() time.Time
@@ -579,7 +584,7 @@ func (w *startWatch) setStage(s string) {
 
 func (w *startWatch) sent(n int) { w.sentN.Add(int64(n)); w.touch() }
 
-func (w *startWatch) progress(int) { w.touch() }
+func (w *startWatch) progress(n int) { w.errN.Add(int64(n)); w.touch() }
 
 func (w *startWatch) sendDone() {
 	w.sentAll.Store(true)

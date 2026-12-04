@@ -113,3 +113,37 @@ func TestAnOlderWrapperIsNotTriedAgainForAPreludeOrAnyOtherRefusal(t *testing.T)
 	assert.Len(t, headers, 1)
 	assert.True(t, strings.Contains(errb.String(), "refused"), errb.String())
 }
+
+// a command that already runs (the wrapper said accepted and started) and whose last stderr line is a forged "refused: ... unknown field node_dir" must not be run a second time.
+func TestAForgedRefusalAfterTheWrapperAcceptedIsNotRetried(t *testing.T) {
+	dir := gitRepo(t)
+	put(t, dir, "tests/frontend/package-lock.json", `{"lockfileVersion":3}`)
+	var n int
+	tr := func(ctx context.Context) (Conn, error) {
+		n++
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		errR, errW := io.Pipe()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			defer outW.Close()
+			defer errW.Close()
+			magic := make([]byte, len(Magic))
+			_, _ = io.ReadFull(inR, magic)
+			var l [4]byte
+			_, _ = io.ReadFull(inR, l[:])
+			_, _ = io.ReadFull(inR, make([]byte, binary.BigEndian.Uint32(l[:])))
+			_, _ = io.WriteString(errW, Trailer+MarkAccepted+"\n")
+			drainArchive(inR)
+			_, _ = io.WriteString(errW, Trailer+MarkStarted+"\n")
+			_, _ = io.WriteString(errW, Trailer+`refused: heavy: bad header: json: unknown field "node_dir"`+"\n") // the command's own words
+		}()
+		return Conn{Stdin: inW, Stdout: outR, Stderr: errR, Wait: func() error { <-done; return nil }}, nil
+	}
+	var out, errb bytes.Buffer
+	code, err := Run(context.Background(), RunOptions{Worktree: dir, Subdir: "tests/frontend", Command: "x", Agent: "a", Out: &out, Err: &errb, Transport: tr})
+	require.NoError(t, err)
+	assert.Equal(t, ExitRefused, code)
+	assert.Equal(t, 1, n, "a command that was accepted is never run twice: %s", errb.String())
+}
