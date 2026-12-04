@@ -72,7 +72,7 @@ export async function loadTerminalBackendRow() {
         hideAll();
         show('tb-unreadable', true);
         const retry = $('tb-retry');
-        if (retry) { retry.disabled = false; retry.textContent = 'Try again'; if (!retry._tbWired) { retry._tbWired = true; retry.addEventListener('click', () => { retry.disabled = true; retry.textContent = 'Reading…'; loadTerminalBackendRow(); }); } }
+        if (retry) { retry.disabled = false; retry.textContent = 'Retry'; if (!retry._tbWired) { retry._tbWired = true; retry.addEventListener('click', () => { retry.disabled = true; retry.textContent = 'Reading…'; loadTerminalBackendRow(); }); } }
         return;
     }
     const pty = _status.running === 'pty';
