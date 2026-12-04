@@ -27,7 +27,7 @@ function paintBackendHint() {
 }
 
 async function fetchStatus() {
-    const resp = await fetch('/api/system/terminal-backend');
+    const resp = await fetch('/api/system/terminal-backend', { signal: AbortSignal.timeout(10000) }); // a read that hangs on a slow machine ends as the same "Couldn't read" row, not as rows that never come (task #24360)
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return resp.json();
 }
@@ -62,11 +62,17 @@ function renderPending() {
 export async function loadTerminalBackendRow() {
     const hideAll = () => { for (const id of TERMINAL_BACKEND_IDS) show(id, false); };
     if (!$('tb-choice')) return;
-    if (isCloud()) { hideAll(); return; }
+    // The row never vanishes without a word (task #24360): through Hub it says where the setting is; a read that fails or hangs says so and offers Try again.
+    show('tb-unreadable', false); show('tb-cloud', false);
+    if (isCloud()) { hideAll(); show('tb-cloud', true); return; }
     try {
         _status = await fetchStatus();
     } catch {
+        _status = null;
         hideAll();
+        show('tb-unreadable', true);
+        const retry = $('tb-retry');
+        if (retry) { retry.disabled = false; retry.textContent = 'Try again'; if (!retry._tbWired) { retry._tbWired = true; retry.addEventListener('click', () => { retry.disabled = true; retry.textContent = 'Reading…'; loadTerminalBackendRow(); }); } }
         return;
     }
     const pty = _status.running === 'pty';
@@ -471,7 +477,7 @@ async function resumeOneOnCurrentHooks(sessionId, name) {
 }
 
 /* Small terminal helpers shared by the backend status and the lazy Settings fields. */
-export const TERMINAL_BACKEND_IDS = ['tb-choice', 'tb-fixed', 'tb-now', 'tb-pending', 'tb-autowake-on', 'tb-autowake-cap']; // the ids of the rows that start hidden
+export const TERMINAL_BACKEND_IDS = ['tb-choice', 'tb-fixed', 'tb-now', 'tb-pending', 'tb-autowake-on', 'tb-autowake-cap', 'tb-unreadable', 'tb-cloud']; // the ids of the rows that start hidden
 // The one line under the backend choice says what the chosen backend does (#9490): it follows the select, and the pty sentence says they wake next time only while Wake agents after a restart is on (#6263).
 const BACKEND_HINT = { tmux: "Agents keep running when you quit Coral, and can reach each other's terminals.", ptyWake: 'Agents stop when you quit Coral and wake next time.', pty: 'Agents stop when you quit Coral.' };
 export const backendHint = () => {
