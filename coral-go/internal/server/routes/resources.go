@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/subgentic/coral/pkg/tunnel"
 	"log/slog"
 	"net/http"
@@ -43,6 +44,8 @@ type ResourcesHandler struct {
 	Stats *resources.StatsBoard
 	// AgentPID is the process of the agent itself (its session's), 0 when not known: a shell that IS the agent (a simple command a shell ran directly leaves the agent as the claim's parent) says nothing about the job, so such a claim follows its call alone (#13718).
 	AgentPID func(sessionName string) int
+	// Wake tells an agent with an open `coral-board wait` that its run ended (task #24452); nil: nobody is told. It sends one private line and returns whether it was sent.
+	Wake func(ctx context.Context, agent, text string) bool
 }
 
 type entryView struct {
@@ -277,6 +280,7 @@ type agentBody struct {
 	RunID        string  `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
 	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
 	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
+	ExitCode     *int    `json:"exit_code,omitempty"`  // release of a claim --run: how the run ended, so an agent waiting on it is told (#24452)
 	Stage        *string `json:"stage,omitempty"`      // renew: how far a claim --run sent to another machine got before its command started ("" clears it, #23727)
 }
 
@@ -369,6 +373,9 @@ func (h *ResourcesHandler) Release(w http.ResponseWriter, r *http.Request) {
 	if err := release(name, who); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if runID != "" && !queued && !body.KeepPlace && h.Wake != nil {
+		h.Wake(r.Context(), who, finishedRunText(name, body.ExitCode)) // an agent that parked on `coral-board wait` for its run is woken with the result; one that is not parked is not interrupted
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "left_line": queued && !body.KeepPlace})
 }
@@ -733,4 +740,13 @@ func localRunPID(r *http.Request, pid int) int {
 		return 0
 	}
 	return pid
+}
+
+// finishedRunText is the one line an agent waiting on its run is woken with (task #24452).
+func finishedRunText(resource string, exit *int) string {
+	how := "ended"
+	if exit != nil {
+		how = fmt.Sprintf("ended (exit %d)", *exit)
+	}
+	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
 }

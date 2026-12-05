@@ -29,6 +29,7 @@ type resStub struct {
 	entry      string // the granted entry's JSON, when set (#20221: where it runs)
 	releasedAt time.Time
 	hangRenew  time.Duration // a renew is answered only after this long (#24259: a stuck server)
+	list       string        // the answer to the list when set (#24452)
 	goneAt     int           // from this claim on, a claim that names its place (poll_entry) is answered 410 cancelled (#20345)
 }
 
@@ -76,6 +77,10 @@ func (s *resStub) handler(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.how != "" && r.Method == "GET" && strings.Count(r.URL.Path, "/") == 3 {
 		w.Write([]byte(s.how))
+		return
+	}
+	if s.list != "" {
+		w.Write([]byte(s.list))
 		return
 	}
 	w.Write([]byte(`{"resources":[{"name":"mac-heavy","slots":1,"machine":"mac","holders":[{"id":1,"agent":"Dev\u001b[31mA","task":7,"note":"gate","lease_until":"2999-01-01T00:00:00Z"}],"queue":[{"id":2,"agent":"Me","place":1}]}],"ok":true}`))

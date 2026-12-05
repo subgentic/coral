@@ -125,6 +125,9 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		}
 	})
 	h := &routes.ResourcesHandler{M: mgr, Board: s.boardStore, Hook: hook, Watch: watch, Stats: stats}
+	h.Wake = func(ctx context.Context, agent, text string) bool { // read when a run ends: the board handler is made after the queue
+		return s.boardHandler != nil && s.boardHandler.WakeWaitingAgent(ctx, agent, text)
+	}
 	if sess != nil {
 		h.ToolCalls = sess.ToolCallsInFlight // an agent's hand claim is tied to the tool call it is made in (#13718)
 		h.AgentPID = s.sessionPID
