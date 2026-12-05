@@ -84,3 +84,26 @@ const afterWrite = C.refreshCounts(true);
 releaseOld(); await Promise.all([beforeWrite, afterWrite]);
 assert.equal(countReads, 2, 'a write during an older count schedules one fresh read after it');
 assert.equal(C.countedUnread(), 9, 'the pre-write reply never becomes the final certified count');
+
+// #24543: the background attention pass reads Skills before Inbox is opened.
+C = await fresh(); state.hub = false;
+const skills = await import('../../coral-go/pkg/frontend/static/needs_skills.js');
+let skillReads = 0, releaseSkills;
+globalThis.fetch = async url => {
+    assert.equal(String(url), '/api/skills?status=pending'); skillReads++;
+    return new Promise(resolve => { releaseSkills = () => resolve(Response.json({ skills: [{ id: 'pending-one', name: 'Review me' }] })); });
+};
+const backgroundSkills = C.refreshSkills();
+// Wait for the lazy loader to reach fetch, without imposing an elapsed-time assertion.
+while (!releaseSkills) await new Promise(resolve => setImmediate(resolve));
+const inboxSkills = skills.loadPendingSkills({ sources: ['local'] });
+releaseSkills();
+assert.equal(await backgroundSkills, true);
+await inboxSkills;
+assert.equal(skillReads, 1, 'background and Inbox share an in-flight read');
+assert.equal(skills.skillCount(), 1, 'the shared count is ready off-page');
+assert.equal(await C.refreshSkills(), false, 'ordinary refresh is throttled');
+assert.equal(skillReads, 1);
+globalThis.fetch = async () => Response.json({ skills: [] });
+assert.equal(await C.refreshSkills(true), true, 'an approval moves the same count');
+assert.equal(skills.skillCount(), 0);

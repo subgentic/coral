@@ -1,8 +1,9 @@
 /* Per-computer attention totals, independent of which review pages are loaded.
  * Unknown and partial sources never become an authoritative zero. */
 import { state } from './state.js';
-import { isCloud } from './server_base.js';
+import { isCloud, nativeInbox, serverUrl } from './server_base.js';
 import { importOnce } from './import_once.js';
+import { loadPendingSkills, skillRows, skillCount } from './needs_skills.js';
 import { knownOlder, markOlder, refusedByConnector, LIST_KIND } from './query_skew.js';
 
 export const COUNT_PATH = '/api/team-artifacts?tag=for%20review&waiting=1&muted=0&versions=newest&limit=1';
@@ -45,3 +46,21 @@ export function refreshCounts(force = false) {
     });
     return pending;
 }
+
+// Skills are attention on every screen, not only after Inbox has loaded its rows.
+let skillsAt = 0, skillsSources = '', skillsPending = null;
+export function refreshSkills(force = false) {
+    if (isCloud() && !nativeInbox()) return Promise.resolve(false);
+    const list = sources(), key = JSON.stringify(list);
+    if (skillsPending) return skillsPending;
+    if (!force && key === skillsSources && skillsAt && Date.now() - skillsAt < EVERY_MS) return Promise.resolve(false);
+    skillsAt = Date.now(); skillsSources = key;
+    skillsPending = (async () => {
+        const before = JSON.stringify([skillCount(), skillRows()]);
+        await loadPendingSkills({ hub: nativeInbox(), sources: list, urlOf: serverUrl });
+        return before !== JSON.stringify([skillCount(), skillRows()]);
+    })().catch(() => false).finally(() => { skillsPending = null; });
+    return skillsPending;
+}
+
+export const refreshAttention = (notify, force) => Promise.all([refreshCounts(force), refreshSkills(force)]).then(results => { if (results.some(Boolean)) notify(); }).catch(() => {});
