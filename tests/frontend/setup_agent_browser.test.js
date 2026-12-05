@@ -1,5 +1,5 @@
-// #18752: with none of Claude, Codex or Antigravity installed, a new install's Inbox starts with a "Get set up" row, and New agent / New team open the same set-up dialog instead of the launch form. One ready: no row, no dialog.
-// #22094: welcome items are ledger rows (article.nl-row, title .nl-title, actions .nl-actions) in the folded 'Not tied to a goal' group, opened here; every assertion kept.
+// #18752: with none of Claude, Codex or Antigravity installed, New agent / New team open the set-up dialog instead of the launch form. One ready: no dialog.
+// The Inbox's "Get set up" row went with the Getting started checklist (task #24471): the dialog is reached from New agent, every check of the dialog kept.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -18,15 +18,9 @@ const BASE = require('./test_base').BASE;
                 if (p === '/api/board/projects') return Promise.resolve(Response.json([]));
                 if (p === '/api/settings' && o.method === 'PUT') { const b = JSON.parse(o.body); if (b.cli_path_claude === 'C:\\\\nowhere\\\\claude.exe') return Promise.resolve(Response.json({ error: 'cli_path_claude: no file at C:\\\\nowhere\\\\claude.exe' }, { status: 400 })); window.__puts.push(b); return Promise.resolve(Response.json({ ok: true })); }
                 return real(u, o); };
-            window.T.state.settings = { ...window.T.state.settings, inbox_welcome: 'on', inbox_welcome_done: '', inbox_welcome_setup: 'on', default_agent_type: 'claude' }; window.T.state.liveSessions = []; window.T.state.servers = []; window.switchNavTab('hub-inbox'); return true; })()`);
-        await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-        const titles = () => ev(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].map(h => h.textContent.trim())`);
-        await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].some(h => /Get set up with Claude, Codex or Antigravity/.test(h.textContent))`, 'the set-up row appears while none is installed');
-        const all = await titles();
-        assert.ok(all.some(t => /Get set up with Claude, Codex or Antigravity/.test(t)), 'the set-up row is one of the welcome rows (the ledger orders them, no first-row slot): ' + JSON.stringify(all));
-        assert.equal(await ev(`document.querySelectorAll('#group-table-view .nl-row .nl-actions').length`), 6, 'the five welcome rows and the set-up row');
-        // The row's button opens the dialog: six supported providers, none installed, and the install line of each.
-        await ev(`[...document.querySelectorAll('#group-table-view .nl-row .nl-actions button')].find(b => b.textContent === 'Set up an agent').click(); true`);
+            window.T.state.settings = { ...window.T.state.settings, default_agent_type: 'claude' }; window.T.state.liveSessions = []; window.T.state.servers = []; return true; })()`);
+        // New agent with none installed opens the dialog: six supported providers, none installed, and the install line of each.
+        await ev(`import((window.__coralStatic || '/static/') + 'setup_agent.js').then(m => m.readyProviders(true)).then(() => { window.showLaunchModal(); window._selectLaunchType('agent'); return true; })`);
         await waitFor(`!!document.getElementById('setup-agent-modal') && [...document.querySelectorAll('#setup-agent-modal .setup-agent-status')].every(s => s.textContent === 'Not installed')`, 'the dialog says none is installed');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-top b')].map(b => b.textContent)`), ['Claude Code', 'Codex', 'Antigravity / Gemini', 'OpenCode', 'Hermes', 'Pi']);
         await ev(`document.querySelector('#setup-agent-modal .setup-agent-top button').click(); true`);
@@ -50,10 +44,10 @@ const BASE = require('./test_base').BASE;
         // #582: the dialog's Check again is a re-check, so the server re-reads the Path Windows keeps (a CLI installed after Coral started is found without a restart).
         assert.deepEqual(await ev(`window.__sources`), Array(6).fill('cli_recheck'), 'each of the six checks is sent as a re-check');
         await ev(`[...document.querySelectorAll('#setup-agent-modal .modal-actions button')].find(b => b.textContent === 'Continue').click(); true`);
-        await waitFor(`!document.getElementById('setup-agent-modal') && ![...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].some(h => /Get set up/.test(h.textContent))`, 'the dialog closes and the row is gone');
+        await waitFor(`!document.getElementById('setup-agent-modal')`, 'the dialog closes');
         const puts = await ev(`window.__puts`);
-        assert.ok(puts.some(p => p.inbox_welcome_setup === 'off'), 'the row is turned off for good: ' + JSON.stringify(puts));
         assert.ok(puts.some(p => p.default_agent_type === 'codex'), 'the default agent follows the one that is ready (it was Claude, not installed): ' + JSON.stringify(puts));
+        await ev(`window.hideLaunchModal(); true`); // Continue went on to the New agent form
         // The gate: with none installed, New agent opens the set-up dialog, not the launch form; Continue then opens the launch form.
         await ev(`window.__ready.codex = false; window.T.state.settings.default_agent_type = 'claude'; import((window.__coralStatic || '/static/') + 'setup_agent.js').then(m => m.readyProviders(true)).then(() => true)`);
         await ev(`window.showLaunchModal(); window._selectLaunchType('agent'); true`);
@@ -76,6 +70,6 @@ const BASE = require('./test_base').BASE;
         await ev(`window.showLaunchModal(); window._selectLaunchType('agent'); true`);
         await new Promise(r => setTimeout(r, 800)); // sleep-ok: give a wrongly opened dialog time to appear
         assert.equal(await ev(`!!document.getElementById('setup-agent-modal')`), false, 'one agent installed: New agent goes straight to the form');
-        console.log('PASS the set-up row and the New agent gate');
+        console.log('PASS the set-up dialog and the New agent gate');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

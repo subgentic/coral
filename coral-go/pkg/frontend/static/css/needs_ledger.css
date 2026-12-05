@@ -400,19 +400,6 @@
 /* a sent-back file's "You asked: …" line fills in when its thread is read; until then, or with nothing asked, the row has no body box (task #23162) */
 .needs-ledger .nl-body-extra:not(:has(> :not([hidden]))) { display: none; }
 .needs-ledger .nl-body-extra > .inbox-sent-back-ask { white-space: normal; }
-/* Coral’s own onboarding items form an Inbox-only group. */
-.nl-getting-started-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--bg-primary); font-size: var(--fs-sm); }
-:root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-title > .ir-name { color: var(--text-primary); font-weight: var(--fw-strong); }
-@media (min-width: 768px) and (pointer: fine) {
-    :root .needs-ledger .ir-row.nl-getting-started { grid-template-rows: auto minmax(var(--ir-lh-ctx), auto); }
-    .needs-ledger .nl-getting-started > .ir-side > .ir-actions { grid-row: 1; }
-}
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .needs-ledger .nl-getting-started > .ir-side { margin-top: 0; }
-    .needs-ledger .nl-getting-started > .ir-side > .ir-time:empty { display: none; }
-}
-
-:root .needs-ledger .ir-row.nl-getting-started > .ir-main > .ir-context strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 @media (max-width:767px), (pointer:coarse) { .needs-ledger .nl-question button { min-width: 44px; min-height: 44px; } }
 
 /* A plain Answer occupies line 3 under its agent, alongside the row actions. A question with a body (its own box, .ir-body-own) keeps Answer below that box: line 3 is the box's, and Answer drawn there covered its first line (task #23891). */

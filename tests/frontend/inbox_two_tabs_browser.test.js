@@ -33,7 +33,7 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     const original = window.fetch, json = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
                     window.fetch = (url, opts = {}) => {
                         const reviewPageURL = new URL(String(url), location.href), reviewPage = reviewPageURL.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(reviewPageURL, location.href, {'${team}': window.__reviewItems}) : null; if (reviewPage) return json(reviewPage); const u = window.__reviewFixtureURL(String(url), location.origin);
-                        if (u.pathname === '/api/settings' && opts.method === 'PUT') return json({ ok: true }); // the page's own settings saves (Getting started's done list) never reach the server, so no run leaves a setting changed
+                        if (u.pathname === '/api/settings' && opts.method === 'PUT') return json({ ok: true }); // the page's own settings saves (the first team row's) never reach the server, so no run leaves a setting changed
                         if (u.pathname === '/api/waiting-on-agent') return window.__waitingFail ? json({ error: 'not available' }, 500) : json({ items: (window.__waiting || []) });
                         if (u.pathname === '/api/board/${team}/artifacts') {
                             const tag = u.searchParams.get('tag'); window.__tagReads.push(tag);
@@ -247,25 +247,25 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
                     await ev(`(${row('Awake file.txt')}).querySelector('input[type=checkbox]').click(); true`);
                     await waitFor(`!document.querySelector('.team-tb-selection') && !/selected/.test(document.querySelector('#group-table-view .nl-summary')?.textContent || '')`, 'the bar goes when nothing is ticked', 8000);
                 }
-                if (width === 1280) { // walk #20009 item 5: Getting started shows on Waiting on you only, and that tab counts it
+                if (width === 1280) { // walk #20009 item 5: Coral's own row (Launch your first team since task #24471; Getting started before) shows on Waiting on you only, and that tab counts it
                     const count = key => ev(`Number(document.querySelector('[data-needs-tab="${key}"] .inbox-needs-tab-count')?.textContent.replace(/[^0-9]/g, '') || -1)`);
                     const tab = async key => { await ev(`document.querySelector('[data-needs-tab="${key}"]').click(); true`); await new Promise(r => setTimeout(r, 400)); }; // sleep-ok: let the tab redraw
                     const welcome = () => ev(`document.querySelectorAll('#group-table-view .inbox-welcome-actions').length`);
                     await tab('you'); const youBefore = await count('you');
-                    await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); state.settings = { ...state.settings, inbox_welcome: 'on' }; document.dispatchEvent(new CustomEvent('coral:welcome-changed')); return true; })()`);
+                    await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'), W = await import((window.__coralStatic || '/static/') + 'welcome_items.js'); W.holdFirstTeam(true); state.settings = { ...state.settings, inbox_first_team: 'on' }; document.dispatchEvent(new CustomEvent('coral:welcome-changed')); return true; })()`);
                     await tab('agent'); await tab('you');
                     const shown = await welcome();
-                    assert.ok(shown >= 1, 'Getting started rows show on Waiting on you');
-                    assert.equal(await count('you'), youBefore + shown, 'Waiting on you counts the Getting started rows it shows');
+                    assert.ok(shown >= 1, 'the Launch your first team row shows on Waiting on you');
+                    assert.equal(await count('you'), youBefore + shown, 'Waiting on you counts the row it shows');
                     const nums = () => ev(`({ tab: Number(document.querySelector('[data-needs-tab="you"] .inbox-needs-tab-count')?.textContent.replace(/[^0-9]/g, '')), sidebar: Number(document.querySelector('#inbox-nav-list .view-list-item[data-key="needs"] .view-list-count')?.textContent.replace(/[^0-9]/g, '')), badge: Number(document.getElementById('nav-tab-hub-inbox-badge')?.textContent.replace(/[^0-9]/g, '')) })`);
                     for (let i = 0; i < 20; i++) { const n = await nums(); if (n.tab === n.sidebar && n.sidebar === n.badge) break; await new Promise(r => setTimeout(r, 250)); } // sleep-ok: the counts settle after a redraw
                     const n = await nums();
-                    assert.ok(n.tab >= shown && n.tab === n.sidebar && n.sidebar === n.badge, 'Waiting on you, the sidebar and the red Inbox badge show one number, Getting started rows included (#20017): ' + JSON.stringify(n));
+                    assert.ok(n.tab >= shown && n.tab === n.sidebar && n.sidebar === n.badge, 'Waiting on you, the sidebar and the red Inbox badge show one number, the first team row included (#20017): ' + JSON.stringify(n));
                     const allChip = await ev(`Number(document.querySelector('.nl-summary>strong')?.textContent.replace(/[^0-9]/g, '') || -1)`);
-                    assert.equal(allChip, n.tab, 'the All chip counts what the tab and the list line count, Getting started rows included (#20067 row 4): chip ' + allChip + ', tab ' + n.tab);
+                    assert.equal(allChip, n.tab, 'the All chip counts what the tab and the list line count, the first team row included (#20067 row 4): chip ' + allChip + ', tab ' + n.tab);
                     await tab('agent');
-                    assert.equal(await welcome(), 0, 'Getting started rows do not show on Waiting on an agent');
-                    await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'); state.settings = { ...state.settings, inbox_welcome: 'off' }; return true; })()`);
+                    assert.equal(await welcome(), 0, 'the row does not show on Waiting on an agent');
+                    await ev(`(async () => { const { state } = await import((window.__coralStatic || '/static/') + 'state.js'), W = await import((window.__coralStatic || '/static/') + 'welcome_items.js'); W.holdFirstTeam(false); state.settings = { ...state.settings, inbox_first_team: 'off' }; document.dispatchEvent(new CustomEvent('coral:welcome-changed')); return true; })()`);
                     await tab('you');
                 }
                 if (width === 1280) { // walk #20009 item 6: a file that was sent back stays one 'Sent back' row when a comment on it is also waiting
