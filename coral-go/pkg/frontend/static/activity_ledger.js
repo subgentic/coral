@@ -127,7 +127,7 @@ function goalHead(key, rs, x, open, onToggle, own = null) {
     return { kind: 'goal', key: `g:${key}`, cls: 'al-row al-group-head', data: { groupKey: key },
         title: r.goal_title || 'Goal', // by its title, no #N (task #23888)
         open: linked && x.openGoal ? { run: () => x.openGoal(r) } : undefined, // named by its words
-        context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, ...(note ? [{ quote: note }] : [])], team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
+        context: [`${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, ...(note ? [{ quote: note }] : [])], modeNote: `${rs.length} ${rs.length === 1 ? 'action' : 'actions'}`, team: linked && goalTeamOf(r) ? { key: goalTeamOf(r) } : undefined,
         status: linked && st ? { text: st[0], tone: st[1] } : undefined, agent: linked && driver ? { name: String(driver), run: x.openAgent ? () => x.openAgent(String(driver)) : undefined } : undefined,
         time: { at: newest.at, style: 'clock' }, actions: [...(linked && x.openGoal ? [{ label: 'Open goal', run: () => x.openGoal(r) }] : []), ...(reopen ? [{ label: 'Reopen', run: reopen.run }] : [])],
         fold: { open, controls: `al-g-${key}`, onToggle } };
