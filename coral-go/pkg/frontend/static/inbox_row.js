@@ -214,7 +214,10 @@ function modeRow(row, mode, model, phone) {
     for (const [selector, key] of [['.ir-title > .ir-name', 'name'], ['.ir-ver', 'version'], ['.ir-side > .ir-team', 'team'], ['.ir-side > .ir-agent', 'agent'], ['.ir-side > .ir-status', 'status'], ['.ir-side > .ir-time', 'updated'], ['.ir-side > .ir-star', 'star'], ['.ir-side > .ir-fold', 'fold']]) modeField(row.querySelector(selector), key === 'agent' && model.kind !== 'goal' && model.depth > 0 && mode.nestedAgentColumn ? mode.nestedAgentColumn : key, columns);
     row.querySelectorAll('.ir-col').forEach(n => modeField(n, n.dataset.col, columns));
     row.querySelectorAll('.ir-prog:not(.ir-cols)').forEach(n => { modeField(n, 'progress', columns); for (const text of [...n.childNodes].filter(c => c.nodeType === 3)) { const words = make('span', 'ir-mode-progress-words', text.textContent); text.replaceWith(words); } });
-    const name = row.querySelector('.ir-name'), id = name?.querySelector(':scope > .ir-id');
+    // own: a list that drew its rows on the shared modes itself (Goals, Artifacts: task #24396). An adapter list (list_row_modes.js withRowModes)
+    // keeps the arrangement its own suites pin: no title badges moved, no goal-number spans, no phone meta line (the rebase onto Rows 4, task #24443).
+    const own = !mode.adapter, name = row.querySelector('.ir-name'), id = name?.querySelector(':scope > .ir-id');
+    if (!own) { if (id) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id)); name.append(words, id); } return; }
     if (name) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id), ...row.querySelectorAll('.ir-title > .ir-badge')); if (id && model.kind === 'goal') id.replaceChildren(make('span', 'ir-mode-normal-text', `goal #${model.id}`), make('span', 'ir-mode-compact-text', `#G-${model.id}`)); name.append(words, ...(id ? [id] : [])); }
     const fields = [...row.querySelectorAll('.ir-col')].filter(n => mode.titleFields?.includes(n.dataset.col));
     let titleFields;
