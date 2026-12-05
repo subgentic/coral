@@ -21,11 +21,12 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
             const quote = main.querySelector(':scope > .ir-quote-line'), details = main.querySelector('.ir-mode-details');
             if (quote && details) details.prepend(quote);
             const name = title.querySelector('.ir-name'), refs = title.querySelector('.ir-title-meta'), version = title.querySelector('.ir-ver');
-            if (name && (version || refs)) {
+            if (name && (version || refs || m.modeNote)) {
                 const cell = document.createElement('span'); cell.className = 'ir-mode-namecell ir-mode-field';
                 cell.style.setProperty('--ir-mode-column', String(modes.columns.findIndex(c => c.key === 'name') + 3));
                 name.before(cell); name.classList.remove('ir-mode-field');
                 for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); if (node !== name) cell.append(document.createTextNode(' ')); cell.append(node); }
+                if (m.modeNote) { const note = document.createElement('span'); note.className = 'ir-mode-note'; note.textContent = m.modeNote; cell.append(document.createTextNode(' '), note); } // a group head's count on its one Compact line, where its context line is not drawn (task #24519)
             }
             const id = result.row.querySelector('.ir-name > .ir-id');
             if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); }
