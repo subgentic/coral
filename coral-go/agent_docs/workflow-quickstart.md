@@ -168,7 +168,7 @@ Here's a taste of what a more complex workflow looks like:
     {
       "name": "notify",
       "type": "shell",
-      "command": "cat {{prev_artifact_content}} | ./scripts/send-to-slack.sh",
+      "command": "./scripts/send-to-slack.sh < \"$CORAL_PREV_ARTIFACT\"",
       "continue_on_failure": true
     }
   ],
@@ -177,7 +177,7 @@ Here's a taste of what a more complex workflow looks like:
 }
 ```
 
-This workflow uses `output_artifact` to capture a specific file from an agent step, and `{{prev_artifact_content}}` to pass that file's content to the next step. It also uses `timeout_s` for per-step limits and `continue_on_failure` so the notification step doesn't block the overall result.
+This workflow uses `output_artifact` to capture a specific file from an agent step, and `$CORAL_PREV_ARTIFACT` (that file's path) to pass it to the next step. It also uses `timeout_s` for per-step limits and `continue_on_failure` so the notification step doesn't block the overall result.
 
 Workflows like this can be [scheduled](scheduled-jobs.md) to run automatically on a cron schedule.
 
@@ -192,7 +192,7 @@ Workflows like this can be [scheduled](scheduled-jobs.md) to run automatically o
 **Template variables** let steps reference earlier output:
 - `{{prev_stdout}}` / `{{prev_stderr}}` — Output from the previous step
 - `{{step_N_stdout}}` / `{{step_N_stderr}}` — Output from step N (0-indexed)
-- `{{prev_artifact_content}}` — Content of the previous step's output artifact
+- `{{prev_artifact_content}}` — Content of the previous step's output artifact (in a shell command, only as a plain argument: prefer the file, `"$CORAL_PREV_ARTIFACT"`)
 
 **Resilience options:**
 - `continue_on_failure` — Keep running subsequent steps even if this one fails

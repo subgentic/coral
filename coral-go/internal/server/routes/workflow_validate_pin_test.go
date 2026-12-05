@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -167,36 +168,17 @@ func TestPinWorkflowValidateTemplateRefs(t *testing.T) {
 	}
 }
 
-func TestPinWorkflowStepWarningsAndWithWarnings(t *testing.T) {
-	steps := pinRawSteps(t,
-		`{"name":"plain","type":"shell","command":"cat {{a_content}}"}`,   // unquoted: fine
-		`{"name":"dq","type":"shell","command":"echo \"{{b_content}}\""}`, // inside double quotes
-		`{"name":"sq","type":"shell","command":"echo '{{c_content}}'"}`,   // inside single quotes
-		`{"name":"agent","type":"agent","prompt":"\"{{d_content}}\""}`,    // not a shell step
-		`{"name":`, // unreadable: skipped
-		`{"name":"two","type":"shell","command":"a \"{{e_content}}\" {{f_content}} \"{{g_content}}\""}`, // two inside, one outside
-	)
-	assert.Equal(t, []string{
-		`step 1 (dq): {{b_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 2 (sq): {{c_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 5 (two): {{e_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 5 (two): {{g_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-	}, stepWarnings(steps))
-	assert.Nil(t, stepWarnings(nil))
-
-	type answer struct {
-		ID   int    `json:"id"`
-		Name string `json:"name"`
+func TestPinWorkflowContentTemplateRefusals(t *testing.T) {
+	// #637: the quote warnings became refusals; the message names the template, why it is refused and the file to use instead.
+	for cmd, want := range map[string]string{
+		`printf %s {{prev_stdout_content}}`:  ``,
+		`echo "{{prev_stdout_content}}"`:     `step 1 (s): {{prev_stdout_content}} is inside double quotes: a content template is only allowed as a plain argument (use the file instead, "$CORAL_PREV_STDOUT")`,
+		`echo '{{step_0_stdout_content}}'`:   `step 1 (s): {{step_0_stdout_content}} is inside single quotes: a content template is only allowed as a plain argument (use the file instead, "$CORAL_STEP_0_STDOUT")`,
+		`echo x # {{prev_artifact_content}}`: `step 1 (s): {{prev_artifact_content}} is in a comment: a content template is only allowed as a plain argument (use the file instead, "$CORAL_PREV_ARTIFACT")`,
+	} {
+		steps := pinRawSteps(t, `{"name":"first","type":"shell","command":"echo x"}`, `{"name":"s","type":"shell","command":`+strconv.Quote(cmd)+`}`)
+		assert.Equal(t, want, validateSteps(steps, nil), cmd)
 	}
-	v := answer{ID: 3, Name: "w"}
-	assert.Equal(t, v, withWarnings(v, nil), "no warnings: the answer itself")
-	assert.Equal(t, v, withWarnings(v, []string{}), "an empty list is no warnings")
-	got, ok := withWarnings(v, []string{"careful"}).(map[string]any)
-	require.True(t, ok, "with warnings the answer is a JSON object")
-	assert.Equal(t, map[string]any{"id": float64(3), "name": "w", "warnings": []string{"careful"}}, got)
-	assert.Equal(t, []int{1, 2}, withWarnings([]int{1, 2}, []string{"x"}), "an answer that is not an object is returned as it was")
-	ch := make(chan int)
-	assert.Equal(t, ch, withWarnings(ch, []string{"x"}), "an answer that does not marshal is returned as it was")
 }
 
 func TestPinWorkflowCanonicalizeRepoPath(t *testing.T) {

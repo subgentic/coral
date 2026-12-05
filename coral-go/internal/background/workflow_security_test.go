@@ -162,9 +162,9 @@ func TestContentTemplateDropsTrailingNewlines(t *testing.T) {
 	env := []string{"CORAL_PREV_STDOUT=" + out, "CORAL_WORKFLOW_RUN_DIR=" + dir} // a step always has its run folder
 	for in, want := range map[string]string{"main\n": "'main'", "a\nb\n": "'a\nb'", "x\n\n\n": "'x'", "": "''"} {
 		require.NoError(t, os.WriteFile(out, []byte(in), 0o644))
-		got, err := expandShellTemplates("{{prev_stdout_content}}", env)
+		got, err := expandShellTemplates("printf %s {{prev_stdout_content}}", env) // an argument: as a command's name it is refused (#637)
 		require.NoError(t, err)
-		assert.Equal(t, want, got, "%q", in)
+		assert.Equal(t, "printf %s "+want, got, "%q", in)
 	}
 
 	repo := t.TempDir()

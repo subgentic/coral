@@ -245,7 +245,7 @@ func (h *WorkflowHandler) CreateWorkflow(w http.ResponseWriter, r *http.Request)
 		errInternalServer(w, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, withWarnings(created, stepWarnings(body.Steps)))
+	writeJSON(w, http.StatusCreated, created)
 }
 
 // UpdateWorkflow updates an existing workflow.
@@ -358,7 +358,6 @@ func (h *WorkflowHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Handle steps
-	var warnings []string
 	if stepsRaw, ok := raw["steps"]; ok {
 		var steps []json.RawMessage
 		if err := json.Unmarshal(stepsRaw, &steps); err != nil {
@@ -383,7 +382,6 @@ func (h *WorkflowHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request)
 			errBadRequest(w, errMsg)
 			return
 		}
-		warnings = stepWarnings(steps)
 
 		stepsJSON, err := store.StepsJSONFromRaw(steps)
 		if err != nil {
@@ -411,7 +409,7 @@ func (h *WorkflowHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request)
 		errNotFound(w, "workflow not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, withWarnings(updated, warnings))
+	writeJSON(w, http.StatusOK, updated)
 }
 
 // DeleteWorkflow deletes a workflow and its run history.

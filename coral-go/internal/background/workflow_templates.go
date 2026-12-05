@@ -1,6 +1,7 @@
 package background
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -113,6 +114,10 @@ func expandTemplates(text string, env []string) string { return expandTemplatesF
 // (F3). Prefer the environment ("$CORAL_PREV_STDOUT", "$CORAL_PREV_ARTIFACT") or reading
 // the file in the command.
 func expandShellTemplates(text string, env []string) (string, error) {
+	// A workflow saved before #637 may hold a content template where the shell would run it (inside quotes, a heredoc, a comment ...): the step fails, saying why.
+	if why := ContentTemplateProblem(text); why != "" {
+		return "", errors.New(why)
+	}
 	var tooBig error
 	out := expandTemplatesWith(text, env, true, func(name string, n int) {
 		if tooBig == nil {
