@@ -90,6 +90,8 @@ type Entry struct {
 	Away     time.Time      // #13706: the agent's wait ended without a turn (its --timeout, its tool call) and its place is kept until this time; a claim from it again clears it. Zero: present
 	Stage    string         // #23727: a claim --run sent to another machine says how far it got before its command started ("sending the files to epoch"); "" once it runs, or for any other hold
 	StageAt  time.Time      // when Stage was set
+	Place    int            // task #24441: set on a copy in a Status only, never kept: this waiter's place in the one line, counting just the ones ahead that could be granted the slot it waits for
+	Skipped  string         // set on a copy in a Status only: why this waiter cannot be granted a slot now (away, or no member it could take will have it); "" when it can
 }
 
 // Waiting reports whether the entry is still in line.
@@ -1110,6 +1112,63 @@ func (q *Queue) line(key string) []*Entry {
 	return w
 }
 
+// slotsOf are the slots a name stands for: a pool's members, a plain resource itself.
+func (q *Queue) slotsOf(key string) []string {
+	if r := q.res[key]; r != nil && len(r.Members) > 0 {
+		return r.Members
+	}
+	return []string{key}
+}
+
+// sharesSlots says two names can be granted the same slot: a pool and its member, two pools with a member in common, or the same name.
+func (q *Queue) sharesSlots(a, b string) bool {
+	for _, x := range q.slotsOf(a) {
+		for _, y := range q.slotsOf(b) {
+			if x == y {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// oneLine is the waiting for key's slots as ONE line, in the order they will be granted: the entries on key itself and on every name that shares a slot with it (a pool and its members' own lines), ranked by
+// one rule (task #24438). line is the entries of one name; this is what a person is told, so a pool's waiter and a hand claim on its member each see the whole queue for the Mac, not two lines that both say number 1.
+func (q *Queue) oneLine(key string) []*Entry {
+	var w []*Entry
+	for _, e := range q.entries {
+		if e.Waiting() && q.sharesSlots(e.Resource, key) {
+			w = append(w, e)
+		}
+	}
+	sort.SliceStable(w, func(i, j int) bool { return q.before(w[i], w[j]) })
+	return w
+}
+
+// competes says x is ahead of e for a slot e could be granted: x can be granted a member that e can take too.
+func (q *Queue) competes(x, e *Entry) bool {
+	for _, m := range q.slotsOf(e.Resource) {
+		if q.eligible(e, m) && q.eligible(x, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// placeIn is e's place in line: one more than the waiters ahead of it that the next free slot could go to instead of it (task #24441). One that is away, whose command ended, or that cannot take any slot e could is not ahead of it in any way that matters: a grant skips it, so a place does not count it.
+func (q *Queue) placeIn(e *Entry, line []*Entry) int {
+	n := 1
+	for _, x := range line {
+		if x == e {
+			return n
+		}
+		if x.Away.IsZero() && !q.abandoned(x) && q.competes(x, e) {
+			n++
+		}
+	}
+	return n
+}
+
 // held is how many slots of key are in use: the holds on it, and the holds of its pools that were granted this member.
 func (q *Queue) held(key string) int {
 	n := 0
@@ -1206,12 +1265,7 @@ func (q *Queue) resultOf(e *Entry) Result {
 	if !e.Waiting() {
 		return Result{Granted: true, Entry: *e}
 	}
-	for i, x := range q.line(e.Resource) {
-		if x == e {
-			return Result{Place: i + 1, Entry: *e}
-		}
-	}
-	return Result{Entry: *e}
+	return Result{Place: q.placeIn(e, q.oneLine(e.Resource)), Entry: *e}
 }
 
 func (q *Queue) status(r *Resource) Status {
@@ -1229,8 +1283,12 @@ func (q *Queue) status(r *Resource) Status {
 		}
 	}
 	sort.Slice(st.Holders, func(i, j int) bool { return st.Holders[i].Granted.Before(st.Holders[j].Granted) })
-	for _, e := range q.line(r.Key) {
-		st.Queue = append(st.Queue, *e)
+	line := q.oneLine(r.Key)
+	for _, e := range line {
+		c := *e
+		c.Place = q.placeIn(e, line)
+		c.Skipped = q.skipReason(e)
+		st.Queue = append(st.Queue, c)
 	}
 	return st
 }

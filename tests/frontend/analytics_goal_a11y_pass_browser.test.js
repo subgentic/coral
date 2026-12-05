@@ -1,5 +1,5 @@
 // The 170 accessibility pass on the Analytics page and the goal page (task 7721): what a walk of both found and this holds:
-//   - a phone's Analytics view has its way back on the title's line at normal text and over the title only when the title would not fit beside it (at 200% text it wrapped to a word a line);
+//   - a phone's Analytics view has its way back as a link line over the title, as the approved mock of task #24410 draws it, and the title is one whole line under it at every text size (at 200% text it once wrapped to a word a line);
 //   - an agent's name in a By agent row is a 44 px target on a phone;
 //   - the agent dock's divider is drawn in forced colors too (#7732: ButtonText at rest, Highlight while dragged; it was not drawn at all);
 //   - the goal page's column handle is drawn in forced colors (Windows High Contrast drops backgrounds, and its hover, drag and focus line was one) when it has the keyboard.
@@ -31,14 +31,14 @@ const TEAM = `qa-a11y-pass-${Date.now() % 100000}`;
             const links = await ev(`[...document.querySelectorAll('#cost-by-agent .dt-link')].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(b.height)]; })`);
             assert.ok(links.length >= 2, 'the By agent table has agent links: ' + JSON.stringify(links)); for (const [n, h] of links) assert.ok(h >= 44, `${n} is ${h} px high`);
         });
-        await S.run('a phone: the way back is on the title\'s line in the bar at every text size (the title is cut with an ellipsis, not stacked under the arrow, #11236)', async () => {
+        await S.run('a phone: the way back is a line over the title, and the title is one line under it at every text size (task #24410\'s mock; #11236: never a word a line)', async () => {
             await view('provider');
             const geo = () => ev(`(() => { const b = document.querySelector('.cost-phone-back').getBoundingClientRect(), t = document.getElementById('cost-view-title').getBoundingClientRect(); return { backTop: Math.round(b.top), backBottom: Math.round(b.bottom), titleTop: Math.round(t.top), titleWidth: Math.round(t.width) }; })()`);
             const normal = await geo(); await shot('analytics-100-back');
-            assert.ok(normal.titleTop < normal.backBottom, 'at normal text the title is beside the way back, not under it: ' + JSON.stringify(normal));
+            assert.ok(normal.titleTop >= normal.backBottom - 8 && normal.titleWidth > 60, 'at normal text the title is under the way back (its touch area may reach over it), on its own line: ' + JSON.stringify(normal));
             await ev(`document.documentElement.style.fontSize = '32px'; true`); await settle(700);
             const big = await geo(); await shot('analytics-200-back'); await ev(`document.documentElement.style.fontSize = ''; true`);
-            assert.ok(big.titleTop < big.backBottom, 'at 200% the title is still beside the way back, in the bar: ' + JSON.stringify(big)); assert.ok(big.titleWidth > 100, 'and is not a word a line: ' + JSON.stringify(big));
+            assert.ok(big.titleTop >= big.backBottom - 8, 'at 200% the title is still under the way back: ' + JSON.stringify(big)); assert.ok(big.titleWidth > 100, 'and is not a word a line: ' + JSON.stringify(big));
         });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);

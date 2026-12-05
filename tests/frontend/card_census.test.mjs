@@ -28,7 +28,7 @@ export const CARDS = {
     'start-card': 'regular',          // a first-visit choice in an empty state (Automations)
     'cost-card': 'regular',           // an Analytics figure
     'lw-card': 'regular',             // the Analytics Limit waits card (#21020)
-    'viz-card': 'regular',            // an Analytics chart
+    'an-card': 'regular',             // a card of the Analytics tabs and the Overview (task #24410's layout)
     'atab-card': 'regular',           // a chart or table of the Usage, Operator interaction and Team communication tabs
     'eff-card': 'regular',            // an efficiency figure
     'prompt-inspection-card': 'regular',

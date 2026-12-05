@@ -648,7 +648,6 @@
 497 facts.js
 493 owner_label.js
 484 overlay_history.js
-482 welcome_asks.js
 478 css/needs_actions.css
 473 server_filters.js
 470 history_events_search.js

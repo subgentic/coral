@@ -1,6 +1,7 @@
 // The Analytics tab's "Tokens per commit" section (#7526, UI/UX's pace r2): for one team, tokens per landed commit over the last 24 hours against the 7 days before, the usual line, a bar a day, who spends, and how it is counted. Counts come from
 // GET /api/board/<team>/spend?range=24h|7d (stubbed here: the page divides); tokens are input plus output with the cache reads beside them; an agent with no token source is "Not measured" in one cell, never zero; the Orchestrator's commits read "team";
-// an author that matches no agent is "Unattributed"; no commit is said, not divided by zero. 1280 and 390 px, isolated dev server.
+// an author that matches no agent is "Unattributed"; no commit is said, not divided by zero. Task #24410 (the approved mock of task #24403) re-laid both views out: six tiles (label, value, one line), then the chart
+// and the table side by side in two cards; "How it is counted", the chart captions and the table glossaries moved behind info icons that open one modal, and are pinned there. 1280 and 390 px, isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -26,6 +27,11 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
     const shot = sceneShots(Page, 'analytics-spend');
     const run = async (name, fn) => { try { await fn(); results.push([name, null]); console.log('   ok   ' + name); } catch (e) { results.push([name, e]); console.log('   FAIL ' + name + ': ' + String(e.message).slice(0, 300)); } };
     const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`);
+    const tiles = id => ev(`[...document.querySelectorAll('#${id} .atab-kpi')].map(t => [t.querySelector('.atab-kpi-k').textContent.trim(), t.querySelector('.atab-kpi-v').textContent.trim(), (t.querySelector('.an-tile-d') || {}).textContent || ''])`);
+    // opens the info modal of the icon `sel`, returns its body's text (and its terms), and shuts it (task #24410)
+    const info = async sel => { await ev(`document.querySelector(${JSON.stringify(sel)}).click(); true`); await waitFor(`!!document.querySelector('.ainfo-modal')`, 'the info modal of ' + sel, 4000);
+        const r = await ev(`({ text: document.querySelector('.ainfo-modal .ainfo-body').textContent.replace(/\\s+/g, ' ').trim(), terms: [...document.querySelectorAll('.ainfo-modal .ainfo-body dt')].map(d => d.textContent), head: document.querySelector('.ainfo-modal h3').textContent })`);
+        await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`); await waitFor(`!document.querySelector('.ainfo-modal')`, 'the modal shut', 4000); return r; };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -36,24 +42,30 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
                 return R(u, o); };
             window._coralSetLiveSessions([{ session_id: 'a-1', name: 'a-1', agent_type: 'claude', board_project: '${TEAM}', display_name: 'Frontend Dev', working_directory: '/tmp/x' }]); return true; })()`);
         await ev(`window.switchNavTab('tokens'); true`);
-        await waitFor(`document.querySelectorAll('#cost-spend .spend-card').length >= 5`, 'the section', 10000);
-        await run('the headline and the numbers: tokens per commit, usual, commits, cache reads (not in the total), tool calls', async () => {
-            assert.equal(await text('#cost-spend .spend-headline'), '516.7K tokens per commit, usual 360K, 44% above.');
-            const cards = await ev(`[...document.querySelectorAll('#cost-spend .spend-card')].map(c => c.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.ok(/^516.7K\s*tokens per landed commit, 24 h/.test(cards[0]), cards[0]); assert.ok(/^70\s*tool calls per landed commit.*3 of 4 agents measured/.test(cards[1]), cards[1]); assert.ok(/^360K\s*usual/.test(cards[2]), cards[2]); assert.ok(/^6\s*commits landed on main\s*1 unattributed/.test(cards[3]), cards[3]);
-            assert.ok(/^61M\s*cache reads, not in the total/.test(cards[4]), cards[4]);
-            assert.match(await text('#cost-spend .spend-sub'), /Team coral-go-team · last 24 h against the 7 days before/);
+        await waitFor(`document.querySelectorAll('#cost-spend .atab-kpi').length >= 6`, 'the section', 10000);
+        await run('the numbers: tokens per commit against usual, tool calls, commits, usual commits, cache reads (not in the total)', async () => {
+            // the six tiles of the approved mock (task #24410): the change against usual is the first tile's line, with its arrow, amber as the page warns at 30% above
+            assert.deepEqual(await tiles('cost-spend'), [['Tokens per commit', '516.7K', '\u25b2 44% above usual'], ['Usual', '360K', '7 days before'], ['Tool calls per commit', '70', '3 of 4 agents measured'], ['Commits landed', '6', '1 unattributed'], ['Usual commits', '25', '7 days before'], ['Cache reads', '61M', '']]);
+            assert.ok(await ev(`document.querySelector('#cost-spend .atab-kpi .atab-kpi-d').classList.contains('an-warn')`), 'the change is amber: 44% is past the 30% the page warns at');
+            assert.equal(await ev(`document.querySelectorAll('#cost-spend .spend-headline, #cost-spend .spend-sub').length`), 0, 'no summary sentence and no team line when the tiles have the numbers (task #24410)');
+            assert.match((await info('#cost-spend .atab-kpi .ainfo-btn[data-info="Cache reads"]')).text, /not in the Tokens figure/, '"not in the total" is behind the Cache reads icon');
         });
         await run('one bar a day, today amber when 30% above usual, the usual line', async () => {
             const b = await ev(`(() => ({ bars: document.querySelectorAll('#cost-spend .spend-bar').length, high: [...document.querySelectorAll('#cost-spend .spend-bar')].map(x => x.classList.contains('spend-bar-high')), usual: !!document.querySelector('#cost-spend .spend-usual'), label: document.querySelector('#cost-spend .spend-bars').getAttribute('aria-label') }))()`);
             assert.equal(b.bars, 6, 'a day with no commit has no bar, not a stub'); assert.deepEqual(b.high, [false, false, false, false, false, true]); assert.equal(b.usual, true); assert.match(b.label, /usual 360K/);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-spend .spend-xaxis span')].map(x => x.textContent)`), ['Oct 19', 'Oct 20', 'Oct 21', 'Oct 22', 'Oct 23', 'Oct 24', 'Oct 25'], 'a day under each bar, as the mock says it');
+            // what the dashed line and the amber bar mean is behind the chart's icon, not a caption (task #24410, the mock's section 4)
+            assert.ok(!/Dashed line/.test(await text('#cost-spend')), 'no caption under the chart');
+            const about = await info('#cost-spend .spend-box .ainfo-btn[data-info="Tokens per commit, each day"]');
+            assert.match(about.text, /The dashed line is the usual figure, from the 7 days before\. The last bar is amber when it is 30% above\./);
         });
         await run('who spends: a Not measured note, team for the Orchestrator, an Unattributed row', async () => {
             const t = await ev(`[...document.querySelectorAll('#cost-spend .dt-table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()))`);
             assert.deepEqual(t[0], ['Frontend Dev', '800K', '26%', '2', '14M', '120']); assert.deepEqual(t[1], ['Orchestrator', '600K', '19%', 'team', '12M', '90']);
             assert.deepEqual(t[2], ['Gemini DevNot measured', '', '', '', '', '']); assert.deepEqual(t[3], ['UnattributedCommits whose author matches no agent', '', '', '', '', '']); // the note is under the name: no zeros, no dashes in the figure cells
-            assert.ok(await ev(`!!document.querySelector('#cost-spend .spend-how')`), 'How it is counted');
-            const how = await text('#cost-spend .spend-how');
+            // "How it is counted" is no fold on the page: it is behind the Tokens per commit tile's icon (task #24410, the mock's section 4)
+            assert.equal(await ev(`document.querySelectorAll('#cost-spend .spend-how, #cost-spend details').length`), 0, 'no How it is counted fold');
+            const how = (await info('#cost-spend .atab-kpi .ainfo-btn[data-info="Tokens per commit"]')).text;
             assert.match(how, /counts, not proof of who did the work/); assert.match(how, /shared by several teams, Unattributed can include other teams/);
         });
         await run('commits that could not be read are said with their reason, not as zero', async () => {
@@ -63,19 +75,19 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             assert.equal(await text('#cost-spend .spend-headline'), 'Commits could not be read: the repository\'s history could not be read. 3.1M tokens were spent.');
             await ev(`window.__spend = ${JSON.stringify(FIX)}; true`);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`/516.7K tokens per commit/.test((document.querySelector('#cost-spend .spend-headline') || {}).textContent || '')`, 'back to normal', 6000);
+            await waitFor(`document.querySelector('#cost-spend .atab-kpi .atab-kpi-v')?.textContent === '516.7K' && !document.querySelector('#cost-spend .spend-headline')`, 'back to normal: the tiles say it, the sentence is gone (task #24410)', 6000);
         });
         await run('the trend toggles: Tool calls changes the chart and its name, Hourly draws 24 hours', async () => {
             const pick = (group, key) => ev(`document.querySelector('#cost-spend .spend-toggle[aria-label="${group}"] [data-key="${key}"]').click(); true`);
             await pick('Trend shows', 'tools');
-            assert.match(await text('#cost-spend .spend-chart-head h4'), /Tool calls per commit, each day/);
+            assert.match(await text('#cost-spend .spend-box h3.atab-h'), /Tool calls per commit, each day/);
             assert.match(await ev(`document.querySelector('#cost-spend .spend-bars').getAttribute('aria-label')`), /Tool calls per commit each day/);
             await pick('Trend by', 'hour');
-            assert.match(await text('#cost-spend .spend-chart-head h4'), /Tool calls per commit, each hour/);
+            assert.match(await text('#cost-spend .spend-box h3.atab-h'), /Tool calls per commit, each hour/);
             assert.equal(await ev(`document.querySelectorAll('#cost-spend .spend-bar-col').length`), 24, '24 hours');
             assert.equal(await ev(`document.querySelectorAll('#cost-spend .spend-bar').length`), 6, 'only the hours with a commit have a bar');
             await pick('Trend shows', 'tokens'); await pick('Trend by', 'day');
-            assert.match(await text('#cost-spend .spend-chart-head h4'), /Tokens per commit, each day/);
+            assert.match(await text('#cost-spend .spend-box h3.atab-h'), /Tokens per commit, each day/);
         });
         await run('shots of the two views (CORAL_SCREENSHOT_DIR)', async () => {
             const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return;
@@ -86,35 +98,39 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
                 fs.writeFileSync(`${d}/analytics-${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
             }
         });
-        await run('the two views are one page shape (#7688): a summary sentence, the tiles, the chart beside "How it is counted", the table under its title with the same gap', async () => {
-            assert.equal(await text('#cost-task-time .spend-headline'), '14 tasks done, median 38 min, usual 31 min.', 'Task time has its summary sentence');
-            const shape = await ev(`(() => { const out = {}; for (const id of ['cost-spend', 'cost-task-time']) { const r = document.getElementById(id), grid = r.querySelector('.spend-grid'), title = r.querySelector('.spend-who .spend-box-title'), how = r.querySelector('.spend-grid .spend-how > summary');
-                out[id] = { how: how && how.textContent, kids: [...r.querySelectorAll(':scope .spend-body > *, :scope .time-body > *')].map(e => e.className.split(' ')[0]).join(','), gap: grid && title ? [getComputedStyle(grid).marginBottom, getComputedStyle(title.closest('.spend-who')).marginTop, title.closest('.spend-who').previousElementSibling === grid].join('/') : null, card: !!r.querySelector('.spend-grid .spend-box') }; } return out; })()`);
-            assert.equal(shape['cost-spend'].how, 'How it is counted'); assert.equal(shape['cost-task-time'].how, 'How it is counted', 'Task time has the disclosure too');
-            assert.equal(shape['cost-spend'].kids, shape['cost-task-time'].kids, 'the same skeleton: ' + JSON.stringify(shape));
-            assert.ok(shape['cost-spend'].gap && shape['cost-spend'].gap.endsWith('/true') && shape['cost-spend'].gap === shape['cost-task-time'].gap, 'the table follows the chart row with the same spacing: ' + JSON.stringify([shape['cost-spend'].gap, shape['cost-task-time'].gap]));
+        await run('the two views are one page shape (#7688, task #24410): the tiles, then the chart and the table side by side in two cards with the same header', async () => {
+            assert.equal(await ev(`document.querySelectorAll('#cost-task-time .spend-headline').length`), 0, 'tasks were done: the tiles say it, no summary sentence');
+            const shape = await ev(`(() => { const out = {}; for (const id of ['cost-spend', 'cost-task-time']) { const r = document.getElementById(id), body = r.querySelector('.spend-body, .time-body'), row = body && body.querySelector(':scope > .an-row'), cards = row ? [...row.children] : [];
+                out[id] = { kids: body ? [...body.children].map(e => e.className.split(' ')[0]).join(',') : null, cards: cards.map(c => [c.classList.contains('an-card'), !!c.querySelector(':scope > .an-ch > h3.atab-h')].join('/')), folds: r.querySelectorAll('details').length }; } return out; })()`);
+            for (const id of ['cost-spend', 'cost-task-time']) {
+                assert.equal(shape[id].kids, 'an-tiles,an-row', id + ': the tiles, then one row: ' + JSON.stringify(shape));
+                assert.deepEqual(shape[id].cards, ['true/true', 'true/true'], id + ': the chart and the table are each a card with a title in its header: ' + JSON.stringify(shape));
+                assert.equal(shape[id].folds, 0, id + ': no How it is counted fold');
+            }
+            await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'analytics_views.js'); m.selectView('task-time'); return true; })()`);
+            await waitFor(`document.querySelector('#cost-task-time .an-row')?.getBoundingClientRect().width > 0`, 'Task time on screen', 6000);
+            const side = await ev(`(() => { const [a, b] = [...document.querySelector('#cost-task-time .an-row').children].map(c => c.getBoundingClientRect()); return { top: Math.abs(a.top - b.top) < 2, left: a.right <= b.left }; })()`);
+            assert.deepEqual(side, { top: true, left: true }, 'at 1280 the chart and the table share a row');
+            assert.match((await info('#cost-task-time .atab-kpi .ainfo-btn[data-info="Median time"]')).text, /middle time from claimed to done/, '"claimed to done" is behind the Median time icon');
+            assert.match((await info('#cost-task-time .atab-kpi .ainfo-btn[data-info="In review"]')).text, /from assignment to approval/, '"assignment to approval" is behind the In review icon');
+            await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'analytics_views.js'); m.selectView('per-commit'); return true; })()`);
         });
-        await run('the tables explain their words behind an (i) (#10001): Who spends and By agent each have one, closed, and it opens to the glossary', async () => {
-            for (const [id, words] of [['cost-spend', ['Tokens', 'Share', 'Commits', 'Cache reads', 'Tool calls']], ['cost-task-time', ['Tasks done', 'Median time', 'Sent back']]]) {
-                const r = await ev(`(() => { const t = document.querySelector('#${id} .spend-who .spend-box-title'); const b = t && t.nextElementSibling; const box = b && b.nextElementSibling; return { btn: b && b.className, label: b && b.getAttribute('aria-label'), open: b && b.getAttribute('aria-expanded'), hidden: box && box.hidden, words: box ? [...box.querySelectorAll('dt')].map(d => d.textContent) : null }; })()`);
-                assert.equal(r.btn, 'settings-info-btn', id + ': an (i) after the title: ' + JSON.stringify(r)); assert.equal(r.open, 'false'); assert.equal(r.hidden, true, id + ': closed at first');
-                assert.deepEqual(r.words, words, id + ': the words of its table');
-                await ev(`document.querySelector('#${id} .spend-who .spend-box-title').nextElementSibling.click(); true`);
-                assert.equal(await ev(`document.querySelector('#${id} .spend-who .spend-box-title').nextElementSibling.nextElementSibling.hidden`), false, id + ': the (i) opens it');
+        await run('the tables explain their words behind an (i) (#10001, task #24410): Who spends and By agent each have one, and it opens the modal on the glossary', async () => {
+            for (const [id, key, words] of [['cost-spend', 'Who spends', ['Tokens', 'Share', 'Commits', 'Cache reads', 'Tool calls']], ['cost-task-time', 'Task time by agent', ['Tasks done', 'Median time', 'Sent back']]]) {
+                const btn = await ev(`(() => { const b = document.querySelector('#${id} .spend-who h3.atab-h .ainfo-btn'); return b && [b.dataset.info, b.getAttribute('aria-haspopup')]; })()`);
+                assert.deepEqual(btn, [key, 'dialog'], id + ': an (i) in the title that opens a dialog');
+                assert.deepEqual((await info(`#${id} .spend-who h3.atab-h .ainfo-btn`)).terms, words, id + ': the words of its table');
             }
         });
         await run('Task time: six tiles, tasks done with Daily and Hourly, by agent; a measure the endpoint does not return is left out', async () => {
-            const cards = await ev(`[...document.querySelectorAll('#cost-task-time .spend-card')].map(c => c.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.equal(cards.length, 6, JSON.stringify(cards));
-            assert.ok(/^14\s*tasks done, last 24 h\s*usual 11 a day/.test(cards[0]), cards[0]); assert.ok(/^38 min\s*median, claimed to done\s*usual 31 min/.test(cards[1]), cards[1]);
-            assert.ok(/^2 h 05 min\s*slowest 1 in 10\s*usual 1 h 40 min/.test(cards[2]), cards[2]); assert.ok(/^12 min\s*median wait before claimed/.test(cards[3]), cards[3]);
-            assert.ok(/^47 min\s*median in review, assignment to approval/.test(cards[4]), cards[4]); assert.ok(/^3 of 14\s*sent back 2 or more times\s*1\.6 rounds on average/.test(cards[5]), cards[5]);
+            assert.deepEqual(await tiles('cost-task-time'), [['Tasks done', '14', 'usual 11 a day'], ['Median time', '38 min', 'usual 31 min'], ['Slowest 1 in 10', '2 h 05 min', 'usual 1 h 40 min'], ['Wait to be claimed', '12 min', ''], ['In review', '47 min', ''], ['Sent back 2+ times', '3 of 14', '1.6 rounds average']], 'the six tiles of the approved mock (task #24410)');
             assert.equal(await ev(`document.querySelectorAll('#cost-task-time .spend-bar').length`), 6, 'the day with no task done has no bar');
             await ev(`window.__spend.task_time.per_day[window.__spend.task_time.per_day.length - 1].done = 99; true`);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
             await waitFor(`document.querySelectorAll('#cost-task-time .spend-bar').length > 0`, 'the chart again', 6000);
             assert.equal(await ev(`document.querySelectorAll('#cost-task-time .spend-bar-high').length`), 0, 'more tasks done than usual is not drawn in the warning colour');
-            assert.ok(!/amber/.test(await text('#cost-task-time .spend-box .spend-note')), 'and its caption does not promise amber');
+            assert.equal(await ev(`document.querySelectorAll('#cost-task-time .spend-box .spend-note').length`), 0, 'no caption under the chart: it is behind the icon (task #24410)');
+            assert.ok(!/amber/.test((await info('#cost-task-time .spend-box .ainfo-btn[data-info="Tasks done"]')).text), 'and its explanation does not promise amber');
             await ev(`document.querySelector('#cost-task-time .spend-toggle [data-key="hour"]').click(); true`);
             assert.equal(await ev(`document.querySelectorAll('#cost-task-time .spend-bar-col').length`), 24);
             await ev(`document.querySelector('#cost-task-time .spend-toggle [data-key="day"]').click(); true`);
@@ -122,8 +138,8 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             assert.deepEqual(rows, [['Frontend Dev', '5', '52 min', '2'], ['Backend Dev', '3', '34 min', '0']]);
             await ev(`delete window.__spend.task_time.window.p90_s; delete window.__spend.task_time.window.wait_median_s; true`);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`document.querySelectorAll('#cost-task-time .spend-card').length === 4`, 'two measures left out', 6000);
-            assert.ok(!(await ev(`document.getElementById('cost-task-time').textContent`)).match(/slowest|wait before/), 'no slowest and no wait tile, and no 0 or dash in their place');
+            await waitFor(`document.querySelectorAll('#cost-task-time .atab-kpi').length === 4`, 'two measures left out', 6000);
+            assert.ok(!(await ev(`document.getElementById('cost-task-time').textContent`)).match(/Slowest 1 in 10|Wait to be claimed/), 'no slowest and no wait tile, and no 0 or dash in their place');
             await ev(`window.__spend = ${JSON.stringify(FIX)}; true`);
         });
         await run('no commit landed is said, not divided by zero', async () => {
@@ -142,8 +158,10 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
         await run('the 7 day range asks range=7d; a 404 says there is no data', async () => {
             await ev(`document.getElementById('cost-time-range').value = 'week'; document.getElementById('cost-time-range').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`window.__spendReq.some(s => /range=7d/.test(s))`, 'a request with range=7d', 6000);
-            await waitFor(`/Hourly is for the last 24 hours\\./.test((document.querySelector('#cost-spend .spend-chart .spend-note') || {}).textContent || '')`, 'the reason in the chart note, not only in a tooltip', 6000);
-            assert.match(await text('#cost-task-time .spend-box .spend-note'), /Hourly is for the last 24 hours\./, 'Tasks done says it too');
+            await waitFor(`document.querySelector('#cost-spend .spend-toggle[aria-label="Trend by"] [data-key="hour"]')?.disabled === true`, 'Hourly is off for 7 days', 6000);
+            // the reason is in words behind the chart's icon, not only in the disabled button's tooltip, which a keyboard or a touch never shows (task #24410)
+            assert.match((await info('#cost-spend .spend-box .ainfo-btn[data-info="Tokens per commit, each day"]')).text, /Hourly is for the last 24 hours\./);
+            assert.match((await info('#cost-task-time .spend-box .ainfo-btn[data-info="Tasks done"]')).text, /Hourly is for the last 24 hours\./, 'Tasks done says it too');
             await ev(`window.__spendStatus = 404; true`); await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
             await waitFor(`/No spend data for this team yet/.test(document.getElementById('cost-spend').textContent)`, 'the no-data line', 6000);
         });
@@ -155,13 +173,14 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             await ev(`import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => { m.selectView('per-commit'); return true; })`);
             await ev(`(() => { const s = document.querySelector('#cost-spend-section .eff-pick'); if (s && s.value !== 'all') { s.value = 'all'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`); // the tiles are the All grouping's: Tokens per commit opens on Model (#9236)
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`document.querySelectorAll('#cost-spend .spend-card').length >= 5 && document.querySelector('#cost-spend .spend-card')?.getBoundingClientRect().width > 0`, 'Tokens per commit refreshed and visible on the phone', 6000);
+            await waitFor(`document.querySelectorAll('#cost-spend .atab-kpi').length >= 6 && document.querySelector('#cost-spend .atab-kpi')?.getBoundingClientRect().width > 0`, 'Tokens per commit refreshed and visible on the phone', 6000);
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true);
             // The missing-data headline is words, unlike the numeric tiles: it must remain inside its tile on a phone (#8609).
             await ev(`window.__spend.tool_calls.measured_agents = 0; true`);
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`document.querySelectorAll('#cost-spend .spend-card .cost-card-value')[1]?.textContent === 'Not measured' && document.querySelectorAll('#cost-spend .spend-card')[1]?.getBoundingClientRect().width > 0`, 'the word headline', 6000);
-            const words = await ev(`(() => { const cards = [...document.querySelectorAll('#cost-spend .spend-card')], e = cards[1].querySelector('.cost-card-value'), box = cards[1].getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(e); const rects = [...range.getClientRects()]; return { text: e.textContent, fits: rects.length > 0 && rects.every(r => r.left >= box.left + 10 && r.right <= box.right - 10), overlaps: cards.some((c, i) => cards.slice(i + 1).some(d => { const a = c.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1; })) }; })()`);
+            // the Tool calls per commit tile is the third of the six (task #24410)
+            await waitFor(`document.querySelectorAll('#cost-spend .atab-kpi .atab-kpi-v')[2]?.textContent === 'Not measured' && document.querySelectorAll('#cost-spend .atab-kpi')[2]?.getBoundingClientRect().width > 0`, 'the word headline', 6000);
+            const words = await ev(`(() => { const cards = [...document.querySelectorAll('#cost-spend .atab-kpi')], e = cards[2].querySelector('.atab-kpi-v'), box = cards[2].getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(e); const rects = [...range.getClientRects()]; return { text: e.textContent, fits: rects.length > 0 && rects.every(r => r.left >= box.left + 10 && r.right <= box.right - 10), overlaps: cards.some((c, i) => cards.slice(i + 1).some(d => { const a = c.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1; })) }; })()`);
             assert.deepEqual(words, { text: 'Not measured', fits: true, overlaps: false }, 'the whole word headline fits without colliding with another tile');
             await shot('word-headline-390');
         });

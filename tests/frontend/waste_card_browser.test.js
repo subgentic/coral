@@ -1,7 +1,8 @@
 // The Cost page's Waste card (#21127, feature bets stage 2; the approved mock #21055): under the Limit waits card on the Overview, per agent the re-read share, the cache expiries and the idle compactions, with the
 // line saying what each means. The read is stubbed (GET /api/analytics/waste, names and counts only). Pinned: the card's words as the mock has them; the request asks for the page's range as days and the team
 // chosen, and the Team select re-reads it; a figure the vendor does not report says "Not reported", never 0; the card belongs to the Overview alone; a refused and a failed read each say so in a sentence;
-// an agent's name is text; a phone does not scroll sideways and shows the rows as "label value" lines. Isolated dev server.
+// an agent's name is text; a phone does not scroll sideways and shows the rows as "label value" lines. Task #24410 moved the card's explaining lines behind the info icon beside its title; they are
+// pinned in the info modal. Isolated dev server.
 const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
@@ -41,9 +42,16 @@ const BODY = () => ({
 
         await run('the card has the mock\'s words and the three figures', async () => {
             assert.equal(await text('#cost-waste .lw-sec'), 'Waste');
-            assert.match(await text('#cost-waste'), /Input an agent paid for again without learning anything new\. Counted per agent from the transcripts Coral already reads\./);
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-waste .lw-kpi')].map(k => [k.querySelector('b').textContent, k.querySelector('span').textContent])`), [['56%', 're-read'], ['14', 'cache expiries'], ['3', 'idle compactions']]);
-            assert.match(await text('#cost-waste'), /Re-read: share of input tokens that were the earlier conversation read again\. Cache expiry: the agent sat idle past the cache time, so the next turn paid full price\. Idle compaction: the conversation was summarised while the agent was idle\./);
+            // what waste is and what each figure means left the card for the info icon beside its title (task #24410, the mock's section 4)
+            assert.ok(!/Input an agent paid for again|sat idle past the cache time|summarised while the agent was idle/.test(await text('#cost-waste')), 'the explanations are not lines on the card (task #24410)');
+            assert.equal(await ev(`document.querySelector('#cost-waste .lw-sec .ainfo-btn[data-info="Waste"]')?.getAttribute('aria-label')`), 'About Waste', 'an info icon beside the title');
+            await ev(`document.querySelector('#cost-waste .ainfo-btn[data-info="Waste"]').click(); true`);
+            await waitFor(`!!document.querySelector('.ainfo-modal')`, 'the Waste info modal', 4000);
+            assert.match(await text('.ainfo-modal .ainfo-body'), /Input an agent paid for again without learning anything new\. Counted per agent from the transcripts Coral already reads\./);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.ainfo-modal .ainfo-body dt')].map(t => [t.textContent, t.nextElementSibling.textContent])`), [['Re-read', 'Share of input tokens that were the earlier conversation read again.'], ['Cache expiry', 'The agent sat idle past the cache time, so the next turn paid full price.'], ['Idle compaction', 'The conversation was summarised while the agent was idle.']]);
+            await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`);
+            await waitFor(`!document.querySelector('.ainfo-modal')`, 'the modal closed', 4000);
         });
         await run('it sits under the Limit waits card, and the rows are per agent with the mock\'s columns', async () => {
             assert.ok(await ev(`(() => { const a = document.getElementById('cost-limit-waits-section'), b = document.getElementById('cost-waste-section'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })()`), 'the Waste section follows the Limit waits section');
@@ -73,7 +81,7 @@ const BODY = () => ({
         await run('the card belongs to the Overview alone', async () => {
             await ev(`window.switchNavTab('tokens'); true`);
             assert.ok(await ev(`document.getElementById('cost-waste-section').getClientRects().length > 0`), 'shown on the Overview');
-            assert.equal(await ev(`document.getElementById('cost-waste-section').dataset.cview`), 'overview');
+            assert.equal(await ev(`document.getElementById('cost-waste-section').closest('[data-cview]')?.dataset.cview`), 'overview', 'its row of two cards is the Overview\'s (task #24410)');
         });
         await run('a refused read and a failed read each say so in a sentence', async () => {
             await setBody(403, {}); await reload();
@@ -95,11 +103,12 @@ const BODY = () => ({
             assert.ok(await ev(`(() => { const c = document.querySelector('#cost-waste .lw-card').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth; })()`), 'the card sits inside the screen');
             const labels = await ev(`[...document.querySelector('#cost-waste tbody tr').children].filter(td => !td.classList.contains('dt-tone-primary')).map(td => getComputedStyle(td, '::before').content.replace(/"/g, ''))`);
             assert.deepEqual(labels, ['Re-read', 'Cache expiries', 'Idle compactions'], JSON.stringify(labels));
-            // four rows an agent, the label at the left edge and the value at the right edge (the mock), the first row "Agent | name"
-            const rows = await ev(`(() => { const tr = document.querySelector('#cost-waste tbody tr'), box = tr.getBoundingClientRect(); return [...tr.children].map(td => { const r = td.getBoundingClientRect(); const tr2 = document.createRange(); tr2.selectNodeContents(td); const v = tr2.getBoundingClientRect(); return { label: getComputedStyle(td, '::before').content.replace(/"/g, ''), gapRight: Math.round(r.right - v.right), gapLeft: Math.round(v.left - r.left) }; }); })()`);
+            // the agent's name on its own line with no label, then the three figures, each label at the left edge and its value at the right edge (the approved mock of task #24410 at 390)
+            const rows = await ev(`(() => { const tr = document.querySelector('#cost-waste tbody tr'); return [...tr.children].map(td => { const r = td.getBoundingClientRect(); const tr2 = document.createRange(); tr2.selectNodeContents(td); const v = tr2.getBoundingClientRect(); return { label: getComputedStyle(td, '::before').content.replace(/"/g, ''), text: td.textContent.trim(), gapRight: Math.round(r.right - v.right), gapLeft: Math.round(v.left - r.left) }; }); })()`);
             assert.equal(rows.length, 4, JSON.stringify(rows));
-            assert.equal(rows[0].label, 'Agent', JSON.stringify(rows));
-            for (const r of rows) assert.ok(r.gapRight <= 2 && r.gapLeft > 40, 'the value is at the right edge: ' + JSON.stringify(rows));
+            assert.equal(rows[0].label, 'none', 'the name is the row\'s heading, not a labelled line: ' + JSON.stringify(rows));
+            assert.equal(rows[0].text, 'Lead Developer', JSON.stringify(rows));
+            for (const r of rows.slice(1)) assert.ok(r.gapRight <= 2 && r.gapLeft > 40, 'the value is at the right edge: ' + JSON.stringify(rows));
         });
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

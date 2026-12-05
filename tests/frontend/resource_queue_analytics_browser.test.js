@@ -1,13 +1,16 @@
 // The Analytics view Resource queue (#13671, the Operator's ask): how much the queue is used and whether it improves coordination. The read is stubbed (GET /api/analytics/resource-queue, numbers only).
 // Pinned: the view is in the sidebar; four KPIs (overlap before and since, slot-request posts, the wait for a machine); the before/after table with the days of each side; a bar a day for the overlap and
 // the go-live day marked; the resource table (claims, busy, waits, hook and hand claims, refused, kicked, lease ran out); holds by agent and by command as text; a refused or missing read says one line; the
-// queue off says so; nothing is drawn as zero that is not known; a phone does not scroll sideways. Isolated dev server.
+// queue off says so; nothing is drawn as zero that is not known; a phone does not scroll sideways. Task #24410 (the approved mock of task #24403) re-laid the view out: four tiles (overlap since with its
+// change from before, slot posts, the wait, how long the queue has been live), the before/after table, the charts two by two, one number per table cell; the explaining lines moved behind info icons that open
+// one modal, and are pinned there. Isolated dev server.
 const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const today = new Date().toISOString().slice(0, 10);
 const dayAgo = back => new Date(Date.parse(today + 'T00:00:00Z') - back * 86400000).toISOString().slice(0, 10);
+const dayWords = day => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+day.slice(5, 7) - 1]} ${+day.slice(8, 10)}`; // "Dec 3", as the page says a day
 // seven days ending today; the queue went live on the day two days ago (so six days before it ends... five before, two since in whole days)
 const BODY = () => ({
     days_asked: 7, generated_at: new Date().toISOString(), go_live: dayAgo(2) + 'T16:00:00Z', queue: true, history: true, dropped: 0,
@@ -24,8 +27,14 @@ const BODY = () => ({
     const results = [];
     const run = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name); } catch (e) { results.push(false); console.log('FAIL ' + name + ': ' + (e && e.message)); process.exitCode = 1; } };
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim() || ''`);
-    const refresh = () => ev(`[...document.querySelectorAll('#cost-resource-queue select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+    const refresh = () => ev(`document.getElementById('cost-time-range').dispatchEvent(new Event('change', { bubbles: true })); true`); // the page bar's Period reads the tab again (task #24395)
     const set = body => ev(`window.__rq.body = ${JSON.stringify(body)}; true`);
+    // the four tiles as [label, value, the line under it] (task #24410)
+    const tiles = () => ev(`[...document.querySelectorAll('#cost-resource-queue .atab-kpi')].map(t => [t.querySelector('.atab-kpi-k').textContent.trim(), t.querySelector('.atab-kpi-v').textContent.trim(), (t.querySelector('.an-tile-d') || {}).textContent || ''])`);
+    const card = title => `[...document.querySelectorAll('#cost-resource-queue .atab-card')].find(c => c.querySelector('h3').textContent.trim() === ${JSON.stringify(title)})`;
+    // opens the info modal of a card's title, returns its body's text, and shuts it (task #24410)
+    const info = async title => { await ev(`${card(title)}.querySelector('h3 .ainfo-btn').click(); true`); await waitFor(`!!document.querySelector('.ainfo-modal')`, 'the info modal of ' + title, 4000);
+        const t = await text('.ainfo-modal .ainfo-body'); await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`); await waitFor(`!document.querySelector('.ainfo-modal')`, 'the modal shut', 4000); return t; };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -37,6 +46,7 @@ const BODY = () => ({
                 if (p === '/api/analytics/resource-queue') { window.__reqs.push(p + url.search); return window.__rq.status === 200 ? ok(window.__rq.body) : ok({ error: 'no' }, window.__rq.status); }
                 return R(u, o); };
             return true; })()`);
+        await ev(`localStorage.setItem('coral-analytics-period', JSON.stringify({ key: 'week' })); true`); // Last 7 days in the page bar (task #24395: the tab has no Period of its own)
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 5`, 'the list of views', 10000);
         const open = () => ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /Resource queue/.test(b.textContent)).click(); true`);
@@ -50,12 +60,10 @@ const BODY = () => ({
 
         await run('the request asks for the period and the four KPIs say overlap before and since, slot posts and the wait', async () => {
             assert.ok((await ev(`window.__reqs`)).some(r => /days=7/.test(r)), 'asked for 7 days');
-            const k = await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-kpi')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.match(k[0], /Overlapping heavy runs, before.*40 min a day/, JSON.stringify(k));
-            assert.match(k[1], /since the queue.*5 min a day.*87% less than before/, JSON.stringify(k));
-            assert.match(k[2], /Slot-request posts, since.*3 posts a day.*75% less than before/, JSON.stringify(k));
-            assert.match(k[3], /Median wait for a slot, since.*3 min.*about 14 min \(an estimate\)/, JSON.stringify(k));
-            assert.equal(await ev(`document.querySelectorAll('#cost-resource-queue .atab-kpi-d.atab-good').length`), 2, 'lower is shown as good');
+            // the approved mock's tiles (task #24410): the since figure with its change from before, arrow first; the wait with its before; how long the queue has been live
+            assert.deepEqual(await tiles(), [['Overlapping heavy runs', '5 min a day', '\u25bc 87% from 40 min a day'], ['Slot-request posts', '3 a day', '\u25bc 75% from 12 a day'], ['Median wait for a slot', '3 min', 'before: about 14 min'], ['Queue live for', '2 days', `since ${dayWords(dayAgo(2))}, 4:00 PM UTC`]]);
+            assert.equal(await ev(`document.querySelectorAll('#cost-resource-queue .atab-kpi-d.an-good').length`), 2, 'lower is shown as good');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-kpi .ainfo-btn')].map(b => b.dataset.info)`), ['Heavy runs overlapping', 'Slot-request posts', 'Before and after the queue'], 'the three measures explain themselves behind an icon');
         });
         await run('the four KPI cards and the panels sit inside the view at 1280 and at 390', async () => {
             const inside = () => ev(`(() => { const host = document.getElementById('cost-resource-queue').getBoundingClientRect(); const bad = [...document.querySelectorAll('#cost-resource-queue .atab-kpi, #cost-resource-queue .atab-card')].filter(e => { const r = e.getBoundingClientRect(); return r.right > host.right + 1 || r.left < host.left - 1; }).map(e => e.className + ' ' + Math.round(e.getBoundingClientRect().right) + '>' + Math.round(host.right)); return bad; })()`);
@@ -72,10 +80,11 @@ const BODY = () => ({
             assert.match(all, /Before \(4\.67 days\)/); assert.match(all, /Since \(2 days\)/);
             assert.match(all, /Heavy runs overlapping on one computer\s*40 min a day\s*5 min a day/, all.slice(0, 600));
             assert.match(all, /Median wait for a slot\s*about 14 min\s*3 min/);
-            assert.match(all, /they are estimates/);
+            assert.ok(!/they are estimates/.test(all), 'the estimate sentence is not a line on the page (task #24410)');
+            assert.match(await info('Before and after the queue'), /HEAVY RUN START and END posts and from posts asking for a slot, so they are estimates/, 'it is behind the card\'s icon');
             assert.equal(await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-card')].find(c => /Before and after/.test(c.querySelector('h3').textContent)).querySelector('th, [role=columnheader]').textContent.trim()`), 'Measure', 'the first column is named');
             assert.equal(await ev(`document.querySelectorAll('#cost-resource-queue .atab-say[role=status]').length`), 0, 'the explanations are not live regions');
-            assert.match(all, new RegExp('went live ' + dayAgo(2) + ' 16:00'), 'the date comes from the read');
+            assert.match(all, new RegExp('since ' + dayWords(dayAgo(2)) + ', 4:00 PM UTC'), 'the go-live time comes from the read (the Queue live for tile, task #24410)');
             assert.ok(t.length > 0);
         });
         await run('a bar a day for the overlap, the go-live day marked, in words as well as bars', async () => {
@@ -86,28 +95,34 @@ const BODY = () => ({
         });
         await run('claims over time: per day and by hour of the day, by resource', async () => {
             const cards = await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-card')].map(c => c.querySelector('h3').textContent.trim())`);
-            assert.ok(cards.some(c => /^Claims per dayslots granted, by resource/.test(c)), JSON.stringify(cards));
-            assert.ok(cards.some(c => /^Claims by hour of the day/.test(c)), JSON.stringify(cards));
+            assert.ok(cards.includes('Claims per day'), JSON.stringify(cards)); assert.ok(cards.includes('Claims by hour of the day'), JSON.stringify(cards));
+            // the old subtitles are behind the titles' icons (task #24410)
+            assert.match(await info('Claims per day'), /Slots granted a day, by resource/); assert.match(await info('Claims by hour of the day'), /in each hour \(UTC\), summed over the period/);
+            const side = await ev(`(() => { const a = ${card('Claims per day')}.getBoundingClientRect(), b = ${card('Claims by hour of the day')}.getBoundingClientRect(); return Math.abs(a.top - b.top) < 2 && a.right <= b.left; })()`);
+            assert.ok(side, 'at 1280 the two claims charts share a row, as the mock draws them');
             const bars = await ev(`(() => { const card = t => [...document.querySelectorAll('#cost-resource-queue .atab-card')].find(c => c.querySelector('h3').textContent.startsWith(t)); return { day: new Set([...card('Claims per day').querySelectorAll('svg .atab-bar')].map(b => b.getAttribute('x'))).size, hour: new Set([...card('Claims by hour').querySelectorAll('svg .atab-bar')].map(b => b.getAttribute('x'))).size, legend: [...card('Claims per day').querySelectorAll('.atab-legend li')].map(l => l.textContent) }; })()`);
             assert.ok(bars.day >= 6, 'a bar for each day with a claim: ' + JSON.stringify(bars)); assert.ok(bars.hour >= 9, 'a bar for each hour with a claim: ' + JSON.stringify(bars));
             assert.deepEqual(bars.legend, ['mac-heavy', 'mini'], 'each resource is named');
         });
         await run('the resource table, the holds by agent and by command', async () => {
             const all = await text('#cost-resource-queue');
-            assert.match(all, /mac-heavy\s*23\s*61%\s*2 min \/ 11 min · 40% at once\s*19 \/ 4\s*3 \/ 1 \/ 0/, all.slice(all.indexOf('Use of each'), all.indexOf('Use of each') + 400));
-            assert.match(all, /mini\s*4\s*12\.5%\s*0 s \/ 30 s · 100% at once\s*0 \/ 4\s*0 \/ 0 \/ 1/);
-            const cols = await ev(`(() => { const c = [...document.querySelectorAll('#cost-resource-queue .atab-card')].find(c => /Use of each resource/.test(c.querySelector('h3').textContent)); const hidden = /\\d+ columns? hidden/.test(c.textContent); const heads = [...c.querySelectorAll('th, [role=columnheader]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().toLowerCase()); return { hidden, heads }; })()`);
-            assert.equal(cols.hidden, false, 'the resource table hides no column at 1280 (the singular "1 column hidden" too): ' + JSON.stringify(cols));
-            for (const w of ['claims', 'busy', 'wait: median', 'by the hook', 'refused / kicked / lease ran out']) assert.ok(cols.heads.some(h => h.includes(w)), 'column visible: ' + w + ' in ' + JSON.stringify(cols.heads));
+            // one number per cell (task #24410, the mock's rule 8): the waits, at once, hook and hand, refused, kicked and lease ran out are each a column
+            const t = await ev(`(() => { const c = ${card('Use of each resource')}; return { rows: [...c.querySelectorAll('tbody tr')].map(r => [...r.children].map(td => td.textContent.trim())), heads: [...c.querySelectorAll('th, [role=columnheader]')].filter(h => h.getClientRects().length).map(h => h.textContent.replace(/[\\u2195\\u2191\\u2193]/g, '').trim()), hidden: /\\d+ columns? hidden/.test(c.textContent), hint: !!c.querySelector('.atab-hint:not([hidden])') }; })()`);
+            assert.deepEqual(t.heads, ['Resource', 'Claims', 'Busy', 'Median wait', 'Slowest 1 in 10', 'At once', 'By hook', 'By hand', 'Refused', 'Kicked', 'Lease ran out'], 'every column shown at 1280: ' + JSON.stringify(t));
+            assert.equal(t.hidden, false, 'the resource table hides no column at 1280 (the singular "1 column hidden" too)');
+            assert.equal(t.hint, false, 'and nothing to scroll sideways at 1280, as the mock draws it');
+            assert.deepEqual(t.rows, [['mac-heavy', '23', '61%', '2 min', '11 min', '40%', '19', '4', '3', '1', '0'], ['mini', '4', '12.5%', '0 s', '30 s', '100%', '0', '4', '0', '0', '1']]);
             assert.match(all, /Frontend Dev\s*9 holds · 4\.5 h/); assert.match(all, /go test \.\/\.\.\.\s*12 holds/);
-            assert.match(all, /never the command itself/);
+            assert.ok(!/never the command itself/.test(all), 'the pattern note is not a line on the page (task #24410)');
+            assert.match(await info('Holds by command'), /never the command itself/, 'it is behind the card\'s icon');
+            assert.match(await info('Use of each resource'), /share of the time a slot was held/, 'what Busy means is behind the table\'s icon');
         });
         await run('before the queue went live there is no since to compare, said plainly', async () => {
             const b = BODY(); b.before_after.since = { days: 0, overlap_min_per_day: 0, slot_posts_per_day: 0, wait_median_min: -1, wait_samples: 0, runs: 0 };
             await set(b); await refresh();
             await waitFor(`/Not yet/.test(document.getElementById('cost-resource-queue').textContent)`, 'Not yet', 8000);
-            const k = await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-kpi')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.match(k[1], /Not yet/); assert.ok(!/% less than before/.test(k[1]), 'no change is claimed with nothing since');
+            const k = await tiles();
+            assert.deepEqual(k[0], ['Overlapping heavy runs', 'Not yet', 'before: 40 min a day'], JSON.stringify(k)); assert.ok(!/[\u25b2\u25bc]/.test(JSON.stringify(k)), 'no change is claimed with nothing since');
             await set(BODY()); await refresh();
             await waitFor(`/5 min a day/.test(document.getElementById('cost-resource-queue').textContent)`, 'back', 8000);
         });
@@ -118,7 +133,10 @@ const BODY = () => ({
             const all = await text('#cost-resource-queue');
             assert.ok(!/350/.test(all) && !/50 posts a day/.test(all), 'no extrapolated rate: ' + all.slice(0, 400));
             assert.match(all, /1 post so far/); assert.ok(!/1 posts/.test(all), 'singular for one'); assert.ok(!/% less than before|% more than before/.test(all), 'no change is claimed from minutes of data');
-            assert.match(all, /totals only, a rate needs a day/);
+            // a side under a day says "so far" in its value, and the Queue live for tile gives its length (task #24410: the "totals only" note left the tiles)
+            const k = await tiles();
+            assert.deepEqual(k.slice(0, 2).map(x => x.slice(0, 2)), [['Overlapping heavy runs', '7 min so far'], ['Slot-request posts', '1 post so far']], JSON.stringify(k));
+            assert.match(k[3][1], /^\d+ min$/, 'live for minutes, not days: ' + JSON.stringify(k));
             await set(BODY()); await refresh();
             await waitFor(`/5 min a day/.test(document.getElementById('cost-resource-queue').textContent)`, 'back', 8000);
         });
@@ -131,8 +149,8 @@ const BODY = () => ({
             const off = BODY(); off.queue = false; off.history = false; off.resources = [];
             await set(off); await refresh();
             await waitFor(`/resource queue is off on this computer/.test(document.getElementById('cost-resource-queue').textContent)`, 'queue off', 8000);
-            const kOff = await ev(`[...document.querySelectorAll('#cost-resource-queue .atab-kpi')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())`);
-            assert.match(kOff[3], /Median wait for a slot, since\s*Unavailable/, JSON.stringify(kOff)); assert.ok(!/No samples|no samples/.test(kOff[3]), 'unavailable is not "no samples"');
+            const kOff = await tiles();
+            assert.deepEqual(kOff[2].slice(0, 2), ['Median wait for a slot', 'Unavailable'], JSON.stringify(kOff)); assert.ok(!/No samples|no samples/.test(kOff[2].join(' ')), 'unavailable is not "no samples"');
             assert.match(await text('#cost-resource-queue'), /Median wait for a slot\s*about 14 min\s*Unavailable/, 'the table row says unavailable, not 0 or no samples');
             const nohist = BODY(); nohist.history = false;
             await set(nohist); await refresh();
@@ -158,6 +176,6 @@ const BODY = () => ({
                 require('node:fs').writeFileSync(`${process.env.RQ_SHOTS}-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', clip })).data, 'base64'));
             }
         });
-    } finally { await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-analytics-period'); true`).catch(() => {}); await client.close(); } // the page's Period is kept in this browser: leave none for the next suite
     if (results.some(r => !r)) process.exitCode = 1; else console.log('PASS resource queue analytics: the view, the before/after, the bars, the tables, the off states, a phone');
 })().catch(e => { console.error(e); process.exitCode = 1; });

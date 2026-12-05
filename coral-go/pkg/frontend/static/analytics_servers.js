@@ -119,7 +119,7 @@ function draw(host, b) {
         { key: 'seen', label: 'Last seen', sort: false, cell: r => (r.state === 'live' ? 'now' : r.state === 'none' ? (r.seen === 'never' ? 'no figures yet' : `no figures yet, seen ${r.seen}`) : `last seen ${r.seen}`) },
     ];
     const keepOrder = b.rows; // this computer first, then each linked one by name, as the Overview's own list of computers has them
-    const t = dataTable({ label: 'Spend by computer', rowKey: r => r.id, state: tstate, fold: 'labeled', scroll: true, columns, rows: keepOrder, keepOrder: true,
+    const t = dataTable({ rowModes: 'numeric', label: 'Spend by computer', rowKey: r => r.id, state: tstate, fold: 'labeled', bare: true, scroll: true, columns, rows: keepOrder, keepOrder: true,
         decorate: (r, tr) => { tr.dataset.computer = r.id; tr.dataset.state = r.state; if (r.state === 'last-known') tr.title = `The last figures read from ${r.label}, at ${new Date(r.at).toLocaleString()}.`; } });
     const total = el('div', 'cost-by-computer-total'); total.dataset.total = '1';
     total.append(el('span', 'cost-by-computer-total-label', b.rows.length === 1 ? 'Total' : 'Total of the computers above'),

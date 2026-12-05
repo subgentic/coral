@@ -1,5 +1,5 @@
 /* The Analytics Tasks view (#17206, the Operator's "how many tasks is each agent completing"): tasks completed in the period, counted the way usage is: a line a group over the days (hours for a day), above a table that is
- * its legend: one row a group with the line's swatch, tasks completed, failed, the median time from claim to done, and tokens and cost per task where the board kept them. Reads GET /api/analytics/tasks (counts and
+ * the chart's legend under it and a table in its own card (task #24410): one row a group, tasks completed, failed, the median time from claim to done, and tokens and cost per task where the board kept them. Reads GET /api/analytics/tasks (counts and
  * names only); analytics_tabs.js loads this module when the tab is opened, so the start's bytes do not change. Everything is built with the DOM and textContent: names are written by agents. */
 import { importOnce } from './import_once.js';
 const V = await importOnce('./analytics_viz.js');
@@ -29,32 +29,26 @@ export function shownGroups(groups) {
 
 const bucketLabel = (iso, bucket) => (bucket === 'hour' ? iso.slice(11, 13) + ':00' : D.dayLabel(iso.slice(0, 10)));
 
-function swatchCell(i, text) {
-    const wrap = el('span', 'atab-tname'), sw = el('i', 'atab-sw' + (V.striped(i) ? ' atab-sw-stripe' : ''));
-    sw.style.setProperty('--c', V.seriesColor(i)); sw.setAttribute('aria-hidden', 'true');
-    wrap.append(sw, document.createTextNode(text));
-    return wrap;
-}
-
 /** The page's content for one read: an array of nodes. `opts.group` names the grouping, `opts.reviews` is the review-tasks switch's state. */
 export function drawTasks(data, { phone = false, group = 'agent', onReviews = null } = {}) {
     const out = [], c = data.total || { completed: 0, failed: 0 }, buckets = data.buckets || [];
     const perDay = buckets.length ? c.completed / (data.bucket === 'hour' ? 1 : buckets.length) : 0;
     out.push(V.kpiStrip([
-        { label: 'Tasks completed', value: D.fmtCount(c.completed), note: data.include_reviews ? 'reviews included' : 'reviews left out' },
-        { label: 'Failed', value: D.fmtCount(c.failed), note: 'completed with the outcome failed' },
-        { label: data.bucket === 'hour' ? 'Tasks completed' : 'A day, on average', value: data.bucket === 'hour' ? D.fmtCount(c.completed) : (perDay >= 10 ? String(Math.round(perDay)) : perDay.toFixed(1)), note: data.bucket === 'hour' ? 'in the last 24 hours' : `over ${buckets.length} days` },
+        { label: 'Tasks completed', value: D.fmtCount(c.completed), note: data.include_reviews ? 'reviews included' : 'reviews left out', info: true },
+        { label: 'Failed', value: D.fmtCount(c.failed), info: true },
+        { label: data.bucket === 'hour' ? 'In the last 24 hours' : 'A day, on average', value: data.bucket === 'hour' ? D.fmtCount(c.completed) : (perDay >= 10 ? String(Math.round(perDay)) : perDay.toFixed(1)), note: data.bucket === 'hour' ? 'tasks completed' : `over ${buckets.length} days` },
     ]));
     const groups = shownGroups(data.groups || []);
     if (!groups.length) {
-        out.push(V.panel('Tasks completed over time', `a ${data.bucket} by ${BY[group]}`, el('p', 'atab-say', 'No task was completed in this period. A task counts when an agent completes it on a board; a cancelled one does not.')));
+        out.push(V.card('Tasks completed over time', { info: null }, el('p', 'atab-say', 'No task was completed in this period. A task counts when an agent completes it on a board; a cancelled one does not.')));
         return out;
     }
-    const chart = V.multiLine(buckets.map(b => bucketLabel(b, data.bucket)), groups.map(g => ({ name: g.label, values: g.series })), { fmt: D.fmtCount, phone });
-    const rows = groups.map((g, i) => [swatchCell(i, g.label), D.fmtCount(g.completed), D.fmtCount(g.failed), durWords(g.median_seconds),
-        g.tokens_per_task == null ? '—' : D.fmtCount(Math.round(g.tokens_per_task)), g.cost_per_task == null ? '—' : D.fmtMoney(g.cost_per_task)]);
-    const table = V.plainTable([GROUPS.find(x => x[0] === group)[1], 'Completed', 'Failed', 'Median time', 'Tokens per task', 'Cost per task'], rows, { right: [1, 2, 3, 4, 5], label: `Tasks completed, by ${BY[group]}` });
-    out.push(V.panel('Tasks completed over time', `a ${data.bucket}, by ${BY[group]}`, chart, table,
-        el('p', 'atab-hint', 'Completed counts every task finished on a board in the period, failed ones too. Median time runs from claim to done, review not counted.')));
+    const series = groups.map((g, i) => ({ key: 'g' + i, name: g.label })); // bars stacked by group, one a day (task #24410: the approved mock draws bars here)
+    const chart = V.stackedBars(buckets.map((b, d) => ({ label: bucketLabel(b, data.bucket), values: Object.fromEntries(groups.map((g, i) => ['g' + i, (g.series || [])[d] || 0])) })), series, { fmt: D.fmtCount, phone, w: 880, label: 'Tasks completed over time' });
+    const rows = groups.map(g => [g.label, D.fmtCount(g.completed), D.fmtCount(g.failed), durWords(g.median_seconds),
+        g.tokens_per_task == null ? '\u2014' : D.fmtCount(Math.round(g.tokens_per_task)), g.cost_per_task == null ? '\u2014' : D.fmtMoney(g.cost_per_task)]);
+    const name = GROUPS.find(x => x[0] === group)[1];
+    const table = V.plainTable([name, 'Completed', 'Failed', 'Median time', 'Tokens per task', 'Cost per task'], rows, { right: [1, 2, 3, 4, 5], label: `Tasks completed, by ${BY[group]}` });
+    out.push(V.card('Tasks completed over time', { info: null }, chart, V.legend(groups.map(g => ({ name: g.label })))), V.card(`By ${BY[group]}`, { info: 'By agent' }, table)); // the chart, its legend, then the table in its own card (task #24410)
     return out;
 }

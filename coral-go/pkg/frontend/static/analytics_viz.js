@@ -6,6 +6,7 @@
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 const { dataTable, tableState } = await importOnce('./data_table.js'); // the shared table (#7743)
+const I = await importOnce('./analytics_info.js'); // the info icons and their one modal (task #24410)
 const SVG = 'http://www.w3.org/2000/svg';
 const SVG_PATTERN = 'pat' + 'tern'; // the SVG element's name, written in two parts: the icon scanner (icon_names.mjs) reads a lone word in quotes as a Material icon's name
 const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (text != null) e.textContent = text; return e; };
@@ -18,17 +19,28 @@ export const striped = (i) => i >= 4;
 
 let ids = 0;
 
-/** A KPI strip: items [{label, value, sub, delta, good, note}]: `delta` is a sentence ("12% more than the 7 days before"), `good` says whether more is good (null: neither), the small line under it (where it comes from). */
+/** Number tiles (task #24410): items [{label, value, delta, good, note, info, pending}]. A tile is its label (with an info icon when `info` names a text of analytics_info.js, true for its own label),
+ *  its value and ONE line of data under it: the change (`delta`, "▼ 4%", green when `good` is true, amber when it is 'warn') or else `note`, a comparison or a count ("7 answered"), never a caption.
+ *  Up to six share one row; with seven the first is twice as wide (cost_dashboard.css). */
 export function kpiStrip(items) {
-    const row = el('div', 'atab-kpis');
-    for (const k of items) {
-        const t = el('div', 'atab-kpi' + (k.pending ? ' atab-kpi-pending' : ''));
-        t.append(el('span', 'atab-kpi-k', k.label), el('span', 'atab-kpi-v', k.value));
-        if (k.delta) t.append(el('span', 'atab-kpi-d ' + (k.good == null ? 'atab-flat' : k.good ? 'atab-good' : 'atab-bad'), k.delta));
-        if (k.note) t.append(el('span', 'atab-kpi-n', k.note));
+    const row = el('div', 'an-tiles atab-kpis'), n = items.length;
+    row.style.setProperty('--n', String(n === 7 ? 4 : Math.max(1, Math.min(n, 6))));
+    items.forEach((k, i) => {
+        const t = el('div', 'an-tile atab-kpi' + (k.pending ? ' an-tile-pending atab-kpi-pending' : '') + (n === 7 && i === 0 ? ' an-tile-lead' : ''));
+        const l = el('span', 'an-tile-l atab-kpi-k'); l.append(el('span', 'an-tile-lt', k.label)); // the words shorten, the (i) beside them stays whole
+        if (k.info) { const key = k.info === true ? k.label : k.info; if (I.INFO[key]) l.append(I.infoButton(k.label, key)); }
+        t.append(l, el('span', 'an-tile-v atab-kpi-v', k.value));
+        t.append(k.delta ? el('span', 'an-tile-d atab-kpi-d' + (k.good === true ? ' an-good' : k.good === 'warn' ? ' an-warn' : ''), k.delta) : el('span', 'an-tile-d atab-kpi-n', k.note || ''));
         row.append(t);
-    }
+    });
     return row;
+}
+
+/** A change with its direction (task #24410): "▲ 26%", "▼ 4%", "same" against `prev`; '' when there is nothing to compare. */
+export function arrowChange(cur, prev) {
+    if (!(prev > 0) || !Number.isFinite(cur)) return '';
+    const p = Math.round((cur - prev) / prev * 100);
+    return p === 0 ? 'same' : p > 0 ? `\u25b2 ${p}%` : `\u25bc ${-p}%`;
 }
 
 /** "12% more", "3% less" for a change from `prev` to `cur`; '' when there is nothing to compare. */
@@ -51,8 +63,8 @@ export function legend(series) {
 }
 
 /** One bar a day, stacked by series. rows: [{label, values: {key: n}}]; series: [{key, name}]; the label is shown under every `step`-th bar (never every bar: they overlap at 14 days or more). */
-export function stackedBars(rows, series, { fmt = String, selected = -1, onPick = null, phone = false, label = 'Chart' } = {}) {
-    const W = phone ? 360 : 760, H = phone ? 220 : 240, pl = 40, pb = 24, pt = 10, iw = W - pl - 6, ih = H - pb - pt;
+export function stackedBars(rows, series, { fmt = String, selected = -1, onPick = null, phone = false, label = 'Chart', w = 440 } = {}) { // w: about the card's own width at 1280 (a half card 440, a two-thirds card 600), so the axis text is drawn near its real size
+    const W = phone ? 360 : w, H = phone ? 220 : 220, pl = 40, pb = 24, pt = 10, iw = W - pl - 6, ih = H - pb - pt;
     const totals = rows.map(r => series.reduce((n, s) => n + (r.values[s.key] || 0), 0));
     const { max, lines } = axisFor(totals, 4);
     const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'atab-svg', 'aria-hidden': 'true', focusable: 'false' });
@@ -78,7 +90,9 @@ export function stackedBars(rows, series, { fmt = String, selected = -1, onPick 
             if (striped(j)) svg.append(sv('rect', { x: x.toFixed(1), y: y.toFixed(1), width: w.toFixed(1), height: Math.max(h - 0.6, 0).toFixed(1), fill: `url(#${pid})`, class: 'atab-bar-stripe' }));
         });
         if (i === selected) svg.append(sv('rect', { x: (x - 3).toFixed(1), y: pt, width: (w + 6).toFixed(1), height: ih, rx: 3, class: 'atab-sel' }));
-        if (i % step === 0) svg.append(sv('text', { x: (x + w / 2).toFixed(1), y: H - 7, 'text-anchor': 'middle', class: 'atab-axis' }, r.label));
+        if (i % step === 0) svg.append(sv('text', { x: (x + w / 2).toFixed(1), y: H - 7, 'text-anchor': 'middle', class: 'atab-axis' }, String(r.label).split(' \u00b7 ')[0]));
+        const mark = String(r.label).split(' \u00b7 ')[1]; // "Nov 28 \u00b7 queue live": the day on the axis, the mark over its bar, so it does not run into the next days' labels (task #24410)
+        if (mark) svg.append(sv('text', { x: (x + w / 2).toFixed(1), y: pt + 8, 'text-anchor': 'middle', class: 'atab-axis atab-mark' }, mark));
         if (onPick) { const hit = sv('rect', { x: pl + i * bw, y: pt, width: bw, height: ih, class: 'atab-hit' }); hit.addEventListener('click', () => onPick(i)); svg.append(hit); }
     });
     svg.setAttribute('data-label', label);
@@ -100,10 +114,11 @@ function axisFor(values, parts) {
     return { max: niceMax(top), lines: parts };
 }
 
-/** The previous/next day buttons (44 px, and the keyboard's) and the sentence for the day picked: `texts[i]` is what day i says. */
-export function dayPicker(rows, selected, texts, onChange) {
-    const bar = el('div', 'atab-days');
-    const prev = el('button', 'btn', 'Previous day'), next = el('button', 'btn', 'Next day');
+/** The previous/next day buttons (44 px, and the keyboard's) and the sentence for the day picked: `texts[i]` is what day i says. `compact` (a card header's picker, task #24410): small arrow
+ *  buttons, 44 px on a phone, named "Previous day" and "Next day" all the same. */
+export function dayPicker(rows, selected, texts, onChange, { compact = false } = {}) {
+    const bar = el('div', 'atab-days' + (compact ? ' an-days' : ''));
+    const prev = el('button', 'btn' + (compact ? ' btn-icon btn-small an-days-btn' : ''), compact ? '\u2039' : 'Previous day'), next = el('button', 'btn' + (compact ? ' btn-icon btn-small an-days-btn' : ''), compact ? '\u203a' : 'Next day');
     prev.type = next.type = 'button';
     prev.setAttribute('aria-label', 'Previous day'); next.setAttribute('aria-label', 'Next day'); // stable names: the tab is redrawn on each press and puts focus back on the button by its name (analytics_tabs.js draw)
     prev.disabled = selected <= 0; next.disabled = selected >= rows.length - 1;
@@ -130,8 +145,8 @@ export function rankedBars(rows) {
 
 /** A line over days: points [{label, value}] where a null value leaves a gap in the line; the last point is marked and named. `dots` marks every point (a day alone between two gaps would draw no line at all);
  *  `texts[i]` is what day i says on hover (a native tooltip), and `onPick` makes a day a tap target that selects it (`selected` marks it) (#12991). */
-export function lineChart(points, { fmt = String, phone = false, dots = false, texts = null, onPick = null, selected = -1 } = {}) {
-    const W = 340, H = 176, pl = 40, pb = 30, pt = 12, iw = W - pl - 14, ih = H - pb - pt;
+export function lineChart(points, { fmt = String, phone = false, dots = false, texts = null, onPick = null, selected = -1, w = 340 } = {}) {
+    const W = phone ? 340 : w, H = 176, pl = 40, pb = 30, pt = 12, iw = W - pl - 14, ih = H - pb - pt;
     const vals = points.map(p => p.value).filter(v => v != null), { max, lines } = axisFor(vals, 3), L = Math.max(lines, 1);
     const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'atab-svg', 'aria-hidden': 'true', focusable: 'false' });
     for (let g = 0; g <= lines; g++) { const y = pt + ih - ih * g / L; svg.append(sv('line', { x1: pl, x2: W - 14, y1: y, y2: y, class: 'atab-grid' }), sv('text', { x: pl - 6, y: y + 4, 'text-anchor': 'end', class: 'atab-axis' }, fmt(max * g / L))); }
@@ -172,28 +187,18 @@ export function lineChart(points, { fmt = String, phone = false, dots = false, t
     return svg;
 }
 
-/** Several lines over the same days (#17206): `labels` names each day, `series` is [{name, values: [n per day]}] in the colours and stripes of the legend; the chart is aria-hidden like the others, the table beside it is its text. */
-export function multiLine(labels, series, { fmt = String, phone = false } = {}) {
-    const W = phone ? 360 : 760, H = phone ? 200 : 232, pl = 40, pb = 26, pt = 10, iw = W - pl - 10, ih = H - pb - pt;
-    const { max, lines } = axisFor(series.flatMap(s => s.values), 4), L = Math.max(lines, 1), n = labels.length;
-    const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'atab-svg', 'aria-hidden': 'true', focusable: 'false' });
-    for (let g = 0; g <= lines; g++) { const y = pt + ih - ih * g / L; svg.append(sv('line', { x1: pl, x2: W - 10, y1: y, y2: y, class: 'atab-grid' }), sv('text', { x: pl - 6, y: y + 4, 'text-anchor': 'end', class: 'atab-axis' }, fmt(max * g / L))); }
-    if (lines === 0) svg.append(sv('text', { x: pl + iw / 2, y: pt + ih / 2, 'text-anchor': 'middle', class: 'atab-axis atab-empty' }, 'Nothing in this period'));
-    const x = i => pl + (n > 1 ? iw * i / (n - 1) : iw / 2), step = Math.max(1, Math.ceil(n / (phone ? 4 : 8)));
-    labels.forEach((t, i) => { if (i % step === 0) svg.append(sv('text', { x: x(i).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'atab-axis' }, t)); });
-    series.forEach((s, j) => {
-        const d = s.values.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + (pt + ih - (max > 0 ? ih * v / max : 0)).toFixed(1)).join('');
-        const path = sv('path', { d, class: 'atab-line', fill: 'none' });
-        path.style.stroke = seriesColor(j);
-        if (striped(j)) path.style.strokeDasharray = '5 3';
-        svg.append(path);
-    });
-    return svg;
+
+/** A short form of a name for a grid's column head (task #24410): its first word, cut before its second run of vowels ("Orchestrator" → "Orch.", "Frontend Dev" → "Front."); a word of four letters or fewer stays whole ("QA", "Docs"). */
+export function shortName(name) {
+    const w = String(name || '').split(/\s+/)[0] || '';
+    if (w.length <= 4) return w;
+    const m = /^[^aeiouy]*[aeiouy]+[^aeiouy]+(?=[aeiouy])/i.exec(w);
+    return m && m[0].length < w.length ? m[0] + '.' : w;
 }
 
 /** The who-talks-to-whom grid: names (rows send, columns receive), cells[i][j] counts. Cell text is always the page's text colour on a tint of at most 45% of the accent, so it holds 4.5:1 in both themes. On a phone the grid is
  *  a ranked list of pairs instead (`pairs`: [{name, value, text}]). */
-export function matrix(names, cells, { phone = false } = {}) {
+export function matrix(names, cells, { phone = false, short = false } = {}) {
     if (phone) {
         const pairs = [];
         names.forEach((a, i) => names.forEach((b, j) => { if (i !== j && cells[i][j] > 0) pairs.push({ name: `${a} → ${b}`, value: cells[i][j], text: String(cells[i][j]), i: 0 }); }));
@@ -203,8 +208,8 @@ export function matrix(names, cells, { phone = false } = {}) {
     const max = Math.max(1, ...cells.flat());
     const wrap = el('div', 'atab-scroll'); wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Who talks to whom: rows send, columns receive');
     const g = el('div', 'atab-matrix'); g.style.gridTemplateColumns = `minmax(7rem, auto) repeat(${names.length}, minmax(3.2rem, 1fr))`;
-    g.append(el('span', 'atab-mx-corner', 'Sender ↓ · receiver →'));
-    names.forEach(n => g.append(el('span', 'atab-mx-h', n)));
+    g.append(el('span', 'atab-mx-corner', short ? '' : 'Sender ↓ · receiver →')); // the card's icon says rows send and columns receive (task #24410)
+    names.forEach(n => { const h = el('span', 'atab-mx-h', short ? shortName(n) : n); if (short && shortName(n) !== n) h.title = n; g.append(h); }); // a short head (Orch.) keeps the whole name as its tooltip; the row names it in full
     names.forEach((a, i) => {
         g.append(el('span', 'atab-mx-r', a));
         names.forEach((b, j) => {
@@ -221,7 +226,7 @@ export function matrix(names, cells, { phone = false } = {}) {
 /** A table, drawn by the shared data table (data_table.js): rows is an array of arrays of text; `right` lists the right-aligned (numeric) column indexes. It scrolls in its own box and says so; a phone row is 44 px. */
 export function plainTable(head, rows, { right = [], label = 'Table' } = {}) {
     const columns = head.map((h, i) => ({ key: 'c' + i, label: h || '\u00a0', numeric: right.includes(i), tone: i === 0 ? 'primary' : undefined, ...(i > 1 && h !== 'Details' ? { drop: 100 - i } : {}), cell: r => r['c' + i] })); // the table fits its panel (#11943): the last columns go first, never the first two or the Details link
-    const t = dataTable({ label, rowKey: r => r.__i, state: tableState(), fold: 'labeled', scroll: true, columns, rows: rows.map((r, n) => Object.fromEntries([['__i', n], ...r.map((c, i) => ['c' + i, c])])) });
+    const t = dataTable({ rowModes: 'numeric', label, rowKey: r => r.__i, state: tableState(), fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, columns, rows: rows.map((r, n) => Object.fromEntries([['__i', n], ...r.map((c, i) => ['c' + i, c])])) }); // foldAt 22: a half card at 1280 (about 26rem) keeps its columns; a phone's card folds
     const frame = el('div', 'atab-tframe'), hint = el('p', 'atab-hint', 'Scroll sideways for more columns.');
     hint.hidden = true; // shown only when the table really overflows (a phone stacks it into rows: nothing to scroll)
     frame.append(t.el, hint);
@@ -235,13 +240,16 @@ function watchOverflow(frame, hint) {
     requestAnimationFrame(() => { if (!frame.isConnected) return; check(); if (typeof ResizeObserver === 'function') new ResizeObserver(check).observe(frame); });
 }
 
-/** A panel: a heading (and a small line after it) over its content. */
-export function panel(title, sub, ...content) {
-    const p = el('section', 'atab-card'); const h = el('h3', 'atab-h'); h.append(document.createTextNode(title));
-    if (sub) h.append(el('small', null, sub));
-    p.append(h, ...content);
+/** A card (task #24410): one header (the title, its info icon when analytics_info.js explains it, and `right` at the right: a switch, a picker or a figure) over its content. */
+export function card(title, { info = title, right = null } = {}, ...content) {
+    const p = el('section', 'an-card atab-card'), head = el('div', 'an-ch');
+    head.append(I.titled('h3', 'atab-h', title, info));
+    if (right) { const r = el('div', 'an-ch-r'); r.append(...[].concat(right)); head.append(r); }
+    p.append(head, ...content);
     return p;
 }
+/** A panel as the tabs drew it before task #24410: its small line was an explanation and is behind the title's info icon now, so it is not drawn. */
+export const panel = (title, _sub, ...content) => card(title, {}, ...content);
 
 /** A label and a select. options: [[value, text]]. */
 export function selectField(label, options, value, onChange) {

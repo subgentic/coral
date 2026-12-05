@@ -20,9 +20,10 @@ let chiefMounted = false; // one mount per open of Settings: going to another gr
 const mountChief = () => { if (chiefMounted) return; chiefMounted = true; importOnce('./chief_setup.js').then(m => m.mountChiefSetup(document.getElementById('settings-chief-host'))).catch(() => { chiefMounted = false; }); }; // Settings > Chief: one screen (#11796); the hub has none
 document.addEventListener('coral-settings-group', e => { if (e.detail?.id === 'chief' && !isCloud()) mountChief(); });
 
-export async function showSettingsModal(group) {
+export async function showSettingsModal(group, { current = () => true } = {}) {
     chiefMounted = false; // a fresh open reads the settings again
     await settingsRowsReady(); // the dialog's rows that are fields (settings_fields.js) are in the page before anything reads them by id
+    if (!current()) return;
     // Focus moves in on open, Tab stays inside, and focus comes back on close (accessibility pass).
     attachDialogFocus(document.getElementById('settings-modal'));
     importOnce('./quiet_focus.js').then(m => m.quietFocus(document.getElementById('settings-modal')), () => {}); // the open tab takes the focus by script: no ring for a pointer's start, the ring for a key press (#7405, as #7391's New Agent)
@@ -71,6 +72,7 @@ export async function showSettingsModal(group) {
         for (const block of document.querySelectorAll('#settings-modal .settings-inbox-block')) if (!block.querySelector('.sv-row:not([hidden])')) block.hidden = true;
     }
 
+    if (!current()) return; // an Activity open superseded while its settings were read
     openSettingsGroup(typeof group === 'string' ? group : undefined); // the group last used here, or the one asked for
     const modalEl = document.getElementById('settings-modal');
     buildSettingsGroupLabels(modalEl);

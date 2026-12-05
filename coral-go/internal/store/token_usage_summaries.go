@@ -85,8 +85,14 @@ func (s *TokenUsageStore) GetUsageSummary(ctx context.Context, since string) ([]
 
 // GetUsageSummaryBoard is GetUsageSummary for one team when board is not nil (the page's Team select, #21037); a board with no usage gives no rows.
 func (s *TokenUsageStore) GetUsageSummaryBoard(ctx context.Context, since string, board *string) ([]UsageSummary, error) {
+	return s.GetUsageSummaryBoardUntil(ctx, since, "", board)
+}
+
+// GetUsageSummaryBoardUntil is GetUsageSummaryBoard for a window that ends: rows recorded at or after until (2006-01-02T15:04:05, UTC) are left out; until "" is no end
+// (the Analytics page's custom range, task #24395).
+func (s *TokenUsageStore) GetUsageSummaryBoardUntil(ctx context.Context, since, until string, board *string) ([]UsageSummary, error) {
 	var summaries []UsageSummary
-	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
+	rel, args := usageSummaryRelation(ctx, s.db.Reader(), since, until)
 	query := `SELECT agent_type,
 	          COALESCE(SUM(` + newInputSQL + `), 0) as input_tokens,
 	          COALESCE(SUM(output_tokens), 0) as output_tokens,
@@ -97,6 +103,7 @@ func (s *TokenUsageStore) GetUsageSummaryBoard(ctx context.Context, since string
 	          COUNT(DISTINCT session_id) as num_sessions,
 	          COALESCE(SUM(n_rows), 0) as num_requests
 	   FROM ` + rel + ` u WHERE ` + usageDedup("u.")
+	query, args = usageUntilClause(query, args, "u.", until)
 	if board != nil {
 		query += usageBoardClause("u.")
 		args = append(args, *board)
@@ -116,8 +123,13 @@ func (s *TokenUsageStore) GetUsageSummaryByModel(ctx context.Context, since stri
 
 // GetUsageSummaryByModelBoard is GetUsageSummaryByModel for one team when board is not nil (#21037).
 func (s *TokenUsageStore) GetUsageSummaryByModelBoard(ctx context.Context, since string, board *string) ([]ModelUsageSummary, error) {
+	return s.GetUsageSummaryByModelBoardUntil(ctx, since, "", board)
+}
+
+// GetUsageSummaryByModelBoardUntil is GetUsageSummaryByModelBoard for a window that ends at until ("" no end; task #24395).
+func (s *TokenUsageStore) GetUsageSummaryByModelBoardUntil(ctx context.Context, since, until string, board *string) ([]ModelUsageSummary, error) {
 	summaries := []ModelUsageSummary{}
-	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
+	rel, args := usageSummaryRelation(ctx, s.db.Reader(), since, until)
 	query := `SELECT agent_type, COALESCE(model, '') as model,
 	          COALESCE(SUM(` + newInputSQL + `), 0) as input_tokens,
 	          COALESCE(SUM(output_tokens), 0) as output_tokens,
@@ -128,6 +140,7 @@ func (s *TokenUsageStore) GetUsageSummaryByModelBoard(ctx context.Context, since
 	          COUNT(DISTINCT session_id) as num_sessions,
 	          COALESCE(SUM(n_rows), 0) as num_requests
 	   FROM ` + rel + ` u WHERE ` + usageDedup("u.")
+	query, args = usageUntilClause(query, args, "u.", until)
 	if board != nil {
 		query += usageBoardClause("u.")
 		args = append(args, *board)
@@ -237,7 +250,12 @@ func (s *TokenUsageStore) GetUsageSummaryByBranch(ctx context.Context, since str
 
 // GetUsageSummaryByBranchBoard is GetUsageSummaryByBranch for one team when board is not nil (#21037).
 func (s *TokenUsageStore) GetUsageSummaryByBranchBoard(ctx context.Context, since string, branch string, board *string) ([]BranchUsageSummary, error) {
-	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
+	return s.GetUsageSummaryByBranchBoardUntil(ctx, since, "", branch, board)
+}
+
+// GetUsageSummaryByBranchBoardUntil is GetUsageSummaryByBranchBoard for a window that ends at until ("" no end; task #24395).
+func (s *TokenUsageStore) GetUsageSummaryByBranchBoardUntil(ctx context.Context, since, until, branch string, board *string) ([]BranchUsageSummary, error) {
+	rel, args := usageSummaryRelation(ctx, s.db.Reader(), since, until)
 	query := `SELECT gs.branch,
 	          COALESCE(MAX(gs.pr_number), 0) as pr_number,
 	          COALESCE(MAX(gs.remote_url), '') as remote_url,
@@ -261,6 +279,7 @@ func (s *TokenUsageStore) GetUsageSummaryByBranchBoard(ctx context.Context, sinc
 	       )
 	   ) gs ON t.session_id = gs.session_id
 	   WHERE ` + usageDedup("t.")
+	query, args = usageUntilClause(query, args, "t.", until)
 	if branch != "" {
 		query += " AND gs.branch = ?"
 		args = append(args, branch)
@@ -306,7 +325,12 @@ func mergeCleanedBranches(in []BranchUsageSummary) []BranchUsageSummary {
 
 // GetUsageSummaryByBoard returns per-board (team) usage aggregates since a given time.
 func (s *TokenUsageStore) GetUsageSummaryByBoard(ctx context.Context, since string) ([]BoardUsageSummary, error) {
-	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
+	return s.GetUsageSummaryByBoardUntil(ctx, since, "")
+}
+
+// GetUsageSummaryByBoardUntil is GetUsageSummaryByBoard for a window that ends at until ("" no end; task #24395).
+func (s *TokenUsageStore) GetUsageSummaryByBoardUntil(ctx context.Context, since, until string) ([]BoardUsageSummary, error) {
+	rel, args := usageSummaryRelation(ctx, s.db.Reader(), since, until)
 	query := `SELECT COALESCE(NULLIF(t.board_name, ''), ls.board_name, '') as board_name,
 	          COALESCE(SUM(` + newInputOf("t.") + `), 0) as input_tokens,
 	          COALESCE(SUM(t.output_tokens), 0) as output_tokens,
@@ -317,6 +341,7 @@ func (s *TokenUsageStore) GetUsageSummaryByBoard(ctx context.Context, since stri
 	          COUNT(DISTINCT t.session_id) as num_agents
 	   FROM ` + rel + ` t LEFT JOIN live_sessions ls ON ls.session_id = t.session_id
 	   WHERE ` + usageDedup("t.")
+	query, args = usageUntilClause(query, args, "t.", until)
 	query += ` GROUP BY COALESCE(NULLIF(t.board_name, ''), ls.board_name, '') ORDER BY cost_usd DESC`
 	var summaries []BoardUsageSummary
 	err := s.db.Reader().SelectContext(ctx, &summaries, query, args...)
@@ -330,4 +355,20 @@ func (s *TokenUsageStore) RecordedCalls(ctx context.Context, sessionID string) i
 		return 0
 	}
 	return n
+}
+
+// usageSummaryRelation is the relation a summary reads over [since, until): the coarse one (day aggregates where they answer), bounded at until when there is one.
+func usageSummaryRelation(ctx context.Context, db sqlGetter, since, until string) (string, []any) {
+	if until == "" {
+		return usageCoarseRelation(ctx, db, since)
+	}
+	return usageCoarseRelationUntil(ctx, db, since, until)
+}
+
+// usageUntilClause leaves out the rows recorded at or after until (the relation may still hold raw rows past it); until "" adds nothing.
+func usageUntilClause(query string, args []any, alias, until string) (string, []any) {
+	if until == "" {
+		return query, args
+	}
+	return query + ` AND ` + alias + `recorded_at < ?`, append(args, until)
 }

@@ -91,14 +91,25 @@ func (h *EfficiencyHandler) Efficiency(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "group_by must be one of "+efficiency.Dims())
 		return
 	}
+	now := h.clock()
+	win, err := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace range
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return
+	}
 	dur, ok := efficiencyRanges[rng]
-	if !ok {
-		errBadRequest(w, "range must be 24h, 7d or 30d")
+	if !ok && !win.Custom {
+		errBadRequest(w, "range must be 24h, 7d or 30d, or give from and to")
 		return
 	}
 	team := strings.TrimSpace(q.Get("team"))
-	now := h.clock()
-	since := now.Add(-dur)
+	since, end := now.Add(-dur), now // the window; the usual is the efficiencyUsual before it
+	if win.Custom {
+		rng, since, end = "custom", win.From, win.To
+		if end.After(now) {
+			end = now
+		}
+	}
 	ctx := r.Context()
 	fail := func(err error) {
 		slog.Error("efficiency read failed", "error", err) // the detail is the log's: a reply never carries a store's error text
@@ -121,7 +132,7 @@ func (h *EfficiencyHandler) Efficiency(w http.ResponseWriter, r *http.Request) {
 	}
 	// The commits of both windows are one read (the current window's reach back, and the usual's before it), and so are the facts of the sessions that made or saw them; each window then takes its own
 	// from them. Two reads of the commit snapshots (which overlap by the slack's two weeks) were the cost of this route (#9151).
-	shared.commits, err = h.ss.EfficiencyCommits(ctx, since.Add(-efficiencyUsual-efficiencyCommitSlack), now)
+	shared.commits, err = h.ss.EfficiencyCommits(ctx, since.Add(-efficiencyUsual-efficiencyCommitSlack), end)
 	if err != nil {
 		fail(err)
 		return
@@ -140,7 +151,7 @@ func (h *EfficiencyHandler) Efficiency(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	in, err := h.input(ctx, since, now, team, shared, dim != efficiency.Thinking)
+	in, err := h.input(ctx, since, end, team, shared, dim != efficiency.Thinking)
 	if err != nil {
 		fail(err)
 		return

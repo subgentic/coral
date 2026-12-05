@@ -28,6 +28,7 @@ type resRig struct {
 	r   http.Handler
 	bs  *board.Store
 	mgr *resources.Manager
+	h   *ResourcesHandler
 }
 
 func newResRig(t *testing.T) *resRig {
@@ -57,7 +58,7 @@ func newResRig(t *testing.T) *resRig {
 	r.Delete("/api/resources/{name}", h.Remove)
 	r.Post("/api/resources/entries/{id}/move", h.Move)
 	r.Delete("/api/resources/entries/{id}", h.Cancel)
-	return &resRig{t: t, r: r, bs: bs, mgr: mgr}
+	return &resRig{t: t, r: r, bs: bs, mgr: mgr, h: h}
 }
 
 // do sends a request as an actor: "operator", "token:<name>" (an agent), or "" (nobody verified).

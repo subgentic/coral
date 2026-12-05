@@ -27,8 +27,8 @@ const AGENTS = [
         await ev(`localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
         await waitFor(`document.querySelectorAll('${T} .nl-row').length === 2 && [...document.querySelectorAll('${T} .nl-row')].every(r => r.querySelector('.nl-when') && r.querySelector('.nl-hover-actions .btn'))`, 'the two Needs you rows with their hover controls', 10000);
-        // the row's controls and its time, as shown now
-        const read = `(() => { const r = document.querySelectorAll('${T} .nl-row')[0], v = e => getComputedStyle(e).visibility; return { btns: [...r.querySelectorAll('.nl-hover-actions .btn, .nl-hover-actions.btn')].map(v), when: v(r.querySelector('.nl-when')) }; })()`;
+        // Row modes keep More discoverable at rest; only the transient word actions hide.
+        const read = `(() => { const r = document.querySelectorAll('${T} .nl-row')[0], v = e => getComputedStyle(e).visibility; return { btns: [...r.querySelectorAll('.nl-hover-actions .btn:not(.ir-more), .nl-hover-actions.btn:not(.ir-more)')].map(v), when: v(r.querySelector('.nl-when')) }; })()`;
         const box = await ev(`(() => { const b = document.querySelectorAll('${T} .nl-row')[0].getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
 
         console.log('the pointer: on the row the controls show on their line, the time stays; off it, the next frame shows the time alone');

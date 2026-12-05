@@ -122,7 +122,7 @@ func (s *TokenUsageStore) GetUsageTimeSeriesBoard(ctx context.Context, since str
 	return buckets, nil
 }
 
-// TimeSeriesQuery is what a usage time series reads: the rows recorded from Since (inclusive) to Until (exclusive), either may be empty; Interval 5m, 1h or 1d (1h
+// TimeSeriesQuery is what a usage time series reads: the rows recorded from Since (inclusive) to Until (exclusive), either may be empty; Interval 5m, 1h, 1d or 1w (weeks from Monday; 1h
 // otherwise); Board "" for every board; GroupBy "" for the one total series, or team, agent, provider or model for a series each.
 type TimeSeriesQuery struct {
 	Since, Until, Interval, Board, GroupBy string
@@ -168,6 +168,8 @@ func (s *TokenUsageStore) GetUsageTimeSeriesGrouped(ctx context.Context, q TimeS
 		bucketExpr = `strftime('%Y-%m-%dT%H:', recorded_at) || printf('%02d', (CAST(strftime('%M', recorded_at) AS INTEGER) / 5) * 5) || ':00Z'`
 	case "1d":
 		bucketExpr = `strftime('%Y-%m-%dT00:00:00Z', recorded_at)`
+	case "1w": // a week from Monday, UTC (a Custom range over 92 days, task #24395): the Monday on or before the row's day
+		bucketExpr = `strftime('%Y-%m-%dT00:00:00Z', recorded_at, '-6 days', 'weekday 1')`
 	default:
 		bucketExpr = `strftime('%Y-%m-%dT%H:00:00Z', recorded_at)`
 	}
@@ -184,7 +186,7 @@ func (s *TokenUsageStore) GetUsageTimeSeriesGrouped(ctx context.Context, q TimeS
 	var args []interface{}
 	if q.Interval == "5m" {
 		rel, args = `(SELECT `+usageCols+`, n_rows, recorded_at FROM token_usage_all`+sinceWhere(q.Since)+`)`, sinceArgs(q.Since)
-	} else if q.Interval == "1d" && q.Until == "" {
+	} else if (q.Interval == "1d" || q.Interval == "1w") && q.Until == "" {
 		rel, args = usageCoarseRelation(ctx, s.db.Reader(), q.Since)
 	} else {
 		rel, args = usageRelation(ctx, s.db.Reader(), q.Since, q.Until)

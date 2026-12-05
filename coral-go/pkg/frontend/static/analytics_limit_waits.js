@@ -5,15 +5,16 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
+const I = await importOnce('./analytics_info.js'); // the card's info icon (task #24410)
 
-export const LIMIT_WAITS_NOTE = 'When an agent hits its vendor limit it waits, then resumes at the reset time or earlier. Counted per agent and day.';
-export const LIMIT_WAITS_EARLY = '"Early" means Coral or you resumed the agent before the reset time the vendor gave.';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The range of the page's select as days: the card counts whole days, so an hour or a day is today. */
-export const daysFor = period => ({ hour: 1, day: 1, week: 7, month: 30 })[period] || 7;
+export const daysFor = period => ({ hour: 1, day: 1, week: 7, fortnight: 14, month: 30, quarter: 90 })[period] || 7;
+/** A read's range for a period's name: days=N for a preset, from and to for a Custom range (task #24395). */
+export const rangeFor = async period => { if (!String(period).startsWith('custom')) return `days=${daysFor(period)}`; const P = await importOnce('./analytics_period.js'); return P.rangeQuery(null, P.fromSig(period)); };
 
 /** "2026-11-23" as "Mon 23 Nov" (the day itself, with no time zone in it). */
 export function dayWords(day) {
@@ -51,10 +52,11 @@ function kpi(value, label) {
     return k;
 }
 
-/** The card for a model: the heading, the sentence, the three counts, the per-agent-and-day table and the note on "early". */
+/** The card for a model: the header (its info icon says what a limit wait and "early" are), the three counts and the per-agent-and-day table. */
 export function limitWaitsCard(m) {
-    const card = el('div', 'lw-card');
-    card.append(el('div', 'lw-sec', 'Limit waits'), el('p', 'lw-note', LIMIT_WAITS_NOTE));
+    const card = el('div', 'lw-card'), head = el('div', 'an-ch');
+    head.append(I.titled('h3', 'lw-sec', 'Limit waits')); // what a wait and "Early" mean are behind the title's info icon (task #24410)
+    card.append(head);
     const kpis = el('div', 'lw-kpis');
     kpis.append(kpi(m.totals.waits, 'limit waits'), kpi(m.totals.atReset, 'resumed at reset'), kpi(m.totals.early, 'resumed early'));
     card.append(kpis);
@@ -65,12 +67,11 @@ export function limitWaitsCard(m) {
         { key: 'atReset', label: 'At reset', field: 'atReset', align: 'end', sort: 'number' },
         { key: 'early', label: 'Early', field: 'early', align: 'end', sort: 'number' },
     ];
-    const table = dataTable({
-        label: 'Limit waits per agent and day', columns: cols, rows: m.rows, rowKey: r => `${r.agent}|${r.day}`, keepOrder: true, fold: 'labeled', state: state.table,
+    const table = dataTable({ rowModes: 'numeric',
+        label: 'Limit waits per agent and day', columns: cols, rows: m.rows, rowKey: r => `${r.agent}|${r.day}`, keepOrder: true, fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, state: state.table, // a half card at 1280 keeps its columns (task #24410)
         empty: { line: m.tracking ? 'No agent was stopped by a limit in this range.' : 'Limit waits are not being counted on this computer.' },
     });
     card.append(table.el);
-    card.append(el('p', 'lw-note', LIMIT_WAITS_EARLY));
     return card;
 }
 
@@ -97,7 +98,7 @@ export async function showLimitWaits(host, period) {
     const mine = ++state.seq;
     let data = null;
     try {
-        const resp = await fetch(`/api/analytics/limit-waits?days=${daysFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
+        const resp = await fetch(`/api/analytics/limit-waits?${await rangeFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
         if (mine !== state.seq) return;
         if (resp.status === 403) { say(host, 'The limit waits are for the person at this computer only.', 'status'); return; }
         data = resp.ok ? limitWaitsModel(await resp.json().catch(() => null)) : null;

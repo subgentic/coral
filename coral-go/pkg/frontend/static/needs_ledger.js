@@ -1,3 +1,5 @@
+const { withRowModes } = await importOnce('./list_row_modes.js');
+const modeRows = withRowModes(['name','status','team','agent','updated','fold']);
 /* #22094: the approved Needs you list. Existing owners supply every action;
  * this view only groups, lays out and selects the rows already read by Inbox. Its rows are the shared row (inbox_row.js, goal #347, task #22404). */
 import { el } from './dom_el.js';
@@ -7,7 +9,7 @@ import { importOnce } from './import_once.js';
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
-const [{ rowOf, rowList, groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
+const [{ groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
 const folds = new Map(), openStories = new Set(); // openStories: `${team}#${task}` whose story is shown under its task row (#14444, kept across redraws)
@@ -161,7 +163,6 @@ export function needsLedger(cfg) {
         if (file) { const note = cfg.fileQuestion(row), said = note && safe(note); if (said && cfg.linkQuestion && /coral:\/\/artifacts\/[0-9a-f]{64}/i.test(said)) { const line = el('span', 'nl-file-question', cfg.quoteFileQuestion(row) ? `“${said}”` : said); cfg.linkQuestion(row, line); context.push({ node: line }); } /* a coral://artifacts reference is a link that opens that file (#15338) */ else if (said) context.push(cfg.quoteFileQuestion(row) ? { quote: said } : said); }
         if (wait) { if (wait.line.childNodes.length) context.push({ node: wait.line }); if (wait.ask) extra.append(wait.ask); } /* "You asked: …" under a sent-back file, the row's full width */ // "Waiting on X · Awake": the agent named once, with its state
         else if (!file && !isPermission) { const link = agentLink(row); /* a file row says its uploader elsewhere: the chain was if (file) ... else if, kept with the wait line between (task #23162) */ if (link?.textContent.trim()) { const b = el('strong'); b.append(link); context.push({ node: b }); } }
-        if (ctx.flat && row.welcome) context.push('Getting started');
         if ((ctx.flat || ctx.goal) && a.goalId) context.push({ node: goalLink(a) });
         if (a.taskId && (ctx.flat || !ctx.underTask)) context.push({ node: taskLink(a) });
         const contextNote = wait ? wait.note : cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
@@ -217,7 +218,7 @@ export function needsLedger(cfg) {
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team && (ctx.flat || a.team !== ctx.team)) m.team = { ...team, sub: 'tasks' }; /* Needs you: the team link opens the team's Tasks (task #24129) */ else if (team) m.inheritTeam = true; // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
-        const node = rowOf(m).row; checks.push({ input: alias(node, m, fresh), items: [row] });
+        const node = modeRows.rowOf(m).row; checks.push({ input: alias(node, m, fresh), items: [row] });
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
         return node;
     }
@@ -228,7 +229,7 @@ export function needsLedger(cfg) {
         const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
         const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId, { last: 3 })); });
         if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
-        const node = rowOf(m).row; checks.push({ input: alias(node, m, false), items: kids });
+        const node = modeRows.rowOf(m).row; checks.push({ input: alias(node, m, false), items: kids });
         if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }
         return { node, story };
     }
@@ -272,39 +273,33 @@ export function needsLedger(cfg) {
     const newest = list => { const ts = list.map(timeOf).filter(Boolean); return ts.length ? (late > 0 ? Math.max(...ts) : Math.min(...ts)) : 0; }, // a group's newest row, or on Waiting on an agent its longest waiting (review #23215: the old -max(0, -t) made every group 0)
           ordered = list => [...list].sort((a, b) => late * (timeOf(b) - timeOf(a)) || (a.welcome && b.welcome ? rows.indexOf(a) - rows.indexOf(b) : timeOf(a) ? keyOf(a).localeCompare(keyOf(b)) : 0)); // keep integ's stable untimed order and explicit welcome ordering
     // ── the list: one rowList; grouped, a goal head folds its rows (prompts sit under their goal, no subheads, newest first; spec 8). The list's own keys move between rows. ──
-    const list = listEl = rowList({ label: 'Needs you', select: true, fold: !!cfg.grouped, cls: 'nl-list' }); lists.append(list);
+    const list = listEl = modeRows.rowList({ label: 'Needs you', select: true, fold: !!cfg.grouped, cls: 'nl-list' }); lists.append(list);
     const nodes = [];
     if (!cfg.grouped) for (const row of ordered(rows)) nodes.push(rowNode(row, 0, { flat: true }));
     else {
         const own = cfg.groupHeads?.(rows); // a view's own heads (Waiting on an agent grouped by Agent, task #23162): [{ key, rows, head: { title, line, wake, actions, more, team } }], in their order
         if (own) groups.push(...own.map(g => ({ ...g, a: {} })).sort((a, b) => late * (newest(b.rows) - newest(a.rows)))); // a view's heads in the list's order: longest waiting first on Waiting on an agent (review #23215)
-        else { const byGoal = new Map(); for (const row of rows) { const a = about(row), key = row.welcome ? 'getting-started' : a.goalId ? JSON.stringify([a.team, a.goalId]) : `loose:${keyOf(row)}`; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [], loose: !row.welcome && !a.goalId }); byGoal.get(key).rows.push(row); }
+        else { const byGoal = new Map(); for (const row of rows) { const a = about(row), key = a.goalId ? JSON.stringify([a.team, a.goalId]) : `loose:${keyOf(row)}`; if (!byGoal.has(key)) byGoal.set(key, { key, a, rows: [], loose: !a.goalId }); byGoal.get(key).rows.push(row); }
             // an item with no goal is a row of its own among the goals, not a "Not tied to a goal" group after them (task #23894, the Operator: a new item sank under days-old goals): goals and loose items newest first, a goal by its newest item
-            groups.push(...[...byGoal.values()].sort((a, b) => (a.key === 'getting-started') - (b.key === 'getting-started') || late * (newest(b.rows) - newest(a.rows)) || a.key.localeCompare(b.key))); }
+            groups.push(...[...byGoal.values()].sort((a, b) => late * (newest(b.rows) - newest(a.rows)) || a.key.localeCompare(b.key))); }
         const tasksOn = !!cfg.showTasks, facts = new Map(); // Show tasks: one read a computer for the tasks shown (inbox_row_tasks.js, spec 11)
         if (tasksOn) { const ids = new Map(); for (const row of rows) { const a = about(row); if (a.goalId && a.taskId) { const sv = cfg.server(row); if (!ids.has(sv)) ids.set(sv, new Set()); ids.get(sv).add(a.taskId); } } for (const [sv, set] of ids) facts.set(sv, taskFacts(sv, [...set], cfg.onTasks || (() => {}))); }
         for (const g of groups) {
             if (g.loose) { nodes.push(rowNode(g.rows[0], 0, { flat: true })); continue; } // a loose item: a top-level row that names its own team, as a flat list's row does
-            const getting = g.key === 'getting-started', progress = getting ? cfg.gettingStarted() : null;
-            const goal = !!g.a.goalId && !getting, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
-            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : getting || qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = getting ? progress.label : g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
-            const counts = getting ? progress.summary : [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, /* the count only, never the file names (#23857) */ g.rows.some(unread) && `${g.rows.filter(unread).length} new`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
+            const goal = !!g.a.goalId, n = k => g.rows.filter(k).length, waitKind = r => cfg.agentWaitKind?.(r) || '', sb = n(r => waitKind(r) === 'review'), aa = n(r => waitKind(r) === 'answered_ask'), cs = n(r => waitKind(r) === 'comment_sent'), qs = n(question), ps = n(permission), fs = n(r => !!r.review) - sb, os = g.rows.length - qs - ps - fs - sb - aa - cs; // Waiting on an agent counts its own kinds (task #23162)
+            const openNow = !!cfg.searching || (folds.has(g.key) ? folds.get(g.key) : qs + ps > 0 || groups.filter(x => !x.loose).length === 1), bodyId = `needs-goal-body-${++groupBodyId}`, gf = goal ? cfg.goalFacts?.(g.a) : null, label = g.head ? `Waiting on ${g.head.title}` : `Goal #${g.a.goalId} ${safe(g.a.goalTitle || 'Goal')}`;
+            const counts = [ps && `${ps} ${ps === 1 ? 'permission' : 'permissions'}`, qs && `${qs} ${qs === 1 ? 'question' : 'questions'}`, fs && `${fs} to review`, /* the count only, never the file names (#23857) */ g.rows.some(unread) && `${g.rows.filter(unread).length} new`, sb && `${sb} sent back`, aa && `${aa} answered ${aa === 1 ? 'ask' : 'asks'}`, cs && `${cs} comment${cs === 1 ? '' : 's'} sent`, os && `${os} other ${os === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ');
             const word = String(gf?.state || '').toLowerCase(), newestRow = ordered(g.rows)[0];
-            const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', /* 'direct' is Getting started's head only: an item with no goal is its own row (task #23894) */ key: `goal:${g.key}`, shortTitle: goal, /* no #N on a goal's head in Inbox views (#23846) */ /* a long goal title shows its short form on Needs you only (task #23491) */ title: getting ? 'Getting started' : safe(g.a.goalTitle || 'Goal'), cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}${getting ? ' nl-getting-started' : ''}`, data: { 'ledger-head': g.key },
-                /* no checkbox on a goal's head (task #24167, the Operator: a goal row should not be selectable): its items keep theirs, Select all counts only items, and the empty box column keeps the flag in line with the items' icons */ unread: !getting && g.rows.some(unread), context: getting ? (progress.done ? [{ strong: `${progress.left} left` }, `${progress.done} of ${progress.total} done`] : [{ strong: `${progress.total} steps` }, 'From Coral']) : [{ strong: counts }],
+            const m = { kind: goal ? 'goal' : 'direct', kindLabel: goal ? undefined : 'Group', /* an item with no goal is its own row (task #23894); Coral makes no Getting started head (task #24471) */ key: `goal:${g.key}`, shortTitle: goal, /* no #N on a goal's head in Inbox views (#23846) */ /* a long goal title shows its short form on Needs you only (task #23491) */ title: safe(g.a.goalTitle || 'Goal'), cls: `nl-group-head nl-head${goal ? ' nl-goal' : ''}`, data: { 'ledger-head': g.key },
+                /* no checkbox on a goal's head (task #24167, the Operator: a goal row should not be selectable): its items keep theirs, Select all counts only items, and the empty box column keeps the flag in line with the items' icons */ unread: g.rows.some(unread), context: [{ strong: counts }],
                 status: word === 'blocked' ? { text: 'Blocked', tone: 'amber' } : gf ? { text: 'Active', tone: 'blue' } : undefined, time: at(newestRow) ? { at: at(newestRow) } : undefined,
-                fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); if (getting) head.setAttribute('aria-label', progress.label); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
+                fold: { open: openNow, controls: bodyId, onToggle: open => { keepFold(g.key, open); cfg.onFoldChange?.(); } } }; // no task progress on Needs you (spec 8)
             if (g.head) { // an agent's head: its name, its state, Wake or Start agent once; its rows do not say "Waiting on X" again (mock v3, #20147)
                 const h = g.head, phone = isPhoneLayout(); Object.assign(m, { kind: 'agent', kindLabel: 'Agent', icon: 'person', title: h.title, cls: 'nl-group-head nl-agent-head', select: selectOf(g.rows, `Select ${h.title}`), context: [...(h.line ? [{ node: h.line }] : []), { strong: counts }], status: undefined });
                 m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
             else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.actions = isPhoneLayout() ? [] : [{ label: 'Open goal', run }]; m.more = isPhoneLayout() ? [{ label: 'Open goal', run }] : []; /* Open goal is the hover bar's button at a mouse and the row menu's on a phone, not a link in the line (#23846) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
-            else if (getting) {
-                m.kindLabel = 'Getting started'; m.icon = el('span', 'nl-getting-started-icon', '✦'); m.icon.setAttribute('aria-hidden', 'true');
-                m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), label: progress.label, menu: false };
-                m.more = [{ label: 'Hide Getting started', run: cfg.hideGettingStarted }];
-            }
-            const head = rowOf(m).row; if (getting) head.setAttribute('aria-label', progress.label); const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
+            const head = modeRows.rowOf(m).row; const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
             const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');

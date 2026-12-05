@@ -28,19 +28,20 @@ const ASK = 'What private contact should the code of conduct give for reporting 
             await ev(`window.switchNavTab('hub-inbox'); true`); await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`!!document.querySelector('#group-table-view .nl-goal .ir-name') && !!document.querySelector('#group-table-view .nl-task .ir-name') && document.getElementById('group-table-view').textContent.includes(${JSON.stringify(ASK)})`, at + 'the goal head, its task row and the question', 10000);
             await settle(300);
-            const r = await ev(`(() => { const v = document.getElementById('group-table-view'), one = sel => { const n = v.querySelector(sel + ' .ir-name'), row = n && n.closest('.nl-row, .ir-row') || n; return n ? { text: n.textContent.replace(/\\s+/g, ' ').trim(), tip: n.title, h: Math.round((row || n).getBoundingClientRect().height) } : null; };
+            const r = await ev(`(() => { const v = document.getElementById('group-table-view'), one = sel => { const n = v.querySelector(sel + ' .ir-name'), row = n && n.closest('.nl-row, .ir-row') || n; return n ? { text: (n.querySelector('.ir-mode-title') || n).textContent.replace(/\\s+/g, ' ').trim(), tip: n.title, id: row.querySelector('.ir-id')?.textContent.trim(), h: Math.round((row || n).getBoundingClientRect().height) } : null; };
                 return { goal: one('.nl-goal'), task: one('.nl-task') }; })()`);
             console.log(at + JSON.stringify(r));
             for (const [k, what] of [['goal', 'goal head'], ['task', 'task row']]) {
                 const x = r[k];
-                check(k === 'goal' ? x && x.text === SHORT : x && (x.text === `#1${SHORT}` || x.text === `#1 ${SHORT}`), `${at}the ${what} shows the short title, as the Goal filter chip does, with no #N on the goal (#23846): ${JSON.stringify(x && x.text)}`);
+                if (k === 'task') check(x?.id === 'task #1', at + 'the task keeps its separate task number');
+                check(k === 'goal' ? x && x.text === SHORT : x && x.text === SHORT, `${at}the ${what} shows the short title, as the Goal filter chip does, with no #N on the goal (#23846): ${JSON.stringify(x && x.text)}`);
                 check(x && x.tip === GOAL, `${at}the ${what}'s tooltip is the whole title: ${JSON.stringify(x && x.tip)}`);
                 if (mobile) check(x && x.h <= 140, `${at}the ${what} is not five lines of the first request (${x && x.h} px high)`);
             }
             const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/goal-head-short-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         }
         // the shared row library: only a model that asks for it (Needs you's goal head and task row) shows the short form, and only past 60 characters; the Goals ledger and Activity keep the whole title (goals_phone_title)
-        const lib = await ev(`(async () => { const { rowOf } = await import(${S} + 'inbox_row.js'); const name = m => { const n = rowOf(m).row.querySelector('.ir-name'); return { text: n.textContent.replace(/^#\\d+\\s*/, ''), tip: n.title }; };
+        const lib = await ev(`(async () => { const { rowOf } = await import(${S} + 'inbox_row.js'); const name = m => { const n = rowOf(m).row.querySelector('.ir-name'); return { text: (n.querySelector('.ir-mode-title') || n).textContent.replace(/^#\\d+\\s*/, ''), tip: n.title }; };
             return { goal: name({ kind: 'goal', key: 'g', id: 1, title: ${JSON.stringify(GOAL)}, shortTitle: true }), plainGoal: name({ kind: 'goal', key: 'pg', id: 41, title: 'Checkout redesign: one page, guest checkout first', shortTitle: true }), ledger: name({ kind: 'goal', key: 'l', id: 1, title: ${JSON.stringify(GOAL)} }), task: name({ kind: 'task', key: 't', id: 1, title: ${JSON.stringify(GOAL)} }) }; })()`);
         check(lib.goal.text === SHORT && lib.goal.tip === GOAL, `row library: Needs you's goal head is its short title, the whole title its tooltip: ${JSON.stringify(lib.goal)}`);
         check(lib.plainGoal.text === 'Checkout redesign: one page, guest checkout first' && lib.plainGoal.tip === '', `row library: a goal title of one line is kept whole: ${JSON.stringify(lib.plainGoal)}`);

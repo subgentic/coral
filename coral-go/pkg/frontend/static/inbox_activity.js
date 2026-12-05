@@ -39,11 +39,13 @@ async function fileRow(r) {
 }
 
 /** A settings record opens today's field on its own computer, never another machine's settings. */
-async function openSettingRow(r) {
+async function openSettingRow(r, current = () => true) {
     const server = r.server || LOCAL_SERVER;
     if (server !== LOCAL_SERVER || appState.hub) { showToast(`Open Settings on ${serverLabel(server)} to see this change.`); return; }
     const { showSettingsModal } = await importOnce('./settings_dialog.js');
-    await showSettingsModal();
+    if (!current()) return;
+    await showSettingsModal(undefined, { current });
+    if (!current()) return;
     const modal = document.getElementById('settings-modal'), keys = String(r.item_id || r.note || '').split(',').map(k => k.trim());
     const row = [...modal.querySelectorAll('.sv-row[data-key]')].find(n => keys.includes(n.dataset.key));
     if (!row) return; // an older setting can be absent in this build; Settings itself is still available
@@ -245,16 +247,35 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
                 tile.setAttribute('aria-hidden', 'true'); text.append(DT.el('b', 'activity-check-title', 'Activity record check warning'), DT.el('span', 'activity-check-detail', words));
                 n.append(tile, text); n.setAttribute('role', check && !check.intact ? 'alert' : 'status'); wrap.append(n);
             }
-            let fileOpenIntent = 0;
+            let fileOpenIntent = 0, clearOpening = () => {};
+            const opening = r => {
+                clearOpening();
+                const row = [...wrap.querySelectorAll('.al-row')].find(n => n.dataset.key === String(keyOf(r)));
+                let status, saved, active = true;
+                const timer = setTimeout(() => {
+                    if (!row?.isConnected) return;
+                    status = row.querySelector('.ir-status');
+                    if (!status) return;
+                    saved = [...status.childNodes];
+                    const chip = DT.el('span', 'chip ir-tone-neutral', 'Opening…');
+                    chip.setAttribute('role', 'status'); status.replaceChildren(chip); row.setAttribute('aria-busy', 'true');
+                }, 100);
+                return clearOpening = () => { if (!active) return; active = false; clearTimeout(timer); if (saved) status.replaceChildren(...saved); row?.removeAttribute('aria-busy'); };
+            };
             const openRow = async r => {
                 if (!opens(r)) return;
-                const intent = ++fileOpenIntent;
+                const intent = ++fileOpenIntent, current = () => intent === fileOpenIntent && wrap.isConnected;
+                clearOpening();
+                const clear = ['file', 'setting'].includes(r.item_kind) ? opening(r) : () => {};
+                try {
                 if (r.item_kind === 'file') {
                     try {
                         const target = await fileRow(r);
-                        if (intent === fileOpenIntent && wrap.isConnected) await open.file(target);
+                        if (current()) await open.file(target, current);
                     } catch (e) { if (intent === fileOpenIntent && wrap.isConnected) showToast(e.message || 'This file could not be opened.', true); }
-                } else if (r.item_kind === 'setting') { try { await openSettingRow(r); } catch (e) { showToast(e.message || 'Settings could not be opened.', true); } } else if (r.item_kind === 'goal') open.goal(r); else if (r.item_kind === 'question' && opens(r)) open.question(r); else if (r.item_kind === 'task' && opens(r)) open.task(r); else if (r.item_kind === 'agent' && opens(r)) open.agent(r); else if (r.item_kind === 'message' && opens(r)) open.message(r); else if (r.item_kind === 'chat' && opens(r)) open.chat(r); else if (r.item_kind === 'workflow_run' && opens(r)) open.workflow(r); else if (r.item_kind === 'job_run' && opens(r)) open.job(r, jobRunParts(r.item_id)); }
+                } else if (r.item_kind === 'setting') { try { await openSettingRow(r, current); } catch (e) { if (current()) showToast(e.message || 'Settings could not be opened.', true); } } else if (r.item_kind === 'goal') open.goal(r); else if (r.item_kind === 'question' && opens(r)) open.question(r); else if (r.item_kind === 'task' && opens(r)) open.task(r); else if (r.item_kind === 'agent' && opens(r)) open.agent(r); else if (r.item_kind === 'message' && opens(r)) open.message(r); else if (r.item_kind === 'chat' && opens(r)) open.chat(r); else if (r.item_kind === 'workflow_run' && opens(r)) open.workflow(r); else if (r.item_kind === 'job_run' && opens(r)) open.job(r, jobRunParts(r.item_id));
+                } finally { clear(); }
+            };
             // the row's More menu: what else can be done with this record, from the actions the dialogs already have (#19828). A file's decision: its details and comments, back to review, its link. An answered question: the thread, back to Needs you, its board message, its task.
             const moreFor = r => {
                 const items = [], team = r.team ? splitKey(r.team) : null;

@@ -105,7 +105,7 @@ const TASKS = { tasks: [{ id: 4242, board_id: 'cost-board', title: 'A costly tas
         await until(`window.__cost.summary > ${before}`, 'a refresh');
         check('Refresh reloads the numbers', await ev(`window.__cost.summary > ${before}`));
         before = await ev(`window.__cost.summary`);
-        await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = [...s.options].map(o => o.value).filter(v => v !== 'custom' && v !== s.value).pop(); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         await until(`window.__cost.summary > ${before}`, 'a reload for the new range');
         check('changing the time range reloads', await ev(`window.__cost.summary > ${before}`));
 

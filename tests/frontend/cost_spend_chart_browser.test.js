@@ -38,8 +38,23 @@ const { coralReady } = require('./helpers/wait');
         // the page settles as its tables arrive (the card can change by a few px): the chart is drawn again at the card's width, which is what is asserted, not the frame before it
         await waitFor(`(() => { const s = document.querySelector('#cost-spend-chart svg'), b = document.getElementById('cost-spend-chart'); const c = getComputedStyle(b); return !!s && Math.abs(Math.round(s.viewBox.baseVal.width) - Math.round(b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))) <= 1; })()`, 'the chart at the card\'s width', 6000);
         fits(await probe(), 'desktop');
-        const ends = await ev(`({ tile: document.getElementById('cost-total-cost').textContent.trim(), top: document.querySelector('#cost-spend-chart text.spend-label').textContent.trim() })`);
-        assert.equal(ends.top, ends.tile, 'the axis top and the line\'s end are the Total cost tile\'s figure (#7719) ' + JSON.stringify(ends));
+        // task #24410: the axis is round steps ($0, $12, $24, ...) on five grid lines, written bottom ($0) first, as Cost by team beside it; the top step is at or above the Total cost tile's figure, and the line's end
+        // sits at the tile's figure on that scale (#7719: the chart and the tile say one total)
+        const ends = await ev(`(() => { const svg = document.querySelector('#cost-spend-chart svg'), dot = svg.querySelector('circle.spend-dot'); // the axis labels are the ones left of the plot (the last date under it is end-anchored too)
+            const left = +svg.querySelector('line.cost-chart-grid').getAttribute('x1'), ys = [...svg.querySelectorAll('text.spend-label[text-anchor="end"]')].filter(t => +t.getAttribute('x') < left).map(t => ({ t: t.textContent.trim(), y: +t.getAttribute('y') }));
+            const grid = [...svg.querySelectorAll('line.cost-chart-grid')].map(l => +l.getAttribute('y1')).sort((a, b) => a - b);
+            return { tile: document.getElementById('cost-total-cost').textContent.trim(), labels: ys.map(l => l.t), labelYs: ys.map(l => l.y), grid, dotY: +dot.getAttribute('cy') }; })()`);
+        const money = t => { const m = /^\$([\d,.]+)([KM]?)$/.exec(t); assert.ok(m, 'a money label: ' + t); return parseFloat(m[1].replace(/,/g, '')) * (m[2] === 'K' ? 1e3 : m[2] === 'M' ? 1e6 : 1); };
+        assert.equal(ends.labels.length, 5, 'five axis labels ' + JSON.stringify(ends));
+        assert.equal(ends.grid.length, 5, 'five grid lines ' + JSON.stringify(ends));
+        assert.equal(ends.labels[0], '$0', 'the axis is written bottom first, from $0 ' + JSON.stringify(ends));
+        assert.ok(ends.labelYs.every((y, i) => i === 0 || y < ends.labelYs[i - 1]), 'each label is above the one before ' + JSON.stringify(ends));
+        const vals = ends.labels.map(money), top = vals[4], tile = money(ends.tile), pow = 10 ** Math.floor(Math.log10(top));
+        assert.ok(vals.every((v, i) => Math.abs(v - (top / 4) * i) <= top * 0.01), 'equal steps from $0 to the top ' + JSON.stringify(ends));
+        assert.ok([1, 2, 2.5, 5, 10].some(f => Math.abs(top / pow - f) < 1e-6), 'the top is a round step ' + JSON.stringify(ends));
+        assert.ok(top >= tile && top / 2.5 < tile, 'the top step is the first round step at or above the Total cost tile\'s figure ' + JSON.stringify(ends));
+        const base = ends.grid[4], at = (base - ends.dotY) / (base - ends.grid[0]) * top;
+        assert.ok(Math.abs(at - tile) <= top * 0.02, `the line ends at the Total cost tile's figure on the axis (${at.toFixed(2)} against ${tile}) ` + JSON.stringify(ends));
         await shot('cumulative-spend-desktop');
         // a live refresh draws it again: still one of everything
         for (let i = 0; i < 2; i++) { await ev(`document.querySelector('[data-on-click="cost-refresh"]').click(); true`); await ev(`new Promise(r => setTimeout(r, 400))`); } // sleep-ok: the refresh reads and redraws

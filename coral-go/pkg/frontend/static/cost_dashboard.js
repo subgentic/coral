@@ -21,6 +21,8 @@ const series = await importOnce('./analytics_series.js'); // the lines over time
 const { syncEfficiency } = await importOnce('./analytics_efficiency.js'); // the Group by switch and the comparison of Tokens per commit and Task time (Goal #77)
 const { readCostTasks } = await importOnce('./analytics_cost_tasks.js');
 const { readNow, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, machineChoices, machineLabel, machineOnline, machineNow, pickMachine, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // in cloud every read goes to the chosen computer, none with no computer linked (#19569)
+const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team, kept in this browser (task #24395)
+const V = await importOnce('./analytics_viz.js'); // the tiles and cards of the tabs: Tool and API calls uses them too (task #24410)
 const { showSpend } = await importOnce('./analytics_spend.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 
 // What an empty table says: where the numbers come from and what to try (#6975), not just that there are none.
@@ -100,6 +102,7 @@ function _hasActiveFilter(table, field) {
 }
 
 // What each table is called, as its section's heading says (#6432): a sort or filter button is named for its column and its table, so "Cost" is not six buttons that read the same.
+const CARD_TITLES = { provider: 'Providers', model: 'Models', thinking: 'Thinking levels', agent: 'Agents', team: 'Teams', branch: 'Branches', task: 'Tasks', goal: 'Goals' }; // the card around each group-by table (task #24410)
 const TABLE_TITLES = { provider: 'By Provider', model: 'By Model', thinking: 'By Thinking Level', agent: 'By Agent', team: 'By Team', branch: 'By Branch', task: 'By Task', goal: 'By Goal' };
 
 // Open/close the column filter dropdown
@@ -238,7 +241,8 @@ export async function showCostDashboard() {
     showView('cost-dashboard-view');
     showViews();
     const exp = document.getElementById('cost-export');
-    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', () => _refreshCostDashboard(true)); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
+    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); _bindStaticInfo(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
+    _syncPeriodBar();
     await _refreshCostDashboard();
     stopCostDashboard(); // clear any existing timer
     _costRefreshTimer = pollEvery(_refreshCostDashboard, 15000);
@@ -250,13 +254,13 @@ export function shownCallMetrics(rows) {
     return rows.filter(r => !own(r)); // never listed, even beside real calls: they grew with every refresh of this page (#7719)
 }
 
-async function _refreshCallMetrics(period, hours) {
+async function _refreshCallMetrics(w, hours) {
     const el = document.getElementById('call-metrics-summary');
     if (!el) return;
-    const label = (document.querySelector(`#cost-time-range option[value="${period}"]`)?.textContent || 'Last 24 hours').toLowerCase();
+    const label = w.custom ? w.label : w.label.toLowerCase();
     const readServer = machineNow();
     try {
-        const response = await readNow(`/api/call-metrics/summary?hours=${hours}`, { cache: 'no-store' });
+        const response = await readNow(`/api/call-metrics/summary?hours=${Math.ceil(hours)}${w.custom ? `&${P.fromTo(w)}` : ''}`, { cache: 'no-store' }); // a Custom range: from and to (task #24395); hours stays for an older Coral
         if (!response.ok) throw await responseUpdateError(response, readServer) || new Error('metrics unavailable');
         if (readServer !== machineNow()) return;
         const data = await response.json();
@@ -266,21 +270,28 @@ async function _refreshCallMetrics(period, hours) {
         // The server keeps calls for a limited time (#3261) and answers with the window it used: a longer range says so.
         const keptDays = data.hours > 0 && data.hours < hours ? Math.round(data.hours / 24) : 0;
         const kept = keptDays ? `<p class="empty-state">Calls are kept for ${Number(keptDays)} days, so this shows the last ${Number(keptDays)} days, not the ${escapeHtml(label)}.</p>` : '';
-        if (!rows.length) { emptyState(el, `No tool calls in the ${keptDays ? `last ${keptDays} days` : label} yet. They appear once an agent has used a tool.`, 'empty-state'); if (kept + dropped) el.insertAdjacentHTML('beforeend', kept + dropped); return; }
+        if (!rows.length) { emptyState(el, `No tool calls ${keptDays ? `in the last ${keptDays} days` : w.custom ? `from ${label}` : `in the ${label}`} yet. They appear once an agent has used a tool.`, 'empty-state'); if (kept + dropped) el.insertAdjacentHTML('beforeend', kept + dropped); return; }
         el.innerHTML = kept + dropped;
         const st = _tables.calls || (_tables.calls = tableState());
         if (!st.sort) st.sort = { key: 'calls', dir: 'desc' };
         const dash = v => v || '—';
         _callsPhone = isPhoneLayout();
-        el.append(dataTable({ label: 'Tool and API calls', fold: 'labeled', scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
+        const figure = v => Number(v || 0).toLocaleString('en-US'), calls = rows.reduce((n, r) => n + (r.calls || 0), 0), errors = rows.reduce((n, r) => n + (r.errors || 0), 0);
+        const slow = rows.reduce((a, r) => ((r.avg_duration_ms || 0) > (a?.avg_duration_ms || 0) ? r : a), null); // the three tiles over the table, as the mock draws them (task #24410)
+        el.append(V.kpiStrip([
+            { label: 'Calls', value: figure(calls) },
+            { label: 'Errors', value: figure(errors), note: calls ? `${(Math.round((errors / calls) * 1000) / 10).toString()}% of calls` : '' },
+            { label: 'Slowest on average', value: slow ? slow.operation : '\u2014', note: slow ? `${figure(Math.round(slow.avg_duration_ms))} ms` : '' },
+        ]));
+        el.append(V.card('Tool and API calls', { info: null }, dataTable({ rowModes: 'numeric', label: 'Tool and API calls', fold: 'labeled', bare: true, scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
             { key: 'operation', label: 'Operation', sort: true, tone: 'primary', field: 'operation' },
             { key: 'call_type', label: 'Type', sort: true, field: 'call_type' },
             { key: 'agent', label: 'Agent', sort: true, sortValue: r => r.agent_name || '', cell: r => (r.agent_name ? nameSpan(r.agent_name, { board: r.board_name || '' }) : dash(r.agent_name)) },
             { key: 'team', label: 'Team', sort: true, sortValue: r => r.board_name || '', cell: r => dash(r.board_name) },
-            _numCol('calls', 'Calls', r => r.calls || 0, String, { foldFirst: true }),
-            _numCol('errors', 'Errors', r => r.errors || 0, String, { foldFirst: true }),
-            _numCol('avg_ms', 'Avg ms', r => Math.round(r.avg_duration_ms || 0), String, { foldFirst: true }),
-        ], ['calls']) }).el);
+            _numCol('calls', 'Calls', r => r.calls || 0, figure, { foldFirst: true }),
+            _numCol('errors', 'Errors', r => r.errors || 0, figure, { foldFirst: true }),
+            _numCol('avg_ms', 'Avg ms', r => Math.round(r.avg_duration_ms || 0), figure, { foldFirst: true }),
+        ], ['calls']) }).el));
     } catch (e) { if (readServer !== machineNow()) return; emptyState(el, e.code === 'coral_too_old' ? e.message : 'Call metrics unavailable', 'empty-state'); }
 }
 
@@ -329,7 +340,7 @@ async function _refreshCalendarCost() {
     try {
         const [day, month] = await Promise.all([since.today, since.month].map(s => _readTeam(`/api/token-usage/summary?since=${encodeURIComponent(s)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
         const cost = d => formatCost((d && d.totals && d.totals.cost_usd) || 0, { zeroAsTwo: true });
-        el.replaceChildren(...(day && month ? [`Today ${cost(day)}`, `This month ${cost(month)}`] : []).map(t => Object.assign(document.createElement('span'), { textContent: t })));
+        el.replaceChildren(...(day && month ? [['Today', cost(day)], ['This month', cost(month)]] : []).map(([w, f]) => { const sp = document.createElement('span'), b = document.createElement('b'); b.textContent = f; sp.append(`${w} `, b); return sp; })); // the figure bold, as the mock has it (task #24410); the text is still "Today $1.00"
     } catch { el.replaceChildren(); }
 }
 
@@ -343,7 +354,7 @@ export async function _recheckTotals(view) {
     try {
         await _refreshDone;
         const { costRange, providerRows, modelRows, agentRows } = await importOnce('./cost_data.js');
-        const { sinceParam } = costRange(_period(), Date.now());
+        const w = _win(), sinceParam = w.custom ? `?${P.fromTo(w)}` : costRange(_period(), Date.now()).sinceParam;
         const r = await _readTeam(`/api/token-usage/${view === 'team' ? 'by-team' : 'summary'}${sinceParam}`, { cache: 'no-store' }), d = r.ok ? await r.json() : null;
         if (d && view === 'team') _renderTeamTable(_teamRows(d.teams));
         else if (d && view === 'provider') _renderProviderTable(providerRows(d.by_agent_type));
@@ -386,18 +397,24 @@ async function _readCostDashboard({ force = false } = {}) {
     if (_syncComputerBar()) return; // cloud with no computer linked: nothing is asked of any origin
     if (force && TAB_VIEWS.has(state.analyticsView)) openTab(state.analyticsView, true); // Refresh on one of the three tabs reads it again (#11222)
     const { costRange, providerRows, modelRows, thinkingRows, agentRows } = await importOnce('./cost_data.js'); // the range and the rows, pure (#8359); loaded when the page first refreshes, as the page's other lazy parts are
-    const period = document.getElementById('cost-time-range')?.value || 'day';
-    const { hoursAgo, since, sinceParam, interval, tsParams } = costRange(period, Date.now());
+    const chosen = document.getElementById('cost-time-range')?.value; // the select is the bar: a preset set on it (a script, a test) is the period even with no change event
+    if (chosen && chosen !== 'custom' && chosen !== P.period().key) { P.setPeriod({ key: chosen }); _showCustom(false); }
+    const period = _period(), w = _win(), sig = w.sig;
+    const preset = costRange(w.custom ? 'day' : period, Date.now());
+    const hoursAgo = w.custom ? w.hours : preset.hoursAgo, since = w.custom ? new Date(w.fromMs).toISOString() : preset.since;
+    const sinceParam = w.custom ? `?${P.fromTo(w)}` : preset.sinceParam, interval = w.interval, tsParams = w.custom ? `?${P.fromTo(w)}&interval=${interval}` : preset.tsParams; // a Custom range: from and to on every read (task #24395)
+    const rangeSel = document.getElementById('cost-time-range'); if (rangeSel) rangeSel.dataset.words = w.custom ? w.label : '';
+    syncRangeLine();
 
     _refreshSeries(); // the chart above the open breakdown view (#7857)
     _refreshOverview(); // the change against the period before, and cost by team (#7930)
     _refreshCalendarCost(); // Today and This month beside Total cost (#10521)
-    _refreshCallMetrics(period, hoursAgo); // the calls view follows the range too, with the page's own refresh (#7719)
-    syncEfficiency(period); // Tokens per commit and Task time: the comparison on Coral Hub's page too (coral-hub #261001)
-    importOnce('./analytics_limit_waits.js').then(m => m.showLimitWaits(document.getElementById('cost-limit-waits'), period)).catch(e => console.error('[cost-dashboard] limit waits:', e)); // the Limit waits card (#21020)
-    importOnce('./analytics_waste.js').then(m => m.showWaste(document.getElementById('cost-waste'), period)).catch(e => console.error('[cost-dashboard] waste:', e)); // the Waste card (#21127)
-    importOnce('./analytics_servers.js').then(m => m.showByComputer(document.getElementById('cost-by-computer'), sinceParam + (_team() ? `${sinceParam ? '&' : '?'}team=${encodeURIComponent(_team())}` : ''), period)).catch(e => console.error('[cost-dashboard] by computer:', e)); // this computer and each linked one (#16017): its own read, its own errors
-    if (!isCloud()) showSpend(document.getElementById('cost-spend'), period, document.getElementById('cost-task-time'), force); // tokens per commit and task time, one team (#7526, #7530): its own read, its own errors; Coral Hub's page has the comparison only (the spend route is not the Hub's)
+    _refreshCallMetrics(w, hoursAgo); // the calls view follows the range too, with the page's own refresh (#7719)
+    syncEfficiency(sig); // Tokens per commit and Task time: the comparison on Coral Hub's page too (coral-hub #261001)
+    importOnce('./analytics_limit_waits.js').then(m => m.showLimitWaits(document.getElementById('cost-limit-waits'), sig)).catch(e => console.error('[cost-dashboard] limit waits:', e)); // the Limit waits card (#21020)
+    importOnce('./analytics_waste.js').then(m => m.showWaste(document.getElementById('cost-waste'), sig)).catch(e => console.error('[cost-dashboard] waste:', e)); // the Waste card (#21127)
+    importOnce('./analytics_servers.js').then(m => m.showByComputer(document.getElementById('cost-by-computer'), sinceParam + (_team() ? `${sinceParam ? '&' : '?'}team=${encodeURIComponent(_team())}` : ''), sig)).catch(e => console.error('[cost-dashboard] by computer:', e)); // this computer and each linked one (#16017): its own read, its own errors
+    if (!isCloud()) showSpend(document.getElementById('cost-spend'), sig, document.getElementById('cost-task-time'), force); // tokens per commit and task time, one team (#7526, #7530): its own read, its own errors; Coral Hub's page has the comparison only (the spend route is not the Hub's)
 
     const readServer = machineNow();
     try {
@@ -425,14 +442,14 @@ async function _readCostDashboard({ force = false } = {}) {
             _setText('cost-output-tokens', compactFigure(t.output_tokens || 0));
             _setText('cost-cache-read', compactFigure(t.cache_read_tokens || 0));
             _setText('cost-cache-write', compactFigure(t.cache_write_tokens || 0));
-            _setText('cost-total-requests', String(t.num_requests || 0)); // the calls recorded: the figure By agent's Requests column adds up to
+            _setText('cost-total-requests', Number(t.num_requests || 0).toLocaleString('en-US')); // the calls recorded, written 1,695 as the mock does (task #24410): the figure By agent's Requests column adds up to
             _setText('cost-total-cost', formatCost(t.cost_usd || 0, { zeroAsTwo: true }));
             const none = document.getElementById('cost-counts-note'); // nothing in this range: say what is counted, never a bare 0 (#10521)
             const nothing = !(t.num_requests > 0 || t.cost_usd > 0 || t.input_tokens > 0 || t.output_tokens > 0); // nothing at all: a total of money or tokens beside the note would contradict it
             if (none) { none.textContent = nothing ? COUNTS_NOTE : ''; if (nothing) delete none.dataset.empty; else none.dataset.empty = '1'; none.hidden = !nothing || state.analyticsView !== 'overview'; } // a read that arrives while another view is open leaves the Overview's note hidden (#10988) // data-empty: the view switcher (analytics_views.js) leaves a note with nothing to say hidden, as it un-hid it with the Overview (#10979)
             _flashLiveIndicator(); // the figures were read: say when
             _costTotal = t.cost_usd || 0;
-            _costSince = Date.parse(since) || 0;
+            _costSince = Date.parse(since) || 0; _costUntil = w.custom ? w.toMs : Infinity;
 
             // By provider (#5120): the agent types' totals, from by_agent_type: the one source for them (by_model and by_thinking split them).
             _renderProviderTable(providerRows(data.by_agent_type));
@@ -494,8 +511,78 @@ function _totalsNotRead(resp) {
 }
 
 export function _costTimeRangeChanged() {
+    const sel = document.getElementById('cost-time-range');
+    if (!sel) return;
+    if (sel.value === 'custom') { _showCustom(true); _customChanged(); return; } // the two days are chosen first: the page reads once they make a range
+    _showCustom(false);
+    if (!P.setPeriod({ key: sel.value })) return;
+    _periodChanged();
+}
+
+// ── The page bar's Period and Team (task #24395): one control of each on every view, kept in this browser ──
+function _periodChanged() {
     syncRangeLine();
+    _rangeChanged();
+}
+function _teamChanged() {
+    P.saveTeam(_team());
+    _rangeChanged();
+}
+/** The Period or the Team changed: the open view reads once for it (a tab its own read, one agent's page its reads), and the page's own reads with it; nothing else is asked. */
+function _rangeChanged() {
+    document.dispatchEvent(new CustomEvent('cost-period-change')); // the tabs drop what they read for the old range
+    const v = state.analyticsView;
+    if (TAB_VIEWS.has(v)) openTab(v);
+    else if (v === 'agent-detail') agentDetail.refreshAgent();
     _refreshCostDashboard();
+}
+function _showCustom(on) {
+    const box = document.getElementById('cost-custom-range');
+    if (box) box.hidden = !on;
+    document.querySelector('#cost-page .cost-header-actions')?.classList.toggle('cost-custom-on', on);
+}
+/** The From and To fields: a valid pair is the period at once (one read); an invalid one says why, on the field, and reads nothing. */
+function _customChanged() {
+    const from = document.getElementById('cost-from'), to = document.getElementById('cost-to');
+    if (!from || !to) return;
+    const latest = P.localDay(); // today: no day after it
+    from.max = to.value && to.value < latest ? to.value : latest; to.max = latest; to.min = from.value || '';
+    if (!to.value) to.value = latest; // To starts at today
+    const problem = P.customProblem(from.value, to.value, latest);
+    for (const f of [from, to]) { f.setCustomValidity(problem && (problem.startsWith('From') ? f === from : problem.startsWith('To') ? f === to : f === from) ? problem : ''); f.setAttribute('aria-invalid', String(!!f.validationMessage)); }
+    if (problem) { if (from.value) from.reportValidity?.(); return; }
+    const p = P.period();
+    if (p.key === 'custom' && p.from === from.value && p.to === to.value) return;
+    P.setPeriod({ key: 'custom', from: from.value, to: to.value });
+    const sel = document.getElementById('cost-time-range'); if (sel) sel.dataset.words = P.periodLabel();
+    _periodChanged();
+}
+/** The info icons written in the page's markup (task #24410): one listener for all of them opens the shared modal on the text their data-info-static names. */
+function _bindStaticInfo() {
+    const page = document.getElementById('cost-page');
+    if (!page || page.dataset.infoBound) return;
+    page.dataset.infoBound = '1';
+    page.addEventListener('click', e => { const b = e.target.closest?.('[data-info-static]'); if (!b) return; importOnce('./analytics_info.js').then(m => m.openInfo(b.dataset.infoStatic)).catch(() => {}); });
+}
+function _bindPeriodBar() {
+    for (const id of ['cost-from', 'cost-to']) document.getElementById(id)?.addEventListener('change', _customChanged);
+}
+/** The bar shows the period and team in this browser's store: a reload, or another tab of the page, keeps them. */
+function _syncPeriodBar() {
+    const p = P.period(), sel = document.getElementById('cost-time-range');
+    if (sel && sel.value !== p.key) sel.value = p.key;
+    if (sel) sel.dataset.words = p.key === 'custom' ? P.periodLabel(p) : '';
+    if (p.key === 'custom') { const f = document.getElementById('cost-from'), t = document.getElementById('cost-to'); if (f) f.value = p.from; if (t) t.value = p.to; }
+    _showCustom(p.key === 'custom');
+    const team = document.getElementById('cost-team'), saved = P.storedTeam();
+    if (team && saved && team.value !== saved) { if (![...team.options].some(o => o.value === saved)) team.append(new Option(keyLabel(saved), saved)); team.value = saved; }
+    _syncExport();
+    syncRangeLine();
+}
+/** Export CSV opens the chooser on the Overview; another view downloads its table at once, so it says no dialog (task #24395). Run on every view change, not only when the page opens. */
+function _syncExport(view = _currentView()) {
+    const exp = document.getElementById('cost-export');
+    if (exp) { if (view && view !== 'overview') exp.removeAttribute('aria-haspopup'); else exp.setAttribute('aria-haspopup', 'dialog'); }
 }
 
 function _setText(id, text) {
@@ -532,9 +619,13 @@ const SERIES_VIEWS = {
     agent: { group: 'agent', key: r => r.agent_name || '(unknown)', rowKey: r => r.session_id || `${r.agent_name}:${r.launched_at || r.first_seen}`, name: r => r.display_name || r.agent_name || 'Agent' },
 };
 const _currentView = () => document.getElementById('cost-dashboard-view')?.dataset.view || '';
-const _period = () => document.getElementById('cost-time-range')?.value || 'day';
-const _periodHours = () => ({ hour: 1, day: 24, week: 168, month: 720 })[document.getElementById('cost-time-range')?.value || 'day'] || 24;
-const _periodInterval = () => ({ hour: '5m', day: '1h', week: '1h', month: '1d' })[document.getElementById('cost-time-range')?.value || 'day'] || '1h';
+const _period = () => P.period().key; // day, week, fortnight, month, quarter or custom (task #24395)
+const _win = () => P.periodWindow();
+/** A time-series read's range: a preset is the hours before now (since), a Custom range its own days (from and to). The chart's frame: from the start to now, or to the range's end when that is earlier. */
+const _seriesRange = (w = _win(), nowMs = Date.now()) => (w.custom
+    ? { q: P.fromTo(w), sinceMs: w.fromMs, untilMs: Math.min(w.toMs, nowMs) }
+    : { q: `since=${encodeURIComponent(new Date(nowMs - w.hours * 3600000).toISOString())}`, sinceMs: nowMs - w.hours * 3600000, untilMs: nowMs });
+const _noData = lead => noDataWords(series.longest(_period()), lead);
 
 /** The sum of a figure over a view's rows (the unfiltered ones; only those with a key in `keys` when it is given), or null when its rows do not have it (By team has no Requests). */
 function _rowsTotal(view, field, keys) {
@@ -557,10 +648,10 @@ async function _refreshSeries(view = _currentView()) {
     if (!v) return;
     const host = document.getElementById(`cost-series-${view}`);
     if (!host) return;
-    const untilMs = Date.now(), sinceMs = untilMs - _periodHours() * 3600000, interval = _periodInterval();
+    const w = _win(), { q, sinceMs, untilMs } = _seriesRange(w), interval = w.interval;
     const readServer = machineNow();
     try {
-        const resp = await _readTeam(`/api/token-usage/timeseries?since=${encodeURIComponent(new Date(sinceMs).toISOString())}&interval=${interval}&group_by=${v.group}`, { cache: 'no-store' });
+        const resp = await _readTeam(`/api/token-usage/timeseries?${q}&interval=${interval}&group_by=${v.group}`, { cache: 'no-store' });
         if (!resp.ok) throw await responseUpdateError(resp, readServer) || new Error('unavailable');
         if (readServer !== machineNow()) return;
         const data = await resp.json();
@@ -612,18 +703,18 @@ async function _refreshOverview() {
     if (_currentView() !== 'overview') return;
     const host = document.getElementById('cost-series-overview');
     if (!host) return;
-    const hours = _periodHours(), untilMs = Date.now(), sinceMs = untilMs - hours * 3600000, interval = _periodInterval(), iso = ms => encodeURIComponent(new Date(ms).toISOString());
+    const w = _win(), { q, sinceMs, untilMs } = _seriesRange(w), interval = w.interval, span = w.custom ? w.toMs - w.fromMs : w.hours * 3600000, iso = ms => encodeURIComponent(new Date(ms).toISOString());
     const readServer = machineNow();
     const read = async url => { const resp = await _readTeam(url, { cache: 'no-store' }); if (!resp.ok) throw await responseUpdateError(resp, readServer) || new Error('unavailable'); return (await resp.json()).buckets || []; };
     try {
         const [now, byTeam, prior] = await Promise.all([
-            read(`/api/token-usage/timeseries?since=${iso(sinceMs)}&interval=1d`),
-            read(`/api/token-usage/timeseries?since=${iso(sinceMs)}&interval=${interval}&group_by=team`),
-            read(`/api/token-usage/timeseries?since=${iso(sinceMs - hours * 3600000)}&until=${iso(sinceMs)}&interval=1d`),
+            read(`/api/token-usage/timeseries?${q}&interval=1d`),
+            read(`/api/token-usage/timeseries?${q}&interval=${interval}&group_by=team`),
+            read(`/api/token-usage/timeseries?since=${iso(sinceMs - span)}&until=${iso(sinceMs)}&interval=1d`), // the same length just before (a Custom range: its days before its first)
         ]);
-        const word = series.priorWord(document.getElementById('cost-time-range')?.value || 'day'), cur = series.bucketTotals(now), before = series.bucketTotals(prior);
+        const word = w.custom ? (w.days === 1 ? 'the day before' : `the ${w.days} days before`) : series.priorWord(_period()), cur = series.bucketTotals(now), before = series.bucketTotals(prior);
         let compared = false;
-        for (const [field, id] of Object.entries(_CHANGE_CARDS)) { const e = document.getElementById(`cost-change-${id}`), t = series.changeText(cur[field], before[field]); if (e) e.textContent = t; if (t) compared = true; }
+        for (const [field, id] of Object.entries(_CHANGE_CARDS)) { const e = document.getElementById(`cost-change-${id}`), t = series.changeArrow(cur[field], before[field]); if (e) e.textContent = t; if (t) compared = true; } // a change shows its direction: \u25b2 or \u25bc before the percent (task #24410)
         _setCompare(compared ? `Change against ${word}` : ''); // said once here, not on each tile
         series.setData('overview', { buckets: byTeam, interval, sinceMs, untilMs });
     } catch (e) {
@@ -642,6 +733,7 @@ async function openTab(key, force = false) {
     try { const m = await importOnce('./analytics_tabs.js'); await m.showTab(key, host, force); } catch { host.textContent = 'This could not be loaded. Refresh the page to try again.'; }
 }
 document.addEventListener('cost-view-change', e => {
+    _syncExport(e.detail);
     if (TAB_VIEWS.has(e.detail)) { openTab(e.detail); return; } // Usage, Operator interaction, Team communication: their own module and reads (#11222)
     if (e.detail !== 'overview') _setCompare(''); // the comparison is the Overview's: no other view says it
     if (SERIES_VIEWS[e.detail]) _refreshSeries(e.detail); else if (e.detail === 'overview') _refreshOverview();
@@ -656,9 +748,9 @@ function _drawTable(container, table, columns, rows, empty, extra) {
     const st = _tables[table] || (_tables[table] = tableState());
     if (!st.sort) st.sort = { key: 'cost_usd', dir: 'desc' };
     _drawn[table] = { container, columns, rows, empty, extra, phone: isPhoneLayout() };
-    if (!rows.length) { emptyState(container, empty || noDataWords(_period()), 'empty-state'); return; }
-    const t = dataTable({ label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
-    container.replaceChildren(t.el);
+    if (!rows.length) { emptyState(container, empty || _noData(), 'empty-state'); return; }
+    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', bare: true, scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
+    container.replaceChildren(V.card(CARD_TITLES[table] || TABLE_TITLES[table], { info: null }, t.el)); // the table in its own card under the chart, titled as the mock does (Agents)
     if (SERIES_VIEWS[table]) _drawSeries(table); // the line under the chart compares its total with these rows
 }
 
@@ -743,14 +835,14 @@ function _renderAgentTable(rows) {
         _textCol('agent', 'agent_name', 'Agent', nameOf, { cell: _swatched('agent', nameCell) }),
         _costCol(rows), // right after the name: eleven columns do not all fit a desktop page, and Cost is the figure the page is opened for (#7719)
         _textCol('agent', 'board_name', 'Team', r => r.board_name || '', { cell: r => (r.board_name ? keyLabel(r.board_name) : '—'), tone: 'secondary' }), // the key's label (#3536)
-        _textCol('agent', 'folder', 'Folder', r => r.folder || '', { cell: r => r.folder || '—', title: r => r.working_dir || r.folder || '', tone: 'secondary' }),
-        { key: 'first_seen', label: 'Launched', sort: true, sortValue: r => start(r) || '', cell: r => _formatTime(start(r)), tone: 'secondary' },
+        _textCol('agent', 'folder', 'Folder', r => r.folder || '', { cell: r => r.folder || '—', title: r => r.working_dir || r.folder || '', tone: 'secondary', drop: 1 }), // Folder and Launched give way first: the mock's Agents card shows Agent, Cost, Team, Duration, Requests, Details (task #24410)
+        { key: 'first_seen', label: 'Launched', sort: true, sortValue: r => start(r) || '', cell: r => _formatTime(start(r)), tone: 'secondary', drop: 2 },
         _numCol('duration', 'Duration', span, () => '', { cell: r => _formatDuration(start(r), end(r)) }),
         _numCol('requests', 'Requests', r => r.requests || 0, String),
         _numCol('context_pct', 'Context used', r => (r.context_pct == null ? -1 : r.context_pct), () => '', { cell: r => (r.context_pct == null ? '–' : `${r.context_pct}%`), title: r => (r.context_pct == null ? 'Only a running agent has a context used' : `${r.context_pct}% of its model\'s context window`) }), // a running agent's, next to its cost (#10272)
         _tokCol('input_tokens', 'New input tokens'), _tokCol('output_tokens', 'Output'), ..._cacheCols(),
         { key: 'details', label: 'Details', tone: 'secondary', cell: r => { const b = dtLink('Charts', () => agentDetail.openAgent(r, document.getElementById('cost-time-range')?.value || 'day')); b.setAttribute('aria-label', `Charts for ${r.display_name || r.agent_name || 'agent'}`); return b; } }, // one agent over the range (#7930)
-    ], filtered, noDataWords(_period()), _seriesOpts('agent'));
+    ], filtered, _noData(), _seriesOpts('agent'));
 }
 
 // Cached tasks for click-to-detail
@@ -768,7 +860,7 @@ const _team = () => document.getElementById('cost-team')?.value || '';
 const _withTeam = url => { const t = _team(); return t && !url.includes('/by-team') ? `${url}${url.includes('?') ? '&' : '?'}team=${encodeURIComponent(t)}` : url; };
 const _readTeam = (url, opts) => readNow(_withTeam(url), opts);
 const _teamRows = rows => (_team() ? (rows || []).filter(r => r.board_name === _team()) : rows || []);
-const _tasksInRange = tasks => tasks.filter(t => !t.untasked && (!_team() || (t.board_id || '') === _team()) && (!_costSince || !(t.completed_at || t.claimed_at) || Date.parse(t.completed_at || t.claimed_at) >= _costSince));
+const _tasksInRange = tasks => tasks.filter(t => !t.untasked && (!_team() || (t.board_id || '') === _team()) && (!_costSince || !(t.completed_at || t.claimed_at) || (Date.parse(t.completed_at || t.claimed_at) >= _costSince && Date.parse(t.completed_at || t.claimed_at) < _costUntil)));
 
 /** The cost no task carries (an agent between tasks, chats, the Operator's own sessions): the page's total less what the tasks add up to, as a row of its own so the table's rows agree with Total cost (walk 80). */
 function _untaskedRow(costTasks) {
@@ -842,7 +934,9 @@ export async function _openCostExport() {
         const costTasks = _tasksInRange(_rawData.task || []), rest = _untaskedRow(costTasks);
         return { csv: by === 'goal' ? goalCsv(_goalRows(costTasks, rest)) : taskCsv(costTasks, rest) };
     };
-    openExportDialog({ period: _period(), team, model });
+    const view = _currentView() || 'overview', w = _win();
+    if (view !== 'overview') { const { exportViewCsv } = await importOnce('./cost_export.js'); exportViewCsv({ view, title: document.getElementById('cost-view-title')?.textContent || view, period: w.custom ? `${P.period().from}_${P.period().to}` : _period(), team }); return; } // another view: the tables it shows, as they are (task #24395)
+    openExportDialog({ period: w.custom ? `${P.period().from}_${P.period().to}` : _period(), words: w.custom ? w.label : '', team, model });
 }
 
 // ── Live Indicator ───────────────────────────────────────────
@@ -858,7 +952,7 @@ function _flashLiveIndicator() {
 
 // ── Cumulative Spend Chart ───────────────────────────────────
 
-let _spendBuckets = [], _spendDrawnW = 0, _spendWatch = null;
+let _spendBuckets = [], _spendDrawnW = 0, _spendWatch = null, _spendEach = false; // _spendEach: the card shows each interval's spend, not the running total (task #24410)
 
 /** The chart is drawn at the card's inside width, and again when that changes (the window, the sidebar): an svg drawn at a width measured once sat centred in a wider card, with an empty band beside it (#7712). */
 function _watchSpendChart(container) {
@@ -872,6 +966,7 @@ function _spendInnerWidth(container) {
 }
 
 let _costTotal = 0; // the page's Total cost, as the summary read it
+let _costUntil = Infinity; // a Custom range's end (ms, exclusive): its tasks are those worked on before it (task #24395)
 let _costSince = 0; // the range's start (ms), 0 for no start: the By task and By goal tables take the tasks worked on in it, so they add up to Total cost over the same window
 function _renderSpendChart(buckets) {
     const container = document.getElementById('cost-spend-chart');
@@ -879,27 +974,31 @@ function _renderSpendChart(buckets) {
     _spendBuckets = buckets;
     _watchSpendChart(container);
 
-    if (buckets.length >= 2 && !buckets.some(b => (b.cumulative_cost || 0) > 0)) { emptyState(container, noDataWords(_period(), 'Nothing was spent in this range, so there is no line to draw.'), 'empty-state'); return; } // intervals but no spend: a flat line on an empty frame read as a broken chart (walk 51, #17152)
+    if (buckets.length >= 2 && !buckets.some(b => (b.cumulative_cost || 0) > 0)) { emptyState(container, _noData('Nothing was spent in this range, so there is no line to draw.'), 'empty-state'); return; } // intervals but no spend: a flat line on an empty frame read as a broken chart (walk 51, #17152)
     if (buckets.length < 2) {
         const spent = _costTotal > 0 || (buckets[0]?.cumulative_cost || 0) > 0; // money was spent: it is all in one interval, so there is no line to draw, which is not "not enough data" (#10740)
-        emptyState(container, spent ? 'All the spend so far is in one interval, so there is no line to draw yet. The total above is complete.' : noDataWords(_period(), 'Not enough data yet.'), 'empty-state'); // says what makes it appear (Beta Tester, #9955)
+        emptyState(container, spent ? 'All the spend so far is in one interval, so there is no line to draw yet. The total above is complete.' : _noData('Not enough data yet.'), 'empty-state'); // says what makes it appear (Beta Tester, #9955)
         return;
     }
 
     _spendDrawnW = _spendInnerWidth(container);
     const W = _spendDrawnW || 600; // hidden: a fallback, drawn again when the card has a width
-    const H = 180;
-    const PAD = { top: 24, right: 16, bottom: 32, left: 56 };
+    const H = 220;
+    const PAD = { top: 12, right: 12, bottom: 28, left: 48 };
     const plotW = W - PAD.left - PAD.right;
     const plotH = H - PAD.top - PAD.bottom;
 
-    const maxCost = buckets[buckets.length - 1].cumulative_cost || 1;
     const n = buckets.length;
+    const hourly = n > 1 && Date.parse(buckets[1].bucket) - Date.parse(buckets[0].bucket) <= 3600000, each = _spendEach; // the card's switch (task #24410): Running total, or what each hour (day) cost
+    const val = b => (each ? Number(b.cost_usd) || 0 : b.cumulative_cost || 0);
+    const ax = series.moneyAxis(v => formatCost(v, { zeroAsTwo: true }), Math.max(...buckets.map(val)) || 1, 4), maxCost = ax.max; // round steps, short labels ($36, $1.2K): a label never outgrows the margin
+    const slot = document.getElementById('cost-spend-show');
+    if (slot) slot.replaceChildren(series.showSwitch('Spend over time shows', [['cum', 'Running total'], ['int', hourly ? 'Each hour' : 'Each day']], each ? 'int' : 'cum', k => { _spendEach = k === 'int'; _renderSpendChart(_spendBuckets); }));
 
-    // Build polyline for cumulative cost
+    // Build polyline for the running total, or each interval's spend
     const points = buckets.map((b, i) => {
         const x = PAD.left + (i / (n - 1)) * plotW;
-        const y = PAD.top + plotH - (b.cumulative_cost / maxCost) * plotH;
+        const y = PAD.top + plotH - (val(b) / maxCost) * plotH;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
 
@@ -910,8 +1009,8 @@ function _renderSpendChart(buckets) {
         `${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)}`
     ];
 
-    // Y-axis labels
-    const midCost = maxCost / 2;
+    // Y-axis labels: five lines, as Cost by team beside it has (task #24410)
+    const levels = ax.vals.map((v, g) => ({ v, t: ax.labels[g], y: PAD.top + plotH - (plotH * g) / 4 }));
 
     // X-axis labels (first, middle, last): a multi-day chart must distinguish dates, not repeat the same time.
     const span = Date.parse(buckets[n - 1].bucket) - Date.parse(buckets[0].bucket), multiDay = span > 86400000;
@@ -926,21 +1025,17 @@ function _renderSpendChart(buckets) {
     };
 
     // The chart's text alternative: what it shows and where it ends (the tables below carry the detail) (#6432).
-    const chartLabel = `Cumulative spend: ${formatCost(buckets[buckets.length - 1].cumulative_cost || 0, { zeroAsTwo: true })} over ${n} intervals`;
+    const chartLabel = each ? `Spend ${hourly ? 'each hour' : 'each day'}: at most ${formatCost(Math.max(...buckets.map(val)), { zeroAsTwo: true })} in one of ${n} intervals` : `Cumulative spend: ${formatCost(buckets[buckets.length - 1].cumulative_cost || 0, { zeroAsTwo: true })} over ${n} intervals`;
     const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="spend-chart-svg" role="img" aria-label="${escapeAttr(chartLabel)}">
         <!-- Grid lines -->
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top}" x2="${PAD.left + plotW}" y2="${PAD.top}" />
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top + plotH / 2}" x2="${PAD.left + plotW}" y2="${PAD.top + plotH / 2}" stroke-dasharray="4,4" />
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top + plotH}" x2="${PAD.left + plotW}" y2="${PAD.top + plotH}" />
+        ${levels.map(l => `<line class="cost-chart-grid" x1="${PAD.left}" y1="${l.y.toFixed(1)}" x2="${PAD.left + plotW}" y2="${l.y.toFixed(1)}" />`).join('')}
         <!-- Area + Line -->
         <polygon class="spend-area" points="${areaPoints.join(' ')}" />
         <polyline class="spend-line" points="${points.join(' ')}" />
         <!-- Dot on last point -->
         <circle class="spend-dot" cx="${points[points.length - 1].split(',')[0]}" cy="${points[points.length - 1].split(',')[1]}" r="3" />
         <!-- Y labels -->
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + 4}" text-anchor="end">${formatCost(maxCost, { zeroAsTwo: true })}</text>
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + plotH / 2 + 4}" text-anchor="end">${formatCost(midCost, { zeroAsTwo: true })}</text>
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + plotH + 4}" text-anchor="end">$0</text>
+        ${levels.map(l => `<text class="spend-label" x="${PAD.left - 8}" y="${(l.y + 4).toFixed(1)}" text-anchor="end">${l.v ? escapeAttr(l.t) : '$0'}</text>`).join('')}
         <!-- X labels -->
         <text class="spend-label" x="${PAD.left}" y="${H - 4}" text-anchor="start">${formatBucketLabel(buckets[0].bucket)}</text>
         <text class="spend-label" x="${PAD.left + plotW / 2}" y="${H - 4}" text-anchor="middle">${formatBucketLabel(buckets[Math.floor(n / 2)].bucket)}</text>
@@ -959,7 +1054,7 @@ function _renderMiniSparkline(containerId, values, color) {
         return;
     }
 
-    const W = 80, H = 24;
+    const W = 96, H = 26;
     const max = Math.max(...values) || 1;
     const n = values.length;
 
@@ -980,14 +1075,8 @@ function _cssVar(name) {
 
 function _renderSparklines(buckets) {
     if (buckets.length < 2) return;
-    // one colour for the tile lines (--viz-1): a tile line is one metric alone, and a colour of its own would read as a status (#15841, the design guidelines); the charts keep each metric's colour
-    const c = () => _cssVar('--viz-1');
-    _renderMiniSparkline('cost-spark-input', buckets.map(b => b.input_tokens), c('input_tokens'));
-    _renderMiniSparkline('cost-spark-output', buckets.map(b => b.output_tokens), c('output_tokens'));
-    _renderMiniSparkline('cost-spark-cache-read', buckets.map(b => b.cache_read_tokens), c('cache_read_tokens'));
-    _renderMiniSparkline('cost-spark-cache-write', buckets.map(b => b.cache_write_tokens), c('cache_write_tokens'));
-    _renderMiniSparkline('cost-spark-requests', buckets.map(b => b.num_requests), c('num_requests'));
-    _renderMiniSparkline('cost-spark-cost', buckets.map(b => b.cumulative_cost), c('cost_usd'));
+    // Total cost's line alone (task #24410, the approved mock): the other tiles are a label, a figure and its change; one colour (--viz-1), a tile line is one metric alone (#15841)
+    _renderMiniSparkline('cost-spark-cost', buckets.map(b => b.cumulative_cost), _cssVar('--viz-1'));
 }
 
 // ── Burn Rate ────────────────────────────────────────────────

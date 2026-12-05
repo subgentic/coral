@@ -67,15 +67,26 @@ func (h *ActivityHandler) Activity(w http.ResponseWriter, r *http.Request) {
 	if rng == "" {
 		rng = "14d"
 	}
-	dur, ok := activityRanges[rng]
-	if !ok {
-		errBadRequest(w, "range must be 7d, 14d, 30d or 90d")
+	now := h.clock()
+	win, err := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace range
+	if err != nil {
+		errBadRequest(w, err.Error())
 		return
 	}
-	now := h.clock()
+	dur, ok := activityRanges[rng]
+	if !ok && !win.Custom {
+		errBadRequest(w, "range must be 7d, 14d, 30d or 90d, or give from and to")
+		return
+	}
 	until := now.Truncate(time.Hour).Add(time.Hour) // a whole hour, so a repeat read within it is the same window
 	since := until.Add(-dur)
-	key := team + "|" + rng + "|" + until.Format(time.RFC3339)
+	if win.Custom { // a range that ends later than this hour ends with it
+		rng, since = "custom", win.From
+		if win.To.Before(until) {
+			until = win.To
+		}
+	}
+	key := team + "|" + rng + "|" + since.Format(time.RFC3339) + "|" + until.Format(time.RFC3339)
 	a, taskMsgs, truncated, err := h.counted(r.Context(), key, team, since.Format(time.RFC3339), until.Format(time.RFC3339))
 	if err != nil {
 		slog.Error("activity read failed", "error", err) // the detail is the log's: a reply never carries a store's error text
@@ -91,7 +102,11 @@ func (h *ActivityHandler) Activity(w http.ResponseWriter, r *http.Request) {
 	}
 	a.TaskMessages = taskMsgs
 	a.Truncated = a.Truncated || truncated
-	writeJSON(w, http.StatusOK, map[string]any{"range": rng, "generated_at": now.Format(time.RFC3339), "activity": a})
+	out := map[string]any{"range": rng, "generated_at": now.Format(time.RFC3339), "activity": a}
+	if win.Custom {
+		out["from"], out["to"] = windowStamp(true, win.From), windowStamp(true, win.To)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // counted is the window's counts (the messages' scan and the task messages): from the hour's cache when it is there, else read and kept. A read that fails is not kept.

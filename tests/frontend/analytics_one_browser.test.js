@@ -26,7 +26,7 @@ const BRANCHES = [{ repo_name: 'coral', branch: 'main', board_name: 'coral-go-te
 
 const TASKS = [{ id: 86091, title: 'Named agent task', status: 'completed', assigned_to: 'Backend Dev', priority: 'high', cost_usd: 1.25 },
     { id: 86092, title: 'Unassigned task', status: 'completed', assigned_to: null, priority: 'low', cost_usd: 0.5 }];
-const VIEWS = ['Overview', 'Tokens per commit', 'Task time', 'Tool and API calls']; // one entry per metric (#9236): the views that use the header's Time range. Usage, Operator interaction and Team communication (#11222) carry their own Period (analytics_tabs_browser)
+const VIEWS = ['Overview', 'Tokens per commit', 'Task time', 'Tool and API calls']; // one entry per metric (#9236): the views that use the header's Period (every view does, task #24395). Usage, Operator interaction and Team communication (#11222) carry their own Period (analytics_tabs_browser)
 const LISTED = ['Overview', 'Usage', 'Operator interaction', 'Inbox vs chat', 'Resource queue', 'Team communication', 'Tokens per commit', 'Task time', 'Tasks', 'Advanced']; // Tool and API calls is under Advanced (#10521)
 const GROUP_OF = { 'By provider': 'Provider', 'By model': 'Model', 'By thinking level': 'Thinking level', 'By team': 'Team', 'By agent': 'Agent', 'By branch': 'Branch', 'By task': 'Task', 'By goal': 'Goal' }; // the groupings are Overview's Group by (#9236), not sidebar entries
 const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
@@ -102,14 +102,14 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
                 assert.equal(await ev(`document.querySelector('.cost-phone-back').textContent.trim()`), '\u2190 Analytics', at + 'with the way back');
                 assert.equal(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`), true, at + 'no sideways scroll on the view');
                 await shot(`analytics-one-view-${w}`);
-                const pr = await ev(`(() => { const s = document.getElementById('cost-time-range'), r = s.getBoundingClientRect(), b = document.querySelector('.cost-header-actions [data-on-click="cost-refresh"]').getBoundingClientRect(); return { count: document.querySelectorAll('#cost-time-range').length, shown: r.width > 0, beside: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 8 && r.right <= b.left + 1, inView: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && scrollY === 0, h: Math.round(r.height), side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-                assert.ok(pr.count === 1 && pr.shown && pr.beside && pr.inView && pr.h >= 44 && pr.side <= 0, at + 'the phone view has the time range in the header beside Refresh, 44 px, in view without scrolling: ' + JSON.stringify(pr));
+                const pr = await ev(`(() => { const s = document.getElementById('cost-time-range'), r = s.getBoundingClientRect(), b = document.getElementById('cost-team').getBoundingClientRect(); return { count: document.querySelectorAll('#cost-time-range').length, shown: r.width > 0, beside: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 8 && r.right <= b.left + 1, inView: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && scrollY === 0, h: Math.round(r.height), side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+                assert.ok(pr.count === 1 && pr.shown && pr.beside && pr.inView && pr.h >= 44 && pr.side <= 0, at + 'the phone view has the time range in the header beside Team (the mock: Period and Team, then Refresh and Export CSV), 44 px, in view without scrolling: ' + JSON.stringify(pr));
                 await shot(`analytics-one-range-${w}`);
                 if (w === 390) { // wider letters (the Linux runner's fonts): the Team select in the bar must not push the time range off Refresh's line (#21148)
                     await ev(`(() => { const st = document.createElement('style'); st.id = 'wide-fonts-probe'; st.textContent = '#cost-dashboard-view .cost-header-actions * { font-family: "Courier New", monospace !important; letter-spacing: 0.04em; }'; document.head.append(st); return true; })()`);
-                    const wide = await ev(`(() => { const r = document.getElementById('cost-time-range').getBoundingClientRect(), b = document.querySelector('.cost-header-actions [data-on-click="cost-refresh"]').getBoundingClientRect(); return { beside: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 8 && r.right <= b.left + 1, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+                    const wide = await ev(`(() => { const r = document.getElementById('cost-time-range').getBoundingClientRect(), b = document.getElementById('cost-team').getBoundingClientRect(); return { beside: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2) < 8 && r.right <= b.left + 1, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
                     await ev(`document.getElementById('wide-fonts-probe').remove(); true`);
-                    assert.ok(wide.beside && wide.side <= 0, at + 'with wider letters the time range is still beside Refresh: ' + JSON.stringify(wide));
+                    assert.ok(wide.beside && wide.side <= 0, at + 'with wider letters the time range is still beside Team: ' + JSON.stringify(wide));
                 }
                 await ev(`document.querySelector('.cost-phone-back').click(); true`);
                 await waitFor(`document.getElementById('mobile-analytics-list').getClientRects().length > 0 && document.getElementById('cost-page').getClientRects().length === 0`, at + 'back is the list', 4000);
@@ -133,8 +133,8 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-summary-cards .cost-card-value')].filter(v => { const r = document.createRange(); r.selectNodeContents(v); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1; }).map(v => v.textContent)`), [], at + 'every figure is on one line, whole');
             assert.deepEqual(await ev(`(() => { const rows = [...document.querySelectorAll('${pane} li')].filter(l => l.querySelector('.row-btn')); const h = [...new Set(rows.map(l => Math.round(l.getBoundingClientRect().height)))]; return [rows.length, h]; })()`), [LISTED.length, [mobile ? 44 : 36]], at + 'the views are the shared sidebar row: 36 px on a desktop, 44 on a phone, the button is the row');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-dashboard-view [data-cview]')].filter(e => e.getClientRects().length).map(e => e.dataset.cview)`).then(a => [...new Set(a)]), ['overview'], at + 'only the Overview parts are shown');
-            assert.deepEqual(await ev(`(() => { const t = getComputedStyle(document.querySelector('#cost-dashboard-view .cost-section[data-cview=overview] .cost-section-title')); return [t.fontSize, t.fontWeight]; })()`), ['14px', '600'], at + 'a section heading is 14/600');
-            await waitFor(`document.querySelectorAll('#cost-spend-chart .spend-label').length === 6`, at + 'the cumulative chart labels', 5000);
+            assert.deepEqual(await ev(`(() => { const t = getComputedStyle(document.querySelector('#cost-dashboard-view .an-card .an-ch h3')); return [t.fontSize, t.fontWeight]; })()`), ['14px', '600'], at + 'a card title is 14/600');
+            await waitFor(`document.querySelectorAll('#cost-spend-chart .spend-label').length === 8`, at + 'the chart labels: five round steps on the axis (the mock), three times under it', 5000);
             assert.equal(await ev(`document.querySelector('#cost-spend-chart .spend-line').getAttribute('points').trim().split(/\\s+/).length`), 25, at + '25 hourly buckets include both ends of the exact 24-hour window');
             assert.ok((await ev(`[...document.querySelectorAll('#cost-spend-chart .spend-label')].slice(-3).map(e => e.textContent)`)).every(t => /\d[:.]\d/.test(t)), at + 'the exact 24-hour axis keeps time labels');
             await shot(`analytics-one-overview-${w}`);
@@ -157,13 +157,13 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
 
             // the time range is one select in the page header, beside Refresh, on every view; the sidebar has no copy (#7666)
             assert.equal(await ev(`!!document.querySelector('${pane} [data-display-button]') || !!document.querySelector('${pane} #cost-time-range')`), false, at + 'the sidebar has no Display options and no Time range');
-            const range = () => ev(`(() => { const s = document.getElementById('cost-time-range'), r = s && s.getBoundingClientRect(); const b = document.querySelector('.cost-header-actions [data-on-click="cost-refresh"]'), q = b && b.getBoundingClientRect(); const h = document.querySelector('.cost-header').getBoundingClientRect();
+            const range = () => ev(`(() => { const s = document.getElementById('cost-time-range'), r = s && s.getBoundingClientRect(); const b = ${mobile} ? document.getElementById('cost-team') : document.querySelector('.cost-header-actions [data-on-click="cost-refresh"]'), q = b && b.getBoundingClientRect(); const h = document.querySelector('.cost-header').getBoundingClientRect();
                 return s ? { count: document.querySelectorAll('#cost-time-range').length, name: s.getAttribute('aria-label'), shown: r.width > 0 && getComputedStyle(s).visibility !== 'hidden', inActions: !!s.closest('.cost-header-actions'), beside: q.width > 0 && Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) < 8 && r.right <= q.left + 1, right: r.right <= h.right + 1 && r.left >= 0, inView: r.top >= 0 && r.bottom <= innerHeight && scrollY === 0, h: Math.round(r.height) } : null; })()`);
             for (const label of VIEWS) {
                 await choose(label);
                 const r = await range();
                 assert.ok(r && r.count === 1 && r.shown && r.inActions && r.beside && r.right && r.inView, at + `${label}: the time range is in the header beside Refresh, reachable without scrolling: ` + JSON.stringify(r));
-                assert.equal(r.name, 'Time range', at + `${label}: the select is named`);
+                assert.equal(r.name, 'Period', at + `${label}: the select is named`);
                 if (mobile) assert.ok(r.h >= 44, at + `${label}: a 44 px target on a phone: ` + r.h);
             }
             await choose('By task');
@@ -174,7 +174,7 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
             await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = 'week'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
             await waitFor(`document.getElementById('cost-range-text').textContent === 'Last 7 days'`, at + 'the page says the range', 5000);
             const expectedDays = await ev(`[0, 3, 6].map(i => new Date(Date.UTC(2026, 9, 19, 12) + i * 86400000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))`);
-            await waitFor(`document.querySelectorAll('#cost-spend-chart .spend-label').length === 6 && [...document.querySelectorAll('#cost-spend-chart .spend-label')].slice(-3).map(e => e.textContent).join('|') === ${JSON.stringify(expectedDays.join('|'))}`, at + 'the seven-day axis names its dates', 5000);
+            await waitFor(`document.querySelectorAll('#cost-spend-chart .spend-label').length === 8 && [...document.querySelectorAll('#cost-spend-chart .spend-label')].slice(-3).map(e => e.textContent).join('|') === ${JSON.stringify(expectedDays.join('|'))}`, at + 'the seven-day axis names its dates', 5000);
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-spend-chart .spend-label')].slice(-3).map(e => e.textContent)`), expectedDays, at + 'multi-day endpoints and midpoint are dates, not three times of day');
 
             await choose('Task time');

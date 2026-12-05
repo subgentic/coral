@@ -16,7 +16,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await ev(`(() => { const orig = window.fetch.bind(window), json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             const asks = [{ board: 'nova-pilot', board_label: 'nova-pilot', kind: 'ask', id: 51, asker: 'Pilot Lead', goal_id: 3, goal_title: 'Launch the Lantern pilot site', task_id: 3, task_title: 'Check the mobile layout', text: '@Operator Should the signup form ask for a company name too?', at: new Date(Date.now() - 30000).toISOString() }];
             window.fetch = (u, o) => String(u) === '/api/operator-asks' ? json(asks) : orig(u, o); return true; })()`);
-        await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; return true; })`);
+        await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_first_team: 'on' }; return true; })`);
+        await ev(`import((window.__coralStatic || '/static/') + 'welcome_items.js').then(m => { m.holdFirstTeam(true); return true; })`); // Coral's one own row (Launch your first team, task #24471), held due whatever this server has
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
         await waitFor(`[...document.querySelectorAll('${T} .nl-row .nl-meta')].some(m => /Pilot Lead/.test(m.textContent)) && document.querySelector('${T} .nl-row .inbox-kind-icon[data-kind="welcome"]')`, 'the question and the welcome rows', 15000);

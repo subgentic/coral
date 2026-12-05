@@ -7,7 +7,7 @@ assert.equal(selectTeamProvider(checks), 'codex');
 assert.equal(selectTeamProvider(checks, 'gemini'), 'agy');
 assert.equal(selectTeamProvider(checks, 'claude'), 'codex');
 const fallback = templateMemberProvider({ agent_type: 'claude', model: 'opus', flags: '--claude-only' }, { checks, type: 'codex' });
-assert.equal(fallback.agent_type, 'codex'); assert.equal(fallback.model, ''); assert.equal(fallback.flags, ''); assert.equal(fallback.permission_mode, 'acceptEdits'); assert.equal(fallback.fallback, true);
+assert.equal(fallback.agent_type, 'codex'); assert.equal(fallback.model, ''); assert.equal(fallback.flags, ''); assert.equal(fallback.permission_mode, 'auto'); assert.equal(fallback.fallback, true);
 assert.equal(templateMemberProvider({ agent_type: 'gemini' }, { checks, type: 'codex' }).agent_type, 'agy');
 const calls = [];
 const result = await checkTeamProviders('other-computer', async (server, url) => { calls.push([server, url]); const type = new URL(url, 'http://test').searchParams.get('type'); return { ok: true, json: async () => checks[type] }; });

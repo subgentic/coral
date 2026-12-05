@@ -22,5 +22,5 @@ export function templateMemberProvider(member, result) {
     const requested = canonicalProvider(member.agent_type || '');
     const type = requested && selectTeamProvider(result.checks, requested) === requested ? requested : result.type;
     const fallback = !!requested && !!type && requested !== type;
-    return { ...member, agent_type: type || requested, ...(fallback ? { model: '', thinking: '', flags: '', permission_mode: type === 'codex' ? 'acceptEdits' : 'default' } : {}), fallback };
+    return { ...member, agent_type: type || requested, ...(fallback ? { model: '', thinking: '', flags: '', permission_mode: 'auto' } : {}), fallback };
 }

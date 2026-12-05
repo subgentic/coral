@@ -127,6 +127,25 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 				if m.inQueueWait(w, target) {
 					continue // in a resource line: counted as waiting, listed nowhere (#13707)
 				}
+				if m.thinksItIsQueued(w) {
+					// its run is not queued: it is in no line and holds no slot (#24452). Listed as that, not as waiting on whoever it named.
+					entry := teamhealth.WaitEntry{Name: name, Age: in.now.Sub(at), TargetSilent: true, Reason: "thinks it is queued but is in no line"}
+					if id, err := m.store.LastPostID(ctx, in.project, sub.SubscriberID); err == nil {
+						entry.Reply = id
+					}
+					if entry.Actionable(false, in.rules) {
+						attention++
+						const key = "no line"
+						g := groups[key]
+						if g == nil {
+							g = &teamhealth.WaitGroup{On: "no resource line"}
+							groups[key] = g
+							order = append(order, key)
+						}
+						g.Waiters = append(g.Waiters, entry)
+					}
+					continue
+				}
 				if target.sub != nil && board.SameIdentity(target.sub.SubscriberID, sub.SubscriberID) {
 					continue // a wait on a task the waiter holds, or on its own name, waits on nobody (#18064)
 				}
@@ -286,6 +305,9 @@ func (m *BoardHealthMonitor) escalateWaits(ctx context.Context, project string) 
 		}
 		if m.inQueueWait(w, target) {
 			continue // in a resource line behind it: nobody to tell (#13707)
+		}
+		if m.thinksItIsQueued(w) {
+			continue // it is in no line: the one it named has nothing to answer (#24452)
 		}
 		subject := fmt.Sprint(w.ID)
 		if c, err := m.store.GetHealthCounter(ctx, project, ruleWaitEscalation, target.sub.SubscriberID, subject); err != nil || c.Escalated {

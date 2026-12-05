@@ -94,7 +94,8 @@ function drawGroupBar(key) {
 export function syncRangeLine() {
     const sel = document.getElementById('cost-time-range');
     const opt = sel && sel.options[sel.selectedIndex];
-    if (opt) setText(document.getElementById('cost-range-text'), opt.textContent);
+    const line = document.getElementById('cost-range-line'); if (line) line.toggleAttribute('data-custom', !!sel && sel.value === 'custom'); // a preset is said by the Period itself (task #24410)
+    if (opt) setText(document.getElementById('cost-range-text'), sel.value === 'custom' && sel.dataset.words ? sel.dataset.words : opt.textContent); // a Custom range in words, "Nov 3 to Dec 4" (task #24395)
 }
 
 /** Shows a view: the page's data-view, its title and the list's marks; on a phone it is the screen after the list. */
@@ -113,6 +114,8 @@ export function selectView(key, { focus = false, fromHistory = false } = {}) {
     const asked = document.getElementById('cost-view-question'), qv = v.under && v.key !== 'agent-detail' ? VIEWS.find(x => x.key === v.under) : v; // a grouping keeps Overview's question; one agent's page names its own
     if (asked) { setText(asked, v.key === 'agent-detail' ? '' : (qv.question || '')); asked.hidden = !asked.textContent; }
     syncRangeLine();
+    const titleWord = document.getElementById('cost-view-title')?.textContent || '';
+    importOnce('./analytics_info.js').then(I => { const slot = document.getElementById('cost-view-info'); if (slot && current === v.key) slot.replaceChildren(...(I.INFO[titleWord] ? [I.infoButton(titleWord)] : [])); }).catch(() => {}); // the title's info icon (task #24410): what the page counts
     drawViews();
     drawGroupBar(v.key);
     document.dispatchEvent(new CustomEvent('cost-view-change', { detail: v.key })); // a view with a chart over time reads it (cost_dashboard.js)

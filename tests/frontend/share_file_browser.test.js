@@ -31,8 +31,10 @@ const URI = 'coral://artifacts/' + 'ab12cd34'.repeat(8);
             await ev(`(async () => { const st = (await import(${MOD} + 'state.js')).state; st.currentSession = { type: 'live', name: ${JSON.stringify(NAME)}, session_id: ${JSON.stringify(SID)} };
                 const m = await import(${MOD} + 'changed_files.js'); await m.loadChangedFiles(${JSON.stringify(NAME)}, ${JSON.stringify(SID)}); return true; })()`);
             const label = await ev(`(() => { const b = document.querySelector('#changed-files-list .file-item [data-on-click="file-share"]'); return b ? b.getAttribute('aria-label') : null; })()`);
-            assert.equal(label, 'Share report.md as an artifact', `${w}: the row has a Share button that names its file`);
-            await ev(`document.querySelector('#changed-files-list [data-on-click="file-share"]').click(); true`);
+            assert.equal(label, 'Share report.md', `${w}: the row has a Share button that names its file`);
+            await ev(`document.querySelector('#changed-files-list [data-on-click="file-share"]').click(); true`); // its menu (task #24429): Share as artifact, then Download
+            await waitFor(`!!document.querySelector('#file-row-share-menu [data-share="url"]') && !document.getElementById('file-row-share-menu').hidden`, 'Share as artifact in the row\'s Share menu', 5000);
+            await ev(`document.querySelector('#file-row-share-menu [data-share="url"]').click(); true`);
             await waitFor(`window.__posts.length === 1`, 3000);
             const post = await ev(`window.__posts[0]`);
             assert.equal(post.method, 'POST', `${w}: a POST`);

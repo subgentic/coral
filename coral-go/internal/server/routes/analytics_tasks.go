@@ -55,11 +55,13 @@ type tasksGroup struct {
 }
 
 type tasksAnswer struct {
-	Range          string   `json:"range"`
+	Range          string   `json:"range"`          // "custom" for from and to
+	From           string   `json:"from,omitempty"` // a Custom range's bounds, RFC 3339 UTC (to exclusive)
+	To             string   `json:"to,omitempty"`
 	GroupBy        string   `json:"group_by"`
 	IncludeReviews bool     `json:"include_reviews"`
 	GeneratedAt    string   `json:"generated_at"`
-	Bucket         string   `json:"bucket"`  // day or hour
+	Bucket         string   `json:"bucket"`  // day or hour (week for a Custom range over 92 days)
 	Buckets        []string `json:"buckets"` // each bucket's start, RFC 3339 UTC
 	Total          struct {
 		Completed int `json:"completed"`
@@ -81,9 +83,15 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 	if dim == "" {
 		dim = "agent"
 	}
+	now := h.clock()
+	win, err := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace range
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return
+	}
 	dur, ok := tasksRanges[rng]
-	if !ok {
-		errBadRequest(w, "range must be 24h, 7d, 14d, 30d or 90d")
+	if !ok && !win.Custom {
+		errBadRequest(w, "range must be 24h, 7d, 14d, 30d or 90d, or give from and to")
 		return
 	}
 	if dim != "agent" && dim != "team" && dim != "model" && dim != "provider" {
@@ -96,14 +104,25 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "team must be a team name")
 		return
 	}
-	now := h.clock()
 	step := 24 * time.Hour
 	bucket := "day"
 	var first time.Time
-	if rng == "24h" {
+	end := now // the last time the read counts
+	switch {
+	case win.Custom: // the buckets start at from (the user's local midnight), so a day bucket is their day; a week for a range over 92 days, an hour for one of a day
+		rng, first, end = "custom", win.From, win.To.Add(-time.Second)
+		if end.After(now) {
+			end = now
+		}
+		if win.Span() <= 25*time.Hour {
+			step, bucket = time.Hour, "hour"
+		} else if win.Span() > 92*24*time.Hour {
+			step, bucket = 7*24*time.Hour, "week"
+		}
+	case rng == "24h":
 		step, bucket = time.Hour, "hour"
 		first = now.Truncate(time.Hour).Add(-23 * time.Hour)
-	} else {
+	default:
 		first = now.Truncate(24 * time.Hour).Add(-dur + 24*time.Hour)
 	}
 	since := first
@@ -112,7 +131,7 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 		slog.Error("tasks analytics read failed", "error", err)
 		errInternalServer(w, "the tasks read failed")
 	}
-	tasks, err := h.bs.EfficiencyTasksAll(ctx, since.Format(time.RFC3339), now.Add(time.Second).Format(time.RFC3339), reviews)
+	tasks, err := h.bs.EfficiencyTasksAll(ctx, since.Format(time.RFC3339), end.Add(time.Second).Format(time.RFC3339), reviews)
 	if err != nil {
 		fail(err)
 		return
@@ -139,7 +158,7 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	usage, err := h.ts.EfficiencyUsage(ctx, since.Format(time.RFC3339), now.Add(time.Second).Format(time.RFC3339), true)
+	usage, err := h.ts.EfficiencyUsage(ctx, since.Format(time.RFC3339), end.Add(time.Second).Format(time.RFC3339), true)
 	if err != nil {
 		fail(err)
 		return
@@ -161,10 +180,10 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 	labels := h.bs.BoardLabels(ctx, ids)
 
 	n := 0
-	for t := first; !t.After(now); t = t.Add(step) {
+	for t := first; !t.After(end); t = t.Add(step) {
 		n++
 	}
-	ans := tasksAnswer{Range: rng, GroupBy: dim, IncludeReviews: reviews, GeneratedAt: now.Format(time.RFC3339), Bucket: bucket, Buckets: make([]string, n), Groups: []tasksGroup{}}
+	ans := tasksAnswer{Range: rng, From: windowStamp(win.Custom, win.From), To: windowStamp(win.Custom, win.To), GroupBy: dim, IncludeReviews: reviews, GeneratedAt: now.Format(time.RFC3339), Bucket: bucket, Buckets: make([]string, n), Groups: []tasksGroup{}}
 	for i := range ans.Buckets {
 		ans.Buckets[i] = first.Add(time.Duration(i) * step).Format(time.RFC3339)
 	}
@@ -181,7 +200,7 @@ func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		done, err := time.Parse(time.RFC3339, t.CompletedAt)
-		if err != nil || done.Before(first) || done.After(now.Add(time.Second)) {
+		if err != nil || done.Before(first) || done.After(end.Add(time.Second)) {
 			continue
 		}
 		idx := int(done.UTC().Sub(first) / step)

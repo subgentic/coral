@@ -45,8 +45,8 @@ const CARD = { claude: 'Claude', codex: 'Codex' }, FULL = { claude: 'Claude Code
                 check(out ? ft.kind === 'signin' && ft.type === type : ft.kind === 'ready' && ft.type === type, `${tag}: the first-team card's answer: ${JSON.stringify(ft)}`);
 
                 await ev(`T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_setup: 'on', inbox_welcome_done: '', inbox_first_team: 'on' }; T.state.liveSessions = []; window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-                await waitFor(`document.querySelector('.first-team')?.getClientRects().length > 0 && document.querySelector('.first-team-state')?.dataset.state === '${out ? 'signin' : 'ready'}'`, `${tag}: first-team visible state`);
-                check(await ev(`document.querySelector('.first-team-go')?.textContent === ${JSON.stringify(out ? 'Sign in to '+FULL[type] : 'Launch your first team')}`), `${tag}: first-team action`);
+                await waitFor(`document.querySelector('.nl-row:has(.first-team-content)')?.getClientRects().length > 0 && document.querySelector('.first-team-state')?.dataset.state === '${out ? 'signin' : 'ready'}'`, `${tag}: first-team visible state`);
+                check(await ev(`document.querySelector('.first-team-go')?.textContent === ${JSON.stringify(out ? 'Sign in to '+FULL[type] : 'Launch')}`), `${tag}: first-team action`);
 
                 if (out) await shot(`provider_${type}_out_first_team_${w}`);
 

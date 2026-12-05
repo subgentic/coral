@@ -17,7 +17,7 @@ export function durWords(seconds) {
     return m ? `${h} h ${m} min` : `${h} h`;
 }
 const minWords = (m) => (m < 0 ? 'no samples' : durWords(m * 60));
-const perDay = (n, unit) => `${String(Math.round(n * 10) / 10).replace(/\.0$/, '')} ${unit} a day`;
+const perDay = (n, unit) => `${String(Math.round(n * 10) / 10).replace(/\.0$/, '')} ${unit === 'posts' || unit === 'post' ? '' : unit + ' '}a day`; // posts are "12 a day": the row or tile names them (task #24410)
 /** A side's number: a rate once the side spans a day, else its total "so far" (twenty minutes of data says nothing about a day). */
 const unitFor = (n, unit) => (unit === 'posts' && Number(n) === 1 ? 'post' : unit);
 const rateWords = (sp, total, perDayValue, unit) => (sp.days >= 1 ? perDay(perDayValue || 0, unitFor(perDayValue, unit)) : `${total || 0} ${unitFor(total, unit)} so far`);
@@ -35,7 +35,7 @@ export function queueModel(data) {
         ['Heavy runs overlapping on one computer', rateWords(before, before.overlap_min, before.overlap_min_per_day, 'min'), live ? rateWords(since, since.overlap_min, since.overlap_min_per_day, 'min') : 'Not yet'],
         ['Slot-request posts on the board', rateWords(before, before.slot_posts, before.slot_posts_per_day, 'posts'), live ? rateWords(since, since.slot_posts, since.slot_posts_per_day, 'posts') : 'Not yet'],
         ['Median wait for a slot', before.wait_samples ? `about ${minWords(before.wait_median_min)}` : 'no samples', live ? (waitUnavailable ? 'Unavailable' : since.wait_samples ? minWords(since.wait_median_min) : 'no samples') : 'Not yet'],
-        ['Heavy runs started (from the posts)', String(before.runs || 0), live ? String(since.runs || 0) : 'Not yet'],
+        ['Heavy runs started', String(before.runs || 0), live ? String(since.runs || 0) : 'Not yet'],
     ];
     return { before, since, live, waitUnavailable, days, rows, cutDay, cutWhen: `${cutDay} ${cutTime}`, resources: data.resources || [], agents: data.by_agent || [], patterns: data.by_pattern || [], hasHistory: !!data.history, hasQueue: data.queue !== false };
 }
@@ -64,49 +64,50 @@ export function spreadLines(sm) {
 
 function pending(text) { const n = el('p', 'atab-pending'); n.append(el('b', null, 'Collecting. '), document.createTextNode(text)); return n; }
 
-/** The page's content for one read: an array of nodes. */
+/** How long the queue has been live: "2 days", "5 h". */
+const liveWords = (days) => (days >= 1 ? `${Math.round(days)} ${Math.round(days) === 1 ? 'day' : 'days'}` : durWords(days * 86400));
+/** "4:00 PM" for "16:00". */
+const clockWords = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (!Number.isFinite(h)) return ''; return `${(h % 12) || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+/** The page's content for one read: an array of nodes. The layout of the approved mock (task #24410): four tiles, the before/after table, then the charts two by two and the tables. */
 export function drawQueue(data, phone) {
     const q = queueModel(data), out = [];
-    const less = (cur, prev) => (q.live && q.since.days >= 1 && q.before.days >= 1 && prev > 0 ? V.changeWords(cur, prev).replace(/^same as before$/, 'same as before').replace(/(\d+% (more|less))$/, '$1 than before') : '');
+    const rated = q.live && q.since.days >= 1 && q.before.days >= 1;
+    const from = (cur, prev, words) => { const c = rated ? V.arrowChange(cur, prev) : ''; return c ? `${c} from ${words}` : ''; };
+    const beforeOverlap = rateWords(q.before, q.before.overlap_min, q.before.overlap_min_per_day, 'min'), beforePosts = rateWords(q.before, q.before.slot_posts, q.before.slot_posts_per_day, 'posts');
     out.push(V.kpiStrip([
-        { label: 'Overlapping heavy runs, before', value: rateWords(q.before, q.before.overlap_min, q.before.overlap_min_per_day, 'min'), note: `${q.before.days || 0} days of the board’s HEAVY RUN posts` },
-        { label: 'Overlapping heavy runs, since the queue', value: q.live ? rateWords(q.since, q.since.overlap_min, q.since.overlap_min_per_day, 'min') : 'Not yet', delta: less(q.since.overlap_min_per_day, q.before.overlap_min_per_day), good: q.since.overlap_min_per_day <= q.before.overlap_min_per_day ? true : false, note: q.live ? (q.since.days >= 1 ? `${q.since.days} days since the queue went live` : `${durWords(q.since.days * 86400)} since the queue went live: totals only, a rate needs a day`) : `the queue went live ${q.cutWhen}Z` },
-        { label: 'Slot-request posts, since', value: q.live ? rateWords(q.since, q.since.slot_posts, q.since.slot_posts_per_day, 'posts') : 'Not yet', delta: less(q.since.slot_posts_per_day, q.before.slot_posts_per_day), good: q.since.slot_posts_per_day <= q.before.slot_posts_per_day ? true : false, note: `before: ${rateWords(q.before, q.before.slot_posts, q.before.slot_posts_per_day, 'posts')}` },
-        { label: 'Median wait for a slot, since', value: q.waitUnavailable ? 'Unavailable' : q.live && q.since.wait_samples ? minWords(q.since.wait_median_min) : 'No samples', note: q.waitUnavailable ? 'the queue’s own record is not available on this computer' : q.before.wait_samples ? `before: about ${minWords(q.before.wait_median_min)} (an estimate)` : 'before: no samples' },
+        { label: 'Overlapping heavy runs', value: q.live ? rateWords(q.since, q.since.overlap_min, q.since.overlap_min_per_day, 'min') : 'Not yet', delta: from(q.since.overlap_min_per_day, q.before.overlap_min_per_day, beforeOverlap), good: q.since.overlap_min_per_day < q.before.overlap_min_per_day ? true : null, note: q.live ? '' : `before: ${beforeOverlap}`, info: 'Heavy runs overlapping' },
+        { label: 'Slot-request posts', value: q.live ? rateWords(q.since, q.since.slot_posts, q.since.slot_posts_per_day, 'posts') : 'Not yet', delta: from(q.since.slot_posts_per_day, q.before.slot_posts_per_day, beforePosts), good: q.since.slot_posts_per_day < q.before.slot_posts_per_day ? true : null, note: q.live ? '' : `before: ${beforePosts}`, info: true },
+        { label: 'Median wait for a slot', value: q.waitUnavailable ? 'Unavailable' : q.live && q.since.wait_samples ? minWords(q.since.wait_median_min) : 'No samples', note: q.waitUnavailable ? 'the queue\u2019s record is not available' : q.before.wait_samples ? `before: about ${minWords(q.before.wait_median_min)}` : 'before: no samples', info: 'Before and after the queue' },
+        { label: 'Queue live for', value: q.live ? liveWords(q.since.days) : 'Not yet', note: q.cutDay ? `since ${D.dayLabel(q.cutDay)}, ${clockWords(q.cutWhen.slice(11))} UTC` : '' },
     ]));
+    out.push(V.card('Before and after the queue', {},
+        V.plainTable(['Measure', `Before (${q.before.days || 0} days)`, q.live ? `Since (${q.since.days} days)` : 'Since'], q.rows, { right: [1, 2], label: 'Before and after the resource queue' })));
     const sm = spreadModel(data.spread);
-    if (sm) {
-        out.push(V.panel('Spread across computers', 'the last 4 hours: each computer’s slots held now and its runs',
-            sm.rows.length ? V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }) : say('No computer is defined on this computer.', true), spreadLines(sm)));
-    }
-    out.push(V.panel('Before and after the queue', `the queue went live ${q.cutWhen} UTC`,
-        V.plainTable(['Measure', `Before (${q.before.days || 0} days)`, q.live ? `Since (${q.since.days} days)` : 'Since'], q.rows, { right: [1, 2], label: 'Before and after the resource queue' }),
-        say('Before the queue the numbers are read from the team’s own HEAVY RUN START and END posts and from posts asking for a slot, so they are estimates. Since the queue the wait is the queue’s own record.')));
+    if (sm) out.push(V.card('Spread across computers', {}, sm.rows.length ? V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }) : say('No computer is defined on this computer.', true), spreadLines(sm)));
+    const pair = (a, b) => { if (phone) return [a, b]; const r = el('div', 'atab-row2 an-row'); r.append(a, b); return [r]; };
     const overlap = [{ key: 'overlap_mac_min', name: 'Mac' }, { key: 'overlap_mini_min', name: 'mini' }];
-    out.push(V.panel('Heavy runs overlapping', 'minutes a day with two or more on one computer: lower is better',
-        V.stackedBars(q.days.map(d => ({ day: d.day, label: d.label, values: { overlap_mac_min: d.overlap_mac_min, overlap_mini_min: d.overlap_mini_min } })), overlap, { fmt: D.fmtCount, phone, label: 'Minutes of overlapping heavy runs per day' }), V.legend(overlap)));
     const posts = [{ key: 'slot_posts', name: 'Slot-request posts' }];
-    out.push(V.panel('Slot-request posts', 'a day, the posts the queue is meant to make unnecessary',
-        V.stackedBars(q.days.map(d => ({ day: d.day, label: d.label, values: { slot_posts: d.slot_posts } })), posts, { fmt: D.fmtCount, phone, label: 'Slot-request posts per day' }), V.legend(posts)));
-    if (!q.hasQueue) { out.push(pending('The resource queue is off on this computer, so only the board’s posts are counted.')); return out; }
-    if (!q.hasHistory) { out.push(pending('The queue’s own record could not be opened on this computer, so its usage is not kept.')); return out; }
+    out.push(...pair(
+        V.card('Heavy runs overlapping', {}, V.stackedBars(q.days.map(d => ({ day: d.day, label: d.label, values: { overlap_mac_min: d.overlap_mac_min, overlap_mini_min: d.overlap_mini_min } })), overlap, { fmt: D.fmtCount, phone, label: 'Minutes of overlapping heavy runs per day' }), V.legend(overlap)),
+        V.card('Slot-request posts', {}, V.stackedBars(q.days.map(d => ({ day: d.day, label: d.label, values: { slot_posts: d.slot_posts } })), posts, { fmt: D.fmtCount, phone, label: 'Slot-request posts per day' }))));
+    if (!q.hasQueue) { out.push(pending('The resource queue is off on this computer, so only the board\u2019s posts are counted.')); return out; }
+    if (!q.hasHistory) { out.push(pending('The queue\u2019s own record could not be opened on this computer, so its usage is not kept.')); return out; }
     const names = q.resources.map(r => r.resource), series = names.map(n => ({ key: n, name: n }));
     const claimsDay = q.days.map(d => ({ day: d.day, label: d.label, values: Object.fromEntries(names.map(n => [n, (d.by_resource || {})[n] || 0])) }));
-    out.push(V.panel('Claims per day', 'slots granted, by resource', names.length ? V.stackedBars(claimsDay, series, { fmt: D.fmtCount, phone, label: 'Claims per day, by resource' }) : say('No resource is defined on this computer.', true), V.legend(series)));
     const claimsHour = (data.by_hour || []).map(h => ({ day: String(h.hour), label: String(h.hour).padStart(2, '0'), values: Object.fromEntries(names.map(n => [n, (h.by_resource || {})[n] || 0])) }));
-    out.push(V.panel('Claims by hour of the day', 'slots granted in each hour (UTC), summed over the period, by resource', claimsHour.length && names.length ? V.stackedBars(claimsHour, series, { fmt: D.fmtCount, phone, label: 'Claims by hour of the day, by resource' }) : say('No claims by hour yet.', true), V.legend(series)));
-    out.push(V.panel('Use of each resource', 'busy is the share of the time a slot was held', q.resources.length
-        ? V.plainTable(['Resource', 'Claims', 'Busy', 'Wait: median / slowest 1 in 10', 'By the hook / by hand', 'Refused / kicked / lease ran out'],
-            q.resources.map(r => [r.resource, D.fmtCount(r.claims), pctWords(r.busy_pct), `${durWords(r.wait_median_s)} / ${durWords(r.wait_p90_s)} · ${pctWords(r.at_once_pct)} at once`, `${D.fmtCount(r.auto)} / ${D.fmtCount(r.hand)}`, `${D.fmtCount(r.refused)} / ${D.fmtCount(r.kicked)} / ${D.fmtCount(r.expired)}`]),
-            { right: [1, 2, 3, 4, 5], label: 'Use of each resource' })
-        : pending('Nothing has been claimed in this period. The queue’s own numbers appear as agents claim.')));
-    const byAgent = q.agents.slice(0, 8).map((a, i) => ({ name: a.agent, value: a.holds, i, text: `${D.fmtCount(a.holds)} ${a.holds === 1 ? 'hold' : 'holds'} · ${a.hours} h` }));
+    out.push(...pair(
+        V.card('Claims per day', {}, names.length ? V.stackedBars(claimsDay, series, { fmt: D.fmtCount, phone, label: 'Claims per day, by resource' }) : say('No resource is defined on this computer.', true), V.legend(series)),
+        V.card('Claims by hour of the day', {}, claimsHour.length && names.length ? V.stackedBars(claimsHour, series, { fmt: D.fmtCount, phone, label: 'Claims by hour of the day, by resource' }) : say('No claims by hour yet.', true), V.legend(series))));
+    out.push(V.card('Use of each resource', {}, q.resources.length // one number per cell (task #24410)
+        ? V.plainTable(['Resource', 'Claims', 'Busy', 'Median wait', 'Slowest 1 in 10', 'At once', 'By hook', 'By hand', 'Refused', 'Kicked', 'Lease ran out'],
+            q.resources.map(r => [r.resource, D.fmtCount(r.claims), pctWords(r.busy_pct), durWords(r.wait_median_s), durWords(r.wait_p90_s), pctWords(r.at_once_pct), D.fmtCount(r.auto), D.fmtCount(r.hand), D.fmtCount(r.refused), D.fmtCount(r.kicked), D.fmtCount(r.expired)]),
+            { right: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], label: 'Use of each resource' })
+        : pending('Nothing has been claimed in this period. The queue\u2019s own numbers appear as agents claim.')));
+    const byAgent = q.agents.slice(0, 8).map((a, i) => ({ name: a.agent, value: a.holds, i, text: `${D.fmtCount(a.holds)} ${a.holds === 1 ? 'hold' : 'holds'} \u00b7 ${a.hours} h` }));
     const byPattern = q.patterns.slice(0, 8).map((p, i) => ({ name: p.pattern, value: p.holds, i, text: `${D.fmtCount(p.holds)} ${p.holds === 1 ? 'hold' : 'holds'}` }));
-    const agents = V.panel('Holds by agent', 'who held a computer', byAgent.length ? V.rankedBars(byAgent) : say('No agent has held a computer in this period.', true));
-    const pats = V.panel('Holds by command', 'the hook’s matched pattern, never the command itself', byPattern.length ? V.rankedBars(byPattern) : say('The hook has claimed nothing in this period.', true));
-    const both = el('div', 'atab-row2'); both.append(agents, pats);
-    out.push(phone ? agents : both);
-    if (phone) out.push(pats);
+    out.push(...pair(V.card('Holds by agent', {}, byAgent.length ? V.rankedBars(byAgent) : say('No agent has held a computer in this period.', true)),
+        V.card('Holds by command', {}, byPattern.length ? V.rankedBars(byPattern) : say('The hook has claimed nothing in this period.', true))));
     if (data.dropped > 0) out.push(say(`${D.fmtCount(data.dropped)} ${data.dropped === 1 ? 'change was' : 'changes were'} not recorded (the record was busy or full).`, true));
     return out;
 }

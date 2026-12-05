@@ -1,4 +1,4 @@
-// #16862: chips count the listed rows (#18764: Getting started items are ordinary rows now, covered by inbox_welcome_counts_browser; off here).
+// #16862: chips count the listed rows (the Getting started items are gone, task #24471).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');

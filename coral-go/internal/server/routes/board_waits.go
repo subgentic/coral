@@ -366,3 +366,31 @@ func (h *BoardHandler) keepExpiredOperatorQuestions(ctx context.Context, project
 		}
 	}
 }
+
+// WakeWaitingAgent types text into the session of agent when it has an active `coral-board wait`, and says whether it did (task #24452: a finished run left its agent parked). An agent that is not waiting is
+// not interrupted: it reads the run's output where it ran it.
+func (h *BoardHandler) WakeWaitingAgent(ctx context.Context, agent, text string) bool {
+	if h.bs == nil || h.terminal == nil {
+		return false
+	}
+	sub, err := h.bs.GetSubscription(ctx, agent)
+	if err != nil || sub == nil || sub.Project == "" {
+		return false
+	}
+	w, err := h.bs.GetActiveWait(ctx, sub.Project, agent)
+	if err != nil || w == nil || w.WaitType == board.WaitOperator {
+		return false
+	}
+	sessionName := w.SessionName
+	if sub.SessionName != "" {
+		sessionName = sub.SessionName
+	}
+	if sessionName == "" {
+		return false
+	}
+	if err := h.sendAutomated(ctx, sub.Project, sessionName, text); err != nil {
+		slog.Warn("failed to wake an agent whose run ended", "subscriber", agent, "session", sessionName, "error", err)
+		return false
+	}
+	return true
+}

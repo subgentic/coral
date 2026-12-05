@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
             await Page.navigate({ url: BASE + `/team/${board}/branches` }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await waitFor(`document.querySelectorAll('#team-panel-branches .branches-row').length === 2`, `${w}: the rows`, 4000);
             const rowText = await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].textContent`);
-            assert.ok(await ev(`[...document.querySelectorAll('#team-panel-branches .branches-row:nth-child(2) .branches-stack [aria-label]')].some(n => n.getAttribute('aria-label') === 'Developer 2')`), `${w}: the avatar names its agent without a duplicate Agents line`);
+            assert.ok(await ev(`[...document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelectorAll('.branches-stack [aria-label]')].some(n => n.getAttribute('aria-label') === 'Developer 2')`), `${w}: the avatar names its agent without a duplicate Agents line`);
             assert.ok(!/Agents:|open · checks passing/.test(rowText), `${w}: no duplicate context`);
             assert.ok(await ev(`!document.querySelector('#team-panel-branches .branches-row .branches-detail-body:not([hidden])')`), `${w}: closed until pressed`);
             await ev(`document.querySelectorAll('#team-panel-branches .branches-row')[1].querySelector('.ir-fold').click(); true`);

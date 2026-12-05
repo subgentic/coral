@@ -3,8 +3,10 @@ import { LAUNCH_CARDS, goalDesc } from './launch_cards.js';
 import { escapeHtml } from './utils.js';
 import { importOnce } from './import_once.js';
 
+const NO_PROVIDER = { none: 'No agents yet. Install a provider to start one.', signin: 'No agents yet. Sign in to a provider to start one.' }; // agents_install.js marks the body while its panel shows (task #24420)
+
 export function emptyListHtml(unfilteredCount) {
-    if (!unfilteredCount) return 'No live sessions';
+    if (!unfilteredCount) return NO_PROVIDER[document.body.dataset.noProvider] || 'No live sessions';
     const words = (document.getElementById('agent-search-input')?.value || '').trim();
     if (words) return `No agents match ${escapeHtml(words.length > 40 ? words.slice(0, 40) + '\u2026' : words)}. <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-search-clear">Clear search</button>`;
     return 'No agents match these filters. <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-filters-clear">Clear filters</button>';

@@ -39,8 +39,8 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('#team-agents-list > *').length > 0`, 'the template members', 6000);
         noTicks('Template', await rows());
 
-        console.log('Getting started: the tour team');
-        await ev(`(async () => { const g = await import(${S} + 'getting_started_prompts.js'); document.querySelector('#launch-modal .modal-close, #launch-modal [data-on-click="close-launch"]')?.click(); await window.showLaunchModal(undefined, false, { kind: 'team', text: 'x', members: g.TOUR_TEAM_MEMBERS }); window._selectLaunchType('team'); return true; })()`);
+        console.log('Three set members (as the removed Getting started team had)');
+        await ev(`(async () => { const caps = (await import(${S} + 'agent_presets.js')).SHIPPED_CAPABILITIES; document.querySelector('#launch-modal .modal-close, #launch-modal [data-on-click="close-launch"]')?.click(); await window.showLaunchModal(undefined, false, { kind: 'team', text: 'x', members: [['Orchestrator', 'opus'], ['Lead Dev', 'sonnet'], ['QA', 'sonnet']].map(([name, model]) => ({ name, model, prompt: 'You are ' + name + '.', capabilities: { allow: [...caps], deny: [] } })) }); window._selectLaunchType('team'); return true; })()`);
         await teamStep();
         noTicks('Getting started', await rows());
 

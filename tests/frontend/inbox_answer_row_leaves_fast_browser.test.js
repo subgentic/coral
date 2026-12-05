@@ -1,0 +1,58 @@
+// Answering a question from its Needs you row's own button takes the row off the page within 300 ms at 1280 (a real mouse over it) and 390 (a real touch) (task #24484, Beta #24457: the row stayed ~2.15 s at 1280
+// while the toast was on time). Real server and a stood-in agent; retries 0.
+const assert = require('node:assert/strict');
+const { launchStandIn } = require('./helpers/stand_in_agent');
+const BASE = require('./test_base').BASE;
+const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const { removeBoards } = require('./helpers/board_cleanup');
+
+async function httpJson(method, path, body, headers = {}) {
+    const r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    let data = null; try { data = await r.json(); } catch { /* no body */ }
+    return { status: r.status, data };
+}
+
+(async () => {
+    const B = 'ar-' + Date.now().toString(36);
+    let standIn = null, client = null, evp = null;
+    try {
+        const c = await connect(); client = c.client; const { Page, Emulation, ev, waitFor, PRELOAD, install } = c; evp = ev;
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        const S = `(window.__coralStatic || '/static/')`;
+        const person = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }))`);
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+        standIn = await launchStandIn(httpJson, { displayName: 'Day Picker' });
+        if (!standIn.sid) throw new Error('no stand-in agent: ' + standIn.diag);
+        const tok = { 'X-Coral-Session-Token': standIn.token };
+        const liveList = await (await fetch(BASE + '/api/sessions/live')).json().catch(() => []);
+        const live = (Array.isArray(liveList) ? liveList : liveList.sessions || []).find(x => x.session_id === standIn.sid) || {};
+        assert.ok(live.agent_type, 'the stand-in is in the live list');
+        assert.ok((await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Day Picker', job_title: 'Writer', session_name: `${live.agent_type}-${standIn.sid}` })).status < 300);
+        assert.ok((await person('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Operator', job_title: 'Operator' })).status < 300);
+        const ask = async (text, buttons) => { const r = await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Day Picker', content: text, ask: true, buttons }, tok); assert.equal(r.status, 200, JSON.stringify(r)); return r.data.id; };
+        const mine = async () => (await person('GET', '/api/operator-asks')).data.filter(a => a.board === B);
+
+        for (const width of [1280, 390]) {
+            const q = `Which day should the release go out ${width}?`;
+            await ask(`@Operator ${q}`, ['Monday=reply', 'Friday=reply']);
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
+            await Emulation.setTouchEmulationEnabled({ enabled: width < 768 });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'operator_asks.js').then(m => m.refreshOperatorAsks(true)).then(() => import(${S} + 'inbox_tab.js')).then(m => m.selectInboxTab('needs')).then(() => true)`);
+            const row = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(q)}))`;
+            await waitFor(`!!(${row})`, width + ': the question has a row', 15000);
+            const spot = await ev(`(() => { const b = [...(${row}).querySelectorAll('button.inbox-offer')].find(b => b.textContent === 'Monday'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+            // time the row's leaving inside the page, from the click event itself, so the harness adds nothing
+            await ev(`(() => { window.__gone = null; const find = () => ${row.replace(/\n/g, ' ')}; const r0 = find(); document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button.inbox-offer')) { const t0 = performance.now(); const tick = () => { if (!r0.isConnected || r0.hidden || !find()) window.__gone = performance.now() - t0; else setTimeout(tick, 4); }; setTimeout(tick, 0); } }, { capture: true, once: true }); return true; })()`);
+            if (width === 390) { await client.Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [spot] }); await client.Input.dispatchTouchEvent({ type: 'touchEnd', touchPoints: [] }); }
+            else { await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: spot.x, y: spot.y }); await client.Input.dispatchMouseEvent({ type: 'mousePressed', x: spot.x, y: spot.y, button: 'left', clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x: spot.x, y: spot.y, button: 'left', clickCount: 1 }); }
+            await waitFor(`window.__gone !== null`, width + ': the row goes', 8000);
+            const gone = await ev(`window.__gone`);
+            assert.ok(gone < 300, width + ': the row was on the page ' + Math.round(gone) + ' ms after the click (limit 300)');
+            console.log('PASS row left in ' + Math.round(gone) + ' ms at ' + width);
+        }
+        console.log('PASS inbox_answer_row_leaves_fast');
+    } finally { try { await restoreLaunchNotice(evp); } catch (e) {} if (standIn) await standIn.stop().catch(() => {}); if (evp) await removeBoards(evp, [B]).catch(() => {}); if (client) await client.close().catch(() => {}); }
+})().catch(e => { console.error(e); process.exit(1); });

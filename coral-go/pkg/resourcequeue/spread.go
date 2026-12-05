@@ -174,21 +174,60 @@ func (q *Queue) lastGrant(m string) time.Time {
 }
 
 // eligible reports whether waiting entry x may take member m: the member meets x's needs and no veto closes it. A claim on a member by its own name is the agent's own choice and is never vetoed or filtered.
-func (q *Queue) eligible(x *Entry, m string) bool {
+func (q *Queue) eligible(x *Entry, m string) bool { return q.ineligibleWhy(x, m) == "" }
+
+// ineligibleWhy says why member m is not x's to take, in words a person can act on; "" when it is.
+func (q *Queue) ineligibleWhy(x *Entry, m string) string {
 	if x.Resource == m {
-		return true
+		return ""
 	}
 	mr := q.res[m]
-	if mr == nil || !Meets(mr.Facts, x.Needs) {
-		return false
+	if mr == nil {
+		return m + " is gone"
+	}
+	if !Meets(mr.Facts, x.Needs) {
+		return m + " lacks " + strings.Join(missingFacts(mr.Facts, x.Needs), " ")
 	}
 	if t := q.sick[m]; t.After(q.now()) { // its last run failed before the command could start (#24198): no new pool claim until then
-		return false
+		return m + " is closed to pool claims for " + t.Sub(q.now()).Round(time.Minute).String() + " (its last run failed to start)"
 	}
 	if x.Via == "hook" && mr.Where != WhereHere && mr.Facts[RunnerFact] != "yes" { // fail closed (Security, task #24196): the shell hook sends a run in the agent's place only to a box the Operator marked runner=yes; a remote one that is not, or does not say where it is, is never chosen
-		return false
+		return m + " is not marked runner=yes"
 	}
-	return q.cfg.Veto == nil || !q.cfg.Veto(*mr)
+	if q.cfg.Veto != nil && q.cfg.Veto(*mr) {
+		return m + " is closed to new pool claims (low memory or disk)"
+	}
+	return ""
+}
+
+// missingFacts are the needs a member's facts do not meet (the words a Needs entry is written in).
+func missingFacts(facts map[string]string, needs []string) []string {
+	var out []string
+	for _, n := range needs {
+		if !Meets(facts, []string{n}) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// skipReason says why a waiting entry cannot be granted a slot now, "" when it can: its agent is away or its waiting command ended (it keeps its place), or no member it could take will have it. A grant skips such an entry for the next one; so does a place told to the ones behind it (task #24441).
+func (q *Queue) skipReason(x *Entry) string {
+	if !x.Away.IsZero() {
+		return "away: its wait ended, its place is kept until it asks again"
+	}
+	if q.abandoned(x) {
+		return "away: its waiting command ended"
+	}
+	var why []string
+	for _, m := range q.slotsOf(x.Resource) {
+		w := q.ineligibleWhy(x, m)
+		if w == "" {
+			return ""
+		}
+		why = append(why, w)
+	}
+	return "cannot take a slot: " + strings.Join(why, "; ")
 }
 
 // capable reports whether some member of pool r could ever meet the needs (health aside).

@@ -1,3 +1,5 @@
+const { withRowModes } = await importOnce('./list_row_modes.js');
+const modeRows = withRowModes([{key:'name',label:'Task',width:'minmax(12rem,2fr)'},{key:'goal',label:'Goal',width:'minmax(8rem,1fr)'},{key:'files',label:'Files',width:'64px'},'agent','status','updated','fold'], { ownHeader: true });
 import { state } from './state.js';
 /* The team page's Tasks list as rows of the shared library (task #22464, mock v4): a table at 1280 (Task, Goal, Files, Agent, Status, Updated; the goal column goes when the rows are grouped under goal heads), two-band
  * rows on a phone. A row selects (a check at 1280, a long press on a phone), and the selection bar is the one the data table draws (selection_bar.js). Lazy: team_tasks_page.js imports it. */
@@ -11,7 +13,7 @@ const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
 const { statusWord } = await importOnce('./backlog_word.js');
-const { rowList, rowOf, rowHeader, groupBody, setFold, parts } = R;
+const { groupBody, setFold, parts } = R;
 const { needsReview } = await importOnce('./review_pool.js');
 
 /* The state pills of a task list, one set wherever tasks are listed (the team Tasks tab and a goal's, task #23710): the strip's six, and two more in the compact select only (team mock v4). */
@@ -60,7 +62,7 @@ export function taskRows(rows, o) {
     const phone = o.phone ?? isPhoneLayout(), table = !phone, grouped = !!o.group, noGoal = grouped || !!o.scoped, st = o.st, byKey = new Map(rows.map(t => [keyOf(t), t]));
     for (const t of rows) st.rowCache.set(keyOf(t), t);
     for (const k of [...st.selected]) if (!byKey.has(k)) st.selected.delete(k); // a task that is gone is not selected
-    const list = rowList({ kind: 'task', label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
+    const list = modeRows.rowList({ kind: 'task', label: `Tasks, ${rows.length}`, table, select: true, fold: grouped && table, cls: 'tasks-rows' });
     if (table) {
         // The Goal column goes when the list is too narrow for a 24-character Task and a 16-character Goal beside the short columns (about 1024 px of window); the Task keeps the room.
         const setCols = (narrow) => {
@@ -87,7 +89,7 @@ export function taskRows(rows, o) {
         if (e?.shiftKey && st.anchor != null) { const seq = order(), a = seq.findIndex(x => keyOf(x) === st.anchor), b = seq.findIndex(x => x === t); if (a >= 0 && b >= 0) for (let j = Math.min(a, b); j <= Math.max(a, b); j++) setSel(seq[j], on); else setSel(t, on); } else setSel(t, on);
         st.anchor = keyOf(t); sync();
     };
-    if (table) list.append(rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(noGoal ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
+    if (table) list.append(modeRows.rowHeader({ columns: [{ key: 'name', label: 'Task', sort: true }, ...(noGoal ? [] : [{ key: 'goal', label: 'Goal', sort: true }]), { key: 'files', label: 'Files', sort: true, align: 'end' }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'updated', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
         sort: o.sort ? { ...o.sort, key: o.sort.key === 'task' ? 'name' : o.sort.key } : null, onSort: (key, dir) => o.onSort(key === 'name' ? 'task' : key, dir),
         select: { ...all(), label: 'Select all tasks', onChange: on => { for (const t of rows) setSel(t, on); st.anchor = null; sync(); } } }));
     const goalTitleOf = t => t.goal_title || o.ctx.goalTitleOf(t.goal_id);
@@ -107,14 +109,14 @@ export function taskRows(rows, o) {
         if (child) m.depth = 1;
         return m;
     };
-    const place = (t, into, child) => { const { row } = rowOf(taskModel(t, child), { table, phone }); into.append(row); };
+    const place = (t, into, child) => { const { row } = modeRows.rowOf(taskModel(t, child), { table, phone }); into.append(row); };
     if (!grouped) rows.forEach(t => place(t, list, false));
     else {
         const groups = new Map();
         for (const t of rows) { const g = o.group(t); if (!groups.has(g.key)) groups.set(g.key, { ...g, tasks: [] }); groups.get(g.key).tasks.push(t); }
         for (const g of groups.values()) {
             const open = !o.collapsed.has(g.key), id = `tasks-g-${g.key}`, c = o.goalCount(g.key);
-            const head = rowOf({ kind: 'goal', kindLabel: 'Goal', key: `g:${g.key}`, id: g.id || undefined, title: g.label, cls: 'tasks-goal', data: { 'goal-key': g.key }, progress: c.total ? c : null, fold: { open, controls: id, onToggle: v => o.onToggle(g.key, v) },
+            const head = modeRows.rowOf({ kind: 'goal', kindLabel: 'Goal', key: `g:${g.key}`, id: g.id || undefined, title: g.label, cls: 'tasks-goal', data: { 'goal-key': g.key }, progress: c.total ? c : null, fold: { open, controls: id, onToggle: v => o.onToggle(g.key, v) },
                 open: g.id ? { run: () => o.ctx.openGoal?.(g.id) } : null,
                 select: { checked: g.tasks.every(t => st.selected.has(keyOf(t))), indeterminate: g.tasks.some(t => st.selected.has(keyOf(t))) && !g.tasks.every(t => st.selected.has(keyOf(t))), label: `Select the tasks of ${g.label}`, onChange: on => { for (const t of g.tasks) setSel(t, on); st.anchor = null; sync(); } } }, { table, phone, span: 1 }).row;
             const body = groupBody(id, open, g.label, { table });

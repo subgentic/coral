@@ -53,6 +53,8 @@ try {
     await new Promise(r => setTimeout(r, 40));
     assert.match(doc.getElementById('cost-eff-per-commit').textContent, /^No commits in the last 24 hours: pick a longer range above\.$/, 'the empty line says what to do');
     eff.syncEfficiency('month'); await new Promise(r => setTimeout(r, 40));
-    assert.match(doc.getElementById('cost-eff-per-commit').textContent, /^No commits in the last 30 days: nothing to compare yet\.$/, 'and at the longest range there is no longer one to pick');
+    assert.match(doc.getElementById('cost-eff-per-commit').textContent, /^No commits in the last 30 days: pick a longer range above\.$/, '30 days is no longer the longest: 90 days is (task #24395)');
+    eff.syncEfficiency('quarter'); await new Promise(r => setTimeout(r, 40));
+    assert.match(doc.getElementById('cost-eff-per-commit').textContent, /^No commits in the last 90 days: nothing to compare yet\.$/, 'and at the longest preset there is no longer one to pick');
     console.log('analytics_overview_group: ok');
 } finally { dom.close && dom.close(); }

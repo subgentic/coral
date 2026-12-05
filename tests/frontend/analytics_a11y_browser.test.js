@@ -23,12 +23,13 @@ const { coralReady } = require('./helpers/wait');
                 const svg = document.querySelector('#cost-spend-chart svg');
                 const tables = [...document.querySelectorAll('#cost-dashboard-view .cost-section')].map(sec => { const t = sec.querySelector('table'), h = sec.querySelector('.cost-section-title'); if (!t || !h) return null; const l = t.getAttribute('aria-labelledby'); return { heading: h.textContent.trim(), named: l ? (document.getElementById(l) || {}).textContent.trim() : null }; }).filter(Boolean);
                 return { dupSorts: [...new Set(dup(sorts))], dupFilters: [...new Set(dup(filters))], chart: svg ? { role: svg.getAttribute('role'), label: svg.getAttribute('aria-label') } : null,
-                    sparks: [...document.querySelectorAll('.cost-card-sparkline')].filter(e => e.querySelector('svg')).map(e => e.getAttribute('aria-hidden')), tables };
+                    sparks: [...document.querySelectorAll('.cost-card-sparkline')].filter(e => e.querySelector('svg')).map(e => ({ id: e.id, hidden: e.getAttribute('aria-hidden') })), tables };
             })()`);
             assert.deepEqual(d.dupSorts, [], `${tag}: no two sort buttons share a name (${JSON.stringify(d.dupSorts)})`);
             assert.deepEqual(d.dupFilters, [], `${tag}: no two filter buttons share a name (${JSON.stringify(d.dupFilters)})`);
             assert.ok(d.chart && d.chart.role === 'img' && /cumulative spend/i.test(d.chart.label || '') && /\$\d/.test(d.chart.label || ''), `${tag}: the spend chart says what it shows with its total (${JSON.stringify(d.chart)})`);
-            assert.ok(d.sparks.length >= 3 && d.sparks.every(a => a === 'true'), `${tag}: the sparklines are hidden from a screen reader (${JSON.stringify(d.sparks)})`);
+            // task #24410 (the approved mock): only the Total cost tile keeps a sparkline; the other tiles are a label, a figure and its change
+            assert.ok(d.sparks.length === 1 && d.sparks[0].id === 'cost-spark-cost' && d.sparks[0].hidden === 'true', `${tag}: the one sparkline, Total cost's, is hidden from a screen reader (${JSON.stringify(d.sparks)})`);
             assert.ok(d.tables.length >= 5 && d.tables.every(t => t.named === t.heading), `${tag}: each table is named by its heading (${JSON.stringify(d.tables)})`);
             // a sort still sorts and keeps its place
             await ev(`document.querySelector('#cost-by-provider .dt-sort').click(); true`);
