@@ -19,7 +19,7 @@ const SOURCE = `(() => {
     const box = e => e ? A.box(e) : null;
     // The visible table of the page body (a table, or a role=table/grid), its column headers and its body rows as screen-reader text.
     const table = () => { const m = main(); return m ? [...m.querySelectorAll('table, [role=table], [role=grid], .ir-list[role=list]')].find(A.vis) || null : null; };
-    const headers = () => { const t = table(); return t ? [...t.querySelectorAll('th, [role=columnheader]')].filter(A.vis).map(h => A.text(h).replace(/\\s+/g, ' ').trim()) : null; };
+    const headers = () => { const t = table(); return t ? [...t.querySelectorAll('th, [role=columnheader], .ir-mode-head [data-col]')].filter(A.vis).map(h => A.text(h).replace(/\\s+/g, ' ').trim()) : null; };
     const rows = () => { const t = table(); return t ? [...t.querySelectorAll('tbody tr, [role=row], .ir-list[role=list] > .ir-row')].filter(r => A.vis(r) && !r.querySelector('th, [role=columnheader]')).map(r => A.text(r).replace(/\\s+/g, ' ').trim()) : null; };
     // A named group of filter chips (a role=group, toolbar or fieldset named for what it filters) and its buttons with their pressed state.
     const group = rx => { const m = main(); return m ? [...m.querySelectorAll('[role=group], [role=toolbar], fieldset')].filter(A.vis).find(g => rx.test(A.name(g))) || null : null; };
