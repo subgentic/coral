@@ -2,6 +2,8 @@
  * does; a linked computer's queue is read through the hub's own link (GET /api/remote/<id>/api/resources), read-only (Move and Kick stay this computer's), and a computer that does not answer keeps
  * the last queue read from it with when it was read and when it was last seen, never an empty queue. The table is the one the Automations folder had (automations_queue.js). Everything is built with
  * the DOM and textContent: agent names and notes are written by agents. */
+import { markHidden } from './visible_marks.js';
+import { whenText } from './when_text.js';
 import { note } from './nav.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
@@ -20,6 +22,7 @@ const I = await importOnce('./analytics_info.js'); // a view's caption behind an
 const AQV = await importOnce('./analytics_queue.js'); // the Spread panel's words are the Analytics view's (task #24213)
 
 let view = 'resources', drawnView = '';
+let merges = null, mergesLoading = false;
 let chosen = 'local', active = false, wired = false, drawn = '', query = '', sideNav = null;
 let spread = null, spreadAt = 0, spreadAsked = false; // this computer's spread report (GET /api/resources/spread): the last 4 hours, read at most every 30 s while the tab is open
 async function readSpread() {
@@ -56,19 +59,32 @@ function statusLines(id) {
 }
 
 /** The resource queue and the distribution of test runs have their own views (#24413). */
-const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }, { key: 'spread', label: 'Spread across computers', icon: 'device_hub' }];
+const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }, { key: 'spread', label: 'Spread across computers', icon: 'device_hub' }, { key: 'merges', label: 'Merges · Experimental', icon: 'queue' }];
 function pickView(key) {
-    view = key === 'spread' ? 'spread' : 'resources';
-    note({ view: 'queue', ...(view === 'spread' ? { query: '?view=spread' } : {}) });
+    view = ['spread', 'merges'].includes(key) ? key : 'resources';
+    if (view === 'merges') loadMerges();
+    note({ view: 'queue', ...(view !== 'resources' ? { query: `?view=${view}` } : {}) });
     drawQueueTab();
 }
+function loadMerges() {
+    if (merges || mergesLoading) return;
+    mergesLoading = true;
+    createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'merges') drawQueueTab(); }); }).catch(() => { mergesLoading = false; if (view === 'merges') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
+}
 const matches = r => !query || [r.agent, r.resource, r.note, r.project, r.goal_title, r.member, r.task ? `#${r.task}` : '', r.state === 'free' ? 'free' : r.state].join(' ').toLowerCase().includes(query);
-const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, ...(q.key === 'resources' ? { count: rows.length } : {}) })) }], current: view }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
+const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, label: q.key === 'merges' ? `${merges?.viewName() || 'Merges'} · Experimental` : q.label, ...(q.key === 'resources' ? { count: rows.length } : q.key === 'merges' ? { count: merges?.pendingCount() } : {}) })) }], current: view }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
+function markMerges(root) {
+    for (const name of root.querySelectorAll('[data-key="merges"] .view-list-name')) {
+        name.textContent = merges?.viewName() || 'Merges';
+        name.append(el('span', 'queue-experimental', 'Experimental'));
+    }
+}
 function drawNav(rows) {
     const list = document.getElementById('queue-nav-list'); if (!list) return;
     const spec = navSpec(rows);
     if (sideNav && list.contains(sideNav)) VL.update(sideNav, spec);
     else { sideNav = VL.build({ id: 'queue-views', label: 'Queue views', ...spec, onPick: pickView }); list.replaceChildren(sideNav); }
+    markMerges(list);
     importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queue', spec.sections[0].items, spec.current, pickView)).catch(() => {}); // the collapsed rail's icons
 }
 const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.setAttribute('role', 'status'); box.append(el('p', 'empty-state-line', line)); if (hint) box.append(el('p', 'empty-state-hint', hint)); return box; };
@@ -83,9 +99,16 @@ export function drawQueueTab() {
     const parts = [];
     if (isPhoneLayout()) parts.push(VL.build({ id: 'queue-views-page', label: 'Queue views', ...navSpec(AQ.queueItems()), onPick: pickView, tabs: true })); // a phone has no sidebar: the views are a strip at the top of the page, which names the view
     const label = QUEUES.find(q => q.key === view).label;
-    const title = view === 'spread' ? I.titled('h2', 'queue-tab-title', label, 'Spread across computers') : el('h2', 'queue-tab-title', label); // Spread's caption is behind its (i), the words Analytics has for the same panel (task #24527)
+    const title = view === 'spread' ? I.titled('h2', 'queue-tab-title', label, 'Spread across computers') : el('h2', 'queue-tab-title', view === 'merges' ? `${merges?.viewName() || 'Merges'} · Experimental` : label); // Spread's caption is behind its (i), the words Analytics has for the same panel (task #24527)
+    if (view === 'merges') { title.textContent = merges?.viewName() || 'Merges'; title.append(el('span', 'queue-experimental', 'Experimental')); }
+    for (const part of parts) markMerges(part);
     if (view === 'spread') title.querySelector('span').id = 'queue-spread-h'; // the section is named by the words, not by the icon's name
     parts.push(title);
+    if (view === 'merges') {
+        const panel = el('div', 'queue-merges');
+        if (merges) merges.draw(panel, query); else panel.append(emptyState('Loading Merges…'));
+        host.replaceChildren(...parts, panel); drawNav(AQ.queueItems()); return;
+    }
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
         bar.append(V.selectField('Computer', choices().map(c => [c, machineLabel(c) + (machineOnline(c) ? '' : ' (offline)')]), id, v => { chosen = v; drawQueueTab(); }));
@@ -122,8 +145,9 @@ export function drawQueueTab() {
 
 export function showQueueTab() {
     const picked = new URLSearchParams(window.location.search).getAll('view');
-    view = picked.length === 1 && picked[0] === 'spread' ? 'spread' : 'resources';
+    view = picked.length === 1 && ['spread', 'merges'].includes(picked[0]) ? picked[0] : 'resources';
     active = true;
+    if (view === 'merges') loadMerges();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
     if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); }); }
@@ -134,3 +158,87 @@ export function showQueueTab() {
 }
 /** Navigation supplies its destination; switching Queue views keeps the watcher alive. */
 export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; AQ.watchQueue(false); }
+
+// Read-only approved commits. The Queue chunk and these dependencies load only on demand (#24501).
+async function createMergesView() {
+    await loadStyles('data_table_goals.css');
+    const DT = await importOnce('./data_table.js');
+    const { requestJson } = await importOnce('./request_json.js');
+    const { el } = DT;
+    let queues = [], queue = '', result = null, error = '', loading = false, generation = 0, changed = () => {};
+    const table = DT.tableState();
+    const folded = new Set();
+    const words = value => markHidden(String(value || ''), { strict: true });
+    const pendingCount = () => result ? result.rows.filter(r => r.landed.state === 'no').length : undefined;
+    const defaults = { waiting: 'Waiting', landed: 'Landed', released: 'Released', unknown: 'Unknown' };
+    const viewName = () => words(result?.queue?.name || 'Merges');
+    const stageKey = r => r.landed.state === 'unknown' || r.release.state === 'unknown' ? 'unknown' : r.release.state === 'released' ? 'released' : r.landed.state === 'yes' ? 'landed' : 'waiting';
+    const stage = r => words(result?.queue?.definition?.stages?.[stageKey(r)] || defaults[stageKey(r)]);
+    const column = key => words(result?.queue?.definition?.columns?.[key] || { task: 'Task', change: 'Change', stage: 'Stage' }[key]);
+    const group = r => r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
+    const groupWords = r => r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
+    async function read() {
+        const n = ++generation; loading = true; error = ''; changed();
+        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queues = data.queues || []; queue = data.queue?.id || ''; } }
+        catch (e) { if (n === generation) error = e.message || 'Merges could not be read.'; }
+        finally { if (n === generation) { loading = false; changed(); } }
+    }
+    async function start(onChange) {
+        changed = onChange;
+        if (isCloud()) { error = 'Open Merges on the computer that holds the repository.'; changed(); return; }
+        if (!result && !loading) await read();
+    }
+    function detail(r) {
+        const dlg = el('section', 'queue-merge-detail');
+        const title = el('h2', null, words(r.title)); title.id = `queue-merge-title-${encodeURIComponent(r.board)}-${r.task_id}`; dlg.setAttribute('aria-labelledby', title.id);
+        const close = el('button', 'btn btn-quiet', 'Close'); close.type = 'button'; close.addEventListener('click', () => { const row = dlg.closest('.dt-detail'); row.hidden = true; const opener = row.previousElementSibling?.querySelector('.dt-primary'); opener?.setAttribute('aria-expanded', 'false'); opener?.focus(); });
+        dlg.append(title, el('p', 'queue-tab-note', `Task #${r.task_id} · ${words(r.board)} · ${stage(r)}`));
+        const facts = el('dl', 'facts queue-merge-facts');
+        const add = (label, value) => { facts.append(el('dt', null, label), el('dd', null, words(value))); };
+        add('Commit', r.approved_head || 'No commit named'); add('Author', r.author || 'Unknown');
+        add('Approved', r.approved_at ? whenText(r.approved_at) : 'Time unavailable');
+        add('Review', (r.reviewers || []).map(v => `${v.name}: ${v.verdict}`).join(' · ') || 'No reviewer details');
+        if (r.goal) add('Goal', `#${r.goal.id} ${r.goal.title}`);
+        add(`Branch (${result.queue.repository.branch || 'main'})`, r.landed.state === 'yes' ? 'Commit is on the branch' : r.landed.state === 'no' ? 'Commit is not on the branch' : r.landed.error || 'Could not determine whether this commit is on the branch');
+        add('Release', r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} (not released)` : r.release.state === 'unknown' ? 'Unknown' : 'Not in a release');
+        dlg.append(facts, close); return dlg;
+    }
+    function draw(host, query = '') {
+        const bar = el('div', 'queue-tab-bar');
+        if (queues.length > 1) {
+            const label = el('label', null, 'Queue'), select = el('select'); select.setAttribute('aria-label', 'Merge queue');
+            for (const q of queues) { const o = el('option', null, words(q.name)); o.value = q.id; select.append(o); }
+            select.value = queue; select.addEventListener('change', () => { queue = select.value; read(); }); label.append(select); bar.append(label);
+        }
+        const refresh = el('button', 'btn btn-small', loading ? 'Reading…' : 'Refresh'); refresh.type = 'button'; refresh.disabled = loading || isCloud(); refresh.addEventListener('click', read); bar.append(refresh); host.append(bar);
+        const note = text => { const p = el('p', 'queue-tab-note', text); p.setAttribute('role', 'status'); host.append(p); return p; };
+        if (loading) { note('Reading approved changes…'); return; }
+        if (error) { note(error); return; }
+        if (result && !result.queue) { note('No merge queue yet'); note('Ask the Orchestrator to set up a merge queue when you want to track approved changes.'); return; }
+        if (!result) return;
+        if (!result.queue.repository.available) note(result.queue.repository.reason || 'The repository could not be read. Commit states are unknown.');
+        if (result.capped) note('Showing the newest 200 approved changes. Older changes are not included.');
+        const all = result.rows || [], rows = all.filter(r => !query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query));
+        const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`) + ' ' + ['waiting', 'landed', 'released', 'unknown'].map(key => `${all.filter(r => stageKey(r) === key).length} ${words(result.queue.definition?.stages?.[key] || defaults[key])}`).join(' · ')); host.insertBefore(summary, bar);
+        const ranks = new Map((result.releases || []).map((g, i) => [`${g.state}:${g.version}`, i]));
+        rows.sort((a, b) => (ranks.get(group(a)) ?? 999) - (ranks.get(group(b)) ?? 999));
+        const cell = (main, sub, kind = '') => { const n = el('div', 'queue-merge-cell'), value = kind === 'queue-merge-task' ? DT.primaryButton(words(main)) : el('div', null, words(main)); value.classList.add('queue-merge-value'); if (kind) value.classList.add(...kind.split(' '));
+            if (kind === 'queue-merge-task') { const match = /^Task #\d+/.exec(main); if (match) value.replaceChildren(el('span', 'queue-merge-id', match[0]), main.slice(match[0].length)); }
+            n.append(value); if (sub) n.append(el('div', 'queue-merge-meta', words(sub))); return n; };
+        const proof = r => r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
+        const metadata = r => `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''} · ${r.approved_head?.slice(0, 10) || 'No commit named'}`;
+        host.append(DT.dataTable({ label: 'Approved changes', rows, rowKey: r => `${r.board}:${r.task_id}:${r.approved_head}`, keepOrder: true, state: table, wrapMail: true,
+            groupBy: r => ({ key: group(r), heading: () => { const h = el('div', 'queue-merge-group'); h.append(el('strong', null, words(groupWords(r))), el('span', 'queue-merge-meta', `${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`)); return h; }, label: `${groupWords(r)}\n${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`, open: !folded.has(group(r)), onToggle: () => { const key = group(r); folded.has(key) ? folded.delete(key) : folded.add(key); changed(); } }), groupSorted: true,
+            empty: { line: all.length ? 'No change matches the search.' : 'No approved changes yet.', hint: 'A change appears after its task review is approved.' },
+            columns: [
+                { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => cell(`Task #${r.task_id} · ${r.title}`, `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''}`, 'queue-merge-task') },
+                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', r.approved_at ? `Approved ${whenText(r.approved_at)}` : '', 'queue-merge-sha') },
+                { key: 'stage', label: column('stage'), width: '14rem', fixed: true, nowrap: false, cell: r => cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`) },
+            ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
+            detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: () => false, render: detail },
+            decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', 'false'); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
+            mail: r => { const extra = el('span'); extra.append(cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`), el('span', 'queue-merge-meta', words(metadata(r)))); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
+        }).el);
+    }
+    return { pendingCount, viewName, start, draw };
+}

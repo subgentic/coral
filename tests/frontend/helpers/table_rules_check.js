@@ -41,6 +41,12 @@ const SPECS = `(() => {
     servers: (m, mix) => ({ label: 'Computers, 3', columns: [ { key: 'name', label: 'Computer', primary: true, width: 'grow', sort: true, field: 'name' }, { key: 'status', label: 'Status', cell: r => m.chip(r.status, 'goal-state-' + r.status) },
         { key: 'seen', label: 'Last seen', cell: r => m.timeCell(r.seen) }, { key: 'ver', label: 'Version', field: 'ver' }, { key: 'act', label: 'Actions', fixed: true, width: '10rem', cell: r => m.link('Open', () => {}) } ],
       rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({ id: i, name: mix === 'long' && i === 1 ? long : 'remote-computer-' + i, status: ['active', 'blocked', 'done'][i % 3], seen: when(i * 7), ver: 'v2.0.' + (20 + i) })) }),
+    merges: (m, mix) => ({ label: 'Approved changes', keepOrder: true, wrapMail: true, columns: [
+      { key: 'task', label: 'Task', primary: true, width: 'grow', field: 'task' },
+      { key: 'change', label: 'Change', width: '9rem', fixed: true, field: 'change' },
+      { key: 'stage', label: 'Stage', width: '14rem', fixed: true, field: 'stage' } ],
+      rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({id:i, task: mix === 'long' && i === 1 ? long : 'Task #' + i + ' · Approved change', change:'abcdef1234',stage:'Landed'})),
+      mail: r => ({title:r.task,ask:r.stage}), groupBy:r=>({key:'next',label:'Next version'}) }),
     analytics: (m, mix) => ({ label: 'Who spends, 3', fold: 'labeled', scroll: true, columns: [ { key: 'who', label: 'Agent', primary: true, width: 'grow', field: 'who' }, ...['Sessions', 'Input tokens', 'Output tokens', 'Cache tokens', 'Cost', 'Cost per task'].map(l => ({ key: l, label: l, field: l, align: 'end', sort: 'number' })) ],
       rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({ id: i, who: mix === 'long' && i === 1 ? long : 'Agent ' + i, Sessions: 3 * i, 'Input tokens': '1.2M', 'Output tokens': '160.8K', 'Cache tokens': '67.3M', Cost: '$' + 40 * i, 'Cost per task': '$' + 2 * i })) }),
     activity: (m, mix) => ({ label: 'Activity, 3', columns: [ { key: 'action', label: 'You did', sort: true, field: 'action' }, { key: 'item', label: 'On', primary: true, width: 'grow', sort: true, cell: r => m.primaryButton(r.item) },

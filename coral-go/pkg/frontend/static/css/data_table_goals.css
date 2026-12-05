@@ -40,3 +40,23 @@
 @media(max-width:760px){.dt-group-goal .dt-group-pair{flex-wrap:wrap}}
 .dt-group-custom .dt-group-toggle::before{display:none}.inbox-goal-chevron{display:inline-flex;flex:none;width:18px;color:var(--text-secondary)}
 @media(max-width:760px){.inbox-needs-results .dt-group-custom .dt-group-pair .dt-group-toggle{padding-inline-start:12px}.dt-group-goal .dt-group-link{display:none}}
+
+/* Merges uses the same release bands and phone record layout as the approved Queue mock (#24501). */
+.queue-merges .dt-table td { padding: 8px var(--table-pad-x); vertical-align: top; }
+.queue-merges .dt-group th { padding: 0; background: var(--bg-secondary); text-transform: none; letter-spacing: normal; white-space: normal; }
+.queue-merges .dt-group-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px var(--table-pad-x); border: 0; background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; white-space: pre-line; }
+.queue-merges .dt-group-words { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.queue-merges .dt-group-toggle::after { content: '\25B8'; color: var(--text-secondary); }
+.queue-merges .dt-group-toggle[aria-expanded=true]::after { content: '\25BE'; }
+.queue-merges .dt-group-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.queue-merges .dt-box.dt-mail-on .dt-group th { top: 0; width: 100%; }
+.queue-merges .dt-mail-lead, .queue-merges .dt-mail-side { display: none; }
+.queue-merges .dt-mail-open { padding-inline: 0; }
+.queue-merges .dt-mail-line { display: block; }
+.queue-merges .dt-mail-title { font-weight: var(--fw-strong); }
+.queue-merges .dt-mail-extra { padding-inline: 0; }
+
+.queue-merges .dt-box.dt-mail-on .dt-mail-cell { padding: 0 var(--table-pad-x); }
+.queue-merges .dt-box.dt-mail-on .dt-group { padding: 0; }
+
+.queue-merges .dt-box.dt-mail-on tr.dt-mailed .dt-mail-open.dt-primary { flex: 1 1 100%; width: 100%; min-height: var(--table-touch); padding: 8px 0; }
