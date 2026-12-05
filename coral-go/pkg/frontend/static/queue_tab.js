@@ -244,7 +244,7 @@ async function createMergesView() {
         }).filter(Boolean).join(' · ');
         const taskCell = r => { const n = cell(`Task #${r.task_id}  ${r.title}`, '', 'queue-merge-task'); n.append(context(r)); return n; };
         const stageCell = r => {
-            const n = cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`);
+            const n = cell(stage(r), stageKey(r) === 'waiting' && r.approved_at ? '' : proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`);
             if (r.approved_at) { const age = el('time', 'queue-merge-meta', `Approved ${whenText(r.approved_at)}`); age.dateTime = r.approved_at; age.title = whenText(r.approved_at); n.append(age); }
             return n;
         };
@@ -254,7 +254,7 @@ async function createMergesView() {
             columns: [
                 { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => taskCell(r) },
                 { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', '', 'queue-merge-sha') },
-                { key: 'stage', label: column('stage'), width: '14rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
+                { key: 'stage', label: column('stage'), width: '16.5rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
             ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
             detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: () => false, render: detail },
             decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', 'false'); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
