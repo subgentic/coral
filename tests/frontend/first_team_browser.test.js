@@ -57,8 +57,8 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && /Stopped here by the test\./.test((${card}).querySelector('[role=alert]')?.textContent || '')`, `${tag}: a refused launch says why and leaves the button`, 8000);
             const sent = await ev(`window.__launched`);
-            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'auto', `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
-            check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'name', 'permission_mode', 'prompt']), `${tag}: no capabilities, model or flag is sent`);
+            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && JSON.stringify(sent.agents[0].flags) === JSON.stringify(['--permission-mode', 'auto']) && !sent.agents[0].permission_mode, `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
+            check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'flags', 'name', 'prompt']), `${tag}: no capabilities or model is sent, only Auto's flags`);
             check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
 
             // a new person: the notice is in the row above Launch, and the one click acknowledges it and then launches in Auto (Security's gate stays)
@@ -67,7 +67,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team')).length === 2`, `${tag}: the click acknowledged and launched`, 8000);
             const order = await ev(`window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team'))`);
-            check(order[0] === 'ack {"id":"notice-test"}' && order[1].includes('launch-team') && (await ev(`window.__launched.agents[0].permission_mode`)) === 'auto', `${tag}: the ack comes first, then the Auto launch: ` + JSON.stringify(order));
+            check(order[0] === 'ack {"id":"notice-test"}' && order[1].includes('launch-team') && (await ev(`window.__launched.agents[0].flags.join(' ')`)) === '--permission-mode auto', `${tag}: the ack comes first, then the Auto launch: ` + JSON.stringify(order));
 
             // two found
             await load({ claude: 'in', codex: 'in' });
@@ -87,12 +87,12 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
-            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && !onCodex.agents[0].flags && onCodex.agents[0].permission_mode === 'auto', `${tag}: the member is Codex, in Auto and with no flag (task #24470): ` + JSON.stringify(onCodex.agents[0]));
+            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto and with no flag (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
-            check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && !(await ev(`window.__launched`)).agents[0].flags, `${tag}: the member is Claude Code, with no flags`);
+            check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && (await ev(`window.__launched`)).agents[0].flags.join(' ') === '--permission-mode auto', `${tag}: the member is Claude Code, in Auto`);
             await load({ claude: 'in', codex: 'in' });
             // three ready: the choice still fits the card
             await load({ claude: 'in', codex: 'in', agy: 'in' });
@@ -103,7 +103,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
             await shot(`first-team-codex-${w}`);
             await button('Launch');
-            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && window.__launched.agents[0].permission_mode === 'auto' && !window.__launched.agents[0].flags`, `${tag}: it launches on Codex, in Auto`, 8000);
+            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
             // none: how to install, and Check again finds it
             await load({});

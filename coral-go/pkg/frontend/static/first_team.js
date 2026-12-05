@@ -202,10 +202,10 @@ export async function launch(type) {
     } catch (e) { console.error('open the Orchestrator chat:', e); } finally { W.holdFirstTeam(false); }
 }
 
-/** The mode every member starts in (task #24470, the Operator 12-05: "the agents aren't launching into auto mode"; it replaces #23922's mode that asks). Auto for the provider: Claude's auto, and for Codex the mode Coral shows as Auto (workspace-write, nothing asks a person; codex.go "auto"), so Coral's own commands (coral-agent, coral-board) never stop at a permission prompt on the first turn. */
-export const FIRST_TEAM_MODE = 'auto';
-/** The launch itself: every member names Auto, and nothing else about permissions, skills or models. */
+/** The mode every member starts in (task #24470, the Operator 12-05: "the agents aren't launching into auto mode"; it replaces #23922's mode that asks). Auto for the provider, sent the way the launch dialog sends its shipped Auto: the CLI's own flags (the server takes only default or custom:<id> as a mode name). Claude: --permission-mode auto. Codex: the pair Coral shows as Auto (--sandbox workspace-write -a never; the server swaps in Codex's auto-review where it has one). Coral's own commands (coral-agent, coral-board) then never stop at a permission prompt on the first turn. */
+export const autoFlags = type => (type === 'codex' ? ['--sandbox', 'workspace-write', '-a', 'never'] : ['--permission-mode', 'auto']);
+/** The launch itself: every member starts in Auto, and nothing else about permissions, skills or models is sent. */
 export function launchBody(type) {
-    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: FIRST_TEAM_MODE, prompt: ORCHESTRATOR_PROMPT }] };
+    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, flags: autoFlags(type), prompt: ORCHESTRATOR_PROMPT }] };
 }
 

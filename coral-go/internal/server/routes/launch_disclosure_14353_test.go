@@ -283,8 +283,12 @@ func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T)
 	fakeCodex := stubScript(t, filepath.Join(t.TempDir(), "mock-codex"), "#!/bin/sh\nexit 0\n")
 	require.NoError(t, d.rig.ss.SetSetting(context.Background(), agent.CLIPathSettingKey(at.Codex), fakeCodex))
 	dialog := withKind(callerDashCookie)
-	member := func(provider string) map[string]any {
-		return map[string]any{"name": "Orchestrator", "agent_type": provider, "permission_mode": "auto"} // what first_team.js launchBody sends
+	member := func(provider string) map[string]any { // what first_team.js launchBody sends: Auto as the CLI's own flags
+		flags := []string{"--permission-mode", "auto"}
+		if provider == at.Codex {
+			flags = []string{"--sandbox", "workspace-write", "-a", "never"}
+		}
+		return map[string]any{"name": "Orchestrator", "agent_type": provider, "flags": flags}
 	}
 	for _, provider := range []string{at.Claude, at.Codex} {
 		before := d.sent()
@@ -308,7 +312,7 @@ func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T)
 		if provider == at.Claude {
 			assert.Contains(t, joined, "--permission-mode auto", "claude really runs in auto: %s", joined)
 		} else {
-			assert.Contains(t, joined, "full-auto", "codex really runs in the mode Coral shows as Auto: %s", joined)
+			assert.Contains(t, joined, "never", "codex really runs in the mode Coral shows as Auto: %s", joined)
 		}
 		assert.NotContains(t, joined, "on-request", provider+" must not ask")
 	}
