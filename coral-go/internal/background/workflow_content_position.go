@@ -15,6 +15,7 @@ var contentTemplateRe = regexp.MustCompile(`\{\{\w+_content\}\}`)
 // word at the top level of the command. Security reproduced it running as shell code inside double or single quotes (the inserted quotes close and reopen
 // them), in a heredoc body and after a # (a newline in the output ends the comment) (#637). So a content template is accepted only when this reader can show it
 // is an argument at the top level; everything else is refused, including what the reader does not follow:
+//   - in a command holding a carriage return or a NUL byte anywhere (Git's sh on Windows drops them);
 //   - inside '…', "…" or $'…';
 //   - right after a backslash (any number of them), which could escape the quote Coral puts before the content;
 //   - after a backtick, $( , ${ or a heredoc (<<) anywhere earlier in the command: what those hold is read by rules this reader does not follow, so a template
@@ -29,6 +30,12 @@ func ContentTemplateProblem(cmd string) string {
 	locs := contentTemplateRe.FindAllStringIndex(cmd, -1)
 	if len(locs) == 0 {
 		return ""
+	}
+	// Git's sh on Windows drops a carriage return and a NUL byte, which this reader counts as part of a word: "x<CR># {{…}}" is a comment to that shell, and
+	// a newline in the output then starts a command (#639 review). Refused on every system.
+	if strings.ContainsAny(cmd, "\r\x00") {
+		name := cmd[locs[0][0]:locs[0][1]]
+		return fmt.Sprintf("%s is in a command that holds a carriage return or a NUL byte: a content template is only allowed as a plain argument, in a command with plain line ends (use the file instead, \"$%s\")", name, templateFileEnv(strings.TrimSuffix(name[2:len(name)-2], "_content")))
 	}
 	r := contentReader{cmd: cmd, cmdStart: true}
 	for _, loc := range locs {

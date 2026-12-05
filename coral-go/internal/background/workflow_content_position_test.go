@@ -34,7 +34,6 @@ func TestContentTemplatePositions(t *testing.T) {
 		"if true; then printf %s " + c + "; fi",
 		"for x in " + c + "; do echo \"$x\"; done",
 		"printf %s {{step_0_stdout_content}} {{prev_artifact_content}}",
-		"printf %s x\r\nprintf %s " + c,
 	}
 	for _, cmd := range ok {
 		assert.Empty(t, ContentTemplateProblem(cmd), "%q", cmd)
@@ -77,9 +76,12 @@ func TestContentTemplatePositions(t *testing.T) {
 		"printf %s " + c + " '" + c + "'":     "inside single quotes", // the first is fine, the second is not
 		"echo \\" + c:                         "right after a backslash",
 		"ls logs\\" + c:                       "right after a backslash",
-		"ls a\\\\\\" + c:                      "right after a backslash", // three: the last escapes the quote
-		"echo a\\\\" + c:                      "right after a backslash", // two: refused too, as Windows may not deliver them as written (#639)
-		"echo a\r# \"\nprintf %s " + c + "\"": "inside double quotes",    // a carriage return is not a blank to sh, so the # is not a comment
+		"ls a\\\\\\" + c:                      "right after a backslash",       // three: the last escapes the quote
+		"echo a\\\\" + c:                      "right after a backslash",       // two: refused too, as Windows may not deliver them as written (#639)
+		"echo a\r# \"\nprintf %s " + c + "\"": "carriage return or a NUL byte", // Git's sh drops a CR, Windows or not this is refused (#639 review)
+		"echo x\r# " + c:                      "carriage return or a NUL byte",
+		"echo x\n\x00# " + c:                  "carriage return or a NUL byte",
+		"printf %s x\r\nprintf %s " + c:       "carriage return or a NUL byte", // CRLF line ends too
 	}
 	for cmd, why := range refused {
 		got := ContentTemplateProblem(cmd)
@@ -100,6 +102,8 @@ func TestContentTemplateInARunningPositionFailsTheStep(t *testing.T) {
 		"echo x > got.txt # {{prev_stdout_content}}",
 		`printf %s logs\{{prev_stdout_content}} > got.txt`, // the backslash escapes the inserted opening quote (review M1)
 		`echo a\\{{prev_stdout_content}} > got.txt`,        // two backslashes: ran the payload on Windows (review round 2)
+		"echo x > got.txt\r# {{prev_stdout_content}}",      // Git's sh drops the CR, so the template is in a comment (#639 review)
+		"echo x > got.txt\n\x00# {{prev_stdout_content}}",  // and the NUL byte, on line 2
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) { // (the name is in the temp path: keep it plain)
 			src := filepath.Join(t.TempDir(), "payload")

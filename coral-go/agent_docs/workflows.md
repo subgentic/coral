@@ -207,6 +207,7 @@ The first step has no previous step, so a save that uses `{{prev_dir}}`, `{{prev
 
 **Content templates in a shell `command`** (`{{…_content}}`): the content is inserted as **one single-quoted shell word**, so it is plain data only where the shell reads it as an ordinary argument. A content template is therefore allowed only as a **plain argument at the top level of the command** (`printf %s {{prev_stdout_content}}`, `git rev-parse --verify {{prev_stdout_content}}`, `for x in {{prev_stdout_content}}; do ...`). Saving, updating or proposing a workflow refuses one anywhere else, and a workflow saved before this rule fails that step with the reason (#637):
 
+- in a command holding a carriage return (Windows line ends) or a NUL byte anywhere: save the command with plain line ends;
 - inside `"…"`, `'…'` or `$'…'` (the inserted quotes close and reopen yours, and what is between them runs);
 - right after a backslash, even a doubled one (`logs\{{prev_stdout_content}}`: a backslash escapes the inserted opening quote);
 - in a heredoc, or after `#` in a comment (a newline in the output ends the comment);

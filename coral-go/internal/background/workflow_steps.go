@@ -162,7 +162,7 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 		result.ErrorTail = msg
 		return derr
 	}
-	cmd, cleanup, cerr := shellCommand(stepCtx, shell, expandedCmd) // Windows: the command as a script file, so sh runs exactly what was checked (#639)
+	cmd, cleanup, scrub, cerr := shellCommand(stepCtx, shell, expandedCmd) // Windows: the command as a script file, so sh runs exactly what was checked (#639)
 	if cerr != nil {
 		msg := "coral: " + cerr.Error() + "\n"
 		sf.writeNew("stderr.txt", []byte(msg))
@@ -227,10 +227,10 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 	result.ExitCode = &exitCode
 	sf.writeNew("exit_code", []byte(strconv.Itoa(exitCode)))
 
-	// Capture output tail for the result
-	result.OutputTail = sf.readTail("stdout.txt", 100)
+	// Capture output tail for the result. Windows: the script file's path (and the account name in it) is "step.sh" (#639).
+	result.OutputTail = scrub(sf.readTail("stdout.txt", 100))
 	if exitCode != 0 {
-		result.ErrorTail = sf.readTail("stderr.txt", 40)
+		result.ErrorTail = scrub(sf.readTail("stderr.txt", 40))
 	}
 
 	// If output_artifact is set, copy stdout to it: inside the step's folder only, never
