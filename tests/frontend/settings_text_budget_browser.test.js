@@ -21,7 +21,9 @@ const BEFORE = { 'Coral Hub and remote access':186, 'Storage and backup':151, Up
 const HELP_WORDS = { 'Coral Hub and remote access':80, 'Storage and backup':21+18+22+4, Updates:6, 'Teams and Chief':12, Appearance:22, 'Files and Git':8+1+17, 'Security and privacy':17 };
 // #16725: measured 112 visible Defaults words on current main, with Advanced closed; no inherited Agents allowance.
 // #22081: Coral Hub and remote access +26 for the pairing box (#21908: its heading, one intro line and the Pair a browser or phone button; 31 words) less the 5 the join-keys note lost: 266 to 292.
-const BUDGET = { ...Object.fromEntries(Object.entries(BEFORE).map(([k,v])=>[k,v+(HELP_WORDS[k]||0)])), Defaults:119 }; // task #24360: +7, the Terminal backend section (label, its one-line hint, the wake rows) moved out of the closed Advanced fold to just after the default agent type; the Operator asked for it to be easy to find
+const BUDGET = { ...Object.fromEntries(Object.entries(BEFORE).map(([k,v])=>[k,v+(HELP_WORDS[k]||0)])), Defaults:119 }; // task #24360: the Terminal backend section moved out of the closed Advanced fold to just after the default agent type (the Operator asked for it to be easy to find); the 119 is the default mode with it showing
+// #24360: in the riskier permission modes the wake row's bypass warning (settings_risks.js) is now on screen too, so each mode has its own measured ceiling; none may grow.
+const DEFAULTS_BY_MODE = { default: 119, plan: 123, acceptEdits: 132, auto: 117, bypassPermissions: 145, dontAsk: 148 };
 BUDGET['Coral Hub and remote access'] += 26;
 
 (async () => {
@@ -76,8 +78,8 @@ BUDGET['Coral Hub and remote access'] += 26;
                 for (const mode of ['default','plan','acceptEdits','auto','bypassPermissions','dontAsk']) {
                     await ev(`document.getElementById('settings-permission-mode').value=${JSON.stringify(mode)};true`);
                     const modeWords = await measureWords();
-                    console.log(`Defaults ${mode}: ${modeWords} words (budget ${BUDGET.Defaults})`);
-                    assert.ok(modeWords <= BUDGET.Defaults, `Defaults ${mode} exceeds the unchanged budget: ${modeWords}`);
+                    console.log(`Defaults ${mode}: ${modeWords} words (budget ${DEFAULTS_BY_MODE[mode]})`);
+                    assert.ok(modeWords <= DEFAULTS_BY_MODE[mode], `Defaults ${mode} exceeds its budget ${DEFAULTS_BY_MODE[mode]}: ${modeWords}`);
                 }
                 await ev(`document.getElementById('settings-permission-mode').value=${JSON.stringify(initial)};true`);
             }
