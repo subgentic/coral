@@ -33,7 +33,7 @@ const BASE=require('./test_base').BASE;
    assert.equal(await ev(`!!document.querySelector('[data-task-more]')`),false,'last page has no Load more');
    assert.ok(await ev(`document.querySelector('#group-table-view').textContent.includes('Old blocked task')`),'old task after 110 open rows appears');
    assert.equal(await ev(`document.querySelector('#group-table-view').textContent.includes('Another person')`),false,'assignee is filtered on source');
-   await ev(`(()=>{const h=document.querySelector('#group-table-view'); const b=[...h.querySelectorAll('.team-tb-pills button')].find(b=>b.textContent.startsWith('Blocked'));if(b)b.click();else{const s=h.querySelector('.inbox-pill-field select');s.value='Blocked';s.dispatchEvent(new Event('change',{bubbles:true}));}})()`);
+   { const FMH=require('./helpers/filter_menu'); if(!(await ev(FMH.pickFilterJs('blocked','#group-table-view'))))await FMH.pickFilter(ev,'Blocked','#group-table-view'); } // the state filter is the outline menu (task #24554)
    await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length===1 && window.__taskQueries.some(q=>new URLSearchParams(q).getAll('status').join(',')==='blocked')`,'Blocked uses server status filter',5000);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.filterInbox('hidden needle'))`);
    await waitFor(`window.__taskQueries.some(q=>new URLSearchParams(q).get('q')==='hidden needle') && document.querySelectorAll('#group-table-view tbody .dt-primary').length===1`,'body search reaches source',5000);
