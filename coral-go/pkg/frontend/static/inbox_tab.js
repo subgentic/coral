@@ -62,7 +62,7 @@ function scheduleReviewCounts() {
     countsAsked = true;
     const go = () => importOnce('./review_counts.js').then(m => {
         setReviewCounter(m.countedUnread, m.countSummary);
-        countsRefresh = force => m.refreshCounts(force).then(changed => { if (changed) updateInboxTab(); }).catch(() => {});
+        countsRefresh = m.refreshAttention.bind(null, updateInboxTab);
         countsRefresh();
     }).catch(() => {});
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2000);

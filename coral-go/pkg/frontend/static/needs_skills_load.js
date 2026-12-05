@@ -9,7 +9,7 @@ const byServer = new Map(); // server -> { rows, count }
  *  cannot approve one). `sources` are the computers to read and `urlOf(path, server)` is how a path reaches one (the caller has both). A refused or missing route, or a failed read,
  *  is not "no skills": that computer's rows stay as they were and the Inbox says not everything is shown, naming it (needs_incomplete.js); only a 200 with an empty list is nothing waiting. One computer's failure
  *  marks only its own source. */
-export async function loadPendingSkills({ hub = false, sources = [], urlOf = null } = {}) {
+async function readPendingSkills({ hub = false, sources = [], urlOf = null } = {}) {
     if (hub) {
         const servers = [...new Set((sources || []).filter(s => typeof s === 'string' && s))];
         for (const gone of [...byServer.keys()]) if (!servers.includes(gone)) { byServer.delete(gone); gap('skills', gone, true); } // a computer no longer read has no note either
@@ -32,4 +32,14 @@ export async function loadPendingSkills({ hub = false, sources = [], urlOf = nul
     let rows = null; // a failed read keeps the rows there were
     try { const r = await fetch('/api/skills?status=pending'); if (!r.ok) { gap('skills', 'local', false); if (r.status === 401 || r.status === 403) rows = []; } else { const got = (await r.json()).skills; if (Array.isArray(got)) { rows = got; gap('skills', 'local', true); } else gap('skills', 'local', false); } } catch { gap('skills', 'local', false); }
     return setPending(rows);
+}
+
+// The first-paint count and Inbox can arrive together: share the same read.
+const reads = new Map();
+export function loadPendingSkills(opts = {}) {
+    const key = JSON.stringify([!!opts.hub, opts.sources || []]);
+    if (reads.has(key)) return reads.get(key);
+    const read = readPendingSkills(opts).finally(() => reads.delete(key));
+    reads.set(key, read);
+    return read;
 }
