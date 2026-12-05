@@ -1,9 +1,10 @@
 /* The one filter control (filter_menu.js, task #24554): the Needs you "Kind: All" button, an outline button the height of the search field, its value in bold, on every list page. */
-.filter-menu { display: inline-flex; flex: none; position: relative; }
+.filter-menu { display: inline-flex; flex: none; min-width: 0; position: relative; }
 .filter-menu > .filter-menu-btn, .toolbar-toggle { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: auto; min-height: var(--toolbar-control-h, 32px); padding-block: 0; padding-inline: 10px;
     font-size: var(--fs-md); font-weight: var(--fw-regular); white-space: nowrap; color: var(--text-primary); background: var(--table-surface, var(--bg-elevated)); border: 1px solid var(--control-border); border-radius: var(--radius-md, 6px); opacity: 1;
     transition-property: color, background-color, border-color; } /* colours only: a text-size change takes it at once, as it does the search field (.btn's own transition eased the font) */
-.filter-menu > .filter-menu-btn > b { font-weight: var(--fw-strong); }
+.filter-menu > .filter-menu-btn { min-width: 0; max-width: 100%; }
+.filter-menu > .filter-menu-btn > b { font-weight: var(--fw-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a row that gives it less room cuts the value, not the row */
 .filter-menu-caret { font-size: var(--icon-size); margin-inline-end: -4px; color: var(--text-secondary); }
 .filter-menu > .filter-menu-btn:hover, .toolbar-toggle:hover { border-color: var(--accent); }
 .filter-menu > .filter-menu-btn:focus-visible, .toolbar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
