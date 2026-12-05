@@ -18,7 +18,7 @@ func (h *checkHarness) waitWhy(n int, name, kind, target, reason string) {
 
 func TestAnAgentQueuedInNoLineIsSaidSoAndNobodyElseIsBlamed(t *testing.T) {
 	h, _ := queueHarness(t)
-	h.waitWhy(4, "Backend Dev", "message", "QA Reviewer 2", "static checks queued on cloud-pool") // Backend Dev is in no line and holds nothing
+	h.waitWhy(4, "Backend Dev", "message", "QA Reviewer 2", "static checks queued on mac-heavy") // Backend Dev is in no line and holds nothing
 	h.now = h.now.Add(30 * time.Minute)
 	h.m.scan(context.Background())
 	assert.Empty(t, escalations(t, h), "QA Reviewer 2 is not told anyone waits on them")
@@ -42,5 +42,14 @@ func TestAWaitThatDoesNotSayItIsQueuedIsUnchanged(t *testing.T) {
 	h.now = h.now.Add(30 * time.Minute)
 	h.m.scan(context.Background())
 	assert.Len(t, escalations(t, h), 1)
+	assert.NotContains(t, h.check(), "in no line")
+}
+
+func TestAWaitOnAPersonWithAPlainWordLikeQueueInItsReasonIsUnchanged(t *testing.T) {
+	h, _ := queueHarness(t)
+	h.waitWhy(4, "Backend Dev", "message", "QA Reviewer 2", "your slot in the review queue") // no resource name, no claim command
+	h.now = h.now.Add(30 * time.Minute)
+	h.m.scan(context.Background())
+	assert.Len(t, escalations(t, h), 1, "still a wait on a person")
 	assert.NotContains(t, h.check(), "in no line")
 }

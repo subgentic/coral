@@ -2,6 +2,7 @@ package background
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/pkg/resourcequeue"
@@ -47,16 +48,38 @@ func (m *BoardHealthMonitor) inQueueWait(w board.RegisteredWait, target waitTarg
 	return false
 }
 
-// queuedWords are the words of a wait's reason by which an agent says its run is queued on a resource.
-var queuedWords = regexp.MustCompile(`(?i)\b(queued|in queue|in line|queue|slot|claim(ed)?|go-pool|cloud-pool|cdp-pool|mac-heavy|mac-light|epoch)\b`)
+// claimWords are the words of a wait's reason by which an agent names the claim command itself.
+var claimWords = regexp.MustCompile(`(?i)resource claim|claim --wait|claim --run`)
+
+// saysQueued says whether a wait's reason names a resource line (by its name, as the resources are defined) or the claim command: a plain word like "queue" or "slot" in a wait on a person is not enough.
+func saysQueued(reason string, resources []string) bool {
+	if claimWords.MatchString(reason) {
+		return true
+	}
+	low := strings.ToLower(reason)
+	for _, r := range resources {
+		if r != "" && strings.Contains(low, strings.ToLower(r)) {
+			return true
+		}
+	}
+	return false
+}
 
 // thinksItIsQueued says whether w is a wait of an agent that says its run is queued on a resource while it is in no line and holds no slot (task #24452: a refused or lost claim left two agents waiting 10 to 30
 // minutes, and the check named another agent as the one waited on). The check says so, rather than naming anybody. Without the resource lines it cannot tell, so it says nothing.
 func (m *BoardHealthMonitor) thinksItIsQueued(w board.RegisteredWait) bool {
-	if m.queue == nil || w.Reason == "" || !queuedWords.MatchString(w.Reason) {
+	if m.queue == nil || w.Reason == "" {
 		return false
 	}
-	for _, st := range m.queue() {
+	lines := m.queue()
+	names := make([]string, 0, len(lines))
+	for _, st := range lines {
+		names = append(names, st.Resource.Key)
+	}
+	if !saysQueued(w.Reason, names) {
+		return false
+	}
+	for _, st := range lines {
 		for _, e := range st.Queue {
 			if board.SameIdentity(e.Agent, w.SubscriberID) {
 				return false
