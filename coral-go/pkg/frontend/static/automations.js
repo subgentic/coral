@@ -9,6 +9,8 @@ import { go, note, backIs, currentRoute } from './nav.js';
 import { registerActions, textOf } from './actions.js';
 import { registerGroupSource, openGroupTable, refreshGroupTable } from './sidebar_groups.js';
 import { setHidden } from './dom_write.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('empty_state_card.css'); // Running now's empty card, as Needs you's (task #24555): not in the start CSS
 import { announceNotice } from './notifications.js';
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
@@ -251,7 +253,7 @@ function recentTable(rows, narrowed) {
 function attentionTable(key, rows, narrowed) {
     const f = folderOf(key), failed = key === 'failed';
     return { title: f.label, noun: f.noun, rows,
-        empty: { line: narrowed ? `No ${f.noun[0]} matches the search.` : failed ? 'Nothing has failed.' : 'Nothing is running.', hint: narrowed ? '' : failed ? 'A job or workflow whose last run failed shows here.' : 'A job or workflow with a run going shows here.', ...(narrowed ? {} : firstRun()) },
+        empty: { card: !narrowed && !firstRun().cards, icon: failed ? '' : 'clock', line: narrowed ? `No ${f.noun[0]} matches the search.` : failed ? 'Nothing has failed.' : 'Nothing is running.', hint: narrowed ? '' : failed ? 'A job or workflow whose last run failed shows here.' : 'A job or workflow with a run going shows here.', ...(narrowed ? {} : firstRun()) },
         signature: JSON.stringify([!!firstRun().cards, rows.map(i => [i.kind, i.id, i.name, i.run && i.run.status, i.run && i.run.id, i.kind === 'job' ? nextOf(i.job) : ''])]),
         node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' },
             label: `${f.label}, ${rows.length}`, rows, oneLine: true, resize: true, rowKey: itemKey, rowName: i => i.name, state: stateOf(key), open: openItem,

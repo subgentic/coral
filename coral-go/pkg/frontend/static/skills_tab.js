@@ -19,8 +19,8 @@ const VL = await importOnce('./view_list.js'); // the folders in the sidebar (an
 await loadStyles('skills.css');
 
 const { el } = DT;
-const STATUS = { pending: ['Pending approval', 'goal-state-task-active'], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip()
-const FILTERS = [['', 'All'], ['pending', 'Pending approval'], ['approved', 'Approved'], ['rejected', 'Rejected']];
+const STATUS = { pending: ['To approve', ''], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip(); a skill waiting for the person says 'To approve', as Needs you says it (task #24555)
+const FILTERS = [['', 'All'], ['pending', 'To approve'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const tableState = DT.tableState();
 let rows = [], everyRow = [], folder = '', query = '', showStatus = '', loadError = '', open = null /* { id, data, error, busy, acked, fileShown, opened: Set of the files shown } */;
 

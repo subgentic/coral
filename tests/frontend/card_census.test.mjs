@@ -44,6 +44,7 @@ const NOT_A_CARD = {
     'mb-post-card': 'the board composer: a one-line pill with a send button, not a content card',
     'agent-ui-card': 'a frame for an agent-drawn page: it has no box of its own',
     'session-wf-card': 'only the left edge colour of a session-board-card',
+    'empty-state-card': "Needs you's approved empty-state box (#19833: its padding, radius-xl and icon tile), given to Saved and Running now as the same look (task #24555); Needs you draws it on .empty-state, so it is the empty state's look, not a new card",
 };
 const PAD = { dense: 'var(--card-pad-dense)', regular: 'var(--card-pad)', roomy: 'var(--card-pad-roomy)' };
 

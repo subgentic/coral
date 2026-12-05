@@ -49,7 +49,7 @@ export const starredArtifactsSignature = () => JSON.stringify([state.busy, state
 // An error is visible content too: do not show “Nothing starred yet” beside a failed read.
 export const hasStarredArtifacts = () => state.rows.length > 0 || !!state.error;
 
-const STATE = { approved: 'Approved', denied: 'Denied', 'changes requested': 'Sent back', 'for review': 'For review' };
+const STATE = { approved: 'Approved', denied: 'Denied', 'changes requested': 'Sent back', 'for review': 'To review' };
 /** The approved folder row (#19833): the file's tile, its name, and under it what it is, who made it and the goal and task it belongs to. */
 function folderItem(r, nameButton) {
     const box = DT.el('span', 'inbox-folder-item'), tile = NF.fileTile({ ...r, id: hexOf(r) }, splitKey(r.board_id).server), text = DT.el('span', 'inbox-folder-text'), meta = DT.el('span', 'inbox-folder-meta');
