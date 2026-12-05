@@ -212,6 +212,7 @@ GET /api/launch/where launch
 GET /api/live/links never
 GET /api/live/links/{id}/preview never
 GET /api/member-grants never
+GET /api/merges never
 GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view

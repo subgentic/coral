@@ -63,6 +63,8 @@ func UseBoardOpener(open func(path, key string) (*board.Store, error)) { openBoa
 
 // Server holds dependencies and exposes the HTTP router.
 type Server struct {
+	merges          *routes.MergesHandler // the Merges view (#24502)
+	mergesOnce      sync.Once
 	releaseMu       sync.Mutex         // guards releaseTimers
 	releasing       sync.WaitGroup     // the release timers not yet finished (#20799)
 	releaseTimers   []*time.Timer      // the post-build memory release timers buildBundleFamily set (#20782)

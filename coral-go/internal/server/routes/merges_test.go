@@ -1,0 +1,282 @@
+package routes
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/board/boardtest"
+	"github.com/subgentic/coral/internal/gitutil"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
+)
+
+func mergesGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := gitutil.Command(context.Background(), dir, args...)
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.invalid", "GIT_COMMITTER_NAME=c", "GIT_COMMITTER_EMAIL=c@example.invalid")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	return string(out)
+}
+
+func mergesCommit(t *testing.T, dir, file string) string {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0o644))
+	mergesGit(t, dir, "add", file)
+	mergesGit(t, dir, "commit", "-q", "-m", "work on "+file)
+	out := mergesGit(t, dir, "rev-parse", "HEAD")
+	return out[:len(out)-1]
+}
+
+type mergesEnv struct {
+	srv  *httptest.Server
+	bs   *board.Store
+	ss   *store.SessionStore
+	repo string
+}
+
+// queue makes a queue over the env's repository (or over dir), naming the teams it covers ("" none: every team that works there).
+func (e *mergesEnv) queue(t *testing.T, name, dir string, teams ...string) int64 {
+	t.Helper()
+	q, err := e.bs.CreateMergeQueue(context.Background(), board.MergeQueue{Name: name, Repo: dir, Teams: teams, CreatedBy: "Operator"})
+	require.NoError(t, err)
+	return q.ID
+}
+
+// mergesApprove makes an approved task on the board whose author submitted head (it may be empty).
+func (e *mergesEnv) approve(t *testing.T, title, head string) int64 {
+	return e.approveOn(t, "mt", title, head)
+}
+
+func (e *mergesEnv) approveOn(t *testing.T, project, title, head string) int64 {
+	t.Helper()
+	ctx := context.Background()
+	for name, role := range map[string]string{"lead": "Orchestrator", "worker": "Developer", "rev": "QA"} {
+		_, _ = e.bs.Subscribe(ctx, project, name, role, project+name+"-session", nil, "all")
+	}
+	task, err := e.bs.CreateTask(ctx, project, title, "", "medium", "lead", "worker")
+	require.NoError(t, err)
+	_, err = e.bs.ClaimTask(ctx, project, "worker", task.ID)
+	require.NoError(t, err)
+	_, err = e.bs.SubmitCompletionReviewAtHead(ctx, project, task.ID, "worker", "done", "", "review pending", nil, nil, "", head)
+	require.NoError(t, err)
+	_, _, err = e.bs.HandToOrchestrator(ctx, project, task.ID, "worker")
+	require.NoError(t, err)
+	_, _, err = e.bs.DelegateReview(ctx, project, task.ID, "lead", []string{"rev"})
+	require.NoError(t, err)
+	_, err = e.bs.ApproveReview(ctx, project, task.ID, "rev", "", 0)
+	require.NoError(t, err)
+	return task.ID
+}
+
+func newMergesEnv(t *testing.T, withRepo bool) *mergesEnv {
+	t.Helper()
+	bs, err := boardtest.Open(filepath.Join(t.TempDir(), "board.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { bs.Close() })
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "sessions.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	e := &mergesEnv{bs: bs, ss: store.NewSessionStore(db)}
+	if withRepo {
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+		e.repo = dir
+		mergesGit(t, dir, "init", "-q", "-b", "main")
+	}
+	h := NewMergesHandler(bs, e.ss)
+	r := chi.NewRouter()
+	r.Get("/api/merges", h.Merges)
+	e.srv = httptest.NewServer(r)
+	t.Cleanup(e.srv.Close)
+	return e
+}
+
+type mergesReply struct {
+	Queue  *mergesQueue     `json:"queue"`
+	Queues []mergesQueueRef `json:"queues"`
+	Next   string           `json:"next_version"`
+	Groups []mergesGroup    `json:"releases"`
+	Rows   []mergesRow      `json:"rows"`
+	Capped bool             `json:"capped"`
+}
+
+// sessionOn puts a live agent of a team in dir.
+func (e *mergesEnv) sessionOn(t *testing.T, team, dir, id string) {
+	t.Helper()
+	require.NoError(t, e.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: id, AgentName: "w-" + team, AgentType: "claude", WorkingDir: dir, BoardName: &team}))
+}
+
+func (e *mergesEnv) read(t *testing.T, query string) (int, mergesReply) {
+	t.Helper()
+	resp, err := http.Get(e.srv.URL + "/api/merges" + query)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var out mergesReply
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
+func TestMergesSaysLandedUnlandedAndReleased(t *testing.T) {
+	e := newMergesEnv(t, true)
+	released := mergesCommit(t, e.repo, "a.txt")
+	mergesGit(t, e.repo, "tag", "v2.1.29")
+	landed := mergesCommit(t, e.repo, "b.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side")
+	side := mergesCommit(t, e.repo, "c.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	e.approve(t, "released work", released)
+	e.approve(t, "landed work", landed)
+	e.approve(t, "side work", side)
+	e.queue(t, "Main", e.repo, "mt")
+
+	code, got := e.read(t, "")
+	require.Equal(t, 200, code)
+	require.NotNil(t, got.Queue)
+	assert.Equal(t, "main", got.Queue.Repository.Branch)
+	assert.True(t, got.Queue.Repository.Available)
+	assert.Equal(t, "v2.1.30", got.Next, "the next version is the latest release tag with its patch raised")
+	require.Len(t, got.Rows, 3)
+	by := map[string]mergesRow{}
+	for _, r := range got.Rows {
+		by[r.Title] = r
+	}
+	assert.Equal(t, "yes", by["released work"].Landed.State)
+	assert.Equal(t, mergesRelease{State: "released", Version: "v2.1.29"}, by["released work"].Release)
+	assert.Equal(t, "yes", by["landed work"].Landed.State)
+	assert.Equal(t, mergesRelease{State: "next", Version: "v2.1.30"}, by["landed work"].Release, "landed, in no tag yet: the next version")
+	assert.Equal(t, "no", by["side work"].Landed.State, "a commit that is not on main is not landed")
+	assert.Equal(t, "none", by["side work"].Release.State)
+	assert.Equal(t, "worker", by["landed work"].Author)
+	require.Len(t, by["landed work"].Reviewers, 1)
+	assert.Equal(t, "approved", by["landed work"].Reviewers[0].Verdict)
+	assert.Equal(t, "mt", by["landed work"].Board)
+	var order []string
+	for _, g := range got.Groups {
+		order = append(order, g.State+" "+g.Version)
+	}
+	assert.Equal(t, []string{"next v2.1.30", "released v2.1.29", "none "}, order, "the next version first, then the released, then not landed")
+}
+
+func TestMergesIsUnknownNotNoWhenGitCannotAnswer(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "a.txt")
+	e.approve(t, "no commit named", "")
+	e.approve(t, "commit missing here", "0123456789abcdef0123456789abcdef01234567")
+	e.queue(t, "Main", e.repo, "mt")
+	_, got := e.read(t, "")
+	require.Len(t, got.Rows, 2)
+	for _, r := range got.Rows {
+		assert.Equal(t, "unknown", r.Landed.State, r.Title)
+		assert.NotEmpty(t, r.Landed.Error, r.Title)
+		assert.Equal(t, "unknown", r.Release.State, r.Title)
+	}
+
+	none := newMergesEnv(t, false)
+	none.approve(t, "anything", "0123456789abcdef0123456789abcdef01234567")
+	none.queue(t, "Elsewhere", filepath.Join(t.TempDir(), "missing"), "mt") // a folder that is no repository
+	code, got := none.read(t, "")
+	require.Equal(t, 200, code, "git trouble is per row, never a failed read")
+	assert.False(t, got.Queue.Repository.Available)
+	assert.NotEmpty(t, got.Queue.Repository.Reason)
+	assert.Equal(t, "unknown", got.Rows[0].Landed.State)
+	assert.NotEmpty(t, got.Rows[0].Landed.Error)
+}
+
+func TestMergesHasNoQueueUntilOneIsMadeAndNoDefault(t *testing.T) {
+	e := newMergesEnv(t, true)
+	e.approve(t, "approved work", mergesCommit(t, e.repo, "a.txt"))
+	code, got := e.read(t, "")
+	assert.Equal(t, 200, code)
+	assert.Nil(t, got.Queue, "no queue is made for a team: only one the Operator asked for")
+	assert.Empty(t, got.Queues)
+	assert.Empty(t, got.Rows, "and no rows without a queue")
+	resp, err := http.Get(e.srv.URL + "/api/merges")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var raw map[string]json.RawMessage
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&raw))
+	assert.JSONEq(t, "null", string(raw["queue"]))
+	assert.JSONEq(t, "[]", string(raw["queues"]))
+	assert.JSONEq(t, "[]", string(raw["rows"]))
+}
+
+func TestMergesOneQueueTakesApprovedTasksFromTwoTeams(t *testing.T) {
+	e := newMergesEnv(t, true)
+	a := mergesCommit(t, e.repo, "a.txt")
+	b := mergesCommit(t, e.repo, "b.txt")
+	e.approveOn(t, "alpha", "alpha work", a)
+	e.approveOn(t, "beta", "beta work", b)
+	e.approveOn(t, "gamma", "other repo's work", "0123456789abcdef0123456789abcdef01234567")
+	e.sessionOn(t, "alpha", e.repo, "0000002a-3864-4864-8864-00000000002a")
+	e.sessionOn(t, "beta", e.repo, "0000002b-3864-4864-8864-00000000002b")
+	other := t.TempDir()
+	mergesGit(t, other, "init", "-q", "-b", "main")
+	e.sessionOn(t, "gamma", other, "0000002c-3864-4864-8864-00000000002c")
+	id := e.queue(t, "Main", e.repo) // no teams named: every team whose agents work in the repository
+	_, got := e.read(t, "?queue="+strconv.FormatInt(id, 10))
+	require.NotNil(t, got.Queue)
+	assert.Equal(t, []string{"alpha", "beta"}, got.Queue.CoveredTeams, "gamma works in another repository")
+	teams := map[string]string{}
+	for _, r := range got.Rows {
+		teams[r.Title] = r.Board
+		assert.Equal(t, "yes", r.Landed.State)
+	}
+	assert.Equal(t, map[string]string{"alpha work": "alpha", "beta work": "beta"}, teams)
+
+	named := e.queue(t, "Only beta", e.repo, "beta") // a chosen list of teams
+	_, got = e.read(t, "?queue="+strconv.FormatInt(named, 10))
+	require.Len(t, got.Rows, 1)
+	assert.Equal(t, "beta", got.Rows[0].Board)
+	assert.Len(t, got.Queues, 2, "every queue is listed for a picker")
+}
+
+func TestMergesUnknownQueueIs404(t *testing.T) {
+	e := newMergesEnv(t, true)
+	e.queue(t, "Main", e.repo)
+	for _, q := range []string{"?queue=99", "?queue=abc"} {
+		code, _ := e.read(t, q)
+		assert.Equal(t, http.StatusNotFound, code, q)
+	}
+}
+
+func TestMergesIgnoresTasksNotApproved(t *testing.T) {
+	e := newMergesEnv(t, true)
+	head := mergesCommit(t, e.repo, "a.txt")
+	ctx := context.Background()
+	for name, role := range map[string]string{"lead": "Orchestrator", "worker": "Developer", "rev": "QA"} {
+		_, err := e.bs.Subscribe(ctx, "mt", name, role, name+"-s", nil, "all")
+		require.NoError(t, err)
+	}
+	task, err := e.bs.CreateTask(ctx, "mt", "still in review", "", "medium", "lead", "worker")
+	require.NoError(t, err)
+	_, err = e.bs.ClaimTask(ctx, "mt", "worker", task.ID)
+	require.NoError(t, err)
+	_, err = e.bs.SubmitCompletionReviewAtHead(ctx, "mt", task.ID, "worker", "done", "", "review pending", nil, nil, "", head)
+	require.NoError(t, err)
+	e.queue(t, "Main", e.repo, "mt")
+	_, got := e.read(t, "")
+	assert.Empty(t, got.Rows, "a task in review is not an approved merge")
+}
+
+func TestMergesQueueCarriesItsDefinitionWithDefaultsFilledIn(t *testing.T) {
+	e := newMergesEnv(t, true)
+	q, err := e.bs.CreateMergeQueue(context.Background(), board.MergeQueue{Name: "Release train", Repo: e.repo, Definition: board.MergeQueueDefinition{Stages: map[string]string{"waiting": "In line"}}})
+	require.NoError(t, err)
+	_, got := e.read(t, "?queue="+strconv.FormatInt(q.ID, 10))
+	assert.Equal(t, "Release train", got.Queue.Name)
+	assert.Equal(t, "In line", got.Queue.Definition.Stages["waiting"])
+	assert.Equal(t, "Landed", got.Queue.Definition.Stages["landed"], "a word the queue does not set keeps its default")
+	assert.Equal(t, "Task", got.Queue.Definition.Columns["task"])
+}
