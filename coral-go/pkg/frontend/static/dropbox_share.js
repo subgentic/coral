@@ -336,7 +336,16 @@ function form(f, info, send, whatText) {
     const linkWords = mk('span'); linkOK.append(linkTick, linkWords);
     const secretOK = mk('label', 'dropbox-share-tick'); const secretTick = mk('input'); secretTick.type = 'checkbox'; secretTick.id = `${idb}-secret-ok`;
     secretOK.append(secretTick, mk('span', null, 'This file looks like it contains a key or token. Share it by link anyway.'));
-    f.body.append(nameL, name, meta, group, peopleBox, linkOK, secretOK);
+    const notice = (tick) => {
+        const error = mk('p', 'field-error'); error.id = `${tick.id}-error`; error.setAttribute('role', 'alert'); error.hidden = true;
+        return error;
+    };
+    const linkError = notice(linkTick), secretError = notice(secretTick);
+    const clearNotice = (tick, error) => { sayIt(error, ''); tick.removeAttribute('aria-describedby'); };
+    const requireTick = (tick, error, words) => {
+        sayIt(error, words); tick.setAttribute('aria-describedby', error.id); tick.focus();
+    };
+    f.body.append(nameL, name, meta, group, peopleBox, linkOK, linkError, secretOK, secretError);
     const go = primary('Share', null);
     f.acts.replaceChildren(btn('Cancel', 'btn', close), go);
 
@@ -349,14 +358,27 @@ function form(f, info, send, whatText) {
         linkWords.textContent = a === 'team' ? `I understand anyone in ${info.team || 'my team'} who has the link can open it.` : 'I understand anyone with the link can open and download this file.';
         const n = parseEmails().length;
         go.textContent = a === 'people' ? (n ? `Share with ${n} ${n === 1 ? 'person' : 'people'}` : 'Share with people') : a === 'team' ? 'Create team link' : 'Create public link';
-        go.disabled = link ? (!linkTick.checked || (info.secret && !secretTick.checked)) : n === 0;
+        go.disabled = !link && n === 0;
+        go.setAttribute('aria-disabled', String(link && (!linkTick.checked || (info.secret && !secretTick.checked))));
+        if (!link || linkTick.checked) clearNotice(linkTick, linkError);
+        if (!link || secretTick.checked) clearNotice(secretTick, secretError);
     };
-    for (const r of Object.values(radios)) r.addEventListener('change', () => { linkTick.checked = false; secretTick.checked = false; sync(); });
+    for (const r of Object.values(radios)) r.addEventListener('change', () => { linkTick.checked = false; secretTick.checked = false; clearNotice(linkTick, linkError); clearNotice(secretTick, secretError); sync(); });
     emails.addEventListener('input', sync); linkTick.addEventListener('change', sync); secretTick.addEventListener('change', sync);
     sync();
     go.addEventListener('click', async () => {
         sayIt(f.say, '');
         const a = aud(), list = parseEmails();
+        if (a !== 'people') {
+            if (!linkTick.checked) {
+                requireTick(linkTick, linkError, a === 'team' ? `Tick the box to confirm anyone in ${info.team || 'your team'} with the link can open this file.` : 'Tick the box to confirm anyone with the link can open this file.');
+                return;
+            }
+            if (info.secret && !secretTick.checked) {
+                requireTick(secretTick, secretError, 'Tick the key or token box to confirm you want to share this file by link anyway.');
+                return;
+            }
+        }
         if (a === 'people') {
             const bad = list.find(e => !EMAIL_RE.test(e));
             if (bad) { sayIt(f.say, `“${bad.slice(0, 80)}” is not an email address.`); emails.focus(); return; }

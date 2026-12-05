@@ -62,3 +62,6 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 #settings-dropbox-key-row .settings-dropbox-quiet { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
 #settings-dropbox-key-row .settings-dropbox-quiet:hover { color: var(--text-primary); }
 @media (pointer: coarse) { #settings-dropbox-key-row .settings-dropbox-quiet { min-height: var(--control-touch-height, 44px); } }
+
+/* Consent stays pressable so an unticked press can explain the required box. */
+.dropbox-share-dialog .btn[aria-disabled="true"], .dropbox-share-dialog .btn[aria-disabled="true"]:hover { background: transparent; border-color: var(--border); color: var(--text-muted); }

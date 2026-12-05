@@ -69,7 +69,7 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             await ev(`(() => { const t = document.getElementById('dropbox-share-emails'); t.value = 'ana@example.com, sam@example.com'; t.dispatchEvent(new Event('input')); return true; })()`);
 
             await ev(`(() => { const r = document.querySelector('#dropbox-share-dialog input[value="public"]'); r.click(); return true; })()`);
-            check(`${tag}: a public link waits for its box`, await ev(`${go}.disabled && ${go}.textContent === 'Create public link'`));
+            check(`${tag}: a public link waits for its box`, await ev(`!${go}.disabled && ${go}.getAttribute('aria-disabled') === 'true' && ${go}.textContent === 'Create public link'`));
             check(`${tag}: the box is not ticked`, !(await ev(`document.getElementById('dropbox-share-link-ok').checked`)));
             await ev(`document.getElementById('dropbox-share-link-ok').click(); true`);
             check(`${tag}: ticked, the press is offered`, !(await ev(`${go}.disabled`)));
