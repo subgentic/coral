@@ -390,7 +390,9 @@ func (h *TokenUsageHandler) UsageTimeSeries(w http.ResponseWriter, r *http.Reque
 		}
 		until = t.UTC().Format("2006-01-02T15:04:05.000Z")
 	}
-	win, werr := parseAnalyticsWindow(q, time.Now()) // the Analytics page's Custom range (task #24395): from and to are since and until
+	// a plain now: the generator follows a call with no parentheses in its arguments (task #24395)
+	now := time.Now()
+	win, werr := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to are since and until
 	if werr != nil {
 		errBadRequest(w, werr.Error())
 		return
@@ -546,7 +548,9 @@ func (h *TokenUsageHandler) UsageSummaryByBranch(w http.ResponseWriter, r *http.
 // UsageSummaryByBoard returns per-board/team usage breakdown.
 // GET /api/token-usage/by-team?since=...
 func (h *TokenUsageHandler) UsageSummaryByBoard(w http.ResponseWriter, r *http.Request) {
-	since, until, ok := usageWindowParams(w, r.URL.Query()) // task #24395
+	// a plain q, not r.URL.Query(): tools/gen_route_queries.py follows a call only when its arguments have no parentheses, and lists from and to for the tunnel through it (task #24395)
+	q := r.URL.Query()
+	since, until, ok := usageWindowParams(w, q) // task #24395
 	if !ok {
 		return
 	}

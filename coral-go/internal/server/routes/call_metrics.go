@@ -40,7 +40,9 @@ func (h *CallMetricsHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	since, until := now.Add(-time.Duration(hours)*time.Hour), time.Time{}
 	// from and to (the Analytics page's Custom range, task #24395) are the window instead, its start never before the rows kept; hours then says how much of it is kept.
-	win, werr := parseAnalyticsWindow(r.URL.Query(), now)
+	// a plain q, not r.URL.Query(): tools/gen_route_queries.py follows a call only when its arguments have no parentheses, and lists from and to for the tunnel through it (task #24395)
+	q := r.URL.Query()
+	win, werr := parseAnalyticsWindow(q, now)
 	if werr != nil {
 		errBadRequest(w, werr.Error())
 		return

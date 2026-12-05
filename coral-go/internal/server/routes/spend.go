@@ -215,7 +215,9 @@ func spendRange(w http.ResponseWriter, r *http.Request, now time.Time) (string, 
 			return "", analyticsWindow{}, false
 		}
 	}
-	win, err := parseAnalyticsWindow(r.URL.Query(), now)
+	// a plain q, not r.URL.Query(): tools/gen_route_queries.py follows a call only when its arguments have no parentheses, and lists from and to for the tunnel through it (task #24395)
+	q := r.URL.Query()
+	win, err := parseAnalyticsWindow(q, now)
 	if err != nil {
 		errBadRequest(w, err.Error())
 		return "", analyticsWindow{}, false

@@ -85,7 +85,9 @@ func windowDays(w analyticsWindow) int {
 // usageWindowParams is a token-usage read's window: the old since with no end, or from and to as the store's since and until (until in the store's own form,
 // 2006-01-02T15:04:05 UTC, which sorts before every stamp of that second). A bad from or to is answered here as a bad request.
 func usageWindowParams(w http.ResponseWriter, q url.Values) (since, until string, ok bool) {
-	win, err := parseAnalyticsWindow(q, time.Now())
+	// a plain now: tools/gen_route_queries.py follows a call only when its arguments have no parentheses, so the routes that call this list from and to (task #24395)
+	now := time.Now()
+	win, err := parseAnalyticsWindow(q, now)
 	if err != nil {
 		errBadRequest(w, err.Error())
 		return "", "", false

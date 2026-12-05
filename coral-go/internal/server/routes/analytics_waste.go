@@ -53,7 +53,9 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 		now = h.now()
 	}
 	since, end, until := now.AddDate(0, 0, -days), now, ""
-	win, werr := parseAnalyticsWindow(r.URL.Query(), now) // the Analytics page's Custom range (task #24395): from and to replace days
+	// a plain q, not r.URL.Query(): tools/gen_route_queries.py follows a call only when its arguments have no parentheses, and lists from and to for the tunnel through it (task #24395)
+	q := r.URL.Query()
+	win, werr := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace days
 	if werr != nil {
 		errBadRequest(w, werr.Error())
 		return
