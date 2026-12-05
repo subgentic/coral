@@ -9,7 +9,7 @@ export const shortcutList = (mac = onMac()) => {
     const c = mac ? 'Cmd+' : 'Ctrl+', o = mac ? 'Option' : 'Alt';
     return [[mac ? 'Cmd+Option+N' : 'Alt+N', 'New agent', 'Navigation'], [`${c}P or ${c}K`, 'Jump to an agent, chat, team or goal', 'Navigation'], [`${c}Shift+P or F1`, 'The command list', 'Navigation'], [`${c},`, 'Settings', 'Navigation'], [`${c}B`, 'Show or hide the sidebar', 'Navigation'],
         [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
-        ['?', 'Show these shortcuts', 'Dialogs'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Stop a reply (empty message box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
+        ['?', 'Show these shortcuts', 'Dialogs'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Stop a reply (empty message box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search'], [`${c}Shift+Up or Down`, 'Previous or next message you sent in a chat (from an empty message box too)', 'Chat']];
 };
 
 const typing = t => !!t && t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="dialog"], .modal');
@@ -59,6 +59,8 @@ export function wireShortcuts() {
             if (!dialogOpen()) { e.preventDefault(); toggleTerminal(); }
             return;
         }
+        // The person's own messages in a chat (task #24560): Cmd/Ctrl+Shift+Up and Down, since Alt+Up and Down are the agents; from the message box only while it is empty, so a message being typed keeps its cursor keys
+        if (cmd && e.shiftKey && !e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && (!typing(e.target) || (inMessageBox(e.target) && !e.target.value.trim()))) return to(() => importOnce('./chat_my_messages.js').then(m => m.jumpMine(e.key === 'ArrowDown' ? 1 : -1)));
         if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing(e.target)) return to(() => navKeys().then(m => { const d = e.key === 'ArrowDown' ? 1 : -1; return e.shiftKey ? m.moveTeam(d) : m.moveAgent(d); }));
         if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && tabKeysOn() && !(isMacTabKey(e) ? e.target.closest?.('[role="dialog"], .modal') : typing(e.target)) && !dialogOpen()) { e.preventDefault(); return navKeys().then(m => m.openTab(+e.key)); } // on a Mac from a field and the terminal too (task #23277); Ctrl+digit elsewhere not while typing, where a terminal program may want it
         if (e.altKey && (e.ctrlKey !== e.metaKey) && !e.shiftKey && e.code === 'KeyN' && onMac()) { // Cmd+Option+N (the key a Mac's list shows) and Ctrl+Option+N // Ctrl+Option+N: on a Mac the one way from the message box, since Option+N there is the tilde dead key (#10253); from a terminal or a dialog it does nothing, as Alt+N

@@ -31,6 +31,11 @@ function syncButtons() {
     else if (win.hi >= win.total && later) later.remove();
 }
 
+/** True while older messages of the open past chat are not loaded (task #24560: the jump to the person's previous message loads them). */
+export const historyHasEarlier = () => !!win && win.lo > 0;
+/** Load the page before the ones shown. */
+export const loadEarlierHistory = () => loadEarlier();
+
 async function loadEarlier() {
     const w = win;
     if (!w || w.busy || w.lo <= 0) return;

@@ -299,6 +299,7 @@
 .chat-search-hit mark { background:color-mix(in srgb, var(--accent-secondary) 45%, transparent); color:var(--text-primary); font-weight:var(--fw-strong); border-radius:2px; padding:0 2px; }
 .chat-search-status { padding:10px; color:var(--text-secondary); font-size: var(--fs-base); }
 .chat-search-target { outline:2px solid var(--accent-secondary); outline-offset:3px; }
+.chat-mine-target { outline:2px solid var(--accent-secondary); outline-offset:3px; } /* the person's own message the jump keys went to (task #24560): marked for 1.6 s */
 
 /* A named source for linked-computer history, including the phone sidebar. */
 .history-computer-row { display: flex; margin: 0; padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--border); } /* its own full-width row directly under the header, so the header's icons keep their places: whose chats the list shows is not behind Display options (#7443) */
