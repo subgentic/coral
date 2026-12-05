@@ -28,7 +28,8 @@ const TEAM = `qa-doing-${Date.now() % 100000}`;
                 return R(u, o); }; return true; })()`);
             await openTeam(ev, waitFor, TEAM); await settle(500);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
-            const near = `(() => { const L = document.body.innerText.split('\\n').map(x => x.trim()).filter(Boolean); const i = L.findIndex((x, k) => x === 'Backend Dev' && /^#\\d/.test(L[k + 1] || '')); return i < 0 ? '' : L.slice(i, i + 4).join(' | '); })()`;
+            // Rows 4 (83287c5e78): a row's cells no longer come in page order after its name (status and agent sit between), so read Backend Dev's own row. Was: the four page lines after 'Backend Dev' when the next starts with '#'.
+            const near = `(() => { const r = [...document.querySelectorAll('#team-panel-agents .ir-row')].find(x => x.querySelector('.ir-name')?.textContent.trim() === 'Backend Dev'); return r ? r.innerText.split('\\n').map(x => x.trim()).filter(Boolean).join(' | ') : ''; })()`;
             await waitFor(`/#(3|5)\\b/.test(${near})`, `${at}Backend Dev's Doing text`, 8000);
             const row = await ev(near);
             check(/#5\b/.test(row) && !/#3\b/.test(row), `${at}Doing is the task in progress (#5), not the queued #3: ${row}`);

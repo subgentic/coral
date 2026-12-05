@@ -28,7 +28,8 @@ const TEAM = `qa-model-${Date.now() % 100000}`;
             await openTeam(ev, waitFor, TEAM); await settle(500);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
             await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 3`, `${at}the three agents`, { timeout: 8000 });
-            const grid = await ev(`(() => ({ heads: [...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/\\s+/g, ' ')),
+            if (!mobile) { await ev(`document.documentElement.dataset.rowSize = 'compact'; true`); await settle(300); } // Rows 4 (83287c5e78): the sortable header row shows in Compact only; Normal has none
+            const grid = await ev(`(() => ({ heads: [...document.querySelectorAll('.ir-head [data-col]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/\\s+/g, ' ')),
                 rows: [...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ')), wide: document.documentElement.scrollWidth > innerWidth + 1 }))()`);
             if (!mobile) {
                 check(grid.heads.some(x => /^Model/.test(x)) && !grid.heads.some(x => /^Provider/.test(x)), `${at}Model is a column and Provider is not (the model chip carries it): ${JSON.stringify(grid.heads)}`);
@@ -37,7 +38,7 @@ const TEAM = `qa-model-${Date.now() % 100000}`;
                 check(/Sonnet 4\.5/.test(row('Backend Dev')), `${at}Backend Dev runs Sonnet 4.5: ${row('Backend Dev')}`);
                 check(!/Opus|Sonnet/.test(row('Old Timer')), `${at}an ended agent names no model: ${row('Old Timer')}`);
                 const names = () => ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Old Timer/) || [''])[0])`);
-                const clickHead = () => ev(`(() => { const th = [...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).find(h => h.textContent.trim().startsWith('Model')); (th.querySelector('button.ir-sort') || th).click(); return true; })()`);
+                const clickHead = () => ev(`(() => { const th = [...document.querySelectorAll('.ir-head [data-col]')].filter(h => h.getClientRects().length).find(h => h.textContent.trim().startsWith('Model')); (th.querySelector('button.ir-sort') || th).click(); return true; })()`);
                 await clickHead(); await settle(300); const o1 = await names(); await clickHead(); await settle(300); const o2 = await names();
                 check(JSON.stringify(o1) !== JSON.stringify(o2), `${at}Model sorts both ways: ${JSON.stringify([o1, o2])}`);
                 // #18160 (QA5 INFO on #16671): a sort works out each agent's model once per drawing, not on every compare. Reads of a live session's model during one more click on the header
