@@ -53,3 +53,26 @@
     .branches-detail-body { margin-left:12px; }
     .branches-commits li { flex-wrap:wrap; }
 }
+
+/* A dock is narrow even in a wide window. Give its text full rows instead of
+   reserving the desktop agent/status/time columns beside a zero-width title. */
+.branches-repo { container-type:inline-size; }
+@container (max-width: 440px) {
+    .branches-heading .branches-remote { flex-basis:100%; max-width:100%; min-width:0; }
+    .branches-heading .branches-base { flex:1 1 14ch; min-width:0; margin-left:0; overflow-wrap:anywhere; }
+    .branches-heading .branches-count { display:block; flex:none; }
+    .branches-list .branches-row { grid-template-columns:[kind] 24px [main] minmax(0,1fr) [fold] 44px [end]; row-gap:6px; }
+    .branches-list .branches-row > :is(.ir-sel,.ir-rail) { display:none; }
+    .branches-list .branches-row > :is(.ir-main,.ir-side) { display:contents; }
+    .branches-list .branches-row > .ir-kind { grid-column:kind; grid-row:1; }
+    .branches-list .branches-row > .ir-main > .ir-title { grid-column:kind / end; grid-row:2; margin:0; flex-wrap:nowrap; }
+    :root .branches-list .branches-row > .ir-main > .ir-title > .ir-name { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    :root .ir-list.branches-list .ir-row.branches-row > .ir-main > :is(.ir-title,.ir-context) { margin-right:0; }
+    .branches-list .branches-row > .ir-main > .ir-context { grid-column:kind / end; grid-row:3; margin:0; }
+    .branches-list .branches-row > .ir-side > .ir-agent { grid-column:main / fold; grid-row:1; justify-self:start; margin:0; padding:0; min-width:0; max-width:100%; }
+    .branches-list .branches-stack { max-width:100%; white-space:nowrap; }
+    :root .ir-list.branches-list:not(.ir-table) .branches-row > .ir-side > .ir-status { grid-column:kind / end; grid-row:4; justify-self:start; justify-content:flex-start; }
+    .branches-list .branches-row > .ir-side > .ir-actions { grid-column:kind / end; grid-row:5; display:flex; visibility:visible; max-width:100%; justify-self:end; flex-wrap:wrap; }
+    .branches-list .branches-row :is(.ir-more,.ir-fold:not(:empty)) { position:static; margin:0; }
+    .branches-list .branches-row > .ir-side > .ir-fold { grid-column:fold; grid-row:1; }
+}
