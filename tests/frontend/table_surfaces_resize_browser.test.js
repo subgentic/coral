@@ -11,7 +11,7 @@ const BASE = require('./test_base').BASE;
     const widths = () => ev(`Object.fromEntries([...document.querySelectorAll('${select} th[data-key]')].filter(h=>h.getClientRects().length).map(h=>[h.dataset.key,Math.round(h.getBoundingClientRect().width)]))`);
     const sort = () => ev(`JSON.stringify([...document.querySelectorAll('${select} th[aria-sort]')].map(h=>[h.dataset.key,h.getAttribute('aria-sort')]))`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [name, entry] of Object.entries(CASES)) {
             const setup = typeof entry === 'string' ? entry : entry.setup; select = typeof entry === 'string' ? '#resize-fixture' : entry.selector;
             if (process.env.CORAL_RESIZE_CASE && !process.env.CORAL_RESIZE_CASE.split(',').includes(name)) continue;

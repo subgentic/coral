@@ -3,7 +3,8 @@
 .tasks-rows .ir-files { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
 .tasks-rows .ir-files .material-icons { font-size: var(--icon-inline-size); }
 .tasks-rows .ir-files:hover { color: var(--text-primary); }
-.tasks-rows.tasks-no-goal [data-col=goal] { display: none; } /* the Goal column is dropped when the list is narrow (its track goes with it) */
+.tasks-rows.tasks-no-goal [data-col=goal] { display: none; }
+:root[data-row-size=compact] .tasks-rows.tasks-no-goal :is(.ir-row.ir-mode-row, .ir-mode-head) .ir-mode-field[data-col=goal] { display: none; } /* the Compact rows' own display wins over the rule above */ /* the Goal column is dropped when the list is narrow (its track goes with it) */
 .tasks-rows.ir-table [data-col=agent], .tasks-rows.ir-table [data-ir-ctl=agent] { min-width: 0; max-width: 100%; overflow: hidden; } /* the agent stays inside its 8.5 rem track: a long name is cut with the ellipsis the name already has */
 /* mock v4 (UI/UX's 8 MUSTs, task #22591) */
 /* the toolbar: no Filters icon (mock v4 has none) (the magnifier is task #22605's) */

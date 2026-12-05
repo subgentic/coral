@@ -120,7 +120,7 @@ const contrast = (a, b) => {
     try {
         await Promise.all([Page.enable(), Network.enable()]);
         await Network.setBypassServiceWorker({ bypass: true });
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: CLOUD_PRELOAD });
         await cloudMode(true);
         const { themeJs } = require('./helpers/theme');

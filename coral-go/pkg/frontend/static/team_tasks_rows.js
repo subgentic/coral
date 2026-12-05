@@ -68,6 +68,7 @@ export function taskRows(rows, o) {
         const setCols = (narrow) => {
             const tracks = ['minmax(15rem, 2.4fr)', ...(noGoal || narrow ? [] : ['minmax(10rem, 1.3fr)']), '4.5rem', 'minmax(5rem, 8.5rem)', '114px', '62px', ...(grouped ? ['var(--ir-fold-cw)'] : [])];
             list.style.setProperty('--ir-cols', `var(--ir-sel-cw) ${tracks.join(' ')}`);
+            if (!noGoal) list.style.setProperty('--ir-mode-template', `var(--ir-sel-cw) 20px minmax(13rem, 2.4fr) ${narrow ? '0px' : 'minmax(10rem, 1.3fr)'} ${narrow ? '4rem minmax(4rem, 8.5rem) 100px' : '4.5rem minmax(4.5rem, 8.5rem) 114px'} 62px 26px`); // Compact rows (the native row modes) place each cell in its column by index, so a dropped Goal keeps a zero track: the Task keeps its room and the list does not scroll sideways at 1024
             list.classList.toggle('tasks-no-goal', !noGoal && narrow);
         };
         setCols(false);
