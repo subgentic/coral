@@ -22,7 +22,10 @@ const BASE = require('./test_base').BASE;
    await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length===14`,'jobs',15000);
    await ev(framesJs(5));
    const searches=await ev(`[...document.querySelectorAll('input[type=search]')].filter(e=>e.getClientRects().length).map(e=>e.placeholder)`);
-   if(width===390)checks.push(['Automations has one search',searches.length===1,searches]);
+   if(width===390){checks.push(['Automations has one search',searches.length===1,searches]);
+    const header=await ev(`(()=>{const row=document.querySelector('#group-table-view .page-header'),head=row.querySelector('.inbox-folder-head'),more=row.querySelector('.page-header-more'),filter=row.querySelector('.list-bar-toggle');return [head,more,filter].map(e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height,cy:r.top+r.height/2};});})()`);
+    checks.push(['More and Filters inline with visible folder header',header.every(r=>r.w>10&&r.h>10)&&Math.max(...header.map(r=>r.cy))-Math.min(...header.map(r=>r.cy))<3,header]);
+   }
    await shot('automations-'+width);
    if(width===390){
     const end=await ev(`(async()=>{const last=[...document.querySelectorAll('#group-table-view button.dt-primary')].at(-1);let sc=last.parentElement;while(sc&&!(sc.scrollHeight>sc.clientHeight+4&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;sc=sc||document.scrollingElement;sc.scrollTop=sc.scrollHeight;await ${framesJs(2)};const row=last.closest('.dt-row,.ir-row,tr')||last;return {rowBottom:row.getBoundingClientRect().bottom,fabTop:document.getElementById('phone-fab').getBoundingClientRect().top};})()`);
