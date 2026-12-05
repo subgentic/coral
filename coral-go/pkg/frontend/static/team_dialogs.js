@@ -453,6 +453,7 @@ async function _checkTeamGitDir() {
         const resp = await serverFetch(server, `/api/filesystem/is-git?path=${encodeURIComponent(dir)}`);
         const data = await resp.json();
         if (server !== _effectiveServer(launch.server)) return;
+        if ((document.getElementById("launch-team-dir")?.value || '').trim() !== dir) return; // the folder changed while the server answered: the answer for the one typed since is on its way, and this older one must not overwrite it (task #24455: a slow answer for the first folder turned the worktree option on for a folder that is no repository)
         showTeamWorktree(!!data.is_git);
         // Base Branch starts as the repo's own current branch (the answer's `branch`), not a guess ("main" in a repo that has master, #6707), until the person types one.
         const base = document.getElementById('launch-team-base-branch');
