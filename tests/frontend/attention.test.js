@@ -105,5 +105,17 @@ const { JSDOM } = require('jsdom');
     hidden = true; document.dispatchEvent(new dom.window.Event('visibilitychange'));
     assert.strictEqual(document.title, '(3) Coral', 'away again: what still waits is counted');
     a.setAttentionTotal(0); a.clearAttention(); hidden = false; document.dispatchEvent(new dom.window.Event('visibilitychange'));
+    // task #24509: after Launch your first team the alerts offer waits for the guide: held while it is the one item, free once Needs you is empty after it, or when a second thing waits
+    const K = a.ALERTS_AFTER_GUIDE_KEY;
+    assert.strictEqual(a.heldForGuide(1), false, 'no hold set: the offer is free');
+    localStorage.setItem(K, '1');
+    assert.strictEqual(a.heldForGuide(0), true, 'launched, the guide not here yet: held');
+    assert.strictEqual(localStorage.getItem(K), '1', 'an empty Needs you before the guide does not end the hold');
+    assert.strictEqual(a.heldForGuide(1), true, 'the guide is the one item: held');
+    assert.strictEqual(localStorage.getItem(K), '2');
+    assert.strictEqual(a.heldForGuide(2), false, 'a second thing waits: the offer is free');
+    assert.strictEqual(a.heldForGuide(0), false, 'the guide handled: free');
+    assert.strictEqual(localStorage.getItem(K), null, 'and the hold is gone for good');
+    assert.strictEqual(a.heldForGuide(1), false);
     console.log('attention: ok');
 })().catch(e => { console.error(e); process.exit(1); });

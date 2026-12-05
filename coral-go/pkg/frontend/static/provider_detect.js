@@ -11,22 +11,25 @@ export async function check(type, signin, recheck) {
     } catch { return null; }
 }
 
-/** What this computer can run: { kind: 'ready', type, found: [types] } | { kind: 'signin', type } | { kind: 'none', commands } | { kind: 'unknown' }. A check that could not be made never blocks the launch. */
-export async function detect(recheck = false, types = TYPES, preferred = '') {
+/** What this computer can run: { kind: 'ready', type, found: [types] } | { kind: 'signin', type } | { kind: 'none', commands } | { kind: 'unknown' }. A check that could not be made never blocks the launch.
+ *  The providers are asked side by side, each its sign-in check right after its own found answer (task #24509, beta walk #24473: one after another, a slow sign-in check held "Looking for…" 6.3 s).
+ *  onReady, when given, hears { kind: 'ready', type, found } as soon as one provider is ready, and again as more are, before the slowest has answered. */
+export async function detect(recheck = false, types = TYPES, preferred = '', onReady = null) {
     types = preferred && types.includes(preferred) ? [preferred, ...types.filter(t => t !== preferred)] : types; // the person's own default first (#23897), else the order given
-    const answers = await Promise.all(types.map(type => check(type, false, recheck)));
-    const found = [], signedOut = [], commands = {};
-    let unknown = 0;
-    for (let i = 0; i < types.length; i++) {
-        const type = types[i], d = answers[i];
-        if (!d) { unknown++; continue; }
+    const states = new Array(types.length).fill(null), commands = {};
+    const readyNow = () => types.filter((t, i) => states[i] === 'found');
+    const one = async (type, i) => {
+        const d = await check(type, false, recheck);
+        if (!d) { states[i] = 'unknown'; return; }
         if (typeof d.install_command === 'string') commands[type] = d.install_command;
-        if (d.found !== true || d.supported === false) continue;
-        if (type === 'agy') { found.push(type); continue; } // it has no sign-in status command to ask
-        const s = await check(type, true, false); // asked only of a CLI that is there
-        (s && s.signed_in === false ? signedOut : found).push(type);
-    }
+        if (d.found !== true || d.supported === false) { states[i] = 'absent'; return; }
+        if (type !== 'agy') { const s = await check(type, true, false); if (s && s.signed_in === false) { states[i] = 'signedout'; return; } } // agy has no sign-in status command to ask; a sign-in check asked only of a CLI that is there
+        states[i] = 'found';
+        if (onReady) { const found = readyNow(); onReady({ kind: 'ready', type: found[0], found }); }
+    };
+    await Promise.all(types.map(one));
+    const found = readyNow(), signedOut = types.filter((t, i) => states[i] === 'signedout');
     if (found.length) return { kind: 'ready', type: found[0], found };
     if (signedOut.length) return { kind: 'signin', type: signedOut[0], signedOut };
-    return unknown === types.length ? { kind: 'unknown' } : { kind: 'none', commands };
+    return states.every(x => x === 'unknown') ? { kind: 'unknown' } : { kind: 'none', commands };
 }

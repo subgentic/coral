@@ -6,6 +6,7 @@ import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
+import { browserLocal } from './safe_storage.js';
 const { check, detect } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
 export { detect };
 const welcome = () => importOnce('./welcome_items.js');
@@ -40,12 +41,17 @@ let view = { kind: 'checking' }, host = null, actions = null, checking = false, 
 async function refresh(recheck = false) {
     if (checking || view.kind === 'launching') return;
     checking = true;
-    const got = await detect(recheck);
+    const first = view.kind === 'checking';
+    const show = got => { // the first ready provider is shown at once (task #24509): Launch works and "Looking for…" goes while a slower provider still answers
+        if (view.kind === 'launching') return;
+        const keep = view.kind === 'ready' && view.found.includes(view.type) && got.kind === 'ready' && got.found.includes(view.type) ? view.type : ''; // the choice on screen does not move when another provider answers later
+        view = { ...got, error: view.error };
+        if (view.kind === 'ready' && (chosen || keep) && view.found.includes(chosen || keep)) view.type = chosen || keep;
+        draw();
+    };
+    const got = await detect(recheck, undefined, '', first ? show : null);
     checking = false;
-    if (view.kind === 'launching') return;
-    view = { ...got, error: view.error };
-    if (view.kind === 'ready' && chosen && view.found.includes(chosen)) view.type = chosen;
-    draw();
+    show(got);
 }
 
 /** Provider controls occupy the ordinary Needs you row's body and action slots (#24469). */
@@ -210,6 +216,7 @@ export async function launch(type) {
         ideas.rememberFirstTeamChat(agent.session_id);
         await loadLiveSessions();
         W.save({ inbox_first_team: 'launched' }); // Coral makes no Getting started items: the Orchestrator sends the guide for review (task #24471)
+        try { browserLocal.set('coral-alerts-after-guide', '1'); } catch { /* storage blocked: the strip may show over the guide, harmless */ } // the alerts offer waits for the guide (attention.js, task #24509)
         W.holdFirstTeam(false);
         W.syncWelcome(); // the row's count goes with it, on whatever page is open
         document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
