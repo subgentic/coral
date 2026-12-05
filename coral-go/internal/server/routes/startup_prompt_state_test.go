@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"testing"
 	"time"
 
@@ -33,9 +34,9 @@ func TestStartupPromptsHoldTheSession(t *testing.T) {
 		name, agent, backend, screen, cleared, reason, question string
 	}{
 		{"codex hook review", "codex", "tmux", codexHookTrust(t, "tmux_open.txt"), codexHookTrust(t, "tmux_trusted.txt"), "startup_trust",
-			"Hooks need review 2 hooks are new or changed. Hooks can run outside the sandbox after you trust them."},
+			hooksReviewSummary},
 		{"codex hook review (pty)", "codex", "pty", codexHookTrust(t, "pty_open.raw"), codexHookTrust(t, "pty_trusted.raw"), "startup_trust",
-			"Hooks need review 2 hooks are new or changed. Hooks can run outside the sandbox after you trust them."},
+			hooksReviewSummary},
 		{"codex update offer", "codex", "tmux", screenCodexUpdate, codexHookTrust(t, "tmux_trusted.txt"), "cli_update", "✨ Update available! 0.155.1 -> 0.156.1"},
 		{"claude folder trust", "claude", "tmux", claudeUnnumbered(t, "trust.txt"), claudeUnnumbered(t, "ready.txt"), "startup_trust",
 			"Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first."},
@@ -45,6 +46,8 @@ func TestStartupPromptsHoldTheSession(t *testing.T) {
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // no Codex plugins: the review's summary is the plain one, not this computer's (#24503)
+			t.Setenv("USERPROFILE", os.Getenv("HOME"))
 			server, h, mock, ss := setupSessionsTestServer(t)
 			if c.backend == "pty" {
 				h.terminal = ptyTerminal{mock}

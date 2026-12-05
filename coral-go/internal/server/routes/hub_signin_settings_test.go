@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
 )
@@ -45,7 +46,7 @@ func TestPutSettingsRefusesHubTrustSettings(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	h := NewSystemHandler(db, nil)
-	keys := []string{MaxModeSetting, AllowHubAutoAcceptSetting, RedactTokensSetting, HubRelaunchSetting, CodexTrustHooksSetting, HubDropboxShareSetting, HubRequireTrustedDeviceSetting, store.DeviceWebModeSetting, store.OwnerCertAcceptSetting}
+	keys := []string{setreg.CodexTrustedPublishers, MaxModeSetting, AllowHubAutoAcceptSetting, RedactTokensSetting, HubRelaunchSetting, CodexTrustHooksSetting, HubDropboxShareSetting, HubRequireTrustedDeviceSetting, store.DeviceWebModeSetting, store.OwnerCertAcceptSetting}
 	assert.Len(t, hubTrustSettingRoutes, len(keys), "the census: every trust key is listed here")
 	for _, k := range append(keys, "CLOUD_MAX_MODE", " hub_redact_tokens ", " HUB_RELAUNCH_UPDATES ", " Codex_Trust_Coral_Hooks ", " DEVICE_WEB_MODE ", " OWNER_CERT_ACCEPT ") {
 		body := fmt.Sprintf(`{"theme":"dark",%q:"launch"}`, k)

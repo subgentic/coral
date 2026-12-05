@@ -54,7 +54,9 @@ func (h *MergesHandler) knownRepo(ctx context.Context, dir string) (string, bool
 func (h *MergesHandler) announce(r *http.Request, q *board.MergeQueue, who, what string) {
 	root := gitutil.ResolveGitRoot(r.Context(), q.Repo)
 	for _, team := range h.teams(r.Context(), q, root) {
-		_, _ = h.bs.PostSystemMessage(r.Context(), team, "Coral Merges", "[Coral] "+who+" "+what+" the merge queue "+strconv.Quote(q.Name)+" (#"+strconv.FormatInt(q.ID, 10)+"): it watches "+q.Repo+"; coral-board merges show "+strconv.FormatInt(q.ID, 10), nil)
+		n := &BoardHandler{bs: h.bs} // the notice census: a queue's name, repo and its author's name are stored text, defused before they are posted
+		c := func(x string) string { return n.noticeText(r.Context(), team, x) }
+		_, _ = n.postNotice(r.Context(), team, "[Coral] "+c(who)+" "+what+" the merge queue "+strconv.Quote(c(q.Name))+" (#"+strconv.FormatInt(q.ID, 10)+"): it watches "+c(q.Repo)+"; coral-board merges show "+strconv.FormatInt(q.ID, 10), "Coral Merges")
 	}
 }
 
