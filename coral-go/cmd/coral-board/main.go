@@ -143,6 +143,8 @@ func main() {
 		cmdQueue()
 	case "resource":
 		cmdResource()
+	case "merges":
+		cmdMerges()
 	case "heavy":
 		cmdHeavy()
 	case "send":
