@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 )
@@ -80,3 +81,49 @@ func (c *answerCache) finish(key string, a *cachedAnswer) {
 	c.mu.Unlock()
 	close(a.done)
 }
+
+// bodyRecorder holds what a handler wrote so the 200 answer can be kept.
+type bodyRecorder struct {
+	h      http.Header
+	status int
+	body   []byte
+}
+
+func (b *bodyRecorder) Header() http.Header { return b.h }
+func (b *bodyRecorder) WriteHeader(c int) {
+	if b.status == 0 {
+		b.status = c
+	}
+}
+func (b *bodyRecorder) Write(p []byte) (int, error) {
+	b.WriteHeader(http.StatusOK)
+	b.body = append(b.body, p...)
+	return len(p), nil
+}
+
+// serveCached answers a GET from the cache of its key, running inner once per key and ttl (task #24529: efficiency and the tasks read took 1.1 to 1.5 s a time and the page asks again every 15 s from each open
+// tab). Only a 200 is kept; anything else, and a request that finds no answer to share, runs inner itself. The caller has already checked who is asking: the key is the query alone.
+func serveCached(w http.ResponseWriter, r *http.Request, c *answerCache, ttl time.Duration, inner http.HandlerFunc) {
+	if ttl <= 0 || r.Method != http.MethodGet {
+		inner(w, r)
+		return
+	}
+	body, fail := c.do(r.Context(), r.URL.RawQuery, ttl, func(ctx context.Context) ([]byte, string) {
+		rec := &bodyRecorder{h: http.Header{}}
+		inner(rec, r.Clone(ctx))
+		if rec.status != http.StatusOK {
+			return nil, "not an answer to keep"
+		}
+		return rec.body, ""
+	})
+	if fail != "" {
+		inner(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+// AnalyticsAnswerTTL is how long the efficiency and tasks answers are reused.
+const AnalyticsAnswerTTL = 30 * time.Second

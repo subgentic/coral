@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
@@ -85,6 +86,9 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(answer)
 }
 
+// wasteReaders is how many transcripts are read at once.
+const wasteReaders = 8
+
 // buildWaste reads the usage rows and the transcripts and assembles the answer as JSON. fail is the text of a failed read.
 func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team string, now, since, end time.Time, until string) ([]byte, string) {
 	rows, err := h.ts.GetUsageSummaryByAgentBoardUntil(ctx, since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team)
@@ -94,7 +98,28 @@ func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team strin
 	by := map[string]*wasteRow{}
 	var order []string
 	reader := jsonl.NewSessionReader()
-	for _, s := range rows {
+	// The transcripts are read side by side (a few at a time: a read is disk and parse, and the first one after a start is most of the wait), then added up in the rows' order.
+	type read struct {
+		w  jsonl.Waste
+		ok bool
+	}
+	reads := make([]read, len(rows))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, wasteReaders)
+	for i, s := range rows {
+		if s.AgentType != at.Claude && s.AgentType != "" {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, sid, dir string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			reads[i].w, reads[i].ok = reader.Waste(sid, dir, at.Claude, since, end.Add(time.Minute))
+		}(i, s.SessionID, s.WorkingDir)
+	}
+	wg.Wait()
+	for i, s := range rows {
 		name := s.AgentName
 		if name == "" {
 			name = s.Folder
@@ -107,11 +132,9 @@ func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team strin
 		}
 		row.InputTokens += s.InputTokens + s.CacheReadTokens + s.CacheWriteTokens
 		row.RereadTokens += s.CacheReadTokens
-		if s.AgentType == at.Claude || s.AgentType == "" {
-			if wf, ok := reader.Waste(s.SessionID, s.WorkingDir, at.Claude, since, end.Add(time.Minute)); ok {
-				row.CacheExpiries = addCount(row.CacheExpiries, wf.CacheExpiries)
-				row.IdleCompactions = addCount(row.IdleCompactions, wf.IdleCompactions)
-			}
+		if wf := reads[i]; wf.ok {
+			row.CacheExpiries = addCount(row.CacheExpiries, wf.w.CacheExpiries)
+			row.IdleCompactions = addCount(row.IdleCompactions, wf.w.IdleCompactions)
 		}
 	}
 	out := make([]wasteRow, 0, len(order))

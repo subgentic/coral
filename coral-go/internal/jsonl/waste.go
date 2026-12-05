@@ -2,6 +2,7 @@ package jsonl
 
 import (
 	"bufio"
+	"bytes"
 	"container/list"
 	"encoding/json"
 	"os"
@@ -34,6 +35,9 @@ type wasteCall struct {
 
 type wasteFile struct {
 	size, mtime int64
+	since       time.Time   // the parse began at the first line stamped at or after this (a transcript is in time order), zero when it began at the top: calls before it are not held
+	off         int64       // where the next unread line starts (a line boundary), so a grown transcript is read from here, not from the top
+	lastID      string      // the message id of the last call kept, for a block that straddles a read
 	calls       []wasteCall // in the file's order, one per message id
 	compactions []time.Time // the manual ones
 }
@@ -113,8 +117,16 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 		return Waste{}, false
 	}
 	wf := wasteCache.get(path)
+	if wf == nil && fi.ModTime().Before(from) {
+		// Nothing in the file is newer than its last write, so it has no call in the range. This skips the old transcripts without reading them (a computer's 18 GB of them took 42 s on the first Waste read).
+		return Waste{}, true
+	}
+	bound := from.Add(-wasteLookBack)
+	if wf != nil && !wf.since.IsZero() && bound.Before(wf.since) {
+		wf = nil // the kept parse began later than this range needs: read again from further back
+	}
 	if wf == nil || wf.size != fi.Size() || wf.mtime != fi.ModTime().UnixNano() {
-		wf = readWasteFile(path, agentType)
+		wf = readWasteFile(path, agentType, wf, fi.Size(), bound)
 		if wf == nil {
 			return Waste{}, false
 		}
@@ -122,12 +134,21 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 		wasteCache.put(path, wf)
 	}
 	var w Waste
-	for i := 1; i < len(wf.calls); i++ {
-		c, prev := wf.calls[i], wf.calls[i-1]
+	for i := 0; i < len(wf.calls); i++ {
+		c := wf.calls[i]
 		if c.at.Before(from) || !c.at.Before(to) {
 			continue
 		}
-		if c.at.Sub(prev.at) > CacheTTL && c.create > c.read {
+		var gap time.Duration
+		switch {
+		case i > 0:
+			gap = c.at.Sub(wf.calls[i-1].at)
+		case !wf.since.IsZero():
+			gap = wasteLookBack // the parse began part way: no call in the look-back before this one, so the gap is longer than the cache time
+		default:
+			continue // the first call of the session: its prompt was written, not expired
+		}
+		if gap > CacheTTL && c.create > c.read {
 			w.CacheExpiries++
 		}
 	}
@@ -139,17 +160,47 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 	return w, true
 }
 
-func readWasteFile(path, agentType string) *wasteFile {
+// readWasteFile parses the transcript. With prev (the file as last read) and a file that only grew, it reads just the new lines and returns prev extended; any other change reads it whole. size is the size the
+// caller statted: only whole lines up to it are taken, so a line the CLI is still writing is read next time.
+//
+// bound is the earliest time wanted: a new parse starts at the first line stamped at or after it, found by halving the file, so a computer's old history is not read (11 GB written in a week took 21 s).
+func readWasteFile(path, agentType string, prev *wasteFile, size int64, bound time.Time) *wasteFile {
 	f, err := openTranscript(path, agentType)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
 	wf := &wasteFile{}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 256*1024), 64*1024*1024)
-	lastID := ""
-	for sc.Scan() {
+	if prev != nil && prev.off > 0 && prev.off <= size && prev.size <= size {
+		if _, err := f.Seek(prev.off, 0); err == nil {
+			cp := *prev
+			cp.calls = append([]wasteCall(nil), prev.calls...)
+			cp.compactions = append([]time.Time(nil), prev.compactions...)
+			wf = &cp
+		}
+	}
+	if wf.off == 0 {
+		if off := seekTimestamp(f, size, bound); off > 0 {
+			if _, err := f.Seek(off, 0); err != nil {
+				return nil
+			}
+			wf.off, wf.since = off, bound
+		}
+	}
+	start := wf.off
+	r := bufio.NewReaderSize(f, 256*1024)
+	lastID := wf.lastID
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			break // the end, or a line not finished yet: left for the next read
+		}
+		wf.off = start + int64(len(line))
+		start = wf.off
+		line = bytes.TrimRight(line, "\r\n")
+		if !bytes.Contains(line, wasteUsageKey) && !bytes.Contains(line, wasteCompactKey) {
+			continue // a tool result or a prompt: not a call, not a compaction
+		}
 		var e struct {
 			Type      string `json:"type"`
 			Subtype   string `json:"subtype"`
@@ -166,7 +217,6 @@ func readWasteFile(path, agentType string) *wasteFile {
 				} `json:"usage"`
 			} `json:"message"`
 		}
-		line := sc.Bytes()
 		if len(line) == 0 || line[0] != '{' || json.Unmarshal(line, &e) != nil {
 			continue
 		}
@@ -185,8 +235,79 @@ func readWasteFile(path, agentType string) *wasteFile {
 			wf.calls = append(wf.calls, wasteCall{at: t, read: e.Message.Usage.Read, create: e.Message.Usage.Create})
 		}
 	}
-	if sc.Err() != nil {
-		return nil
-	}
+	wf.lastID = lastID
 	return wf
+}
+
+var (
+	wasteUsageKey   = []byte(`"usage"`)
+	wasteCompactKey = []byte(`compact_boundary`)
+)
+
+// wasteLookBack is how far before a range a parse begins, so the call before the range's first one is held for the gap.
+const wasteLookBack = 24 * time.Hour
+
+var wasteStampKey = []byte(`"timestamp":"`)
+
+// lineStamp is the time on a transcript line, zero for a line without one.
+func lineStamp(line []byte) time.Time {
+	i := bytes.Index(line, wasteStampKey)
+	if i < 0 {
+		return time.Time{}
+	}
+	rest := line[i+len(wasteStampKey):]
+	j := bytes.IndexByte(rest, '"')
+	if j < 0 {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339Nano, string(rest[:j]))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
+// seekTimestamp returns the start of a line at or a little before the first one stamped at or after bound, or 0 to read from the top. A transcript is written in time order, so it halves the file, reading
+// the first stamped line after each probe, until the span is under a megabyte.
+func seekTimestamp(f *os.File, size int64, bound time.Time) int64 {
+	const span = 1 << 20
+	lo, hi := int64(0), size
+	for hi-lo > span {
+		mid := lo + (hi-lo)/2
+		if _, err := f.Seek(mid, 0); err != nil {
+			return 0
+		}
+		r := bufio.NewReaderSize(f, 64*1024)
+		if _, err := r.ReadBytes('\n'); err != nil { // the rest of the line the probe landed in
+			hi = mid
+			continue
+		}
+		var at time.Time
+		for tries := 0; tries < 16 && at.IsZero(); tries++ {
+			line, err := r.ReadBytes('\n')
+			if len(line) > 0 {
+				at = lineStamp(line)
+			}
+			if err != nil {
+				break
+			}
+		}
+		if at.IsZero() || !at.Before(bound) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	if lo == 0 {
+		return 0
+	}
+	// begin at the first whole line after lo
+	if _, err := f.Seek(lo, 0); err != nil {
+		return 0
+	}
+	line, err := bufio.NewReaderSize(f, 64*1024).ReadBytes('\n')
+	if err != nil {
+		return 0
+	}
+	return lo + int64(len(line))
 }

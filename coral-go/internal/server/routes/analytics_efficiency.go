@@ -27,6 +27,9 @@ type EfficiencyHandler struct {
 	ss  *store.SessionStore
 	bs  *board.Store
 	now func() time.Time
+
+	answers   answerCache   // the 200 answers by query (task #24529)
+	answerTTL time.Duration // how long one is reused; 0 (a test) reads every time
 }
 
 // NewEfficiencyHandler creates the handler.
@@ -73,11 +76,18 @@ type efficiencyUsage struct {
 	Tokens   int64 `json:"tokens"`
 }
 
+// SetAnswerTTL sets how long an answer is reused (the router sets it; a test leaves it 0).
+func (h *EfficiencyHandler) SetAnswerTTL(d time.Duration) { h.answerTTL = d }
+
 // Efficiency answers the read.
 func (h *EfficiencyHandler) Efficiency(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) { // through Coral Hub the owner's alone (coral-hub #261001): the names of the team's own agents, teams, models and branches
 		return
 	}
+	serveCached(w, r, &h.answers, h.answerTTL, h.efficiency)
+}
+
+func (h *EfficiencyHandler) efficiency(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	metric, dim, rng := q.Get("metric"), q.Get("group_by"), q.Get("range")
 	if rng == "" {
