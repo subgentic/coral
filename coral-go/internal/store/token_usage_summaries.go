@@ -41,7 +41,7 @@ func (s *TokenUsageStore) GetSessionUsage(ctx context.Context, sessionID string)
 func (s *TokenUsageStore) getTeamUsage(ctx context.Context, teamID int64) (*UsageSummary, error) {
 	var summary UsageSummary
 	err := s.db.Reader().GetContext(ctx, &summary,
-		`SELECT COALESCE(SUM(input_tokens), 0) as input_tokens,
+		`SELECT COALESCE(SUM(`+newInputSQL+`), 0) as input_tokens,
 		        COALESCE(SUM(output_tokens), 0) as output_tokens,
 		        COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
 		        COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
@@ -59,7 +59,7 @@ func (s *TokenUsageStore) getTeamUsage(ctx context.Context, teamID int64) (*Usag
 func (s *TokenUsageStore) getBoardUsage(ctx context.Context, boardName string) (*UsageSummary, error) {
 	var summary UsageSummary
 	err := s.db.Reader().GetContext(ctx, &summary,
-		`SELECT COALESCE(SUM(input_tokens), 0) as input_tokens,
+		`SELECT COALESCE(SUM(`+newInputSQL+`), 0) as input_tokens,
 		        COALESCE(SUM(output_tokens), 0) as output_tokens,
 		        COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
 		        COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
