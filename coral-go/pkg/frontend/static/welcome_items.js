@@ -69,7 +69,7 @@ export const finished = () => { const d = doneList(); for (const id of WELCOME_I
 
 /** The welcome rows of Needs you (the Inbox draws them like a failed run: an item with its own actions), none when they are off. */
 export function welcomeRows() {
-    if ((state.settings || {}).inbox_first_team === 'on') { readTeams(); if (firstTeamDue()) return [row('first', { title: 'Launch your first team', text: 'A team is a group of AI agents that work together on this computer.', go: 'Launch your first team', dismiss: false })]; }
+    if ((state.settings || {}).inbox_first_team === 'on') { readTeams(); if (firstTeamDue()) return [row('first', { title: 'Launch your first team', text: 'A team is a group of AI agents that work together on this computer.', go: 'Launch', dismiss: false })]; }
     if (!welcomeOn()) return [];
     if (!finished().has('team')) readTeams();
     probeSetup();
@@ -117,7 +117,7 @@ function mark(id) {
 
 /** An item's own action. */
 export async function runWelcome(id) {
-    if (id === 'first') { window.switchNavTab?.('hub-inbox'); return; } // the card is Needs you itself
+    if (id === 'first') return importOnce('./first_team.js').then(m => m.focusFirstTeam()); // the ordinary row's Open action focuses its launch controls
     if (id === 'welcome') { mark('welcome'); return; }
     if (id === 'setup') { importOnce('./setup_agent.js').then(m => m.openSetupDialog({ onReady: () => { _setupNone = false; save({ inbox_welcome_setup: 'off', inbox_welcome_done: [...new Set([...doneList(), 'setup'])].join(',') }); syncWelcome(); setWelcomeCount(welcomeRows().length); document.dispatchEvent(new CustomEvent('coral:welcome-changed')); } })); return; }
     if (id === 'agent' || id === 'team') { return importOnce('./welcome_launch.js').then(m => m.openWelcomeLaunch(id)); }
