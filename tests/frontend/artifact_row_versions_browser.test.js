@@ -34,17 +34,11 @@ const LONG_GOAL = 'Build a small reading list web app that works offline and can
         await seed(ev, TEAM); await stub();
         await openTeam(ev, waitFor, TEAM).catch(() => {});
         await goTab(ev, require('./helpers/wait').bind(ev).settle, 'Artifacts'); await waitFor(`!!window.__tp.rows() && window.__tp.rows().length >= 2`, 'both rows', 10000);
-        const rows = await ev(`[...window.__tp.table().querySelectorAll('tbody tr, .ir-row')].filter(r => !r.querySelector('th')).map(r => { return { text: r.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200), versions: [...r.querySelectorAll('.ir-artifact-version')].map(b => ({number:b.textContent,label:b.getAttribute('aria-label'),prefix:getComputedStyle(b,'::before').content})), cut: [...r.querySelectorAll('.dt-primary, .dt-primary *, .ir-name, .ir-name *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis').map(e => e.className) }; })`);
-        assert.deepEqual(rows.map(r=>r.versions.map(v=>[v.number,v.label,v.prefix])),[[['2','version 2','\"version \"']],[['1','version 1','\"version \"']]], 'Normal has exactly one spelled-out version value on every file');
-        await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
-        await ev(`document.documentElement.dataset.rowSize='compact';window.dispatchEvent(new CustomEvent('coral:row-size'));true`);
-        await waitFor(`document.querySelector('.ir-artifact-version')?.closest('.ir-list')?.rowSize==='compact'`,'wide table uses Compact');
-        const compact = await ev(`[...window.__tp.table().querySelectorAll('.ir-artifact-version')].map(n=>({number:n.textContent,prefix:getComputedStyle(n,'::before').content,duplicates:n.childElementCount}))`);
-        assert.deepEqual(compact,[{number:'2',prefix:'\"v\"',duplicates:0},{number:'1',prefix:'\"v\"',duplicates:0}], 'Compact has exactly one v2/v1 value, without hidden duplicate labels');
-        assert.ok(rows.every(r=>!/(?:version 2v2|version 1v1)/.test(r.text)), 'a row never repeats its version');
+        const rows = await ev(`[...window.__tp.table().querySelectorAll('tbody tr, .ir-row')].filter(r => !r.querySelector('th')).map(r => { return { text: r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200), badges: [...r.querySelectorAll('.team-artifact-badge, .ir-ver')].map(b => b.textContent.trim()), cut: [...r.querySelectorAll('.dt-primary, .dt-primary *, .ir-name, .ir-name *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis').map(e => e.className) }; })`);
+        const newest = rows.find(r => /2 earlier|1 earlier|v2/.test(r.badges.join('|'))) || rows[0];
+        assert.ok(rows.some(r => r.badges.some(b => /^v2\b/.test(b))), 'the newest of a file with versions says "v2": ' + JSON.stringify(rows));
+        assert.ok(rows.filter(r => r.badges.some(b => /^v\d/.test(b))).length === 1, 'a file with one version wears no version tag: ' + JSON.stringify(rows.map(r => r.badges)));
         assert.deepEqual(rows.map(r => r.cut), [[], []], 'the name "style.css" is whole on both rows (no ellipsis): ' + JSON.stringify(rows));
-        await Emulation.setDeviceMetricsOverride({width:1093,height:614,deviceScaleFactor:1366/1093,mobile:false});
-        await waitFor(`document.querySelector('.ir-artifact-version')?.closest('.ir-list')?.rowSize==='normal'`,'narrow pane retains Normal');
         // Details of the first row: the Task and the Goal are whole
         await ev(`[...window.__tp.table().querySelectorAll('button')].find(x => /^(?!Select).*style\\.css/.test(window.__na.name(x))).click(); true`);
         await waitFor(`!!document.querySelector('#detail-pane .details-toggle:not([hidden])')`, 'the Details button', 10000);

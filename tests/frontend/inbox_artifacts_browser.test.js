@@ -51,7 +51,7 @@ const WORLD = `(() => {
     const rows = () => ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map(r => (r.querySelector('.ir-name') || {}).textContent || '')`); // a phone's row is a mail row (#9583): the file's name is its title, the team and task follow it
     const pane = () => ev(`(() => { const p = document.querySelector('.inbox-detail-pane'); return p && !p.hidden ? { title: (p.querySelector('.detail-title') || {}).textContent || '', back: (p.querySelector('.detail-back') || {}).textContent || '', fixed: getComputedStyle(p).position, body: p.textContent } : null; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {
             console.log(label);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -70,7 +70,7 @@ const WORLD = `(() => {
             if (!mobile) { // the table's default sizes (#9856): the artifact's name is at least 24 characters and nothing scrolls sideways, at 1280 and at 1024
                 for (const bw of [1280, 1024]) {
                     await Emulation.setDeviceMetricsOverride({ width: bw, height: h, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the table follows its box
-                    const z = await ev(`(()=>{const l=document.querySelector('.ia-table'),n=l.classList.contains('ir-narrow')?l.querySelector('.ir-title'):l.querySelector('.ir-name');return {scroll:l.scrollWidth>l.clientWidth+1,name:n.getBoundingClientRect().width};})()`);
+                    const z = await ev(`(()=>{const l=document.querySelector('.ia-table'),n=l.querySelector('.ir-name-cell');return {scroll:l.scrollWidth>l.clientWidth+1,name:n.getBoundingClientRect().width};})()`);
                     check(`${bw}: the artifact name is uses the amended 145px floor and the table does not scroll sideways`, !!z && !z.scroll && z.name >= 144, JSON.stringify(z));
                 }
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 300)); // sleep-ok: back to the suite's width
@@ -100,8 +100,8 @@ const WORLD = `(() => {
                 check(`${label}: on a phone an unstarred row has no star control, and the glyph is not a button`, stars.plain === null || !stars.plain.shown, JSON.stringify(stars)); check(`${label}: the shared starred mark has an accessible name and no control`, await ev(`!!document.querySelector('.ir-star-mark[role=img][aria-label=Starred]') && document.querySelector('.ir-star-mark').tabIndex===-1`));
             }
             check(`${label}: a Team column names each row's team`, (await ev(`!!document.querySelector('.ia-table .ir-team') && /beta/.test(document.querySelector('#group-table-view .ia-table .ir-row[data-key]').textContent)`)));
-            await require('./helpers/row_mode_fixture').assertArtifacts(ev, '.ia-table', w);
-
+            const tags = await ev(`[...document.querySelectorAll('.ia-table .artifact-type')].filter(n=>n.getClientRects().length).map(n=>({height:n.getBoundingClientRect().height,radius:getComputedStyle(n).borderRadius}))`);
+            check(`${label}: artifact type tags use the shared outlined rectangle family`, tags.length>0&&tags.every(t=>Math.abs(t.height-21)<1&&t.radius==='5px'), JSON.stringify(tags));
             await shot(`inbox-artifacts-${label}`);
 
             // the Team filter

@@ -16,13 +16,13 @@ const {BASE}=require('./test_base');
    await waitFor(`document.querySelectorAll('#group-table-view ${page==='goals'?'.goal-decision-head':'.ia-table .ir-row[data-key]'}').length===${page==='goals'?2:5}`,page+' rows');
    if(page==='goals'){await waitFor(`!!document.querySelector('#group-table-view .inbox-fold-all:not([hidden])')`,'the Inbox Collapse all (task #24045)');await ev(`(()=>{const b=document.querySelector('#group-table-view .inbox-fold-all');if(/^Collapse/.test(b.getAttribute('aria-label')||''))b.click();return true;})()`);} // the one Collapse all / Expand all beside Filters replaced the Goals fold button (task #24045)
    await ev(framesJs(3));
-   if(page==='artifacts'&&!process.env.CORAL_ROWS_BEFORE)assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key] .ir-status .chip')].map(e=>e.textContent)`),['Approved','To review','Approved','Changes requested','Denied'],'approved artifact status words');
-   if(!process.env.CORAL_ROWS_BEFORE)assert.ok(await ev(`!!document.querySelector('#group-table-view .ir-modes')`),page+' uses shared modes');
+   // Artifacts keeps mock v4's table, headers and status words in both modes (task #24396, the Orchestrator's call: the Operator left #24207 out of v2.1.29 for breaking it); only Goals is on the shared mode grid.
+   if(!process.env.CORAL_ROWS_BEFORE&&(page==='goals'||width===1280))assert.ok(await ev(page==='goals'?`!!document.querySelector('#group-table-view .ir-modes')`:`!!document.querySelector('#group-table-view .ia-table.ir-table .ir-head [data-col=size]')`),page+(page==='goals'?' uses shared modes':' keeps mock v4 headers'));
    for(const mode of ['normal','compact']){
     await ev(`document.documentElement.dataset.rowSize='${mode}';window.dispatchEvent(new CustomEvent('coral:row-size',{detail:{size:'${mode}'}}))`);await ev(framesJs(3));
     const data=await ev(`(()=>{const row=document.querySelector('#group-table-view ${page==='goals'?'.goal-decision-head':'.ia-table .ir-row[data-key]'}');window.__modeRow ||= row;return {same:window.__modeRow===row,height:row.getBoundingClientRect().height,over:document.documentElement.scrollWidth-innerWidth};})()`);
     assert.ok(data.same,page+' preserves row DOM');assert.ok(data.over<=1,page+' viewport fits');
-    if(!process.env.CORAL_ROWS_BEFORE&&width===1280)assert.ok(mode==='normal'?data.height>=68:data.height>=38&&data.height<48,page+' '+mode+' row height: '+data.height);
+    if(!process.env.CORAL_ROWS_BEFORE&&width===1280){if(page==='artifacts'){globalThis.__h ||= {};globalThis.__h[mode]=data.height;const line=await ev(`(()=>{const l=document.querySelector('#group-table-view .ia-table .ir-row[data-key] .ia-normal-line');return !!l&&l.getClientRects().length>0;})()`);assert.equal(line,mode==='normal',page+' '+mode+': the second line (version, task) shows only in Normal');if(mode==='compact')assert.ok(data.height>=38&&data.height<48&&globalThis.__h.normal>=data.height+14,page+' row heights: '+JSON.stringify(globalThis.__h));}else assert.ok(mode==='normal'?data.height>=68:data.height>=38&&data.height<48,page+' '+mode+' row height: '+data.height);}
     if(width===1280){const p=await ev(`(()=>{const r=[...document.querySelectorAll('#group-table-view ${page==='goals'?'.goal-decision-head':'.ia-table .ir-row[data-key]'}')][1].getBoundingClientRect();return{x:r.left+150,y:r.top+10};})()`);await client.Input.dispatchMouseEvent({type:'mouseMoved',...p});await ev(framesJs(2));}
     if(!process.env.CORAL_ROWS_BEFORE&&width===1280)assert.ok(await ev(`[...document.querySelectorAll('#group-table-view .ir-row.ir-mode-row')].every(r=>{const a=r.querySelector('.ir-actions');if(!a||!a.getClientRects().length||getComputedStyle(a).visibility==='hidden')return true;const x=a.getBoundingClientRect(),b=r.getBoundingClientRect();return x.top>=b.top-1&&x.bottom<=b.bottom+1;})`),page+' actions fit their own row');
     await shot(page+'-'+width+'-'+theme+'-'+mode);
@@ -44,7 +44,7 @@ const {BASE}=require('./test_base');
      await ev(`[...document.querySelectorAll('#group-table-view .artifact-table-controls button')].find(b=>/^Group by:/.test(b.textContent)).click();true`);
      await waitFor(`document.querySelectorAll('#group-table-view .artifact-goal-head').length===2`,'artifact goal groups remain available');
      await ev(`window.__groupHead=document.querySelector('#group-table-view .artifact-goal-head');window.__groupHead.querySelector('[data-ir-ctl=fold]').click();true`);
-     assert.equal(await ev(`document.querySelector('#group-table-view .artifact-goal-head').getAttribute('aria-expanded')`),'false','artifact group disclosure updates accessibility state');
+     assert.equal(await ev(`document.querySelector('#group-table-view .artifact-goal-head [data-ir-ctl=fold]').getAttribute('aria-expanded')`),'false','artifact group disclosure updates accessibility state');
     }
    }
    await ev(`delete window.__modeRow`);

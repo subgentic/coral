@@ -17,7 +17,7 @@ const { coralReady } = require('./helpers/wait');
     const names = () => ev(`[...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].map(b => b.textContent)`);
     const pick = async (id, value) => { await ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -42,7 +42,7 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         const heading = () => ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-head .ir-hcell')].filter(h => h.getClientRects().length).map(th => th.textContent.replace(/[\u2195\u2191\u2193]/g, '').trim().toLowerCase())`);
-        assert.ok((await heading()).includes('task') && (await heading()).includes('version'), 'ungrouped: the Goal column stays (the Task column is gone, #9274): ' + JSON.stringify(await heading()));
+        assert.ok(!(await heading()).includes('task') && (await heading()).includes('goal'), 'ungrouped: the Goal column stays (the Task column is gone, #9274): ' + JSON.stringify(await heading()));
         console.log('3. Group by Goal: the goal\'s title, and No goal for the rest');
         await pick('ta-group', 'goal');
         await waitFor(`document.querySelectorAll('#team-panel-artifacts .artifact-goal-head').length === 2`, 'two goal heads', 8000);
@@ -51,7 +51,7 @@ const { coralReady } = require('./helpers/wait');
         await shot('artifacts-group-goal');
         console.log('   ✓');
 
-        assert.ok(!(await heading()).includes('goal') && (await heading()).includes('task'), 'grouped by goal: the head says the goal, no Goal column and no Task column: ' + JSON.stringify(await heading()));
+        assert.ok(!(await heading()).includes('goal') && !(await heading()).includes('task'), 'grouped by goal: the head says the goal, no Goal column and no Task column: ' + JSON.stringify(await heading()));
         console.log('4. The Task and Goal filters: the server narrows, a chip says it');
         await pick('ta-group', '');
         await pick('ta-task', String(t1));
@@ -68,9 +68,8 @@ const { coralReady } = require('./helpers/wait');
         console.log('4b. Ungrouped: the Goal column is a link to the goal (the task is in the row\'s tooltip and its preview, #9274)');
         await pick('ta-goal', ''); await pick('ta-group', '');
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 4`, 'all four, ungrouped', 8000);
-        assert.ok((await heading()).includes('task') && (await heading()).includes('version'), JSON.stringify(await heading()));
-        await ev(`document.querySelector('#team-panel-artifacts .ir-row[data-goal-id="${g.body.id}"] .ir-more').click();true`);
-        await ev(`[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Open goal').click();true`);
+        assert.ok((await heading()).includes('goal') && !(await heading()).includes('task'), JSON.stringify(await heading()));
+        await ev(`document.querySelector('#team-panel-artifacts [data-goal-link="${g.body.id}"]').click(); true`);
         await waitFor(`location.pathname.includes('/goals/${g.body.id}')`, 'the goal page', 15000);
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'artifacts' }); true`);
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 4`, 'back on the Artifacts', 15000);

@@ -213,7 +213,7 @@ module.exports.run = GROUP => (async () => {
                     if (process.env.CORAL_SCREENSHOT_DIR && [1024,390].includes(w)) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); fs.writeFileSync(require('node:path').join(process.env.CORAL_SCREENSHOT_DIR,`goal-title-${w}-${text}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); }
                     assert.equal(sample.cards.length, 3, 'all three seeded goals remain visible');
                     assert.ok(sample.cards.every(c => c.visibleTitle >= 96), `every goal title keeps at least 96px to show itself at ${w}px / ${text}% (the progress strip gives way, not the title): ` + JSON.stringify(sample.cards));
-                    assert.ok(sample.cards.every(c => c.id?.startsWith('#') && c.title && c.state && c.source?.includes(B)), 'goal identity, state and source remain explicit');
+                    assert.ok(sample.cards.every(c => /#(G-)?\d+/.test(c.id || '') && c.title && c.state && c.source?.includes(B)), 'goal identity (goal #N in Normal, #G-N in Compact, task #24207), state and source remain explicit: ' + JSON.stringify(sample.cards.map(c => [c.id, c.state, c.source])));
                     assert.ok(sample.overflow <= 1 && sample.cards.every(c => c.bounded), `ledger at ${w}px / ${text}% fits: ` + JSON.stringify(sample));
                     // Designer #286747 / Orchestrator #286752: the compact arrow uses the full row background as its phone fold target.
                     if (w === 390) {
