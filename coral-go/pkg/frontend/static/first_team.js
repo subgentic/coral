@@ -77,12 +77,15 @@ function draw() {
     if (had) [...host.querySelectorAll('button'), ...actions.querySelectorAll('button')].find(b => b.textContent === had && !b.disabled)?.focus({ preventScroll: true });
 }
 
-/** "Starts on": with more than one provider ready, the person picks which one runs the team; the one Coral would pick (their own default first) is chosen to begin with. */
+/** "Start the team on": with more than one provider ready, the person picks which one runs the team; the one Coral would pick (their own default first) is chosen to begin with.
+ *  Radio options, not a segmented button (task #24512, the Operator 12-05: "The buttons here do not look like options"): a circle with a dot and the name, so the chosen one never looks like the button to press; Launch is that button. */
 function startsOn() {
-    const row = el('div', 'first-team-starts'), group = el('div', 'btn-seg'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'first-team-starts-label');
-    const name = el('span', 'first-team-starts-label', 'Starts on'); name.id = 'first-team-starts-label';
+    const row = el('div', 'first-team-starts'), group = el('div', 'first-team-options'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'first-team-starts-label');
+    const name = el('span', 'first-team-starts-label', 'Start the team on'); name.id = 'first-team-starts-label';
     for (const type of view.found) {
-        const b = button(label(type), 'btn', () => { chosen = type; view = { ...view, type }; draw(); });
+        const b = button('', 'first-team-option', () => { chosen = type; view = { ...view, type }; draw(); });
+        const dot = el('span', 'first-team-radio'); dot.setAttribute('aria-hidden', 'true');
+        b.append(dot, el('span', 'first-team-option-name', label(type)));
         b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(type === view.type)); b.tabIndex = type === view.type ? 0 : -1;
         group.append(b);
     }
@@ -127,7 +130,7 @@ function drawChoice() {
     } else if (view.kind === 'ready') {
         const names = view.found.map(label);
         live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
-        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, ...codexLine(), note(), ...noticeLine());
+        actions.append(go); host.append(live, ...(view.found.length > 1 ? [startsOn()] : []), ...codexLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());

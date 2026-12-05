@@ -48,6 +48,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             // found: the one item, and nothing around it
             await load({ claude: 'in' });
             check(/Launch your first team/.test(await text()) && /Claude Code found on this computer/.test(await text()), `${tag}: row title and provider status`);
+            check(await ev(`!(${card}).querySelector('[role=radiogroup]')`), `${tag}: one provider found is plain text, with no choice (task #24512)`);
             check(await ev(`(() => { const r = ${card}; return r?.classList.contains('nl-row') && !!r.querySelector('input[type=checkbox]') && !!r.querySelector('[data-ir-ctl=menu]') && !document.querySelector('#group-table-view .first-team'); })()`), `${tag}: ordinary Needs you row with checkbox and More, no special card`);
             check(await ev(`document.documentElement.scrollWidth <= innerWidth`), `${tag}: no sideways page scroll`);
             check(await ev(`!document.querySelector('.nl-getting-started')`), `${tag}: launch is an ordinary row without a false setup progress counter`);
@@ -77,6 +78,13 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const radios = () => ev(`JSON.stringify([...(${card}).querySelectorAll('[role=radiogroup] [role=radio]')].map(b => [b.textContent, b.getAttribute('aria-checked'), Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().width)]))`).then(JSON.parse);
             let rs = await radios();
             check(rs.length === 2 && rs[0][0] === 'Claude Code' && rs[0][1] === 'true' && rs[1][0] === 'Codex' && rs[1][1] === 'false' && rs.every(r => r[2] >= (mobile ? 44 : 30)), `${tag}: "Starts on" offers Claude Code (chosen) and Codex: ` + JSON.stringify(rs));
+            // task #24512 (the Operator 12-05: "The buttons here do not look like options"): radio options under "Start the team on", the chosen one a dot, not a filled button; Launch is the filled primary, under the text at the left at both widths
+            const look = await ev(`(() => { const c = ${card}, on = c.querySelector('[role=radio][aria-checked=true]'), off = c.querySelector('[role=radio][aria-checked=false]'), go = [...c.querySelectorAll('button')].find(b => b.textContent === 'Launch'), text = c.querySelector('.nl-other-text');
+                const bg = e => getComputedStyle(e).backgroundColor, clear = v => v === 'transparent' || /rgba\\(0, 0, 0, 0\\)/.test(v);
+                return { label: document.getElementById(c.querySelector('[role=radiogroup]').getAttribute('aria-labelledby'))?.textContent, onClear: clear(bg(on)), offClear: clear(bg(off)), dot: getComputedStyle(on.querySelector('.first-team-radio'), '::after').content !== 'none' && getComputedStyle(off.querySelector('.first-team-radio'), '::after').content === 'none',
+                    goFilled: !clear(bg(go)) && bg(go) === getComputedStyle(go).borderTopColor, goLeft: Math.round(go.getBoundingClientRect().left - text.getBoundingClientRect().left), goBelow: go.getBoundingClientRect().top >= on.getBoundingClientRect().bottom }; })()`);
+            check(look.label === 'Start the team on' && look.onClear && look.offClear && look.dot, `${tag}: the providers are radio options (a dot for the chosen one, no filled button) under "Start the team on": ` + JSON.stringify(look));
+            check(look.goFilled && Math.abs(look.goLeft) <= 2 && look.goBelow, `${tag}: Launch is the filled primary button, under the choice, at the left of the text: ` + JSON.stringify(look));
             await shot(`first-team-choose-${w}`);
             const key = k => ev(`(${card}).querySelector('[role=radiogroup] [role=radio][aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); true`);
             await key('ArrowRight');
