@@ -7,6 +7,8 @@ import { browserLocal } from './safe_storage.js';
 import { dockKey, dockKind, dockOpenByDefault } from './dock_page.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
+import { build, liveRoute } from './routes.js';
+import { sessionServer } from './server_base.js';
 const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
@@ -58,7 +60,14 @@ function syncPreparing(chat) {
     }
     const title = empty.querySelector('.chat-empty-title'), hint = empty.querySelector('.chat-empty-hint');
     if (title.textContent !== 'Your Orchestrator is getting ready…') title.textContent = 'Your Orchestrator is getting ready…';
-    if (hint.textContent) hint.textContent = '';
+    let terminal = hint.querySelector('.first-team-terminal');
+    if (!terminal) {
+        terminal = document.createElement('a'); terminal.className = 'first-team-terminal';
+        terminal.textContent = 'See terminal…'; terminal.dataset.route = '';
+        hint.replaceChildren(terminal);
+    }
+    const href = build(liveRoute(sessionServer(state.currentSession), state.currentSession.session_id)) + '?view=terminal';
+    if (terminal.getAttribute('href') !== href) terminal.setAttribute('href', href);
     const standing = empty.querySelector('.chat-standing');
     if (standing) { standing.hidden = true; standing.querySelector('button')?.removeAttribute('data-session-id'); }
 }

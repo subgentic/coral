@@ -10,6 +10,7 @@ const {removeBoards,removeTeams}=require('./helpers/board_cleanup');
 const {BASE}=require('./test_base');
 (async()=>{
  const {client,Page,Emulation,ev,waitFor}=await connect();
+ const {Input}=client;
  const guard=await require('./helpers/settings_guard').guardSettings();
  const failures=[], check=(ok,label,data)=>{console.log(`[${ok?'PASS':'FAIL'}] ${label}${data?' '+JSON.stringify(data):''}`);if(!ok)failures.push(label);};
  let temp,session,original,other;
@@ -36,12 +37,22 @@ const {BASE}=require('./test_base');
    await Emulation.setDeviceMetricsOverride({width,height:width===1280?800:844,deviceScaleFactor:1,mobile:width===390});
    await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);await ev(framesJs(4));
    check(await ev(`!document.querySelector('#live-history-messages .assistant') && document.querySelector('#live-history-messages .chat-empty-title')?.textContent==='Your Orchestrator is getting ready…' && !/Say hello to your agent|Type below to start/.test(document.querySelector('#live-history-messages .chat-empty')?.textContent||'')`),`${width} ${theme} held first reply shows preparation, not an invitation to start`);
+   await waitFor(`!!document.querySelector('.first-team-terminal[href$="?view=terminal"]')`,'preparing terminal link');
+   const link=await ev(`(()=>{const a=document.querySelector('.first-team-terminal');a.focus();return {text:a.textContent,focused:document.activeElement===a,href:a.getAttribute('href'),saved:localStorage.getItem('coral-live-view-mode')};})()`);
+   check(link.focused&&link.text==='See terminal…'&&link.href.includes(session.session_id),`${width} ${theme} terminal link is keyboard reachable and names this session`,link);
    await shot(`first-chat-preparing-${width}-${theme}`);
+   await Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+   await Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+   await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode') && !!document.querySelector('#capture-wrapper .xterm')?.getClientRects().length`,'terminal opens from the preparing link');
+   await shot(`first-chat-terminal-${width}-${theme}`);
+   check(await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>m.state.currentSession.session_id===${JSON.stringify(session.session_id)} && localStorage.getItem('coral-live-view-mode')===${JSON.stringify(link.saved)})`),`${width} ${theme} opens this agent without changing the saved view`);
+   await ev(`window.showChatView();true`);
+   await waitFor(`document.getElementById('capture-wrapper').classList.contains('chat-mode') && !!document.querySelector('.first-team-terminal')`,'return to held first chat');
   }
   await waitFor(`(async()=>{const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js'),{chatParams}=await import(root+'live_history_fetch.js'),s=state.currentSession;const r=await window.__firstReplyFetch('/api/sessions/live/'+encodeURIComponent(s.name)+'/chat?'+chatParams(s));const d=await r.json();return d.messages?.some(m=>m.type==='assistant');})()`,'mock reply available before releasing its held response',10000);
   await ev(`window.__holdFirstReply=false;import((window.__coralStatic||'/static/')+'live_history.js').then(m=>{m.resetLiveHistory({resume:true,forSession:${JSON.stringify(session?.session_id)}});return m.refreshLiveHistory();})`);
   await waitFor(`!!document.querySelector('#live-history-messages .assistant') && /Orchestrator of your team/.test(document.querySelector('#live-history-messages').textContent)`,'mock Orchestrator greeting',40000);
-  check(await ev(`!document.querySelector('#live-history-messages .chat-empty')`),'preparation disappears when the first assistant reply arrives');
+  check(await ev(`!document.querySelector('#live-history-messages .chat-empty, .first-team-terminal')`),'preparation and terminal link disappear when the first assistant reply arrives');
   const route=await ev('location.href');
   check(await ev(`localStorage.getItem('coral-agentic-collapsed')===null`),'first-chat close preserves the absent (default-open) dock preference');
   for(const width of [1280,390])for(const theme of ['dark','light']){
