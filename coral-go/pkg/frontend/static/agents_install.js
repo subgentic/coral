@@ -1,13 +1,15 @@
 /* The Agents page with no provider (task #24070, the Operator's approved mock v4): when this computer has none of Claude Code, Codex or Antigravity, the page's New agent / New team / New goal cards
  * give way to one panel, "Install a Supported Provider": a row per provider that opens its own install steps (the command with Copy, the sign-in line and the provider's own install page), Check again,
- * and More providers (Settings > Providers). It asks the server whether each is installed (provider_detect.js, as the first-team card does, without the sign-in question: a provider that is there but signed out
- * keeps the cards, whose dialogs offer the sign-in), again when the window gets the focus back, and the cards come back once one is installed.
+ * and More providers (Settings > Providers). It asks the server whether each is installed (provider_detect.js, as the first-team card does), again when the window gets the focus back, and the cards come back
+ * once one is installed. A provider that is installed but signed out cannot run either (task #24408, beta walk #24155 M3): when every installed one says it is signed out, the panel is "Sign In to a Provider",
+ * with the Providers page's own notice for each (Not signed in, Sign in to <name>, Check again), and the cards come back once one says it is signed in.
  * Lazy: home_goal.js loads it with the teams read when the welcome page or the phone's Agents page shows its cards; agent_list_empty.js puts the panel back after the phone's list is redrawn. */
-import { isCloud } from './server_base.js';
+import { isCloud, LOCAL_SERVER } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
 const { check } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
+const NAMES = { claude: 'Claude Code', codex: 'Codex' }; // the Providers page's names for the CLIs that say whether they are signed in
 
 // The approved mock's rows, in its order: type, name, program, install command and page (a server's own answer wins for both: it is right for the server's OS).
 const ROWS = [
@@ -16,7 +18,7 @@ const ROWS = [
     ['agy', 'Antigravity', 'agy', 'curl -fsSL https://antigravity.google/cli/install.sh | bash', 'https://antigravity.google'],
 ];
 
-let got = null, asking = null, host = null, wired = false;
+let got = null, asking = null, host = null, hostKind = '', wired = false;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
@@ -24,16 +26,24 @@ const button = (text, cls, run) => { const b = el('button', cls, text); b.type =
 /** Ask (once a page, or again with recheck) and draw: the panel in place of the cards when nothing is installed, the cards when something is. This computer's own Coral only: through a Hub the page is about other computers. */
 export function syncInstallPanel(recheck = false) {
     if (isCloud()) return Promise.resolve();
-    if (!wired) { wired = true; window.addEventListener('focus', () => { if (got?.kind === 'none') syncInstallPanel(true); }); } // installed in a terminal: seen on coming back
+    if (!wired) { wired = true; window.addEventListener('focus', () => { if (got?.kind === 'none' || got?.kind === 'signin') syncInstallPanel(true); }); } // installed in a terminal: seen on coming back
     if (got && !recheck) { place(); return Promise.resolve(); }
-    asking ||= installed(recheck).then(async d => { got = d; if (d.kind === 'none') await loadStyles('agents_install.css'); place(); }).finally(() => { asking = null; });
+    asking ||= installed(recheck).then(async d => { got = d; if (d.kind !== 'some') await loadStyles('agents_install.css'); place(); }).finally(() => { asking = null; });
     return asking;
 }
 
-/** { kind: 'none', commands, urls } when every provider answered and none is installed; { kind: 'some' } otherwise (an answer that could not be had never hides the cards). */
+/** { kind: 'none', commands, urls } when every provider answered and none is installed; { kind: 'signin', types } when every installed one says it is signed out; { kind: 'some' } otherwise
+ *  (an answer that could not be had never hides the cards). */
 async function installed(recheck) {
     const answers = await Promise.all(ROWS.map(([type]) => check(type, false, recheck)));
-    if (answers.some(d => !d) || answers.some(d => d.found === true && d.supported !== false)) return { kind: 'some' };
+    if (answers.some(d => !d)) return { kind: 'some' };
+    const there = ROWS.map(([type]) => type).filter((type, i) => answers[i].found === true && answers[i].supported !== false);
+    if (there.length) {
+        if (there.some(type => !NAMES[type])) return { kind: 'some' }; // Antigravity has no sign-in status to ask: installed is ready
+        const signed = await Promise.all(there.map(type => check(type, true, false))); // asked only of a CLI that is there, as the first-team card asks
+        const out = there.filter((type, i) => signed[i] && signed[i].signed_in === false);
+        return out.length === there.length ? { kind: 'signin', types: out } : { kind: 'some' };
+    }
     const commands = {}, urls = {};
     answers.forEach((d, i) => { const type = ROWS[i][0]; if (typeof d.install_command === 'string' && d.install_command) commands[type] = d.install_command; if (typeof d.install_url === 'string' && d.install_url) urls[type] = d.install_url; });
     return { kind: 'none', commands, urls };
@@ -41,10 +51,11 @@ async function installed(recheck) {
 
 /** The panel where the cards are: the welcome page (wide windows) and the phone's Agents page, which a redraw of its list builds again. */
 export function place() {
-    const none = got?.kind === 'none';
+    const kind = got?.kind === 'none' || got?.kind === 'signin' ? got.kind + (got.types ? ':' + got.types.join() : '') : '', none = !!kind;
     document.body.classList.toggle('no-provider', none);
-    if (!none) { host?.remove(); return; }
-    host ||= panel();
+    if (!none) { host?.remove(); host = null; hostKind = ''; return; }
+    if (host && hostKind !== kind) { host.remove(); host = null; }
+    host ||= got.kind === 'signin' ? signinPanel(got.types) : panel(); hostKind = kind;
     const wide = document.querySelector('#welcome-screen .welcome-launch-list'), phone = [...document.querySelectorAll('.session-list .empty-welcome > h2')].find(h => h.getClientRects().length);
     if (phone) { if (phone.nextElementSibling !== host) phone.after(host); } // the phone's page, when it is the one on screen
     else if (wide && wide.previousElementSibling !== host) wide.before(host);
@@ -60,6 +71,30 @@ function panel() {
     const more = button('More providers', 'cni-link agents-install-more', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));
     const actions = el('div', 'agents-install-actions'); actions.append(again, more);
     copy.append(title, el('p', 'agents-install-line', 'Choose from Claude, Codex, Antigravity, or more.'), list, actions);
+    box.append(icon, copy);
+    return box;
+}
+
+/** Installed but signed out (task #24408): the Providers page's words and actions for each, so nothing offers New agent / New team / New goal that cannot run. */
+async function signinRows(list, types) {
+    const { signinNotice } = await importOnce('./provider_signin.js');
+    for (const type of types) {
+        const row = el('div', 'agents-install-row agents-signin-row'), head = el('div', 'agents-signin-head');
+        head.append(el('span', 'agents-install-name', NAMES[type]), el('span', 'agents-signin-state', 'Not signed in'));
+        row.append(head, signinNotice({ server: LOCAL_SERVER, type, onAnswer: v => { if (v === true) syncInstallPanel(true); } }));
+        list.append(row);
+    }
+}
+
+function signinPanel(types) {
+    const box = el('section', 'agents-install agents-signin'); box.setAttribute('aria-labelledby', 'agents-install-title');
+    const icon = el('span', 'agents-install-icon material-icons', 'login'); icon.setAttribute('aria-hidden', 'true');
+    const copy = el('div', 'agents-install-copy'), title = el('h2', '', 'Sign In to a Provider'); title.id = 'agents-install-title';
+    const list = el('div', 'agents-install-list');
+    signinRows(list, types).catch(() => {});
+    const more = button('Set up another provider', 'cni-link agents-install-more', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));
+    const actions = el('div', 'agents-install-actions'); actions.append(more);
+    copy.append(title, el('p', 'agents-install-line', 'Agents start once a provider is signed in.'), list, actions);
     box.append(icon, copy);
     return box;
 }

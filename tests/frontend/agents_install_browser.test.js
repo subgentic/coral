@@ -82,7 +82,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`window.__checks >= 3`, `${tag}: the providers are asked`, 15000);
             await ev(`new Promise(r => setTimeout(() => r(true), 300))`); // sleep-ok: an answer that would draw the panel has time to arrive
             check(!(await ev(`!!${panel}`)) && (await shownCards()) === 3, `${tag}: Claude installed: the cards and no panel`);
-            check(await ev(`window.__checks`) === 3, `${tag}: three questions, no sign-in question: ${await ev('window.__checks')}`);
+            check(await ev(`window.__checks`) === 4, `${tag}: three questions and one sign-in question, of the one installed (task #24408): ${await ev('window.__checks')}`);
         }
     } finally {
         await client.close();

@@ -29,3 +29,8 @@ body.no-provider .welcome-launch-list, body.no-provider .welcome-header p, body.
 .empty-welcome .agents-install-icon { display: none; }
 .empty-welcome .agents-install .agents-install-copy h2 { margin: 0 0 4px; font-size: var(--fs-lg); }
 @media (pointer: coarse), (max-width: 767px) { .agents-install .btn, .agents-install-more { min-height: 44px; } }
+/* Installed but signed out (task #24408): a row per provider with the Providers page's state and its sign-in notice. */
+.agents-signin-row { padding: 10px 12px 12px; }
+.agents-signin-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 8px; }
+.agents-signin-state { font-size: var(--fs-sm); color: var(--warning); }
+.agents-signin-row .provider-signout { margin: 0; }
