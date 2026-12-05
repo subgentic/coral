@@ -14,3 +14,23 @@
 .queue-spread-lines li { padding-left: 12px; border-left: 3px solid var(--border); }
 .queue-spread-lines .queue-spread-met { border-left-color: var(--success); }
 .queue-spread-lines .queue-spread-not { border-left-color: var(--error); }
+.queue-merges > .queue-tab-note { color: var(--text-secondary); margin: 0 0 12px; font-size: var(--fs-md); }
+.queue-merge-detail { min-width: 0; padding: 16px; }
+.queue-merge-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
+.queue-merge-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.queue-experimental { display: inline-block; margin-left: 8px; padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-xl); color: var(--text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: var(--lh-label); vertical-align: middle; white-space: nowrap; }
+
+
+.queue-merge-value { line-height: var(--lh-ui); overflow-wrap: anywhere; }
+.queue-merge-task, .queue-merge-stage { font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.queue-merge-task { white-space: normal; }
+.queue-merge-sha { font-family: var(--font-mono, monospace); font-size: var(--fs-md); }
+.queue-merge-meta { display: block; white-space: normal; color: var(--text-secondary); font-size: var(--fs-base); line-height: var(--lh-ui); margin-top: 2px; overflow-wrap: anywhere; }
+.queue-merge-stage::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--text-muted); }
+.queue-merge-stage-yes::before { background: var(--success); }
+
+.queue-merges .queue-tab-bar { margin-left: 0; }
+
+.queue-merge-id { color: var(--accent); }
+.queue-merge-group { font-size: var(--fs-lg); }

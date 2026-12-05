@@ -156,6 +156,12 @@
    "calls": 2,
    "surface": "Cloud Automations metadata and run lists",
    "covered_by": "automations"
+  },
+  {
+   "file": "queue_tab.js",
+   "calls": 1,
+   "surface": "Queue: approved changes grouped by release",
+   "covered_by": "merges"
   }
  ]
 }
