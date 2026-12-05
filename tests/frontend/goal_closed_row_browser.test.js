@@ -49,6 +49,13 @@ const { coralReady } = require('./helpers/wait');
         assert.equal((await api('GET', `/api/board/${B}/goals/${c}`)).body.state, 'done', 'dismissed, not reopened');
         await countIs(baseline);
         assert.equal(await needsCount(), baseline, 'Dismiss takes its count away');
-        console.log('PASS a goal an agent closed has a listed, counted row with Reopen and Dismiss');
+        // Dismiss says so and can be undone (#17410; moved here from needs_dismiss_undo when the Getting started items went, task #24471): a toast names the row and has Undo, which brings it back
+        await waitFor(`[...document.querySelectorAll('.toast')].some(x => /Dismissed: Goal closed as done by/.test(x.textContent) && x.querySelector('button'))`, 'a toast names the dismissed row and offers Undo', 6000);
+        await ev(`[...document.querySelectorAll('.toast')].find(x => /Dismissed: Goal closed as done by/.test(x.textContent)).querySelector('button').click(); true`);
+        await waitFor(`[...document.querySelectorAll('#group-table-view .nl-title')].some(e => e.textContent.includes(${JSON.stringify(`Closed by the agent too ${B}`)}))`, 'Undo brings the row back', 10000);
+        await countIs(baseline + 1);
+        assert.ok(await press(`Closed by the agent too ${B}`, 'Dismiss'), 'Dismiss again');
+        await countIs(baseline);
+        console.log('PASS a goal an agent closed has a listed, counted row with Reopen and Dismiss (with Undo)');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

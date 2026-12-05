@@ -60,6 +60,8 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && JSON.stringify(sent.agents[0].flags) === JSON.stringify(['--permission-mode', 'auto']) && !sent.agents[0].permission_mode, `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
             check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'flags', 'name', 'prompt']), `${tag}: no capabilities or model is sent, only Auto's flags`);
             check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
+            const prompt = sent.agents[0].prompt || '';
+            check(prompt.includes('coral-board goal add "Getting started tutorial"') && prompt.includes('coral-agent artifact upload --coral-guide --goal') && prompt.includes('--tag "for review" --question') && prompt.indexOf('coral-agent artifact upload') < prompt.indexOf(GREETING[0]), `${tag}: the Orchestrator's starting instructions make the Getting started tutorial goal and send the guide for review under it, before its greeting (task #24471)`);
 
             // a new person: the notice is in the row above Launch, and the one click acknowledges it and then launches in Auto (Security's gate stays)
             await load({ claude: 'in' }, true);
@@ -175,7 +177,7 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         }
         await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(introCLI)} }) }).then(r => r.ok)`);
         const t0 = Date.now();
-        await ev(`window.__launchFetch = window.fetch; window.__liveWaiters = []; window.fetch = async (u,o) => { const path = String(u); if(path.includes('/api/sessions/live') && window.__holdLive) await new Promise(resolve => window.__liveWaiters.push(resolve)); const r = await window.__launchFetch(u,o); if(path.includes('/api/sessions/launch-team') && r.ok) window.__holdLive = true; return r; }; true`);
+        await ev(`window.__launchFetch = window.fetch; window.__liveWaiters = []; window.fetch = async (u,o) => { const path = String(u); if(path.includes('/api/sessions/live') && window.__holdLive) await new Promise(resolve => window.__liveWaiters.push(resolve)); if(path.includes('/api/sessions/launch-team')) window.__realLaunch = JSON.parse(o.body); const r = await window.__launchFetch(u,o); if(path.includes('/api/sessions/launch-team') && r.ok) window.__holdLive = true; return r; }; true`);
         await ev(`(${card}).querySelector('.first-team-go').click(); true`);
         await waitFor(`(${card})?.querySelector('[data-state=launching]')?.textContent.includes('Folder made:')`, 'server-confirmed folder status before opening chat', 15000);
         check(await ev(`(() => { const lines = [...(${card}).querySelectorAll('.first-team-status')].map(n=>n.textContent); return lines.length === 3 && lines[0].includes('Claude Code found') && lines[1].includes(', new and empty') && lines[2].includes('Starting the Orchestrator…'); })()`), 'three launching status lines preserve the new empty folder fact');
@@ -219,12 +221,43 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         check(sent, 'a suggestion is sent to the Orchestrator, not left in the box: ' + JSON.stringify(await ev(`({ box: document.getElementById('command-input').value, ideas: !!document.getElementById('first-team-ideas'), tail: [...document.querySelectorAll('#live-history-messages > *')].slice(-3).map(m => m.className + ': ' + m.textContent.slice(0, 60)) })`)));
         await ev(`const i = document.getElementById('command-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); true`);
         const saved = await ev(`fetch('/api/settings').then(r => r.json()).then(d => d.settings || d)`);
-        check(saved.inbox_first_team === 'launched' && saved.inbox_welcome_done === 'welcome,agent,team,asks' && saved.inbox_welcome_setup === 'off', 'only the guide is left: ' + JSON.stringify([saved.inbox_first_team, saved.inbox_welcome_done, saved.inbox_welcome_setup]));
-        await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-        await waitFor(`(document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()), [...document.querySelectorAll('#group-table-view .nl-row[data-needs-key*="welcome:"] .nl-title')].length === 1)`, 'the guide row', 10000);
-        const guide = await ev(`document.querySelector('#group-table-view .nl-row[data-needs-key*="welcome:"]').innerText`);
-        check(/Getting started guide/.test(guide) && /A 3-minute tour: your Inbox, giving me goals, and adding agents\./.test(guide) && /Open guide/.test(guide), 'the guide item from the Orchestrator: ' + guide);
+        check(saved.inbox_first_team === 'launched' && saved.inbox_welcome === 'on' && saved.inbox_welcome_done === '' && saved.inbox_welcome_setup === 'on', 'the launch marks the first team launched and leaves the old checklist settings as they were (task #24471: never read, changed or deleted): ' + JSON.stringify([saved.inbox_first_team, saved.inbox_welcome, saved.inbox_welcome_done, saved.inbox_welcome_setup]));
+        const needs = () => ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
+        await needs();
+        const noCoral = `!document.querySelector('#group-table-view .nl-row[data-needs-key*="welcome:"], #group-table-view .nl-getting-started') && !/of \\d+ done|Open guide/.test(document.getElementById('group-table-view')?.innerText || '')`;
+        check(await waitFor(noCoral, 'no Coral-made row', 3000).then(() => true, () => false), 'Needs you has no Coral-made Getting started group, count or guide row (task #24471): ' + await ev(`(document.getElementById('group-table-view')?.innerText || '').slice(0, 300)`));
+        await shot('first-team-inbox-after-launch-1280');
+        const counts = `import(${S} + 'inbox_tab.js').then(m => ({ needs: m.inboxCountsNow().needs, badge: Number(document.getElementById('nav-tab-hub-inbox-badge')?.textContent || 0) }))`;
+        check(await waitFor(`${counts}.then(c => c.needs === 0 && c.badge === 0)`, 'the counts', 5000).then(() => true, () => false), 'the launched row takes its count with it: Needs you and the Inbox badge read 0, as the list does: ' + JSON.stringify(await ev(counts))); // the before/after of task #24471: the Getting started group, its count and guide row, or none
+        // the Orchestrator's intro, as its starting instructions say: the stand-in Claude runs the two commands for real (mock-agent MOCK_BASH), as the agent, with this build's coral-board and coral-agent
+        const launchSent = await ev(`window.__realLaunch`), steps = (launchSent?.agents?.[0]?.prompt || '').split('\n').filter(l => /^\d\. coral-/.test(l)).map(l => l.slice(3));
+        check(steps.length === 2, 'the real launch carried the two intro steps: ' + JSON.stringify(steps));
+        const tools = require('node:path').dirname(mockPath), orch = started[0];
+        const type = c => ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(orch.name)}) + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: ${JSON.stringify('MOCK_BASH wait ')} + ${JSON.stringify('PATH=' + tools + require('node:path').delimiter + '"$PATH" ')} + ${JSON.stringify(c)}, agent_type: 'claude', session_id: ${JSON.stringify(orch.id)} }) }).then(r => r.status)`);
+        check(await type(steps[0]) === 200, 'the goal step is typed');
+        const tutorial = `fetch('/api/board/demo-team/goals?state=active').then(r => r.json()).then(d => (d.goals || []).find(g => g.title === 'Getting started tutorial')?.id || 0)`;
+        await waitFor(tutorial, 'the Orchestrator made the Getting started tutorial goal', 20000);
+        const goalId = await ev(tutorial);
+        check(await type(steps[1].replace('<the goal number it printed>', String(goalId))) === 200, 'the upload step is typed');
+        await needs();
+        const guideRow = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => /getting-started/.test(r.innerText) && !r.matches('.nl-group-head'))`;
+        await waitFor(`(document.querySelectorAll('#group-table-view .nl-group-toggle[aria-expanded=false]').forEach(b => b.click()), !!${guideRow})`, 'the guide, from the Orchestrator, in Needs you', 30000);
+        const view = await ev(`(() => { const r = ${guideRow}, heads = [...document.querySelectorAll('#group-table-view .nl-group-head')].map(h => h.innerText); return { row: r.innerText, by: [r.getAttribute('aria-label') || '', ...[...r.querySelectorAll('[title],[aria-label]')].map(n => (n.getAttribute('title') || '') + ' ' + (n.getAttribute('aria-label') || ''))].join(' | '), key: r.dataset.needsKey || '', heads, all: document.getElementById('group-table-view').innerText }; })()`);
+        check(/A 3-minute tour of Coral/.test(view.all) && /Orchestrator/.test(view.by) && !/welcome:/.test(view.key) && view.heads.some(h => /Getting started tutorial/.test(h)) && !/of \d+ done/.test(view.all), 'an ordinary review row from the Orchestrator, with its question, under the Getting started tutorial goal: ' + JSON.stringify(view).slice(0, 600));
         await shot('first-team-guide-1280');
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await waitFor(`matchMedia('(max-width: 600px)').matches && !!${guideRow} && (${guideRow}).getClientRects().length > 0`, 'the guide row at 390', 8000);
+        check(await ev(`(() => { const r = (${guideRow}).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && ${noCoral}; })()`), 'at 390 the guide row fits the screen, and nothing Coral-made is beside it');
+        await shot('first-team-guide-390');
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+        await waitFor(`!matchMedia('(max-width: 600px)').matches`, 'back at 1280');
+        // the person dismisses it like any item: it does not come back
+        await ev(`(${guideRow}).querySelector('.nl-check').click(); true`);
+        await waitFor(`/1 selected/.test(document.querySelector('.nl-summary')?.textContent || '')`, 'the guide row selects');
+        await ev(`[...document.querySelectorAll('.nl-summary button')].find(b => b.textContent === 'Dismiss').click(); true`);
+        await waitFor(`!${guideRow}`, 'dismissed, the guide leaves Needs you', 8000);
+        await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await coralReady(ev); await needs();
+        check(await waitFor(`!!document.getElementById('group-table-view')`, 'Needs you again', 8000).then(() => ev(`new Promise(r => setTimeout(r, 1500)).then(() => !${guideRow} && ${noCoral})`)), 'after a reload the dismissed guide does not come back, and nothing Coral-made takes its place'); // sleep-ok: a row that must stay away is checked after the Inbox's first refresh has had time to run
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS first open: one item, one click, the Orchestrator\'s chat');
     } finally {

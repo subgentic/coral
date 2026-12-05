@@ -16,7 +16,14 @@ export const TEAM = 'demo-team';
 const PROVIDERS = [['claude', 'Claude Code', 'claude', 'npm install -g @anthropic-ai/claude-code'], ['codex', 'Codex', 'codex', 'npm install -g @openai/codex'], ['agy', 'Antigravity', 'agy', '']]; // the order one is picked in when more than one is ready
 const label = type => (PROVIDERS.find(p => p[0] === type) || [type, type])[1];
 export const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?'];
-export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and the person who launched it is new to Coral. Your first reply to them is exactly these two lines, with nothing before or after them:\n\n'
+/** The guide reaches the person as an ordinary review item from the Orchestrator, under a goal of its own, never as a Coral-made row (task #24471, the Operator: "It should just be a regular
+ * item in the inbox for review under a goal of getting started tutorial", "the agent should make this not coral"). Both commands are ones Claude runs without asking (claude.go). */
+export const TUTORIAL_GOAL = 'Getting started tutorial';
+export const GUIDE_QUESTION = 'A 3-minute tour of Coral: your Inbox, giving me goals, and adding agents. Read it, then approve or dismiss it.';
+export const INTRO_STEPS = [`coral-board goal add "${TUTORIAL_GOAL}" --outcome "You know your way around Coral" --done-when "You approved or dismissed the Getting started guide" --driver Orchestrator`,
+    `coral-agent artifact upload --coral-guide --goal <the goal number it printed> --tag "for review" --question "${GUIDE_QUESTION}"`];
+export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and the person who launched it is new to Coral. Before your first reply, run these two commands, in order, and say nothing about them; they need nothing from the person:\n\n'
+    + INTRO_STEPS.map((c, i) => `${i + 1}. ${c}`).join('\n') + '\n\nYour first reply to them is exactly these two lines, with nothing before or after them:\n\n'
     + GREETING.join('\n\n') + '\n\nThen wait for their answer. Once they give you a goal, say in one line which agents you add for it (only the ones the work needs, for example a developer and a reviewer), add them, split the goal into tasks and hand them out. Delegate; do not do the work yourself. When an agent needs a decision from the person or has something to show, send it to their Inbox. Explain a part of Coral only when the person meets it.';
 
 const root = () => String(document.body.dataset.coralRoot || '').replace(/[\\/]+$/, '');
@@ -194,8 +201,9 @@ export async function launch(type) {
     view = { kind: 'launching', type, folderReady: true, folderMade: !!reply.trust_folder }; draw();
     try {
         await loadLiveSessions();
-        W.save({ inbox_first_team: 'launched', inbox_welcome: 'on', inbox_welcome_setup: 'off', inbox_welcome_done: 'welcome,agent,team,asks' }); // the one item left is the guide, from the Orchestrator
+        W.save({ inbox_first_team: 'launched' }); // Coral makes no Getting started items: the Orchestrator sends the guide for review (task #24471)
         W.holdFirstTeam(false);
+        W.syncWelcome(); // the row's count goes with it, on whatever page is open
         document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
         await (await importOnce('./sessions.js')).selectLiveSession(agent.session_name, type, agent.session_id, LOCAL_SERVER);
         (await importOnce('./first_team_ideas.js')).offerIdeas(agent.session_id);

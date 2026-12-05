@@ -77,7 +77,7 @@ export function updateInboxTab() {
     refreshReviews();
     scheduleReviewCounts();
     if (!isCloud() || nativeNeeds()) refreshOperatorAsks(); // Coral's own Needs you table on the Hub reads them from each online computer too (#13450); the questions asked of the Operator are read from this Coral too (#11417)
-    if (state.settings?.inbox_welcome === 'on') importOnce('./welcome_items.js').then(m => m.syncWelcome()).catch(() => {}); // lazy
+    if (state.settings?.inbox_first_team == 'on') importOnce('./welcome_items.js').then(m => m.syncWelcome()).catch(() => {}); // task #24471
     refreshProposals(); // after the Inbox was first opened, and at most once in 20 seconds (proposals_state.js)
     if (!isCloud()) refreshRuns(); // the runs are read from this Coral only, and only once the Inbox or Automations has been shown
     const reviewCount = reviewAttentionCount();

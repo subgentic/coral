@@ -1,4 +1,4 @@
-// 200% zoom on a laptop is a 720 x 450 window (walk 18, #15303): the Board leaves room for its messages beside the alerts offer, the Inbox's welcome buttons are on their rows, the Answer dialog opens at its top with Send and Cancel
+// 200% zoom on a laptop is a 720 x 450 window (walk 18, #15303): the Board leaves room for its messages beside the alerts offer, the Inbox's Launch your first team row has its controls on screen (the Getting started items went, task #24471), the Answer dialog opens at its top with Send and Cancel
 // in view, the team's Actions menu fits the window or scrolls to its last item, Edit member's buttons are one row, and New goal's Done when is not under the footer. 720 x 450 at device scale 2, isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -50,16 +50,17 @@ const R = `const r = e => { if (!e) return null; const b = e.getBoundingClientRe
         check(goal.done.b <= goal.vp && !goal.covered, `New goal's Done when is on the screen and nothing covers it: ` + JSON.stringify(goal));
         await removeBoards(ev, [TEAM]);
 
-        // 2) the Inbox's welcome rows
+        // 2) the Inbox's own row: Launch your first team
         await open();
         const S = `(window.__coralStatic || '/static/')`;
         await ev(`window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             if (s.includes('/api/board/projects')) return json([]); if (s.includes('/api/settings') && o && o.method === 'PUT') return json({ ok: true }); return window.__realFetch(u, o); };
-            T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_setup: 'off', inbox_welcome_done: '' }; T.state.liveSessions = []; T.state.servers = []; true`);
+            T.state.settings = { ...T.state.settings, inbox_first_team: 'on' }; T.state.liveSessions = []; T.state.servers = []; true`);
+        await ev(`import((window.__coralStatic || '/static/') + 'welcome_items.js').then(m => { m.holdFirstTeam(true); return true; })`); // Coral's one own row (Launch your first team, task #24471), held due whatever this server has
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key^="local:welcome:"]').length === 5`, 'five welcome items (rows of the Needs you ledger, v19)', 8000); await settle(600);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key^="local:welcome:"]').length === 1`, 'the Launch your first team row (a row of the Needs you ledger)', 8000); await settle(600);
         const welcome = await ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-actions button')].filter(b => b.getClientRects().length).map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim() || b.getAttribute('aria-label'), x: Math.round(q.x), r: Math.round(q.right), w: innerWidth }; })`);
-        check(welcome.length >= 5 && welcome.every(b => b.x >= 0 && b.r <= b.w), `each welcome row's button is on the screen (x >= 0, right <= ${720}): ` + JSON.stringify(welcome));
+        check(welcome.length >= 1 && welcome.every(b => b.x >= 0 && b.r <= b.w), `each welcome row's button is on the screen (x >= 0, right <= ${720}): ` + JSON.stringify(welcome));
 
         // 3) the Answer dialog
         const PLAN = 'Here is the plan:\n' + [1, 2, 3, 4].map(n => `${n}. Step ${n}: build the converter, check the rounding and write the notes for the team to read`).join('\n') + '\nDo you approve it?';

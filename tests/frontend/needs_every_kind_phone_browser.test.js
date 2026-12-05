@@ -41,7 +41,8 @@ const { guardSettings } = require('./helpers/settings_guard');
                 return original(url, opts); };
             return true; })()`);
         await ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.liveSessions = [{ name: 'perm', session_id: '00000001-0000-4000-8000-000000000001', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Frontend Dev', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Run npm test in the repo?', waiting_since: new Date(Date.now() - 5 * 60000).toISOString(), board_project: '${team}' }, { name: 'ques', session_id: '00000002-0000-4000-8000-000000000002', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'QA Engineer', waiting_for_input: true, waiting_kind: 'question', waiting_summary: 'Which environment should the smoke test use?', waiting_since: new Date(Date.now() - 12 * 60000).toISOString(), board_project: '${team}' }]; return true; })()`);
-        await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_welcome: 'on', inbox_welcome_done: '' }; return true; })`);
+        await ev(`import(${S} + 'state.js').then(m => { m.state.settings = { ...m.state.settings, inbox_first_team: 'on' }; return true; })`);
+        await ev(`import((window.__coralStatic || '/static/') + 'welcome_items.js').then(m => { m.holdFirstTeam(true); return true; })`); // Coral's one own row (Launch your first team, task #24471), held due whatever this server has
         await ev(`window.switchNavTab('hub-inbox'); true`);
         await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
         await ev(`import(${S} + 'automation_runs.js').then(m => m.refreshRuns(true)).then(() => true)`);

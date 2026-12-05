@@ -29,8 +29,8 @@ const BASE = require('./test_base').BASE;
         await ev(`(() => { const R = window.fetch; window.__qa = { launch: [] }; window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
             if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-23419', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
             return R(u, o); }; return true; })()`);
-        // The Inbox's Getting started team, as welcome_launch.js opens it
-        await ev(`import(${S} + 'getting_started_prompts.js').then(async m => { await window.showLaunchModal(undefined, false, { kind: 'team', text: m.GETTING_STARTED_PROMPTS.team, members: m.tourTeamMembers('claude') }); const c = document.querySelector('#launch-step-chooser [data-arg="team"]'); if (c && c.getClientRects().length) c.click(); return true; })`);
+        // a team begun with three set members (Orchestrator, Lead Dev, QA), as the Inbox's Getting started team was (removed with the checklist, task #24471)
+        await ev(`(async () => { const caps = (await import(${S} + 'agent_presets.js')).SHIPPED_CAPABILITIES; await window.showLaunchModal(undefined, false, { kind: 'team', text: 'Teach me Coral', members: [['Orchestrator', 'opus'], ['Lead Dev', 'sonnet'], ['QA', 'sonnet']].map(([name, model]) => ({ name, model, prompt: 'You are ' + name + '.', capabilities: { allow: [...caps], deny: [] } })) }); const c = document.querySelector('#launch-step-chooser [data-arg="team"]'); if (c && c.getClientRects().length) c.click(); return true; })()`);
         await passComputerStep(ev, waitFor);
         await waitFor(`!!window.__nt.dlg(${N.team})`, 'New team', 6000); await settle(300);
         await t.type('input', N.teamName, 'tidepool-docs'); await t.type('input', N.folder, folder); await settle(2500);
