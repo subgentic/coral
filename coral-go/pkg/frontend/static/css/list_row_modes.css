@@ -57,7 +57,7 @@
         .ir-list-modes .ir-row.ir-mode-row > .ir-side > .ir-time { position: static; margin-left: auto; }
     }
 }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell[data-note]::after { content: attr(data-note); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ledger-meta); color: var(--text-secondary); font-weight: var(--fw-regular); } /* the group's count (4 to review) after its title, Compact only: Normal says it on the context line (task #24519) */
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell[data-note]::after { content: attr(data-note); flex: none; white-space: nowrap; font-size: var(--fs-ledger-meta); color: var(--text-secondary); font-weight: var(--fw-regular); } /* the group's count (4 to review) after its title, Compact only: Normal says it on the context line (task #24519) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell[data-note]::after { content: none; } /* the phone keeps the Normal row: its context line says the count */
 }
