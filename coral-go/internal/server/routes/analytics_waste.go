@@ -52,8 +52,19 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 	if h.now != nil {
 		now = h.now()
 	}
-	since := now.AddDate(0, 0, -days)
-	rows, err := h.ts.GetUsageSummaryByAgentBoard(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), team)
+	since, end, until := now.AddDate(0, 0, -days), now, ""
+	win, werr := parseAnalyticsWindow(r.URL.Query(), now) // the Analytics page's Custom range (task #24395): from and to replace days
+	if werr != nil {
+		errBadRequest(w, werr.Error())
+		return
+	}
+	if win.Custom {
+		since, until = win.From, win.To.Format("2006-01-02T15:04:05")
+		if win.To.Before(end) {
+			end = win.To
+		}
+	}
+	rows, err := h.ts.GetUsageSummaryByAgentBoardUntil(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team)
 	if err != nil {
 		errInternalServer(w, "the read failed")
 		return
@@ -75,7 +86,7 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 		row.InputTokens += s.InputTokens + s.CacheReadTokens + s.CacheWriteTokens
 		row.RereadTokens += s.CacheReadTokens
 		if s.AgentType == at.Claude || s.AgentType == "" {
-			if wf, ok := reader.Waste(s.SessionID, s.WorkingDir, at.Claude, since, now.Add(time.Minute)); ok {
+			if wf, ok := reader.Waste(s.SessionID, s.WorkingDir, at.Claude, since, end.Add(time.Minute)); ok {
 				row.CacheExpiries = addCount(row.CacheExpiries, wf.CacheExpiries)
 				row.IdleCompactions = addCount(row.IdleCompactions, wf.IdleCompactions)
 			}

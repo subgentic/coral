@@ -159,13 +159,32 @@ const spendReviewLabel = "review time (from assignment to approval)"
 // spendFrame is the time the read is about: the window, and the seven days before it ("the usual"). A 24 h window is whole hours ending at the next hour; a 7 d window is whole UTC days ending tonight.
 type spendFrame struct {
 	rng                         string
-	hourly                      bool // range 24h
+	hourly                      bool // range 24h, or a Custom range of a day
 	hours                       int
 	now, start, end, usualStart time.Time
+	zone                        *time.Location // the days' names: UTC, or a Custom range's own offset
+}
+
+// newSpendFrameWindow is the frame of a Custom range (task #24395): from to to, in hours for a range of a day and in days (from from's midnight) otherwise; the usual is
+// the seven days before it, as for the presets. A range that ends after tonight ends tonight.
+func newSpendFrameWindow(win analyticsWindow, now time.Time) spendFrame {
+	fr := spendFrame{rng: "custom", hourly: win.Span() <= 25*time.Hour, now: now, start: win.From, end: win.To, zone: win.Zone}
+	if fr.hourly {
+		if last := now.Truncate(time.Hour).Add(time.Hour); fr.end.After(last) {
+			fr.end = last
+		}
+	} else {
+		for tonight := now.Add(24 * time.Hour); fr.end.After(tonight); {
+			fr.end = fr.end.Add(-24 * time.Hour)
+		}
+	}
+	fr.hours = int(fr.end.Sub(fr.start) / time.Hour)
+	fr.usualStart = fr.start.Add(-7 * 24 * time.Hour)
+	return fr
 }
 
 func newSpendFrame(rng string, now time.Time) spendFrame {
-	fr := spendFrame{rng: rng, hourly: rng == "24h", now: now}
+	fr := spendFrame{rng: rng, hourly: rng == "24h", now: now, zone: time.UTC}
 	if fr.hourly {
 		fr.end = now.Truncate(time.Hour).Add(time.Hour)
 		fr.hours = 24
@@ -184,23 +203,31 @@ func newSpendFrame(rng string, now time.Time) spendFrame {
 func spendStamp(t time.Time) string   { return t.UTC().Format(time.RFC3339) }
 func spendDBStamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05") }
 
-// spendRange reads the one query parameter the read takes, and answers a bad request itself.
-func spendRange(w http.ResponseWriter, r *http.Request) (string, bool) {
+// spendRange reads the query parameters the read takes (range, or from and to: the Analytics page's Custom range, task #24395), and answers a bad request itself.
+func spendRange(w http.ResponseWriter, r *http.Request, now time.Time) (string, analyticsWindow, bool) {
 	rng := r.URL.Query().Get("range")
 	if rng == "" {
 		rng = "24h"
 	}
 	for k := range r.URL.Query() {
-		if k != "range" {
-			errBadRequest(w, "this read takes range only")
-			return "", false
+		if k != "range" && k != "from" && k != "to" {
+			errBadRequest(w, "this read takes range, or from and to")
+			return "", analyticsWindow{}, false
 		}
+	}
+	win, err := parseAnalyticsWindow(r.URL.Query(), now)
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return "", analyticsWindow{}, false
+	}
+	if win.Custom {
+		return "custom", win, true
 	}
 	if rng != "24h" && rng != "7d" {
 		errBadRequest(w, "range is 24h or 7d")
-		return "", false
+		return "", analyticsWindow{}, false
 	}
-	return rng, true
+	return rng, win, true
 }
 
 // spendAgentAcc is one agent of the board with what the token store knows of it in the window.
@@ -596,7 +623,7 @@ func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools 
 				hs = append(hs, d.Add(time.Duration(h)*time.Hour))
 			}
 			p := pointOf(hs)
-			p.Day = d.Format("2006-01-02")
+			p.Day = d.In(fr.zone).Format("2006-01-02")
 			resp.PerDay = append(resp.PerDay, p)
 			resp.TaskTime.PerDay = append(resp.TaskTime.PerDay, spendTaskPoint{Day: p.Day, Done: p.TasksDone})
 		}
@@ -608,8 +635,10 @@ func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools 
 			resp.PerHour = append(resp.PerHour, p)
 			resp.TaskTime.PerHour = append(resp.TaskTime.PerHour, spendTaskPoint{Hour: p.Hour, Done: p.TasksDone})
 		}
-		today := time.Date(fr.now.Year(), fr.now.Month(), fr.now.Day(), 0, 0, 0, 0, time.UTC)
-		dayPoints(today.Add(-6*24*time.Hour), today.Add(24*time.Hour))
+		if fr.rng != "custom" { // the presets' 24 h view also carries the week's days; a Custom range of a day has only its hours
+			today := time.Date(fr.now.Year(), fr.now.Month(), fr.now.Day(), 0, 0, 0, 0, time.UTC)
+			dayPoints(today.Add(-6*24*time.Hour), today.Add(24*time.Hour))
+		}
 	} else {
 		dayPoints(fr.start, fr.end)
 	}
@@ -619,7 +648,7 @@ func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools 
 func (h *SpendHandler) Spend(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	project := urlParam(r, "project")
-	rng, ok := spendRange(w, r)
+	rng, win, ok := spendRange(w, r, h.clock())
 	if !ok {
 		return
 	}
@@ -632,6 +661,9 @@ func (h *SpendHandler) Spend(w http.ResponseWriter, r *http.Request) {
 
 	now := h.clock()
 	fr := newSpendFrame(rng, now)
+	if win.Custom {
+		fr = newSpendFrameWindow(win, now)
+	}
 	ctx := r.Context()
 
 	roster, fail := h.readRoster(ctx, project, fr)
