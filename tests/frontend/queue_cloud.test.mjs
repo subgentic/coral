@@ -26,12 +26,12 @@ state.hub = true;
 state.servers = [{ id: 'box-1', label: 'Box one', status: 'online', last_seen: new Date().toISOString() }, { id: 'box-2', label: 'Box two', status: 'online', last_seen: new Date().toISOString() }];
 QT.showQueueTab();
 await until(() => text().includes('one-agent'));
-const sel = document.querySelector('#queue-tab-body select');
-assert.ok(sel, 'two computers: a picker');
-assert.deepEqual([...sel.options].map(o => o.textContent), ['Box one', 'Box two'], 'cloud: only the linked computers, no This computer');
+const items = () => [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')]; // the Computer menu (filter_menu.js, task #24554)
+assert.ok(document.querySelector('#queue-computer'), 'two computers: a picker');
+assert.deepEqual(items().map(o => o.textContent), ['Box one', 'Box two'], 'cloud: only the linked computers, no This computer');
 assert.equal(reads[0], '/api/remote/box-1/api/resources', 'the first read is the first linked computer, through the Hub');
 assert.ok(reads.every(u => u.startsWith('/api/remote/')), 'no same-origin /api/resources: ' + JSON.stringify(reads));
-sel.value = 'box-2'; sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+items().find(b => b.textContent === 'Box two').click();
 await until(() => text().includes('two-agent'));
 assert.ok(reads.every(u => u.startsWith('/api/remote/')), 'still none after picking the second: ' + JSON.stringify(reads));
 QT.leaveQueueTab();

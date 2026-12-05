@@ -23,22 +23,28 @@ const TEAM = `qa-tbr-${Date.now() % 100000}`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await open(1280, 800, false);
-        await S.run('the pill groups are named, each pill has aria-pressed, one is chosen; the compact select has the same name', async () => {
+        // Task #24554: the pills and the compact select are one State menu: its button says the filter's name and value and opens a menu named the same, each choice a menuitemcheckbox, one checked.
+        await S.run('the filter menu is named, each choice says whether it is checked, one is', async () => {
             for (const [tab, name] of [['Goals', 'Show goals that are'], ['Tasks', 'Show tasks that are'], ['Agents', 'Show agents that are']]) {
                 await goTab(ev, settle, tab); await settle(500);
-                const g = await ev(`(() => { const grp = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) [role=group]')].find(x => x.getAttribute('aria-label') === ${JSON.stringify(name)}); const sel = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) select')].find(x => x.getAttribute('aria-label') === ${JSON.stringify(name)}); return { pressed: grp ? [...grp.querySelectorAll('button')].map(b => b.getAttribute('aria-pressed')) : null, sel: !!sel }; })()`);
-                assert.ok(g.pressed && g.pressed.every(v => v === 'true' || v === 'false') && g.pressed.filter(v => v === 'true').length === 1 && g.sel, `${tab}: ` + JSON.stringify(g));
+                const g = await ev(`(() => { const w = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-filter')].find(x => x.getClientRects().length); if (!w) return null; const b = w.querySelector('.filter-menu-btn'), m = w.querySelector('[role=menu]');
+                    return { label: b.getAttribute('aria-label'), popup: b.getAttribute('aria-haspopup'), menu: m && m.getAttribute('aria-label'), checked: [...w.querySelectorAll('[role=menuitemcheckbox]')].map(i => i.getAttribute('aria-checked')) }; })()`);
+                assert.ok(g && g.label.startsWith(name + ': ') && g.popup === 'menu' && g.menu === name && g.checked.length >= 3 && g.checked.every(v => v === 'true' || v === 'false') && g.checked.filter(v => v === 'true').length === 1, `${tab}: ` + JSON.stringify(g));
             }
         });
-        await S.run('in forced colors the chosen pill and the open tab are drawn differently from the others (Highlight), on Goals, Tasks and Agents', async () => {
-            await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false }); // the Tasks pills stand in as a select below 62 rem of page (#9861): at 1280 there is no pill to draw, so this scenario is at a width that has them
+        await S.run('in forced colors the chosen filter choice and the open tab are drawn differently from the others, on Goals, Tasks and Agents', async () => {
+            await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
             await Emulation.setEmulatedMedia({ features: [{ name: 'forced-colors', value: 'active' }] }); await settle(300);
             for (const tab of ['Goals', 'Tasks', 'Agents']) {
                 await goTab(ev, settle, tab); await settle(500);
-                const p = await ev(`(() => { const hl = (() => { const t = document.createElement('i'); t.style.color = 'Highlight'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; })(); const pills = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .goals-chip, [role=tabpanel]:not([hidden]) .team-chip')].filter(b => b.getClientRects().length && b.hasAttribute('aria-pressed')); const s = b => { const c = getComputedStyle(b); return [c.borderTopColor, c.color, c.fontWeight]; };
-                    const on = pills.find(b => b.getAttribute('aria-pressed') === 'true'), off = pills.find(b => b.getAttribute('aria-pressed') === 'false'); return { hl, on: s(on), off: s(off) }; })()`);
-                await shot(`forced-pills-${tab}`);
-                assert.deepEqual([p.on[0], p.on[1]], [p.hl, p.hl], `${tab}: the chosen pill is Highlight: ` + JSON.stringify(p)); assert.notEqual(p.off[0], p.hl, `${tab}: the others are not: ` + JSON.stringify(p));
+                // the State menu open (task #24554): the checked choice has a mark the others have not (a tick, a weight or a colour that forced colors keep), not only its aria-checked
+                await ev(`(() => { const b = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-filter .filter-menu-btn')].find(x => x.getClientRects().length); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`); await settle(300);
+                const p = await ev(`(() => { const items = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-filter [role=menuitemcheckbox]')].filter(b => b.getClientRects().length); const parkAt = [...items].reverse().find(b => b.getAttribute('aria-checked') === 'false'); parkAt?.focus(); /* the keyboard's ring is not the mark: it sits on the first item when the menu opens, whichever is checked; park it on an unchecked one and compare two items without it */ const s = b => { const c = getComputedStyle(b), before = getComputedStyle(b, '::before').content, after = getComputedStyle(b, '::after').content, label = b.querySelector('.more-item-label'), lc = label ? getComputedStyle(label) : c; return [before, after, c.color, lc.fontWeight, c.borderTopColor, c.backgroundColor, b.querySelector('.material-icons, svg') ? 'icon' : '']; };
+                    const on = items.find(b => b.getAttribute('aria-checked') === 'true'), off = items.find(b => b.getAttribute('aria-checked') === 'false' && b !== parkAt); return { shown: items.length, on: on && s(on), off: off && s(off) }; })()`);
+                await shot(`forced-filter-menu-${tab}`);
+                await ev(`(() => { const b = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-filter .filter-menu-btn')].find(x => x.getClientRects().length); if (b.getAttribute('aria-expanded') === 'true') b.click(); return true; })()`); await settle(200);
+                assert.ok(p.shown >= 3 && p.on && p.off, `${tab}: the menu opens with its choices: ` + JSON.stringify(p));
+                assert.notDeepEqual(p.on, p.off, `${tab}: the checked choice is drawn differently from the others in forced colors: ` + JSON.stringify(p));
                 const tabs = await ev(`(() => { const t = [...document.querySelectorAll('.team-tab')].filter(b => b.getClientRects().length); const hl = (() => { const i = document.createElement('i'); i.style.color = 'Highlight'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })(); return { hl, on: t.filter(b => b.getAttribute('aria-selected') === 'true').map(b => getComputedStyle(b).borderBottomColor), off: t.filter(b => b.getAttribute('aria-selected') !== 'true').map(b => getComputedStyle(b).borderBottomColor) }; })()`);
                 assert.deepEqual(tabs.on, [tabs.hl], `${tab}: the open tab's underline is Highlight: ` + JSON.stringify(tabs)); assert.ok(tabs.off.every(c => c !== tabs.hl), 'and no other tab: ' + JSON.stringify(tabs));
             }

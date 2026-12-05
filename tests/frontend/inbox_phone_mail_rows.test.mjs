@@ -36,7 +36,7 @@ try {
     const row = document.querySelector('#group-table-view .goal-decision-card');
     assert.ok(row, 'Goals is the approved decision ledger on a phone (#21846)');
     assert.equal(row.querySelector('.goal-decision-title').textContent, 'Ship the Hub');
-    assert.equal(row.querySelector('.goal-decision-id .ir-mode-normal-text').textContent, 'goal #7');
+    assert.equal(row.querySelector('.goal-decision-head .ir-id'), null, 'no goal number drawn, as a Needs you goal head (task #24522); the toggle names it');
     assert.equal(row.querySelector('.dt-mail-ask'), null, 'the decision ledger does not restore the old outcome preview');
     assert.match(row.querySelector('.goal-decision-toggle').getAttribute('aria-label'), /goal 7/);
     assert.equal(row.querySelector('.goal-decision-state').textContent, 'Active'); // the status pill says it in words (R3)

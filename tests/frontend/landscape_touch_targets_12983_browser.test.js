@@ -37,7 +37,7 @@ if (process.platform === 'win32') { console.log('landscape_touch_targets_12983_b
         await waitFor(`(window._coralGetLiveSessions ? window._coralGetLiveSessions() : []).some(s => s.working_directory === ${JSON.stringify(dir)})`, 'the agent', { timeout: 20000 });
         agent = await ev(`(window._coralGetLiveSessions() || []).find(s => s.working_directory === ${JSON.stringify(dir)})`);
         const TEAMBAR = ['.team-page-add', '.team-page-more'];
-        const TOOLBAR = ['.team-panel .list-bar-search', '.team-panel .team-tb-select', '.team-panel .team-tb-action'];
+        const TOOLBAR = ['.team-panel .list-bar-search', '.team-panel .filter-menu-btn', '.team-panel .team-tb-action']; // the State filter is the outline menu button now (task #24554)
         for (const [w, h] of [[844, 390], [915, 412]]) {
             const tag = `${w}x${h}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });

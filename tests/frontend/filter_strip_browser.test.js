@@ -19,27 +19,29 @@ const BOARD = 'filter-strip-' + Date.now().toString(36);
             await ev(`fetch('/api/board/${BOARD}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Boss', job_title: 'Orchestrator' }) }).then(r => r.status)`);
             await ev(`fetch('/api/board/${BOARD}/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', title: 'Ship the strip', outcome: 'One strip', done_when: 'it is true' }) }).then(r => r.status)`);
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; T.state.liveSessions = []; T.render.renderLiveSessions([]); window.openTeamPage(${JSON.stringify(BOARD)}).then(() => true)`);
-            await waitFor(`[...document.querySelectorAll('.goals-chips')].some(g => g.getClientRects().length && g.querySelectorAll('.goals-chip').length >= 3) || (${!!mobile} && [...document.querySelectorAll('.team-tb-select')].some(e => e.getClientRects().length))`, `${label}: the Goals strip is drawn`, 15000);
-            if (mobile && !(await ev(`[...document.querySelectorAll('.goals-chips')].some(g => g.getClientRects().length && g.querySelectorAll('.goals-chip').length >= 3)`))) { check(await ev(`[...document.querySelectorAll('.goals-chip, .list-bar-chip, .team-tb-chip')].every(e => parseFloat(getComputedStyle(e).borderTopLeftRadius) <= 10)`), `${label}: the select takes the strip's place and no 999 px corner is left`); continue; } // the phone swaps the strip for a select (below 54 rem); the strip's scroll is measured where it shows
-            await ev(`new Promise(r => setTimeout(r, 300))`); // sleep-ok: one pass for the strip's fonts and the colour transition
-            const r = await ev(`(() => { const strip = [...document.querySelectorAll('.goals-chips')].find(g => g.getClientRects().length && g.querySelectorAll('.goals-chip').length >= 3), parts = [...strip.querySelectorAll('.goals-chip')]; const cs = getComputedStyle(strip), rgb = c => (c.match(/[\\d.]+/g) || []).map(Number);
+            // Since task #24554 the strip is one outline "State: Active" menu button on every list page (the Operator's style walk: one filter look): it keeps the strip's 6 px corners, readable words in dark and light,
+            // every choice with its count (a 0 kept), the chosen one ticked, one line at 200% text, inside a phone's screen.
+            await waitFor(`[...document.querySelectorAll('.team-tb-filter > .filter-menu-btn')].some(e => e.getClientRects().length)`, `${label}: the Goals filter is drawn`, 15000);
+            await ev(`new Promise(r => setTimeout(r, 300))`); // sleep-ok: one pass for the fonts and the colour transition
+            const r = await ev(`(() => { const w = [...document.querySelectorAll('.team-tb-filter')].find(e => e.getClientRects().length), btn = w.querySelector('.filter-menu-btn'), cs = getComputedStyle(btn), rgb = c => (c.match(/[\\d.]+/g) || []).map(Number);
                 const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+                const bgOf = e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return 'rgb(255, 255, 255)'; };
                 const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-                const on = parts.find(p => p.getAttribute('aria-pressed') === 'true'), zero = parts.find(p => p.classList.contains('goals-chip-zero')), plain = parts.find(p => p.getAttribute('aria-pressed') !== 'true' && !p.classList.contains('goals-chip-zero'));
-                const radii = [...document.querySelectorAll('.goals-chip, .list-bar-chip, .team-tb-chip')].map(e => getComputedStyle(e).borderTopLeftRadius);
-                return { box: cs.borderTopWidth + ' ' + cs.borderTopLeftRadius, parts: parts.length, partRadius: [...new Set(parts.map(p => getComputedStyle(p).borderTopLeftRadius))], radii999: radii.filter(x => parseFloat(x) > 10), tops: [...new Set(parts.map(p => Math.round(p.getBoundingClientRect().top)))].length,
-                    scrolls: strip.scrollWidth > strip.clientWidth + 1, fits: strip.getBoundingClientRect().right <= innerWidth + 1, onRatio: on ? ratio(getComputedStyle(on).color, getComputedStyle(on).backgroundColor) : 0, onBg: on ? getComputedStyle(on).backgroundColor : '', plainBg: plain ? getComputedStyle(plain).backgroundColor : '', zeroKept: !!zero, zeroDim: zero ? getComputedStyle(zero).color !== getComputedStyle(plain).color : false, zeroRatio: zero ? ratio(getComputedStyle(zero).color, getComputedStyle(zero).backgroundColor) : 0, counts: parts.every(p => /\\d/.test(p.textContent) || p.dataset.filter === 'all'), words: parts.map(p => p.textContent) }; })()`);
+                const items = [...w.querySelectorAll('[role=menuitemcheckbox]')], br = btn.getBoundingClientRect();
+                const radii = [...document.querySelectorAll('.filter-menu-btn, .goals-chip, .list-bar-chip, .team-tb-chip')].filter(e => e.getClientRects().length).map(e => getComputedStyle(e).borderTopLeftRadius);
+                return { box: cs.borderTopWidth + ' ' + cs.borderTopLeftRadius, radii999: radii.filter(x => parseFloat(x) > 10), lines: Math.round(br.height / parseFloat(cs.lineHeight || 20)), h: Math.round(br.height), fits: br.right <= innerWidth + 1 && br.left >= 0, textRatio: ratio(cs.color, bgOf(btn)),
+                    on: items.filter(i => i.getAttribute('aria-checked') === 'true').map(i => i.dataset.filter), counts: items.every(i => i.querySelector('.menu-item-count')), zero: items.filter(i => i.querySelector('.menu-item-count')?.textContent.trim() === '0').map(i => i.dataset.filter), words: btn.textContent.replace('expand_more', '').trim(), wraps: btn.scrollHeight > btn.clientHeight + 2 }; })()`);
             const at = label + ': ';
-            check(r.box === '1px 6px', `${at}the strip is one box with 6 px corners (${r.box})`);
-            check(r.partRadius.length === 1 && r.partRadius[0] === '0px', `${at}its parts are square inside it (${r.partRadius})`);
+            check(r.box === '1px 6px', `${at}the filter is one outline button with 6 px corners (${r.box})`);
             check(!r.radii999.length, `${at}no 999 px corner left on a filter (${r.radii999})`);
-            check(r.tops === 1, `${at}the parts share one line (${r.tops} lines)`);
-            check(r.onRatio >= 4.5 && r.onBg !== r.plainBg, `${at}the chosen part is the accent fill and readable (${r.onRatio.toFixed(2)}:1, ${r.onBg} vs ${r.plainBg})`);
-            check(r.zeroKept && r.zeroDim && r.zeroRatio >= 4.5, `${at}a part with 0 is kept and dimmed, still readable (${r.zeroRatio.toFixed(2)}:1): ${r.words}`);
-            if (mobile) check(r.fits, `${at}the strip stays inside the screen (it scrolls sideways)`);
+            check(!r.wraps && /^State: \S/.test(r.words), `${at}it says State and its value on one line (${r.words}, ${r.h} px)`);
+            check(r.textRatio >= 4.5, `${at}its words are readable (${r.textRatio.toFixed(2)}:1)`);
+            check(r.on.length === 1 && r.counts, `${at}one choice is ticked and every choice has its count (${JSON.stringify(r)})`);
+            check(r.zero.length > 0, `${at}a choice with 0 is kept (${r.zero})`);
+            check(r.fits, `${at}the button stays inside the screen`);
             if (label === '1440 dark' || label === '390 touch light') await shot('strip-' + label.replace(/ /g, '-'));
         }
     } finally { try { await removeBoards(ev, [BOARD]); } catch (e) {} try { await client.close(); } catch (e) {} }
     assert.deepEqual(problems, [], 'The filter strip:\n  ' + problems.join('\n  '));
-    console.log('PASS the filters are one strip');
+    console.log('PASS the filter is one outline menu');
 })().catch(e => { console.error(e); process.exit(1); });

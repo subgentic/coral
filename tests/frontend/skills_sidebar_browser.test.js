@@ -52,7 +52,7 @@ const STUB = `(() => { const R = window.fetch; const json = (b, s = 200) => Prom
             f = await folders(host);
             check(`${tag}: a reload on /skills/agent-created keeps the folder`, (await names()).length === 2 && f.find(x => x.key === 'agent-created').current, JSON.stringify([await names(), f]));
             // the status filter still works inside a folder, and the pending skill's notice
-            await ev(`(() => { const s = document.querySelector('#skills-view select[aria-label="Show"]'); s.value = 'pending'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await require('./helpers/filter_menu').pickFilter(ev, 'pending', '#skills-view'); // the Show filter is the outline menu (task #24554)
             await waitFor(`document.querySelectorAll('#skills-view tr.dt-row').length === 1`, `${tag}: Pending in Agent created`, 6000);
             check(`${tag}: the Show filter still narrows a folder (pending only)`, /db-review/.test((await names())[0]));
             f = await folders(host);

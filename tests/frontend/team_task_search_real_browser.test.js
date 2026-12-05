@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
         await type(''); await settle(1200);
         // the tasks are all Done and Open lists only open tasks (#17692: Open + Done = All), so the cleared search shows none under Open and all three under All
         if ((await rows()).length !== 0) problems.push('clearing the search leaves Done tasks under Open');
-        await ev(`document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]').click()`); await settle(600);
+        await require('./helpers/filter_menu').pickFilter(ev, 'all', '#team-panel-tasks'); // All is a choice of the State menu (task #24554) await settle(600);
         if ((await rows()).length !== 3) problems.push('clearing the search and choosing All does not show the three tasks again');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'the Tasks search:\n  ' + problems.join('\n  '));

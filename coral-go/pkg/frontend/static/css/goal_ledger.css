@@ -15,8 +15,6 @@
 .goals-view-switch .gv-long{display:none}
 @container (min-width:63rem){.goals-view-switch .gv-long{display:inline}.goals-view-switch .gv-short{display:none}} /* the long label when the bar's row (a container, layout.css) has room for it beside the one Inbox bar's slots (task #22925); the short one when it has not, so the search never moves */
 @media (max-width:767px),(pointer:coarse){.inbox-folder-toolbar .goals-view-switch{min-height:var(--control-touch-height,44px)}}
-.gl-state-menu>.task-more-btn{font-size:var(--fs-md);height:auto;min-height:var(--toolbar-control-h,32px);padding-block:0;box-sizing:border-box;white-space:nowrap}
-@media (max-width:767px),(pointer:coarse){.gl-state-menu>.task-more-btn{min-height:var(--control-touch-height,44px)}}
 #group-table-view[data-group='hub-inbox:goals'] .team-tb-pills{display:none}
 /* Keep the phone's goal controls in one row below the search. */
 @media(max-width:760px){
@@ -34,8 +32,6 @@
 #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar{margin-bottom:0}
 /* Goals has no selection bar to reserve below its controls. */
 :root #group-table-view[data-group='hub-inbox:goals'] .inbox-folder-toolbar.list-bar-bar{padding-bottom:0}
-.gl-state-menu .menu-item{display:flex;align-items:center;justify-content:space-between;gap:24px}
-.gl-state-count{color:var(--text-secondary);font-weight:var(--fw-regular)}
 @media (max-width:639px),(pointer:coarse) and (max-height:500px) and (max-width:950px){#group-table-view .gl-summary{display:none}} /* the phone bar's query (PHONE_BAR_QUERY): its pill says the count instead (phone_bar_search.js, task #22851) */
 /* The team Goals tab uses the same ledger with Goal / Progress / Status / Updated. */
 .team-goals-tracker .ir-trow > .ir-side > .ir-prog{grid-column:3;justify-self:start}
@@ -58,7 +54,9 @@ button.goal-section { cursor: pointer; }
 .goal-decision-list-rows [role=rowgroup] > [role=row] > [role=cell]:has(> .goal-section) { display: block; grid-column: 1 / -1; }
 .goal-backlog-row .ir-flag path { fill: none; stroke: var(--text-secondary); }
 .goal-backlog-row .ir-flag { color: var(--text-secondary); }
-.goal-backlog-row .goal-decision-title { color: var(--text-secondary); font-weight: var(--fw-medium); }
+.goal-backlog-row .goal-decision-title { color: var(--text-secondary); }
+/* A goal row's title reads as a Needs you goal head's (task #24522, the Operator: "keep things consistent"): plain weight in the secondary colour, in Normal and Compact, on the Inbox list and the team page. */
+:root .ir-row.gl-goal-row > .ir-main .ir-context strong.gl-waits, :root .ir-row.gl-goal-row > .ir-main > .ir-title > .ir-name, :root[data-row-size] .ir-modes .ir-row.gl-goal-row.ir-mode-row > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
 .ir-prog.goal-held-count::before { display: none; }
 :is(.gl-held, .tasks-held) .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
 .gl-held .ir-name { color: var(--text-secondary); }
@@ -90,3 +88,13 @@ button.goal-section { cursor: pointer; }
 
 .goal-decision-tracker .empty-state { padding: 56px 16px; text-align: center; align-items: center; }
 .goal-decision-tracker .empty-state-line { max-width: 420px; margin: 0 auto 14px; }
+.ir-row.ir-mode-phone.gl-goal-row .ir-mode-phone-meta { gap: 8px; } /* its state and team spaced as a Needs you head's (task #24522) */
+/* A goal's own rows (its Done when, tasks, questions and files) are indented under it as a Needs you goal's questions are (the Operator's review of task #24522: "not seeing a proper indentation for the question"):
+   one step is the row's icon column, so a child's icon starts under the goal's title on a phone too (where the list's step is 16 px). In Compact the rows keep one column grid (#24443: the status,
+   tasks and team columns line up across a goal and its rows), so the indent is inside the row: the icon and the words move in by the depth, and Done when starts with them (the row's 12 px and
+   the grid's empty first column's 12 px gap, then the step). */
+.ir-modes:not(.ir-list-modes) .goal-decision-body { --ir-step: 28px; }
+@media (min-width: 768px) {
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row > .ir-kind, :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row .ir-title > .ir-name { margin-inline-start: calc(var(--ir-depth, 0) * var(--ir-step)); }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body > .ir-brief { padding-inline-start: calc(24px + var(--ir-depth, 1) * var(--ir-step)); }
+}

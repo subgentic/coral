@@ -1,4 +1,5 @@
 const HJ = await importOnce('./hub_join.js');
+const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
@@ -1034,14 +1035,11 @@ function inboxGoalsToolbar() {
     const search = node.querySelector('.list-bar-search-wrap');
     if (search && search.parentElement !== panel) panel.prepend(search);
     panel.append(GoalDecisions.goalViewMenu()); // Collapse all is the Inbox's one icon after Filters (task #24045; was here, #23923)
-    const chips = DT.el('div', 'gc-states'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Goal state');
-    for (const choice of stateChoices.items) {
-        const button = DT.el('button', 'group-chip', choice.label); button.type = 'button';
-        button.setAttribute('aria-pressed', String(choice.key === stateChoices.current));
-        button.addEventListener('click', () => stateChoices.onPick(choice.key)); chips.append(button);
-    }
+    node.querySelectorAll('.gl-state-field, .team-tb-pills, .team-tb-select, .inbox-pill-field').forEach(e => e.remove());
+    const chips = FM.filterMenu('inbox-goals-state', { name: 'State', label: 'Goal state', items: stateChoices.items, current: stateChoices.current, onPick: stateChoices.onPick, wrapClass: 'gc-states' }); // the one filter control (task #24554), not a row of chips
     row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
-    importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
+    // One State control, not two (task #24554): the Filters panel's State menu (goal_state_menu.js, task #22888) is gone; the row's menu reads the server's true counts when it opens, as that one did.
+    chips.querySelector('.filter-menu-btn').addEventListener('click', async () => { try { if (!(goalMenuCounts && Date.now() - goalMenuCountsAt < 60000)) { const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) return; goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); } if (chips.isConnected) FM.setCounts(chips, goalMenuCounts); } catch { /* the counts it has stay; the choices still work */ } });
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
@@ -1983,7 +1981,7 @@ registerGroupSource('hub-inbox', {
             const narrowed = GF.isFiltered({ ...goalFilters, state: goalFilters.state === 'active' ? '' : goalFilters.state }); // the list opens on Active (#16371): that chip alone is the default, not a narrowing
             const pendingGoals = goalInventoryPending() || (!!_goalsReading && !openAt && !goals.length);
             const unanswered = goalsReadFailed() && !rows.length, emptyLine = pendingGoals ? 'Loading goals…' : goalsUpdateNote() || (unanswered ? 'A computer did not answer, so this list may be incomplete.' : narrowed ? 'No goal matches the search and filters.' : goalFilters.state === 'done' ? 'No finished goals.' : hasDone ? 'All goals are done.' : 'No open goals.');
-            return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${goalStateTotals()?.active ?? goals.filter(g => g.state === 'active').length} active`, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
+            return { title: 'Goals', noun: ['goal', 'goals'], count: `${plural(rows.length, 'goal')} · ${rows.filter(g => g.state === 'active').length} active` /* what the list shows, filters and team included (task #24522: it said 54 active, every computer's total, over 15 rows) */, rows, ...(waitingNote ? { note: waitingNote } : {}), empty: !goals.length && !hasDone && !pendingGoals && !unanswered && !goalsUpdateNote() && !narrowed ? null : { line: emptyLine, hint: pendingGoals || unanswered || goalsUpdateNote() ? undefined : waitingNote || (narrowed ? undefined : goalFilters.state === 'done' || hasDone ? undefined : "Press New goal to create one, or an Orchestrator can propose one too.") },
                 signature: JSON.stringify([pendingGoals, rows.map(g => [g.board_id, g.id, g.title, g.outcome, g.state, g.updated_at, g.rollup])]),
                 node: () => GoalDecisions.goalTracker({ goals: rows, teamOf: goalTeam, newGoal: () => newGoalAction().click(),
                     openTeam: g => go(keyRoute('team', g.board_id, 'messages')),

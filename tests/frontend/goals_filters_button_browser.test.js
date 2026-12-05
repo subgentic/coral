@@ -96,11 +96,11 @@ const GOALS = [
             await ev(`document.querySelectorAll('#inbox-goals-view-menu [role=menuitemcheckbox]')[0].click(); true`);
             await waitFor(`document.querySelector('#group-table-view .goals-view-switch').dataset.view === 'nested'`, `${at}back to Nested`, 8000);
 
-            // Filters: opens the panel, State first, then the other filters; no View field in it
+            // Filters: opens the panel with the other filters (State is the row's one menu, task #24554); no View field in it
             await ev(`if(document.getElementById('inbox-goals-toggle').getAttribute('aria-expanded')!=='true')document.getElementById('inbox-goals-toggle').click(); true`);
             await waitFor(`document.getElementById('inbox-goals-toggle').getAttribute('aria-expanded') === 'true' && !document.getElementById('inbox-goals-menu').hidden`, `${at}Filters opens the panel`, 5000);
             const fields = await ev(`[...document.querySelectorAll('#inbox-goals-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
-            assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${at}the panel holds State, Team, Driver ... and no View: ${JSON.stringify(fields)}`);
+            assert.deepEqual(fields.slice(0, 2), ['Team', 'Driver'], `${at}the panel holds Team, Driver ... and no View, no second State: ${JSON.stringify(fields)}`);
             await shot(`goals-panel-${label}`);
             await ev(`document.getElementById('inbox-goals-toggle').click(); true`);
         }

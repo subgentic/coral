@@ -27,7 +27,8 @@ const { coralReady } = require('./helpers/wait');
         await client.Input.dispatchMouseEvent({type:'mousePressed',...point,button:'left',clickCount:1});
         await client.Input.dispatchMouseEvent({type:'mouseReleased',...point,button:'left',clickCount:1});
     };
-    const detail = mount => waitFor(`!!document.querySelector('${mount} #goals-detail-title') && document.querySelector('${mount} .goal-tasks-bar [data-filter="open"]')?.textContent === 'Open 1' && document.querySelectorAll('${mount} .goal-list .ir-row[data-task-id]').length === 1`, 'goal and task loaded', 15000);
+    // the goal's task filter is the State menu (task #24554): its Open choice is named Open and its count
+    const detail = mount => waitFor(`!!document.querySelector('${mount} #goals-detail-title') && document.querySelector('${mount} .goal-tasks-bar [data-filter="open"]')?.getAttribute('aria-label') === 'Open 1' && document.querySelectorAll('${mount} .goal-list .ir-row[data-task-id]').length === 1`, 'goal and task loaded', 15000);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
         await load('/');
@@ -102,7 +103,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.getElementById('create-task-modal')?.getClientRects().length && document.getElementById('create-task-goal')?.value===${JSON.stringify(String(id))}`, 'Inbox Add task has the goal and its team');
         assert.ok(await ev(`document.getElementById('create-task-deps').textContent.includes('Verify both mounts')`), 'dependency picker reads this goal team');
         await ev(`document.getElementById('create-task-title').value='Created inside Inbox goal'; document.getElementById('create-task-title').dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('create-task-submit').click(); true`);
-        await waitFor(`!document.getElementById('create-task-modal').getClientRects().length && document.querySelector('#inbox-page .goal-tasks-bar [data-filter="open"]')?.textContent==='Open 2'`, 'task created on the Inbox goal team');
+        await waitFor(`!document.getElementById('create-task-modal').getClientRects().length && document.querySelector('#inbox-page .goal-tasks-bar [data-filter="open"]')?.getAttribute('aria-label')==='Open 2'`, 'task created on the Inbox goal team');
         assert.equal(await ev('location.pathname'),url,'Add task stays in Inbox');
         await ev(`document.querySelector('#inbox-page .goals-close').click(); true`);
         await waitFor(`!!document.querySelector('.goals-close-dialog[open]')`, 'close goal dialog');
