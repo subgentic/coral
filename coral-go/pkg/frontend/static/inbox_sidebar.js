@@ -880,7 +880,13 @@ function goalDoneActions(g) {
 }
 
 /** A welcome item's actions (#11443): its own action, and a quiet Dismiss for all but the welcome itself. */
+function firstTeamPart(which) {
+    const node = DT.el('div');
+    importOnce('./first_team.js').then(m => node.append(m.firstTeamParts()[which])).catch(() => node.append(DT.el('p', 'goals-note', 'Could not load the team launch. Reload the page.')));
+    return node;
+}
 function welcomeActions(w) {
+    if (w.id === 'first') return firstTeamPart('actions');
     const box = DT.el('div', 'inbox-review-actions inbox-welcome-actions');
     const go = DT.el('button', `btn btn-small ${w.id === 'agent' ? '' : 'btn-quiet'}`, w.go); go.type = 'button';
     go.classList.add('inbox-main-action'); go.setAttribute('aria-label', `${w.go}: ${w.title}`);
@@ -1718,9 +1724,6 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     return dispose;
 }
 
-/** Needs you on a new install is the one card and nothing else: no toolbar, tabs or banner over it (#23922). Anything else waiting, or a team's page, draws the ordinary list, with Launch your first team as a row. */
-const firstTeamOnly = () => !activeNeedsTeam && welcomeRows()[0]?.welcome.id === 'first' && !allNeeds().length;
-const firstTeamList = () => ({ title: 'Needs you', noun: ['item', 'items'], rows: welcomeRows(), empty: null, signature: 'first-team', headless: true, node: () => { const wrap = DT.el('div', 'inbox-needs-results inbox-first-team'); importOnce('./first_team.js').then(m => wrap.append(m.firstTeamCard())).catch(e => { console.error('first team:', e); wrap.append(DT.el('p', 'goals-note', 'Launch your first team could not be loaded. Reload the page.')); }); return wrap; } });
 const openNeedsItem = s => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { openAskDialog(s.operatorAsk, undefined, askRunners); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
 
 function needsAbout(s) {
@@ -1782,7 +1785,7 @@ function newNeedsList(rows) {
         words: s => s.operatorAsk ? askOpened(s.operatorAsk) : askOf(s) || s.waiting_summary || '', quoteFileQuestion: s => !!s.review && !decidedWithNews(s.review), linkQuestion, fileQuestion: s => s.review && decidedWithNews(s.review) ? `${decidedWord(s.review)} · ${Number(s.review.new_comments)} new comments` : [questionOf(s), Number(s.review?.new_comments) > 0 ? `${Number(s.review.new_comments)} new comments` : ''].filter(Boolean).join(' · '), contextNote: s => s.operatorAsk ? questionContextNote(s.operatorAsk) : s.goalDone?.new_comments > 0 ? 'New comments' : s.proposal && carriesInstructions(s.proposal) ? 'Carries instructions' : '', // a row's Approve makes the task as proposed, so the row says when it carries instructions (#11389)
         fileCommented: s => { const line = s.review && commentedNode(s.review); return line ? [commentedQuote(s.review), line].filter(Boolean) : null; }, // the For review table's You commented line and quote (#20735), on the ledger's file row (#22262)
         phoneCount: needsTab !== 'agent' ? undefined : () => { const yours = allNeeds().filter(x => !isAgentRow(x)); return `${yours.length + (activeNeedsTeam ? 0 : welcomeRows().length + HJ.joinCount())}${moreReviewsToCome() ? '+' : ''} · ${yours.filter(needsUnread).length} new`; }, // Needs you counts Waiting on you only, as the badges do (#19904): the agent tab's count is on its tab
-        agentWait: agentWaitOf, blocks: s => NF.kindOf(s) === 'permission' || !BL ? '' : BL.phraseOf(waitsOf(s), markTitle), /* the whole phrase: the goal is named here once, the ledger has no Closes goal callout (task #23262) */ agentWaitKind: s => !isAgentRow(s) ? '' : s.waitItem ? s.waitItem.kind : 'review', questionExtra: s => agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); },
+        agentWait: agentWaitOf, blocks: s => NF.kindOf(s) === 'permission' || !BL ? '' : BL.phraseOf(waitsOf(s), markTitle), /* the whole phrase: the goal is named here once, the ledger has no Closes goal callout (task #23262) */ agentWaitKind: s => !isAgentRow(s) ? '' : s.waitItem ? s.waitItem.kind : 'review', questionExtra: s => s.welcome?.id === 'first' ? firstTeamPart('body') : agentAskExtra(s), questionBox: (box, s, text) => { const raw = s.operatorAsk ? askOpened(s.operatorAsk, { code: true }) : text; NF.openQuestion(box, /^```/.test(raw) ? raw : raw.split('\n').slice(1).join('\n'), text); },
         
         eligible: s => !!(s.waitItem || s.review || s.operatorAsk || s.welcome || s.autorun || s.proposal || s.goalDone || promptCanSelect(s)),
         secondaryActions: s => !isItem(s) ? rowActions(s) : [], onFoldChange: () => document.querySelector('.inbox-fold-all')?.sync(), kindIcon: NF.kindIcon, open, openTerminal: s => { markQuestionRead(s); openInAgents(s); }, readQuestion: markQuestionRead, bulkActions: needsBulkActions(), dismissPrompt: s => promptCanSelect(s) ? promptDismiss(s).catch(e => showToast(e.message || 'Not dismissed', true)) : undefined,
@@ -1935,12 +1938,12 @@ registerGroupSource('hub-inbox', {
     holdRedraw: true, // not redrawn under a held pointer (#12636): a row answered elsewhere would move the one under the finger
     newCount: () => document.querySelector('.inbox-needs-results:not(.saved-files-wrap)') ? needsListSpec().rows.filter(r => !drawnNeedsKeys.has(`${sessionServer(r)}:${r.session_id}`)).length : undefined, // rows that arrived while a pointer rested on the list (#15339, walk 23 M9)
     signature: () => JSON.stringify([state.hub, state.servers, claudeSignedIn()]),
-    toolbar: key => hubFrame(key) || (key === 'needs' && firstTeamOnly()) ? null : key === 'needs' ? inboxNeedsToolbar() : key === 'tasks' ? inboxTaskToolbar() : key === 'goals' ? inboxGoalsToolbar() : key === 'saved' ? inboxSavedToolbar() : key === 'activity' ? inboxActivityToolbar() : CH.CHAT_KEY.test(key) ? inboxChatsToolbar(key) : key === 'artifacts' ? IA.artifactsToolbar(() => renderFolderCounts()) : ({ search: { id: 'inbox-search', label: 'Search the Inbox' } }), // the page's toolbar line, the same shape for Needs you, Tasks and Saved (#7723)
+    toolbar: key => hubFrame(key) ? null : key === 'needs' ? inboxNeedsToolbar() : key === 'tasks' ? inboxTaskToolbar() : key === 'goals' ? inboxGoalsToolbar() : key === 'saved' ? inboxSavedToolbar() : key === 'activity' ? inboxActivityToolbar() : CH.CHAT_KEY.test(key) ? inboxChatsToolbar(key) : key === 'artifacts' ? IA.artifactsToolbar(() => renderFolderCounts()) : ({ search: { id: 'inbox-search', label: 'Search the Inbox' } }), // the page's toolbar line, the same shape for Needs you, Tasks and Saved (#7723)
     keys: () => GROUPS.map(g => g.key),
     redraw: () => renderInboxNav(true),
     table: key => {
         if (hubFrame(key)) return hubFrameTable(key);
-        if (key === 'needs') return firstTeamOnly() ? firstTeamList() : needsListSpec();
+        if (key === 'needs') return needsListSpec();
         if (key === 'tasks') {
             const rows = taskRows();
             const unfinished = taskReadState().pages.some(p => p.has_more || p.error);

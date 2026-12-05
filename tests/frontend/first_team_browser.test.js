@@ -15,8 +15,8 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
     const found = [];
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-    const card = `document.querySelector('#group-table-view .first-team')`;
+    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; await require('./helpers/wait').nextFrame(ev); await ev(`Promise.allSettled(document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished))`); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const card = `document.querySelector('#group-table-view .nl-row:has(.first-team-content)')`;
     const text = () => ev(`(${card})?.innerText || ''`);
     let started = [], mockPath, introDir;
     try {
@@ -25,47 +25,49 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
-            const load = async cli => {
+            const load = async (cli, unseen) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
-                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
+                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
                     if (m) { const c = window.__cli[m[1]]; if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); return json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
+                    if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
+                    if (window.__unseen && s.endsWith('/api/launch-disclosure')) return json({ id: 'notice-test', text: 'In auto mode, an agent works without stopping to ask you.', seen: false });
                     if (s.includes('/api/board/projects')) return json([]);
                     if (s.includes('/api/settings') && o && o.method === 'PUT') { window.__puts.push(JSON.parse(o.body)); return json({ ok: true }); }
                     return window.__realFetch(u, o); }; window.__fakeLaunch = true;
                     T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_setup: 'on', inbox_welcome_done: '', inbox_first_team: 'on' }; T.state.liveSessions = []; T.state.servers = []; true`);
                 await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
                 await waitFor(`!!${card} && !(${card}).querySelector('[data-state="checking"]')`, `${tag}: the card with its answer`, 10000);
+                check(await ev(`(${card}).classList.contains('nl-row') && !!(${card}).querySelector('input[type=checkbox]') && !!(${card}).querySelector('[data-ir-ctl=menu]')`), `${tag}: every provider state stays in the ordinary selectable row`);
             };
             const button = label => ev(`(() => { const b = [...(${card}).querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(label)}); if (!b || b.disabled) return false; b.click(); return true; })()`);
 
             // found: the one item, and nothing around it
             await load({ claude: 'in' });
-            check(/Launch your first team\s+A team is a group of AI agents that work together on this computer\. You talk to one of them, the Orchestrator, and it brings in the others\.\s+Launch your first team\s+✓\s*Claude Code found on this computer\.\s+Coral makes a new folder for the team, .*Coral[\/\\]demo-team\. You can change all of this later\./.test(await text()), `${tag}: the card's words: ` + await text());
-            check(await ev(`!document.querySelector('#group-table-view .nl-row') && ![...document.querySelectorAll('#group-table-view .gt-toolbar, #group-table-view .list-bar, #group-table-view .view-tabs')].some(e => e.getClientRects().length)`), `${tag}: no toolbar, tabs or list over the one item`);
-            check(await ev(`!document.querySelector('#group-table-view .group-table-head')`), `${tag}: no page heading above the card (the mock has none)`);
-            await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent.trim() === '1'`, `${tag}: the Inbox counts one`, 8000);
-            check(await ev(`(() => { const a = document.getElementById('alerts-offer-banner') || document.querySelector('.alerts-offer-banner'); return !a || !a.getClientRects().length; })()`), `${tag}: no alerts offer yet`);
-            check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: nothing scrolls sideways`);
-            if (mobile) check(await ev(`(() => { const c = ${card}, b = c.querySelector('.first-team-go').getBoundingClientRect(); return b.height >= 44 && b.width >= c.clientWidth - 48; })()`), `${tag}: a full-width button`);
-            { // the approved v6 card (Codex Designer F1/F2): its width, padding, type sizes, button height and colours
-                const g = await ev(`(() => { const c = ${card}, cs = x => getComputedStyle(x), r = c.getBoundingClientRect(), b = c.querySelector('.first-team-go'), br = b.getBoundingClientRect(); return { w: Math.round(r.width), pad: cs(c).paddingLeft, title: cs(c.querySelector('.first-team-title')).fontSize, body: cs(c.querySelector('.first-team-what')).fontSize, bh: Math.round(br.height), bbg: cs(b).backgroundColor, bfg: cs(b).color, card: cs(c).backgroundColor, left: Math.round(r.left) }; })()`);
-                check(g.title === '18px' && g.body === '14px', `${tag}: 18px title and 14px text as the mock: ` + JSON.stringify(g));
-                check(mobile ? g.pad === '14px' && g.bh >= 44 && g.w >= 350 : g.pad === '20px' && g.bh === 40 && g.w === 560, `${tag}: the mock's padding, button height and width: ` + JSON.stringify(g));
-                const light = await ev(`document.documentElement.getAttribute('data-theme') === 'light'`);
-                check(light ? g.bbg === 'rgb(11, 87, 208)' && g.bfg === 'rgb(255, 255, 255)' && g.card === 'rgb(255, 255, 255)' : g.bbg === 'rgb(138, 180, 248)' && g.bfg === 'rgb(11, 22, 38)' && g.card === 'rgb(27, 28, 33)', `${tag}: the ${light ? 'light' : 'dark'} theme's own card and button colours: ` + JSON.stringify(g));
-                if (mobile) check(g.w === 362 && g.left === 14, `${tag}: 362 px wide with the 14 px inset as the mock: ` + JSON.stringify(g));
-            }
+            check(/Launch your first team/.test(await text()) && /Claude Code found on this computer/.test(await text()), `${tag}: row title and provider status`);
+            check(await ev(`(() => { const r = ${card}; return r?.classList.contains('nl-row') && !!r.querySelector('input[type=checkbox]') && !!r.querySelector('[data-ir-ctl=menu]') && !document.querySelector('#group-table-view .first-team'); })()`), `${tag}: ordinary Needs you row with checkbox and More, no special card`);
+            check(await ev(`document.documentElement.scrollWidth <= innerWidth`), `${tag}: no sideways page scroll`);
+            check(await ev(`!document.querySelector('.nl-getting-started')`), `${tag}: launch is an ordinary row without a false setup progress counter`);
+            check(await ev(`location.pathname.includes('/inbox/needs') && document.querySelector('.nl-phone-title')?.innerText === 'Needs you' || ${w} === 1280`), `${tag}: Needs you landing and phone header`);
             await shot(`first-team-found-${w}`);
-            await button('Launch your first team');
+            await require('./helpers/theme').swapTheme(ev, 'light'); await shot(`first-team-found-${w}-light`); await require('./helpers/theme').swapTheme(ev, 'dark');
+            await button('Launch');
             await waitFor(`window.__launched && /Stopped here by the test\./.test((${card}).querySelector('[role=alert]')?.textContent || '')`, `${tag}: a refused launch says why and leaves the button`, 8000);
             const sent = await ev(`window.__launched`);
-            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'default', `${tag}: the team that is launched: ` + JSON.stringify(sent));
-            check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'name', 'permission_mode', 'prompt']), `${tag}: no capabilities, model or flag is sent`);
-            check(await ev(`!window.__posts.some(p => p.includes('launch-disclosure'))`), `${tag}: nothing acknowledges the notice`);
+            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && JSON.stringify(sent.agents[0].flags) === JSON.stringify(['--permission-mode', 'auto']) && !sent.agents[0].permission_mode, `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
+            check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'flags', 'name', 'prompt']), `${tag}: no capabilities or model is sent, only Auto's flags`);
+            check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
+
+            // a new person: the notice is in the row above Launch, and the one click acknowledges it and then launches in Auto (Security's gate stays)
+            await load({ claude: 'in' }, true);
+            await waitFor(`/In auto mode, an agent works without stopping to ask you\\./.test((${card}).textContent)`, `${tag}: the notice words sit in the Launch row`, 8000);
+            await button('Launch');
+            await waitFor(`window.__launched && window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team')).length === 2`, `${tag}: the click acknowledged and launched`, 8000);
+            const order = await ev(`window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team'))`);
+            check(order[0] === 'ack {"id":"notice-test"}' && order[1].includes('launch-team') && (await ev(`window.__launched.agents[0].flags.join(' ')`)) === '--permission-mode auto', `${tag}: the ack comes first, then the Auto launch: ` + JSON.stringify(order));
 
             // two found
             await load({ claude: 'in', codex: 'in' });
@@ -73,7 +75,6 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const radios = () => ev(`JSON.stringify([...(${card}).querySelectorAll('[role=radiogroup] [role=radio]')].map(b => [b.textContent, b.getAttribute('aria-checked'), Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().width)]))`).then(JSON.parse);
             let rs = await radios();
             check(rs.length === 2 && rs[0][0] === 'Claude Code' && rs[0][1] === 'true' && rs[1][0] === 'Codex' && rs[1][1] === 'false' && rs.every(r => r[2] >= (mobile ? 44 : 30)), `${tag}: "Starts on" offers Claude Code (chosen) and Codex: ` + JSON.stringify(rs));
-            check(await ev(`(() => { const c = ${card}, g = c.querySelector('.first-team-starts').getBoundingClientRect(), b = c.querySelector('.first-team-go').getBoundingClientRect(); return g.bottom <= b.top && g.right <= c.getBoundingClientRect().right && getComputedStyle(c.querySelector('.first-team-go')).fontSize === '14px'; })()`), `${tag}: the choice sits above Launch inside the card, the button keeps its size`);
             await shot(`first-team-choose-${w}`);
             const key = k => ev(`(${card}).querySelector('[role=radiogroup] [role=radio][aria-checked=true]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); true`);
             await key('ArrowRight');
@@ -83,15 +84,15 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await key('End'); await key('Home'); await key('ArrowLeft');
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: Home, End and ArrowLeft move it too`);
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: picking Codex chooses it`);
-            await button('Launch your first team');
+            await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
-            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--permission-mode', 'acceptEdits']) && onCodex.agents[0].permission_mode === 'default', `${tag}: the member is Codex, with its mode that asks: ` + JSON.stringify(onCodex.agents[0]));
+            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto, as its flags (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
-            await button('Launch your first team');
+            await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
-            check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && !(await ev(`window.__launched`)).agents[0].flags, `${tag}: the member is Claude Code, with no flags`);
+            check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && (await ev(`window.__launched`)).agents[0].flags.join(' ') === '--permission-mode auto', `${tag}: the member is Claude Code, in Auto`);
             await load({ claude: 'in', codex: 'in' });
             // three ready: the choice still fits the card
             await load({ claude: 'in', codex: 'in', agy: 'in' });
@@ -100,8 +101,17 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             // only Codex
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
-            await button('Launch your first team');
-            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--permission-mode', 'acceptEdits'])`, `${tag}: it launches on Codex, in the mode that asks ("default" is unattended there)`, 8000);
+            await shot(`first-team-codex-${w}`);
+            // While the launch is on its way the row says what the team will be; Codex's Mode says Auto can use the network (Security on task #24470, task #24480). The launch request is held here until that is read.
+            await ev(`window.__heldFetch = window.fetch; window.fetch = (u, o) => String(u).includes('/api/sessions/launch-team') ? new Promise(r => { window.__releaseLaunch = () => r(window.__heldFetch(u, o)); }) : window.__heldFetch(u, o); true`);
+            await button('Launch');
+            const facts = `[...document.querySelectorAll('.first-team-facts')].map(f => f.textContent).join(' ')`;
+            try { await waitFor(`!!window.__releaseLaunch && /Mode/.test(${facts})`, `${tag}: the launching facts`, 8000); } catch (e) { /* reported below */ }
+            const mode = await ev(facts);
+            await shot(`first-team-codex-launching-${w}`);
+            check(/Auto: the team works inside its folder without asking you, and can use the network\./.test(mode), `${tag}: Codex's Mode line says Auto can use the network (Security on task #24470, task #24480): ` + JSON.stringify(mode));
+            await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
+            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
             // none: how to install, and Check again finds it
             await load({});
@@ -109,7 +119,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(/Coral did not find Claude Code or Codex on this computer/.test(none) && /npm install -g @anthropic-ai\/claude-code/.test(none) && /npm install -g @openai\/codex/.test(none) && /Run claude once and sign in/.test(none) && /Settings > Providers/.test(none), `${tag}: none found: ` + none);
             check(await ev(`(${card}).querySelector('.first-team-go').disabled`), `${tag}: the launch button waits for a provider`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the install steps do not scroll sideways`);
-            check(await ev(`(() => { const row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); const oneLine = cr.height < 36; return oneLine && (${mobile} ? br.top >= cr.bottom && br.height >= 44 : br.left >= cr.right - 1) && getComputedStyle((${card}).querySelector('.first-team-steps')).borderTopWidth === '1px'; })()`), `${tag}: the install command on one line, Copy below it on a phone, a rule before the steps`);
+            check(await ev(`(() => { const row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); const fits = code.scrollWidth <= code.clientWidth + 1; return fits && (${mobile} ? br.top >= cr.bottom && br.height >= 44 : br.left >= cr.right - 1) ; })()`), `${tag}: the install command fits, with Copy below it on a phone`);
             await shot(`first-team-none-${w}`);
             await ev(`window.__cli = { claude: 'in' }; true`);
             await button('Check again');
@@ -118,7 +128,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             // installed, not signed in: one button opens the sign-in, and the team launches when it is done
             await load({ claude: 'out' });
             const out = await text();
-            check(/Claude Code is installed but not signed in\. It has its own sign-in, apart from the Claude desktop app\.\s+Sign in to Claude Code\s+A terminal opens here with the sign-in link\. When you finish, your team launches\./.test(out), `${tag}: not signed in: ` + out);
+            check(out.includes('Claude Code is installed but not signed in.') && out.includes('Sign in to Claude Code') && out.includes('When you finish, your team launches.'), `${tag}: not signed in: ` + out);
             await shot(`first-team-signin-${w}`);
             await button('Sign in to Claude Code');
             await waitFor(`window.__posts.includes('/api/system/cli-signin?type=claude&terminal=1')`, `${tag}: the sign-in is asked for in a terminal`, 5000);
@@ -165,7 +175,17 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         }
         await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cli_path_claude: ${JSON.stringify(introCLI)} }) }).then(r => r.ok)`);
         const t0 = Date.now();
+        await ev(`window.__launchFetch = window.fetch; window.__liveWaiters = []; window.fetch = async (u,o) => { const path = String(u); if(path.includes('/api/sessions/live') && window.__holdLive) await new Promise(resolve => window.__liveWaiters.push(resolve)); const r = await window.__launchFetch(u,o); if(path.includes('/api/sessions/launch-team') && r.ok) window.__holdLive = true; return r; }; true`);
         await ev(`(${card}).querySelector('.first-team-go').click(); true`);
+        await waitFor(`(${card})?.querySelector('[data-state=launching]')?.textContent.includes('Folder made:')`, 'server-confirmed folder status before opening chat', 15000);
+        check(await ev(`(() => { const lines = [...(${card}).querySelectorAll('.first-team-status')].map(n=>n.textContent); return lines.length === 3 && lines[0].includes('Claude Code found') && lines[1].includes(', new and empty') && lines[2].includes('Starting the Orchestrator…'); })()`), 'three launching status lines preserve the new empty folder fact');
+        for (const width of [1280,390]) {
+            await Emulation.setDeviceMetricsOverride({width,height:800,deviceScaleFactor:1,mobile:width===390});
+            for(const theme of ['dark','light']) { await require('./helpers/theme').swapTheme(ev,theme); await shot(`first-team-launching-${width}-${theme}`); }
+        }
+        await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
+        await require('./helpers/theme').swapTheme(ev,'dark');
+        await ev(`window.__holdLive = false; window.__liveWaiters.splice(0).forEach(resolve=>resolve()); true`);
         await waitFor(`!!document.getElementById('first-team-ideas') && document.getElementById('first-team-ideas').getClientRects().length > 0`, 'the Orchestrator\'s chat with its suggestions', 40000);
         console.log(`one click to the Orchestrator's chat: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
         started = await ev(`fetch('/api/sessions/live').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.sessions || []).filter(s => s.board_label === 'demo-team').map(s => ({ name: s.name, id: s.session_id, type: s.agent_type, board: s.board_project, role: s.display_name })))`);
@@ -173,6 +193,12 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         const rows = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT working_dir FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim().split('\n').filter(Boolean);
         check(started.length === 1 && started[0].role === 'Orchestrator' && rows.length >= 1 && rows.every(d => /Coral[\/\\]demo-team$/.test(d)), 'one agent, the Orchestrator of demo-team, in ~/Coral/demo-team: ' + JSON.stringify(started));
         check(await ev(`T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(started[0]?.id)}`), 'its chat is the one open');
+        // task #24470: the launched session itself, not the request: its stored mode is Auto, and the Info tab's mode row reads it as working without asking
+        const storedMode = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT permission_mode FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim();
+        check(storedMode === 'auto', 'the launched Orchestrator is stored in Auto: ' + JSON.stringify(storedMode));
+        await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
+        await waitFor(`document.getElementById('info-mode') && document.getElementById('info-mode').textContent === 'Works without asking'`, 'the Info tab mode row reads Auto (works without asking) for the launched Orchestrator', 15000);
+        await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(false); window.switchAgenticTab && window.switchAgenticTab('chat', 'top'); true`); // the geometry checks below are of the chat alone
         await waitFor(`document.querySelectorAll('#first-team-ideas button').length === 3`, 'the three suggestions in the chat', 10000);
         check(await ev(`JSON.stringify([...document.querySelectorAll('#first-team-ideas button')].map(b => b.textContent))`) === JSON.stringify(['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works']), 'the three suggestions');
         await shot('first-team-chat-1280');

@@ -616,7 +616,6 @@ async function _initTeamForm() {
     _teamProviders = providers;
     if (typeSelect && typeSelect.value === typeAtOpen && modeEl?.value === modeAtOpen) {
         if (providers.type && providers.type !== typeSelect.value) { typeSelect.value = providers.type; typeSelect.onchange?.(); }
-        if (typeSelect.value === 'codex' && modeEl && !modeEl.dataset.pickedByPerson) modeEl.value = 'acceptEdits';
     }
     if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
     _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
@@ -1126,7 +1125,7 @@ async function launchTeam() {
         }
         const own = rowSkills(row);
         if (own.length) agent.skills = own; // this member's own skills, besides the team's (#18657; the server unions them)
-        if ((agent.agent_type || agentType) === 'codex' && (!agent.permission_mode || agent.permission_mode === 'default') && !(config.flags && _hasPermFlag(config.flags))) {
+        if ((agent.agent_type || agentType) === 'codex' && (!agent.permission_mode || agent.permission_mode === 'default') && (config.permissionMode || teamPermMode) === 'default' && !(config.flags && _hasPermFlag(config.flags))) { // only a Default somebody picked asks; a member in Auto (the team's shipped default, task #24470) keeps it
             delete agent.permission_mode;
             agent.flags = [...(agent.flags || []), ..._getPermissionFlagsForAgentMode('codex', 'acceptEdits').split(/\s+/).filter(Boolean)];
         }
