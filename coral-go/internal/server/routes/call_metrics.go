@@ -3,6 +3,7 @@ package routes
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,9 +17,18 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-type CallMetricsHandler struct{ db *store.DB }
+type CallMetricsHandler struct {
+	db      *store.DB
+	answers answerCache   // the summary of a window for a short while, shared by a burst of reads (#24406)
+	ttl     time.Duration // how long an answer is reused: callMetricsCacheTTL; 0 reads every time
+}
 
-func NewCallMetricsHandler(db *store.DB) *CallMetricsHandler { return &CallMetricsHandler{db: db} }
+// callMetricsCacheTTL is how long a window's summary is reused: the page asks every 15 s from each open tab, and on a busy computer the read groups a day of rows (live: 426,000 rows, 2 s).
+const callMetricsCacheTTL = 20 * time.Second
+
+func NewCallMetricsHandler(db *store.DB) *CallMetricsHandler {
+	return &CallMetricsHandler{db: db, ttl: callMetricsCacheTTL}
+}
 
 // Summary returns grouped tool/API call counts for the requested window.
 func (h *CallMetricsHandler) Summary(w http.ResponseWriter, r *http.Request) {
@@ -59,29 +69,51 @@ func (h *CallMetricsHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// interval=1h|1d answers the same window over time: buckets of calls, errors and average duration (agent=NAME for one agent, by the name the rows show).
-	if interval := r.URL.Query().Get("interval"); interval != "" {
-		if interval != "1h" && interval != "1d" {
-			errBadRequest(w, "interval must be 1h or 1d")
-			return
+	interval, agent := r.URL.Query().Get("interval"), r.URL.Query().Get("agent")
+	if interval != "" && interval != "1h" && interval != "1d" {
+		errBadRequest(w, "interval must be 1h or 1d")
+		return
+	}
+	key := strconv.Itoa(hours) + "\x00" + interval + "\x00" + agent
+	if win.Custom {
+		key += "\x00" + since.UTC().Format(time.RFC3339) + "\x00" + until.UTC().Format(time.RFC3339) // a Custom range is its own answer (task #24395)
+	}
+	body, fail := h.answers.do(r.Context(), key, h.ttl, func(ctx context.Context) ([]byte, string) {
+		from := since
+		if !win.Custom {
+			from = time.Now().Add(-time.Duration(hours) * time.Hour) // a preset range ends now: the build's own clock
 		}
-		buckets, err := h.db.CallMetricSeries(r.Context(), since, interval, r.URL.Query().Get("agent"))
+		var out any
+		if interval != "" {
+			buckets, err := h.db.CallMetricSeries(ctx, from, interval, agent)
+			if err != nil {
+				return nil, err.Error()
+			}
+			if buckets == nil {
+				buckets = []store.CallMetricBucket{}
+			}
+			out = map[string]any{"hours": hours, "interval": interval, "buckets": buckets}
+		} else {
+			rows, err := h.db.CallMetricSummaryUntil(ctx, from, until)
+			if err != nil {
+				return nil, err.Error()
+			}
+			// cap_dropped: metrics not stored since Coral started because the raw rows were at their cap (#5359), so a gap after a burst is visible, not silent (#5368).
+			out = map[string]any{"hours": hours, "rows": rows, "cap_dropped": h.db.CallMetricsCapDropped()}
+		}
+		b, err := json.Marshal(out)
 		if err != nil {
-			errInternalServer(w, err.Error())
-			return
+			return nil, "could not write the answer"
 		}
-		if buckets == nil {
-			buckets = []store.CallMetricBucket{}
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"hours": hours, "interval": interval, "buckets": buckets})
+		return b, ""
+	})
+	if fail != "" {
+		errInternalServer(w, fail)
 		return
 	}
-	rows, err := h.db.CallMetricSummaryUntil(r.Context(), since, until)
-	if err != nil {
-		errInternalServer(w, err.Error())
-		return
-	}
-	// cap_dropped: metrics not stored since Coral started because the raw rows were at their cap (#5359), so a gap after a burst is visible, not silent (#5368).
-	writeJSON(w, http.StatusOK, map[string]any{"hours": hours, "rows": rows, "cap_dropped": h.db.CallMetricsCapDropped()})
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func (h *CallMetricsHandler) Record(w http.ResponseWriter, r *http.Request) {

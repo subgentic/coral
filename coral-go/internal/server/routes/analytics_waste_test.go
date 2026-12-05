@@ -51,6 +51,7 @@ func TestTheWasteLineIsPerAgentFromUsageAndTheTranscript(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "proj", lead+".jsonl"), []byte(strings.Join(tr, "\n")+"\n"), 0o644))
 
 	h := NewTokenUsageHandler(db)
+	h.wasteTTL = 0 // these tests change the data between reads; the cache has its own test (spend_cache_test.go)
 	h.now = func() time.Time { return now }
 	get := func(query string, mod func(*http.Request) *http.Request) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodGet, "/api/analytics/waste"+query, nil)
@@ -111,4 +112,36 @@ func TestTheWasteLineIsPerAgentFromUsageAndTheTranscript(t *testing.T) {
 	assert.Nil(t, out["rows"])
 	code, _ = get("?days=7", nil)
 	assert.Equal(t, http.StatusForbidden, code)
+}
+
+// Task #24406: the Waste card's answer is kept for a minute (it walks every session's usage and transcript, 605 ms on a busy computer), and a read of another range is its own answer.
+func TestTheWasteAnswerIsKeptForAMinute(t *testing.T) {
+	resetOwnerState(t)
+	withLabel(t, ownerLabel, nil)
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "waste-keep.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	ts := store.NewTokenUsageStore(db)
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	at := now.Add(-2 * time.Hour).Format("2006-01-02T15:04:05.000Z")
+	add := func(sid string, read int) {
+		b := "alpha"
+		require.NoError(t, ts.RecordUsage(t.Context(), &store.TokenUsage{SessionID: sid, AgentName: "Agent " + sid, AgentType: "codex", BoardName: &b, Model: "m", InputTokens: 100, CacheReadTokens: read, TotalTokens: 100 + read, RecordedAt: at, Source: "jsonl"}))
+	}
+	add("s1", 100)
+	h := NewTokenUsageHandler(db)
+	require.Equal(t, wasteCacheTTL, h.wasteTTL, "an answer is kept for a minute unless a test turns it off")
+	h.now = func() time.Time { return now }
+	read := func(query string) string {
+		rec := httptest.NewRecorder()
+		h.Waste(rec, person(httptest.NewRequest(http.MethodGet, "/api/analytics/waste"+query, nil)))
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec.Body.String()
+	}
+	first := read("?days=7")
+	add("s2", 900)
+	assert.Equal(t, first, read("?days=7"), "the second read inside the minute is the first answer")
+	assert.NotEqual(t, first, read("?days=3"), "another range is its own answer")
+	h.wasteTTL = 0
+	assert.NotEqual(t, first, read("?days=7"), "with no cache the new usage shows")
 }

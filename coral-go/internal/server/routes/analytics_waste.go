@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strconv"
@@ -66,10 +68,28 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 			end = win.To
 		}
 	}
-	rows, err := h.ts.GetUsageSummaryByAgentBoardUntil(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team)
-	if err != nil {
-		errInternalServer(w, "the read failed")
+	// The card asks every 15 s from each open tab and the read walks every session's usage and transcript: one build per team and range a minute, shared by a burst (task #24406). A Custom range is its own answer.
+	key := team + "\x00" + strconv.Itoa(days)
+	if win.Custom {
+		key = team + "\x00" + since.UTC().Format(time.RFC3339) + "\x00" + until
+	}
+	answer, fail := h.wasteAnswers.do(r.Context(), key, h.wasteTTL, func(ctx context.Context) ([]byte, string) {
+		return h.buildWaste(ctx, days, team, now, since, end, until)
+	})
+	if fail != "" {
+		errInternalServer(w, fail)
 		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(answer)
+}
+
+// buildWaste reads the usage rows and the transcripts and assembles the answer as JSON. fail is the text of a failed read.
+func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team string, now, since, end time.Time, until string) ([]byte, string) {
+	rows, err := h.ts.GetUsageSummaryByAgentBoardUntil(ctx, since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team)
+	if err != nil {
+		return nil, "the read failed"
 	}
 	by := map[string]*wasteRow{}
 	var order []string
@@ -122,7 +142,11 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 	if anyExp {
 		totals["cache_expiries"], totals["idle_compactions"] = totExp, totComp
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days_asked": days, "team": team, "generated_at": now.UTC().Format(time.RFC3339), "totals": totals, "rows": out})
+	b, err := json.Marshal(map[string]any{"days_asked": days, "team": team, "generated_at": now.UTC().Format(time.RFC3339), "totals": totals, "rows": out})
+	if err != nil {
+		return nil, "could not write the answer"
+	}
+	return b, ""
 }
 
 func addCount(p *int, n int) *int {

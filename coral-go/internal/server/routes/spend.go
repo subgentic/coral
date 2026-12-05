@@ -2,6 +2,8 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"sort"
@@ -25,18 +27,23 @@ import (
 
 // SpendHandler serves the spend read.
 type SpendHandler struct {
-	db      *store.DB
-	ts      *store.TokenUsageStore
-	ss      *store.SessionStore
-	bs      *board.Store
-	commits landedcommits.Cache
-	now     func() time.Time
-	reader  *jsonl.SessionReader // the tool calls of a Pi session file are counted from it (#11105)
+	db       *store.DB
+	ts       *store.TokenUsageStore
+	ss       *store.SessionStore
+	bs       *board.Store
+	commits  landedcommits.Cache
+	now      func() time.Time
+	reader   *jsonl.SessionReader // the tool calls of a Pi session file are counted from it (#11105)
+	answers  answerCache          // a team's answer for a minute, shared by a burst of reads (#24406)
+	cacheTTL time.Duration        // how long an answer is reused: spendCacheTTL, 0 in tests that change the data between reads
 }
+
+// spendCacheTTL is how long a team's spend answer is reused: the page asks every 15 s from each open tab, and its figures are hours and days.
+const spendCacheTTL = 60 * time.Second
 
 // NewSpendHandler creates the handler.
 func NewSpendHandler(db *store.DB, bs *board.Store) *SpendHandler {
-	return &SpendHandler{db: db, ts: store.NewTokenUsageStore(db), ss: store.NewSessionStore(db), bs: bs, reader: jsonl.NewSessionReader()}
+	return &SpendHandler{db: db, ts: store.NewTokenUsageStore(db), ss: store.NewSessionStore(db), bs: bs, reader: jsonl.NewSessionReader(), cacheTTL: spendCacheTTL}
 }
 
 // SetSessionReader shares the server's session reader (so a Pi session's file is read once for the chat, the state and these counts).
@@ -661,39 +668,59 @@ func (h *SpendHandler) Spend(w http.ResponseWriter, r *http.Request) {
 	}
 	project = id
 
+	// The same read from every open tab every 15 s: one build per team and range a minute, shared by a burst (task #24406).
+	body, fail := h.answers.do(r.Context(), project+"\x00"+r.URL.RawQuery, h.cacheTTL, func(ctx context.Context) ([]byte, string) { return h.buildSpend(ctx, project, rng, win) })
+	if fail != "" {
+		errInternalServer(w, fail)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+// slowSpendRead is how long a build may take before its phases are logged: the log is how a slow team is told apart (the roster, the tokens, the tool calls, the git history, the task times).
+const slowSpendRead = 500 * time.Millisecond
+
+// buildSpend reads and assembles one team's spend answer as JSON. fail is the text of a failed read.
+func (h *SpendHandler) buildSpend(ctx context.Context, project string, rng string, win analyticsWindow) ([]byte, string) {
+	started := time.Now()
+	phases := map[string]time.Duration{}
+	lap := func(name string, since *time.Time) { phases[name] = time.Since(*since); *since = time.Now() }
+	t := started
 	now := h.clock()
 	fr := newSpendFrame(rng, now)
 	if win.Custom {
 		fr = newSpendFrameWindow(win, now)
 	}
-	ctx := r.Context()
 
 	roster, fail := h.readRoster(ctx, project, fr)
 	if fail != "" {
-		errInternalServer(w, fail)
-		return
+		return nil, fail
 	}
+	lap("roster", &t)
 	tok, fail := h.readTokenSeries(ctx, project, fr)
 	if fail != "" {
-		errInternalServer(w, fail)
-		return
+		return nil, fail
 	}
+	lap("tokens", &t)
 
 	tools, fail := h.readToolCalls(ctx, roster, fr)
 	if fail != "" {
-		errInternalServer(w, fail)
-		return
+		return nil, fail
 	}
+	lap("tools", &t)
 
 	cm := h.readCommits(ctx, project, roster, fr)
 	commitInfo := cm.info
 	commitsBy, hourCommits := attributeCommits(&commitInfo, cm, roster)
+	lap("commits", &t)
 
 	tasks, fail := h.readTaskTimes(ctx, project, fr)
 	if fail != "" {
-		errInternalServer(w, fail)
-		return
+		return nil, fail
 	}
+	lap("tasks", &t)
 
 	// the reply: the frame and the board's tokens and commits, the agents, the tool calls, the task times, the charts
 	resp := spendResponse{Board: project, Range: rng, RangeHours: fr.hours, GeneratedAt: spendStamp(now), WindowStart: spendStamp(fr.start), WindowEnd: spendStamp(fr.end),
@@ -708,7 +735,15 @@ func (h *SpendHandler) Spend(w http.ResponseWriter, r *http.Request) {
 	resp.TaskTime = taskTimeBlock(tasks.win, tasks.usual)
 
 	addSeries(&resp, fr, tok, tools, hourCommits, tasks.byHour, toolMeasured)
-	writeJSON(w, http.StatusOK, resp)
+	body, err := json.Marshal(resp)
+	if err != nil {
+		return nil, "could not write the answer"
+	}
+	if total := time.Since(started); total >= slowSpendRead {
+		slog.Info("slow spend read", "board", project, "range", rng, "total_ms", total.Milliseconds(), "roster_ms", phases["roster"].Milliseconds(), "tokens_ms", phases["tokens"].Milliseconds(),
+			"tools_ms", phases["tools"].Milliseconds(), "commits_ms", phases["commits"].Milliseconds(), "tasks_ms", phases["tasks"].Milliseconds(), "agents", len(roster.order))
+	}
+	return body, ""
 }
 
 // displayOf is a live session's name for people: its display name, else its folder name.
