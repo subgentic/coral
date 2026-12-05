@@ -1,0 +1,25 @@
+/* The info icon and its one modal (analytics_info.js, task #24410), on Analytics and on any page whose intro text sits behind an (i) (task #24527). Moved here from cost_dashboard.css unchanged. */
+/* The info icon: a 16 px "i" after the title it explains, a 24 px button (44 px on a phone or a touch screen, without moving the title); it opens the one modal (analytics_info.js). */
+.ainfo-btn { margin: -4px 0; color: var(--text-muted); vertical-align: middle; } /* the look is .btn-icon.btn-xs.btn-quiet's: a muted (i) that does not make its title's line taller */
+.ainfo-btn:hover { color: var(--text-primary); }
+.ainfo-btn svg { display: block; }
+/* The one modal: its heading is the thing explained, the page's own words under it, a short list of terms where there are several; from the bottom, full width, on a phone */
+.ainfo-modal .ainfo { gap: 0; } /* the width is .dlg-confirm's */
+.ainfo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.ainfo-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.ainfo-x { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 6px); background: transparent; color: var(--text-muted); font-size: var(--fs-lg); line-height: 1; cursor: pointer; }
+.ainfo-x:hover { color: var(--text-primary); }
+.ainfo-body p { margin: 0 0 8px; font-size: var(--fs-md); line-height: var(--lh-body); color: var(--text-primary); }
+.ainfo-body dl { margin: 0 0 8px; }
+.ainfo-body dt { margin-top: 8px; font-weight: var(--fw-strong); }
+.ainfo-body dd { margin: 0; line-height: var(--lh-body); }
+.ainfo-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ainfo-modal { align-items: flex-end; }
+    .ainfo-modal .ainfo { width: 100%; max-width: none; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 18px 16px 20px; }
+    .ainfo-x { width: 44px; height: 44px; }
+    .ainfo-foot .btn { width: 100%; justify-content: center; min-height: 44px; }
+}
+.page-info { display: inline-flex; align-self: center; } /* the (i) after a page title and its count: a box its own height, centred on the row */
+.list-bar-search-row.gt-toolbar.page-header > .page-info { order: 1; flex: none; } /* in the page header's first row, right after the title (page_header.css orders the row) */
+.list-bar-search-row.gt-toolbar.page-header > .inbox-folder-head:has(+ .page-info) { flex: 0 1 auto; } /* the title takes its own width, so the (i) sits beside it and the actions keep the far right */
