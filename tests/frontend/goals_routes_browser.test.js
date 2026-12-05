@@ -31,7 +31,7 @@ const S = `(window.__coralStatic || '/static/')`;
         await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(board)}, { tab: 'goals' }); true`); // the goals are the team page's Goals tab (#8129: the board's Goals face is gone)
         const rows = () => texts('#team-panel-goals .goal-decision-head');
         // the tab opens on Active (#8517): one goal; All lists the three, the closed one too (the list asks for every state)
-        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 2`, 'the tab opens on Active: the active goal and, under it, the backlog (#17625, #23898)', 10000);
+        await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 1`, 'the tab opens on Active: the active goal only, no backlog (#17625, task #24446)', 10000);
         assert.ok(!(await rows()).some(r => /Already finished/.test(r)), 'Active excludes the closed goal');
         await ev(`[...document.querySelectorAll('#team-panel-goals .goals-chip')].find(c => /^All\\b/.test(c.textContent.trim())).click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'three goals (the closed one too: the list asks for every state)', 10000);

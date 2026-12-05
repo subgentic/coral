@@ -18,7 +18,7 @@ assert.equal(ids({ q: 'under 2' }), '2');
 assert.equal(ids({ q: 'team-b' }), '3', 'and the team words');
 assert.equal(ids({ q: 'backend' }), '2', 'and the driver');
 assert.equal(ids({ state: 'blocked' }), '2', 'the pill state is any case');
-assert.equal(ids({ state: 'active' }), '1,3', 'the backlog is a section under Active (#23898)');
+assert.equal(ids({ state: 'active' }), '1', 'Active shows active goals only; the backlog is under All and Backlog (task #24446)');
 assert.equal(ids({ state: 'proposed' }), '3', 'the Backlog pill shows it alone');
 assert.equal(ids({ team: 'team-a' }), '1,2');
 assert.equal(ids({ driver: 'Orchestrator' }), '1,3');
