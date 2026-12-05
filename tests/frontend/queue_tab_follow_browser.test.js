@@ -30,19 +30,19 @@ const { coralReady } = require('./helpers/wait');
         // 1: arm a Kick, then change the picker
         await ev(`[...document.querySelectorAll('#queue-tab-body .queue-act')].find(b => b.dataset.act === 'Kick').click(); true`);
         if (!(await ev(`!!document.querySelector('#queue-tab-body .queue-sure')`))) problems.push('the first press did not arm the Kick (the scenario needs it armed)');
-        await ev(`(() => { const s = document.querySelector('#queue-tab-body select'); s.value = 'box-2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].find(b => b.textContent === 'Build box').click(); return true; })() /* the Computer menu (filter_menu.js, task #24554) */`);
         await waitFor(`/Remote Builder/.test(document.getElementById('queue-tab-body').textContent)`, 'the linked computer\'s queue after the picker changed with a Kick armed', 8000).catch(e => problems.push(e.message.slice(0, 200)));
         let t = await body();
         if (/Frontend Dev/.test(t)) problems.push('the picker names the linked computer but the table is still this computer\'s: ' + t.slice(0, 200));
         if (await ev(`!!document.querySelector('#queue-tab-body .queue-sure')`)) problems.push('a Kick is still armed after the picker changed');
         if (await ev(`!!document.querySelector('#queue-tab-body .queue-act')`)) problems.push('a linked computer\'s queue has Move or Kick');
         // and back: this computer's rows are drawn again, with an unarmed Kick
-        await ev(`(() => { const s = document.querySelector('#queue-tab-body select'); s.value = 'local'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].find(b => b.textContent === 'This computer').click(); return true; })() /* the Computer menu (filter_menu.js, task #24554) */`);
         await waitFor(`/Frontend Dev/.test(document.getElementById('queue-tab-body').textContent)`, 'this computer again', 8000).catch(e => problems.push(e.message.slice(0, 200)));
         if (await ev(`!!document.querySelector('#queue-tab-body .queue-sure')`)) problems.push('a Kick came back armed');
 
         // 2: the linked computer's answer holds elements that are not objects
-        await ev(`(() => { const s = document.querySelector('#queue-tab-body select'); s.value = 'box-2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].find(b => b.textContent === 'Build box').click(); return true; })() /* the Computer menu (filter_menu.js, task #24554) */`);
         await waitFor(`/Remote Builder/.test(document.getElementById('queue-tab-body').textContent)`, 'the linked computer\'s queue with odd elements', 8000).catch(e => problems.push('a null element stopped the table: ' + e.message.slice(0, 160)));
         t = await body();
         if (!/Remote QA/.test(t)) problems.push('the valid waiting entry is not drawn: ' + t.slice(0, 300));

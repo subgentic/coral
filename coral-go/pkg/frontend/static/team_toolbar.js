@@ -9,6 +9,8 @@
  *   pills: { label, items: [{ key, label, count }], more?: [{ key, label, count }], current, onPick(key) }                                       */
 import { markHidden } from './visible_marks.js';
 import { revealSideways } from './reveal_sideways.js';
+import { importOnce } from './import_once.js';
+const { filterMenu } = await importOnce('./filter_menu.js');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 
 /** The pills of a tab as one group of buttons, and the same choice as a compact select (shown instead of the group when the line is narrow). */
@@ -48,6 +50,15 @@ function pillElements(p) {
     return [group, select];
 }
 
+/** The pills of a tab as the one filter control of every list page (task #24554: the Needs you "Kind: All" button, filter_menu.js): "State: Active", a menu of the choices with their counts.
+ * The strip and its compact select stay only where a page draws its own control from them (Needs you's Kind, Activity's Important: `keepStrip`). */
+function filterElement(p) {
+    const name = p.name || (/ that are$/.test(p.label || '') ? 'State' : 'Show');
+    const menu = filterMenu(p.id || '', { name, label: p.label, items: p.items, more: [...(p.more || []), ...(p.selectOnly || [])], current: p.current, multi: !!p.multi, onPick: p.onPick, wrapClass: 'team-tb-filter' });
+    menu.querySelector('button').dataset.filter = 'menu'; // the toolbar keeps the focus on it across a redraw, as it did on a pill
+    return menu;
+}
+
 /** A filter that is on, as a removable chip ("No goal ×"): pressing it takes the filter off. */
 function chipButton(c) {
     const label = markHidden(c.label, { strict: true }), aria = markHidden(c.aria || `Remove the ${c.label} filter`, { strict: true });
@@ -58,10 +69,11 @@ function chipButton(c) {
 
 /** Put the pills and the action into a list bar's search row: [search][pills or select][Filters][More][action]. Called on every draw: what an earlier draw put there goes first. */
 export function adopt(row, { pills = null, chips = [], action = null } = {}) {
-    for (const old of row.querySelectorAll('.team-tb-pills, .team-tb-select, .team-tb-chip, .team-tb-chips, .team-tb-action')) old.remove();
+    for (const old of row.querySelectorAll('.team-tb-pills, .team-tb-select, .team-tb-filter, .team-tb-chip, .team-tb-chips, .team-tb-action')) old.remove();
     row.classList.add('team-toolbar-row');
     const first = row.querySelector('.list-bar-chips-inrow') || row.querySelector('.list-bar-toggle') || row.querySelector('.list-bar-more');
-    if (pills) { const [group, select] = pillElements(pills); for (const e of [group, select]) { if (first) row.insertBefore(e, first); else row.append(e); } revealSideways(group.querySelector('[aria-pressed="true"]')); }
+    if (pills && pills.keepStrip) { const [group, select] = pillElements(pills); for (const e of [group, select]) { if (first) row.insertBefore(e, first); else row.append(e); } revealSideways(group.querySelector('[aria-pressed="true"]')); }
+    else if (pills) { const menu = filterElement(pills); if (first) row.insertBefore(menu, first); else row.append(menu); }
     // every filter that is on, one removable chip each (#7782), in the row itself after the pills (ellipsis when they do not fit), so the toolbar never changes height
     row.classList.toggle('team-toolbar-chips', chips.length > 0);
     if (chips.length) { const box = el('div', 'team-tb-chips'); for (const chip of chips) box.append(chipButton(chip)); // the row shows the first (css); "+N" stands for the rest, which the Filters panel lists
@@ -80,7 +92,8 @@ export function build({ id = '', label, placeholder, value = '', onSearch = null
     wrap.append(q);
     row.append(wrap);
     if (onSearch) q.addEventListener('input', () => { onSearch(q.value); const again = id && document.getElementById(id); if (again && again !== q) { again.focus({ preventScroll: true }); try { again.setSelectionRange(again.value.length, again.value.length); } catch { /* a search field has a caret */ } } }); // the tab is drawn again for the new text: the caret goes on in the new field
-    if (pills) { const [group, select] = pillElements(pills); row.append(group, select); }
+    if (pills && pills.keepStrip) { const [group, select] = pillElements(pills); row.append(group, select); }
+    else if (pills) row.append(filterElement(pills));
     if (action) { action.classList.add('team-tb-action'); row.append(action); }
     return row;
 }

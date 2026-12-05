@@ -40,7 +40,7 @@ export function folderToolbar(spec, onChange) {
             for (const [key, o] of Object.entries(options)) bar.setOptions(key, o.values, o.labels || {});
             const active = document.activeElement;
             const held = bar.node.contains(active) ? (active.matches('.team-tb-select') ? 'select' : active.dataset.filter) : null;
-            adoptPills(bar.node, pills, action);
+            adoptPills(bar.node, pills && (spec.idp === 'inbox-needs' || spec.idp === 'inbox-activity') ? { ...pills, keepStrip: true } : pills, action); // Needs you's Kind and Activity's Important draw their own control from the strip (task #24554)
             if (spec.idp === 'inbox-needs') importOnce('./inbox_kind_menu.js').then(m => m.mount(bar.node, pills)).catch(() => {});
             else if (spec.idp === 'inbox-activity') importOnce('./activity_kind_menu.js').then(m => m.mount(bar.node, pills, bar)).catch(() => {});
             if (FOLDS.has(spec.idp)) mountFoldAll(bar.node); // Collapse all / Expand all after Filters, on every Inbox view whose list folds (task #24045)

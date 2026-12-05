@@ -6,7 +6,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 const [{ rowList, rowOf, rowHeader, swapRows, groupBody, parts }, { el }, Item, { artifactSelection }] = await Promise.all([
-    importOnce('./inbox_row.js'), importOnce('./data_table.js'), importOnce('./artifact_item.js'), importOnce('./inbox_artifact_selection.js'), loadStyles('inbox_artifacts_table.css')]);
+    importOnce('./inbox_row.js'), importOnce('./data_table.js'), importOnce('./artifact_item.js'), importOnce('./inbox_artifact_selection.js'), loadStyles('inbox_artifacts_table.css'), loadStyles('filter_menu.css')]);
 const SORT_KEY = 'coral-artifact-table-sort';
 // One contract for header availability and the server's order. Never sort a loaded page.
 export const SORT_WORDS = { name: ['name', 'name_desc'], goal: ['goal', 'goal_desc'], type: ['type', 'type_desc'], size: ['size_asc', 'size'], team: ['team', 'team_desc'], uploader: ['uploader', 'uploader_desc'], status: ['status', 'status_desc'], updated: ['oldest', 'newest'] };
@@ -98,8 +98,8 @@ export function artifactsTable(cfg) {
     v.selection=artifactSelection(st,cfg.selectable,sync);v.bar=v.selection.bar;
     v.controls?.remove();const controls=el('div','artifact-table-controls');controls.setAttribute('role','toolbar');controls.setAttribute('aria-label','Artifact order and grouping');controls.append(v.selection.live);
     const cycle=[['updated','desc','Updated ↓'],['name','asc','Name ↑'],['size','desc','Size ↓'],['type','asc','Type ↑']];
-    if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);}));}
-    const gw=cfg.noGoal?'task':'goal',groupButton=button((phone?'Group: ':'Group by: ')+(cfg.group===gw?gw==='task'?'Task':'Goal':'None'),()=>cfg.setGroup(cfg.group===gw?'':gw));groupButton.setAttribute('aria-pressed',String(cfg.group===gw));controls.append(groupButton);
+    if(phone){const i=cycle.findIndex(([key,dir])=>key===st.sort.key&&dir===st.sort.dir);controls.append(button('Sort: '+(cycle[i]?.[2]||'Updated ↓'),()=>{const next=cycle[(i+1)%cycle.length];order(next[0],next[1]);},'btn btn-small toolbar-toggle'));}
+    const gw=cfg.noGoal?'task':'goal',groupButton=button((phone?'Group: ':'Group by: ')+(cfg.group===gw?gw==='task'?'Task':'Goal':'None'),()=>cfg.setGroup(cfg.group===gw?'':gw),'btn btn-small toolbar-toggle');/* the toggles' outline make (task #24554), not a grey fill */groupButton.setAttribute('aria-pressed',String(cfg.group===gw));controls.append(groupButton);
     const selectButton=button(st.select?'Done':'Select',()=>{st.select=!st.select;sync();selectButton.textContent=st.select?'Done':'Select';},'btn btn-small dt-select-toggle');selectButton.setAttribute('aria-pressed',String(!!st.select)); // inbox mock v4 (task #22620): a phone's bar is Sort and Group only; a held row selects and the selection bar's Cancel ends it
     v.controls=controls;if(cfg.controlsHost)cfg.controlsHost.append(controls);else v.el.prepend(controls);v.moreObserver?.disconnect();v.el.querySelector('.dt-foot')?.remove();
     if(cfg.footer&&(!cfg.footer.auto||cfg.footer.more)){const foot=el('div','dt-foot');foot.append(el('span','dt-foot-text',cfg.footer.text));if(cfg.footer.more){const more=cfg.footer.more;foot.append(button(more.busy?'Loading…':more.label,more.run,'btn dt-more'));if(more.busy)foot.setAttribute('aria-busy','true');else if(cfg.footer.auto&&typeof IntersectionObserver==='function'){v.moreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){v.moreObserver.disconnect();if(foot.isConnected)more.run();}},{rootMargin:'300px'});v.moreObserver.observe(foot);}}v.el.append(foot);}
