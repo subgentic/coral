@@ -190,6 +190,7 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         check(storedMode === 'auto', 'the launched Orchestrator is stored in Auto: ' + JSON.stringify(storedMode));
         await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
         await waitFor(`document.getElementById('info-mode') && document.getElementById('info-mode').textContent === 'Works without asking'`, 'the Info tab mode row reads Auto (works without asking) for the launched Orchestrator', 15000);
+        await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(false); window.switchAgenticTab && window.switchAgenticTab('chat', 'top'); true`); // the geometry checks below are of the chat alone
         await waitFor(`document.querySelectorAll('#first-team-ideas button').length === 3`, 'the three suggestions in the chat', 10000);
         check(await ev(`JSON.stringify([...document.querySelectorAll('#first-team-ideas button')].map(b => b.textContent))`) === JSON.stringify(['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works']), 'the three suggestions');
         await shot('first-team-chat-1280');
