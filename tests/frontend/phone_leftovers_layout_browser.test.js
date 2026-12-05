@@ -34,6 +34,8 @@ const TEAM = `plo-${Date.now() % 100000}`;
         for (const [idx, what] of [[0, 'the Orchestrator'], [1, 'a member']]) {
             await ev(`document.querySelectorAll('#team-agents-list .team-agent-row')[${idx}].querySelector('button').click(); true`);
             await waitFor(`document.getElementById('launch-agent-title-text').textContent === 'Edit member' && document.getElementById('launch-agent-move-down').getClientRects().length > 0`, `Edit member (${what})`, 6000);
+            // task #24402 (8faa3a635f, the approved mock v4) grows the New team dialog over 150 ms between steps instead of jumping; measure once it has stopped. Before, the buttons were read at once and could straddle the grow.
+            await waitFor(`document.querySelector('#launch-modal .modal-content').getAnimations().length === 0`, `the dialog has finished growing (${what})`, 3000);
             const [up, down] = [await geom('launch-agent-move-up'), await geom('launch-agent-move-down')];
             assert.ok(up && down && up[1] === down[1] && up[0] < down[0] && up[3] >= 44 && down[3] >= 44, `${what}: Move up and Move down side by side, 44 px tall, in the header (#16361): ${JSON.stringify([up, down])}`);
             if (idx === 1) { const rm = await geom('launch-agent-remove'); assert.ok(rm && rm[1] > up[1], 'Remove from team is in the footer, below Move up and Move down (now in the header): ' + JSON.stringify([rm, up])); }

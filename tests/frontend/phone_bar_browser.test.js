@@ -22,9 +22,13 @@ const TEAM = `header-${Date.now() % 100000}`;
     const check = async (tag, name, host, nav, title, action) => {
         const g = await measure(host, nav, title, action);
         await shot(`${tag}-${name}`);
+        // Analytics: the approved layout mock (task #24410, 3bfce2d7e7) puts the way back on a 24 px link line over the title (its touch area is 44 px, touch_area.js);
+        // every other header keeps the way back beside the title. Was, for all six: 'g.title.left < g.nav.right - 1 || ... || g.nav.height < 44'.
+        const over = name === 'Analytics';
         const error = !g || !g.text || g.nested || g.align === 'center' ||
-            g.title.left < g.nav.right - 1 || g.glyph.top < g.title.top - 1 || g.glyph.bottom > g.title.bottom + 1 ||
-            g.nav.height < 44 || g.nav.top < g.b.top || g.nav.bottom > g.b.top + 49 ||
+            (over ? (g.title.top < g.nav.bottom - 1 || Math.abs(g.title.left - g.nav.left) > 2) : (g.title.left < g.nav.right - 1 || g.nav.height < 44)) || g.glyph.top < g.title.top - 1 || g.glyph.bottom > g.title.bottom + 1 ||
+            // Analytics' link line sits 4 px under the header top (the header's own padding); was 'g.nav.bottom > g.b.top + 49' for all six.
+            g.nav.top < g.b.top || g.nav.bottom > g.b.top + (over ? 53 : 49) ||
             (g.action && (g.action.height < 44 || Math.abs(g.action.top - g.nav.top) > 2 || g.title.right > g.action.left + 1)) ||
             (g.search && g.search.top < g.b.top + 48);
         if (error) failures.push({ tag, name, geometry: g });

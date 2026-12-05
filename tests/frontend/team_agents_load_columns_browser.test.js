@@ -28,7 +28,8 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
             await openTeam(ev, waitFor, TEAM); await settle(500);
             await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
             await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 3`, `${at}the three agents`, 8000);
-            const grid = await ev(`(() => { const heads = [...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/\\s+/g, ' ')); const rows = [...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim());
+            if (!mobile) { await ev(`document.documentElement.dataset.rowSize = 'compact'; true`); await settle(300); } // Rows 4 (83287c5e78): the sortable header row shows in Compact only; Normal has none
+            const grid = await ev(`(() => { const heads = [...document.querySelectorAll('.ir-head [data-col]')].filter(h => h.getClientRects().length).map(h => h.textContent.trim().replace(/\\s+/g, ' ')); const rows = [...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim());
                 return { heads, rows, wide: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             if (!mobile) {
                 check(grid.heads.some(x => /^Tasks/.test(x)) && grid.heads.some(x => /^On task/.test(x)), `${at}the two columns are there: ${JSON.stringify(grid.heads)}`);
@@ -37,15 +38,15 @@ const TEAM = `qa-load-${Date.now() % 100000}`;
                 check(/\b1\b/.test(row('Frontend Dev')) && /5m/.test(row('Frontend Dev')), `${at}Frontend Dev: 1 open task, 5m: ${row('Frontend Dev')}`);
                 check(/\b0\b/.test(row('Orchestrator')) && /—/.test(row('Orchestrator')), `${at}Orchestrator: 0 open tasks and a dash for time: ${row('Orchestrator')}`);
                 // sortable
-                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
+                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [data-col]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
                 await settle(300);
                 const order1 = await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Frontend Dev/) || [''])[0])`);
-                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [role=columnheader]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
+                await ev(`(() => { const h = [...document.querySelectorAll('.ir-head [data-col]')].find(h => h.getClientRects().length && /^Tasks/.test(h.textContent.trim())); (h.querySelector('button.ir-sort') || h).click(); return true; })()`);
                 await settle(300);
                 const order2 = await ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Frontend Dev/) || [''])[0])`);
                 check(JSON.stringify(order1) !== JSON.stringify(order2) && (order1[0] === 'Orchestrator' || order2[0] === 'Orchestrator') && (order1[2] === 'Backend Dev' || order2[2] === 'Backend Dev'), `${at}Open tasks sorts both ways: ${JSON.stringify([order1, order2])}`);
                 // Time on task: a row with no task is last under both orders (UI Accessibility, #14861), and its dash is named none
-                const clickHead = label => ev(`(() => { const th = [...document.querySelectorAll('.ir-head [role=columnheader]')].filter(h => h.getClientRects().length).find(h => h.textContent.trim().startsWith(${JSON.stringify(label)})); (th.querySelector('button.ir-sort') || th).click(); return true; })()`);
+                const clickHead = label => ev(`(() => { const th = [...document.querySelectorAll('.ir-head [data-col]')].filter(h => h.getClientRects().length).find(h => h.textContent.trim().startsWith(${JSON.stringify(label)})); (th.querySelector('button.ir-sort') || th).click(); return true; })()`);
                 const names = () => ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => (r.innerText.match(/Backend Dev|Orchestrator|Frontend Dev/) || [''])[0])`);
                 await clickHead('On task'); await settle(300); const t1 = await names();
                 await clickHead('On task'); await settle(300); const t2 = await names();
