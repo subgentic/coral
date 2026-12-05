@@ -582,17 +582,8 @@ async function _showFresh(tab) {
     if (body && top) _scrollerOf(body).scrollTop = top;
 }
 
-function _diskNote(tab) {
-    const body = _body();
-    if (!body || tab.id !== _activeId) return;
-    body.querySelector('.preview-disk-note')?.remove();
-    const note = document.createElement('div');
-    note.className = 'preview-disk-note'; note.setAttribute('role', 'status');
-    const reload = document.createElement('button');
-    reload.type = 'button'; reload.className = 'btn btn-small'; reload.textContent = 'Reload from disk'; reload.title = 'Replaces your unsaved edits with the file as it is now';
-    reload.addEventListener('click', () => { tab.content = tab.savedContent = tab.diskText; tab.diskText = null; tab.originalContent = null; _renderTabs(); _render(tab); });
-    note.append('The file changed on disk. Your unsaved edits are kept. ', reload);
-    body.prepend(note);
+function _diskNote(tab) { // the note loads when first shown (preview_disk_note.js, task #24310); still the active tab's when it has loaded
+    importOnce('./preview_disk_note.js').then(m => { const body = _body(); if (body && tab.id === _activeId && tab.diskText != null) m.showDiskNote(body, () => { tab.content = tab.savedContent = tab.diskText; tab.diskText = null; tab.originalContent = null; _renderTabs(); _render(tab); }); }).catch(() => {});
 }
 
 /** Read the open text files again (called when the Files list was read). */
