@@ -145,7 +145,7 @@ function browseWindow(panel, typed) {
     new MutationObserver(() => { // Recent (browser.js adds it after the header) goes into the side column; the home folder is not a project to offer a team
         const r = panel.querySelector(':scope > .dir-browser-recents'); if (r) side.prepend(r);
         const home = (dirInput()?.dataset.coralRoot || '').replace(/[\\/]+$/, '');
-        if (home) for (const e of panel.querySelectorAll('.dir-browser-recent')) if (e.dataset.dir.replace(/[\\/]+$/, '') === home) e.remove();
+        if (home) for (const e of panel.querySelectorAll('.dir-browser-recent')) if (e.dataset.dir && e.dataset.dir.replace(/[\\/]+$/, '') === home) e.remove();
     }).observe(panel, { childList: true, subtree: true });
     new MutationObserver(() => { // open: sit inside the dialog (its rectangle, a little in from each edge) and draw Places
         if (panel.style.display === 'none') return;
