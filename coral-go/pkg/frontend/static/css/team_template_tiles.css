@@ -118,15 +118,15 @@
 #dir-browser-team .dir-browser-search { flex: none; width: 150px; min-height: 36px; margin: 0; box-sizing: border-box; }
 .dir-browser-side { grid-column: 1; grid-row: 3; overflow-y: auto; border-right: 1px solid var(--border); background: var(--bg-tertiary); padding: 8px; min-width: 0; }
 .dir-browser-side .dir-browser-recents { border: 0; padding: 0 0 8px; }
-.dir-browser-side .dir-browser-recents-label, .dir-browser-places .dir-browser-recents-label { padding: 8px 8px 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.dir-browser-side .dir-browser-recents-label, .dir-browser-places .dir-browser-recents-label { padding: 8px 8px 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0; color: var(--text-muted); }
 .dir-browser-places { display: grid; gap: 2px; }
 .dir-browser-places:empty { display: none; }
 .dir-browser-place { text-align: start; background: none; border: 0; border-radius: var(--radius-md); min-height: 40px; padding: 0 8px; color: var(--text-primary); font: inherit; font-size: var(--fs-md); cursor: pointer; }
 .dir-browser-place:hover { background: var(--bg-hover); }
 .dir-browser-side .dir-browser-recent { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 0; align-items: center; padding: 6px 8px; min-height: 40px; border-radius: var(--radius-md); box-sizing: border-box; }
 .dir-browser-side .dir-browser-recent .dir-icon { grid-row: 1 / 3; color: var(--text-muted); }
-.dir-browser-side .dir-browser-recent .dir-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.dir-browser-side .dir-browser-recent-path { grid-column: 2; direction: ltr; font-size: var(--fs-xs, 11px); overflow-wrap: anywhere; white-space: normal; }
+.dir-browser-side .dir-browser-recent .dir-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+.dir-browser-side .dir-browser-recent-path { grid-column: 2; direction: ltr; font-size: var(--fs-sm); overflow-wrap: anywhere; white-space: normal; }
 .dir-browser-side .dir-browser-recent.is-current { background: var(--bg-hover); }
 .dir-browser-side .dir-browser-recent.is-current .dir-name { color: var(--accent); }
 #dir-browser-team > .settings-hint { grid-column: 2; grid-row: 3; align-self: start; z-index: 1; margin: 6px 12px; }
@@ -134,7 +134,7 @@
 #dir-browser-team .dir-browser-list > li { min-height: 40px; }
 .dir-browser-foot { grid-column: 1 / -1; grid-row: 4; display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); background: var(--bg-tertiary); }
 .dir-browser-selected { flex: 1; min-width: 0; }
-.dir-browser-selected small { display: block; font-size: var(--fs-xs, 11px); color: var(--text-muted); }
+.dir-browser-selected small { display: block; font-size: var(--fs-sm); color: var(--text-muted); }
 .dir-browser-selected code { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); color: var(--text-primary); overflow-wrap: anywhere; }
 .dir-browser-foot .dir-browser-use { margin: 0; }
 .dir-browser-foot .btn { min-height: 36px; }
@@ -149,14 +149,14 @@
     #dir-browser-team .dir-browser-search { order: 5; flex: 1 1 100%; width: 100%; min-height: 44px; }
     #dir-browser-team > .settings-hint { grid-column: 1; grid-row: 4; }
     #dir-browser-team .dir-browser-list { grid-column: 1; grid-row: 4; }
-    #dir-browser-team .dir-browser-list::before { content: "Folders"; display: block; padding: 8px 8px 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+    #dir-browser-team .dir-browser-list::before { content: "Folders"; display: block; padding: 8px 8px 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0; color: var(--text-muted); }
     .dir-browser-foot { grid-row: 5; flex-wrap: wrap; }
     .dir-browser-selected { flex: 1 1 100%; }
     .dir-browser-foot .btn { flex: 1; min-height: 44px; }
 }
 /* New team, step 1 is the mock's size (task #24402, the Operator-approved mock v4): 592 x 470 at 1280, a 520 high sheet at the foot of a phone. The next steps keep the team dialog's 960 x 720 (full-height sheet on a phone); the dialog grows between them, it does not jump. */
 #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: min(592px, 94vw); height: min(470px, calc(100dvh - 32px)); }
-@media (prefers-reduced-motion: no-preference) { #launch-modal .modal-content.launch-wizard-content.launch-team-content { transition: width .22s ease, height .22s ease; } }
+@media (prefers-reduced-motion: no-preference) { #launch-modal .modal-content.launch-wizard-content.launch-team-content { transition: width .15s ease, height .15s ease; } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: 100vw !important; max-width: none !important; height: min(520px, 100dvh); align-self: flex-end; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 }

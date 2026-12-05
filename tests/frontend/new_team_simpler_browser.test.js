@@ -95,6 +95,13 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ' + where + ' instead', at + 'the line after a folder is picked, with the way back');
             assert.equal(await ev(`(() => { const l = document.getElementById('launch-team-trust-line'); return !!l && l.getClientRects().length > 0 && l.textContent.trim() !== ''; })()`), false, at + 'no always-on warning line under the folder');
             await shot(`step1-project-${width}`);
+            if (shotDir) { // the step 1 to step 2 resize, for the side-by-side: the dialog's rectangle and its title's position every frame, and four pictures while it runs
+                await ev(`window.__rs = []; (() => { const t0 = performance.now(), d = document.querySelector('#launch-modal .modal-content'), f = () => { const r = d.getBoundingClientRect(), h = d.querySelector('h2, .launch-wizard-title, [role=heading]'), q = h ? h.getBoundingClientRect() : { left: 0, top: 0 }; window.__rs.push([Math.round(performance.now() - t0), +r.left.toFixed(1), +r.top.toFixed(1), +r.width.toFixed(1), +r.height.toFixed(1), +(q.left - r.left).toFixed(1), +(q.top - r.top).toFixed(1)]); if (performance.now() - t0 < 700) requestAnimationFrame(f); }; window.__rsGo = () => requestAnimationFrame(f); })(); true`);
+                await ev(`window.__rsGo(); document.getElementById('launch-team-next').click(); true`);
+                for (let i = 0; i < 4; i++) { const { data } = await Page.captureScreenshot({ format: 'png', fromSurface: true }); fs.writeFileSync(path.join(shotDir, `resize-${width}-${i}.png`), Buffer.from(data, 'base64')); }
+                await settle(700); fs.writeFileSync(path.join(shotDir, `resize-${width}.json`), JSON.stringify(await ev(`window.__rs`)));
+                await ev(`document.getElementById('launch-team-back') && document.getElementById('launch-team-back').click(); true`); await settle(500);
+            }
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, at + 'Next goes to members', 8000); await settle(500);
             // point 3: Run settings is a closed expander with its current values on one line
             const runs = await ev(`(() => { const d = document.getElementById('team-runs-panel'); return { tag: d.tagName, open: d.open, values: document.getElementById('team-runs-values').textContent.trim() }; })()`);

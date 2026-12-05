@@ -131,7 +131,7 @@ function cancelBrowse(panel) {
 const UP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V6m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function browseWindow(panel, typed) {
     const modalContent = () => document.querySelector('#launch-modal .modal-content') || document.getElementById('launch-modal');
-    const dock = modalContent(); if (dock && panel.parentElement !== dock) dock.append(panel); // out of the form (a container-type form would hold a fixed child inside it)
+    const root = modalContent(); if (root && panel.parentElement !== root) root.append(panel); // out of the form (a container-type form would hold a fixed child inside it)
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose a folder'); panel.classList.add('dir-browser-window');
     const title = el('div', 'dir-browser-title'), x = el('button', 'btn-icon', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cancel');
     title.append(el('b', null, 'Choose a folder'), x); panel.prepend(title);
