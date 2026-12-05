@@ -69,8 +69,8 @@ button.goal-section { cursor: pointer; }
 :root .team-goals-tracker .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto; padding-bottom: 0; }
 :root .team-goals-tracker .ir-trow > .ir-side > .ir-actions { grid-row: 1; grid-column: 4 / 6; justify-self: end; margin-right: 0; background: var(--bg-hover, var(--bg-secondary)); }
 :root .team-goals-tracker .ir-trow .ir-name-cell { min-height: 37px; }
-:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) { min-height: 34px; padding-block: 0; grid-template-rows: minmax(34px, auto); }
-:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow) > .ir-side > .ir-actions { grid-row: 1; align-self: center; margin-block: 0; min-height: 0; height: 22px; background: var(--bg-hover, var(--bg-secondary)); }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow):not(.ir-mode-row) { min-height: 34px; padding-block: 0; grid-template-rows: minmax(34px, auto); }
+:root .team-goals-tracker .ir-group .ir-row:not(.ir-trow):not(.ir-mode-row) > .ir-side > .ir-actions { grid-row: 1; align-self: center; margin-block: 0; min-height: 0; height: 22px; background: var(--bg-hover, var(--bg-secondary)); }
 :root .team-goals-tracker .ir-group .ir-trow { min-height: 34px; }
 :root .team-goals-tracker .ir-group .ir-trow .ir-name-cell { min-height: 33px; }
 }
@@ -87,3 +87,6 @@ button.goal-section { cursor: pointer; }
 }
 @media (min-width: 768px) { :root .team-goals-tracker .ir-group .ir-agent { white-space: nowrap; } }
 @media (max-width: 767px), (pointer: coarse) { button.goal-section { min-height: 44px; } } /* the folding Backlog head is a control: a touch target (phone_targets_census) */
+
+.goal-decision-tracker .empty-state { padding: 56px 16px; text-align: center; align-items: center; }
+.goal-decision-tracker .empty-state-line { max-width: 420px; margin: 0 auto 14px; }

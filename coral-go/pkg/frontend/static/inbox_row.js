@@ -196,21 +196,43 @@ const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('bu
 function rowSize() { return !isPhoneLayout() && document.documentElement.getAttribute('data-row-size') === 'compact' ? 'compact' : 'normal'; }
 const MODE_COLUMNS = [{ key: 'name', width: 'minmax(0, 1fr)' }, { key: 'status', width: '114px' }, { key: 'team', width: '104px' }, { key: 'agent', width: '28px' }, { key: 'updated', width: '62px' }];
 const modeColumns = mode => mode?.columns || MODE_COLUMNS;
-function modeField(node, key, columns) {
+function modeField(node, key, columns, own = true) {
     if (!node) return;
     const i = columns.findIndex(c => c.key === key);
+    if (own) node.dataset.col = key; // our own lists name every field's column; an adapter list keeps main's markup (task #24443)
     node.classList.add('ir-mode-field'); node.classList.toggle('ir-mode-omitted', i < 0); node.classList.toggle('ir-mode-compact-only', columns[i]?.normal === false);
     node.style.setProperty('--ir-mode-column', String(i + 3));
 }
-function modeRow(row, mode) {
-    const columns = modeColumns(mode); row.classList.add('ir-mode-row');
-    const main = row.querySelector('.ir-main'), progress = row.querySelector('.ir-side > .ir-prog'), lines = [...main.querySelectorAll(':scope > .ir-context')];
+function modeRow(row, mode, model, phone) {
+    const columns = modeColumns(mode), own = !mode.adapter; row.classList.add('ir-mode-row');
+    // inboxRow gives the metadata wrapper the progress slot class; only the
+    // actual count is progress once the fields have their own mode columns.
+    row.querySelectorAll('.ir-cols.ir-prog').forEach(n => n.classList.remove('ir-prog'));
+    const select = row.querySelector(':scope > .ir-sel'); if (select && own) select.dataset.col = 'sel';
+    const main = row.querySelector('.ir-main'), progress = row.querySelector('.ir-side > :is(.ir-prog, .ir-cols)'), lines = [...main.querySelectorAll(':scope > .ir-context')];
     if (progress || lines.length) { const detail = make('div', 'ir-mode-details'); detail.append(...(progress ? [progress] : []), ...lines); main.querySelector('.ir-title').after(detail); }
-    for (const [selector, key] of [['.ir-title > .ir-name', 'name'], ['.ir-ver', 'version'], ['.ir-side > .ir-team', 'team'], ['.ir-side > .ir-agent', 'agent'], ['.ir-side > .ir-status', 'status'], ['.ir-side > .ir-time', 'updated'], ['.ir-side > .ir-star', 'star'], ['.ir-side > .ir-fold', 'fold']]) modeField(row.querySelector(selector), key, columns);
-    row.querySelectorAll('.ir-col').forEach(n => modeField(n, n.dataset.col, columns));
-    row.querySelectorAll('.ir-prog:not(.ir-cols)').forEach(n => { modeField(n, 'progress', columns); for (const text of [...n.childNodes].filter(c => c.nodeType === 3)) { const words = make('span', 'ir-mode-progress-words', text.textContent); text.replaceWith(words); } });
+    for (const [selector, key] of [['.ir-title > .ir-name', 'name'], ['.ir-ver', 'version'], ['.ir-side > .ir-team', 'team'], ['.ir-side > .ir-agent', 'agent'], ['.ir-side > .ir-status', 'status'], ['.ir-side > .ir-time', 'updated'], ['.ir-side > .ir-star', 'star'], ['.ir-side > .ir-fold', 'fold']]) modeField(row.querySelector(selector), key === 'agent' && model.kind !== 'goal' && model.depth > 0 && mode.nestedAgentColumn ? mode.nestedAgentColumn : key, columns, own);
+    row.querySelectorAll('.ir-col').forEach(n => modeField(n, n.dataset.col, columns, own));
+    row.querySelectorAll('.ir-prog:not(.ir-cols)').forEach(n => { modeField(n, 'progress', columns, own); for (const text of [...n.childNodes].filter(c => c.nodeType === 3)) { const words = make('span', 'ir-mode-progress-words', text.textContent); text.replaceWith(words); } });
+    // own: a list that drew its rows on the shared modes itself (Goals, Artifacts: task #24396). An adapter list (list_row_modes.js withRowModes)
+    // keeps the arrangement its own suites pin: no title badges moved, no goal-number spans, no phone meta line (the rebase onto Rows 4, task #24443).
     const name = row.querySelector('.ir-name'), id = name?.querySelector(':scope > .ir-id');
-    if (id) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id)); name.append(words, id); }
+    if (!own) { if (id) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id)); name.append(words, id); } return; }
+    if (name) { const words = make('span', 'ir-mode-title'); words.append(...[...name.childNodes].filter(n => n !== id), ...row.querySelectorAll('.ir-title > .ir-badge')); if (id && model.kind === 'goal') id.replaceChildren(make('span', 'ir-mode-normal-text', `goal #${model.id}`), make('span', 'ir-mode-compact-text', `#G-${model.id}`)); name.append(words, ...(id ? [id] : [])); }
+    const fields = [...row.querySelectorAll('.ir-col')].filter(n => mode.titleFields?.includes(n.dataset.col));
+    let titleFields;
+    if (fields.length) { titleFields=make('span','ir-mode-title-fields'); fields.forEach((n,i)=>{if(i)titleFields.append(make('span','ir-mode-normal-text','·'));titleFields.append(n);}); main.querySelector('.ir-title').append(titleFields); }
+    for (const empty of row.querySelectorAll('.ir-cols:empty')) empty.remove();
+    const star = row.querySelector('.ir-side > .ir-star'); if (star?.childNodes.length && name && model.kind === 'item') { star.classList.remove('ir-mode-omitted'); name.after(star); }
+    if (phone) {
+        row.classList.add('ir-mode-phone');
+        const meta=make('div','ir-mode-phone-meta'),team=row.querySelector('.ir-side > .ir-team');
+        if (model.kind === 'goal' && id) meta.append(id);
+        if (titleFields) meta.append(titleFields);
+        if (team) { if(meta.childElementCount)meta.append(make('span','ir-mode-meta-dot','·'));meta.append(team); }
+        if(meta.childElementCount)main.querySelector('.ir-title').after(meta);
+    }
+
 }
 
 /** The normal way in: a row from its model (spec section 3). x: { phone, table, span, moreMenu }; span: in a table, the data columns a goal head's title cell spans. Any other kind works too: kindLabel names it, icon (an ICON name or a Node) is L1, cols are cells after Prog, agent.node is the view's own R2 (a wider stack sets --ir-agent-w on its list). It adds no listener; the list's listeners read the model back (modelOf). */
@@ -238,7 +260,7 @@ export function rowOf(m, x = {}) {
         const meta = make('span', 'ir-title-meta'); meta.append(refs);
         title.append(meta);
     }
-    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName) : table ? make('span', 'ir-agent') : null;
+    const agent = m.agent?.node ? own(m.agent.node) : m.agent ? parts.agentNode(m.agent, table || !!m.agent.showName || !!(x.modes?.nestedAgentColumn && m.kind !== 'goal' && m.depth > 0)) : table ? make('span', 'ir-agent') : null;
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
     let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
     if (m.unread && m.status && m.status.text !== 'New') { const pair = document.createDocumentFragment(); pair.append(parts.statusChip('New', 'blue'), status); status = pair; } // every unread row says New on its right, beside its status when it has one (task #22510: the Operator's decision, no rail, tint or bold)
@@ -249,6 +271,7 @@ export function rowOf(m, x = {}) {
     const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
     const { row, main, side } = r;
     if (refs.childElementCount) row.classList.add('ir-has-refs');
+    if (m.fold && x.modes) { row.setAttribute('aria-expanded', String(!!m.fold.open)); row.setAttribute('aria-controls', m.fold.controls); }
     if (m.open || m.fold) row.classList.add('ir-opens'); // a click on it opens (or folds) it: the hand cursor says so (task #24162)
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
@@ -259,7 +282,7 @@ export function rowOf(m, x = {}) {
         for (const [cls, col] of [['ir-star', 'star'], ['ir-team', 'team'], ['ir-agent', 'agent'], ['ir-status', 'status'], ['ir-time', 'time'], ['ir-fold', 'fold']]) { const n = side.querySelector(`:scope > .${cls}`); if (n) cellOf(n, col); }
         const a = side.querySelector(':scope > .ir-actions'); if (a) { a.setAttribute('role', 'cell'); a.setAttribute('aria-label', 'Actions'); }
     } else row.setAttribute('role', 'listitem');
-    if (x.modes) modeRow(row, x.modes);
+    if (x.modes) modeRow(row, x.modes, m, phone);
     models.set(row, { m, x });
     return r;
 }
@@ -280,16 +303,21 @@ export function groupBody(id, open, label = '', o = {}) { const g = make('div', 
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
 export function setFold(head, open) {
     const m = modelOf(head), b = head.querySelector(':scope > .ir-side .ir-fold');
-    if (m?.fold) m.fold.open = open;
+    if (m?.fold) { m.fold.open = open; if (head.hasAttribute('aria-expanded')) head.setAttribute('aria-expanded', String(open)); }
     if (b) { b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^(Collapse|Expand)/, open ? 'Collapse' : 'Expand')); }
     if (m) head.setAttribute('aria-label', rowLabel(m, head.dataset.irTeam));
     const id = b?.getAttribute('aria-controls'), g = id && (document.getElementById(id) || [...(head.parentElement?.children || [])].find(n => n.id === id)); if (g) g.hidden = !open;
 }
 
+/** Update a list's fields when grouping changes; the global preference remains on the root. */
+export function setRowModes(list, mode) {
+    if (!Object.hasOwn(list, 'rowSize')) Object.defineProperty(list, 'rowSize', {get:()=>list.classList.contains('ir-narrow')?'normal':rowSize()});
+    list.classList.add('ir-modes');list.style.setProperty('--ir-mode-template',['var(--ir-sel-cw)','20px',...modeColumns(mode).map(c=>c.width||(c.key==='name'?'minmax(0, 1fr)':'auto'))].join(' '));
+}
 /** The container (spec 4): opts { tag, label, select, star, fold, table, cls, kind }; kind declares a homogeneous list, so its matching rows omit the redundant kind icon. Its three listeners are the only ones; a click finds [data-ir-ctl], then the row, then its model. */
 export function rowList(o = {}) {
     const list = make(o.tag || 'div', ['ir-list', o.select && 'ir-has-select', o.star && 'ir-has-star', o.fold && 'ir-has-fold', o.table && !o.modes && 'ir-table', o.kind && `ir-only-${o.kind}`, o.cls].filter(Boolean).join(' '));
-    if (o.modes) { Object.defineProperty(list, 'rowSize', { get: rowSize }); const columns = modeColumns(o.modes); list.classList.add('ir-modes'); list.style.setProperty('--ir-mode-template', ['var(--ir-sel-cw)', '20px', ...columns.map(c => c.width || (c.key === 'name' ? 'minmax(0, 1fr)' : 'auto'))].join(' ')); }
+    if (o.modes) setRowModes(list, o.modes);
     list.setAttribute('role', 'list'); if (o.table && !o.modes) list.setAttribute('role', 'table'); if (o.label) list.setAttribute('aria-label', o.label); list.tabIndex = -1;
     list.addEventListener('click', listClick); list.addEventListener('change', listChange); list.addEventListener('keydown', listKey);
     return list;

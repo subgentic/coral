@@ -176,3 +176,27 @@
 .ia-table.ir-narrow .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
 .ia-table.ir-narrow .ir-row:has(.ir-more) > .ir-main { min-height: 34px; }
 @media (max-width: 767px), (pointer: coarse) { .ia-table .ir-side > .ir-team { overflow: clip; overflow-clip-margin: 12px; text-overflow: ellipsis; white-space: nowrap; display: block; } .ia-table .ir-team .team-label { display: inline; } } /* 'team · computer' ends in its own ellipsis on a phone and a touch tablet; the computer words are not in the link (#23703) */
+/* Row size (task #24396): Normal is mock v4's columns with the Rows mock's second line under the name; Compact is the one dense line. The version moves into that line in Normal. */
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; padding-block: 6px; } /* the icon stays beside the name; the lines sit under the name */
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell > :is(.ia-normal-line, .ia-normal-quote) { grid-column: 2; padding-left: 0; }
+.ia-table .ia-normal-line, .ia-table .ia-normal-quote { padding-left: 28px; box-sizing: border-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-ledger-meta); color: var(--text-secondary); } /* wraps instead of an ellipsis, as every name and title does at large text sizes */
+.ia-table .ia-normal-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.ia-table .ia-normal-line .ir-link { font-size: inherit; }
+.ia-table .ia-normal-quote { color: var(--text-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; } /* one line, as the Rows mock's Normal row (about 70 px); the full question is in the preview */
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-title .ir-ver { display: none; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell { padding-block: 0; }
+:root[data-row-size=compact] .ia-table :is(.ia-normal-line, .ia-normal-quote) { display: none; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-title .ir-ver { display: inline; }
+/* Compact is one line: the row's actions float over its right end on hover and focus, as on the shared Compact rows, instead of taking a second line (task #24184's bar) */
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow { position: relative; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto; padding-bottom: 0; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow > .ir-side > .ir-actions { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); grid-row: 1; margin: 0; padding-left: 6px; background: var(--ir-surface); z-index: 2; }
+/* Normal (task #24396, QA): the Rows mock's Normal row is about 66 px, the name and its second line spanning both lines and the buttons on line 2 under the
+   side columns; no empty line of its own for the buttons. At a mouse the name cell spans rows 1 and 2, the cells stay on the title's line, the bar sits under them. */
+@media (min-width: 768px) and (pointer: fine) {
+    :root:not([data-row-size=compact]) .ia-table.ir-table .ir-trow:has(.ia-normal-line) > .ir-main > .ir-name-cell { grid-row: 1 / span 2; align-self: start; }
+    :root:not([data-row-size=compact]) .ia-table.ir-table .ir-trow:has(.ia-normal-line) > .ir-side > .ir-actions { grid-column: 4 / -1; margin-top: 7px; } /* starts under the title's line */
+    :root:not([data-row-size=compact]) .ia-table.ir-table .ir-trow:has(.ia-normal-line):has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { padding-bottom: 0; } /* the name cell's own padding ends the row */
+}
+/* Compact: under the mouse the buttons take Status and Updated's place (mock v4's hover swap), never drawn over half a date. */
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)):is(:hover, :focus-within, .ir-refocus) > .ir-side > :is(.ir-status, .ir-time) { visibility: hidden; }

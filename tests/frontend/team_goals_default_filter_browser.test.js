@@ -1,3 +1,4 @@
+const { COMPACT: ROW_MODE_PRELOAD } = require('./helpers/row_mode_fixture');
 // The team page's Goals tab opens on Active (#8517, the operator): a fresh Goals tab has the Active pill selected and lists only active goals (#17625); Done and All retain the finished goals; every pill keeps its count;
 // a choice the person makes is remembered as before (All stays All when they go to Tasks and back); "No active goals" says so and offers all of them. The goals are answered by the suite (helpers/goals_stub.js: one goal in
 // each of the five states). 1280 and 390 px; CORAL_SCREENSHOT_DIR keeps a shot of each. Isolated dev server.
@@ -21,24 +22,24 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const pills = () => ev(`(() => { const p = document.querySelector('${panel}'); const sel = [...p.querySelectorAll('select')].find(s => /Show goals that are/i.test(s.getAttribute('aria-label') || '')); if (sel) return [...sel.options].map(o => [o.textContent.replace(/\\s+/g, ' ').trim(), o.selected]); const g = [...p.querySelectorAll('[role=group]')].find(x => /Show goals that are/i.test(x.getAttribute('aria-label') || '')); return g ? [...g.querySelectorAll('button')].map(b => [b.textContent.replace(/\\s+/g, ' ').trim(), b.getAttribute('aria-pressed') === 'true']) : null; })()`);
     const rows = () => ev(`[...document.querySelectorAll('${panel} .goal-decision-head')].map(r => r.querySelector('.ir-name') ? r.querySelector('.ir-name').textContent.trim() : r.textContent.replace(/\\s+/g, ' ').trim())`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + ROW_MODE_PRELOAD });
         for (const [label, w, h, mobile] of [['1280x800', 1280, 800, false], ['390x844', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             await ev(`(async () => { const sc = await import((window.__coralStatic || '/static/') + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme('dark'); return true; })()`);
             await seed(ev, TEAM); if (mobile) await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
             await ev(GOALS_STUB); await openTeam(ev, waitFor, TEAM).catch(() => {});
-            await S.run(`${label}: a fresh Goals tab has Active selected and lists the active goal with the backlog under it, every pill keeps its count`, async () => {
+            await S.run(`${label}: a fresh Goals tab has Active selected and lists the active goal only, no backlog (task #24446), every pill keeps its count`, async () => {
                 await goTab(ev, settle, 'Goals'); await waitFor(`document.querySelectorAll('${panel} .goal-decision-head').length >= 1`, 'the goals', 10000); await settle(300);
                 const p = await pills();
                 assert.ok(p, 'the state pills are there');
                 assert.deepEqual(p.filter(x => x[1]).map(x => x[0].replace(/\s*\d+$/, '').replace(/\s*\(\d+\)$/, '')), ['Active'], 'Active is the one selected: ' + JSON.stringify(p));
                 assert.deepEqual(p.map(x => x[0].replace(/[^A-Za-z0-9]+/g, ' ').trim()).sort(), ['Active 1', 'All 5', 'Blocked 1', 'Done 1', 'Dropped 1', 'Backlog 1'].sort(), 'the counts stay: ' + JSON.stringify(p));
-                const r = await rows(); assert.equal(r.length, 2, 'Active holds the active goal, and the backlog is its own section under it (#17625, #23898): ' + JSON.stringify(r)); assert.match(r[0], /Ship the new installer/);
-                assert.deepEqual(await ev(`[...document.querySelectorAll('${panel} .goal-section b')].map(b => b.textContent)`), ['Active', 'Backlog']);
-                const shape = await ev(`(() => { const p = document.querySelector('${panel}'), h = p.querySelector('.goal-decision-head'); return { flag: !!h.querySelector('.ir-kind')?.getClientRects().length, progress: h.querySelector('.ir-prog')?.textContent, status: h.querySelector('.ir-status .chip')?.textContent, time: !!h.querySelector('time'), team: !!h.querySelector('.ir-team'), headers: [...p.querySelectorAll('.ir-head [role=columnheader]')].filter(x => !['sel','fold'].includes(x.dataset.col)).map(x => x.textContent.replace(/[↕↑↓]/g,'').trim()), expanded: h.querySelector('.ir-fold').getAttribute('aria-expanded'), overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-                assert.equal(shape.flag, false, 'single-kind list omits the flag'); assert.match(shape.progress, /\d+\/\d+ tasks done/, 'inline task progress'); assert.equal(shape.status, 'Active'); assert.equal(shape.team, false, 'team page omits Team'); assert.equal(shape.overflow, false, 'no horizontal overflow');
-                if (!mobile) assert.deepEqual(shape.headers, ['Goal', 'Progress', 'Status', 'Updated']);
+                const r = await rows(); assert.equal(r.length, 1, 'Active holds the active goal only; the backlog is under All and Backlog (#17625, task #24446): ' + JSON.stringify(r)); assert.match(r[0], /Ship the new installer/);
+                assert.deepEqual(await ev(`[...document.querySelectorAll('${panel} .goal-section b')].map(b => b.textContent)`), [], 'no Backlog section under Active (task #24446)');
+                const shape = await ev(`(() => { const p = document.querySelector('${panel}'), h = p.querySelector('.goal-decision-head'); return { flag: !!h.querySelector('.ir-kind')?.getClientRects().length, progress: h.querySelector('.ir-prog')?.textContent, status: h.querySelector('.ir-status .chip')?.textContent, time: !!h.querySelector('time'), team: !!h.querySelector('.ir-team'), headers: [...p.querySelectorAll('.ir-mode-head .ir-head-text')].map(x => x.textContent), expanded: h.querySelector('.ir-fold').getAttribute('aria-expanded'), overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+                assert.equal(shape.flag, true, 'approved modes retain the outlined Goal flag'); assert.match(shape.progress, /\d+\/\d+ tasks/, 'inline task progress'); assert.equal(shape.status, 'Active'); assert.equal(shape.team, false, 'team page omits Team'); assert.equal(shape.overflow, false, 'no horizontal overflow');
+                if (!mobile) assert.deepEqual(shape.headers, ['Goal', 'Status', 'Tasks', 'To review', 'Team', 'Age', 'Updated']);
                 for (const theme of ['dark', 'light']) {
                     await ev(`(async () => { const sc = await import((window.__coralStatic || '/static/') + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme('${theme}'); return true; })()`);
                     await shot(`goals-default-${label}-${theme}`);

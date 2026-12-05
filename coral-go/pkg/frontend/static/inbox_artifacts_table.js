@@ -26,6 +26,14 @@ const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.
 // A list narrower than this (the side panel is open beside it) reads in the phone row layout: the facts (type, size, goal) under the name, not columns that drop away until nothing is left (task #23301).
 const NARROW_PX = 600;
 const narrowList = () => { const h = document.querySelector('.inbox-artifacts-table'); return !!h && h.clientWidth > 0 && h.clientWidth < NARROW_PX; }; // the list's own box (its width is what the columns have)
+// Row size (Settings > Appearance, task #24396): Normal adds the Rows mock's second line under the name (its version and task, then the question it was sent with); Compact hides it in CSS, so the columns, headers and row nodes are the same in both (mock v4 keeps its table).
+function normalLine(r,item){
+    const cell=r.querySelector('.ir-name-cell');if(!cell)return;
+    const number=Number(item.version||item.version_number||1),line=el('span','ia-normal-line');line.append(el('span','',`version ${number}`));
+    if(item.task_id){const t=el('button','ir-link',`task #${Number(item.task_id)}`);t.type='button';t.dataset.taskLink=String(item.task_id);t.addEventListener('click',e=>{e.stopPropagation();window.openTeamPage?.(item.board_id,{tab:'tasks',item:Number(item.task_id)});});line.append(el('span','ia-normal-dot','\u00b7'),t);}
+    cell.append(line);
+    const ask=item.review_question||item.review_note;if(ask)cell.append(el('span','ia-normal-quote',`\u201c${ask}\u201d`));
+}
 export function artifactsTable(cfg) {
     const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey;
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
@@ -75,7 +83,7 @@ export function artifactsTable(cfg) {
             team:!grouped&&!cfg.noTeam?(item.board_id?{key:item.board_id,name:cfg.placeOf(item),full:cfg.placeOf(item)}:{text:cfg.placeOf(item)}):undefined,agent:{name:Item.uploaderText(item)||'—',board:item.board_id},status:status(cfg.statusOf(item),cfg.noTeam?'For review':'To review'),time:{at:item.updated_at||item.created_at},
             actions:[{label:'Copy',run:()=>cfg.copy(item)},{label:'Download',run:()=>cfg.download(item)}],more:[{label:'Details',run:opener=>cfg.open(item,opener?.closest('.ir-row')||opener)}]};
         if(phone)m.cols=[];
-        const r=rowOf(m,{phone,table:!phone}).row;if(badge){const slot=r.querySelector('.ir-badge');if(slot){badge.classList.add('chip','ir-badge',...[...slot.classList].filter(c=>c.startsWith('ir-tone-')));badge.classList.remove('dt-tag','dt-note');slot.replaceWith(badge);}}r.classList.toggle('artifact-child',grouped);if(cfg.current&&cfg.current===keyOf(item))r.setAttribute('aria-current','true');r.setAttribute('aria-selected',String(st.selected.has(keyOf(item))));r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
+        const r=rowOf(m,{phone,table:!phone}).row;if(!phone)normalLine(r,item);if(badge){const slot=r.querySelector('.ir-badge');if(slot){badge.classList.add('chip','ir-badge',...[...slot.classList].filter(c=>c.startsWith('ir-tone-')));badge.classList.remove('dt-tag','dt-note');slot.replaceWith(badge);}}r.classList.toggle('artifact-child',grouped);if(cfg.current&&cfg.current===keyOf(item))r.setAttribute('aria-current','true');r.setAttribute('aria-selected',String(st.selected.has(keyOf(item))));r.querySelector('.ir-name')?.setAttribute('data-artifact-id',keyOf(item));return r;
     };
     list.querySelector('.ir-head')?.remove();
     if(!phone) list.prepend(rowHeader({columns:columns.filter(c=>!((cfg.group==='goal'||cfg.group==='task')&&['goal','team'].includes(c.key))&&!(cfg.noGoal&&c.key==='goal')).map(c=>({...c,key:c.key==='uploader'?'agent':c.key==='updated'?'time':c.key,sort:!!SORT_WORDS[c.key]})),sort:st.sort?{...st.sort,key:st.sort.key==='uploader'?'agent':st.sort.key==='updated'?'time':st.sort.key}:null,onSort:(key,dir)=>order(key==='agent'?'uploader':key==='time'?'updated':key,dir),select:all(cfg.rows.filter(eligible))}));

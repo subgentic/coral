@@ -1,10 +1,12 @@
-// The backlog of goals in the dashboard (task #23898, the approved mock of #23899), against the REAL routes of an isolated dev server: a proposed goal reads "Backlog" in its own section under Active, its
+const { COMPACT: ROW_MODE_PRELOAD } = require('./helpers/row_mode_fixture');
+// The backlog of goals in the dashboard (task #23898, the approved mock of #23899), against the REAL routes of an isolated dev server: Active shows no backlog (task #24446); under All a proposed goal reads "Backlog" in its own section under the active goals, its
 // tasks "Waits for start"; Start goal is one click and a line says who was told; Move to backlog is refused while a task is in progress, naming it, and otherwise moves at once with Undo; New goal has
 // Add to backlog beside Start goal. 1280 and 390 px; CORAL_SCREENSHOT_DIR keeps a shot of each step.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { SHOW_ALL_GOALS } = require('./helpers/goals_stub');
 const BASE = require('./test_base').BASE;
 const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
 const panel = '#team-panel-goals';
@@ -19,7 +21,7 @@ const panel = '#team-panel-goals';
     const card = title => `${row(title)}?.closest('.goal-decision-card')`;
     const press = (scope, label) => ev(`[...(${scope}).querySelectorAll('button, [role=menuitem]')].find(b => b.textContent.trim() === ${JSON.stringify(label)}).click(); true`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + ROW_MODE_PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const board = `goals-backlog-${w}-${Date.now() % 1000000}`; boards.push(board);
             const api = (method, path, body) => ev(`fetch('/api/board/${board}${path}', { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => null) }))`);
@@ -35,7 +37,10 @@ const panel = '#team-panel-goals';
                 assert.ok(t.status < 300, JSON.stringify(t)); ids.push(t.json.id);
             }
             await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(board)}, { tab: 'goals' }); true`);
-            await waitFor(`!!${row('Deploys start from one click')}`, `${w}: the backlog goal is on the tab as it opens`, 15000);
+            await waitFor(`document.querySelectorAll('${panel} .goal-decision-head').length >= 1`, `${w}: the tab opens`, 15000); await settle(300);
+            assert.equal(await ev(`!!${row('Deploys start from one click')} || !!document.querySelector('${panel} .goal-section')`), false, `${w}: the tab opens on Active, which shows no backlog (task #24446)`);
+            await ev(SHOW_ALL_GOALS);
+            await waitFor(`!!${row('Deploys start from one click')}`, `${w}: All shows the backlog goal`, 15000);
 
             // the list: two sections, the backlog quieter
             assert.deepEqual(await texts(`${panel} .goal-section b`), ['Active', 'Backlog'], `${w}: the two sections`);
@@ -53,8 +58,8 @@ const panel = '#team-panel-goals';
             assert.ok(held.some(t => /No one yet/.test(t)), `${w}: the task nobody has: ${JSON.stringify(held)}`);
             await shot(`${w}-2-open`);
             const heldHigh = await ev(`[...${card('Deploys start from one click')}.querySelectorAll('.gl-held')].map(e => Math.round(e.getBoundingClientRect().height))`);
-            if (!mobile) assert.ok(heldHigh.every(h => h >= 32 && h <= 38), `${w}: held tasks are about 34 px: ${heldHigh} ${await ev(`(() => { const r = ${card('Deploys start from one click')}.querySelector('.gl-held'); return r.className + ' | ' + getComputedStyle(r).gridTemplateRows + ' | ' + [...r.querySelectorAll('*')].map(e => (e.className.toString().slice(0,14)) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '); })()`)}`);
-            else { const inRow = await ev(`(() => { const b = ${card('Deploys start from one click')}.querySelector('.goals-start').getBoundingClientRect(), r = ${row('Deploys start from one click')}.getBoundingClientRect(); const t = ${row('Deploys start from one click')}.querySelector('.ir-name').getBoundingClientRect(); return { h: Math.round(b.height), inside: b.top >= r.top && b.bottom <= r.bottom, top: Math.round(b.top - r.top), beside: b.top < t.bottom && b.left >= t.left, x: Math.round(b.left), title: Math.round(t.width), fits: t.width >= 0 && (() => { const n = ${row('Deploys start from one click')}.querySelector('.ir-name'); return n.scrollWidth <= n.clientWidth + 1; })(), row: Math.round(r.height) }; })()`); assert.ok(inRow.top >= 12 && inRow.top <= 24 && inRow.x >= 280 && inRow.title >= 200 && inRow.fits && inRow.beside && inRow.row <= 80, `${w}: Start sits beside the title at the top of its row (mock: 17.6 px down, head 72 px): ${JSON.stringify(inRow)}`); inRow.top = inRow.beside = inRow.row = inRow.x = inRow.title = inRow.fits = undefined; assert.deepEqual({ h: inRow.h, inside: inRow.inside }, { h: 36, inside: true }, `${w}: Start goal is 36 px inside the goal's row: ${JSON.stringify(inRow)}`); }
+            if (!mobile) assert.ok(heldHigh.every(h => h >= 38 && h <= 40), `${w}: held tasks use shared 38px Compact rows: ${heldHigh} ${await ev(`(() => { const r = ${card('Deploys start from one click')}.querySelector('.gl-held'); return r.className + ' | ' + getComputedStyle(r).gridTemplateRows + ' | ' + [...r.querySelectorAll('*')].map(e => (e.className.toString().slice(0,14)) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '); })()`)}`);
+            else { const inRow = await ev(`(() => { const b = ${card('Deploys start from one click')}.querySelector('.goals-start').getBoundingClientRect(), r = ${row('Deploys start from one click')}.getBoundingClientRect(); const t = ${row('Deploys start from one click')}.querySelector('.ir-name').getBoundingClientRect(); return { h: Math.round(b.height), inside: b.top >= r.top && b.bottom <= r.bottom, top: Math.round(b.top - r.top), beside: b.top < t.bottom && b.left >= t.right, x: Math.round(b.left), title: Math.round(t.width), fits: t.width >= 0 && (() => { const n = ${row('Deploys start from one click')}.querySelector('.ir-name'); return n.scrollWidth <= n.clientWidth + 1; })(), row: Math.round(r.height) }; })()`); assert.ok(inRow.top >= 12 && inRow.top <= 24 && inRow.x >= 280 && inRow.title >= 180 && inRow.fits && inRow.beside && inRow.row >= 100 && inRow.row <= 120, `${w}: Start sits beside the title at the top of its row (shared Normal: title, identity and progress/status lines): ${JSON.stringify(inRow)}`); inRow.top = inRow.beside = inRow.row = inRow.x = inRow.title = inRow.fits = undefined; assert.deepEqual({ h: inRow.h, inside: inRow.inside }, { h: 36, inside: true }, `${w}: Start goal is 36 px inside the goal's row: ${JSON.stringify(inRow)}`); }
 
             // Start goal: one click, no dialog, a line naming who was told
             if (mobile) await ev(`${card('Deploys start from one click')}.querySelector('.goals-start').click(); true`);

@@ -44,7 +44,7 @@ export function matches(g, f, teamOf = x => x.board_id || '', opts = {}) {
         const hay = [g.title, g.outcome, teamOf(g), g.state, g.driver].join(' ').toLowerCase();
         if (!hay.includes(c.q.toLowerCase())) return false;
     }
-    if (c.state && String(g.state || '').toLowerCase() !== c.state && !(c.state === 'active' && String(g.state || '').toLowerCase() === 'proposed')) return false; // the backlog is a section under Active, seen without a click (#23898)
+    if (c.state && String(g.state || '').toLowerCase() !== c.state) return false; // Active shows active goals only: the backlog is under All and Backlog (task #24446, the Operator)
     if (!c.state && !opts.withDone && CLOSED.includes(String(g.state || '').toLowerCase())) return false; // a finished or dropped goal is under its own pill, not in All (#14601)
     if (c.team && g.board_id !== c.team) return false;
     if (c.driver && g.driver !== c.driver) return false;
