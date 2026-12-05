@@ -133,10 +133,10 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
                 await ev(`[...document.querySelectorAll('${panel} .ir-row .ir-name')].find(b => b.textContent.includes(${JSON.stringify(G1)})).click(); true`);
                 await waitFor(`document.querySelectorAll('.goal-list .ir-row[data-task-id]').length === 3`, 'the goal page with its three tasks', 10000);
                 assert.equal(await ev(`document.querySelector('.goal-main > .ir-prog').textContent`), '0/3 tasks done', 'the goal rows\' progress line');
-                assert.equal(await ev(`document.querySelector('.goal-tasks-bar [data-filter="all"]').textContent`), 'All 3', 'the shared toolbar counts them');
-                const pills = await ev(`[...document.querySelectorAll('.goal-tasks-bar [data-filter]')].filter(b => b.tagName === 'BUTTON').map(b => b.dataset.filter).join(',')`);
-                if (pills) assert.equal(pills, 'open,all,active,review,blocked,done', 'the goal page has the Tasks tab\'s state pills, not a goal-only Open / Done / All (task #23710, Codex Designer)');
-                else assert.equal(await ev(`[...document.querySelectorAll('.goal-tasks-bar select option')].map(o => o.value).join(',')`), 'open,all,active,review,blocked,done,queued,needs_review', 'a phone\'s state select lists the Tasks tab\'s states');
+                assert.equal(await ev(`document.querySelector('.goal-tasks-bar .filter-menu [data-filter="all"]').getAttribute('aria-label')`), 'All 3', 'the shared toolbar counts them');
+                // the state pills and the phone's select are one State menu at every width since task #24554
+                const keys = await ev(`[...document.querySelectorAll('.goal-tasks-bar .filter-menu [role=menuitemcheckbox]')].map(b => b.dataset.filter).join(',')`);
+                assert.equal(keys, 'open,all,active,review,blocked,done,queued,needs_review', 'the goal page has the Tasks tab\'s states, not a goal-only Open / Done / All (task #23710, Codex Designer)');
             });
         }
         console.log('PASS team tasks filters');
