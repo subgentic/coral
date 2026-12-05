@@ -73,6 +73,9 @@ func seedAnalytics(t *testing.T, now time.Time) (*store.DB, *TokenUsageHandler, 
 		at := now.Add(-ago).Add(-time.Duration(rng.Intn(1000000)) * time.Microsecond)
 		row := corrSeed{sess: fmt.Sprintf("sess-%d", i), name: fmt.Sprintf("Agent %d", i), typ: types[i%4], board: boards[i%4], model: models[rng.Intn(len(models))], thinking: levels[rng.Intn(3)], source: srcOf(i, n),
 			in: int64(100 + rng.Intn(900)), out: int64(10 + rng.Intn(300)), cr: int64(rng.Intn(500)), cw: int64(rng.Intn(100)), cost: float64(rng.Intn(900)) / 100, at: at}
+		if row.typ == "codex" && row.cr > row.in { // Codex's input counts what it read from the cache, so the cache never exceeds it
+			row.cr = row.in / 2
+		}
 		var board, model, thinking any
 		if i >= 12 || n%3 != 0 { // the first twelve sessions often have no board recorded: the live row says
 			if row.board != "" {
@@ -113,9 +116,9 @@ func seedAnalytics(t *testing.T, now time.Time) (*store.DB, *TokenUsageHandler, 
 
 // the oracle: the stored rows, plainly. Hook rows of a session that has transcript rows are the same usage and are left out; a window is the rows stamped at or after since.
 const corrUnion = `WITH u AS (
-	SELECT session_id, agent_name, agent_type, board_name, model, input_tokens, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl') AS source, 1 AS n, recorded_at FROM token_usage
+	SELECT session_id, agent_name, agent_type, board_name, model, input_tokens, CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END AS new_input, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl') AS source, 1 AS n, recorded_at FROM token_usage
 	UNION ALL
-	SELECT session_id, agent_name, agent_type, board_name, model, input_tokens, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl'), n_rows, recorded_at FROM token_usage_hourly
+	SELECT session_id, agent_name, agent_type, board_name, model, input_tokens, CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END AS new_input, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl'), n_rows, recorded_at FROM token_usage_hourly
 ), w AS (
 	SELECT u.*, COALESCE(NULLIF(u.board_name, ''), ls.board_name, '') AS team FROM u LEFT JOIN live_sessions ls ON ls.session_id = u.session_id
 	WHERE (u.source = 'jsonl' OR u.session_id NOT IN (SELECT session_id FROM u WHERE source = 'jsonl')) AND julianday(u.recorded_at) >= julianday(?) AND julianday(u.recorded_at) < julianday(?)
@@ -123,10 +126,10 @@ const corrUnion = `WITH u AS (
 `
 
 type corrSum struct {
-	Key                        string
-	In, Out, CR, CW, Tokens, N int64
-	Cost                       float64
-	Sessions                   int
+	Key                                 string
+	In, GrossIn, Out, CR, CW, Tokens, N int64 // In is the new input (a Codex row's cached part out); GrossIn as recorded
+	Cost                                float64
+	Sessions                            int
 }
 
 func corrQuery(t *testing.T, db *store.DB, group string, since string, until ...string) map[string]corrSum {
@@ -138,6 +141,7 @@ func corrQuery(t *testing.T, db *store.DB, group string, since string, until ...
 	var rows []struct {
 		K        string  `db:"k"`
 		In       int64   `db:"i"`
+		GrossIn  int64   `db:"gi"`
 		Out      int64   `db:"o"`
 		CR       int64   `db:"cr"`
 		CW       int64   `db:"cw"`
@@ -146,10 +150,10 @@ func corrQuery(t *testing.T, db *store.DB, group string, since string, until ...
 		N        int64   `db:"n"`
 		Sessions int     `db:"s"`
 	}
-	require.NoError(t, db.SelectContext(context.Background(), &rows, corrUnion+`SELECT `+group+` AS k, SUM(input_tokens) AS i, SUM(output_tokens) AS o, SUM(cache_read_tokens) AS cr, SUM(cache_write_tokens) AS cw, SUM(total_tokens) AS tk, SUM(cost_usd) AS c, SUM(n) AS n, COUNT(DISTINCT session_id) AS s FROM w GROUP BY k`, since, end))
+	require.NoError(t, db.SelectContext(context.Background(), &rows, corrUnion+`SELECT `+group+` AS k, SUM(new_input) AS i, SUM(input_tokens) AS gi, SUM(output_tokens) AS o, SUM(cache_read_tokens) AS cr, SUM(cache_write_tokens) AS cw, SUM(total_tokens) AS tk, SUM(cost_usd) AS c, SUM(n) AS n, COUNT(DISTINCT session_id) AS s FROM w GROUP BY k`, since, end))
 	out := map[string]corrSum{}
 	for _, r := range rows {
-		out[r.K] = corrSum{Key: r.K, In: r.In, Out: r.Out, CR: r.CR, CW: r.CW, Tokens: r.Tokens, N: r.N, Cost: r.Cost, Sessions: r.Sessions}
+		out[r.K] = corrSum{Key: r.K, In: r.In, GrossIn: r.GrossIn, Out: r.Out, CR: r.CR, CW: r.CW, Tokens: r.Tokens, N: r.N, Cost: r.Cost, Sessions: r.Sessions}
 	}
 	return out
 }
@@ -371,7 +375,7 @@ func TestAnalyticsRoutesMatchPlainSQL(t *testing.T) {
 					if dim.group == "provider" {
 						require.True(t, measured[g.Key], "a provider that is measured: %s", g.Key)
 					}
-					assert.Equal(t, w.In+w.Out, g.Tokens, "efficiency %s %s: tokens (input + output) of %s", rng.name, dim.group, g.Key)
+					assert.Equal(t, w.GrossIn+w.Out, g.Tokens, "efficiency %s %s: tokens (input + output) of %s", rng.name, dim.group, g.Key)
 				}
 			})
 		}

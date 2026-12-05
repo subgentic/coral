@@ -321,6 +321,11 @@ func TestCodexAndAgyCacheTokensReachTheSummaryAndTheSeries(t *testing.T) {
 	for _, row := range sum.ByAgentType {
 		byType[row["agent_type"].(string)] = row
 	}
+	// Codex's stored input includes the cached tokens (OpenAI's meaning): the views show the new input, 1000 - 900; agy and Claude report new input alone and are unchanged (task #24401)
+	assert.EqualValues(t, 100, byType["codex"]["input_tokens"])
+	assert.EqualValues(t, 100, byType["agy"]["input_tokens"])
+	assert.EqualValues(t, 10, byType["claude"]["input_tokens"])
+	assert.EqualValues(t, 100+100+10, sum.Totals["input_tokens"])
 	assert.EqualValues(t, 900, byType["codex"]["cache_read_tokens"])
 	assert.EqualValues(t, 40, byType["codex"]["cache_write_tokens"])
 	assert.EqualValues(t, 5000, byType["agy"]["cache_read_tokens"])

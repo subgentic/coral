@@ -52,7 +52,7 @@ func (s *TokenUsageStore) GetUsageByThinking(ctx context.Context, since string) 
 func (s *TokenUsageStore) GetUsageByThinkingUntil(ctx context.Context, since, until string) ([]ThinkingUsageSummary, error) {
 	out := []ThinkingUsageSummary{}
 	q := `SELECT agent_type, model, thinking,
-	        COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens,
+	        COALESCE(SUM(` + newInputSQL + `), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens,
 	        COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens, COALESCE(SUM(cache_write_tokens), 0) AS cache_write_tokens,
 	        COALESCE(SUM(total_tokens), 0) AS total_tokens, COALESCE(SUM(thinking_tokens), 0) AS thinking_tokens,
 	        COALESCE(SUM(cost_usd), 0) AS cost_usd, COALESCE(SUM(n_calls), 0) AS n_calls

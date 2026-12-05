@@ -57,6 +57,9 @@ func hostileSeed(t *testing.T, ts *store.TokenUsageStore) {
 			InputTokens: rng.Intn(5000), OutputTokens: rng.Intn(500), CacheReadTokens: rng.Intn(9000), CostUSD: float64(rng.Intn(6)) / 4, // many ties
 			RecordedAt: start.Add(time.Duration(rng.Intn(21*24*60)) * time.Minute).Format("2006-01-02T15:04:05.000Z"), Source: "jsonl",
 		}
+		if u.AgentType == "codex" && u.CacheReadTokens > u.InputTokens { // Codex's input counts what it read from the cache: the cache is never more
+			u.CacheReadTokens = u.InputTokens / 2
+		}
 		u.TotalTokens = u.InputTokens + u.OutputTokens
 		if board != "" {
 			u.BoardName = &board
@@ -263,7 +266,8 @@ func TestUsageWindowsAreEmptyWhereTheyShouldBe(t *testing.T) {
 	var totalCost float64
 	var totalTokens int64
 	require.NoError(t, db.GetContext(t.Context(), &totalCost, `SELECT COALESCE(SUM(cost_usd), 0) FROM token_usage`))
-	require.NoError(t, db.GetContext(t.Context(), &totalTokens, `SELECT COALESCE(SUM(input_tokens + output_tokens), 0) FROM token_usage`))
+	// the summary's input is the new input: a Codex row's cached part is out (task #24401)
+	require.NoError(t, db.GetContext(t.Context(), &totalTokens, `SELECT COALESCE(SUM(CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END + output_tokens), 0) FROM token_usage`))
 	summary := func(q url.Values) (cost float64, tokens int64) {
 		code, body := usageGet(t, r, "/api/token-usage/summary", q, false)
 		require.Equal(t, 200, code, q.Encode())
