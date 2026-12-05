@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated']);
 /* "While you were away" (#17537): one quiet line at the top of Needs you when the person comes back after five minutes or more without touching the page: how many tasks and goals were finished
  * meanwhile and how many agents are idle. Completion details expand below the line. Nothing of it is in the start code: this lazy module watches the person's input from the first time Needs you is drawn; after a gap of five

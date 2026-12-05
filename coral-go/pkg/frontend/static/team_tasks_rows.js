@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Task',width:'minmax(12rem,2fr)'},{key:'goal',label:'Goal',width:'minmax(8rem,1fr)'},{key:'files',label:'Files',width:'64px'},'agent','status','updated','fold'], { ownHeader: true });
 import { state } from './state.js';
 /* The team page's Tasks list as rows of the shared library (task #22464, mock v4): a table at 1280 (Task, Goal, Files, Agent, Status, Updated; the goal column goes when the rows are grouped under goal heads), two-band

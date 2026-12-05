@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','star']);
 /* The Saved page on the shared row (goal #347, task #22405; spec v5 section 12, mock v4): one row per saved file or message. The library (inbox_row.js) draws the slots, the hover swap,
  * the phone strip and the names; this file only turns the Inbox's row facts (inbox_sidebar.js savedLedgerRow) into row models. A file is an item with its kind's glyph, a message an item

@@ -560,6 +560,7 @@ export function dataTable(cfg) {
             if (mailOn()) {
                 const m = mails[i], showTeam = !!m.team && (m.teamAlways || dupTitles().has(m.title));
                 const pick = sel && eligible(r) ? () => { const cb = tr.querySelector('.dt-check input'); if (!cb) return; if (!st.select) { st.select = true; st.mailSelect = true; syncSelectMode(); } cb.dispatchEvent(new MouseEvent('click', { bubbles: true })); } : null;
+                if (cfg.rowModes) tr.dataset.rowState = m.state || '';
                 tr.classList.add('dt-mailed'); tr.append(mailCell(m, nameOf(r), !!cfg.open, pick, showTeam, gap));
             } else for (const c of columns) tr.append(cellOf(c, r, tr));
             if (sel && sel.longPress && eligible(r)) { // a touch screen: pressing a row and holding it selects it, and a tap adds more (#11671); the tap that ends the press is not a tap on the row

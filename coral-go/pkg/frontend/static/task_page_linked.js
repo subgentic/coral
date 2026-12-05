@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Name',width:'minmax(12rem,1fr)'},{key:'kind',label:'Kind',width:'100px'},'agent','status','refs','updated'], { ownHeader: true, aliases: { time: 'updated' } });
 /* A task's page lists everything linked to it in ONE flat list of shared rows (task #23861; the Operator's approved mock task-page-flat-rows-23861.html, after "lots of weird groupings" on
  * task #23711): the tasks it is blocked by, its follow-ups, the work handed to it (workflow inputs), its stored files, the files sent with its review, and the web addresses and text results on

@@ -33,3 +33,5 @@
     .ir-modes .ir-mode-namecell > .ir-name { padding-block: 14px; margin-block: -14px; }
     :root[data-row-size=compact] .ir-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) { position: static; transform: none; max-width: 100%; visibility: visible; }
 }
+
+.ir-mode-details > .ir-quote-line { flex: 1 1 100%; }

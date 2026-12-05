@@ -2,7 +2,7 @@
    cloned: interactive values and selection keep their original nodes. */
 .dt-row-modes .ir-native-title > .ir-kind { display: inline-flex; width: 20px; margin-right: 8px; vertical-align: middle; flex: none; }
 .dt-row-modes .ir-native-title .dt-primary { font-weight: var(--fw-strong); }
-.dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; }
+.dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; box-sizing: border-box; padding-block: 3px; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) { overflow-x: clip; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-table,
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) tbody { display: block; width: 100% !important; min-width: 0 !important; }
@@ -17,21 +17,19 @@
 }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-check { order: 0; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row::after { content: ''; flex-basis: 100%; order: 3; }
-.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex: 1 1 40%; order: 1; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex: 1 1 40%; order: 1; flex-wrap: wrap; column-gap: 0; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title .dt-primary { white-space: normal; text-align: start; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-status { flex: none; order: 2; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-time { flex: none; order: 3; justify-content: end; white-space: nowrap; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-meta { order: 4; flex: 0 1 auto; gap: 6px; font-size: var(--fs-sm); color: var(--text-secondary); }
-.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-meta::before { content: attr(data-label) ': '; flex: none; color: var(--text-tertiary); }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-meta::before { content: attr(data-label) ': '; flex: none; color: var(--text-muted); }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-when-off,
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-col-unused { display: none; }
 @media (max-width: 767px) {
     .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex-basis: 60%; }
     .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-status { order: 4; }
 }
-.dt-row-modes:not(.dt-mode-normal) .dt-row > td { box-sizing: border-box; padding-block: 3px; }
 .dt-row-modes:not(.dt-mode-normal) .dt-subtitle { display: none; }
-.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex-wrap: wrap; column-gap: 0; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title > .dt-subtitle { flex-basis: 100%; margin-left: 28px; white-space: normal; }
 .dt-row-modes .ir-native-status .chip { color: var(--ir-tone, var(--text-secondary)); background: color-mix(in srgb, var(--ir-tone, var(--text-secondary)) 14%, transparent); border-radius: var(--radius-sm); }
 .dt-row-modes .ir-native-status .goal-dot { display: none; }
@@ -56,3 +54,12 @@
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) thead th.dt-check::after { content: 'Select all'; font-size: var(--fs-sm); white-space: nowrap; }
 
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.ir-native-status,.ir-native-time) { align-self: flex-start; }
+/* Existing mail cells use the same Normal stack on a phone, with their original
+   open button, sender mark, time and menu kept intact. */
+.dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed { min-height: 72px; }
+.dt-row-modes.dt-mode-normal.dt-mail-on .dt-mail-open { align-items: flex-start; min-height: 72px; }
+.dt-row-modes.dt-mode-normal.dt-mail-on .dt-mail-line { flex-wrap: wrap; row-gap: 4px; }
+.dt-row-modes.dt-mode-normal.dt-mail-on .dt-mail-title { flex: 1 1 100%; max-width: 100%; white-space: normal; font-weight: var(--fw-strong); }
+.dt-row-modes.dt-mode-normal.dt-mail-on .dt-mail-snippet { flex: 1 1 100%; white-space: normal; }
+.dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-open.dt-primary { padding: 10px 12px 10px 4px; min-height: 72px; box-sizing: border-box; }
+.dt-row-modes .ir-native-mail-state { align-self: flex-start; width: fit-content; }

@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Team',width:'minmax(12rem,1fr)'},'status','updated']);
 /* Linked teams tab (#21597): lazy content, scoped to the selected team. Hub-only availability, owner checks and safe text/link rendering remain unchanged. */
 import { splitKey, boardFetch, isCloud } from './server_base.js';

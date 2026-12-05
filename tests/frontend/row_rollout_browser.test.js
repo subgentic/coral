@@ -23,6 +23,7 @@ const {coralReady,framesJs}=require('./helpers/wait');
    await ev(`document.documentElement.dataset.rowSize='compact'`);await ev(framesJs(3));
    assert.ok(await ev(`window.__first===window.__taskTable.el.querySelector('.dt-row')&&window.__title===window.__first.querySelector('.dt-primary')&&document.activeElement===window.__title&&window.__check.checked`),'same row, title, focus and selection across mode switch');
    const after=await ev(`window.__first.getBoundingClientRect().height`);
+   await require('./helpers/row_lines').oneLinePerRow(ev,'#rollout > .dt-row-modes .dt-row','shared native mode rows',assert,{min:2});
    if(width===1280)assert.ok(after>=38&&after<before,JSON.stringify({before,after}));else assert.equal(after,before,'phone stays Normal');
    assert.ok(await ev(`document.querySelector('#rollout').scrollWidth<=innerWidth`),'page fits');await shot(width+'-'+theme+'-compact');
    await ev(`window.__title.click();window.__check.click()`);assert.equal(await ev('window.__opened.at(-1)'),41,'existing open listener works');

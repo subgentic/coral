@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold']);
 /* The Activity folder's list on the shared row (goal #347, task #22405; spec v5 sections 8 and 12, mock v4): one row per action. Under day headings (the view's own, with their counts) every
  * row is flat: ⚑ goal · task in its context line, its team at the right, the clock time. Grouped by Goal (and Task), a goal row folds its children: its tasks, and under each task the

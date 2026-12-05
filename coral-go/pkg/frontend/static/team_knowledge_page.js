@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Entry',width:'minmax(12rem,1fr)'},{key:'tags',label:'Tags',width:'100px'},'agent','status','updated'], { ownHeader: true, aliases: { entry: 'name', from: 'agent', kind: 'status' } });
 import { responseUpdateError, splitKey } from './server_base.js';
 /* The team page's Knowledge tab (#7453 stage 3): what the team knows as rows of the shared library (task #22445, mock v4: Entry · Tags · From · Kind · Updated at 1280, two-band rows on a phone), "Distill knowledge" in the bar, and a row opens the right sidebar with the entry (#7761).

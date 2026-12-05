@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Team',width:'minmax(12rem,1fr)'},'status','agent','updated','star']);
 /* The Inbox's Teams folder on the shared rows (task #22530, team mock v4 frame "0. Teams list"). A team is one 2-line row: its name (and its computer when it is not this one), then "4 active goals ·
  * 6 agents (3 working)"; on the right its star, its agents as a stack, its status (N need you, Working, All well, Asleep, Archived) and when it last spoke. The hover has Open team and Sleep or Wake

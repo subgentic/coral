@@ -1,4 +1,4 @@
-import { withRowModes } from './list_row_modes.js';
+const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Agent',width:'minmax(8rem,1fr)'},{key:'doing',label:'Doing',width:'minmax(10rem,2fr)'},{key:'open',label:'Tasks',width:'64px'},{key:'model',label:'Model',width:'100px'},{key:'search',label:'Search',width:'72px'},'status','updated'], { ownHeader: true, aliases: { onTask: 'updated' } });
 /* The team page's Agents tab (#7453 stage 3, UI/UX's Team view design): status chips with counts, one table of everyone on the board (Agent, Status, Doing, Provider and more), and an agent's own page.
  * A live row opens that agent's chat (local or a Hub computer's), by click or Enter, with no button of its own (#15857); an ended agent's or a terminal's row opens its page, where Resume is. "Remind <name>" is on the agent's own page and opens a small dialog (the message, a repeat, Remind): the message goes now as an @mention board message to the agent, and with a repeat the repeating reminder is set too; then "Reminded <name>."

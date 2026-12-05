@@ -1,6 +1,7 @@
 /* Opt existing Inbox-row lists into the shared two arrangements. Their models,
  * delegated actions and selection stay owned by the original page. */
-import * as R from './inbox_row.js';
+import { importOnce } from './import_once.js';
+const R = await importOnce('./inbox_row.js');
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('list_row_modes.css');
 export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) {
@@ -17,6 +18,8 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
             // counter is progress when that track holds several mode fields.
             result.row.querySelector('.ir-cols.ir-prog')?.classList.remove('ir-prog');
             const main = result.row.querySelector('.ir-main'), title = main.querySelector('.ir-title');
+            const quote = main.querySelector(':scope > .ir-quote-line'), details = main.querySelector('.ir-mode-details');
+            if (quote && details) details.prepend(quote);
             const name = title.querySelector('.ir-name'), refs = title.querySelector('.ir-title-meta'), version = title.querySelector('.ir-ver');
             if (name) {
                 const cell = document.createElement('span'); cell.className = 'ir-mode-namecell ir-mode-field';
