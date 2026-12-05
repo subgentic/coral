@@ -88,8 +88,8 @@ const team = 'gcount-' + Date.now().toString(36);
             for (const theme of ['dark', 'light']) {
                 await swapTheme(ev, theme); await ev(framesJs(3));
                 if (process.env.CORAL_SCREENSHOT_DIR) { require('fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/goal-count-${w}-${size}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
-                const heads = await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].map(h => { const n = h.querySelector('.ir-mode-note'), c = h.querySelector('.ir-context'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', nm = h.querySelector('.ir-name'), st = h.querySelector('.ir-side > .ir-status'), r = e => e.getBoundingClientRect();
-                    return { title: nm.textContent.trim(), note: vis(n) ? n.textContent.trim() : '', ctx: vis(c) ? c.textContent.replace(/\\s+/g, ' ').trim() : '', sameLine: vis(n) ? Math.abs(r(n).top + r(n).height / 2 - (r(nm).top + r(nm).height / 2)) <= 6 : null, clear: vis(n) && st && vis(st) ? r(n).right <= r(st).left + 1 : null, h: Math.round(r(h).height), scroll: document.documentElement.scrollWidth - innerWidth }; })`);
+                const heads = await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].map(h => { const cell = h.querySelector('.ir-mode-namecell'), c = h.querySelector('.ir-context'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', nm = h.querySelector('.ir-name'), st = h.querySelector('.ir-side > .ir-status'), r = e => e.getBoundingClientRect(), after = cell ? getComputedStyle(cell, '::after').content : 'none', note = !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '';
+                    return { title: nm.textContent.trim(), note, ctx: vis(c) ? c.textContent.replace(/\\s+/g, ' ').trim() : '', sameLine: note ? Math.abs(r(cell).top + r(cell).height / 2 - (r(nm).top + r(nm).height / 2)) <= 6 : null, clear: note && st && vis(st) ? r(cell).right <= r(st).left + 1 : null, h: Math.round(r(h).height), scroll: document.documentElement.scrollWidth - innerWidth, titleText: h.querySelector('.nl-title').textContent }; })`);
                 assert.equal(heads.length, 2, `${at}${theme}: two goal heads`);
                 for (const g of heads) {
                     if (size === 'compact' && !mobile) {
@@ -97,7 +97,7 @@ const team = 'gcount-' + Date.now().toString(36);
                         assert.equal(g.sameLine, true, `${at}${theme}: after its title, on the title's line: ` + JSON.stringify(g));
                         assert.ok(g.clear !== false, `${at}${theme}: clear of the Status column: ` + JSON.stringify(g));
                         assert.equal(g.ctx, '', `${at}${theme}: the context line is not drawn in Compact`);
-                        assert.ok(g.h <= 48, `${at}${theme}: one line: ` + g.h);
+                        assert.ok(!/to review/.test(g.titleText), `${at}${theme}: the title's own text stays the title`); assert.ok(g.h <= 48, `${at}${theme}: one line: ` + g.h);
                     } else {
                         assert.equal(g.note, '', `${at}${theme}: Normal and the phone say the count once, on the context line`);
                         assert.match(g.ctx, /to review/, `${at}${theme}: the count under the title: ` + JSON.stringify(g));
