@@ -26,6 +26,8 @@ async function close(a, body) {
 export async function ignoreAsk(a, who, answered = false) { // answered: a single agent's question the Operator answered in its chat (#19355): closed, the agent told nothing
     const h = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: h })); // the table on screen when the Dismiss began: only it gets the one unheld redraw (#14373)
     await close(a, { note: NOTE, answered });
+    forgetAsk(a); // confirmed closed: do not keep the row while the background read is pending
+    document.dispatchEvent(new CustomEvent('coral:action-result', { detail: h }));
     Promise.resolve(refreshOperatorAsks(true)).catch(() => {}).then(() => { document.dispatchEvent(new CustomEvent('coral:action-result', { detail: h })); }); // the list has been read again: its one redraw for this action is not held under a resting pointer (#14373)
     const flat = markHidden(String(a.text || ''), { strict: true }).replace(/\s+/g, ' ').trim(), what = flat ? `"${flat.length > 48 ? flat.slice(0, 47).trimEnd() + '\u2026' : flat}" from ${who}` : `the question of ${who}`; // which one, since nine ignores said the same line nine times (#12112)
     showToast(`${answered ? 'Marked answered in chat' : 'Dismissed'} ${what}`, false, undefined, { action: { label: 'Undo', onClick: () => close(a, { undo: true }).then(() => { refreshOperatorAsks(true); announceNotice(`The question of ${who} is back in Needs you.`); }).catch(e => showToast(e.message, true)) } });
