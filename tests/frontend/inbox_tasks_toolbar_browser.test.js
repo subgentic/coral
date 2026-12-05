@@ -47,8 +47,9 @@ const { coralReady } = require('./helpers/wait');
                 create: !!h.querySelector('[data-on-click="task-create-show"]'), assignee: !!h.querySelector('[id$="assignee"]'),
                 overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             assert.deepEqual(facts, { shared: true, searches: 1, create: false, assignee: false, overflow: false });
-            const stateControl = await ev(`(() => { const h = document.getElementById('group-table-view'), visible = e => !!e && e.getClientRects().length > 0; return { pills: visible(h.querySelector('.team-tb-pills')), select: visible(h.querySelector('.team-tb-select')) }; })()`);
-            assert.deepEqual(stateControl, { pills: width === 1280, select: false }, `${width}: the pills are the row's state control where they fit; on a phone the choice is a select in the Filters sheet, none in the row (#8700)`);
+            const stateControl = await ev(`(() => { const h = document.getElementById('group-table-view'), visible = e => !!e && e.getClientRects().length > 0; const m = h.querySelector('.list-bar-search-row .filter-menu'); return { pills: visible(h.querySelector('.team-tb-pills')), select: visible(h.querySelector('.team-tb-select')), menu: visible(m), choices: m ? m.querySelectorAll('[role=menuitemcheckbox]').length : 0, inside: !!m && m.getBoundingClientRect().right <= innerWidth }; })()`);
+            assert.deepEqual(stateControl, { pills: false, select: false, menu: true, choices: stateControl.choices, inside: true }, `${width}: the row's state control is the one Show menu at every width (task #24554; the pills, and a phone's select in the Filters sheet, were #8700)`);
+            assert.ok(stateControl.choices >= 5, `${width}: the menu has every state: ${JSON.stringify(stateControl)}`);
             if (width === 390) {
                 const searchLayout = await ev(`(() => { const h = document.getElementById('group-table-view'), search = h.querySelector('.list-bar-search').getBoundingClientRect(), toggle = h.querySelector('.list-bar-toggle').getBoundingClientRect(); return { width: search.width, minimum: 10 * parseFloat(getComputedStyle(document.documentElement).fontSize), sameRow: Math.abs((search.top + search.height / 2) - (toggle.top + toggle.height / 2)) < 6, over: document.documentElement.scrollWidth - innerWidth }; })()`);
                 assert.ok(searchLayout.width === 0 && searchLayout.over <= 0, `the page's box is not drawn on a phone (the top pill is the search, #13591): ${JSON.stringify(searchLayout)}`);
@@ -57,7 +58,6 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelector('#group-table-view .list-bar-toggle').click(); true`);
             await waitFor(`document.getElementById('inbox-tk-priority').getBoundingClientRect().height > 0`, 'Filters open');
             await shot(`inbox-tasks-filters-${width}`);
-            if (width === 390) assert.ok(await ev(`(() => { const s = document.querySelector('#group-table-view .inbox-pill-field select'); return !!s && s.getClientRects().length > 0 && s.options.length >= 5; })()`), '390: the state choice is a select in the Filters sheet');
             await ev(`(() => { const p = document.getElementById('inbox-tk-priority'); p.value = 'high'; p.dispatchEvent(new Event('change', { bubbles: true })); })()`);
             await waitFor(`document.querySelectorAll('#group-table-view tbody .dt-primary').length === 1`, 'priority matches one task');
             assert.match(await ev(`document.querySelector('#group-table-view tbody').textContent`), /Review the release plan/);

@@ -1,5 +1,5 @@
-// The filter pills of the Goals and Tasks tabs at 390 px and at 200% text (#7717, which replaced the strip that scrolled sideways, UI/UX #7453 round 1): they are ONE compact select on the toolbar line, 44 px high, naming
-// the chosen pill; choosing another through it presses that pill and keeps the select's value; the two tabs' selects are the same height and nothing scrolls sideways. Isolated dev server.
+// The state filter of the Goals and Tasks tabs at 390 px and at 200% text (#7717, which replaced the strip that scrolled sideways, UI/UX #7453 round 1; since task #24554 the one State menu, not a compact select):
+// ONE button on the toolbar line, 44 px high, naming the choice; choosing another in its menu checks that choice and the button names it; the two tabs' buttons are the same height and nothing scrolls sideways. Isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam, goTab, scenarios } = require('./helpers/team_page');
@@ -11,7 +11,9 @@ const TEAM = `qa-chips-${Date.now() % 100000}`;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
-    const sel = () => ev(`(() => { const s = [...document.querySelectorAll('#team-page-view .team-tb-select')].find(e => e.getClientRects().length); if (!s) return null; const pills = document.querySelector('#team-page-view .team-tb-pills'); return { h: Math.round(s.getBoundingClientRect().height), value: s.value, text: s.selectedOptions[0].textContent, options: s.options.length, pillsShown: !!pills && pills.getClientRects().length > 0, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+    // Task #24554: the pills and the compact select are one State menu (filter_menu.js) at every width: its button names the choice, its menu holds every state.
+    const sel = () => ev(`(() => { const w = [...document.querySelectorAll('#team-page-view [role=tabpanel]:not([hidden]) .team-tb-filter')].find(e => e.getClientRects().length); if (!w) return null; const b = w.querySelector('.filter-menu-btn'), r = b.getBoundingClientRect(), pills = document.querySelector('#team-page-view .team-tb-pills, #team-page-view .team-tb-select');
+        return { h: Math.round(r.height), right: Math.round(r.right), vw: innerWidth, clipped: b.scrollWidth > b.clientWidth + 1, value: w.dataset.value, text: b.getAttribute('aria-label'), options: w.querySelectorAll('[role=menuitemcheckbox]').length, checked: [...w.querySelectorAll('[role=menuitemcheckbox][aria-checked=true]')].map(i => i.dataset.filter), pillsShown: !!pills && pills.getClientRects().length > 0, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
@@ -20,17 +22,17 @@ const TEAM = `qa-chips-${Date.now() % 100000}`;
         await seed(ev, TEAM); await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`); await openTeam(ev, waitFor, TEAM); await settle(500);
         let heights = [];
         for (const tab of ['Goals', 'Tasks']) {
-            await S.run(`${tab} at 390 px and 200% text: the pills are one compact select, 44 px, nothing scrolls sideways`, async () => {
+            await S.run(`${tab} at 390 px and 200% text: the State menu is one button, 44 px, whole on the screen, nothing scrolls sideways`, async () => {
                 await goTab(ev, settle, tab); await settle(300);
-                const r = await sel(); assert.ok(r, 'the compact select'); assert.equal(r.pillsShown, false, 'the strip of pills is not shown');
-                assert.ok(r.h >= 43.5, `the select is a 44 px target (${r.h})`); assert.ok(r.options >= 5, `it holds every pill (${r.options})`); assert.ok(r.side <= 0, `nothing scrolls sideways (${r.side})`); heights.push(String(r.h));
+                const r = await sel(); assert.ok(r, 'the State menu'); assert.equal(r.pillsShown, false, 'no strip of pills nor select is shown');
+                assert.ok(r.h >= 43.5, `the button is a 44 px target (${r.h})`); assert.ok(r.right <= r.vw && !r.clipped, `whole on the screen, its words not clipped: ${JSON.stringify(r)}`); assert.ok(r.options >= 5, `it holds every state (${r.options})`); assert.ok(r.side <= 0, `nothing scrolls sideways (${r.side})`); heights.push(String(r.h));
             });
         }
-        await S.run('the Goals and Tasks selects are the same height', async () => { assert.equal(heights[0], heights[1], `Goals ${heights[0]} and Tasks ${heights[1]}`); });
-        await S.run('a pill chosen through the select on Tasks is the pressed pill, and the select keeps it', async () => {
-            await ev(`(() => { const s = [...document.querySelectorAll('#team-page-view .team-tb-select')].find(e => e.getClientRects().length); s.value = [...s.options].find(o => o.value === 'done').value; /* the last option is a select-only state (Needs review), which has no pill */ s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await settle(500);
-            const r = await sel(); const pressed = await ev(`[...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-pills .goals-chip[aria-pressed=true]')].map(c => c.dataset.filter)`); // (the Done pill stays pressed with All: the earlier choice of Open or All is a saved view setting)
-            assert.ok(pressed.includes(r.value), `the select's value is a pressed pill: ${JSON.stringify({ pressed, value: r.value })}`); assert.ok(/^Done\b/.test(r.text), `and the select names it (${r.text})`);
+        await S.run('the Goals and Tasks State menus are the same height', async () => { assert.equal(heights[0], heights[1], `Goals ${heights[0]} and Tasks ${heights[1]}`); });
+        await S.run('a state chosen in the Tasks State menu is the checked choice, and the button names it', async () => {
+            await ev(require('./helpers/filter_menu').pickFilterJs('done', '#team-page-view [role=tabpanel]:not([hidden])')); await settle(500);
+            const r = await sel();
+            assert.deepEqual(r.checked, ['done'], `Done is the one checked choice: ${JSON.stringify(r)}`); assert.equal(r.value, 'done'); assert.ok(/: Done$/.test(r.text), `and the button names it (${r.text})`);
         });
         await removeBoards(ev, [TEAM]); S.finish();
     } finally { await removeBoards(ev, [TEAM]); await client.close(); }

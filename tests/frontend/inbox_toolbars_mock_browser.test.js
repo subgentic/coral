@@ -96,11 +96,11 @@ const GOALS = [
             const goals = await controls();
             const gw = goals.list.map(c => c.name);
             assert.ok(!goals.robot, `${label}: Goals has no robot: ${JSON.stringify(gw)}`);
-            assert.ok(!gw.some(t => /^State:/.test(t)) && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: no State button; the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
+            assert.ok(goals.list.filter(c => /^Goal state: Active$/.test(c.aria || '')).length === 1 && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: one State menu (task #24554: the six state chips are the one filter menu, Goal state: Active); the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
             // #23923 G1 supersedes the older search/View/fold toolbar mock:
             // the compact row exposes states, New goal and Filters; secondary controls stay reachable.
             assert.ok(!gw.some(t => t === 'search' || /^View:|^(Collapse|Expand) all$/.test(t)), `${label}: secondary controls are inside Filters: ${JSON.stringify(gw)}`);
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .gc-states button')].map(b => b.textContent.trim())`), ['All', 'Active', 'Blocked', 'Backlog', 'Done', 'Dropped'], `${label}: compact row exposes the six state choices`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .gc-states [role=menuitemcheckbox]')].map(b => (b.querySelector('.more-item-label') || b).textContent.trim())`), ['All', 'Active', 'Blocked', 'Backlog', 'Done', 'Dropped'], `${label}: compact row exposes the six state choices`);
             assert.ok(goals.list.some(c => /New goal/.test(c.name) || /^\+$|^add$/.test(c.name)), `${label}: New goal remains directly available`);
             assert.ok(goals.over <= 0, `${label}: no sideways scroll (${goals.over} px)`);
             await shot(`toolbars-goals-${label}`);
@@ -109,8 +109,8 @@ const GOALS = [
             await waitFor(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').getAttribute('aria-expanded') === 'true'`, `${label}: Filters opens its panel`, 5000);
             assert.ok(await ev(`(() => { const panel = document.querySelector('#group-table-view .list-bar-menu'), view = panel.querySelector('.goals-view-switch'), search = panel.querySelector('input[type=search]'), fold = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row .inbox-fold-all:has(+ .list-bar-toggle)'); return [view, search, fold].every(e => e && e.getClientRects().length) && /^View: Nested/.test(view.textContent.trim()) && !panel.querySelector('.inbox-fold-all'); })()`), `${label}: Filters exposes search and the named View; Collapse all is the icon after Filters (task #24045)`);
             const fields = await ev(`[...document.querySelectorAll('#group-table-view .inbox-folder-toolbar .list-bar-menu > .list-bar-field')].filter(f => f.getClientRects().length).map(f => f.querySelector('.list-bar-field-label')?.textContent.trim() || '')`);
-            assert.deepEqual(fields.slice(0, 3), ['State', 'Team', 'Driver'], `${label}: the panel starts with State, then the other filters: ${JSON.stringify(fields)}`);
-            assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gl-state-menu > button')?.textContent || '')`), `${label}: State opens on Active in the panel`);
+            assert.deepEqual(fields.slice(0, 2), ['Team', 'Driver'], `${label}: the panel has the other filters; State is the row's one menu (task #24554): ${JSON.stringify(fields)}`);
+            assert.ok(await ev(`/Active/.test(document.querySelector('#group-table-view .gc-states.filter-menu > button')?.textContent || '')`), `${label}: State opens on Active in the row's menu (task #24554)`);
             await shot(`toolbars-goals-panel-${label}`);
             await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
             // View's own menu switches to Flat tasks, and View says it

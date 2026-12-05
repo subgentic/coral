@@ -27,10 +27,11 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
     };
     const header = () => ev(`(() => { const bar = document.querySelector('#group-table-view .inbox-folder-toolbar'); if (!bar) return null;
         const row = bar.querySelector('.list-bar-search-row'), mid = e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? Math.round(r.top + r.height / 2) : null; };
-        const head = row.querySelector(':scope > .inbox-folder-head'), h2 = head && head.querySelector('h2'), cnt = head && head.querySelector('.session-group-count'), q = row.querySelector('input[type=search]'), tog = row.querySelector('.list-bar-toggle'), pills = row.querySelector('.team-tb-pills');
+        const head = row.querySelector(':scope > .inbox-folder-head'), h2 = head && head.querySelector('h2'), cnt = head && head.querySelector('.session-group-count'), q = row.querySelector('input[type=search]'), tog = row.querySelector('.list-bar-toggle'), pills = row.querySelector('.team-tb-pills'), fm = row.querySelector(':scope > .filter-menu'); // the pills are one Name: value menu since task #24554
         const qb = q && q.getBoundingClientRect();
         return { title: h2 && h2.textContent, id: h2 && h2.id, count: cnt && cnt.textContent, rowH: Math.round(row.getBoundingClientRect().height), titleY: mid(h2), searchY: mid(q), iconY: mid(tog), pillsY: pills && pills.getClientRects().length ? mid(pills.querySelector('button')) : null,
             pillsShown: !!pills && pills.getClientRects().length > 0, headBox: (() => { const r = head.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(), searchW: qb && Math.round(qb.width), oldHead: !!document.querySelector('#group-table-view .group-table-head'), over: document.documentElement.scrollWidth - innerWidth,
+            menuShown: !!fm && fm.getClientRects().length > 0, menuY: fm && fm.getClientRects().length ? mid(fm.querySelector('button')) : null, menuR: fm && fm.getClientRects().length ? Math.round(fm.getBoundingClientRect().right) : null, menuChoices: fm ? fm.querySelectorAll('[role=menuitemcheckbox]').length : 0, iw: innerWidth,
             rowSelect: !!row.querySelector(':scope > .team-tb-select') && getComputedStyle(row.querySelector(':scope > .team-tb-select')).display !== 'none', order: [...row.children].filter(e => e.getClientRects().length).map(e => e.className.split(' ')[0]).join('>') }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -65,20 +66,20 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     continue;
                 }
                 if (key === 'goals') { // #23923: approved compact row; search is secondary in Filters.
-                    const read = () => ev(`(() => { const bar = document.querySelector('#group-table-view .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), toggle = row.querySelector('.list-bar-toggle'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), r = e => { const b = e.getBoundingClientRect(); return { l:b.left, r:b.right, w:b.width, h:b.height }; }; return { title:bar.querySelector('h2')?.textContent, id:bar.querySelector('h2')?.id, count:bar.querySelector('.session-group-count')?.textContent, rowH:row.getBoundingClientRect().height, panelOpen:!panel.hidden, toggle:r(toggle), search:r(q), states:[...row.querySelectorAll('.gc-states button')].map(b=>b.textContent.trim()), over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
+                    const read = () => ev(`(() => { const bar = document.querySelector('#group-table-view .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), toggle = row.querySelector('.list-bar-toggle'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), r = e => { const b = e.getBoundingClientRect(); return { l:b.left, r:b.right, w:b.width, h:b.height }; }; return { title:bar.querySelector('h2')?.textContent, id:bar.querySelector('h2')?.id, count:bar.querySelector('.session-group-count')?.textContent, rowH:row.getBoundingClientRect().height, panelOpen:!panel.hidden, toggle:r(toggle), search:r(q), states:[...row.querySelectorAll('.gc-states [role=menuitemcheckbox]')].map(b=>(b.querySelector('.more-item-label')||b).textContent.trim()), stateBtn:row.querySelector('.gc-states .filter-menu-btn')?.getAttribute('aria-label'), over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
                     const g = await read(), name = `${label}: Goals`;
-                    check(`${name}: compact row retains accessible title, count and six state choices`, g.title === 'Goals' && g.id === 'group-table-title' && /\d+ goals?/.test(g.count) && g.states.join(',') === 'All,Active,Blocked,Backlog,Done,Dropped', JSON.stringify(g));
+                    check(`${name}: compact row retains accessible title, count and six state choices (a State: value menu since task #24554)`, g.title === 'Goals' && g.id === 'group-table-title' && /\d+ goals?/.test(g.count) && g.states.join(',') === 'All,Active,Blocked,Backlog,Done,Dropped' && /^Goal state: /.test(g.stateBtn || ''), JSON.stringify(g));
                     check(`${name}: closed Filters hides search and keeps one bounded toolbar row`, !g.panelOpen && g.search.w === 0 && g.rowH <= 64 && g.over <= 0 && g.toggle.w > 0, JSON.stringify(g));
                     for (const zoom of mobile ? ['', '32px'] : ['']) {
                         await ev(`document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; document.getElementById('inbox-goals-toggle').click();true`);
                         await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens search');
                         const opened = await read();
                         check(`${name} ${zoom ? '200%' : '100%'}: Filters exposes a visible search within the screen`, opened.panelOpen && opened.search.w >= Math.min(158, opened.iw - 48) && opened.search.h > 0 && opened.search.l >= 0 && opened.search.r <= opened.iw && opened.over <= 0 && (!mobile || (opened.toggle.w >= 44 && opened.toggle.h >= 44 && opened.toggle.r <= opened.iw)), JSON.stringify(opened));
-                        await ev(`document.querySelector('.gl-state-menu>button').click();true`);
-                        await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`, 'Goals State menu is reachable inside Filters');
-                        const states = await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(n=>n.textContent)`);
+                        await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
+                        await waitFor(`document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens with Filters open');
+                        const states = await ev(`[...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].map(n=>(n.querySelector('.more-item-label')?.textContent ?? n.textContent).trim()+' ')`); // the label, then a space, as the check reads it (task #24554: the row's menu)
                         check(`${name}: State menu preserves all six choices`, states.length === 6 && ['All','Active','Blocked','Backlog','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))), JSON.stringify(states));
-                        await ev(`document.querySelector('.gl-state-menu>button').click();true`);
+                        await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
                         await shot(`inbox-header-goals-${label}-${zoom ? '200pct' : '100pct'}`, mobile ? 'dark' : 'light');
                         await ev(`document.getElementById('inbox-goals-toggle').click();document.documentElement.style.fontSize = '';true`);
                     }
@@ -107,23 +108,17 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                 }
                 if (key === 'tasks') {
                     if (!mobile) {
-                        check(`${name}: the quick-filter pills are in the row between the search and the icon, on the same line`, g.pillsShown && g.pillsY != null && !g.rowSelect, JSON.stringify(g));
-                        // the width runs out (the toolbar made narrow): the pills are a select in the Filters panel first, the row stays one line, the search keeps its minimum
+                        check(`${name}: the quick filter is the Show: value menu in the row between the search and the icon, on the same line (task #24554)`, g.menuShown && g.menuY != null && Math.abs(g.menuY - g.searchY) <= 6 && !g.pillsShown && !g.rowSelect, JSON.stringify(g));
+                        // the width runs out (the toolbar made narrow): the one menu button stays in the row, the row stays one line, the search keeps its minimum (task #24554: no select in the Filters panel)
                         await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar').style.maxWidth = '560px'; true`); await settle(300);
                         const n = await header();
                         const ys = [n.searchY, n.iconY].filter(y => y != null);
-                        check(`${name}: with less room the pills leave the row and the row is still one line with the search at its minimum or more`, !n.pillsShown && !n.rowSelect && Math.max(...ys) - Math.min(...ys) <= 6 && n.rowH <= 128 && n.searchW >= 158, JSON.stringify(n));
-                        await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(300);
-                        const f = await ev(`(() => { const f = document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-pill-field'), s = f && f.querySelector('select'); return f && s ? { shown: f.getClientRects().length > 0, options: s.options.length, value: s.value } : null; })()`);
-                        check(`${name}: they are a select in the Filters panel, with the same choices`, f && f.shown && f.options >= 4, JSON.stringify(f));
-                        if (key === 'goals') await shot(`inbox-header-goals-${label}-narrow-panel`, 'light');
-                        await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); document.querySelector('#group-table-view .inbox-folder-toolbar').style.maxWidth = ''; true`);
+                        check(`${name}: with less room the menu stays in the row and the row is still one line with the search at its minimum or more`, n.menuShown && Math.abs(n.menuY - n.searchY) <= 6 && !n.rowSelect && Math.max(...ys) - Math.min(...ys) <= 6 && n.rowH <= 128 && n.searchW >= 158 && n.over <= 0, JSON.stringify(n));
+                        check(`${name}: the menu has the same choices (task #24554)`, n.menuChoices >= 4, JSON.stringify(n));
+                        await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar').style.maxWidth = ''; true`);
                     } else {
-                        await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(300);
-                        const f = await ev(`(() => { const f = document.querySelector('#group-table-view .inbox-folder-toolbar .inbox-pill-field'); return f ? { shown: f.getClientRects().length > 0 } : null; })()`);
                         if (key === 'goals' || key === 'tasks') await shot(`inbox-header-${key}-390-sheet-dark`, 'dark');
-                        check(`${name}: the choice is a select in the Filters sheet`, f && f.shown, JSON.stringify(f));
-                        await ev(`document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-toggle').click(); true`);
+                        check(`${name}: the choice is the Show: value menu, whole inside the phone's row (task #24554)`, g.menuShown && g.menuR <= g.iw && g.menuChoices >= 4 && g.over <= 0, JSON.stringify(g));
                     }
                 }
             }
