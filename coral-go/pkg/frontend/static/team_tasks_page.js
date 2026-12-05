@@ -291,8 +291,8 @@ function draw() {
     bar.names([...new Set(all.map(t => t.assigned_to).filter(n => typeof n === 'string' && n))].sort().slice(0, 50)); // the names on screen, offered in the Agent field
     bar.set(model.filters, query ? { matched: L.total ?? all.length, all: L.total ?? all.length } : null);
     if (held) {
-        const again = held.filter ? body.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) : held.task ? body.querySelector(`[data-task-id="${CSS.escape(held.task)}"]`) : [...body.querySelectorAll('button')].find(b => b.className === held.cls && b.textContent === held.text);
-        (again || body.querySelector('.goals-chip[aria-pressed="true"]'))?.focus({ preventScroll: true });
+        const again = held.filter ? (body.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) || body.querySelector(`.filter-menu [data-filter="${CSS.escape(held.filter)}"]`)?.closest('.filter-menu')?.querySelector('.filter-menu-btn')) : held.task ? body.querySelector(`[data-task-id="${CSS.escape(held.task)}"]`) : [...body.querySelectorAll('button')].find(b => b.className === held.cls && b.textContent === held.text);
+        (again || body.querySelector('.goals-chip[aria-pressed="true"]') || body.querySelector('.team-tb-filter > .filter-menu-btn'))?.focus({ preventScroll: true }); // a pick in the State menu (task #24554): focus goes back to its button
     }
 }
 

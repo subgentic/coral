@@ -7,3 +7,11 @@
 .filter-menu > .filter-menu-btn:hover, .toolbar-toggle:hover { border-color: var(--accent); }
 .filter-menu > .filter-menu-btn:focus-visible, .toolbar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 767px), (pointer: coarse) { .filter-menu > .filter-menu-btn, .toolbar-toggle { min-height: var(--control-touch-height, 44px); } }
+/* Its menu: a tick on the choice that is on, every row keeping the tick's room, the count at the right edge, quiet (goals.css' View menu mark, Activity's Kind counts). */
+.filter-menu .menu-item { display: flex; align-items: center; gap: var(--space-sm, 8px); }
+.filter-menu .menu-item::before { content: ''; flex: none; width: 1.1em; }
+.filter-menu .menu-item[aria-checked="true"]::before { content: '\2713'; font-weight: var(--fw-strong); color: var(--accent); }
+.filter-menu .more-item-label { flex: 1 1 auto; min-width: 0; }
+.filter-menu .menu-item-count { flex: none; margin-inline-start: auto; padding-inline-start: var(--space-lg, 16px); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+/* A phone shows the value alone ("Active"): the name is read with it (the button's aria-label) but not drawn, so search, the menu and New fit one line at 390 px and at large text. */
+@media (max-width: 600px) { .filter-menu > .filter-menu-btn > .filter-menu-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
