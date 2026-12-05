@@ -25,14 +25,16 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
-            const load = async cli => {
+            const load = async (cli, unseen) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
-                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
+                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
                     if (m) { const c = window.__cli[m[1]]; if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); return json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
+                    if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
+                    if (window.__unseen && s.endsWith('/api/launch-disclosure')) return json({ id: 'notice-test', text: 'In auto mode, an agent works without stopping to ask you.', seen: false });
                     if (s.includes('/api/board/projects')) return json([]);
                     if (s.includes('/api/settings') && o && o.method === 'PUT') { window.__puts.push(JSON.parse(o.body)); return json({ ok: true }); }
                     return window.__realFetch(u, o); }; window.__fakeLaunch = true;
@@ -57,7 +59,15 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const sent = await ev(`window.__launched`);
             check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'auto', `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
             check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'name', 'permission_mode', 'prompt']), `${tag}: no capabilities, model or flag is sent`);
-            check(await ev(`!window.__posts.some(p => p.includes('launch-disclosure'))`), `${tag}: nothing acknowledges the notice`);
+            check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
+
+            // a new person: the notice is in the row above Launch, and the one click acknowledges it and then launches in Auto (Security's gate stays)
+            await load({ claude: 'in' }, true);
+            await waitFor(`/In auto mode, an agent works without stopping to ask you\\./.test((${card}).textContent)`, `${tag}: the notice words sit in the Launch row`, 8000);
+            await button('Launch');
+            await waitFor(`window.__launched && window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team')).length === 2`, `${tag}: the click acknowledged and launched`, 8000);
+            const order = await ev(`window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team'))`);
+            check(order[0] === 'ack {"id":"notice-test"}' && order[1].includes('launch-team') && (await ev(`window.__launched.agents[0].permission_mode`)) === 'auto', `${tag}: the ack comes first, then the Auto launch: ` + JSON.stringify(order));
 
             // two found
             await load({ claude: 'in', codex: 'in' });
