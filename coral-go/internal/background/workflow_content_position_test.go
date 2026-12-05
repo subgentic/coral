@@ -34,46 +34,52 @@ func TestContentTemplatePositions(t *testing.T) {
 		"if true; then printf %s " + c + "; fi",
 		"for x in " + c + "; do echo \"$x\"; done",
 		"printf %s {{step_0_stdout_content}} {{prev_artifact_content}}",
+		"printf %s a\\\\" + c, // an even run of backslashes: the last one is escaped, not escaping
+		"printf %s x\r\nprintf %s " + c,
 	}
 	for _, cmd := range ok {
 		assert.Empty(t, ContentTemplateProblem(cmd), "%q", cmd)
 	}
 	refused := map[string]string{
-		"echo \"" + c + "\"":              "inside double quotes",
-		"echo \"a " + c + " b\"":          "inside double quotes",
-		"echo '" + c + "'":                "inside single quotes",
-		"echo $'" + c + "'":               "inside single quotes",
-		"echo 'unclosed " + c:             "inside single quotes",
-		"cat <<EOF\n" + c + "\nEOF":       "after a heredoc",
-		"cat <<'EOF'\n" + c + "\nEOF":     "after a heredoc",
-		"cat <<-EOF\n\t" + c + "\n\tEOF":  "after a heredoc",
-		"echo x # " + c:                   "in a comment",
-		"#" + c:                           "in a comment",
-		"echo `printf %s " + c + "`":      "after a backtick",
-		"echo $(printf %s " + c + ")":     "after a command or variable substitution",
-		"echo $(date) " + c:               "after a command or variable substitution",
-		"echo ${HOME} " + c:               "after a command or variable substitution",
-		"echo \"$(date)\" " + c:           "after a command or variable substitution",
-		"echo $((1+2)) " + c:              "after a command or variable substitution",
-		c:                                 "the name of the command",
-		c + " --help":                     "the name of the command",
-		"X=1 " + c:                        "the name of the command",
-		"echo a; " + c:                    "the name of the command",
-		"echo a | " + c:                   "the name of the command",
-		"if " + c + "; then :; fi":        "the name of the command",
-		"./" + c:                          "the name of the command",
-		"> out " + c:                      "the name of the command",
-		"cat <<< " + c:                    "the target of a redirection",
-		"printf %s > " + c:                "the target of a redirection",
-		"eval " + c:                       "runs its arguments as shell code",
-		". " + c:                          "runs its arguments as shell code",
-		"source " + c:                     "runs its arguments as shell code",
-		"exec " + c:                       "runs its arguments as shell code",
-		"trap " + c + " EXIT":             "runs its arguments as shell code",
-		"sh -c " + c:                      "runs its arguments as shell code",
-		"bash -ec " + c:                   "runs its arguments as shell code",
-		"/bin/sh -c " + c:                 "runs its arguments as shell code",
-		"printf %s " + c + " '" + c + "'": "inside single quotes", // the first is fine, the second is not
+		"echo \"" + c + "\"":                  "inside double quotes",
+		"echo \"a " + c + " b\"":              "inside double quotes",
+		"echo '" + c + "'":                    "inside single quotes",
+		"echo $'" + c + "'":                   "inside single quotes",
+		"echo 'unclosed " + c:                 "inside single quotes",
+		"cat <<EOF\n" + c + "\nEOF":           "after a heredoc",
+		"cat <<'EOF'\n" + c + "\nEOF":         "after a heredoc",
+		"cat <<-EOF\n\t" + c + "\n\tEOF":      "after a heredoc",
+		"echo x # " + c:                       "in a comment",
+		"#" + c:                               "in a comment",
+		"echo `printf %s " + c + "`":          "after a backtick",
+		"echo $(printf %s " + c + ")":         "after a command or variable substitution",
+		"echo $(date) " + c:                   "after a command or variable substitution",
+		"echo ${HOME} " + c:                   "after a command or variable substitution",
+		"echo \"$(date)\" " + c:               "after a command or variable substitution",
+		"echo $((1+2)) " + c:                  "after a command or variable substitution",
+		c:                                     "the name of the command",
+		c + " --help":                         "the name of the command",
+		"X=1 " + c:                            "the name of the command",
+		"echo a; " + c:                        "the name of the command",
+		"echo a | " + c:                       "the name of the command",
+		"if " + c + "; then :; fi":            "the name of the command",
+		"./" + c:                              "the name of the command",
+		"> out " + c:                          "the name of the command",
+		"cat <<< " + c:                        "the target of a redirection",
+		"printf %s > " + c:                    "the target of a redirection",
+		"eval " + c:                           "runs its arguments as shell code",
+		". " + c:                              "runs its arguments as shell code",
+		"source " + c:                         "runs its arguments as shell code",
+		"exec " + c:                           "runs its arguments as shell code",
+		"trap " + c + " EXIT":                 "runs its arguments as shell code",
+		"sh -c " + c:                          "runs its arguments as shell code",
+		"bash -ec " + c:                       "runs its arguments as shell code",
+		"/bin/sh -c " + c:                     "runs its arguments as shell code",
+		"printf %s " + c + " '" + c + "'":     "inside single quotes", // the first is fine, the second is not
+		"echo \\" + c:                         "right after a backslash",
+		"ls logs\\" + c:                       "right after a backslash",
+		"ls a\\\\\\" + c:                      "right after a backslash", // three: the last escapes the quote
+		"echo a\r# \"\nprintf %s " + c + "\"": "inside double quotes",    // a carriage return is not a blank to sh, so the # is not a comment
 	}
 	for cmd, why := range refused {
 		got := ContentTemplateProblem(cmd)
@@ -92,6 +98,7 @@ func TestContentTemplateInARunningPositionFailsTheStep(t *testing.T) {
 		`printf %s '{{prev_stdout_content}}' > got.txt`,
 		"cat > got.txt <<EOF\n{{prev_stdout_content}}\nEOF",
 		"echo x > got.txt # {{prev_stdout_content}}",
+		`printf %s logs\{{prev_stdout_content}} > got.txt`, // the backslash escapes the inserted opening quote (review M1)
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) { // (the name is in the temp path: keep it plain)
 			src := filepath.Join(t.TempDir(), "payload")

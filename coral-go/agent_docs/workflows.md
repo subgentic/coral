@@ -208,12 +208,15 @@ The first step has no previous step, so a save that uses `{{prev_dir}}`, `{{prev
 **Content templates in a shell `command`** (`{{…_content}}`): the content is inserted as **one single-quoted shell word**, so it is plain data only where the shell reads it as an ordinary argument. A content template is therefore allowed only as a **plain argument at the top level of the command** (`printf %s {{prev_stdout_content}}`, `git rev-parse --verify {{prev_stdout_content}}`, `for x in {{prev_stdout_content}}; do ...`). Saving, updating or proposing a workflow refuses one anywhere else, and a workflow saved before this rule fails that step with the reason (#637):
 
 - inside `"…"`, `'…'` or `$'…'` (the inserted quotes close and reopen yours, and what is between them runs);
+- right after a backslash (`logs\{{prev_stdout_content}}`: the backslash escapes the inserted opening quote);
 - in a heredoc, or after `#` in a comment (a newline in the output ends the comment);
 - anywhere after a backtick, `$(`, `${` or `<<` earlier in the command (Coral does not read inside those, so it refuses rather than guess);
 - as the command's name (`{{prev_stdout_content}} --help`, `./{{prev_stdout_content}}`) or the target of a redirection (`> {{prev_stdout_content}}`, `<<< {{prev_stdout_content}}`);
 - as an argument of a command that runs its arguments as shell code: `eval`, `.`, `source`, `exec`, `trap`, or `sh`/`bash`/`dash`/`zsh`/`ksh`/`busybox` with `-c`.
 
-A program you run may still treat an argument as code of its own (`python -c`, `node -e`, `xargs sh`): never hand step output to one. Trailing newlines are dropped, as `$(…)` does. A missing or refused artifact is an empty word. Content over 64 KiB fails the step with a message: use the file for big output. **The preferred forms are the files and variables**, which work in every position: `cat "$CORAL_PREV_STDOUT"`, `"$CORAL_PREV_ARTIFACT_CONTENT"`, `{{prev_stdout}}`. In an agent `prompt` the content is inserted as plain text, and there is no position rule.
+What happens to the output after that is your choice, as it is with a file: a program you run may treat an argument as code of its own (`python -c`, `node -e`, `xargs sh`), and a pipe can hand it to a shell (`echo {{prev_stdout_content}} | sh`). Never hand step output to one. Trailing newlines are dropped, as `$(…)` does. A missing or refused artifact is an empty word. Content over 64 KiB fails the step with a message: use the file for big output. **The preferred forms are the files and variables**: `cat "$CORAL_PREV_STDOUT"`, `"$CORAL_PREV_ARTIFACT_CONTENT"`, `{{prev_stdout}}`.
+
+**Never use step output in arithmetic, in any form**, not even through a quoted variable or a file read into one: `[[ … -eq … ]]`, `(( … ))`, `$(( … ))`, `let`, `declare -i`, `read`, `printf -v` and `test -v` evaluate a value such as `a[$(cmd)]` and run the command inside it (`[[ "$CORAL_PREV_ARTIFACT_CONTENT" -eq 0 ]]` runs it). To compare a number, check it first with a pattern (`case "$n" in ''|*[!0-9]*) exit 1;; esac`), then compare it. In an agent `prompt` the content is inserted as plain text, and there is no position rule.
 
 **PATH** — the Coral tools directory (containing `coral-board`, hooks, and agent CLIs) is prepended to `PATH` automatically.
 

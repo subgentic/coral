@@ -16,6 +16,7 @@ var contentTemplateRe = regexp.MustCompile(`\{\{\w+_content\}\}`)
 // them), in a heredoc body and after a # (a newline in the output ends the comment) (#637). So a content template is accepted only when this reader can show it
 // is an argument at the top level; everything else is refused, including what the reader does not follow:
 //   - inside '…', "…" or $'…';
+//   - right after a backslash, which would escape the quote Coral puts before the content;
 //   - after a backtick, $( , ${ or a heredoc (<<) anywhere earlier in the command: what those hold is read by rules this reader does not follow, so a template
 //     after one is refused even where the shell would take it as data;
 //   - in a comment;
@@ -127,6 +128,9 @@ func (r *contentReader) advanceTo(end int) string {
 				r.i += 2
 				continue
 			}
+			if r.i+1 == end { // it would escape the quote Coral puts before the content, leaving the content bare (#637 review M1)
+				return "right after a backslash"
+			}
 			r.inWord = true
 			if r.i+1 < len(c) {
 				r.word = append(r.word, c[r.i+1])
@@ -172,7 +176,7 @@ func (r *contentReader) advanceTo(end int) string {
 		case ch == '\n' || ch == ';' || ch == '&' || ch == '|' || ch == '(' || ch == ')':
 			r.endCommand()
 			r.i++
-		case ch == ' ' || ch == '\t' || ch == '\r':
+		case ch == ' ' || ch == '\t': // (a carriage return is part of a word to sh, not a blank)
 			r.endWord()
 			r.i++
 		case ch == '<' || ch == '>':
