@@ -164,23 +164,36 @@ func (s *Store) ensureWorkflowArtifactFlag(ctx context.Context) error {
 const approvedMark = `"result":"approved"`
 
 // ensureWorkflowApprovedFlag adds task_workflows.has_approved, set when a round of the workflow was approved, and an index of the flagged rows, so the Merges view reads only the tasks that were ever approved
-// (#24531; it was a LIKE over every task's whole blob). The backfill runs at every open over the unflagged rows, as ensureWorkflowArtifactFlag's does; saveWorkflow keeps the flag after that. The flag is
-// never cleared (a task sent back after an approval keeps it): the read decodes the workflow and checks the newest round.
+// (#24531; it was a LIKE over every task's whole blob). The backfill runs ONCE (#24548): the index is created in the same transaction as the backfill, so its presence says the backfill is done, and a board
+// that opens again does not rescan the never-approved rows; saveWorkflow keeps the flag after that. The flag is never cleared (a task sent back after an approval keeps it): the read decodes the workflow and
+// checks the newest round. Unlike has_artifacts, which is backfilled at every open on purpose (#9138: a rollback to an older Coral leaves rows unflagged), a Coral older than this flag that approved a task
+// after a rollback would leave it unflagged: nothing here finds it again, so a rollback is followed by deleting idx_task_workflows_approved (the next open backfills).
 func (s *Store) ensureWorkflowApprovedFlag(ctx context.Context) error {
+	var done int
+	if err := s.db.GetContext(ctx, &done, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_task_workflows_approved'`); err != nil || done > 0 {
+		return err
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	var n int
-	if err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = 'has_approved'`); err != nil {
+	if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = 'has_approved'`); err != nil {
 		return err
 	}
 	if n == 0 {
-		if _, err := s.db.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN has_approved INTEGER NOT NULL DEFAULT 0`); err != nil {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN has_approved INTEGER NOT NULL DEFAULT 0`); err != nil {
 			return err
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE task_workflows SET has_approved = 1 WHERE has_approved = 0 AND data LIKE '%`+approvedMark+`%'`); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE task_workflows SET has_approved = 1 WHERE has_approved = 0 AND data LIKE '%`+approvedMark+`%'`); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1`)
-	return err
+	if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // The efficiency read (#9288) needs four facts of every completed task's workflow in its window: whether it is a review task (review_of), the original author, when the work was handed in (the completion review's
