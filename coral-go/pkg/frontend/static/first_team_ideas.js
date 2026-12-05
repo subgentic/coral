@@ -9,6 +9,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
 import { build, liveRoute } from './routes.js';
 import { sessionServer } from './server_base.js';
+import { showTerminalView } from './live_view_mode.js';
 const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
@@ -65,7 +66,11 @@ function syncPreparing(chat) {
     let terminal = empty.querySelector(':scope > .first-team-terminal');
     if (!terminal) {
         terminal = document.createElement('a'); terminal.className = 'first-team-terminal';
-        terminal.textContent = 'See terminal…'; terminal.dataset.route = '';
+        terminal.textContent = 'See terminal…';
+        terminal.addEventListener('click', e => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault(); showTerminalView();
+        });
         hint.after(terminal);
     }
     const href = build(liveRoute(sessionServer(state.currentSession), state.currentSession.session_id)) + '?view=terminal';
