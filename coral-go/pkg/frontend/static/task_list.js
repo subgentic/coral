@@ -544,7 +544,7 @@ function _taskTable(tasks, footer) {
         };
         if (whoCol) { whoCol.width = 'content'; whoCol.firstDir = 'desc'; whoCol.when = t => !!TV.doerOf(t); whoCol.cell = t => (TV.doerOf(t) ? TV.whoCell(t) : ''); } // the same circles as the Tasks tab (#8507); an empty Who is an empty cell, not a dash (#8003)
     };
-    const table = TV.tasksTable(agentTaskScope() ? 'agent' : 'agent-team', tasks, { label: 'Agent tasks', fold: 'none', tweak, rowKey: key, rowName: t => t.title || t.description || '',
+    const table = TV.tasksTable(agentTaskScope() ? 'agent' : 'agent-team', tasks, { rowModes: false, label: 'Agent tasks', fold: 'none', tweak, rowKey: key, rowName: t => t.title || t.description || '',
         footer, current: previewTask?.project === _currentBoardKey() ? previewTask.key : null, state: dockTaskTableState, onSort: field => _toggleTaskSort(FIELD[field] || field), bare: true, sortBar: false, defaultSortLabel: _queryActive() && _taskFilters.sort !== 'open' ? taskSortLabel[_taskFilters.sort] : 'Open first, newest first' });
     // Keep the existing action dispatcher and identifiers: opening a board task,
     // personal task or subagent retains its own detail action.

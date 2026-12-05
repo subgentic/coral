@@ -64,12 +64,12 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
             // seeded relative to now (the analytics time-bomb lesson): 6 days, two with no action, the rest with known counts
             const days = [{ day: D(5), inbox: 1, chat: 3 }, { day: D(4), inbox: 6, chat: 2 }, { day: gap, inbox: 0, chat: 0 }, { day: D(2), inbox: 3, chat: 1 }, { day: D(1), inbox: 0, chat: 0 }, { day: D(0), inbox: 9, chat: 1 }];
             const body = JSON.stringify({ days_asked: 30, generated_at: new Date().toISOString(), counts: { ...COUNTS(6), days, record_since: D(5) } });
-            await ev(`window.__ivc.body = ${body}; [...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+            await ev(`window.__ivc.body = ${body}; document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
             if (process.env.IVC_SHOTS) { // opt-in evidence: the card in both themes at 1440 and 390 (the before/after for review)
                 await waitFor(`!!document.querySelector('#cost-inbox-chat .atab-trend svg path.atab-line')`, 'the line', 10000);
                 for (const [w, h, mob] of [[1440, 900, false], [390, 844, true]]) for (const theme of ['light', 'dark']) {
                     await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 2, mobile: mob });
-                    await ev(`[...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+                    await ev(`document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
                     if (mob) await ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /Inbox vs chat/.test(b.textContent))?.click(); true`); // a phone shows the list first
                     await waitFor(`(document.querySelector('#cost-inbox-chat .atab-trend svg path.atab-line')?.getBoundingClientRect().width || 0) > 50`, 'the chart drawn at this width', 10000);
                     await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); document.querySelector('#cost-inbox-chat .atab-trend').closest('.atab-card').scrollIntoView(); true`);
@@ -102,7 +102,7 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
             }
             for (let i = 0; i < 6 && !/disabled/.test(await focused()); i++) await ev(`document.querySelector('#cost-inbox-chat .atab-days button[aria-label="Previous day"]:not(:disabled)')?.click(); true`);
             await waitFor(`!!document.querySelector('#cost-inbox-chat .atab-days') && document.querySelector('#cost-inbox-chat .atab-days').contains(document.activeElement) && !document.activeElement.disabled`, 'at the first day focus moves to the other button, not to the page', 4000);
-            await ev(`window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify(COUNTS(20))} }; [...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+            await ev(`window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify(COUNTS(20))} }; document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-dot').length >= 20`, 'back to the 20-day sample', 10000);
         });
         await run('the value label sits beside the selected day and covers neither the line nor a point, at both widths and both themes (task #22878)', async () => {
@@ -120,7 +120,7 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
             })()`);
             for (const [w, h, mob] of [[1280, 900, false], [390, 844, true]]) for (const theme of ['light', 'dark']) {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: mob });
-                await ev(`window.__ivc.body = ${body}; document.documentElement.setAttribute('data-theme', '${theme}'); [...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+                await ev(`window.__ivc.body = ${body}; document.documentElement.setAttribute('data-theme', '${theme}'); document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
                 if (mob) await ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /Inbox vs chat/.test(b.textContent))?.click(); true`);
                 await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-trend svg .atab-dot').length === ${pairs.length}`, 'the 12-day line', 10000);
                 for (const pick of [pairs.length - 1, 0, 5]) {
@@ -141,23 +141,23 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
 
         await run('a team chosen asks for that team, and a Hub-refused read says one line', async () => {
             await ev(`window.__reqs.length = 0; true`);
-            await ev(`(() => { const s = document.querySelector('#cost-inbox-chat select'); const teamSel = [...document.querySelectorAll('#cost-inbox-chat select')].find(x => [...x.options].some(o => o.value === '${TEAM}')); teamSel.value = '${TEAM}'; teamSel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await ev(`(() => { const teamSel = document.getElementById('cost-team'); teamSel.value = '${TEAM}'; teamSel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
             await waitFor(`window.__reqs.some(r => /team=${TEAM}/.test(r))`, 'the team in the request', 8000);
             await ev(`window.__ivc.status = 403; true`);
-            await ev(`[...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+            await ev(`document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`/for the person at this computer only/.test(document.getElementById('cost-inbox-chat').textContent)`, 'the refusal line', 8000);
             await ev(`window.__ivc.status = 200; true`);
         });
         await run('before the record began there is a plain sentence and nothing to compare', async () => {
             await ev(`window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify({ ...COUNTS(0), record_since: '', days: [], inbox: {}, chat: {}, unknown: {}, teams: [], phone: { phone: 0, other: 0 }, apart: {} })} }; true`);
-            await open(); await ev(`[...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+            await open(); await ev(`document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`/Activity record, which begins on the day the first action is recorded/.test(document.getElementById('cost-inbox-chat').textContent)`, 'the pending sentence', 8000);
             assert.equal(await ev(`document.querySelectorAll('#cost-inbox-chat svg path.atab-line').length`), 0, 'no line to draw');
             await ev(`window.__ivc.body = { days_asked: 30, generated_at: new Date().toISOString(), counts: ${JSON.stringify(COUNTS(20))} }; true`);
         });
         await run('a phone does not scroll sideways and its tables are inside their own boxes', async () => {
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-            await ev(`[...document.querySelectorAll('#cost-inbox-chat select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+            await ev(`document.getElementById('cost-team').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`document.querySelectorAll('#cost-inbox-chat .atab-kpi').length === 4`, 'the tab on a phone', 10000);
             assert.ok(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`), 'no sideways scroll of the page');
         });

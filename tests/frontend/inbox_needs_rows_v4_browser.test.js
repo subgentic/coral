@@ -40,7 +40,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await ev(framesJs(10));
         // Show tasks On (the default): the question is a row under its task's row, under its goal's head
         const on = await ev(`(() => { const row = [...document.querySelectorAll('${T} .nl-question')].find(t => t.textContent.includes('Agent 1')), body = row?.closest('.nl-group-body'), task = body && [...body.querySelectorAll('.nl-task')].find(t => /#9/.test(t.querySelector('.nl-title')?.textContent || '')); return { depth: row?.dataset.depth, goal: body?.previousElementSibling?.querySelector('.nl-title')?.textContent, task: task?.querySelector('.nl-title')?.textContent, before: !!task && !!(task.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()`);
-        check(on.depth === '2' && /Ship the release notes/.test(on.goal) && /#9.*Draft the notes/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
+        check(on.depth === '2' && /Ship the release notes/.test(on.goal) && /Draft the notes/.test(on.task) && /task #9/.test(on.task) && on.before, 'Show tasks On: the question sits under its task #9, under goal #4: ' + JSON.stringify(on));
         // Show tasks Off: the task is named on the row's own line, as a link
         await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
         await waitFor(`!document.querySelector('${T} .nl-task') && document.querySelectorAll('${T} .nl-row').length >= 4`, 'Show tasks Off', 8000);

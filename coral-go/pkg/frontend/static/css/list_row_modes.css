@@ -4,13 +4,16 @@
 .ir-list-modes .ir-mode-row .ir-mode-details { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ir-list-modes .ir-mode-row .ir-col { min-width: 0; }
 .ir-list-modes { overflow-x: auto; }
+:root:not([data-row-size=compact]) .ir-list-modes { overflow-x: clip; }
 .ir-list-modes .ir-mode-row .ir-col[data-col=agent] { max-width: 100%; overflow: hidden; }
 /* Old per-page table rules only apply to the legacy table layout. */
 .tasks-rows.ir-list-modes .ir-side > .ir-agent { display: inline-flex; }
 .ir-list-modes .ir-mode-details > .ir-title-meta { display: inline-flex; align-items: baseline; min-width: 0; gap: 6px; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-list-modes { overflow-x: clip; }
     .ir-list-modes .ir-mode-row > .ir-side { position: static; }
-    .ir-list-modes .ir-mode-row > .ir-side > .ir-time { top: 0; right: 2px; margin-top: 0; }
+    .ir-list-modes .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: max(62px, 6ch); }
+    .ir-list-modes .ir-row.ir-mode-row > .ir-side > .ir-time { top: 0; right: 2px; margin-top: 0; }
     .ir-list-modes .ir-mode-row .ir-main > .ir-title > .ir-name .ir-id { display: inline; }
 }
 .ir-list-modes .ir-mode-namecell { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; min-width: 0; }
