@@ -20,13 +20,13 @@ const mergesUsageText = `Usage: coral-board merges <queues|show|create|edit> [ar
 
 A merge queue is Coral-wide, not a team's: it watches one repository and branch and shows the approved changes of every team that works there (or of a list of
 teams): has each reached the main branch, and in which release. Coral has no merge queue until the Operator asks for one. Only the Operator, or an Orchestrator
-the Operator asked, creates or edits one. The Merges view in the dashboard shows it.
+the Operator asked, lists, creates or edits one. The Merges view in the dashboard shows it.
 
   merges queues [--json]            list the queues (none: it says how to ask for one)
   merges show <id> [--json]         one queue: where it watches, the teams that feed it, its words
   merges create <name> [--repo DIR] [--branch B] [--teams a,b] [--movers who,who] [--description TEXT] [--column key=word] [--stage key=word]
-                                    DIR is a folder in the repository (default: this folder); --branch default: the repository's main branch;
-                                    no --teams: every team whose agents work in that repository; --movers: who may move an item between stages
+                                    DIR is a folder in a repository a team's agents work in (default: this folder; Coral keeps the repository's root); --branch default: the repository's main branch;
+                                    no --teams: every team whose agents work in that repository (an Orchestrator's queue takes its own team only); --movers: who may move an item between stages
                                     (operator, orchestrator or an agent's name; default: the Operator and Orchestrators)
   merges edit <id> [same options]   change what is named, leave the rest; a word given as key= goes back to its default; --teams "" means every team
 

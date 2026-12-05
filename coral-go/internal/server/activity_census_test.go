@@ -96,6 +96,8 @@ var activityNotAnInboxAction = map[string]string{
 	"DELETE /api/chief/checks/{checkID}":                                   "the Chief page",
 	"DELETE /api/folder-tags/{folderName}/{tagID}":                         "tags on folders",
 	"DELETE /api/pinned-folders":                                           "pinned folders",
+	"POST /api/merges/queues":                                              "the merge queue definitions (#24505): the Operator or an Orchestrator sets up where the Merges view watches; each change is posted to the teams it covers by the server: not an Inbox action",
+	"PATCH /api/merges/queues/{id}":                                        "the merge queue definitions (#24505): the Operator or an Orchestrator sets up where the Merges view watches; each change is posted to the teams it covers by the server: not an Inbox action",
 	"DELETE /api/resources/entries/{id}":                                   "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
 	"DELETE /api/resources/{name}":                                         "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
 	"DELETE /api/scheduled/jobs/{jobID}":                                   "the Automations tab",

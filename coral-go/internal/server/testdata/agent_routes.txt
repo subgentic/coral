@@ -14,6 +14,10 @@ b PUT /api/artifacts/{id}/trust-preview
 # TestAgentRouteCensus until it gets a line here: decide, then add it.
 b GET /api/automations/runs
 b GET /api/merges
+a GET /api/merges/queues
+a GET /api/merges/queues/{id}
+a PATCH /api/merges/queues/{id}
+a POST /api/merges/queues
 b GET /api/board/{project}/artifacts/{digest}/edit
 b GET /api/board/{project}/artifacts/{digest}/edit/send
 b CONNECT /api/remote/{server}/*

@@ -22,6 +22,6 @@ coral-board merges create <name> --repo DIR [--branch B] [--teams a,b] [--movers
 coral-board merges edit <id> [same options]
 ```
 
-Every agent can list and show. Only the Operator, or an Orchestrator, can create or edit, and an Orchestrator does so only when the Operator asked for a queue: do not create one on your own. `edit` changes what you name and leaves the rest; `--stage waiting=` (an empty word) puts that word back to its default, and `--teams ""` means every team again.
+Only the Operator, or an Orchestrator, can list, show, create or edit (a queue's view carries other teams' task titles), and an Orchestrator does so only when the Operator asked for a queue: do not create one on your own. The folder must be in a repository a team's agents work in; Coral stores that repository's root. An Orchestrator's queue takes its own team's tasks only (none named means its own); only the Operator adds other teams. Each create or edit is posted to the teams the queue covers, with who did it. `edit` changes what you name and leaves the rest; `--stage waiting=` (an empty word) puts that word back to its default, and `--teams ""` means every team again.
 
 API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`. None of them goes through Coral Hub.

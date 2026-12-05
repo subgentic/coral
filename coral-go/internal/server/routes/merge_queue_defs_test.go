@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -67,6 +69,18 @@ func (g *queueDefRig) do(as, method, path string, body any) (int, map[string]any
 	return rec.Code, out
 }
 
+// repoOf makes a git repository and puts a live agent of team in a folder of it: a repository Coral knows.
+func (g *queueDefRig) repoOf(team string) string {
+	g.t.Helper()
+	dir, err := filepath.EvalSymlinks(g.t.TempDir())
+	require.NoError(g.t, err)
+	mergesGit(g.t, dir, "init", "-q", "-b", "main")
+	sub := filepath.Join(dir, "sub")
+	require.NoError(g.t, os.Mkdir(sub, 0o755))
+	require.NoError(g.t, g.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: "s-" + team + filepath.Base(dir), AgentName: "w-" + team, AgentType: "claude", WorkingDir: sub, BoardName: &team}))
+	return dir
+}
+
 func (g *queueDefRig) subscribe(project, who, title string, peek bool) {
 	g.t.Helper()
 	_, err := g.bs.Subscribe(context.Background(), project, who, title, who, nil, "", peek)
@@ -77,7 +91,7 @@ func TestMergeQueueDefsOnlyTheOperatorOrAnOrchestratorCreatesAndEdits(t *testing
 	g := newQueueDefRig(t)
 	g.subscribe("alpha", "Plain Dev", "Developer", false)
 	g.subscribe("alpha", "The Orchestrator", "Orchestrator", true)
-	repo := t.TempDir()
+	repo := g.repoOf("alpha")
 	body := map[string]any{"name": "Main", "repo": repo}
 
 	code, out := g.do("token:Plain Dev", "POST", "/api/merges/queues", body)
@@ -87,7 +101,8 @@ func TestMergeQueueDefsOnlyTheOperatorOrAnOrchestratorCreatesAndEdits(t *testing
 	assert.Equal(t, 403, code, "nobody verified cannot either")
 	code, out = g.do("token:The Orchestrator", "POST", "/api/merges/queues", body)
 	require.Equal(t, 201, code, "%v", out)
-	assert.Equal(t, "orchestrator", out["created_by"])
+	assert.Equal(t, "The Orchestrator", out["created_by"])
+	assert.Equal(t, []any{"alpha"}, out["teams"], "an Orchestrator who names no team feeds the queue from its own")
 	id := int64(out["id"].(float64))
 	path := "/api/merges/queues/" + queueID(id)
 
@@ -99,11 +114,15 @@ func TestMergeQueueDefsOnlyTheOperatorOrAnOrchestratorCreatesAndEdits(t *testing
 	code, _ = g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "Second", "repo": repo})
 	assert.Equal(t, 201, code, "the Operator can create too")
 
-	// every agent may read what a queue is
-	code, out = g.do("token:Plain Dev", "GET", "/api/merges/queues", nil)
+	// only the same people read: a queue's view carries other teams' titles
+	code, _ = g.do("token:Plain Dev", "GET", "/api/merges/queues", nil)
+	assert.Equal(t, 403, code)
+	code, _ = g.do("token:Plain Dev", "GET", path, nil)
+	assert.Equal(t, 403, code)
+	code, out = g.do("token:The Orchestrator", "GET", "/api/merges/queues", nil)
 	require.Equal(t, 200, code)
 	assert.Len(t, out["queues"], 2)
-	code, out = g.do("token:Plain Dev", "GET", path, nil)
+	code, out = g.do("operator", "GET", path, nil)
 	require.Equal(t, 200, code)
 	assert.Equal(t, "Renamed", out["name"])
 }
@@ -128,7 +147,7 @@ func TestMergeQueueDefsNoQueueIsAnEmptyListAndNothingIsCreatedByAReader(t *testi
 
 func TestMergeQueueDefsCreateEditAndRefusals(t *testing.T) {
 	g := newQueueDefRig(t)
-	repo := t.TempDir()
+	repo := g.repoOf("alpha")
 	code, out := g.do("operator", "POST", "/api/merges/queues", map[string]any{
 		"name": "Main", "repo": repo, "branch": "main", "teams": []string{"alpha", "beta", "alpha"}, "movers": []string{"orchestrator"},
 		"description": "what lands", "columns": map[string]string{"stage": "Where"}, "stages": map[string]string{"waiting": "Ready"}})
@@ -172,11 +191,60 @@ func TestMergeQueueDefsCreateEditAndRefusals(t *testing.T) {
 
 func TestMergeQueueDefsTheCapOnHowManyQueuesExist(t *testing.T) {
 	g := newQueueDefRig(t)
-	repo := t.TempDir()
+	repo := g.repoOf("alpha")
 	for i := 0; i < board.MaxMergeQueues; i++ {
 		code, out := g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "q", "repo": repo})
 		require.Equal(t, 201, code, "%v", out)
 	}
 	code, _ := g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "q", "repo": repo})
 	assert.Equal(t, 400, code)
+}
+
+func TestMergeQueueDefsTheRepoIsOneCoralKnowsAndTheRootIsStored(t *testing.T) {
+	g := newQueueDefRig(t)
+	repo := g.repoOf("alpha")
+	code, out := g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "Sub", "repo": filepath.Join(repo, "sub")})
+	require.Equal(t, 201, code, "%v", out)
+	assert.Equal(t, repo, out["repo"], "the resolved root is stored, not the folder that was typed")
+
+	stranger, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	mergesGit(t, stranger, "init", "-q", "-b", "main")
+	code, _ = g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "Stranger", "repo": stranger})
+	assert.Equal(t, 400, code, "a repository no team works in is refused")
+	code, _ = g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "Nowhere", "repo": filepath.Join(t.TempDir(), "missing")})
+	assert.Equal(t, 400, code)
+	code, _ = g.do("operator", "PATCH", "/api/merges/queues/"+queueID(int64(out["id"].(float64))), map[string]any{"repo": stranger})
+	assert.Equal(t, 400, code, "an edit is held to the same rule")
+}
+
+func TestMergeQueueDefsAnOrchestratorFeedsItsOwnTeamOnlyAndEachChangeIsPosted(t *testing.T) {
+	g := newQueueDefRig(t)
+	g.subscribe("alpha", "The Orchestrator", "Orchestrator", true)
+	repo := g.repoOf("alpha")
+	code, out := g.do("token:The Orchestrator", "POST", "/api/merges/queues", map[string]any{"name": "Main", "repo": repo, "teams": []string{"alpha", "beta"}})
+	assert.Equal(t, 403, code, "another team's tasks are the Operator's to add")
+	assert.Equal(t, "own_team_only", out["code"])
+	code, out = g.do("token:The Orchestrator", "POST", "/api/merges/queues", map[string]any{"name": "Main", "repo": repo, "teams": []string{"alpha"}})
+	require.Equal(t, 201, code, "%v", out)
+	path := "/api/merges/queues/" + queueID(int64(out["id"].(float64)))
+	code, _ = g.do("token:The Orchestrator", "PATCH", path, map[string]any{"teams": []string{"alpha", "beta"}})
+	assert.Equal(t, 403, code)
+	code, _ = g.do("token:The Orchestrator", "PATCH", path, map[string]any{"teams": []string{}})
+	assert.Equal(t, 403, code, "no team named would mean every team")
+	code, out = g.do("operator", "PATCH", path, map[string]any{"teams": []string{"alpha", "beta"}})
+	require.Equal(t, 200, code, "%v", out)
+	assert.Equal(t, []any{"alpha", "beta"}, out["teams"], "the Operator may")
+	code, _ = g.do("token:The Orchestrator", "PATCH", path, map[string]any{"name": "Renamed"})
+	assert.Equal(t, 200, code, "an edit that leaves the teams alone is fine")
+
+	msgs, err := g.bs.ListMessages(context.Background(), "alpha", 50, 0, 0)
+	require.NoError(t, err)
+	var texts []string
+	for _, m := range msgs {
+		texts = append(texts, m.Content)
+	}
+	joined := strings.Join(texts, "\n")
+	assert.Contains(t, joined, "[Coral] The Orchestrator created the merge queue \"Main\"")
+	assert.Contains(t, joined, "[Coral] Operator changed the merge queue")
 }
