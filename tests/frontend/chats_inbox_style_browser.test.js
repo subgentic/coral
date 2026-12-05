@@ -44,7 +44,7 @@ const RAW_WORDS = 'coral://artifacts/b6b022404732921e6f21e129fd42c63d216dbc79cd2
                     const info = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => { const q = s => [...r.querySelectorAll(s)], vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
                         const labels = q('.dt-td').map(td => getComputedStyle(td, '::before').content).filter(c => !/^(none|normal)$/.test(c));
                         const fills = q('.dt-td').filter(td => vis(td) && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(td).backgroundColor)).map(td => td.dataset.key + ':' + getComputedStyle(td).backgroundColor);
-                        const b = r.querySelector('button.dt-primary'); const ac = r.querySelector('.dt-chat-flags'), star = r.querySelector('.dt-flag-on'); return { title: b ? b.textContent.trim().replace(/^Unread/, '').trim() : '', actions: !ac ? 'none' : (star ? getComputedStyle(star).opacity : getComputedStyle(ac.querySelector('.dt-flag')).opacity) === '0' ? 'hidden' : 'shown', h: Math.round(r.getBoundingClientRect().height), labels, fills, text: r.textContent.replace(/\\s+/g, ' ').trim() }; })`);
+                        const b = r.querySelector('button.dt-primary'); const mt = r.querySelector('.ir-native-meta'), tt = r.querySelector('.ir-native-title'), metaTopRight = !!mt && !!tt && Math.abs(mt.getBoundingClientRect().top - tt.getBoundingClientRect().top) < 14 && mt.getBoundingClientRect().left > tt.getBoundingClientRect().left + 200; const ac = r.querySelector('.dt-chat-flags'), star = r.querySelector('.dt-flag-on'); return { metaTopRight, title: b ? b.textContent.trim().replace(/^Unread/, '').trim() : '', actions: !ac ? 'none' : (star ? getComputedStyle(star).opacity : getComputedStyle(ac.querySelector('.dt-flag')).opacity) === '0' ? 'hidden' : 'shown', h: Math.round(r.getBoundingClientRect().height), labels, fills, text: r.textContent.replace(/\\s+/g, ' ').trim() }; })`);
                     const ctx = at + theme + ': ' + JSON.stringify(info);
                     assert.equal(info.length, 4, ctx);
                     assert.ok(info.every(r => !/coral:/.test(r.text)), 'no raw attachment link in a row: ' + ctx);
@@ -54,7 +54,7 @@ const RAW_WORDS = 'coral://artifacts/b6b022404732921e6f21e129fd42c63d216dbc79cd2
                         assert.ok(info.every(r => r.labels.length === 0), 'no visible field label (Agent:, Team:, Star, archive...): ' + ctx);
                         assert.ok(info.every(r => r.fills.length === 0), 'no grey fill on a cell: ' + ctx);
                         if (size === 'compact') assert.ok(info.every(r => r.h <= 40), 'Compact: one line: ' + ctx);
-                        else assert.ok(info.every(r => r.h <= 100), 'Normal: title line and the muted line: ' + ctx);
+                        else assert.ok(info.every(r => r.h <= 80 && r.metaTopRight), 'Normal: the agent and team are at the top right of the row, on the title line: ' + ctx);
                         assert.deepEqual(info.map(r => r.actions), size === 'compact' ? ['hidden', 'hidden', 'shown', 'hidden'] : ['hidden', 'hidden', 'shown', 'hidden'], 'the row actions wait for the hover, a starred chat keeps its star: ' + ctx);
                     }
                 }
