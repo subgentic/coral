@@ -1,6 +1,6 @@
 // The shared Inbox row's browser checks (goal #347, task #22404; static/inbox_row.js, spec v5 section 13), one set for every view that draws it (Needs you, Activity, Saved, Artifacts, Goals):
 //   readRowsJs(scope)            an expression: each shown .ir-row in scope with its slot boxes
-//   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 30 px a level
+//   assertLinedUp(rows, at, o)   desktop: R4 ends, R3 pill ends and R2 centres are equal on every row (±1 px); R3 is the list's status width; each title stops before the right side; kind at base + 28 px a level
 //   assertHover(o)               desktop: a hover on sel shows its worded actions at the shared right inset below the title, the ⋯ last on that line at the right inset (the Operator, task #24184), none clipped; no row and no slot moves; status and time stay, a table row's too; team, agent, star and fold still hit-testable; a star hidden at rest shows in its own slot
 //   assertFocusSwap(o)           the same swap by keyboard focus; Tab from the row reaches every action
 //   assertSameHeight(rows, at)  desktop: every item row of words alone (no body, at most 2 lines under the title, none wrapped) is one height, borders aside, list and table rows apart; rows with equal content have equal height. Goal group heads (a fold, no bar) are exempt (task #22901); a Needs you goal head (.nl-goal) is held to its own height, o.goalHead (task #23867)
@@ -29,11 +29,11 @@ function assertLinedUp(rows, at = '', { statusW = 114 } = {}) {
     const same = (vals, what) => { const v = vals.filter(x => x != null); if (v.length < 2) return; assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${at}${what} line up on every row ` + JSON.stringify(v)); };
     same(rows.map(r => r.time), 'the times (R4) end'); same(rows.map(r => r.pill), 'the status pills (R3) end'); same(rows.map(r => r.agent), 'the agent circles (R2)');
     const kindAt = r => r.kind + (r.boxShift || 0); // a goal's head without a box sits that much further left, in the box column (task #24167): its levels count from where its box would be
-    const base = Math.min(...rows.filter(r => r.kind != null).map(r => kindAt(r) - 30 * r.depth)); // a list of one kind hides that kind's icon (task #22765): the levels are counted from the rows that still show one
+    const base = Math.min(...rows.filter(r => r.kind != null).map(r => kindAt(r) - 28 * r.depth)); // a list of one kind hides that kind's icon (task #22765): the levels are counted from the rows that still show one
     for (const r of rows) {
         assert.ok(r.status && Math.abs(r.status[1] - r.status[0] - statusW) <= 1, `${at}${r.title}: R3 is ${statusW} px ` + JSON.stringify(r));
         assert.ok(r.titleR <= (r.team ?? r.agent ?? r.status[0]) + 1, `${at}${r.title}: its title stops before the right side ` + JSON.stringify(r));
-        if (Number.isFinite(base) && r.kind != null) assert.ok(Math.abs(kindAt(r) - base - 30 * r.depth) <= 1, `${at}${r.title}: ${r.depth} levels in, 30 px each ` + JSON.stringify(r));
+        if (Number.isFinite(base) && r.kind != null) assert.ok(Math.abs(kindAt(r) - base - 28 * r.depth) <= 1, `${at}${r.title}: ${r.depth} levels in, 28 px each ` + JSON.stringify(r));
     }
 }
 

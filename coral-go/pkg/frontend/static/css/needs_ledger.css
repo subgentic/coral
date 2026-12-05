@@ -343,7 +343,7 @@
 }
 /* a row's select box sits in its label (needs_ledger.js alias): at a mouse it is the box's own size; on a touch screen it is a 44 px target that takes no more room than the box's column */
 .needs-ledger .ir-sel > .nl-row-hit { margin: 0; align-self: center; }
-@media (pointer:coarse) { .needs-ledger .ir-list.ir-has-select .ir-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { margin-left: 7px; } } /* a touch screen centres a 16 px box in its 30 px cell (22 px on a phone, below): a goal's flag (no box, task #24167) starts where the boxes do */
+@media (pointer:coarse) and (min-width: 768px) { .needs-ledger .ir-list.ir-has-select .ir-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { margin-left: 7px; } } /* a touch tablet centres a 16 px box in its 30 px cell: a goal's flag (no box, task #24167) starts where ungrouped boxes do; phones stay flush left at rest and shift 3 px in Select mode below (task #24426) */
 @media (pointer:coarse) and (max-width: 767px) { .needs-ledger .ir-list.ir-selecting .ir-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { margin-left: 3px; } }
 @media (pointer:coarse) { .needs-ledger .ir-sel > .nl-row-hit { justify-content: center; align-items: center; margin: -11px; } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .needs-ledger .ir-list[class] .ir-row:has(> .ir-kind > .material-icons) { --ir-kind-w: max(27px, calc(var(--icon-size) + 4px)); } } /* a phone's row with a font glyph (a question, a proposal) widens its kind column with large text: at 32 px text the glyph is 36 px and the title clears it (inbox_phone_edge, task #22535); a file's 18 px SVG keeps 27 px */
@@ -386,7 +386,7 @@
 
 /* A group head is the organization around the items, not what is needed: its title (goal, team, agent or not tied) and its count are muted and regular, like its #id; the item rows below keep the strong, primary text (task #23171, the Operator). Still a link: the underline comes on hover or focus (inbox_row.css), the 44 px phone target is unchanged. */
 :root .needs-ledger .ir-row.nl-head > .ir-main > .ir-title > .ir-name, :root .needs-ledger .ir-row.nl-task > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
-:root .needs-ledger .ir-row.nl-head > .ir-main > .ir-context strong, :root .needs-ledger .ir-row.nl-task > .ir-main > .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
+:root .needs-ledger .ir-row.nl-head > .ir-main .ir-context strong, :root .needs-ledger .ir-row.nl-task > .ir-main .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
 /* The story under a task row (tasks #23124, #23204, #23216): its text and 'Show earlier' start on the task's number, the row's own indent (the brief's 14px, then select, rail and kind columns); the list's rule hangs left of the text */
 .nl-story .thread-story { padding-inline-start: calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
 .nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }

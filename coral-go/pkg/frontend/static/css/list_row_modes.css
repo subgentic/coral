@@ -13,13 +13,13 @@
     .ir-list-modes .ir-mode-row > .ir-side > .ir-time { top: 0; right: 2px; margin-top: 0; }
     .ir-list-modes .ir-mode-row .ir-main > .ir-title > .ir-name .ir-id { display: inline; }
 }
-.ir-list-modes .ir-mode-namecell { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.ir-list-modes .ir-mode-namecell { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .ir-list-modes .ir-mode-namecell > .ir-name { flex: 1 1 100%; min-width: 0; }
-.ir-list-modes .ir-mode-namecell > :is(.ir-ver,.ir-title-meta) { font-size: var(--fs-ledger-meta); color: var(--text-secondary); }
+.ir-list-modes .ir-mode-namecell > :is(.ir-ver,.ir-title-meta) { font-size: var(--fs-ledger-meta); color: var(--text-secondary); margin-left: 0; }
 @media (min-width: 768px) and (pointer: fine) {
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell { flex-wrap: nowrap; }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-name { flex: 1 1 auto; min-width: 0; }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > :is(.ir-ver,.ir-title-meta) { display: inline-flex; flex: none; max-width: 40%; overflow: hidden; }
+.ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell { flex-wrap: nowrap; }
+.ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-ver { flex: none; white-space: nowrap; }
 }
 :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) {
     display: flex; position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
