@@ -55,8 +55,9 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal').length === 2`, 'All tasks grouped by both goals');
         const heads = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
         assert.ok(heads.length === 2 && /Habit tracker/.test(heads[0]) && /reminders/.test(heads[1]), 'the tasks are grouped by goal: ' + JSON.stringify(heads));
-        // grouped under goal heads the Goal column is gone (the head says it): each head leads with the goal's number, so near-identical names differ at the start
-        assert.ok(heads.every(h => /#\d+/.test(h.slice(0, 12))) && new Set(heads.map(h => (h.match(/#\d+/) || [])[0])).size === 2, 'the goal heads lead with the number: ' + JSON.stringify(heads));
+        // Grouped heads retain the exact goal identity separately from their title in shared modes.
+        const ids = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal .ir-id')].map(n => n.textContent.trim())`);
+        assert.deepEqual(ids, [`goal #${g1}`, `goal #${g2}`], 'both goal heads retain their separate goal number after the title');
         console.log('PASS after a second goal: All retains finished goals and tasks grouped by goal');
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

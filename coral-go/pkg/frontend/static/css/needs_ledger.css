@@ -388,7 +388,7 @@
 :root .needs-ledger .ir-row.nl-head > .ir-main > .ir-title > .ir-name, :root .needs-ledger .ir-row.nl-task > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
 :root .needs-ledger .ir-row.nl-head > .ir-main .ir-context strong, :root .needs-ledger .ir-row.nl-task > .ir-main .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
 /* The story under a task row (tasks #23124, #23204, #23216): its text and 'Show earlier' start on the task's number, the row's own indent (the brief's 14px, then select, rail and kind columns); the list's rule hangs left of the text */
-.nl-story .thread-story { padding-inline-start: calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+.nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
 .nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }
 @media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); } }
 

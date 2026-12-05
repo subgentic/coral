@@ -25,8 +25,8 @@ const AGENTS = [
     const PARTS = ['.dt-mail-lead', '.dt-mail-avatar', '.dt-mail-title', '.dt-mail-snippet', '.dt-mail-time'];
     const WHOLE = `(trs => trs.every(tr => ${JSON.stringify(PARTS)}.every(s => tr.querySelector(s))))`;
     const rows = () => ev(`(async () => { for (let k = 0; k < 250 && !${WHOLE}([...document.querySelectorAll('${T} tr.dt-mailed')]); k++) await new Promise(r => setTimeout(r, 20)); return [...document.querySelectorAll('${T} tr.dt-mailed')].map(tr => { const r = e => e && e.getBoundingClientRect(), q = s => tr.querySelector(s), box = r(tr);
-        return { h: Math.round(box.height), lead: Math.round(r(q('.dt-mail-lead')).height), leadW: Math.round(r(q('.dt-mail-lead')).width), avatar: Math.round(r(q('.dt-mail-avatar')).width), title: q('.dt-mail-title').textContent, snippet: q('.dt-mail-snippet').textContent, ask: q('.dt-mail-ask') && q('.dt-mail-ask').textContent,
-            dismiss:!!q('.inbox-single-action .inbox-dismiss'),footerBelow:!!q('.inbox-mail-footer')&&r(q('.inbox-mail-footer')).top>=r(q('.dt-mail-title')).bottom,more: !!q('.dt-mail-more'), time: q('.dt-mail-time').textContent, bold: getComputedStyle(q('.dt-mail-title')).fontWeight, dot: !!q('.dt-mail-dot'), sameLine: Math.abs(r(q('.dt-mail-title')).top - r(q('.dt-mail-snippet')).top) < 4, timeRight: Math.round(box.right - r(q('.dt-mail-time')).right), open: !!q('button.dt-mail-open') }; }); })()`);
+        return { expectedHeight: Math.max(73, Math.round(r(q('.dt-mail-text')).height) + 20), h: Math.round(box.height), lead: Math.round(r(q('.dt-mail-lead')).height), leadW: Math.round(r(q('.dt-mail-lead')).width), avatar: Math.round(r(q('.dt-mail-avatar')).width), title: q('.dt-mail-title').textContent, snippet: q('.dt-mail-snippet').textContent, ask: q('.dt-mail-ask') && q('.dt-mail-ask').textContent,
+            dismiss:!!q('.inbox-single-action .inbox-dismiss'),footerBelow:!!q('.inbox-mail-footer')&&r(q('.inbox-mail-footer')).top>=r(q('.dt-mail-title')).bottom,more: !!q('.dt-mail-more'), time: q('.dt-mail-time').textContent, bold: getComputedStyle(q('.dt-mail-title')).fontWeight, dot: !!q('.dt-mail-dot'), stacked: r(q('.dt-mail-snippet')).top >= r(q('.dt-mail-title')).bottom, sameLine: Math.abs(r(q('.dt-mail-title')).top - r(q('.dt-mail-snippet')).top) < 4, timeRight: Math.round(box.right - r(q('.dt-mail-time')).right), open: !!q('button.dt-mail-open') }; }); })()`);
     try {
         await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true], [412, 915, true], [360, 780, true]]) {
@@ -101,7 +101,7 @@ const AGENTS = [
             await waitFor(`document.querySelectorAll('${T} tr.dt-mailed').length === 3`, at + 'the three tasks as mail rows', 10000);
             r = await rows();
             for (const x of r) {
-                assert.ok(x.h === 56 && !x.ask && !x.dot && x.sameLine && x.leadW >= 44 && x.open, at + 'a task is one 56 px line exactly, no dot ' + JSON.stringify(x));
+                assert.ok(x.h === x.expectedHeight && !x.ask && !x.dot && x.stacked && x.leadW >= 44 && x.open, at + 'a task uses the Normal stack at least 72px plus its 1px divider, growing only for wrapped content, no unread dot ' + JSON.stringify(x));
                 assert.ok(x.bold <= 500, at + 'no unread bold where nothing is unread ' + JSON.stringify(x));
             }
             assert.deepEqual(r.map(x => x.snippet), ['Queued', 'In progress', 'In review'], at + 'the state is the first words');
@@ -110,7 +110,7 @@ const AGENTS = [
             await readAs('0');
             await showTasks('the three tasks again, unread');
             r = await rows();
-            for (const x of r) assert.ok(x.h === 56 && x.dot && x.bold >= 600 && x.sameLine, at + 'an unread task is still one 56 px line, with the dot and the title at 600 ' + JSON.stringify(x));
+            for (const x of r) assert.ok(x.h === x.expectedHeight && x.dot && x.bold >= 600 && x.stacked, at + 'an unread task keeps the Normal stack at least 72px plus its 1px divider, growing only for wrapped content, with the dot and the title at 600 ' + JSON.stringify(x));
             assert.deepEqual(r.map(x => x.h), readHeights, at + 'an unread row is exactly as tall as a read one');
             await readAs('Date.now() + 1e10');
             await showTasks('the three tasks read again');
@@ -131,7 +131,7 @@ const AGENTS = [
             const CLIP = `(() => [...document.querySelectorAll('${T} tr.dt-mailed')].map(tr => { const t = tr.querySelector('.dt-mail-time').getBoundingClientRect(), r = tr.getBoundingClientRect(), w = tr.querySelector('.dt-mail-time').scrollWidth; return { gap: Math.round(innerWidth - t.right), rowRight: Math.round(r.right), clipped: w > Math.ceil(t.width) }; }))()`;
             const clip = await ev(CLIP);
             assert.ok(clip.every(x => x.gap >= 12 && x.rowRight <= w && !x.clipped), at + 'the time keeps the 12 px right padding and is never cut, under the selection tint too ' + JSON.stringify(clip));
-            assert.ok(edge.left === 0 && edge.right === 0 && edge.border === '0px' && !edge.sort, at + 'the rows run edge to edge, no card, no Sort row ' + JSON.stringify(edge));
+            assert.ok(edge.left === 0 && edge.right === 0 && edge.border === '0px' && edge.sort, at + 'the Normal rows run edge to edge, with their Sort bar and no card ' + JSON.stringify(edge));
             assert.ok(r.every(x => /^(now|\d+m|\d+:\d\d\s?[AP]M|Yesterday|[A-Z][a-z]{2}( \d+(, \d{4})?)?)$/.test(x.time)), at + 'short times ' + JSON.stringify(r.map(x => x.time)));
             assert.deepEqual(r.map(x => x.title), ['Pick the release date', 'Check <img src=x onerror="window.__pwn=1"> the logo', 'Approve the budget'], at + 'the titles, as text');
             assert.equal(await ev(`window.__pwn`), undefined, at + 'a title is text, never markup');

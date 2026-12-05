@@ -117,6 +117,11 @@ async function load(key) {
             if (r.status === 401 || r.status === 403 || (r.status === 404 && server !== 'local')) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             m.data = await r.json(); m.status = 'ok';
+            // Activity-only teams must remain selectable after the tab's Team
+            // control moved into the shared page bar (they may have no spend).
+            const { addTeams } = await importOnce('./analytics_limit_waits.js');
+            if (seq !== m.seq) return;
+            addTeams((m.data.counts?.teams || []).map(t => t.team));
         } else {
             if (!m.team) { m.status = 'noteam'; m.data = null; draw(key); return; }
             const { server, name } = splitKey(m.team);

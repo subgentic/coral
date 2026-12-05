@@ -20,6 +20,9 @@ new MutationObserver(syncAll).observe(document.documentElement, { attributes: tr
 window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 window.addEventListener('coral:row-size', syncAll);
 export function mount(box, { columns, kind, layout }) {
+    // Agent dock tasks already own a one-line renderer; these modes are for list pages.
+    // Its caller marks the rows synchronously before this lazy mount runs.
+    if (box.querySelector('[data-on-click="task-open"],[data-on-click="task-subagent-open"]')) return { draw() {} };
     models.set(box, { layout, numeric: kind === 'numeric' }); views.add(new WeakRef(box));
     if (kind === 'numeric') { box.classList.add('dt-number-modes'); sync(box); return { draw: () => sync(box) }; }
     box.classList.add('dt-row-modes');
