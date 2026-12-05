@@ -87,7 +87,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
-            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto and with no flag (task #24470): ` + JSON.stringify(onCodex.agents[0]));
+            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto, as its flags (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
             await button('Launch');
