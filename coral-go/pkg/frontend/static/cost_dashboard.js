@@ -272,7 +272,7 @@ async function _refreshCallMetrics(period, hours) {
         if (!st.sort) st.sort = { key: 'calls', dir: 'desc' };
         const dash = v => v || '—';
         _callsPhone = isPhoneLayout();
-        el.append(dataTable({ label: 'Tool and API calls', fold: 'labeled', scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
+        el.append(dataTable({ rowModes: 'numeric', label: 'Tool and API calls', fold: 'labeled', scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
             { key: 'operation', label: 'Operation', sort: true, tone: 'primary', field: 'operation' },
             { key: 'call_type', label: 'Type', sort: true, field: 'call_type' },
             { key: 'agent', label: 'Agent', sort: true, sortValue: r => r.agent_name || '', cell: r => (r.agent_name ? nameSpan(r.agent_name, { board: r.board_name || '' }) : dash(r.agent_name)) },
@@ -654,7 +654,7 @@ function _drawTable(container, table, columns, rows, empty, extra) {
     if (!st.sort) st.sort = { key: 'cost_usd', dir: 'desc' };
     _drawn[table] = { container, columns, rows, empty, extra, phone: isPhoneLayout() };
     if (!rows.length) { emptyState(container, empty || noDataWords(_period()), 'empty-state'); return; }
-    const t = dataTable({ label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
+    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
     container.replaceChildren(t.el);
     if (SERIES_VIEWS[table]) _drawSeries(table); // the line under the chart compares its total with these rows
 }

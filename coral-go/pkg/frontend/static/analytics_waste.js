@@ -56,7 +56,7 @@ export function wasteCard(m) {
         { key: 'expiries', label: 'Cache expiries', cell: r => num(r.expiries), align: 'end' },
         { key: 'compactions', label: 'Idle compactions', cell: r => num(r.compactions), align: 'end' },
     ];
-    const table = dataTable({
+    const table = dataTable({ rowModes: 'numeric',
         label: 'Waste per agent', columns: cols, rows: m.rows, rowKey: r => r.agent, keepOrder: true, fold: 'labeled', bare: true, state: state.table,
         empty: { line: 'No agent used input in this range.' },
     });

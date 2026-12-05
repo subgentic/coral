@@ -39,3 +39,6 @@
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-group, .dt-story-row, .dt-detail) { display: block; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-group, .dt-story-row, .dt-detail) > :is(td, th) { display: block; width: 100%; box-sizing: border-box; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-detail, .dt-story-row)[hidden] { display: none; }
+/* Numbers keep table semantics and every figure in either mode. */
+.dt-number-modes.dt-number-normal .dt-row > td { height: 72px; box-sizing: border-box; }
+.dt-number-modes:not(.dt-number-normal) .dt-row > td { height: 38px; box-sizing: border-box; }

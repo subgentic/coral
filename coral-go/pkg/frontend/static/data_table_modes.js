@@ -8,7 +8,7 @@ const views = new Set(), models = new WeakMap();
 const normal = () => isPhoneLayout() || document.documentElement.dataset.rowSize !== 'compact';
 function sync(box) {
     const m = models.get(box); if (!m) return;
-    box.classList.toggle('dt-mode-normal', normal());
+    box.classList.toggle(m.numeric ? 'dt-number-normal' : 'dt-mode-normal', normal());
     m.layout();
 }
 function syncAll() {
@@ -17,7 +17,8 @@ function syncAll() {
 new MutationObserver(syncAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
 window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 export function mount(box, { columns, kind, layout }) {
-    models.set(box, { layout }); views.add(new WeakRef(box));
+    models.set(box, { layout, numeric: kind === 'numeric' }); views.add(new WeakRef(box));
+    if (kind === 'numeric') { box.classList.add('dt-number-modes'); sync(box); return { draw: () => sync(box) }; }
     box.classList.add('dt-row-modes');
     const primary = columns.find(c => c.primary) || columns.find(c => c.width === 'grow') || columns[0];
     const status = columns.find(c => /^(state|status|result)$/.test(c.key));
