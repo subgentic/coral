@@ -53,7 +53,7 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 		now = h.now()
 	}
 	since := now.AddDate(0, 0, -days)
-	rows, err := h.ts.GetUsageSummaryByAgentBoard(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), team)
+	rows, err := h.ts.GetUsageSummaryByAgentBoardUntil(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), "", team) // the input as recorded: the Waste figures are the same as before Codex's cache was taken out of the Cost views (task #24401)
 	if err != nil {
 		errInternalServer(w, "the read failed")
 		return
