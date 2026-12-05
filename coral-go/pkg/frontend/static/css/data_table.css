@@ -61,6 +61,10 @@
 .dt-box { border: 1px solid var(--table-outer); border-radius: var(--table-radius); background: var(--table-bg); box-shadow: var(--card-shadow); overflow-x: clip; container: dt / inline-size; } /* clip, not auto: a scroll box here would keep the sticky header from sticking to the page */
 .dt-box.dt-scroll { overflow-x: auto; --dt-fade: color-mix(in srgb, var(--text-primary) 16%, transparent); background: linear-gradient(to right, var(--table-bg) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(to left, var(--table-bg) 30%, transparent) right / 24px 100% no-repeat local, linear-gradient(to right, var(--dt-fade), transparent) left / 12px 100% no-repeat scroll, linear-gradient(to left, var(--dt-fade), transparent) right / 12px 100% no-repeat scroll, var(--table-bg); } /* a wide table: the shade at an edge says there is more that way */
 .dt-box.dt-bare { border: 0; border-radius: 0; background: none; box-shadow: none; } /* a table that is a column of its page (a goal's tasks): no card around it */
+.an-card .dt-box.dt-bare { --table-pad-x: 4px; } /* a bare table inside an Analytics card (task #24410): tight columns, the first and last on the card's own edges */
+.an-card .dt-box.dt-bare .dt-table th { background: none; letter-spacing: 0; }
+.an-card .dt-box.dt-bare .dt-table th:first-child, .an-card .dt-box.dt-bare .dt-table td:first-child { padding-left: 0; }
+.an-card .dt-box.dt-bare .dt-table th:last-child, .an-card .dt-box.dt-bare .dt-table td:last-child { padding-right: 0; }
 .dt-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .dt-table th { position: sticky; top: 0; z-index: 1; background: var(--table-head-bg); border-bottom: 1px solid var(--table-outer); padding: 8px var(--table-pad-x); text-align: left; font-size: var(--table-head-size); font-weight: var(--table-head-weight); letter-spacing: var(--table-head-track); text-transform: uppercase; color: var(--table-head-color); white-space: nowrap; }
 .dt-table th.dt-end, .dt-table td.dt-end { text-align: right; }
@@ -751,3 +755,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 :root #group-table-view .inbox-starred-folder .dt-td[data-key="flags"] { text-align: end; } :root #group-table-view .inbox-starred-folder .dt-chat-flags { flex-direction: row-reverse; }
 @media (max-width: 767px) { #group-table-view[data-group^="hub-inbox:"] .inbox-starred-folder .dt-box { margin-inline: 0; border-inline: 0; border-radius: 0; } }
 @media (max-width: 767px) { :root #group-table-view .inbox-starred-folder .dt-table { table-layout: auto !important; } }
+.an-card .dt-box.dt-bare.dt-fold-labeled.dt-folded tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; row-gap: 2px; } /* folded in a card: the name on its own line, then the figures two to a line, each label at the left and its figure at the right (task #24410) */
+.an-card .dt-box.dt-bare.dt-fold-labeled.dt-folded td.dt-tone-primary { grid-column: 1 / -1; font-weight: var(--fw-title); }
+.an-card .dt-box.dt-bare.dt-fold-labeled.dt-folded td:not(.dt-tone-primary) { justify-content: space-between; align-items: baseline; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.an-card .dt-box.dt-bare.dt-fold-labeled.dt-folded td:not(.dt-tone-primary)::before { color: var(--text-secondary); }

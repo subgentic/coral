@@ -1,27 +1,16 @@
 /* The Analytics tabs Usage, Operator interaction and Team communication (#11222). Loads with analytics_tabs.js, not at start. Only Coral's own tokens; series colours are --viz-1 to --viz-7 and the neutral one. */
-.atab { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.atab-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
-.atab-field { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-base); color: var(--text-muted); }
+.atab { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.atab-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-height: 34px; } /* the row of the tab's own choices, under the title (task #24410) */
+.atab > .an-tiles, .atab > .an-row { margin: 0; }
+.atab-field { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-secondary); }
 .atab-field select { min-height: 32px; }
 .atab-say { margin: 0; color: var(--text-secondary); }
 .atab-pending { margin: 0; padding: 10px 12px; border: 1px dashed var(--warning); border-radius: var(--radius-lg); color: var(--text-secondary); }
 .atab-pending b { color: var(--warning-text); }
 
-.atab-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 10px; }
-.atab-kpi { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.atab-kpi-pending { border-style: dashed; border-color: var(--warning); }
-.atab-kpi-k { font-size: var(--fs-sm); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
-.atab-kpi-v { font-size: var(--fs-2xl); font-weight: var(--fw-strong); line-height: var(--lh-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.atab-kpi-d { font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-.atab-kpi-n { font-size: var(--fs-sm); color: var(--text-muted); }
 .atab-good { color: var(--success-text); }
 .atab-bad { color: var(--error-text); }
-.atab-flat { color: var(--text-muted); }
 
-.atab-row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; }
-.atab-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--bg-primary); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); }
-.atab-h { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-.atab-h small { font-weight: var(--fw-regular); font-size: var(--fs-base); color: var(--text-muted); }
 .atab-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .atab-axis { fill: var(--text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .atab-grid { stroke: var(--border); stroke-width: .7; }
@@ -61,9 +50,7 @@
 .atab-mx-c { --mix: 0%; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); font-variant-numeric: tabular-nums; color: var(--text-primary); background: color-mix(in srgb, var(--accent) var(--mix), var(--bg-secondary)); }
 
 @media (max-width: 760px) {
-    .atab-row2 { grid-template-columns: 1fr; }
     .atab-filters .field,     .atab-rank { grid-template-columns: minmax(5.5rem, 8rem) 1fr auto; min-height: 44px; }
-        .atab-kpis { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) { .atab-rank-fill { transition: width .15s; } }
 
@@ -71,6 +58,16 @@
 .atab-drill { align-self: flex-start; }
 .atab-trend { display: flex; flex-direction: column; gap: 8px; }
 
-/* The Tasks view (#17206): a table's name cell carries the line's swatch; the review-tasks switch sits with the other filters. */
-.atab-tname { display: inline-flex; align-items: center; gap: 6px; }
+/* The Tasks view (#17206): the review-tasks switch sits with the other choices. */
 .atab-check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--text-secondary); }
+/* A card header's day picker (task #24410): small arrows round the day's words, 44 px on a phone */
+.an-days { flex-wrap: nowrap; gap: 6px; }
+.an-days .atab-day-say { flex: 0 1 auto; font-size: var(--fs-base); color: var(--text-primary); white-space: nowrap; }
+/* A figure and its words inside a card (Autonomy, task #24410) */
+.an-stat { display: flex; flex-direction: column; gap: 1px; }
+.an-stat b { font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.an-stat span { font-size: var(--fs-sm); color: var(--text-muted); }
+.an-note { font-size: var(--fs-sm); color: var(--text-muted); } /* a count line under a chart (task #24410) */
+.an-card .atab-rank { font-size: var(--fs-base); } /* Who needs the Operator: names at the card's text size, the figures smaller (task #24410) */
+.atab-spread-lines { margin: 0; padding: 0 0 0 1.1em; font-size: var(--fs-sm); line-height: var(--lh-body); } /* the three results under the table, at the note size (task #24410) */
+.atab-filters .atab-check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: var(--fs-base); font-weight: var(--fw-medium); color: var(--text-primary); } /* the mock: a small checkbox beside Group by */

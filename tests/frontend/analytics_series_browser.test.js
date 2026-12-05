@@ -73,11 +73,11 @@ const series = (rows, key) => Array.from({ length: 24 }, (_, h) => ({ cost_usd: 
         await setTheme(ev, 'dark');
         console.log('1b. The Overview: the change against the period before, cost by team stacked');
         await view('overview');
-        await waitFor(`document.querySelectorAll('#cost-series-overview .viz-fill').length === 8 && /^\\+100%$/.test(document.getElementById('cost-change-cost').textContent)`, 'the stacked chart and the change lines', 12000);
-        const ov = await ev(`({ cost: document.getElementById('cost-change-cost').textContent, sub: document.getElementById('cost-range-line').textContent.replace(/\\s+/g, ' ').trim(), input: document.getElementById('cost-change-input').textContent, legend: document.querySelectorAll('#cost-series-overview .viz-legend-btn').length, hidden: document.querySelector('#cost-series-overview .viz-svg').getAttribute('aria-hidden'), title: document.querySelector('#cost-series-overview .viz-title').textContent })`);
-        assert.equal(ov.cost, '+100%', JSON.stringify(ov)); assert.equal(ov.input, '+100%'); assert.match(ov.sub, /^Last 24 hours \u00b7 Change against the prior 24 hours/, 'the comparison is said once, in the subtitle: ' + ov.sub); assert.equal(ov.legend, 8); assert.equal(ov.hidden, 'true'); assert.match(ov.title, /^Cost each hour, stacked by team/);
+        await waitFor(`document.querySelectorAll('#cost-series-overview .viz-fill').length === 8 && /^\u25b2 100%$/.test(document.getElementById('cost-change-cost').textContent)`, 'the stacked chart and the change lines', 12000);
+        const ov = await ev(`({ cost: document.getElementById('cost-change-cost').textContent, sub: document.getElementById('cost-range-line').textContent.replace(/\\s+/g, ' ').trim(), input: document.getElementById('cost-change-input').textContent, legend: document.querySelectorAll('#cost-series-overview .viz-legend-btn').length, hidden: document.querySelector('#cost-series-overview .viz-svg').getAttribute('aria-hidden'), title: document.querySelector('#cost-series-overview .viz-ov').getAttribute('aria-label') })`);
+        assert.equal(ov.cost, '\u25b2 100%', JSON.stringify(ov)); assert.equal(ov.input, '\u25b2 100%'); // a change shows its direction (task #24410) assert.match(ov.sub, /^Last 24 hours \u00b7 Change against the prior 24 hours/, 'the comparison is said once, in the subtitle: ' + ov.sub); assert.equal(ov.legend, 8); assert.equal(ov.hidden, 'true'); assert.match(ov.title, /^Cost each hour, stacked by team/);
         assert.equal(await ev(`document.querySelectorAll('#cost-series-overview .viz-fill[opacity="1"]').length`), 8, 'every fill is at full strength until one is brought forward');
-        assert.equal(await ev(`document.getElementById('cost-change-cache-write').textContent`), '', 'a tile with nothing now and nothing before says nothing, not +100%');
+        assert.equal(await ev(`document.getElementById('cost-change-cache-write').textContent`), '', 'a tile with nothing now and nothing before says nothing, not \u25b2 100%');
         await ev(`document.getElementById('cost-series-overview').scrollIntoView({ block: 'start' }); true`); await shot('series-overview-fills'); await setTheme(ev, 'light'); await shot('series-overview-fills-light'); await setTheme(ev, 'dark'); await ev(`window.scrollTo(0, 0); true`);
         assert.equal(await ev(`document.querySelectorAll('#cost-series-overview .viz-legend-btn')[0].getAttribute('aria-label')`), "Highlight coral-go-team's line, $13.50", 'the legend button says what it does, with the name and the figure apart (#8022)');
         await ev(`document.querySelectorAll('#cost-series-overview .viz-legend-btn')[2].click(); true`);
@@ -94,15 +94,15 @@ const series = (rows, key) => Array.from({ length: 24 }, (_, h) => ({ cost_usd: 
         assert.match(await ev(`document.querySelector('#cost-series-team .viz-check').textContent`), /^✓ Totals agree/);
         assert.equal(await ev(`document.querySelector('#cost-series-team .viz-check b span').getAttribute('aria-hidden')`), 'true', 'the check mark is drawn, not read (#8022): the words say it');
         await metric('Input');
-        assert.deepEqual(await pressed(), ['Cost', 'Input']); assert.deepEqual(await titles(), ['Cost, running total', 'Input, running total'], 'several metrics, several rows: a chart for each');
+        assert.deepEqual(await pressed(), ['Cost', 'Input']); assert.deepEqual(await titles(), ['Cost by team', 'Input by team'], 'several metrics, several rows: a chart for each, titled as the mock (the Show switch says running total or each hour)');
         assert.match(await ev(`document.querySelector('#cost-series-team .viz-check').textContent`), /^✓ Totals agree The table's rows add up to what each chart ends on \(Cost and Input\)/);
         await metric('Cost');
         assert.deepEqual(await pressed(), ['Input']); assert.match(await ev(`document.querySelector('#cost-series-team .viz-check').textContent`), /^✓ Totals agree/);
         await metric('Input'); assert.deepEqual(await pressed(), ['Input'], 'the last metric stays on');
         await metric('Requests'); await metric('Input');
-        assert.deepEqual(await titles(), ['Requests, running total']); assert.equal(await ev(`!!document.querySelector('#cost-series-team .viz-check')`), false, 'By team has no Requests column: no claim');
+        assert.deepEqual(await titles(), ['Requests by team']); assert.equal(await ev(`!!document.querySelector('#cost-series-team .viz-check')`), false, 'By team has no Requests column: no claim');
         await ev(`[...document.querySelectorAll('#cost-series-team .viz-seg')[1].querySelectorAll('button')].find(b => /^Each/.test(b.textContent)).click(); true`);
-        assert.deepEqual(await titles(), ['Requests, each hour']);
+        assert.deepEqual(await titles(), ['Requests by team']); assert.match(await ev(`[...document.querySelectorAll('#cost-series-team .viz-seg')[1].querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent).join()`), /^Each/, 'the Show switch says each hour');
         await metric('Cost'); await metric('Requests');
         console.log('   ✓');
 
@@ -191,9 +191,9 @@ const series = (rows, key) => Array.from({ length: 24 }, (_, h) => ({ cost_usd: 
                 return Promise.resolve(new Response(JSON.stringify({ interval: '1h', group_by: 'team', buckets: [{ bucket: t, cost_usd: 3, input_tokens: 2, output_tokens: 2, cache_read_tokens: 0, cache_write_tokens: 0, num_requests: 2, series: [row('b-6xccqbikbn', 'phone-pass', 2), row('b-other', 'other-team', 1)] }] }), { headers: { 'content-type': 'application/json' } })); }
             return R(u, o); }; return true; })()`);
         await view('overview'); await view('team');
-        await waitFor(`[...document.querySelectorAll('#cost-series-team .viz-svg text.viz-end')].some(t => t.textContent === 'phone-pass')`, 'the end label says the team name', 10000);
-        const ends = await ev(`[...document.querySelectorAll('#cost-series-team .viz-svg text.viz-end')].map(t => t.textContent)`);
-        assert.ok(!ends.some(t => /^b-/.test(t)), 'no board id in an end label: ' + JSON.stringify(ends));
+        await waitFor(`[...document.querySelectorAll('#cost-series-team .viz-legend-name')].some(t => t.textContent === 'phone-pass')`, 'the legend under the chart says the team name (the mock names the lines in a legend, not at their ends)', 10000);
+        const ends = await ev(`[...document.querySelectorAll('#cost-series-team .viz-legend-name, #cost-series-team .viz-svg text')].map(t => t.textContent)`);
+        assert.ok(!ends.some(t => /^b-/.test(t)), 'no board id in the legend or the chart: ' + JSON.stringify(ends));
         const tipText = await ev(`(() => { const r = document.querySelector('#cost-series-team .viz-svg rect:last-of-type'); const b = r.getBoundingClientRect(); r.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + 40 })); return document.querySelector('#cost-series-team .viz-tip').textContent; })()`);
         assert.ok(/phone-pass/.test(tipText) && !/b-6xccqbikbn|b-other/.test(tipText), 'the tooltip names the team, not its board id: ' + tipText);
         console.log('   ✓');

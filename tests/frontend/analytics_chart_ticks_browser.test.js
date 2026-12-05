@@ -1,4 +1,4 @@
-// The running-total chart's money axis has no repeated tick and two agents' end labels do not overlap (#10740, Desktop #10737): with totals of about $0.019 the axis steps were $0.005, $0.01, $0.015, $0.02 and read "$0.0050, $0.01, $0.01, $0.02";
+// The running-total chart's money axis has no repeated tick and two agents' names do not overlap (end labels until task #24410; a legend under the chart since) (#10740, Desktop #10737): with totals of about $0.019 the axis steps were $0.005, $0.01, $0.015, $0.02 and read "$0.0050, $0.01, $0.01, $0.02";
 // the ticks now show as many decimals as it takes to tell them apart. Two lines that end within a cent of each other keep their labels apart. 1280 px, stubbed answers; isolated dev server over CDP.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -28,10 +28,17 @@ const MOD = `(window.__coralStatic || '/static/')`;
         await ev(`import(${MOD} + 'analytics_views.js').then(m => { m.selectView('agent'); return true; })`);
         await waitFor(`document.querySelectorAll('#cost-series-agent .viz-svg path.viz-line').length === 2`, 'the two lines', 10000);
         await sleep(500); /* sleep-ok: the chart finishes drawing */
-        const got = await ev(`(() => { const svg = document.querySelector('#cost-series-agent .viz-svg'); const money = [...svg.querySelectorAll('text.viz-axis')].map(t => t.textContent.trim()).filter(t => t.startsWith('$')); const ends = [...svg.querySelectorAll('text.viz-end')].map(t => { const r = t.getBoundingClientRect(); return { text: t.textContent, top: Math.round(r.top), bottom: Math.round(r.bottom) }; }).sort((a, b) => a.top - b.top); return { money, ends }; })()`);
+        // task #24410 (the approved mock's Cost by agent): the lines are named by a legend under the chart, each name with its total, not by end labels at the lines' right; two lines that end within a cent
+        // of each other still read apart: two legend items, side by side, neither over the other
+        const got = await ev(`(() => { const svg = document.querySelector('#cost-series-agent .viz-svg'); const money = [...svg.querySelectorAll('text.viz-axis')].map(t => t.textContent.trim()).filter(t => t.startsWith('$'));
+            const card = svg.closest('.an-card') || svg.parentElement.parentElement; const items = [...card.querySelectorAll('.viz-legend-item')].map(li => { const r = li.getBoundingClientRect(); return { text: li.textContent.trim(), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+            return { money, ends: svg.querySelectorAll('text.viz-end').length, items }; })()`);
         assert.equal(new Set(got.money).size, got.money.length, `no repeated tick on the money axis: ${JSON.stringify(got.money)}`);
-        assert.equal(got.ends.length, 2, `two end labels: ${JSON.stringify(got.ends)}`);
-        assert.ok(got.ends[1].top >= got.ends[0].bottom, `the end labels do not overlap: ${JSON.stringify(got.ends)}`);
+        assert.equal(got.ends, 0, `no end labels on the chart: the legend names the lines (${got.ends})`);
+        assert.equal(got.items.length, 2, `two legend items: ${JSON.stringify(got.items)}`);
+        assert.ok(/^Frontend Dev\$/.test(got.items[0].text) && /^QA Engineer\$/.test(got.items[1].text), `each agent's legend item has its name and its total: ${JSON.stringify(got.items)}`);
+        const [a, b] = got.items;
+        assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `the legend items do not overlap: ${JSON.stringify(got.items)}`);
         console.log('PASS chart ticks');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

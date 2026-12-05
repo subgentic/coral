@@ -1,7 +1,7 @@
 // The lines over time (#7857): the axis has a point for every interval (a time with no usage is a zero), the colours follow the ranking by cost (not the metric shown), the top 7 are their own lines and the
 // rest are one Other, a running total ends on the sum, and "Totals agree" is a comparison a float cannot break.
 import assert from 'node:assert/strict';
-import { labelsOf, axis, bucketStart, rankKeys, assignLines, buildSeries, buildMetricLines, metricUnits, METRIC_SLOT, agrees, changeText, bucketTotals, priorWord, cacheHit, bucketWindow, TOP, OTHER, METRICS } from '../../coral-go/pkg/frontend/static/analytics_series.js';
+import { labelsOf, axis, bucketStart, rankKeys, assignLines, buildSeries, buildMetricLines, metricUnits, METRIC_SLOT, agrees, changeArrow, bucketTotals, priorWord, cacheHit, bucketWindow, TOP, OTHER, METRICS } from '../../coral-go/pkg/frontend/static/analytics_series.js';
 
 const H = 3600000, t0 = Date.UTC(2026, 9, 25, 10, 0, 0);
 assert.equal(bucketStart(t0 + 1234, '1h'), t0);
@@ -47,12 +47,12 @@ assert.ok(!agrees(1, 1.01));
 assert.ok(agrees(15491800000, 15491800000.4));
 assert.deepEqual(METRICS.map(m => m.table), ['cost_usd', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens', 'requests']);
 // the change against the period before: a signed percent, never a colour, and nothing when the period before has nothing to compare with
-assert.equal(changeText(112, 100), '+12%');
-assert.equal(changeText(97, 100), '\u22123%');
-assert.equal(changeText(100, 100), '0%');
-assert.equal(changeText(5, 0), '', 'no usage before: no claim');
-assert.equal(changeText(0, 0), '');
-assert.equal(changeText(0, 10), '\u2212100%');
+assert.equal(changeArrow(112, 100), '\u25b2 12%', 'the tile line says the change with its direction (task #24410)');
+assert.equal(changeArrow(97, 100), '\u25bc 3%');
+assert.equal(changeArrow(100, 100), 'same');
+assert.equal(changeArrow(5, 0), '', 'no usage before: no claim');
+assert.equal(changeArrow(0, 0), '');
+assert.equal(changeArrow(0, 10), '\u25bc 100%');
 assert.equal(priorWord('week'), 'the prior 7 days'); assert.equal(priorWord('nothing'), 'the prior 24 hours');
 assert.deepEqual(bucketTotals([{ cost_usd: 1, input_tokens: 5, num_requests: 2 }, { cost_usd: 2.5, output_tokens: 7 }]), { cost_usd: 3.5, input_tokens: 5, output_tokens: 7, cache_read_tokens: 0, cache_write_tokens: 0, num_requests: 2 });
 // the agent drill-down: the cache hit is read / (input + read), none without input; a clicked bar is its bucket to the next one (the end exclusive, as the server reads it)

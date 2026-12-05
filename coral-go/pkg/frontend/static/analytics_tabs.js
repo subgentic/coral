@@ -17,6 +17,7 @@ await loadStyles('analytics_tabs.css');
 const V = await importOnce('./analytics_viz.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 const D = await importOnce('./analytics_tabs_data.js');
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team (task #24395): no tab has its own
+const I = await importOnce('./analytics_info.js'); // the info icons and their one modal (task #24410)
 const { machineChoices, machineLabel, machineNow, machineOnline, pickMachine, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
 const T = await importOnce('./analytics_tasks.js'); // the Tasks view (#17206)
 const Q = await importOnce('./analytics_queue.js'); // the Resource queue view (#13671) // not in the start's stylesheet: it arrives before the page is drawn (#10706)
@@ -139,7 +140,8 @@ function filterBar(key) {
     if (MACHINE_TABS.has(key) && !isCloud() && machineChoices().length > 1) bar.append(V.selectField('Computer', machineChoices().map(id => [id, machineLabel(id) + (machineOnline(id) ? '' : ' (offline)')]), machineNow(), v => pickMachine(v)));
     // no Period and no Team here: the page bar's are every tab's (task #24395)
     if (key === 'tasks') {
-        bar.append(V.selectField('Group by', T.GROUPS, m.group, v => { m.group = v; reload(key); }));
+        const by = el('div', 'atab-field'); by.append(el('span', null, 'Group by'), V.segment('Group by', T.GROUPS, m.group, v => { m.group = v; reload(key); })); // a row of buttons, as in the mock (task #24410)
+        bar.append(by);
         const lab = el('label', 'atab-check'), box = el('input'); box.type = 'checkbox'; box.checked = m.reviews;
         box.addEventListener('change', () => { m.reviews = box.checked; reload(key); });
         lab.append(box, document.createTextNode(' Include review tasks'));
@@ -148,7 +150,8 @@ function filterBar(key) {
         // the period alone: the queue is this computer's, not a team's
     } else if (key === 'usage') {
         bar.append(V.selectField('Group by', [['agent', 'Agent'], ['team', 'Team'], ['provider', 'Agent type'], ['model', 'Model'], ['goal', 'Goal']], m.group, v => { m.group = v; reload(key); }));
-        bar.append(V.segment('Chart shows', D.METRICS, m.metric, v => { m.metric = v; m.day = -1; m.turns = null; draw(key); }));
+        const measure = el('div', 'atab-field'); measure.append(el('span', null, 'Measure'), V.segment('Measure', D.METRICS, m.metric, v => { m.metric = v; m.day = -1; m.turns = null; draw(key); })); // named on the page as in the mock (task #24410)
+        bar.append(measure);
     }
     return bar.childNodes.length ? bar : null; // a tab with nothing of its own to choose has no bar of its own
 }
@@ -186,22 +189,23 @@ function drawUsage(m) {
     const span = m.span || usageSpan(), days = span.days, u = D.usageModel(m.data, { days, metric: m.metric, today: span.today, step: span.step });
     if (u.empty) return [say('Nothing was spent in this period. Spend counts the agents Coral has run.')];
     if (m.day < 0 || m.day >= u.rows.length) m.day = u.busiest ? u.rows.indexOf(u.busiest) : u.rows.length - 1;
-    const c = u.cur, p = u.prev, more = (a, b) => { const t = V.changeWords(a, b), before = days === 1 ? 'the day before' : `the ${days} days before`; return !t ? '' : t === 'same as before' ? `same as ${before}` : `${t} than ${before}`; };
+    const c = u.cur, p = u.prev, ch = V.arrowChange; // a change shows its direction (task #24410): green only where less is good news
     const kpis = V.kpiStrip([
-        { label: 'Spend', value: D.fmtMoney(c.cost), delta: more(c.cost, p.cost), good: c.cost <= p.cost ? true : false, note: 'cost of every turn' },
-        { label: 'Tokens', value: D.fmtCount(c.tokens), delta: more(c.tokens, p.tokens), good: null, note: 'input plus output; cache reads beside' },
-        { label: 'Cache reads', value: D.fmtCount(c.cacheRead), delta: more(c.cacheRead, p.cacheRead), good: null, note: 'not in the tokens above' },
-        { label: 'Requests', value: D.fmtCount(c.requests), delta: more(c.requests, p.requests), good: null, note: 'model calls' },
-        { label: 'Cost per request', value: c.requests ? D.fmtMoney(c.cost / c.requests) : '—', delta: p.requests && c.requests ? more(c.cost / c.requests, p.cost / p.requests) : '', good: null, note: 'spend ÷ requests' },
-        { label: span.step === 7 ? 'Busiest week' : 'Busiest day', value: u.busiest ? (span.step === 7 ? `Week of ${u.busiest.label}` : u.busiest.label) : '—', delta: u.busiest ? D.fmtMetric(m.metric, u.busiest.total) : '', good: null, note: 'by the chart’s measure' },
+        { label: 'Spend', value: D.fmtMoney(c.cost), delta: ch(c.cost, p.cost), good: c.cost < p.cost ? true : null, info: true },
+        { label: 'Tokens', value: D.fmtCount(c.tokens), delta: ch(c.tokens, p.tokens), info: true },
+        { label: 'Cache reads', value: D.fmtCount(c.cacheRead), delta: ch(c.cacheRead, p.cacheRead), info: true },
+        { label: 'Requests', value: D.fmtCount(c.requests), delta: ch(c.requests, p.requests), info: true },
+        { label: 'Cost per request', value: c.requests ? D.fmtMoney(c.cost / c.requests) : '\u2014', delta: p.requests && c.requests ? ch(c.cost / c.requests, p.cost / p.requests) : '', info: true },
+        { label: span.step === 7 ? 'Busiest week' : 'Busiest day', value: u.busiest ? (span.step === 7 ? `Week of ${u.busiest.label}` : u.busiest.label) : '\u2014', note: u.busiest ? D.fmtMetric(m.metric, u.busiest.total) : '', info: 'Busiest day' },
     ]);
-    const fmt = (v) => D.fmtMetric(m.metric, v), texts = u.rows.map(r => `${r.label} · ${fmt(r.total)}`);
-    const chart = V.stackedBars(u.rows, u.series, { fmt, selected: m.day, phone: phone(), label: 'Usage over time', onPick: i => { m.day = i; m.turns = null; draw('usage'); } });
-    const hero = V.panel('Usage over time', `${D.METRICS.find(x => x[0] === m.metric)[1]} ${span.step === 7 ? 'a week' : 'a day'}, by ${({ agent: 'agent', team: 'team', provider: 'agent type', model: 'model', goal: 'goal' })[m.group]}`,
-        V.dayPicker(u.rows, m.day, texts, i => { m.day = i; m.turns = null; draw('usage'); }), chart, V.legend(u.series));
+    const fmt = (v) => D.fmtMetric(m.metric, v), texts = u.rows.map(r => `${r.label} \u00b7 ${fmt(r.total)}`);
+    const chart = V.stackedBars(u.rows, u.series, { fmt, selected: m.day, phone: phone(), label: 'Usage over time', w: 600, onPick: i => { m.day = i; m.turns = null; draw('usage'); } });
+    const hero = V.card('Usage over time', { right: V.dayPicker(u.rows, m.day, texts, i => { m.day = i; m.turns = null; draw('usage'); }, { compact: true, week: span.step === 7 }) }, chart, V.legend(u.series));
     const row = u.rows[m.day], rank = D.dayRanking(row, u.series, m.metric);
-    const list = V.rankedBars(rank.map(r => ({ name: r.name, value: r.value, i: r.i, text: `${fmt(r.value)} · ${Math.round(r.share * 100)}%` })));
-    const drill = V.panel(span.step === 7 ? `Week of ${row.label}` : row.label, `${fmt(row.total)} that ${span.step === 7 ? 'week' : 'day'}`, list);
+    const GROUP_WORD = { agent: 'Agent', team: 'Team', provider: 'Agent type', model: 'Model', goal: 'Goal' }, MEASURE = D.METRICS.find(x => x[0] === m.metric)[1];
+    const list = V.plainTable([GROUP_WORD[m.group], MEASURE, 'Share'], rank.map(r => [r.name, fmt(r.value), `${Math.round(r.share * 100)}%`]), { right: [1, 2], label: `${span.step === 7 ? `Week of ${row.label}` : row.label}, by ${GROUP_WORD[m.group].toLowerCase()}` });
+    const drill = V.card(span.step === 7 ? `Week of ${row.label}` : row.label, { info: null, right: fmt(row.total) }, list);
+    let goalsCard = null;
     if (m.group === 'goal') {
         const goals = new Map(), first = u.rows[0]?.day;
         for (const bucket of m.data || []) {
@@ -213,7 +217,7 @@ function drawUsage(m) {
                 goals.set(group.key, g);
             }
         }
-        hero.append(V.plainTable(['Goal', 'Cost', 'Requests', 'Tasks with usage'], [...goals.values()].map(g => [g.label, D.fmtMoney(g.cost), D.fmtCount(g.requests), String(g.tasks.size)]), {right: [1, 2, 3], label: 'Usage by goal'}));
+        goalsCard = V.card('Usage by goal', {}, V.plainTable(['Goal', 'Cost', 'Requests', 'Tasks with usage'], [...goals.values()].map(g => [g.label, D.fmtMoney(g.cost), D.fmtCount(g.requests), String(g.tasks.size)]), {right: [1, 2, 3], label: 'Usage by goal'}));
     }
     csvOf(hero, 'Usage over time', [span.step === 7 ? 'Week of' : 'Day', ...u.series.map(x => x.name), 'Total'], u.rows.map(r => [r.day, ...u.series.map(x => r.values[x.key] || 0), r.total])); // Export CSV (task #24395): the chart's rows
     if (m.group === 'agent' && rank.length && span.step === 1) {
@@ -223,9 +227,9 @@ function drawUsage(m) {
         drill.append(b);
         if (m.turns && m.turns.agent === top.name && m.turns.day === row.day) drill.append(turnsTable(m.turns));
     }
-    return [kpis, ...(m.group === 'goal' ? [say('Usage is matched to recorded task work windows; the latest claim wins overlaps. Older hourly rollups are assigned by their recorded hour. Unmatched usage stays Not on a task.')] : []), ...(phone() ? [hero, drill] : [rowOf(hero, drill)])];
+    return [kpis, ...(phone() ? [hero, drill] : [rowOf(hero, drill, 'an-row-21')]), ...(goalsCard ? [goalsCard] : [])]; // the goal note is behind Usage by goal's icon (task #24410)
 }
-const rowOf = (a, b) => { const r = el('div', 'atab-row2'); r.append(a, b); return r; };
+const rowOf = (a, b, cls = '') => { const r = el('div', 'atab-row2 an-row' + (cls ? ' ' + cls : '')); r.append(a, b); return r; };
 /** The days Usage reads for the page's period: the last day (a preset: today, UTC; a Custom range: its To), how many, and a row a day, or a week past 92 days. */
 function usageSpan() {
     const p = P.period(), w = P.periodWindow(p), step = w.custom && w.days > 92 ? 7 : 1;
@@ -259,30 +263,31 @@ const kv = (label, value, note, extra) => ({ label, value, note, pending: value 
 function drawOperator(m) {
     const o = D.operatorModel(m.data);
     const a = o.asks;
-    const kpis = V.kpiStrip([
-        kv('Operator board posts', D.countWords(o.posts), 'posts signed as the Operator'),
-        kv('Typed to agents', o.recorded ? D.fmtCount(o.typed) : D.NOT_RECORDED, !o.recorded ? '' : 'in an agent’s chat or terminal; a burst counts once'),
-        kv('Posts per task done', D.perTaskWords(o.posts, o.tasksDone), o.tasksDone == null ? '' : `${o.tasksDone} tasks done in the period`),
+    const kpis = V.kpiStrip([ // the mock's order (task #24410): the lead tile is every touch
+        kv('Touches, all kinds', o.recorded ? String(o.touches) : D.NOT_RECORDED, !o.recorded ? '' : o.hub ? `${o.hub} through Coral Hub` : '', { info: 'Touches (all kinds)' }),
+        kv('Typed to agents', o.recorded ? D.fmtCount(o.typed) : D.NOT_RECORDED, '', { info: true }),
+        kv('Operator board posts', D.countWords(o.posts), '', { info: true }),
         kv('Asks to the Operator', D.countWords(a && a.asked), a ? `${a.answered} answered` : ''),
-        kv('Median wait for an answer', D.waitWords(a, 'median_s'), 'from the ask to the first reply'),
-        kv('Slowest wait', D.waitWords(a, 'slowest_s'), 'of the answered asks'),
-        kv('Touches (all kinds)', o.recorded ? String(o.touches) : D.NOT_RECORDED, !o.recorded ? '' : o.hub ? `${o.hub} of them through Coral Hub` : 'every kind below'),
+        kv('Median wait for an answer', D.waitWords(a, 'median_s'), '', { info: true }),
+        kv('Slowest wait', D.waitWords(a, 'slowest_s'), '', { info: true }),
+        kv('Posts per task done', D.perTaskWords(o.posts, o.tasksDone), o.tasksDone == null ? '' : `${o.tasksDone} tasks done`),
     ]);
     const out = [kpis];
-    if (!o.recorded) out.push(pendingNote('Typed messages, answers to prompts, approvals, wakes, restarts and stops are counted from a recording that is being added. Until then this tab shows the Operator’s board posts and asks.'));
-    const chart = V.stackedBars(o.days, o.kinds, { fmt: D.fmtCount, phone: phone(), label: 'Operator touches over time' });
-    const hero = csvOf(V.panel('Operator touches over time', 'a day', chart, V.legend(o.kinds)), 'Operator touches over time', ['Day', ...o.kinds.map(k => k.name), 'Tasks done'], o.days.map(d => [d.day, ...o.kinds.map(k => d.values[k.key] || 0), d.tasks || 0]));
-    const who = V.panel('Who needs the Operator', 'asks and @mentions of the Operator',
-        o.agents.length ? V.rankedBars(o.agents.slice(0, 8).map((g, i) => ({ name: g.name, value: g.need, i, text: `${g.asks} ${g.asks === 1 ? 'ask' : 'asks'} · ${g.toOperator} @${g.toOperator === 1 ? 'mention' : 'mentions'}` }))) : say('No agent asked or @mentioned the Operator in this period.'));
+    if (!o.recorded) out.push(pendingNote('Typed messages, answers to prompts, approvals, wakes, restarts and stops are counted from a recording that is being added. Until then this tab shows the Operator\u2019s board posts and asks.'));
+    const chart = V.stackedBars(o.days, o.kinds, { fmt: D.fmtCount, phone: phone(), label: 'Operator touches over time', w: 600 });
+    const hero = csvOf(V.card('Operator touches over time', {}, chart, V.legend(o.kinds)), 'Operator touches over time', ['Day', ...o.kinds.map(k => k.name), 'Tasks done'], o.days.map(d => [d.day, ...o.kinds.map(k => d.values[k.key] || 0), d.tasks || 0]));
+    const who = V.card('Who needs the Operator', {},
+        o.agents.length ? V.rankedBars(o.agents.slice(0, 8).map((g, i) => ({ name: g.name, value: g.need, i, text: `${g.asks} ${g.asks === 1 ? 'ask' : 'asks'} \u00b7 ${g.toOperator} @${g.toOperator === 1 ? 'mention' : 'mentions'}` }))) : say('No agent asked or @mentioned the Operator in this period.'));
     const tr = D.autonomyTrend(o.days);
-    const trend = V.panel('Autonomy', 'tasks done per touch, over 7 days', !o.recorded ? pendingNote('The trend needs every kind of touch. It appears when they are recorded.')
+    const stat = (value, words) => { const d = el('div', 'an-stat'); d.append(el('b', null, value), el('span', null, words)); return d; };
+    const trend = V.card('Autonomy', {}, !o.recorded ? pendingNote('The trend needs every kind of touch. It appears when they are recorded.')
         : !tr.enough ? say('The trend needs at least 8 days with a task done in them. Choose a longer period.')
-        : trendBody(V.lineChart(tr.points, { fmt: D.perTouchWords, phone: phone() }), say(tr.latest && tr.latest.untouched
-            ? `No touches at all in the 7 days to ${tr.latest.label}: ${plural(tr.latest.tasks, 'task')} done. Before that, ${D.perTouchWords(tr.last.value)} tasks done per touch in the 7 days to ${tr.last.label}. More is more autonomy.`
-            : `${D.perTouchWords(tr.last.value)} tasks done per touch in the 7 days to ${tr.last.label}, against ${D.perTouchWords(tr.first.value)} in the 7 days to ${tr.first.label}. More is more autonomy.`)));
-
-    if (phone()) out.push(hero, trend, who); else out.push(rowOf(hero, trend), who);
-    out.push(V.panel('Wait for the Operator', 'asks only', V.plainTable(['', 'Asks'], [['Asked', D.countWords(a && a.asked)], ['Answered', D.countWords(a && a.answered)], ['Not yet answered', D.countWords(a && Math.max(0, a.asked - a.answered))], ['Median wait', D.waitWords(a, 'median_s')], ['Slowest wait', D.waitWords(a, 'slowest_s')]], { right: [1], label: 'Wait for the Operator' }), o.recorded ? el('span') : pendingNote('Waits for a permission prompt are added with the recording.')));
+        : trendBody(...(tr.latest && tr.latest.untouched
+            ? [stat(plural(tr.latest.tasks, 'task'), `done with no touch at all, 7 days to ${tr.latest.label}`), stat(D.perTouchWords(tr.last.value), `tasks done per touch, 7 days to ${tr.last.label}`)]
+            : [stat(D.perTouchWords(tr.last.value), `tasks done per touch, 7 days to ${tr.last.label}`), stat(D.perTouchWords(tr.first.value), `7 days to ${tr.first.label}`)]),
+            V.lineChart(tr.points, { fmt: D.perTouchWords, phone: phone(), w: 280 })));
+    const wait = V.card('Wait for the Operator', {}, V.plainTable(['', 'Asks'], [['Asked', D.countWords(a && a.asked)], ['Answered', D.countWords(a && a.answered)], ['Not yet answered', D.countWords(a && Math.max(0, a.asked - a.answered))], ['Median wait', D.waitWords(a, 'median_s')], ['Slowest wait', D.waitWords(a, 'slowest_s')]], { right: [1], label: 'Wait for the Operator' }), ...(o.recorded ? [] : [pendingNote('Waits for a permission prompt are added with the recording.')]));
+    if (phone()) out.push(hero, trend, who, wait); else out.push(rowOf(hero, trend, 'an-row-21'), rowOf(who, wait));
     if (o.truncated) out.push(say(`This period holds more than ${D.fmtCount(50000)} messages; the first ones are counted.`));
     return out;
 }
@@ -292,29 +297,31 @@ const PHONE_WORD = 'pho' + 'ne'; // spelled in two parts: the icon-name lint rea
 function drawInbox(m) {
     const o = D.inboxModel(m.data);
     const out = [];
+    const rose = o.last && o.first ? o.last.roll - o.first.roll : null; // the change since the start, with its direction (task #24410): green where more Inbox is good news
     out.push(V.kpiStrip([
-        kv('Inbox share, last 7 days', o.last ? D.shareWords(o.last.roll) : 'no actions', o.last ? `in the 7 days to ${o.last.label}` : 'in this period'),
-        kv('Inbox share, at the start', o.first ? D.shareWords(o.first.roll) : 'no actions', o.first ? `in the 7 days to ${o.first.label}` : ''),
+        { ...kv('Inbox share, last 7 days', o.last ? D.shareWords(o.last.roll) : 'no actions', o.last ? '' : 'in this period', { info: true }), delta: rose != null && o.first ? `${rose > 0 ? '\u25b2' : rose < 0 ? '\u25bc' : ''} from ${D.shareWords(o.first.roll)} at the start`.trim() : '', good: rose > 0 ? true : null },
+        kv('Inbox share, at the start', o.first ? D.shareWords(o.first.roll) : 'no actions', o.first ? `7 days to ${o.first.label}` : ''),
         kv('Actions in the Inbox', o.hasRecord ? D.fmtCount(o.inbox) : D.NOT_RECORDED, o.hasRecord ? `since ${D.dayLabel(o.started)}` : ''),
-        kv('Actions in a chat or terminal', o.hasRecord ? D.fmtCount(o.chat) : D.NOT_RECORDED, 'a burst of typing counts once'),
+        kv('Actions in a chat or terminal', o.hasRecord ? D.fmtCount(o.chat) : D.NOT_RECORDED, '', { info: true }),
     ]));
-    if (!o.hasRecord) { out.push(pendingNote('The Inbox’s side is counted from the Activity record, which begins on the day the first action is recorded. Until then there is nothing to compare.')); out.push(say(o.note)); return out; }
+    if (!o.hasRecord) { out.push(pendingNote('The Inbox\u2019s side is counted from the Activity record, which begins on the day the first action is recorded. Until then there is nothing to compare.')); if (o.note) out.push(say(o.note)); return out; }
     const pick = i => { m.day = i; draw(IVC); };
     if (!(m.day >= 0 && m.day < o.days.length)) m.day = o.lastDay ? o.days.indexOf(o.lastDay) : o.days.length - 1;
-    const dayTexts = o.days.map(D.inboxDayWords);
-    const trend = V.panel('Inbox share', 'each day’s share of your actions that were in the Inbox: higher is better',
-        o.lastDay ? trendBody(V.dayPicker(o.days, m.day, dayTexts, pick), V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day }), say(D.inboxTrendWords(o))) : say(D.inboxTrendWords(o)));
+    const dayTexts = o.days.map(D.inboxDayWords), short = o.days.map(d => d.share == null ? `${d.label} \u00b7 no actions` : `${d.label} \u00b7 ${D.shareWords(d.share)} (${d.inbox} of ${d.inbox + d.chat})`);
+    const left = [...(o.unknown ? [`${D.fmtCount(o.unknown)} ${o.unknown === 1 ? 'answer' : 'answers'} without a side`] : []), ...o.apart.map(x => `${D.fmtCount(x.n)} ${x.key}`)]; // the counts left out of the share stay on the page as one line; why is behind the icon
+    const trend = V.card('Inbox share', { right: o.lastDay ? V.dayPicker(o.days, m.day, short, pick, { compact: true }) : null },
+        o.lastDay ? trendBody(V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day, w: 600 }), ...(left.length ? [say(`Not counted: ${left.join(', ')}`, 'atab-say an-note')] : [])) : say(D.inboxTrendWords(o)));
     const series = [{ key: 'in_inbox', name: 'In the Inbox', recorded: true }, { key: 'in_chat', name: 'In a chat or terminal', recorded: true }];
     const rows = o.days.map(d => ({ day: d.day, label: d.label, values: { in_inbox: d.inbox, in_chat: d.chat } }));
-    const bars = csvOf(V.panel('Actions per day', 'a day', V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
-    out.push(trend, bars);
-    const kinds = V.panel('By kind of action', 'what you did, and where', o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side' }) : say('No action in this period.'));
-    const teams = V.panel('By team', 'where the Inbox is used', o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side' }) : say('No action in this period.'));
-    if (phone()) out.push(kinds, teams); else out.push(rowOf(kinds, teams));
-    if (o.phoneShare) out.push(V.panel('This computer and your ' + PHONE_WORD, 'Inbox actions, where the page said', say(`This computer ${Math.round((1 - o.phoneShare.share) * 100)}% · ${PHONE_WORD} (reported by the page) ${Math.round(o.phoneShare.share * 100)}%`)));
-    if (o.unknown) out.push(say(`${D.fmtCount(o.unknown)} ${o.unknown === 1 ? 'answer' : 'answers'} to a question, plan or permission ${o.unknown === 1 ? 'has' : 'have'} no side yet (the page did not say where) and ${o.unknown === 1 ? 'is' : 'are'} left out of the share.`));
-    if (o.apart.length) out.push(say(`Not in the share, because the Inbox cannot do them: ${o.apart.map(x => `${D.fmtCount(x.n)} ${x.key}`).join(', ')}.`));
-    out.push(say(o.note));
+    const bars = csvOf(V.card('Actions per day', { info: null }, V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
+    const kinds = V.card('By kind of action', { info: null }, o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side' }) : say('No action in this period.'));
+    const teams = V.card('By team', { info: null }, o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Inbox share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side' }) : say('No action in this period.'));
+    if (o.phoneShare) { // where the Inbox's actions were taken: a sub-section of By team, as in the mock
+        const sub = el('div', 'an-ch'); sub.append(I.titled('h3', 'atab-h', 'This computer and your ' + PHONE_WORD, 'This computer and your phone'));
+        teams.append(sub, V.plainTable(['Where', 'Inbox actions'], [['This computer', `${Math.round((1 - o.phoneShare.share) * 100)}%`], [PHONE_WORD[0].toUpperCase() + PHONE_WORD.slice(1), `${Math.round(o.phoneShare.share * 100)}%`]], { right: [1], label: 'Inbox actions by where they were taken' }));
+    }
+    if (phone()) out.push(trend, kinds, bars, teams); else out.push(rowOf(trend, kinds, 'an-row-21'), rowOf(bars, teams));
+    I.extraInfo('Inbox share', o.note); // the record's own sentence closes the Inbox share explanation (the mock's section 4: "and the closing sentence")
     return out;
 }
 
@@ -323,24 +330,27 @@ function drawComm(m) {
     const c = D.commModel(m.data), k = c.kpis;
     if (c.empty) return [say('No agent wrote to the board in this period.')];
     const asks = k.asks;
-    const kpis = V.kpiStrip([
-        kv('Messages by agents', D.countWords(k.agent == null ? null : D.fmtCount(k.agent)), k.automated == null ? '' : `${D.fmtCount(k.automated)} automated notices counted apart`),
+    const kpis = V.kpiStrip([ // the mock's tiles (task #24410)
+        kv('Messages by agents', D.countWords(k.agent == null ? null : D.fmtCount(k.agent)), ''),
         kv('Per task done', D.perTaskWords(k.agent, k.tasksDone), k.tasksDone == null ? '' : `${k.tasksDone} tasks done`),
-        kv('With other teams', D.countWords(k.cross == null ? null : D.fmtCount(k.cross)), 'sent and received'),
-        kv('Tasks handed to another agent', D.countWords(k.assigned), 'created for someone else'),
+        kv('With other teams', D.countWords(k.cross == null ? null : D.fmtCount(k.cross)), '', { info: true }),
+        kv('Tasks handed over', D.countWords(k.assigned), '', { info: 'Tasks handed to another agent' }),
         kv('Median reply to an ask', D.waitWords(asks, 'median_s'), asks ? `${asks.answered} of ${asks.asked} answered` : ''),
-        kv('Busiest pair', k.busiest ? `${k.busiest.from} \u2192 ${k.busiest.to}` : 'No @mentions', k.busiest ? `${k.busiest.count} @mentions` : ''),
+        kv('Busiest pair', k.busiest ? String(k.busiest.count) : 'No @mentions', k.busiest ? `${V.shortName(k.busiest.from)} \u2192 ${k.busiest.to}` : ''),
     ]);
-    const kinds = [{ key: 'posts', name: 'Messages by agents' }, { key: 'cross', name: 'With other teams' }, { key: 'automated', name: 'Automated notices' }];
-    const who = V.panel('Who talks to whom', 'an @mention is a message to that agent', c.names.length ? V.matrix(c.names, c.cells, { phone: phone() }) : say('No agent @mentioned another in this period.'));
-    const over = csvOf(V.panel('Messages over time', 'a day', V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds)), 'Messages over time', ['Day', ...kinds.map(k => k.name)], c.days.map(d => [d.day, ...kinds.map(k => d.values[k.key] || 0)]));
-    const out = [kpis, who, over]; // stacked at every width: beside the grid the chart was 320 px and its axis text 4.6 px
+    const kinds = [{ key: 'posts', name: 'By agents' }, { key: 'automated', name: 'Automated notices' }, { key: 'cross', name: 'With other teams' }];
+    const who = V.card('Who talks to whom', {}, c.names.length ? V.matrix(c.names, c.cells, { phone: phone(), short: true }) : say('No agent @mentioned another in this period.'));
+    const over = csvOf(V.card('Messages over time', { info: null }, V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds)), 'Messages over time', ['Day', ...kinds.map(k => k.name)], c.days.map(d => [d.day, ...kinds.map(k => d.values[k.key] || 0)]));
+    const out = [kpis, phone() ? who : rowOf(who, over)];
+    if (phone()) out.push(over);
     const pg = c.pairs;
-    out.push(V.panel('Across teams', 'messages and goal requests, rows ask and columns are asked', !pg ? pendingNote('Traffic between teams is not in this read.')
+    const across = V.card('Across teams', {}, !pg ? pendingNote('Traffic between teams is not in this read.')
         : !pg.rows.length ? say('No messages or goal requests with other teams in this period.')
-        : trendBody(V.matrix(pg.names, pg.cells, { phone: phone() }), V.plainTable(['Asks', 'Asked', 'Messages', 'Goal requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }))));
-    out.push(V.panel('Sent and received by agent', 'received counts @mentions', V.plainTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' })));
-    out.push(V.panel('Messages per agent and task', 'sent and received while on the task', c.tasks
+        : V.plainTable(['From', 'To', 'Messages', 'Requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }));
+    const sent = V.card('Sent and received by agent', {}, V.plainTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' }));
+    out.push(phone() ? sent : rowOf(sent, across));
+    if (phone()) out.push(across);
+    out.push(V.card('Messages per agent and task', {}, c.tasks
         ? V.plainTable(['Task', 'Agent', 'Sent', 'Received', 'Within team', 'Across teams'], c.tasks.map(t => [`#${t.task_id}`, t.agent, String(t.sent), String(t.received), String(t.within), String(t.across)]), { right: [2, 3, 4, 5], label: 'Messages per agent and task' })
         : pendingNote('Per-task message counts are added with the recording.')));
     if (c.truncated) out.push(say(`This period holds more than ${D.fmtCount(50000)} messages; the first ones are counted.`));

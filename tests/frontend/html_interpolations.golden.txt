@@ -170,15 +170,9 @@
 1	controls.js	modeButtons
 1	controls.js	navButtons
 4	cost_dashboard.js	H
-4	cost_dashboard.js	PAD.left
-4	cost_dashboard.js	PAD.left + plotW
+2	cost_dashboard.js	PAD.left
+2	cost_dashboard.js	PAD.left + plotW
 1	cost_dashboard.js	PAD.left + plotW / 2
-2	cost_dashboard.js	PAD.top
-1	cost_dashboard.js	PAD.top + 4
-2	cost_dashboard.js	PAD.top + plotH
-1	cost_dashboard.js	PAD.top + plotH + 4
-2	cost_dashboard.js	PAD.top + plotH / 2
-1	cost_dashboard.js	PAD.top + plotH / 2 + 4
 4	cost_dashboard.js	W
 1	cost_dashboard.js	areaPoints.join(' ')
 1	cost_dashboard.js	checked
@@ -186,8 +180,8 @@
 1	cost_dashboard.js	formatBucketLabel(buckets[0].bucket)
 1	cost_dashboard.js	formatBucketLabel(buckets[Math.floor(n / 2)].bucket)
 1	cost_dashboard.js	formatBucketLabel(buckets[n - 1].bucket)
-1	cost_dashboard.js	formatCost(maxCost, { zeroAsTwo: true })
-1	cost_dashboard.js	formatCost(midCost, { zeroAsTwo: true })
+1	cost_dashboard.js	levels.map(l => `<line class="cost-chart-grid" x1="${PAD.left}" y1="${l.y.toFixed(1)}" x2="${PAD.left + plotW}
+1	cost_dashboard.js	levels.map(l => `<text class="spend-label" x="${PAD.left - 8}" y="${(l.y + 4).toFixed(1)}" text-anchor="end">$
 2	cost_dashboard.js	points.join(' ')
 1	cost_dashboard.js	points[points.length - 1].split(',')[0]
 1	cost_dashboard.js	points[points.length - 1].split(',')[1]

@@ -5,9 +5,8 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
+const I = await importOnce('./analytics_info.js'); // the card's info icon (task #24410)
 
-export const LIMIT_WAITS_NOTE = 'When an agent hits its vendor limit it waits, then resumes at the reset time or earlier. Counted per agent and day.';
-export const LIMIT_WAITS_EARLY = '"Early" means Coral or you resumed the agent before the reset time the vendor gave.';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -53,10 +52,11 @@ function kpi(value, label) {
     return k;
 }
 
-/** The card for a model: the heading, the sentence, the three counts, the per-agent-and-day table and the note on "early". */
+/** The card for a model: the header (its info icon says what a limit wait and "early" are), the three counts and the per-agent-and-day table. */
 export function limitWaitsCard(m) {
-    const card = el('div', 'lw-card');
-    card.append(el('div', 'lw-sec', 'Limit waits'), el('p', 'lw-note', LIMIT_WAITS_NOTE));
+    const card = el('div', 'lw-card'), head = el('div', 'an-ch');
+    head.append(I.titled('h3', 'lw-sec', 'Limit waits')); // what a wait and "Early" mean are behind the title's info icon (task #24410)
+    card.append(head);
     const kpis = el('div', 'lw-kpis');
     kpis.append(kpi(m.totals.waits, 'limit waits'), kpi(m.totals.atReset, 'resumed at reset'), kpi(m.totals.early, 'resumed early'));
     card.append(kpis);
@@ -68,11 +68,10 @@ export function limitWaitsCard(m) {
         { key: 'early', label: 'Early', field: 'early', align: 'end', sort: 'number' },
     ];
     const table = dataTable({
-        label: 'Limit waits per agent and day', columns: cols, rows: m.rows, rowKey: r => `${r.agent}|${r.day}`, keepOrder: true, fold: 'labeled', state: state.table,
+        label: 'Limit waits per agent and day', columns: cols, rows: m.rows, rowKey: r => `${r.agent}|${r.day}`, keepOrder: true, fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, state: state.table, // a half card at 1280 keeps its columns (task #24410)
         empty: { line: m.tracking ? 'No agent was stopped by a limit in this range.' : 'Limit waits are not being counted on this computer.' },
     });
     card.append(table.el);
-    card.append(el('p', 'lw-note', LIMIT_WAITS_EARLY));
     return card;
 }
 

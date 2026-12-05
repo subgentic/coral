@@ -43,9 +43,9 @@ const CALLS = [{ operation: '/api/board/{project}/messages', call_type: 'api', a
         await open(1280, 800, false);
 
         console.log('1. Requests is one figure: the tile and the tables add up');
-        const sum = a => a.reduce((n, x) => n + Number(x), 0);
+        const sum = a => a.reduce((n, x) => n + Number(String(x).replace(/,/g, '')), 0);
         const tile = await ev(`document.getElementById('cost-total-requests').textContent`);
-        assert.equal(tile, '1052', 'the Overview tile is the calls recorded');
+        assert.equal(tile, '1,052', 'the Overview tile is the calls recorded, written with a thousands separator (task #24410)');
         assert.equal(sum(await column('cost-by-provider', 'Requests')), 1052, 'By provider adds up to the tile');
         assert.equal(sum(await column('cost-by-model', 'Requests')), 1052, 'By model adds up to the tile');
         assert.equal(sum(await column('cost-by-agent', 'Requests')), 1052, 'By agent adds up to the tile');
