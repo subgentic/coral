@@ -9,9 +9,10 @@ const { BASE } = require('./test_base');
  const failures = [];
  try {
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
-  for (const width of [1280,390,320]) for (const theme of ['dark','light']) {
+  for (const mode of ['normal','compact']) for (const width of [1280,390,320]) for (const theme of ['dark','light']) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width<768});
-   await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await install(); await coralReady(ev);
+   const seed=await Page.addScriptToEvaluateOnNewDocument({source:`localStorage.setItem('coral-row-size','${mode}')`});
+   await Page.navigate({url:BASE+'/'}); await Page.loadEventFired(); await Page.removeScriptToEvaluateOnNewDocument({identifier:seed.identifier}); await install(); await coralReady(ev);
    await ev(`(async()=>{
     document.documentElement.setAttribute('data-theme','${theme}');
     const root=window.__coralStatic||'/static/';
@@ -32,11 +33,11 @@ const { BASE } = require('./test_base');
     const clone=c.cloneNode(true), cs=getComputedStyle(row); clone.style.cssText='position:absolute;visibility:hidden;display:block;margin:0;max-width:none;grid-column:auto;width:'+(rr.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight))+'px'; row.append(clone);
     const lh=parseFloat(getComputedStyle(c).lineHeight), expected=Math.round(clone.getBoundingClientRect().height/lh), actual=Math.round(cr.height/lh);clone.remove();
     const h=p.querySelector('.branches-heading'), stack=p.querySelector('.branches-stack'), nr=name.getBoundingClientRect();
-    return {actual,expected,contextWidth:cr.width,nameWidth:nr.width,nowrap:getComputedStyle(name).whiteSpace, fits:p.scrollWidth<=p.clientWidth+1,headingFits:h.scrollWidth<=h.clientWidth+1,avatars:stack.children.length,stackFits:stack.getBoundingClientRect().right<=rr.right-8};
+    return {actual,expected,contextWidth:cr.width,nameWidth:nr.width,nowrap:getComputedStyle(name).whiteSpace,ellipsis:getComputedStyle(name).textOverflow==='ellipsis'&&getComputedStyle(name).display==='block', fits:p.scrollWidth<=p.clientWidth+1,headingFits:h.scrollWidth<=h.clientWidth+1,avatars:stack.children.length,stackFits:stack.getBoundingClientRect().right<=rr.right-8};
    })()`);
-   const ok=m.actual===m.expected && m.contextWidth>=120 && m.nameWidth>=40 && m.nowrap==='nowrap' && m.fits && m.headingFits && m.avatars===4 && m.stackFits;
-   console.log(`[${ok?'PASS':'FAIL'}] ${width} ${theme}: ${JSON.stringify(m)}`); if(!ok) failures.push({width,theme,...m});
-   if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,`branches-narrow-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+   const ok=m.actual===m.expected && m.contextWidth>=120 && m.nameWidth>=40 && m.nowrap==='nowrap' && m.ellipsis && m.fits && m.headingFits && m.avatars===4 && m.stackFits;
+   console.log(`[${ok?'PASS':'FAIL'}] ${mode} ${width} ${theme}: ${JSON.stringify(m)}`); if(!ok) failures.push({mode,width,theme,...m});
+   if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,`branches-narrow-${mode}-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
   }
  } finally {await client.close();}
  if(failures.length)throw Error(JSON.stringify(failures));
