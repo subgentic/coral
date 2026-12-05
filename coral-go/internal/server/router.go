@@ -943,7 +943,8 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/token-usage/turns", tokenHandler.UsageTurns)
 	r.Get("/api/token-usage/by-team", tokenHandler.UsageSummaryByBoard)
 	r.Get("/api/token-usage/by-branch", tokenHandler.UsageSummaryByBranch)
-	r.Get("/api/analytics/waste", tokenHandler.Waste) // the cost page's Waste card (#21057): names and counts only, the Operator's alone, this computer only
+	r.Get("/api/analytics/task-costs", tokenHandler.AnalyticsTaskCosts) // the cost page's By task and By goal tables: one page of the range's tasks, sorted and filtered here (#24405)
+	r.Get("/api/analytics/waste", tokenHandler.Waste)                   // the cost page's Waste card (#21057): names and counts only, the Operator's alone, this computer only
 
 	// Tags
 	r.Get("/api/tags", sysHandler.ListTags)

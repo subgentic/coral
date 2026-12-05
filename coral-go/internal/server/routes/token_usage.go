@@ -21,7 +21,13 @@ type TokenUsageHandler struct {
 	ts  *store.TokenUsageStore
 	bs  *board.Store     // board labels: a team's row says its name, not its id (#10936)
 	now func() time.Time // tests; nil is the clock
+
+	wasteAnswers answerCache   // the Waste card's answer for a minute, shared by a burst of reads (#24406)
+	wasteTTL     time.Duration // how long it is reused: wasteCacheTTL; 0 reads every time
 }
+
+// wasteCacheTTL is how long a team's Waste answer is reused: the card's figures are days of usage, and its read walks every session's transcript.
+const wasteCacheTTL = 60 * time.Second
 
 // SetBoardStore lets the by-team answer carry each team's current label.
 func (h *TokenUsageHandler) SetBoardStore(bs *board.Store) { h.bs = bs }
@@ -29,7 +35,8 @@ func (h *TokenUsageHandler) SetBoardStore(bs *board.Store) { h.bs = bs }
 // NewTokenUsageHandler creates a new TokenUsageHandler.
 func NewTokenUsageHandler(db *store.DB) *TokenUsageHandler {
 	return &TokenUsageHandler{
-		ts: store.NewTokenUsageStore(db),
+		ts:       store.NewTokenUsageStore(db),
+		wasteTTL: wasteCacheTTL,
 	}
 }
 

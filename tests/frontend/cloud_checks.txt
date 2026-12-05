@@ -225,7 +225,7 @@ node state_label_one_builder.test.mjs
 node csv_parse.test.mjs
 node fetch_share.test.mjs
 node polls_ask_fresh.test.mjs
-node analytics_task_read.test.mjs
+node analytics_task_costs.test.mjs
 node analytics_efficiency.test.mjs
 node analytics_by_computer.test.mjs
 node queue_tab.test.mjs
@@ -472,7 +472,6 @@ node team_startup_kind.test.js
 node team_prompt_preview_name.test.mjs
 node notification_toast_time.test.mjs
 
-node analytics_cost_tasks.test.mjs
 node skills_beginner_counts_docs.test.js
 
 node inbox_task_pages.test.mjs

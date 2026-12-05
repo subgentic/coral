@@ -157,6 +157,7 @@ func TestCallMetricsSummaryReportsMetricsDroppedAtTheCap(t *testing.T) {
 	defer db.Close()
 	defer store.SetCallMetricMaxRowsForTest(2)()
 	h := NewCallMetricsHandler(db)
+	h.ttl = 0 // the counts change between reads; the cache has its own test (spend_cache_test.go)
 	get := func() map[string]any {
 		rec := httptest.NewRecorder()
 		h.Summary(rec, httptest.NewRequest(http.MethodGet, "/api/call-metrics/summary?hours=1", nil))

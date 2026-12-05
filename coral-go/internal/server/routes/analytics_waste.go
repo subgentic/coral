@@ -1,9 +1,12 @@
 package routes
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
@@ -66,15 +69,57 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 			end = win.To
 		}
 	}
-	rows, err := h.ts.GetUsageSummaryByAgentBoardGrossUntil(r.Context(), since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team) // the input as recorded: the Waste figures are the same as before Codex's cache was taken out of the Cost views (task #24401)
-	if err != nil {
-		errInternalServer(w, "the read failed")
+	// The card asks every 15 s from each open tab and the read walks every session's usage and transcript: one build per team and range a minute, shared by a burst (task #24406). A Custom range is its own answer.
+	key := team + "\x00" + strconv.Itoa(days)
+	if win.Custom {
+		key = team + "\x00" + since.UTC().Format(time.RFC3339) + "\x00" + until
+	}
+	answer, fail := h.wasteAnswers.do(r.Context(), key, h.wasteTTL, func(ctx context.Context) ([]byte, string) {
+		return h.buildWaste(ctx, days, team, now, since, end, until)
+	})
+	if fail != "" {
+		errInternalServer(w, fail)
 		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(answer)
+}
+
+// wasteReaders is how many transcripts are read at once.
+const wasteReaders = 8
+
+// buildWaste reads the usage rows and the transcripts and assembles the answer as JSON. fail is the text of a failed read.
+func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team string, now, since, end time.Time, until string) ([]byte, string) {
+	rows, err := h.ts.GetUsageSummaryByAgentBoardGrossUntil(ctx, since.UTC().Format("2006-01-02T15:04:05.000Z"), until, team) // the input as recorded: the Waste figures are the same as before Codex's cache was taken out of the Cost views (task #24401)
+	if err != nil {
+		return nil, "the read failed"
 	}
 	by := map[string]*wasteRow{}
 	var order []string
 	reader := jsonl.NewSessionReader()
-	for _, s := range rows {
+	// The transcripts are read side by side (a few at a time: a read is disk and parse, and the first one after a start is most of the wait), then added up in the rows' order.
+	type read struct {
+		w  jsonl.Waste
+		ok bool
+	}
+	reads := make([]read, len(rows))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, wasteReaders)
+	for i, s := range rows {
+		if s.AgentType != at.Claude && s.AgentType != "" {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, sid, dir string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			reads[i].w, reads[i].ok = reader.Waste(sid, dir, at.Claude, since, end.Add(time.Minute))
+		}(i, s.SessionID, s.WorkingDir)
+	}
+	wg.Wait()
+	for i, s := range rows {
 		name := s.AgentName
 		if name == "" {
 			name = s.Folder
@@ -87,11 +132,9 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 		}
 		row.InputTokens += s.InputTokens + s.CacheReadTokens + s.CacheWriteTokens
 		row.RereadTokens += s.CacheReadTokens
-		if s.AgentType == at.Claude || s.AgentType == "" {
-			if wf, ok := reader.Waste(s.SessionID, s.WorkingDir, at.Claude, since, end.Add(time.Minute)); ok {
-				row.CacheExpiries = addCount(row.CacheExpiries, wf.CacheExpiries)
-				row.IdleCompactions = addCount(row.IdleCompactions, wf.IdleCompactions)
-			}
+		if wf := reads[i]; wf.ok {
+			row.CacheExpiries = addCount(row.CacheExpiries, wf.w.CacheExpiries)
+			row.IdleCompactions = addCount(row.IdleCompactions, wf.w.IdleCompactions)
 		}
 	}
 	out := make([]wasteRow, 0, len(order))
@@ -122,7 +165,11 @@ func (h *TokenUsageHandler) Waste(w http.ResponseWriter, r *http.Request) {
 	if anyExp {
 		totals["cache_expiries"], totals["idle_compactions"] = totExp, totComp
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days_asked": days, "team": team, "generated_at": now.UTC().Format(time.RFC3339), "totals": totals, "rows": out})
+	b, err := json.Marshal(map[string]any{"days_asked": days, "team": team, "generated_at": now.UTC().Format(time.RFC3339), "totals": totals, "rows": out})
+	if err != nil {
+		return nil, "could not write the answer"
+	}
+	return b, ""
 }
 
 func addCount(p *int, n int) *int {

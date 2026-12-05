@@ -41,31 +41,87 @@ type Commit struct {
 }
 
 // CommonRoot is the git root most of dirs belong to (a shared checkout gives exactly one; a tie goes to the lexically first), or "" when none of them is in a repository.
+// Each distinct folder is asked once, a few at a time, and the answer is kept for rootTTL: 70 agents in 28 folders were 140 git runs one after the other (2.6 s of the Spend read).
 func CommonRoot(ctx context.Context, dirs []string) string {
-	count := map[string]int{}
+	times := map[string]int{}
+	var distinct []string
 	for _, d := range dirs {
 		if d == "" {
 			continue
 		}
-		if !gitutil.IsWorkTree(ctx, d) { // ResolveGitRoot answers the folder itself when it is no repository: only a real working tree counts
-			continue
+		if times[d] == 0 {
+			distinct = append(distinct, d)
 		}
-		if root := gitutil.ResolveGitRoot(ctx, d); root != "" {
-			count[root]++
+		times[d]++
+	}
+	roots := make([]string, len(distinct))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 8)
+	for i, d := range distinct {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, d string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			roots[i] = rootOf(ctx, d)
+		}(i, d)
+	}
+	wg.Wait()
+	count := map[string]int{}
+	for i, d := range distinct {
+		if roots[i] != "" {
+			count[roots[i]] += times[d]
 		}
 	}
 	best, n := "", 0
-	roots := make([]string, 0, len(count))
+	names := make([]string, 0, len(count))
 	for r := range count {
-		roots = append(roots, r)
+		names = append(names, r)
 	}
-	sort.Strings(roots)
-	for _, r := range roots {
+	sort.Strings(names)
+	for _, r := range names {
 		if count[r] > n {
 			best, n = r, count[r]
 		}
 	}
 	return best
+}
+
+// rootTTL is how long a folder's git root is remembered; a folder rarely turns into a repository or leaves one.
+const rootTTL = 10 * time.Minute
+
+var rootMemo = struct {
+	sync.Mutex
+	m map[string]rootAnswer
+}{m: map[string]rootAnswer{}}
+
+type rootAnswer struct {
+	root string
+	at   time.Time
+}
+
+// rootOf is the git root of dir, "" when dir is no working tree (ResolveGitRoot answers the folder itself when it is no repository: only a real working tree counts).
+func rootOf(ctx context.Context, dir string) string {
+	rootMemo.Lock()
+	if a, ok := rootMemo.m[dir]; ok && time.Since(a.at) < rootTTL {
+		rootMemo.Unlock()
+		return a.root
+	}
+	rootMemo.Unlock()
+	root := ""
+	if gitutil.IsWorkTree(ctx, dir) {
+		root = gitutil.ResolveGitRoot(ctx, dir)
+	}
+	if ctx.Err() != nil {
+		return root // not kept: the answer may be from a cut-short run
+	}
+	rootMemo.Lock()
+	if len(rootMemo.m) > 1024 {
+		rootMemo.m = map[string]rootAnswer{}
+	}
+	rootMemo.m[dir] = rootAnswer{root: root, at: time.Now()}
+	rootMemo.Unlock()
+	return root
 }
 
 // validBranch is git's own idea of a branch name where it matters here: ValidRef (no option, no whitespace or control) and none of what git forbids in a ref name or reads as a revision expression (.., @{, ^, ~,

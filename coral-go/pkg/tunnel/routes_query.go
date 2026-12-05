@@ -18,6 +18,7 @@ var routeQueries = map[string]string{
 	"GET /api/analytics/efficiency":               "from,group_by,metric,range,team,to",
 	"GET /api/analytics/inbox-vs-chat":            "days,from,team,to",
 	"GET /api/analytics/resource-queue":           "days,from,to",
+	"GET /api/analytics/task-costs":               "assigned_to,from,limit,offset,order,priority,since,sort,team,to",
 	"GET /api/analytics/tasks":                    "from,group_by,range,reviews,team,to",
 	"GET /api/artifacts":                          "board,cursor,limit,starred",
 	"GET /api/artifacts/resolve":                  "link",

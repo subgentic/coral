@@ -56,7 +56,7 @@ test('the file name says what it is by, the range, the team and the day', () => 
     assert.equal(x.exportName('goal', 'day', 'a b/c', d), 'coral-cost-by-goal-day-a_b_c-2026-11-24.csv');
 });
 
-test('the chooser says the range and downloads the choice', () => {
+test('the chooser says the range and downloads the choice', async () => {
     let got = null;
     const urls = []; dom.window.URL.createObjectURL = b => { urls.push(b); return 'blob:x'; }; dom.window.URL.revokeObjectURL = () => {};
     globalThis.URL.createObjectURL = dom.window.URL.createObjectURL; globalThis.URL.revokeObjectURL = () => {};
@@ -69,9 +69,18 @@ test('the chooser says the range and downloads the choice', () => {
     assert.match(modal.querySelector('.cost-export-note').textContent, /The range above: the last 7 days\. Totals match this page\./);
     modal.querySelector('input[value="goal"]').click();
     [...modal.querySelectorAll('button')].find(b => b.textContent === 'Download CSV').click();
+    await new Promise(r => setTimeout(r, 0)); // the file is read first (the task export reads every page of the range, #24405)
     assert.equal(got, 'goal');
     assert.equal(clicks.length, 1); assert.match(clicks[0], /^coral-cost-by-goal-week-\d{4}-\d{2}-\d{2}\.csv$/);
     assert.equal(document.getElementById('cost-export-modal'), null, 'the chooser closes');
+    x.openExportDialog({ period: 'week', team: '', model: async () => { throw new Error('Task costs unavailable'); } }); // a failed read says so, and the button comes back (#24406)
+    const bad = document.getElementById('cost-export-modal');
+    assert.equal(bad.querySelector('[role="alert"]').hidden, true, 'no message before the read fails');
+    const dl = [...bad.querySelectorAll('button')].find(b => b.textContent === 'Download CSV'); dl.click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(bad.querySelector('[role="alert"]').hidden, false); assert.match(bad.querySelector('[role="alert"]').textContent, /could not be read/);
+    assert.equal(dl.disabled, false); assert.equal(dl.textContent, 'Download CSV'); assert.ok(document.getElementById('cost-export-modal'), 'the chooser stays open to try again');
+    [...bad.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click();
     x.openExportDialog({ period: 'day', team: 'alpha', model: () => ({ csv: '' }) });
     assert.match(document.querySelector('.cost-export-note').textContent, /team alpha: that team's tasks/);
     [...document.querySelectorAll('#cost-export-modal button')].find(b => b.textContent === 'Cancel').click();

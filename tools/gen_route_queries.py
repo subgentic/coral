@@ -35,6 +35,7 @@ EXTRA = {
     'GET /api/analytics/efficiency': {'metric', 'group_by', 'range', 'team', 'from', 'to'},
     'GET /api/analytics/inbox-vs-chat': {'days', 'team', 'from', 'to'},
     'GET /api/analytics/tasks': {'range', 'group_by', 'reviews', 'team', 'from', 'to'},
+    'GET /api/analytics/task-costs': {'from', 'to'}, # the By task page: parseAnalyticsWindow reads them from q, which the scan does not follow (task #24405)
     # The all-boards goals read (#7260): ListAllGoals reads state and board from a url.Values it parsed itself (a mistyped query string is refused, not dropped), which the scan above does not follow.
     'GET /api/goals': {'state', 'board'},
     # Which artifact a shortened link means (#9841): resolveArtifactRefs reads the repeatable link from the query map, which the scan above does not follow (not named ref: that name is a file reference here).

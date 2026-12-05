@@ -22,6 +22,7 @@ const SUMMARY = {
         { session_id: 'aaaaaaaa-0000-4000-8000-000000000002', agent_name: 'Other Agent', board_name: 'team-y', folder: 'proj', cost_usd: 1, requests: 3 },
     ],
 };
+const { taskCostsReply } = require('./helpers/task_costs_stub'); // the server's task-costs page (#24405)
 const TASKS = { tasks: [{ id: 4242, board_id: 'cost-board', title: 'A costly task', status: 'completed', priority: 'high', cost_usd: 1.5, assigned_to: 'Ended Agent' }] };
 
 (async () => {
@@ -44,7 +45,7 @@ const TASKS = { tasks: [{ id: 4242, board_id: 'cost-board', title: 'A costly tas
                 const u = String(url && url.url || url);
                 const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
                 if (u.includes('/api/token-usage/summary')) { window.__cost.summary++; return json(${JSON.stringify(SUMMARY)}); }
-                if (u.split('?')[0].endsWith('/api/board/tasks')) return json(${JSON.stringify(TASKS)});
+                if (u.split('?')[0].endsWith('/api/analytics/task-costs')) return json(${JSON.stringify(taskCostsReply(TASKS.tasks))});
                 if (u.includes('/api/token-usage/')) return json({});
                 return inner(url, opts);
             };

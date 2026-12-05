@@ -5,6 +5,7 @@ const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { taskCostsReply } = require('./helpers/task_costs_stub'); // the server's task-costs page (#24405)
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const B = 'task-links-' + Date.now().toString(36), title = 'One task destination';
@@ -71,7 +72,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`import(${S} + 'inbox_coral.js').then(m => m.coralInboxAdapter.openTask({project:${JSON.stringify(B)},id:${id}})).then(() => true)`);
         await landed('shared Inbox adapter');
         await ev(`window.switchNavTab('tokens'); true`);
-        await ev(`(async () => { const real=window.fetch; window.fetch=(u,o)=>new URL(String(u),location.origin).pathname==='/api/board/tasks' ? Promise.resolve(new Response(JSON.stringify({tasks:[{id:${id},board_id:${JSON.stringify(B)},title:${JSON.stringify(title)},status:'in_progress',cost_usd:1}]}),{headers:{'Content-Type':'application/json'}})) : real(u,o); try { const m=await import(${S}+'cost_dashboard.js'); await m.showCostDashboard(); const v=await import(${S}+'analytics_views.js'); v.selectView('task'); await m._refreshCostDashboard(); } finally { window.fetch=real; } return true; })()`);
+        await ev(`(async () => { const real=window.fetch; window.fetch=(u,o)=>new URL(String(u),location.origin).pathname==='/api/analytics/task-costs' ? Promise.resolve(new Response(JSON.stringify(${JSON.stringify(taskCostsReply([{id,board_id:B,title,status:'in_progress',cost_usd:1}]))}),{headers:{'Content-Type':'application/json'}})) : real(u,o); try { const m=await import(${S}+'cost_dashboard.js'); await m.showCostDashboard(); const v=await import(${S}+'analytics_views.js'); v.selectView('task'); await m._refreshCostDashboard(); } finally { window.fetch=real; } return true; })()`);
         await waitFor(`!!document.querySelector('#cost-by-task .dt-primary')`, 'Analytics task row');
         await ev(`document.querySelector('#cost-by-task .dt-primary').click(); true`);
         await landed('Analytics By task row');

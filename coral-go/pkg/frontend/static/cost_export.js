@@ -65,14 +65,14 @@ export function openExportDialog({ period, words, team, model }) {
     const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
     const go = el('button', 'btn btn-primary', 'Download CSV'); go.type = 'button';
     actions.append(cancel, go);
-    box.append(title, radios, note, actions); overlay.append(box);
+    const failed = el('p', 'cost-export-note', 'The export could not be read. Try again.'); failed.setAttribute('role', 'alert'); failed.hidden = true; // a failed read says so (QA, #24406)
+    box.append(title, radios, note, failed, actions); overlay.append(box);
     const close = () => { releaseEscape(overlay); overlay.remove(); if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus(); };
     cancel.addEventListener('click', close);
-    go.addEventListener('click', () => {
+    go.addEventListener('click', async () => {
         const by = overlay.querySelector('input[name="cost-export-by"]:checked').value;
-        const out = model(by);
-        download(exportName(by, period, team), out.csv);
-        close();
+        go.disabled = true; go.textContent = 'Preparing…'; failed.hidden = true; // the task file reads every page of the range
+        try { const out = await model(by); download(exportName(by, period, team), out.csv); close(); } catch { go.disabled = false; go.textContent = 'Download CSV'; failed.hidden = false; }
     });
     closeOnBackdropAndEscape(overlay, close);
     document.body.appendChild(overlay);

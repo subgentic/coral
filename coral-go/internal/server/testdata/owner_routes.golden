@@ -12,6 +12,7 @@ GET /api/analytics/activity launch owner-only
 GET /api/analytics/efficiency launch owner-only
 GET /api/analytics/inbox-vs-chat launch owner-only
 GET /api/analytics/resource-queue launch owner-only
+GET /api/analytics/task-costs launch owner-only
 GET /api/analytics/tasks launch owner-only
 GET /api/artifacts view owner-only
 GET /api/artifacts/resolve view owner-only

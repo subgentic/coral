@@ -19,7 +19,7 @@ const { showViews, syncRangeLine, phoneOneLine } = await importOnce('./analytics
 const agentDetail = await importOnce('./analytics_agent.js'); // one agent over the range, opened from By agent (#7930)
 const series = await importOnce('./analytics_series.js'); // the lines over time above By provider, By model, By team and By agent (#7857)
 const { syncEfficiency } = await importOnce('./analytics_efficiency.js'); // the Group by switch and the comparison of Tokens per commit and Task time (Goal #77)
-const { readCostTasks } = await importOnce('./analytics_cost_tasks.js');
+const { readTaskCosts, readAllTaskCosts, PAGE: TASK_PAGE } = await importOnce('./analytics_cost_tasks.js'); // By task and By goal read one page of the range's tasks (#24405)
 const { readNow, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, machineChoices, machineLabel, machineOnline, machineNow, pickMachine, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // in cloud every read goes to the chosen computer, none with no computer linked (#19569)
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team, kept in this browser (task #24395)
 const V = await importOnce('./analytics_viz.js'); // the tiles and cards of the tabs: Tool and API calls uses them too (task #24410)
@@ -77,8 +77,8 @@ function _rerender(table) {
         case 'agent':   _renderAgentTable(_rawData.agent); break;
         case 'team':    _renderTeamTable(_rawData.team); break;
         case 'branch':  _renderBranchTable(_rawData.branch); break;
-        case 'task':    _renderTaskTable(_rawData.task); break;
-        case 'goal':    _renderGoalTable(_rawData.task); break;
+        case 'task':    _taskLimit = TASK_PAGE; _refreshTaskTables(); break; // a column filter: the server filters (#24405)
+        case 'goal':    if (_taskData) _renderGoalTable(_taskData); break;
     }
 }
 
@@ -254,9 +254,12 @@ export function shownCallMetrics(rows) {
     return rows.filter(r => !own(r)); // never listed, even beside real calls: they grew with every refresh of this page (#7719)
 }
 
+let _callArgs = null; // the range the calls table last asked for, read when its view opens
 async function _refreshCallMetrics(w, hours) {
     const el = document.getElementById('call-metrics-summary');
     if (!el) return;
+    _callArgs = [w, hours];
+    if (state.analyticsView !== 'calls') return; // 26.7k nodes drawn while hidden (#24406): read and draw the table only when its view is on screen
     const label = w.custom ? w.label : w.label.toLowerCase();
     const readServer = machineNow();
     try {
@@ -294,6 +297,8 @@ async function _refreshCallMetrics(w, hours) {
         ], ['calls']) }).el));
     } catch (e) { if (readServer !== machineNow()) return; emptyState(el, e.code === 'coral_too_old' ? e.message : 'Call metrics unavailable', 'empty-state'); }
 }
+
+document.addEventListener('cost-view-change', e => { if (e.detail === 'calls' && _callArgs) _refreshCallMetrics(..._callArgs); }); // the table is drawn when its view opens
 
 export function stopCostDashboard() {
     if (_costRefreshTimer) {
@@ -416,11 +421,12 @@ async function _readCostDashboard({ force = false } = {}) {
     importOnce('./analytics_servers.js').then(m => m.showByComputer(document.getElementById('cost-by-computer'), sinceParam + (_team() ? `${sinceParam ? '&' : '?'}team=${encodeURIComponent(_team())}` : ''), sig)).catch(e => console.error('[cost-dashboard] by computer:', e)); // this computer and each linked one (#16017): its own read, its own errors
     if (!isCloud()) showSpend(document.getElementById('cost-spend'), sig, document.getElementById('cost-task-time'), force); // tokens per commit and task time, one team (#7526, #7530): its own read, its own errors; Coral Hub's page has the comparison only (the spend route is not the Hub's)
 
+    if (force) _taskLimit = TASK_PAGE; // a Refresh or another team starts the table at its first page again (#24405)
     const readServer = machineNow();
     try {
         const [summaryResp, taskResp, tsResp, teamResp, branchResp] = await Promise.all([
             _readTeam(`/api/token-usage/summary${sinceParam}`).catch(() => null),
-            readCostTasks({full: force}).catch(() => null), // all projected pages, including zero-cost tasks (#17251)
+            _readTaskCosts(sinceParam).catch(() => null), // one page of the range's tasks, with the totals and goals of all of them (#24405)
             _readTeam(`/api/token-usage/timeseries${tsParams}`).catch(() => null),
             _readTeam(`/api/token-usage/by-team${sinceParam}`).catch(() => null),
             _readTeam(`/api/token-usage/by-branch${sinceParam}`).catch(() => null),
@@ -449,7 +455,6 @@ async function _readCostDashboard({ force = false } = {}) {
             if (none) { none.textContent = nothing ? COUNTS_NOTE : ''; if (nothing) delete none.dataset.empty; else none.dataset.empty = '1'; none.hidden = !nothing || state.analyticsView !== 'overview'; } // a read that arrives while another view is open leaves the Overview's note hidden (#10988) // data-empty: the view switcher (analytics_views.js) leaves a note with nothing to say hidden, as it un-hid it with the Overview (#10979)
             _flashLiveIndicator(); // the figures were read: say when
             _costTotal = t.cost_usd || 0;
-            _costSince = Date.parse(since) || 0; _costUntil = w.custom ? w.toMs : Infinity;
 
             // By provider (#5120): the agent types' totals, from by_agent_type: the one source for them (by_model and by_thinking split them).
             _renderProviderTable(providerRows(data.by_agent_type));
@@ -490,11 +495,7 @@ async function _readCostDashboard({ force = false } = {}) {
             _renderBranchTable(data.branches || []);
         }
 
-        if (taskResp) {
-            _rawData.task = taskResp;
-            _renderTaskTable(_rawData.task);
-            _renderGoalTable(_rawData.task);
-        }
+        if (taskResp) _showTaskCosts(taskResp);
     } catch (e) {
         console.error('[cost-dashboard] refresh error:', e);
     }
@@ -744,13 +745,32 @@ window.addEventListener('resize', () => { clearTimeout(_resizeTimer); _resizeTim
 let _callsPhone = null; // the calls table's layout when it was drawn: crossing the phone breakpoint reads it again (#9051)
 const _drawn = {}; // table -> the arguments it was drawn with and whether it was drawn for a phone: crossing the phone breakpoint draws it again (#9051)
 const PHONE_LEAD = { model: 'model', thinking: 'level' }; // the column By model and By thinking are about, kept on a phone beside Cost: the Provider column before it is only a filter (#8982)
+const PAGE_ROWS = 50, _shown = {}; // table -> how many rows a paged table draws
+/** The first n of rows in the order the table's sort puts them (a sort and a Show more then draw the rows the whole table would lead with). */
+function _topRows(rows, columns, sort, n) {
+    const c = columns.find(x => x.key === (sort && sort.key));
+    if (!c) return rows.slice(0, n);
+    const val = c.sortValue || (r => r[c.key]), dir = sort.dir === 'asc' ? 1 : -1;
+    return rows.map((r, i) => [val(r), i, r]).sort((a, b) => { const x = a[0], y = b[0]; const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? '')); return d ? d * dir : a[1] - b[1]; }).slice(0, n).map(a => a[2]);
+}
+function _rowsMore(table, shown, total) {
+    const bar = document.createElement('div'); bar.className = 'cost-task-more';
+    const note = document.createElement('span'); note.className = 'cost-note'; note.textContent = `Showing ${shown.toLocaleString()} of ${total.toLocaleString()} agents`; bar.append(note);
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'btn'; more.textContent = `Show ${Math.min(PAGE_ROWS, total - shown).toLocaleString()} more`;
+    more.addEventListener('click', () => { _shown[table] = shown + PAGE_ROWS; _rerender(table); });
+    bar.append(more);
+    return bar;
+}
+
 function _drawTable(container, table, columns, rows, empty, extra) {
     const st = _tables[table] || (_tables[table] = tableState());
     if (!st.sort) st.sort = { key: 'cost_usd', dir: 'desc' };
     _drawn[table] = { container, columns, rows, empty, extra, phone: isPhoneLayout() };
     if (!rows.length) { emptyState(container, empty || _noData(), 'empty-state'); return; }
-    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', bare: true, scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
-    container.replaceChildren(V.card(CARD_TITLES[table] || TABLE_TITLES[table], { info: null }, t.el)); // the table in its own card under the chart, titled as the mock does (Agents)
+    const paged = extra && extra.paged ? _topRows(rows, columns, st.sort, _shown[table] || PAGE_ROWS) : rows; // By agent: 5.2k nodes drawn for 300 rows (#24406): the first 50 by the table's own sort, Show more adds 50
+    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', bare: true, scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), ...extra, rows: paged });
+    const after = (extra && extra.after && extra.after()) || (extra && extra.paged && paged.length < rows.length ? _rowsMore(table, paged.length, rows.length) : null); // a note and Show more under the table (By task, #24405)
+    container.replaceChildren(V.card(CARD_TITLES[table] || TABLE_TITLES[table], { info: null }, ...[t.el, after].filter(Boolean))); // the table in its own card under the chart, titled as the mock does (Agents)
     if (SERIES_VIEWS[table]) _drawSeries(table); // the line under the chart compares its total with these rows
 }
 
@@ -842,7 +862,7 @@ function _renderAgentTable(rows) {
         _numCol('context_pct', 'Context used', r => (r.context_pct == null ? -1 : r.context_pct), () => '', { cell: r => (r.context_pct == null ? '–' : `${r.context_pct}%`), title: r => (r.context_pct == null ? 'Only a running agent has a context used' : `${r.context_pct}% of its model\'s context window`) }), // a running agent's, next to its cost (#10272)
         _tokCol('input_tokens', 'New input tokens'), _tokCol('output_tokens', 'Output'), ..._cacheCols(),
         { key: 'details', label: 'Details', tone: 'secondary', cell: r => { const b = dtLink('Charts', () => agentDetail.openAgent(r, document.getElementById('cost-time-range')?.value || 'day')); b.setAttribute('aria-label', `Charts for ${r.display_name || r.agent_name || 'agent'}`); return b; } }, // one agent over the range (#7930)
-    ], filtered, _noData(), _seriesOpts('agent'));
+    ], filtered, _noData(), { ..._seriesOpts('agent'), paged: true, onSort: () => { _shown.agent = PAGE_ROWS; _rerender('agent'); } });
 }
 
 // Cached tasks for click-to-detail
@@ -860,64 +880,96 @@ const _team = () => document.getElementById('cost-team')?.value || '';
 const _withTeam = url => { const t = _team(); return t && !url.includes('/by-team') ? `${url}${url.includes('?') ? '&' : '?'}team=${encodeURIComponent(t)}` : url; };
 const _readTeam = (url, opts) => readNow(_withTeam(url), opts);
 const _teamRows = rows => (_team() ? (rows || []).filter(r => r.board_name === _team()) : rows || []);
-const _tasksInRange = tasks => tasks.filter(t => !t.untasked && (!_team() || (t.board_id || '') === _team()) && (!_costSince || !(t.completed_at || t.claimed_at) || (Date.parse(t.completed_at || t.claimed_at) >= _costSince && Date.parse(t.completed_at || t.claimed_at) < _costUntil)));
 
 /** The cost no task carries (an agent between tasks, chats, the Operator's own sessions): the page's total less what the tasks add up to, as a row of its own so the table's rows agree with Total cost (walk 80). */
-function _untaskedRow(costTasks) {
-    const left = _costTotal - costTasks.reduce((n, t) => n + (t.cost_usd || 0), 0);
+function _untaskedRow(spent) {
+    const left = _costTotal - spent; // spent: what the range's tasks add up to (the server's total over every task, not the page)
     // Over: a task that began before the range counts in full (its cost is not split by day), so the tasks can add up to more than the range's Total. A negative row says so and keeps the rows adding up to the Total, instead of hiding the rest (#17827).
     if (left <= -0.005) return { id: 0, untasked: true, title: 'Earlier spend of tasks begun before this range', cost_usd: left };
     return left >= 0.005 ? { id: 0, untasked: true, title: 'Not on a task', cost_usd: left } : null;
 }
 
-function _renderTaskTable(tasks) {
+/** The first read and each refresh of the two tables: one page of the range's tasks and the goals of all of them (#24405). */
+let _taskLimit = TASK_PAGE, _taskData = null, _taskSince = ''; // the rows asked for (Show more adds a page), the last answer, the range's query it was read for
+const _taskFilters = () => ({ assigned_to: [...(_colFilters['task:assigned_to'] || [])], priority: [...(_colFilters['task:priority'] || [])] });
+const _taskReadOpts = query => ({ query, filters: _taskFilters(), sort: (_tables.task && _tables.task.sort) || { key: 'cost_usd', dir: 'desc' }, limit: _taskLimit });
+function _readTaskCosts(query) { _taskSince = query; return readTaskCosts(_readTeam, _taskReadOpts(query)); }
+async function _refreshTaskTables() { try { _showTaskCosts(await _readTaskCosts(_taskSince)); } catch (e) { console.error('[cost-dashboard] tasks:', e); } }
+function _showTaskCosts(data) {
+    _taskData = data;
+    const f = data.filters || {};
+    _rawData.task = [...(f.assigned_to || []).map(a => ({ assigned_to: a, priority: '' })), ...(f.priority || []).map(p => ({ assigned_to: '', priority: p }))]; // the values each column filter offers: every one of the range, not of the page
+    _renderTaskTable(data);
+    _renderGoalTable(data);
+}
+
+function _renderTaskTable(data) {
     const container = document.getElementById('cost-by-task');
     if (!container) return;
 
-    // Include tasks with no recorded spend as well as paid work.
-    const costTasks = _tasksInRange(tasks);
-    _rawData.task = tasks.filter(t => !t.untasked); // all of them: a range change reads them again
-
-    const filtered = _applyColFilters(costTasks, 'task', {
-        assigned_to: t => t.assigned_to || '',
-        priority: t => t.priority || 'medium',
-    });
-    _costTaskCache = filtered;
-    const rest = _untaskedRow(costTasks), shown = rest && !Object.values(_colFilters).some(f => f && f.size) ? [...filtered, rest] : filtered; // a filtered table is a part of the tasks: no rest row beside it
-    const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+    const tasks = data.tasks || [];
+    _costTaskCache = tasks;
+    const rest = _untaskedRow((data.totals && data.totals.cost_usd) || 0), shown = rest && !Object.values(_colFilters).some(f => f && f.size) ? _withRest(tasks, rest) : tasks; // a filtered table is a part of the tasks: no rest row beside it
     const STATUS = { completed: 'Done', in_progress: 'In progress', skipped: 'Skipped' };
     const span = t => { const a = Date.parse(t.claimed_at); if (!Number.isFinite(a)) return -1; const b = t.completed_at ? Date.parse(t.completed_at) : Date.now(); return b - a; };
+    const st = _tables.task || (_tables.task = tableState());
     _drawTable(container, 'task', [
         { key: 'title', label: 'Task', primary: true, sort: true, sortValue: t => t.title || '', cell: t => t.title || '', width: 'grow' },
         _costCol(shown), // second, so a tablet keeps it: the last columns are the first to go (walk 80)
-        { key: 'id', label: 'ID', cell: t => (t.untasked ? '' : `#${t.id}`), tone: 'tertiary' },
-        { key: 'status', label: 'Status', cell: t => (t.untasked ? '' : chip(STATUS[t.status] || 'Waiting', `status-${String(t.status || 'pending').replace('_', '-')}`)), tone: 'secondary' },
+        { key: 'id', label: 'ID', sort: 'number', firstDir: 'desc', sortValue: t => t.id || 0, cell: t => (t.untasked ? '' : `#${t.id}`), tone: 'tertiary' },
+        { key: 'status', label: 'Status', sort: true, sortValue: t => t.status || '', cell: t => (t.untasked ? '' : chip(STATUS[t.status] || 'Waiting', `status-${String(t.status || 'pending').replace('_', '-')}`)), tone: 'secondary' },
         _textCol('task', 'assigned_to', 'Agent', t => t.assigned_to || '', { cell: t => (t.untasked ? '' : avatar(t.assigned_to, t.assigned_to || '—')), tone: 'secondary' }),
-        _textCol('task', 'priority', 'Priority', t => t.priority || 'medium', { sortValue: t => priorityOrder[t.priority] ?? 2, cell: t => (t.untasked ? '' : tag(t.priority || 'medium')), tone: 'secondary', firstDir: 'asc' }),
+        _textCol('task', 'priority', 'Priority', t => t.priority || 'medium', { cell: t => (t.untasked ? '' : tag(t.priority || 'medium')), tone: 'secondary', firstDir: 'asc' }),
         { key: 'claimed_at', label: 'Start time', sort: true, sortValue: t => t.claimed_at || '', cell: t => (t.claimed_at ? _formatTime(t.claimed_at) : '—'), tone: 'secondary' },
         _numCol('duration', 'Duration', span, () => '', { cell: t => (t.untasked ? '' : _formatDuration(t.claimed_at, t.completed_at)) }),
         _tokCol('input_tokens', 'New input tokens'), _tokCol('output_tokens', 'Output'), ..._cacheCols(),
-    ], shown, 'No task costs in this range yet. They appear once an agent has worked on a board task.', { rowKey: t => t.id, open: t => { if (t.untasked) return; _showCostTaskDetail(t.id); }, rowName: t => t.title || '' });
+    ], shown, 'No task costs in this range yet. They appear once an agent has worked on a board task.', {
+        rowKey: t => t.id, open: t => { if (t.untasked) return; _showCostTaskDetail(t.id); }, rowName: t => t.title || '',
+        onSort: (key, dir) => { st.sort = { key, dir }; _taskLimit = TASK_PAGE; _refreshTaskTables(); }, // the server sorts all the tasks of the range, not the page (#24405)
+        after: () => _taskMore(data),
+    });
+}
+
+/** The cost no task carries is one more row: under the cost sort it stands where its cost puts it among the page's rows (the largest cost is first, as it was when the page sorted every task), else at the end. */
+function _withRest(tasks, rest) {
+    const sort = (_tables.task && _tables.task.sort) || { key: 'cost_usd', dir: 'desc' };
+    if (sort.key !== 'cost_usd') return [...tasks, rest];
+    const at = tasks.findIndex(t => (sort.dir === 'asc' ? (t.cost_usd || 0) > rest.cost_usd : (t.cost_usd || 0) < rest.cost_usd));
+    return at < 0 ? [...tasks, rest] : [...tasks.slice(0, at), rest, ...tasks.slice(at)];
+}
+
+/** Under By task: how many of the range's tasks are drawn, and Show more for the next page. */
+function _taskMore(data) {
+    const matching = data.matching || 0, shown = (data.tasks || []).length;
+    if (!matching) return null;
+    const bar = document.createElement('div');
+    bar.className = 'cost-task-more';
+    const note = document.createElement('span');
+    note.className = 'cost-note';
+    note.textContent = `Showing ${shown.toLocaleString()} of ${matching.toLocaleString()} tasks`;
+    bar.append(note);
+    if (data.has_more) {
+        const more = document.createElement('button');
+        more.type = 'button'; more.className = 'btn';
+        more.textContent = `Show ${Math.min(TASK_PAGE, matching - shown).toLocaleString()} more`;
+        more.addEventListener('click', () => { more.disabled = true; _taskLimit += TASK_PAGE; _refreshTaskTables(); });
+        bar.append(more);
+    }
+    return bar;
 }
 
 /** By goal: the tasks' cost added up per goal, the tasks of no goal together, and the cost no task carries. */
 /** The rows of By goal for the tasks of the range: the tasks' cost added up per goal, the tasks of no goal together, and the cost no task carries (the page's table and the Export CSV draw the same rows). */
-function _goalRows(costTasks, rest) {
-    const by = new Map();
-    for (const t of costTasks) {
-        const key = t.goal_id || 0, g = by.get(key) || { id: key, title: key ? (t.goal_title || `Goal ${key}`) : 'Tasks with no goal', tasks: 0, cost_usd: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0 };
-        g.tasks++; for (const f of ['cost_usd', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens']) g[f] += t[f] || 0;
-        by.set(key, g);
-    }
-    const rows = [...by.values()];
+function _goalRows(goals, rest) {
+    const rows = (goals || []).map(g => ({ id: g.id || 0, title: g.id ? (g.title || `Goal ${g.id}`) : 'Tasks with no goal', tasks: g.tasks || 0, cost_usd: g.cost_usd || 0, input_tokens: g.input_tokens || 0, output_tokens: g.output_tokens || 0, cache_read_tokens: g.cache_read_tokens || 0, cache_write_tokens: g.cache_write_tokens || 0 })); // the server added the range's tasks up per goal (#24405)
     if (rest) rows.push({ id: -1, title: rest.title, tasks: 0, cost_usd: rest.cost_usd, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, untasked: true });
     return rows;
 }
 
-function _renderGoalTable(tasks) {
+function _renderGoalTable(data) {
     const container = document.getElementById('cost-by-goal');
     if (!container) return;
-    const costTasks = _tasksInRange(tasks), rows = _goalRows(costTasks, _untaskedRow(costTasks));
+    const rows = _goalRows(data.goals, _untaskedRow((data.totals && data.totals.cost_usd) || 0));
     _drawTable(container, 'goal', [
         { key: 'title', label: 'Goal', primary: true, sort: true, sortValue: g => g.title || '', cell: g => g.title, width: 'grow' },
         _costCol(rows),
@@ -930,9 +982,10 @@ function _renderGoalTable(tasks) {
 export async function _openCostExport() {
     const { openExportDialog, taskCsv, goalCsv } = await importOnce('./cost_export.js');
     const team = document.getElementById('cost-team')?.value || '';
-    const model = by => {
-        const costTasks = _tasksInRange(_rawData.task || []), rest = _untaskedRow(costTasks);
-        return { csv: by === 'goal' ? goalCsv(_goalRows(costTasks, rest)) : taskCsv(costTasks, rest) };
+    const model = async by => { // the whole range, not the page on screen: the task export reads every page of it (#24405)
+        const data = by === 'goal' ? _taskData || { goals: [], totals: {} } : await readAllTaskCosts(_readTeam, { query: _taskSince, filters: _taskFilters() });
+        const rest = _untaskedRow((data.totals && data.totals.cost_usd) || 0);
+        return { csv: by === 'goal' ? goalCsv(_goalRows(data.goals, rest)) : taskCsv(data.tasks, rest) };
     };
     const view = _currentView() || 'overview', w = _win();
     if (view !== 'overview') { const { exportViewCsv } = await importOnce('./cost_export.js'); exportViewCsv({ view, title: document.getElementById('cost-view-title')?.textContent || view, period: w.custom ? `${P.period().from}_${P.period().to}` : _period(), team }); return; } // another view: the tables it shows, as they are (task #24395)
@@ -966,8 +1019,6 @@ function _spendInnerWidth(container) {
 }
 
 let _costTotal = 0; // the page's Total cost, as the summary read it
-let _costUntil = Infinity; // a Custom range's end (ms, exclusive): its tasks are those worked on before it (task #24395)
-let _costSince = 0; // the range's start (ms), 0 for no start: the By task and By goal tables take the tasks worked on in it, so they add up to Total cost over the same window
 function _renderSpendChart(buckets) {
     const container = document.getElementById('cost-spend-chart');
     if (!container) return;

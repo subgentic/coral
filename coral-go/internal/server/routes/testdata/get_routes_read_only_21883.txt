@@ -8,6 +8,7 @@ GET /api/analytics/activity launch
 GET /api/analytics/efficiency launch
 GET /api/analytics/inbox-vs-chat launch
 GET /api/analytics/resource-queue launch
+GET /api/analytics/task-costs launch
 GET /api/analytics/tasks launch
 GET /api/artifacts view
 GET /api/artifacts/resolve view

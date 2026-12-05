@@ -68,6 +68,7 @@ func newSpendRig(t *testing.T) *spendRig {
 
 	ctx := context.Background()
 	h := NewSpendHandler(db, bs)
+	h.cacheTTL = 0                                                                      // these tests change the data between reads; the cache has its own tests (spend_cache_test.go)
 	h.now = func() time.Time { return time.Date(2026, 10, 25, 10, 30, 0, 0, time.UTC) } // the 24 h window is 2026-10-24T11:00Z to 2026-10-25T11:00Z; the usual starts 2026-10-17T11:00Z
 	b, err := bs.CreateBoard(ctx, "Alpha team", "Lead")
 	require.NoError(t, err)

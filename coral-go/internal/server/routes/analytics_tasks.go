@@ -25,6 +25,9 @@ type TasksAnalyticsHandler struct {
 	ss  *store.SessionStore
 	bs  *board.Store
 	now func() time.Time
+
+	answers   answerCache   // the 200 answers by query (task #24529)
+	answerTTL time.Duration // how long one is reused; 0 (a test) reads every time
 }
 
 // NewTasksAnalyticsHandler creates the handler.
@@ -70,11 +73,18 @@ type tasksAnswer struct {
 	Groups []tasksGroup `json:"groups"`
 }
 
+// SetAnswerTTL sets how long an answer is reused (the router sets it; a test leaves it 0).
+func (h *TasksAnalyticsHandler) SetAnswerTTL(d time.Duration) { h.answerTTL = d }
+
 // Tasks answers the read.
 func (h *TasksAnalyticsHandler) Tasks(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) { // through Coral Hub the owner's alone (coral-hub #261001): the names of the team's own agents, teams, models and branches
 		return
 	}
+	serveCached(w, r, &h.answers, h.answerTTL, h.tasks)
+}
+
+func (h *TasksAnalyticsHandler) tasks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rng, dim := q.Get("range"), q.Get("group_by")
 	if rng == "" {
