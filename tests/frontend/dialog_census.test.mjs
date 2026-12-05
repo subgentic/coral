@@ -15,6 +15,7 @@ const OWN_WIDTH = {
     '.artifact-viewer.ac-on .artifact-viewer-content': 'the viewer widens when its comments are open: a viewer, not a dialog kind',
     '.artifact-viewer.av-keep-wide .artifact-viewer-content': 'the same, kept while the viewer stays open',
     '#launch-modal[data-team-stage="members"] .modal-content.launch-wizard-content.launch-team-content': "New team's Members step is the Operator-approved mock's 1120 px page (task #23237)",
+    '#launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"])': "New team's step 1 is the Operator-approved mock v4's 680 x 540 dialog (task #24402)",
     '#launch-modal[data-member] .modal-content.launch-wizard-content.launch-team-content': 'Edit member, opened from the Members step, keeps its width so the dialog does not jump (task #23237)',
     '.board-choice-modal .modal-content': 'the board choice: a list of boards, not a form (width follows a 480 px list; to move to dlg-form with its census)',
 };
