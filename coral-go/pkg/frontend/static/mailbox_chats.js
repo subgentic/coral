@@ -346,6 +346,7 @@ function chatFolderSpec(key, ctx) {
                     }
                     return w; } },
             ] }); ctx.selection?.(chatState.selected.size ? table.bar : null);
+            table.el.classList.add('dt-chat-rows'); // the Inbox's row look on a chat row: no field labels, actions on the hover (data_table_modes.css, task #24534)
             if (key === 'chats-group') table.el.classList.add('teams-table'); // the Archived teams heading's own look (data_table_goals.css)
             if (q) { const wrap = DT.el('div'), cue = DT.el('p', 'group-table-note chat-search-filter'); cue.append(document.createTextNode(`Filtered by “${q}” · `)); const clear = DT.el('button', 'btn-link', 'Clear'); clear.type = 'button'; clear.addEventListener('click', () => ctx.clearSearch?.()); cue.append(clear, document.createTextNode('. Sidebar counts include all chats.')); wrap.append(cue, table.el); return wrap; }
             return table.el; } };

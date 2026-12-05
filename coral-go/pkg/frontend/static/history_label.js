@@ -1,6 +1,11 @@
 /** The title of a chat in the list, the sidebar and a chat's header (#6200, #6251, #7756): the one the server works out (`title` on a History row: the title its notes give it, else the person's first real message with its markdown off, else the agent's name), with any path cut to its last folder, else a plain "Chat": never the session's id, and never the launch prompt. */
 export function historyLabel(s) {
-    const title = String((s && s.title) || '').replace(/\s+/g, ' ').trim()
+    const raw = String((s && s.title) || '').replace(/\s+/g, ' ').trim();
+    // A chat that opened with a picture: its first message is the attachment's link and Coral's instructions for reading it, never the person's words (task #24534): the words after it
+    // are the title, and with none the chat is "Image".
+    const attached = /coral:\/\/artifacts\/[0-9a-f]{6,}|\(To read the image\(s\) above/i.test(raw);
+    const said = attached ? raw.replace(/\(To read the image\(s\) above[^)]*(?:\)|$)/gi, ' ').replace(/coral:\/{1,2}(?:artifacts\/)?[0-9a-f]*…?/gi, ' ').replace(/\s+/g, ' ').trim() : raw;
+    const title = (attached && !said ? 'Image' : said)
         .replace(/(?:\/[\w.@~+-]+){2,}\/?/g, m => m.replace(/\/+$/, '').split('/').pop()) // a path is its last folder
         .replace(/\b[A-Za-z]:\\(?:[^\\\s]+\\)*([^\\\s]+)/g, '$1');
     if (!title && s && /^rollout-/.test(String(s.session_id || ''))) { // a Codex rollout file's name is never a title (#15012): the time it ran, else plain words

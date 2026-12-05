@@ -74,3 +74,12 @@
 
 .dt-row-modes:not(.dt-mode-normal) .ir-native-title > .dt-name-example { flex-wrap: nowrap; padding-block: 0; }
 .dt-row-modes:not(.dt-mode-normal) .ir-native-title > .dt-name-example .dt-primary { min-width: 0; }
+
+/* A chat row (All chats, Starred, Active now, Archived) reads as an Inbox row (task #24534): in Normal the agent and team are the muted line under the title with no field label, and the star,
+   archive and continue buttons wait for the hover or focus like the Inbox's row actions (a starred chat keeps its star). */
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta::before { content: none; }
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta:not(.ir-native-meta ~ .ir-native-meta) { margin-inline-start: 28px; }
+@media (hover: hover) {
+    .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: hidden; }
+    .dt-row-modes.dt-chat-rows .dt-row:not(:hover):not(:focus-within) .ir-native-actions .dt-flag-on { visibility: visible; }
+}
