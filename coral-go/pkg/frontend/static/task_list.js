@@ -528,7 +528,7 @@ function _taskTable(tasks, footer) {
         stateCol.sort = false;
         stateCol.width = 'content'; // the dock knows a review is asked for from the task's workflow, which the shared word reads from review_requested
         stateCol.cell = t => { const word = taskStatusWord(t.status, reviewRequested(t), isParked(t)), chip = DT.chip(word, statusClass(word)), st = taskStatus(t); chip.classList.add('board-task-status-wrap'); chip.title = st.detail; chip.setAttribute('aria-label', spoken(word, st));
-            if (st.className === 'blocked' && st.detail !== 'Blocked: waiting for prerequisites') { const wrap = DT.el('span'); wrap.append(chip, span('board-task-blocked-note', st.detail.replace(/^Blocked:\s*/, ''))); return wrap; }
+            if (st.className === 'blocked' && st.detail !== 'Blocked: waiting for prerequisites') { const wrap = DT.el('span'); wrap.append(chip); const note = DT.el('span', 'board-task-blocked-note'); note.textContent = st.detail.replace(/^Blocked:\s*/, ''); wrap.append(note); return wrap; }
             return chip; };
         taskCol.firstDir = 'desc';
         taskCol.cell = t => {
@@ -544,7 +544,7 @@ function _taskTable(tasks, footer) {
         };
         if (whoCol) { whoCol.width = 'content'; whoCol.firstDir = 'desc'; whoCol.when = t => !!TV.doerOf(t); whoCol.cell = t => (TV.doerOf(t) ? TV.whoCell(t) : ''); } // the same circles as the Tasks tab (#8507); an empty Who is an empty cell, not a dash (#8003)
     };
-    const table = TV.tasksTable(agentTaskScope() ? 'agent' : 'agent-team', tasks, { rowModes: false, label: 'Agent tasks', fold: 'none', tweak, rowKey: key, rowName: t => t.title || t.description || '',
+    const table = TV.tasksTable(agentTaskScope() ? 'agent' : 'agent-team', tasks, { label: 'Agent tasks', fold: 'none', tweak, rowKey: key, rowName: t => t.title || t.description || '',
         footer, current: previewTask?.project === _currentBoardKey() ? previewTask.key : null, state: dockTaskTableState, onSort: field => _toggleTaskSort(FIELD[field] || field), bare: true, sortBar: false, defaultSortLabel: _queryActive() && _taskFilters.sort !== 'open' ? taskSortLabel[_taskFilters.sort] : 'Open first, newest first' });
     // Keep the existing action dispatcher and identifiers: opening a board task,
     // personal task or subagent retains its own detail action.
