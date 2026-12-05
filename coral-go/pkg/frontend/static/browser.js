@@ -138,7 +138,7 @@ export function toggleBrowser(dirInputId, browserId, listId, pathId) {
     }
 }
 
-async function loadBrowserEntries(path) {
+export async function loadBrowserEntries(path) {
     const list = document.getElementById(_activeListId);
     const pathDisplay = document.getElementById(_activePathId);
     list.innerHTML = '<li class="empty-state">Loading...</li>';
@@ -168,7 +168,7 @@ async function loadBrowserEntries(path) {
         (await importOnce('./browser_filter.js')).renderEntries(list, data.entries);
     } catch (e) {
         list.innerHTML = '<li class="empty-state">Failed to load</li>';
-        console.error("Browser load error:", e);
+        console.error(e);
     }
 }
 

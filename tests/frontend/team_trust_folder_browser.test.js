@@ -59,10 +59,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         const chosenClean = async dir => { await ev(`window.__probeMode='clean'; window.__probePath=''; true`); await chosenDir(dir); await waitFor(`window.__probePath === ${JSON.stringify(dir)}`, 'the folder was probed'); await ev(`new Promise(r => setTimeout(r, 150))`); }; // sleep-ok: the clean answer is applied in the next task
 
-        console.log('A folder Coral makes says what agents can do there, and has no switch');
+        console.log('A folder Coral makes has no warning line and no switch');
         await open(); await setDir('/home/p/Coral/proj', true);
-        assert.equal(await visible('launch-team-trust-line'), true, 'the line shows');
-        assert.equal(await line(), 'Agents can run commands and change files in this folder.');
+        assert.equal(await visible('launch-team-trust-line'), false, 'no line when there is nothing to say (the Operator dropped the always-on warning)');
         assert.equal(await ev(`!!document.getElementById('launch-team-trust')`), false, 'there is no Trust switch in the dialog');
         let sent = await go();
         assert.equal(sent.create_dir, true); assert.equal(sent.trust_folder, undefined, 'the made folder is trusted by the server, not asked for');
@@ -70,7 +69,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
         console.log('A project the person chooses is trusted: trust_folder is sent, with no tick');
         await open(); await ev(`window.__probeMode='clean'; window.__probePath=''; true`); await chosenDir('/home/p/Code/app');
-        assert.equal(await visible('launch-team-trust-line'), true);
+        assert.equal(await visible('launch-team-trust-line'), false);
         await waitFor(`window.__probePath === '/home/p/Code/app'`, 'the folder was probed'); await ev(`new Promise(r => setTimeout(r, 150))`); // sleep-ok: the clean answer is applied in the next task
         sent = await go();
         assert.equal(sent.trust_folder, true, 'choosing the folder is the trust'); assert.equal(sent.create_dir, undefined);
