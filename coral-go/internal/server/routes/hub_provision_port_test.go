@@ -78,7 +78,7 @@ func TestProvisionStartCommandCarriesThePortAndChecksIt(t *testing.T) {
 			pe.p.version = "2.0.10"
 			pl := pe.p.plan(plan)
 			pl.port = c.port
-			_, _, _ = pe.p.realStartRemote(context.Background(), pl) // it goes on to read the identity, which the fake far side does not have: only the commands sent matter here
+			_, _, _ = pe.p.realStartRemote(context.Background(), pl) // only the commands sent matter here
 			log := sshLogOf(t, pe)
 			assert.Contains(t, log, c.want)
 			assert.NotContains(t, log, c.not)

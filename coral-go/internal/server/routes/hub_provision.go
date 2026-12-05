@@ -988,6 +988,11 @@ func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (s
 		}
 		slog.Info("[provision] terms acceptance recorded for a setup", "plan", p.ID, "version", license.EULAVersion, "by", setupAcceptanceLabel(), "at", time.Now().UTC().Format(time.RFC3339))
 	}
+	// The instance id is made BEFORE the start: a Mac's start script refuses (exit 9) when the install folder has none, so on a computer that never had Coral the start could never succeed (task #24448). An id that is there is read, never changed.
+	id, err := pr.runner.EnsureInstanceID(ctx, p.Target)
+	if err != nil {
+		return "", "", fail("Could not make this server's identity on that computer.")
+	}
 	if err := pr.runner.StartOn(ctx, p.Target, pr.version, p.backendOrDefault(), p.dataDir, p.portOrDefault()); err != nil {
 		if errors.Is(err, sshprov.ErrPortInUse) {
 			if p.Target.OS == sshprov.OSWindows {
@@ -1001,11 +1006,11 @@ func (pr *Provisioner) realStartRemote(ctx context.Context, p *provisionPlan) (s
 		if sentence := macRefusalSentence(err, "run Set up again"); sentence != "" {
 			return "", "", fail(sentence)
 		}
+		var se *sshprov.StartError
+		if errors.As(err, &se) { // the start ran and said no: name the code, so a person (or a report) can tell which refusal it was
+			return "", "", fail(fmt.Sprintf("Could not start Coral on that computer (its start stopped with exit code %d).", se.ExitCode))
+		}
 		return "", "", fail("Could not start Coral on that computer.")
-	}
-	id, err := pr.runner.EnsureInstanceID(ctx, p.Target)
-	if err != nil {
-		return "", "", fail("Could not make this server's identity on that computer.")
 	}
 	key, err := pr.runner.ReadAPIKey(ctx, p.Target, pr.version)
 	if err != nil {
@@ -1241,6 +1246,8 @@ func macRefusalSentence(err error, again string) string {
 		return "Nobody is logged in at that Mac as this user, so Coral was not started: its agents need that login. Log in on that Mac as this user, then " + again + "."
 	case errors.Is(err, sshprov.ErrPortUnknown):
 		return "Coral could not tell whether the port is free on that Mac, so it was not started. Choose another port or check what is using this one, then " + again + "."
+	case errors.Is(err, sshprov.ErrNoInstanceID):
+		return "Coral on that computer has no instance id yet, so it was not started. Please " + again + "."
 	case errors.Is(err, sshprov.ErrNotOurs):
 		return "That Mac has a start-up file for Coral that this Coral did not write, so it was left alone and Coral was not started. Remove or rename ~/Library/LaunchAgents/dev.coral.server.plist on that Mac, then " + again + "."
 	}

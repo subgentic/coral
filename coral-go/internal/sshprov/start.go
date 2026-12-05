@@ -250,6 +250,9 @@ func (r Runner) StartOn(ctx context.Context, t Target, version, backend, dataDir
 	if t.OS == OSDarwin && res.ExitCode == 10 {
 		return ErrNotOurs
 	}
+	if t.OS == OSDarwin && res.ExitCode == 9 {
+		return ErrNoInstanceID
+	}
 	if res.ExitCode != 0 {
 		return &StartError{ExitCode: res.ExitCode}
 	}
@@ -261,6 +264,9 @@ var ErrPortUnknown = errors.New("sshprov: could not tell whether the port is fre
 
 // ErrNobodyLoggedIn is a Mac with no login session of the SSH user (the launchd user domain does not exist): Coral there needs one for its agents to use the login keychain.
 var ErrNobodyLoggedIn = errors.New("sshprov: nobody is logged in to that Mac as this user")
+
+// ErrNoInstanceID is a Mac whose install folder has no instance id yet (exit 9 of the start): the id is made before a start, so this reads as a Set up that skipped it (task #24448).
+var ErrNoInstanceID = errors.New("sshprov: that Mac has no instance id yet")
 
 // ErrNotOurs is a launchd file of the Coral name that is a link or does not carry this install's marker: nothing is changed.
 var ErrNotOurs = errors.New("sshprov: a file of that name is not this install's")
