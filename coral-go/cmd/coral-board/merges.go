@@ -16,7 +16,7 @@ import (
 	"github.com/subgentic/coral/internal/clihelp"
 )
 
-const mergesUsageText = `Usage: coral-board merges <queues|show|create|edit> [args]
+const mergesUsageText = `Usage: coral-board merges <queues|show|create|edit|batch|send-back|order> [args]
 
 A merge queue is Coral-wide, not a team's: it watches one repository and branch and shows the approved changes of every team that works there (or of a list of
 teams): has each reached the main branch, and in which release. Coral has no merge queue until the Operator asks for one. Only the Operator, or an Orchestrator
@@ -30,7 +30,8 @@ the Operator asked, lists, creates or edits one. The Merges view in the dashboar
                                     (operator, orchestrator or an agent's name; default: the Operator and Orchestrators)
   merges edit <id> [same options]   change what is named, leave the rest; a word given as key= goes back to its default; --teams "" means every team
 
-Words: --column takes task, change or stage; --stage takes waiting, landed, released or unknown (--stage waiting=Ready). Plain text, up to 40 characters.`
+Words: --column takes task, change or stage; --stage takes waiting, landed, released or unknown (--stage waiting=Ready). Plain text, up to 40 characters.
+` + mergesRecordUsageText
 
 func cmdMerges() {
 	args := os.Args[2:]
@@ -47,6 +48,8 @@ func cmdMerges() {
 		mergesShow(rest)
 	case "create", "edit":
 		mergesWrite(sub, rest)
+	case "batch", "send-back", "order":
+		mergesRecord(sub, rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown merges command: "+sub)
 		fmt.Fprintln(os.Stderr, mergesUsageText)
