@@ -771,7 +771,8 @@ function askActions(a) {
             btn.setAttribute('aria-label', `${yes ? 'Approve' : 'Deny'}, reply ${b.label} to the question of ${who}`);
             btn.addEventListener('click', async e => {
                 e.stopPropagation(); btn.disabled = true;
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
+                const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
+                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
                 catch (err) { btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
             });
             box.append(btn);
@@ -784,7 +785,8 @@ function askActions(a) {
                 e.stopPropagation();
                 if (!/^reply$/.test(b.action)) { reply.click(); return; }
                 btn.disabled = true;
-                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
+                const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); // the table on screen when the answer began: its one redraw is the person's own result, not held under the resting pointer (task #24484: the row stayed ~2 s at 1280)
+                try { const got = await claimButton(a, b); if (/^reply$/.test(got.action)) { await closeAnsweredDuplicates(a); forgetAsk(a); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); refreshOperatorAsks(true); showToast(`Sent: ${got.label}`); } else btn.disabled = false; }
                 catch (err) { btn.disabled = false; if (err && err.code === 'owner_only') { noteButtonsOwnerOnly(a.server); showToast('Only this computer\u2019s owner can use these buttons. Write a reply instead.', true); } else showToast((err && err.message) || 'Not sent.', true); }
             });
             box.append(btn);
