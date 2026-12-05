@@ -498,6 +498,63 @@
       ]
     },
     {
+      "route": "GET /api/analytics/task-costs",
+      "tier": "launch",
+      "first_release_verified_route_contract": null,
+      "query": [
+        {
+          "key": "assigned_to",
+          "shape_in_generated_table": "assigned_to",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "from",
+          "shape_in_generated_table": "from",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "limit",
+          "shape_in_generated_table": "limit",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "offset",
+          "shape_in_generated_table": "offset",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "order",
+          "shape_in_generated_table": "order",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "priority",
+          "shape_in_generated_table": "priority",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "since",
+          "shape_in_generated_table": "since",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "sort",
+          "shape_in_generated_table": "sort",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "team",
+          "shape_in_generated_table": "team",
+          "first_release_verified_query_contract": null
+        },
+        {
+          "key": "to",
+          "shape_in_generated_table": "to",
+          "first_release_verified_query_contract": null
+        }
+      ]
+    },
+    {
       "route": "GET /api/artifacts",
       "tier": "view",
       "first_release_verified_route_contract": "v1.4.145",

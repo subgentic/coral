@@ -184,6 +184,7 @@ var ownerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("GET", "/api/analytics/inbox-vs-chat"):                                     textAnalyticsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/analytics/resource-queue"):                                    textAnalyticsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/analytics/tasks"):                                             textAnalyticsOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/analytics/task-costs"):                                        textAnalyticsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/chief"):                                                       "through Coral Hub Chief is for the account this computer is linked to only (#11470)",
 	tunnel.OwnerRouteKey("POST", "/api/sessions/live/{name}/notices/pause"):                         textNoticesOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/sessions/live/{name}/notices/resume"):                        textNoticesOwnerOnly,

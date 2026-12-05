@@ -37,6 +37,9 @@ type analyticsTasksReply struct {
 
 // AnalyticsTaskCosts is GET /api/analytics/task-costs.
 func (h *TokenUsageHandler) AnalyticsTaskCosts(w http.ResponseWriter, r *http.Request) {
+	if refuseNonOwner(w, r) { // through Coral Hub the owner's alone, like the Analytics reads beside it: it names every team's tasks and agents (Security, task #24529)
+		return
+	}
 	if h.bs == nil {
 		errInternalServer(w, "tasks are not available")
 		return
