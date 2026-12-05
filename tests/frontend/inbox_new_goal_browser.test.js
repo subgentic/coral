@@ -34,7 +34,7 @@ const GOALS = [
             await waitFor(`(rows => /Goals2/.test(rows.join('|')))(${FOLDER_ROWS})`, 'the goals count', 10000);
             if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
-            await waitFor(`!!document.querySelector('.inbox-folder-toolbar .goals-new') && !!document.querySelector('.inbox-folder-toolbar .gl-state-menu')`, `${label}: the goals toolbar and New goal`, 10000); await settle(300);
+            await waitFor(`!!document.querySelector('.inbox-folder-toolbar .goals-new') && !!document.querySelector('.inbox-folder-toolbar .gc-states.filter-menu')`, `${label}: the goals toolbar and New goal`, 10000); await settle(300);
             await pickGoalState(ev,waitFor,'all');
             const b = await ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-search-row') || document.querySelector('.inbox-folder-toolbar'), x = r.querySelector('.goals-new'), q = r.querySelector('.gc-states'), bx = x.getBoundingClientRect(), qx = q.getBoundingClientRect();
                 return { text: x.textContent.trim(), primary: x.classList.contains('btn-primary'), h: Math.round(bx.height), right: bx.left >= qx.right - 1, inside: bx.right <= innerWidth + 0.5 }; })()`);

@@ -43,21 +43,21 @@ const GOALS = [
             const before = await folders();
             if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
-            await waitFor(`document.querySelectorAll('.goal-decision-title').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gl-state-menu')`, 'the goals and their pills', 10000);
+            await waitFor(`document.querySelectorAll('.goal-decision-title').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gc-states.filter-menu')`, 'the goals and their pills', 10000);
             check(`${label}: opening Goals keeps focus out of its closed search panel`, await ev(`${mobile ? "!document.activeElement?.matches('input[type=search]')" : "document.activeElement?.id==='group-table-title'"}`));
-            if (!mobile) check(`${label}: the folder opens on Active, as the team page does (#16371)`, await ev(`document.querySelector('.gl-state-menu>button')?.textContent.includes('Active')`));
+            if (!mobile) check(`${label}: the folder opens on Active, as the team page does (#16371)`, await ev(`document.querySelector('.gc-states.filter-menu>button')?.textContent.includes('Active')`));
             { // task #22573 (Gemini MUST-6): every Goals toolbar control is one height, 32 px on a desktop and 44 px on a phone
                 const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
                 check(`${label}: every toolbar control is ${mobile ? '44' : '32'} px tall`, hs.length >= 3 && hs.every(([, h]) => Math.abs(h - (mobile ? 44 : 32)) < 0.6), JSON.stringify(hs));
             }
             if (mobile) { // task #22806 (Codex Designer, review #22799, on a build before task #22678): the toolbar and its state selector are inset by the 12 px page gutter as in mock v4; the state selector's left border fell outside x=0
-                const box = sel => ev(`[...document.querySelectorAll('${sel}')].filter(c => c.getClientRects().length && !c.closest('.gc-states')).map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10]; })`);
+                const box = sel => ev(`[...document.querySelectorAll('${sel}')].filter(c => c.getClientRects().length/* the State menu too (task #24554: one button now, not a strip of chips) */).map(c => { const r = c.getBoundingClientRect(); return [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10]; })`);
                 const inside = cs => cs.length > 0 && cs.every(([, l, r]) => l >= 11.5 && r <= w - 11.5);
                 const bar = await box('.inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select');
                 check(`${label}: every toolbar control sits inside the 12 px page gutter (left >= 12, right <= ${w - 12})`, inside(bar), JSON.stringify(bar));
                 await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(250);
-                const st = await box('.inbox-folder-toolbar .list-bar-menu .gl-state-menu > button');
-                check(`${label}: the state selector (in the View panel since task #22678) sits inside the gutter too`, inside(st), JSON.stringify(st));
+                const st = await box('.inbox-folder-toolbar .list-bar-search-row .gc-states.filter-menu > button');
+                check(`${label}: the State menu (in the row, task #24554) sits inside the gutter too`, inside(st), JSON.stringify(st));
                 await ev(`document.querySelector('.inbox-folder-toolbar .list-bar-toggle').click(); true`); await settle(250);
             }
             check(`${label}: count is in the single toolbar/app row, with no old summary line`, await ev(`!document.querySelector('#group-table-view .gl-summary').getClientRects().length && /active/.test(document.querySelector('.inbox-folder-head .session-group-count').textContent)`));
@@ -114,7 +114,7 @@ const GOALS = [
             if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
             await waitFor(`/Close the old board/.test(document.body.innerText)`, `${label}: the saved Done pill lists the finished goal`, 10000); await settle(600);
-            const saved = await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(b=>b.textContent.trim()).join('|')`);
+            const saved = await ev(`[...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].map(b=>(b.getAttribute('aria-label')||b.textContent).trim()).join('|')`);
             check(`${label}: after a reload with Done saved, the other pills still count every goal (#14663)`, /All 5/.test(saved) && /Active 2/.test(saved) && /Blocked 1/.test(saved) && /Backlog 1/.test(saved) && /Done 1/.test(saved), saved);
             await pick('all'); await settle(600);
         }

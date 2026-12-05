@@ -75,11 +75,11 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                         await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens search');
                         const opened = await read();
                         check(`${name} ${zoom ? '200%' : '100%'}: Filters exposes a visible search within the screen`, opened.panelOpen && opened.search.w >= Math.min(158, opened.iw - 48) && opened.search.h > 0 && opened.search.l >= 0 && opened.search.r <= opened.iw && opened.over <= 0 && (!mobile || (opened.toggle.w >= 44 && opened.toggle.h >= 44 && opened.toggle.r <= opened.iw)), JSON.stringify(opened));
-                        await ev(`document.querySelector('.gl-state-menu>button').click();true`);
-                        await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`, 'Goals State menu is reachable inside Filters');
-                        const states = await ev(`[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].map(n=>n.textContent)`);
+                        await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
+                        await waitFor(`document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens with Filters open');
+                        const states = await ev(`[...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].map(n=>(n.querySelector('.more-item-label')?.textContent ?? n.textContent).trim()+' ')`); // the label, then a space, as the check reads it (task #24554: the row's menu)
                         check(`${name}: State menu preserves all six choices`, states.length === 6 && ['All','Active','Blocked','Backlog','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))), JSON.stringify(states));
-                        await ev(`document.querySelector('.gl-state-menu>button').click();true`);
+                        await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
                         await shot(`inbox-header-goals-${label}-${zoom ? '200pct' : '100pct'}`, mobile ? 'dark' : 'light');
                         await ev(`document.getElementById('inbox-goals-toggle').click();document.documentElement.style.fontSize = '';true`);
                     }
