@@ -16,7 +16,7 @@ var contentTemplateRe = regexp.MustCompile(`\{\{\w+_content\}\}`)
 // them), in a heredoc body and after a # (a newline in the output ends the comment) (#637). So a content template is accepted only when this reader can show it
 // is an argument at the top level; everything else is refused, including what the reader does not follow:
 //   - inside '…', "…" or $'…';
-//   - right after a backslash, which would escape the quote Coral puts before the content;
+//   - right after a backslash (any number of them), which could escape the quote Coral puts before the content;
 //   - after a backtick, $( , ${ or a heredoc (<<) anywhere earlier in the command: what those hold is read by rules this reader does not follow, so a template
 //     after one is refused even where the shell would take it as data;
 //   - in a comment;
@@ -116,6 +116,11 @@ func (r *contentReader) runsArgsAsCode() bool {
 // advanceTo reads up to byte end (where a template starts) and says why a template there is not a plain argument, or "".
 func (r *contentReader) advanceTo(end int) string {
 	c := r.cmd
+	// Any backslash right before the content: one would escape the quote Coral puts before it, leaving the content bare (#637 review M1); and on Windows Git's
+	// sh does not always receive backslashes as written (#639), so an even run is refused too.
+	if end > 0 && c[end-1] == '\\' {
+		return "right after a backslash"
+	}
 	for r.i < end {
 		ch := c[r.i]
 		if r.opaque != "" {
@@ -127,9 +132,6 @@ func (r *contentReader) advanceTo(end int) string {
 			if r.i+1 < len(c) && c[r.i+1] == '\n' { // a line continuation
 				r.i += 2
 				continue
-			}
-			if r.i+1 == end { // it would escape the quote Coral puts before the content, leaving the content bare (#637 review M1)
-				return "right after a backslash"
 			}
 			r.inWord = true
 			if r.i+1 < len(c) {

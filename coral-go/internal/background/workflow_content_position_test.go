@@ -34,7 +34,6 @@ func TestContentTemplatePositions(t *testing.T) {
 		"if true; then printf %s " + c + "; fi",
 		"for x in " + c + "; do echo \"$x\"; done",
 		"printf %s {{step_0_stdout_content}} {{prev_artifact_content}}",
-		"printf %s a\\\\" + c, // an even run of backslashes: the last one is escaped, not escaping
 		"printf %s x\r\nprintf %s " + c,
 	}
 	for _, cmd := range ok {
@@ -79,6 +78,7 @@ func TestContentTemplatePositions(t *testing.T) {
 		"echo \\" + c:                         "right after a backslash",
 		"ls logs\\" + c:                       "right after a backslash",
 		"ls a\\\\\\" + c:                      "right after a backslash", // three: the last escapes the quote
+		"echo a\\\\" + c:                      "right after a backslash", // two: refused too, as Windows may not deliver them as written (#639)
 		"echo a\r# \"\nprintf %s " + c + "\"": "inside double quotes",    // a carriage return is not a blank to sh, so the # is not a comment
 	}
 	for cmd, why := range refused {
@@ -99,6 +99,7 @@ func TestContentTemplateInARunningPositionFailsTheStep(t *testing.T) {
 		"cat > got.txt <<EOF\n{{prev_stdout_content}}\nEOF",
 		"echo x > got.txt # {{prev_stdout_content}}",
 		`printf %s logs\{{prev_stdout_content}} > got.txt`, // the backslash escapes the inserted opening quote (review M1)
+		`echo a\\{{prev_stdout_content}} > got.txt`,        // two backslashes: ran the payload on Windows (review round 2)
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) { // (the name is in the temp path: keep it plain)
 			src := filepath.Join(t.TempDir(), "payload")
