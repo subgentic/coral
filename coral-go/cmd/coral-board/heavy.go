@@ -20,6 +20,7 @@ import (
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/heavy"
 	"github.com/subgentic/coral/internal/safego"
+	"github.com/subgentic/coral/internal/shellscript"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
@@ -264,14 +265,19 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
 func heavyRunLocal(ctx context.Context, command string, env map[string]string) int {
-	c := exec.CommandContext(ctx, heavyShell(), "-c", command)
+	c, done, _, err := shellscript.Command(ctx, heavyShell(), command) // Windows: as a script file, so Git's sh runs the command as given (#640)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "[heavy] could not run the command: "+err.Error())
+		return 1
+	}
+	defer done()
 	if len(env) > 0 {
 		c.Env = handoutEnviron(env) // the handouts of the slot (task #24837), over this environment
 	}
 	afterStart, closeJob := heavyOwnGroup(c)
 	defer closeJob() // its own process group, killed whole when the run is stopped: the shell dying alone would leave the command running
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
-	err := c.Start()
+	err = c.Start()
 	if err == nil {
 		if aerr := afterStart(); aerr != nil { // not in its job: it must not run loose
 			_ = c.Process.Kill()
