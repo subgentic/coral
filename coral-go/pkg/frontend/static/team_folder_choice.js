@@ -127,32 +127,60 @@ function cancelBrowse(panel) {
     document.getElementById('btn-browse-team')?.focus();
 }
 
-/** The folder list as its own window (mock v4): a title bar, Recent and Places at the side, the folders beside them, the chosen folder and Cancel and Use this folder at the bottom. The list itself is browser.js's. */
+/** The folder list as its own window (mock v4): a title bar, a toolbar (Up, the path as ~ > Projects > notes, Filter folders), Recent and Places at the side, the folders beside them, then the chosen folder, Cancel and Use this folder. The list itself is browser.js's. */
+const UP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V6m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function browseWindow(panel, typed) {
-    const home = document.querySelector('#launch-modal .modal-content'); if (home && panel.parentElement !== home) home.append(panel); // a container-type form would hold a fixed child inside it
-    const up = panel.querySelector('.dir-browser-up'); if (up) up.textContent = '↑';
+    const modalContent = () => document.querySelector('#launch-modal .modal-content') || document.getElementById('launch-modal');
+    const dock = modalContent(); if (dock && panel.parentElement !== dock) dock.append(panel); // out of the form (a container-type form would hold a fixed child inside it)
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose a folder'); panel.classList.add('dir-browser-window');
     const title = el('div', 'dir-browser-title'), x = el('button', 'btn-icon', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cancel');
     title.append(el('b', null, 'Choose a folder'), x); panel.prepend(title);
-    const side = el('div', 'dir-browser-side'), places = el('div', 'dir-browser-places'); side.append(places); panel.querySelector('.dir-browser-header').after(side);
-    const foot = el('div', 'dir-browser-foot'), sel = el('div', 'dir-browser-selected'), use = panel.querySelector('.dir-browser-use'), cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
-    sel.append(el('span', null, 'Selected '), el('code')); foot.append(sel, cancel); if (use) foot.append(use);
-    panel.querySelector('.dir-browser-list').after(typed); panel.append(foot);
+    const bar = panel.querySelector('.dir-browser-header'), up = bar.querySelector('.dir-browser-up'), pathEl = panel.querySelector('.dir-browser-path'), use = panel.querySelector('.dir-browser-use');
+    up.innerHTML = UP_ICON; up.classList.add('dir-browser-upbtn'); up.title = 'Go up'; // the arrow the mock draws
+    pathEl.classList.add('sr-only'); // browser.js writes the path here; the crumb below is what is seen
+    const crumb = el('button', 'dir-browser-crumb'); crumb.type = 'button'; crumb.title = 'Type a folder path'; crumb.setAttribute('aria-label', 'Folder path, press to type one');
+    const typedIn = typed.querySelector('input'); typed.hidden = true; typed.classList.add('dir-browser-typed');
+    up.after(pathEl, crumb, typed);
+    const showCrumb = () => { typed.hidden = true; crumb.hidden = false; };
+    crumb.addEventListener('click', () => { crumb.hidden = true; typed.hidden = false; typedIn.value = pathEl.textContent; typedIn.focus(); typedIn.select(); });
+    typedIn.addEventListener('blur', showCrumb);
+    typedIn.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); showCrumb(); crumb.focus(); } });
+    const paintCrumb = () => { // ~ for the home folder, the last folder in bold
+        const full = pathEl.textContent.trim(), t = tilde(full), parts = t.split(/[\\/]+/).filter(Boolean), lead = /^[\\/]/.test(t) ? [t[0]] : [];
+        const names = [...lead, ...parts];
+        crumb.replaceChildren(...names.flatMap((n, i) => [...(i ? [el('i', null, '›')] : []), el(i === names.length - 1 ? 'b' : 'span', null, n)]));
+        crumb.title = full || 'Type a folder path';
+    };
+    const side = el('div', 'dir-browser-side'), places = el('div', 'dir-browser-places'); side.append(places); bar.after(side);
+    const foot = el('div', 'dir-browser-foot'), sel = el('div', 'dir-browser-selected'), cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+    sel.append(el('small', null, 'Selected'), el('code')); foot.append(sel, cancel); if (use) foot.append(use);
+    panel.append(foot);
     for (const b of [x, cancel]) b.addEventListener('click', () => cancelBrowse(panel));
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); cancelBrowse(panel); } });
-    const pathEl = panel.querySelector('.dir-browser-path'), code = sel.querySelector('code');
-    new MutationObserver(() => { code.textContent = tilde(pathEl.textContent); code.title = pathEl.textContent; }).observe(pathEl, { childList: true, subtree: true });
-    new MutationObserver(() => { // Recent (browser.js adds it after the header) goes into the side column; the home folder is not a project to offer a team
+    const code = sel.querySelector('code');
+    new MutationObserver(() => { code.textContent = tilde(pathEl.textContent); code.title = pathEl.textContent; paintCrumb(); markCurrent(); }).observe(pathEl, { childList: true, subtree: true });
+    const markCurrent = () => { // the Recent row that is the folder shown is the highlighted one
+        const cur = pathEl.textContent.trim().replace(/[\\/]+$/, '');
+        for (const e of panel.querySelectorAll('.dir-browser-recent[data-dir]')) e.classList.toggle('is-current', e.dataset.dir.replace(/[\\/]+$/, '') === cur);
+    };
+    new MutationObserver(() => { // what browser.js and browser_filter.js add: Recent goes into the side column, the filter into the toolbar; the home folder is not a project to offer a team; Recent paths say ~
         const r = panel.querySelector(':scope > .dir-browser-recents'); if (r) side.prepend(r);
+        const f = panel.querySelector(':scope > .dir-browser-search'); if (f) bar.append(f);
         const home = (dirInput()?.dataset.coralRoot || '').replace(/[\\/]+$/, '');
-        if (home) for (const e of panel.querySelectorAll('.dir-browser-recent')) if (e.dataset.dir.replace(/[\\/]+$/, '') === home) e.remove();
+        for (const e of panel.querySelectorAll('.dir-browser-recent')) {
+            if (!e.dataset.dir) continue; // a row with nothing to pick is left alone
+            if (home && e.dataset.dir.replace(/[\\/]+$/, '') === home) { e.remove(); continue; }
+            const p = e.querySelector('.dir-browser-recent-path'), t = tilde(e.dataset.dir);
+            if (p && p.textContent.replace(/‎/g, '') !== t) p.textContent = t;
+        }
+        markCurrent();
     }).observe(panel, { childList: true, subtree: true });
-    new MutationObserver(() => { // open: sit inside the dialog (its rectangle, a little in from each edge) and draw Places
+    new MutationObserver(() => { // open: the window over the dimmed step, the mock's frame (92% x 90% of a 592 x 520 dialog, 96% x 90% of a 640 high sheet on a phone), centred
         if (panel.style.display === 'none') return;
-        const mc = document.querySelector('#launch-modal .modal-content') || document.getElementById('launch-modal'); if (panel.parentElement !== mc) mc.append(panel); // out of the form (a container box would hold a fixed child inside it)
-        const o = mc.getBoundingClientRect(), px = o.width < 600 ? .02 : .04, py = o.width < 600 ? .02 : .05;
-        panel.style.setProperty('--bw-x', `${o.left + o.width * px}px`); panel.style.setProperty('--bw-y', `${o.top + o.height * py}px`); panel.style.setProperty('--bw-w', `${o.width * (1 - 2 * px)}px`); panel.style.setProperty('--bw-h', `${o.height * (1 - 2 * py)}px`);
-        drawPlaces(places);
+        const mc = modalContent(); if (panel.parentElement !== mc) mc.append(panel);
+        const vw = window.innerWidth, vh = window.innerHeight, phone = vw < 600, w = phone ? vw * .96 : Math.min(545, vw - 16), h = Math.min(phone ? 576 : 468, vh - 32);
+        panel.style.setProperty('--bw-x', `${(vw - w) / 2}px`); panel.style.setProperty('--bw-y', `${(vh - h) / 2}px`); panel.style.setProperty('--bw-w', `${w}px`); panel.style.setProperty('--bw-h', `${h}px`);
+        drawPlaces(places); paintCrumb(); markCurrent();
     }).observe(panel, { attributes: true, attributeFilter: ['style'] });
 }
 

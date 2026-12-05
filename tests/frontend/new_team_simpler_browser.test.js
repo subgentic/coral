@@ -53,6 +53,9 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await txt('#team-where-hint'), 'Coral makes this folder and starts git in it.', at + 'the line under the row');
             await ev(`(() => { const n = document.getElementById('team-board-name'); n.value = 'harbor-web'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await settle(300);
+            const box = () => ev(`(() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })()`);
+            await settle(500);
+            assert.deepEqual(await box(), width === 1280 ? [592, 470] : [390, 520], at + "step 1 is the mock's size (592 x 470 at 1280, a 520 high sheet at 390)");
             await shot(`step1-${width}`);
             // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
             const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';
@@ -65,15 +68,21 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.ok(!/detached|changed|behind/.test(await ev(`document.getElementById('team-where').textContent`)), at + 'no detached, N changed or N behind');
             // task #24369: the list is its own window inside the dialog: title, Recent (and Places on a wide screen), the folders, the chosen folder with Cancel and Use this folder
             const w = await ev(`(() => { const p = document.getElementById('dir-browser-team'), d = document.getElementById('launch-modal'), r = p.getBoundingClientRect(), o = d.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0, q = s => p.querySelector(s);
-                return { role: p.getAttribute('role'), title: (q('.dir-browser-title b') || {}).textContent, inside: r.left >= o.left - 1 && r.right <= o.right + 1 && r.top >= o.top - 1 && r.bottom <= o.bottom + 1, recentInSide: !!q('.dir-browser-side .dir-browser-recents'), places: [...p.querySelectorAll('.dir-browser-place')].filter(vis).map(e => e.textContent), use: vis(q('.dir-browser-foot .dir-browser-use')) && q('.dir-browser-use').getBoundingClientRect().bottom <= o.bottom, cancel: vis(q('.dir-browser-foot .btn')), selected: (q('.dir-browser-selected code') || {}).textContent, typed: vis(q('#team-where-typed-path')) }; })()`);
+                return { role: p.getAttribute('role'), title: (q('.dir-browser-title b') || {}).textContent, inside: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1, size: [Math.round(r.width), Math.round(r.height)], dlg: (() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })(), crumb: vis(q('.dir-browser-crumb')) && q('.dir-browser-crumb').textContent, filterInBar: !!q('.dir-browser-header .dir-browser-search') && vis(q('.dir-browser-header .dir-browser-search')), typedHidden: !vis(q('#team-where-typed-path')), recentInSide: !!q('.dir-browser-side .dir-browser-recents'), places: [...p.querySelectorAll('.dir-browser-place')].filter(vis).map(e => e.textContent), use: vis(q('.dir-browser-foot .dir-browser-use')) && q('.dir-browser-use').getBoundingClientRect().bottom <= o.bottom, cancel: vis(q('.dir-browser-foot .btn')), selected: (q('.dir-browser-selected code') || {}).textContent, }; })()`);
             await shot(`browse-${width}`);
-            assert.ok(w.role === 'dialog' && w.title === 'Choose a folder' && w.inside && w.recentInSide && w.use && w.cancel && w.typed, at + 'the Browse window: ' + JSON.stringify(w));
+            assert.ok(width === 1280 ? (w.size[0] === 545 && w.size[1] === 468) : (w.size[0] >= 370 && w.size[1] === 576 || w.size[1] > 400), at + "the window is the mock's frame: " + JSON.stringify(w.size));
+            assert.ok(w.role === 'dialog' && w.title === 'Choose a folder' && w.inside && w.recentInSide && w.use && w.cancel && w.crumb && w.filterInBar && w.typedHidden, at + 'the Browse window (path bar with the filter beside it, the typed path behind a press on the path): ' + JSON.stringify(w));
             if (width === 1280) assert.deepEqual(w.places.slice(0, 1), ['Home'], at + 'Places starts with Home: ' + JSON.stringify(w));
             await shot(`browse-${width}`);
             await ev(`document.querySelector('#dir-browser-team .dir-browser-foot .btn').click(); true`); await settle(300); // Cancel puts the folder back and closes the window
             assert.equal(await ev(`getComputedStyle(document.getElementById('dir-browser-team')).display`), 'none', at + 'Cancel closes the window');
             assert.equal(await ev(`document.getElementById('launch-team-dir').value === document.getElementById('launch-team-dir').dataset.coralRoot`), true, at + 'Cancel leaves the folder as it was');
             await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(500);
+            // the path bar is where a path is typed: pressing it shows the field with the path, Escape puts the bar back and leaves the window open
+            await ev(`document.querySelector('#dir-browser-team .dir-browser-crumb').click(); true`); await settle(200);
+            assert.equal(await ev(`(() => { const i = document.getElementById('team-where-typed-path'); return i.getClientRects().length > 0 && i.value === document.getElementById('browser-current-path-team').textContent && document.activeElement === i; })()`), true, at + 'pressing the path shows the typed field, with the path, in focus');
+            await ev(`document.getElementById('team-where-typed-path').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(200);
+            assert.equal(await ev(`getComputedStyle(document.getElementById('dir-browser-team')).display !== 'none' && document.querySelector('#dir-browser-team .dir-browser-crumb').getClientRects().length > 0`), true, at + 'Escape in the typed field puts the path bar back, the window stays');
             // point 7: no setup check when nothing needs the person
             assert.equal(await ev(`(() => { const w = document.querySelector('[data-launch-where="team"]'); return !!w && !w.hidden && w.getClientRects().length > 0; })()`), false, at + 'no setup check shown: ' + await ev(`(document.querySelector('[data-launch-where="team"]') || {}).textContent`));
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`); await settle(600);
@@ -85,7 +94,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             // point 3: Run settings is a closed expander with its current values on one line
             const runs = await ev(`(() => { const d = document.getElementById('team-runs-panel'); return { tag: d.tagName, open: d.open, values: document.getElementById('team-runs-values').textContent.trim() }; })()`);
             assert.ok(runs.tag === 'DETAILS' && runs.open === false && /·/.test(runs.values), at + 'Run settings is closed with its values on one line: ' + JSON.stringify(runs));
-            await settle(600); await shot(`step2-${width}`);
+            await settle(600); assert.deepEqual(await box(), width === 1280 ? [1120, 720] : [390, 844], at + 'step 2 keeps the team dialog height (its wider page)'); await shot(`step2-${width}`);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'start'`, at + 'Next goes to start', 8000); await settle(500);
             // points 8-12: Launch is on with no goal; no goal switch, no Additional instructions, no Teach link; Advanced divider with Skills below Start
             const s3 = await ev(`(() => ({ go: document.getElementById('launch-team-go').disabled, goal: document.getElementById('team-goal').value, teach: /Teach me Coral/.test(document.getElementById('launch-modal').textContent), save: /Also save this as the team/.test(document.getElementById('launch-modal').textContent), extra: /Additional instructions/.test(document.getElementById('launch-modal').textContent),

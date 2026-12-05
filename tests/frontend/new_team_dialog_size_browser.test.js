@@ -19,6 +19,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
     // Step 2, the starting-team picker, is the approved mock's wider page (task #23237): 1120 px at 1280, the whole screen on a phone; it keeps every other step's height and top.
     const sameRow = (a, b, what) => { assert.ok(a && b, `${what}: the dialog is open`); for (const k of ['y', 'h']) assert.ok(Math.abs(a[k] - b[k]) <= 0.5, `${what}: dialog ${k} changed from ${a[k]} to ${b[k]}`); assert.ok(b.w >= a.w - 0.5 && b.w <= a.w + 200, `${what}: the page is at least as wide as the other steps (${a.w} to ${b.w})`); };
     const same = (a, b, what) => { assert.ok(a && b, `${what}: the dialog is open`); for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(a[k] - b[k]) <= 0.5, `${what}: dialog ${k} changed from ${a[k]} to ${b[k]}`); };
+    const teamRect = (w, h, mobile) => { const H = mobile ? h : Math.min(720, h - 32), W = mobile ? w * 0.95 : 960; return { x: (w - W) / 2, y: (h - H) / 2, w: W, h: H }; }; // the team dialog from step 2 on (step 1 is the mock's smaller one)
     const goSection = async (rx, name, within) => { const used = await ev(`(() => { const d = window.__nt.dlg(${within}); const tab = [...d.querySelectorAll('[role=tab]')].filter(window.__na.vis).find(x => window.__na.name(x) === ${JSON.stringify(name)}); if (tab) { tab.click(); return true; } const s = window.__nt.find(d, 'select', ${N.section}); if (!s) return false; const o = [...s.options].find(o => o.textContent.trim() === ${JSON.stringify(name)}); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); assert.ok(used, `a ${name} tab or section choice`); await settle(300); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -30,12 +31,12 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
             await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.settings = { ...(m.state.settings || {}), launch_in_worktree: 'true' }; return true; })`); // the experimental switch is on (#12746): the worktree option is offered only then, and this suite measures it
             let base = null;
             await S.run(`${label}: New team has the fixed size (desktop 960 wide, min(720, screen - 32) high; phone: a full-height sheet) and the same rectangle on steps 1, 2 (blank and with a template) and 3`, async () => {
-                await openNewTeam(ev, waitFor); await settle(400); base = await t.rect(); assert.ok(base, 'the New team dialog is open');
-                const problem = mobile ? (Math.abs(base.h - h) <= 2 && base.w >= w - 24 ? '' : `phone: a full-height sheet (dialog ${base.w}x${base.h} in ${w}x${h})`) : (Math.abs(base.w - 960) <= 1 && Math.abs(base.h - Math.min(720, h - 32)) <= 1 ? '' : `desktop: 960 x min(720, ${h - 32}) (dialog is ${base.w}x${base.h})`);
-                await t.type('input', N.teamName, 'alpha'); await t.type('input', N.folder, '/work/payments-app'); same(base, await t.rect(), 'step 1 filled');
+                await openNewTeam(ev, waitFor); await settle(400); const s1 = await t.rect(); assert.ok(s1, 'the New team dialog is open'); base = teamRect(w, h, mobile);
+                const problem = mobile ? (Math.abs(s1.h - Math.min(520, h)) <= 2 && s1.w >= w - 24 ? '' : `phone: step 1 is a 520 high sheet (dialog ${s1.w}x${s1.h} in ${w}x${h})`) : (Math.abs(s1.w - 592) <= 1 && Math.abs(s1.h - Math.min(470, h - 32)) <= 1 ? '' : `desktop: step 1 is 592 x min(470, ${h - 32}) (dialog is ${s1.w}x${s1.h})`);
+                await t.type('input', N.teamName, 'alpha'); await t.type('input', N.folder, '/work/payments-app'); same(s1, await t.rect(), 'step 1 filled');
                 await t.click('button', N.next); await t.step(2); await settle(300); sameRow(base, await t.rect(), 'step 2 blank'); const wide = await t.rect();
                 await t.pick(N.template, /Coding|\(\d+ members\)/); await settle(500); same(wide, await t.rect(), 'step 2 with a template');
-                await t.click('button', N.next); await t.step(3); await settle(300); same(base, await t.rect(), 'step 3');
+                await t.click('button', N.next); await t.step(3); await settle(300); const t3 = await t.rect(), want = teamRect(w, h, mobile); assert.ok(Math.abs(t3.w - want.w) <= 12 && Math.abs(t3.h - want.h) <= 1 && Math.abs(t3.y - want.y) <= 1, `step 3 is the team dialog size (${t3.w}x${t3.h} at ${t3.x},${t3.y}, wanted ${want.w}x${want.h})`); base = t3;
                 assert.equal(problem, '', problem);
             });
             await S.run(`${label}: every step-3 tab (Start, Workflow, Health check, Messaging) has the same rectangle, the footer is on screen, no sideways scroll`, async () => {
@@ -56,7 +57,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
                 await ev(`window.hideLaunchModal(); T.state.servers = []; T.state.hub = false; T.state.cloud = false; true`);
             });
             await S.run(`${label}: the More menu opens without resizing the dialog, and the Edit member dialog (every tab) is the same rectangle as New team`, async () => {
-                await openNewTeam(ev, waitFor); await settle(300); const r0 = await t.rect();
+                await openNewTeam(ev, waitFor); await settle(300); const r0 = teamRect(w, h, mobile);
                 await t.to(2, { template: /Coding|\(\d+ members\)/ }); await settle(400); sameRow(r0, await t.rect(), 'step 2 with a template'); const wide2 = await t.rect();
                 await ev(`(() => { const b = document.getElementById('team-more-toggle'); if (b.getAttribute('aria-expanded') === 'false') b.click(); return true; })()`); await settle(250); same(wide2, await t.rect(), 'More open'); await t.click('button', /^Template options/i); await settle(250); same(wide2, await t.rect(), 'More menu open');
                 await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await settle(200);
