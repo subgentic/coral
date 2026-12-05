@@ -32,3 +32,23 @@ func TestAFailureToMakeTheJobRunsNothingAndReturnsOne(t *testing.T) {
 		t.Fatal("the command ran without its job")
 	}
 }
+
+// #640: a local heavy run hands Git's sh the command as given. Through sh -c from Go a backslash before a quote was lost, so sh ran other text.
+func TestALocalHeavyRunRunsTheCommandAsGiven(t *testing.T) {
+	if why := heavyUnsupportedHere(); why != "" {
+		t.Skip(why)
+	}
+	marker := filepath.ToSlash(filepath.Join(t.TempDir(), "got"))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if code := heavyRunLocal(ctx, `printf '%s|' \'x 'a\b' "c\\d" \\'e' > '`+marker+`'`); code != 0 {
+		t.Fatalf("exit code %d, want 0", code)
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `'x|a\b|c\d|\e|`; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
