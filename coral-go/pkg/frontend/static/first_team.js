@@ -200,13 +200,15 @@ export async function launch(type) {
     if (why || !agent) { W.holdFirstTeam(false); view = { kind: 'checking', error: why || reply?.agents?.find(a => a.error)?.error || 'Coral could not start the Orchestrator.' }; draw(); refresh(); return; }
     view = { kind: 'launching', type, folderReady: true, folderMade: !!reply.trust_folder }; draw();
     try {
+        const ideas = await importOnce('./first_team_ideas.js');
+        ideas.rememberFirstTeamChat(agent.session_id);
         await loadLiveSessions();
         W.save({ inbox_first_team: 'launched' }); // Coral makes no Getting started items: the Orchestrator sends the guide for review (task #24471)
         W.holdFirstTeam(false);
         W.syncWelcome(); // the row's count goes with it, on whatever page is open
         document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
         await (await importOnce('./sessions.js')).selectLiveSession(agent.session_name, type, agent.session_id, LOCAL_SERVER);
-        (await importOnce('./first_team_ideas.js')).offerIdeas(agent.session_id);
+        await ideas.resumeFirstChat();
     } catch (e) { console.error('open the Orchestrator chat:', e); } finally { W.holdFirstTeam(false); }
 }
 
