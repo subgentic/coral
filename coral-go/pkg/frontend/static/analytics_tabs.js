@@ -16,6 +16,7 @@ import { importOnce } from './import_once.js';
 await loadStyles('analytics_tabs.css');
 const V = await importOnce('./analytics_viz.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 const D = await importOnce('./analytics_tabs_data.js');
+const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team (task #24395): no tab has its own
 const { machineChoices, machineLabel, machineNow, machineOnline, pickMachine, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
 const T = await importOnce('./analytics_tasks.js'); // the Tasks view (#17206)
 const Q = await importOnce('./analytics_queue.js'); // the Resource queue view (#13671) // not in the start's stylesheet: it arrives before the page is drawn (#10706)
@@ -26,13 +27,17 @@ const GUEST_LINE = 'Operator interaction and Team communication are visible to t
 const RQ = 'resource-queue';
 const IVC = 'inbox-' + 'chat'; // the Inbox-versus-chat tab's key, spelled in two parts: the icon-name lint reads a quoted inbox as an icon name
 const tabs = {
-    usage: { range: '14d', metric: 'cost', group: 'agent', day: -1, data: null, status: 'loading', seq: 0, turns: null },
-    tasks: { range: '14d', group: 'agent', reviews: false, data: null, status: 'loading', seq: 0 }, // tasks completed (#17206): this computer's boards
-    operator: { range: '14d', team: '', data: null, status: 'loading', seq: 0 },
-    [IVC]: { range: '30d', team: '', day: -1, data: null, status: 'loading', seq: 0 }, // Inbox versus chat (#12158): all teams at first
-    comm: { range: '14d', team: '', data: null, status: 'loading', seq: 0 },
-    [RQ]: { range: '7d', data: null, status: 'loading', seq: 0 }, // the resource queue (#13671): this computer's, no team
+    usage: { metric: 'cost', group: 'agent', day: -1, data: null, status: 'loading', seq: 0, turns: null },
+    tasks: { group: 'agent', reviews: false, data: null, status: 'loading', seq: 0 }, // tasks completed (#17206): this computer's boards
+    operator: { team: '', data: null, status: 'loading', seq: 0 },
+    [IVC]: { day: -1, data: null, status: 'loading', seq: 0 }, // Inbox versus chat (#12158): the page bar's team, else all teams
+    comm: { team: '', data: null, status: 'loading', seq: 0 },
+    [RQ]: { data: null, status: 'loading', seq: 0 }, // the resource queue (#13671): this computer's, no team
 };
+/** A read's range for these tabs: the route's own range word for a preset it knows, else from and to. */
+const RANGE_WORD = { day: '24h', week: '7d', fortnight: '14d', month: '30d', quarter: '90d' };
+const rangeParam = (noDay = false) => P.rangeQuery((d, k) => (RANGE_WORD[k] && !(noDay && k === 'day') ? `range=${RANGE_WORD[k]}` : null));
+const daysParam = () => P.rangeQuery(d => `days=${d}`);
 const hosts = {};
 const MACHINE_TABS = new Set(['usage', IVC, RQ]); // the tabs that read one computer's numbers; Operator interaction and Team communication follow the team, which names its computer
 let boards = { keys: [], at: 0 };
@@ -69,10 +74,11 @@ export async function showTab(key, host, force = false) {
     else if (key !== 'usage' && key !== RQ) {
         await readBoards();
         const list = teams(), saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-        m.team = pageTeam() && list.includes(pageTeam()) ? pageTeam() : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || ''));
+        m.team = pageTeam() && list.includes(pageTeam()) ? pageTeam() : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); // a tab of one team: the page bar's team, else the last one shown here
     }
+    m.sig = P.periodSig() + '|' + pageTeam(); // what the read was for: another period or team reads again
     draw(key);
-    if (force || !m.data || m.stale) load(key);
+    if (force || !m.data || m.stale || m.readFor !== m.sig) load(key);
 }
 
 const inventoryTabs = new Set();
@@ -80,33 +86,33 @@ document.addEventListener('coral:servers-updated', () => { if (machineInventoryP
 async function load(key) {
     const m = tabs[key], seq = ++m.seq, server = machineNow(); // the computer picked on a Hub-served dashboard (this one otherwise, #15730)
     if (noComputerInCloud()) { if (machineInventoryPending()) inventoryTabs.add(key); m.status = 'nocomputer'; m.data = null; draw(key); return; } // Coral Hub's page with no computer linked: nothing is read (#19569)
-    m.status = m.data ? 'ok' : 'loading'; m.stale = false; m.update = '';
+    m.status = m.data ? 'ok' : 'loading'; m.stale = false; m.update = ''; m.readFor = P.periodSig() + '|' + pageTeam();
     try {
         if (key === 'usage') {
-            const days = D.daysOf(m.range), since = new Date(Date.parse(todayUTC() + 'T00:00:00Z') - (2 * days - 1) * 86400000).toISOString();
+            const u = usageSpan(), since = new Date(Date.parse(u.anchor + 'T00:00:00Z') - (2 * u.rows - 1) * u.step * 86400000).toISOString(), until = new Date(Date.parse(u.anchor + 'T00:00:00Z') + u.step * 86400000).toISOString();
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
-            const r = await serverFetch(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}&interval=1d&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`);
+            const r = await serverFetch(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}${u.custom ? `&until=${encodeURIComponent(until)}` : ''}&interval=${u.step === 7 ? '1w' : '1d'}&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`); // the range's days and as many before (the change), a row a day or, past 92 days, a week
             if (seq !== m.seq) return;
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
-            m.data = (await r.json()).buckets || []; m.status = 'ok'; m.day = -1; m.turns = null;
+            m.data = (await r.json()).buckets || []; m.span = u; m.status = 'ok'; m.day = -1; m.turns = null;
         } else if (key === 'tasks') {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
-            const r = await serverFetch(server, `/api/analytics/tasks?range=${encodeURIComponent(m.range)}&group_by=${encodeURIComponent(m.group)}${m.reviews ? '&reviews=1' : ''}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`);
+            const r = await serverFetch(server, `/api/analytics/tasks?${rangeParam()}&group_by=${encodeURIComponent(m.group)}${m.reviews ? '&reviews=1' : ''}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`);
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = 'guest'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             m.data = await r.json(); m.status = 'ok';
         } else if (key === RQ) {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
-            const r = await serverFetch(server, `/api/analytics/resource-queue?days=${D.daysOf(m.range)}`);
+            const r = await serverFetch(server, `/api/analytics/resource-queue?${daysParam()}`);
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             m.data = await r.json(); m.status = 'ok';
         } else if (key === IVC) {
-            const team = pageTeam() || (m.team ? splitKey(m.team).name : '');
+            const team = pageTeam() ? splitKey(pageTeam()).name : ''; // the page bar's team, or every team
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
-            const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?days=${D.daysOf(m.range)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
+            const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?${daysParam()}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
             if (seq !== m.seq) return;
             if (r.status === 401 || r.status === 403 || (r.status === 404 && server !== 'local')) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
@@ -114,7 +120,7 @@ async function load(key) {
         } else {
             if (!m.team) { m.status = 'noteam'; m.data = null; draw(key); return; }
             const { server, name } = splitKey(m.team);
-            const r = await serverFetch(server, `/api/analytics/activity?team=${encodeURIComponent(name)}&range=${encodeURIComponent(m.range)}`);
+            const r = await serverFetch(server, `/api/analytics/activity?team=${encodeURIComponent(name)}&${rangeParam(true)}`);
             if (seq !== m.seq) return;
             if (r.status === 404 && isCloud()) { m.status = 'hubclosed'; m.data = null; draw(key); return; } // the Hub has no route for it yet: the owner is not a guest (coral-hub #258866)
             if (r.status === 401 || r.status === 403) { m.status = 'guest'; m.data = null; draw(key); return; }
@@ -131,7 +137,7 @@ const reload = (key) => { const m = tabs[key]; m.data = null; m.status = 'loadin
 function filterBar(key) {
     const m = tabs[key], bar = el('div', 'atab-filters');
     if (MACHINE_TABS.has(key) && !isCloud() && machineChoices().length > 1) bar.append(V.selectField('Computer', machineChoices().map(id => [id, machineLabel(id) + (machineOnline(id) ? '' : ' (offline)')]), machineNow(), v => pickMachine(v)));
-    bar.append(V.selectField('Period', D.RANGES, m.range, v => { m.range = v; reload(key); }));
+    // no Period and no Team here: the page bar's are every tab's (task #24395)
     if (key === 'tasks') {
         bar.append(V.selectField('Group by', T.GROUPS, m.group, v => { m.group = v; reload(key); }));
         const lab = el('label', 'atab-check'), box = el('input'); box.type = 'checkbox'; box.checked = m.reviews;
@@ -143,12 +149,8 @@ function filterBar(key) {
     } else if (key === 'usage') {
         bar.append(V.selectField('Group by', [['agent', 'Agent'], ['team', 'Team'], ['provider', 'Agent type'], ['model', 'Model'], ['goal', 'Goal']], m.group, v => { m.group = v; reload(key); }));
         bar.append(V.segment('Chart shows', D.METRICS, m.metric, v => { m.metric = v; m.day = -1; m.turns = null; draw(key); }));
-    } else {
-        const list = teams();
-        if (key === IVC) bar.append(V.selectField('Team', [['', 'All teams'], ...list.map(k => [k, teamLabel(k)])], m.team, v => { m.team = v; reload(key); }));
-        else bar.append(V.selectField('Team', list.length ? list.map(k => [k, teamLabel(k)]) : [['', 'No team yet']], m.team, v => { m.team = v; if (!isCloud()) browserLocal.set(TEAM_KEY, v); reload(key); }));
     }
-    return bar;
+    return bar.childNodes.length ? bar : null; // a tab with nothing of its own to choose has no bar of its own
 }
 
 function say(text, cls = 'atab-say') { const p = el('p', cls, text); p.setAttribute('role', 'status'); return p; }
@@ -156,7 +158,9 @@ function say(text, cls = 'atab-say') { const p = el('p', cls, text); p.setAttrib
 function draw(key) {
     const host = hosts[key]; if (!host || !host.isConnected) return;
     const m = tabs[key], root = el('div', 'atab' + (phone() ? ' atab-phone' : ''));
-    if (!(isCloud() && m.status === 'guest')) root.append(filterBar(key)); // a grantee through the Hub has nothing to filter: one line
+    const bar = isCloud() && m.status === 'guest' ? null : filterBar(key); // a grantee through the Hub has nothing to filter: one line
+    if (bar) root.append(bar);
+    if ((key === 'operator' || key === 'comm') && m.team && !pageTeam() && m.status !== 'noteam') root.append(say(`${key === 'operator' ? 'Operator interaction' : 'Team communication'} is one team's: showing ${teamLabel(m.team)}. Choose a team above to see another.`, 'atab-say atab-team-note')); // All teams in the page bar: this tab still reads one team
     if (m.status === 'nocomputer') root.append(say(machineInventoryPending() ? 'Loading computers…' : LINK_A_COMPUTER));
     else if (m.status === 'offline') root.append(say(`${machineLabel(machineNow())} is offline, so its numbers cannot be read.`));
     else if (m.status === 'refused') root.append(say(`${machineLabel(machineNow())} would not give these numbers. It may be an older Coral that needs an update, or you may only be a guest there.`));
@@ -179,25 +183,25 @@ function draw(key) {
 
 /* ---- Usage ---- */
 function drawUsage(m) {
-    const days = D.daysOf(m.range), u = D.usageModel(m.data, { days, metric: m.metric, today: todayUTC() });
+    const span = m.span || usageSpan(), days = span.days, u = D.usageModel(m.data, { days, metric: m.metric, today: span.today, step: span.step });
     if (u.empty) return [say('Nothing was spent in this period. Spend counts the agents Coral has run.')];
     if (m.day < 0 || m.day >= u.rows.length) m.day = u.busiest ? u.rows.indexOf(u.busiest) : u.rows.length - 1;
-    const c = u.cur, p = u.prev, more = (a, b) => { const t = V.changeWords(a, b); return !t ? '' : t === 'same as before' ? `same as the ${days} days before` : `${t} than the ${days} days before`; };
+    const c = u.cur, p = u.prev, more = (a, b) => { const t = V.changeWords(a, b), before = days === 1 ? 'the day before' : `the ${days} days before`; return !t ? '' : t === 'same as before' ? `same as ${before}` : `${t} than ${before}`; };
     const kpis = V.kpiStrip([
         { label: 'Spend', value: D.fmtMoney(c.cost), delta: more(c.cost, p.cost), good: c.cost <= p.cost ? true : false, note: 'cost of every turn' },
         { label: 'Tokens', value: D.fmtCount(c.tokens), delta: more(c.tokens, p.tokens), good: null, note: 'input plus output; cache reads beside' },
         { label: 'Cache reads', value: D.fmtCount(c.cacheRead), delta: more(c.cacheRead, p.cacheRead), good: null, note: 'not in the tokens above' },
         { label: 'Requests', value: D.fmtCount(c.requests), delta: more(c.requests, p.requests), good: null, note: 'model calls' },
         { label: 'Cost per request', value: c.requests ? D.fmtMoney(c.cost / c.requests) : '—', delta: p.requests && c.requests ? more(c.cost / c.requests, p.cost / p.requests) : '', good: null, note: 'spend ÷ requests' },
-        { label: 'Busiest day', value: u.busiest ? u.busiest.label : '—', delta: u.busiest ? D.fmtMetric(m.metric, u.busiest.total) : '', good: null, note: 'by the chart’s measure' },
+        { label: span.step === 7 ? 'Busiest week' : 'Busiest day', value: u.busiest ? (span.step === 7 ? `Week of ${u.busiest.label}` : u.busiest.label) : '—', delta: u.busiest ? D.fmtMetric(m.metric, u.busiest.total) : '', good: null, note: 'by the chart’s measure' },
     ]);
     const fmt = (v) => D.fmtMetric(m.metric, v), texts = u.rows.map(r => `${r.label} · ${fmt(r.total)}`);
     const chart = V.stackedBars(u.rows, u.series, { fmt, selected: m.day, phone: phone(), label: 'Usage over time', onPick: i => { m.day = i; m.turns = null; draw('usage'); } });
-    const hero = V.panel('Usage over time', `${D.METRICS.find(x => x[0] === m.metric)[1]} a day, by ${({ agent: 'agent', team: 'team', provider: 'agent type', model: 'model', goal: 'goal' })[m.group]}`,
+    const hero = V.panel('Usage over time', `${D.METRICS.find(x => x[0] === m.metric)[1]} ${span.step === 7 ? 'a week' : 'a day'}, by ${({ agent: 'agent', team: 'team', provider: 'agent type', model: 'model', goal: 'goal' })[m.group]}`,
         V.dayPicker(u.rows, m.day, texts, i => { m.day = i; m.turns = null; draw('usage'); }), chart, V.legend(u.series));
     const row = u.rows[m.day], rank = D.dayRanking(row, u.series, m.metric);
     const list = V.rankedBars(rank.map(r => ({ name: r.name, value: r.value, i: r.i, text: `${fmt(r.value)} · ${Math.round(r.share * 100)}%` })));
-    const drill = V.panel(row.label, `${fmt(row.total)} that day`, list);
+    const drill = V.panel(span.step === 7 ? `Week of ${row.label}` : row.label, `${fmt(row.total)} that ${span.step === 7 ? 'week' : 'day'}`, list);
     if (m.group === 'goal') {
         const goals = new Map(), first = u.rows[0]?.day;
         for (const bucket of m.data || []) {
@@ -211,7 +215,8 @@ function drawUsage(m) {
         }
         hero.append(V.plainTable(['Goal', 'Cost', 'Requests', 'Tasks with usage'], [...goals.values()].map(g => [g.label, D.fmtMoney(g.cost), D.fmtCount(g.requests), String(g.tasks.size)]), {right: [1, 2, 3], label: 'Usage by goal'}));
     }
-    if (m.group === 'agent' && rank.length) {
+    csvOf(hero, 'Usage over time', [span.step === 7 ? 'Week of' : 'Day', ...u.series.map(x => x.name), 'Total'], u.rows.map(r => [r.day, ...u.series.map(x => r.values[x.key] || 0), r.total])); // Export CSV (task #24395): the chart's rows
+    if (m.group === 'agent' && rank.length && span.step === 1) {
         const top = rank.find(r => r.key !== '__other') || rank[0];
         const b = el('button', 'btn atab-drill', `Biggest turns of ${top.name}`); b.type = 'button';
         b.addEventListener('click', () => loadTurns(top.name, row.day));
@@ -221,6 +226,14 @@ function drawUsage(m) {
     return [kpis, ...(m.group === 'goal' ? [say('Usage is matched to recorded task work windows; the latest claim wins overlaps. Older hourly rollups are assigned by their recorded hour. Unmatched usage stays Not on a task.')] : []), ...(phone() ? [hero, drill] : [rowOf(hero, drill)])];
 }
 const rowOf = (a, b) => { const r = el('div', 'atab-row2'); r.append(a, b); return r; };
+/** The days Usage reads for the page's period: the last day (a preset: today, UTC; a Custom range: its To), how many, and a row a day, or a week past 92 days. */
+function usageSpan() {
+    const p = P.period(), w = P.periodWindow(p), step = w.custom && w.days > 92 ? 7 : 1;
+    const today = w.custom ? p.to : todayUTC();
+    return { custom: w.custom, today, anchor: step === 7 ? D.weekStart(today) : today, days: w.days, step, rows: step === 7 ? Math.ceil(w.days / 7) : w.days }; // anchor: the last row's first day
+}
+/** A chart's numbers for Export CSV (task #24395): the page's export reads csvTable() off any element marked data-csv. */
+function csvOf(node, label, head, rows) { node.dataset.csv = '1'; node.csvTable = () => ({ label, head, rows }); return node; }
 
 async function loadTurns(agent, day) {
     const m = tabs.usage, server = machineNow();
@@ -258,7 +271,7 @@ function drawOperator(m) {
     const out = [kpis];
     if (!o.recorded) out.push(pendingNote('Typed messages, answers to prompts, approvals, wakes, restarts and stops are counted from a recording that is being added. Until then this tab shows the Operator’s board posts and asks.'));
     const chart = V.stackedBars(o.days, o.kinds, { fmt: D.fmtCount, phone: phone(), label: 'Operator touches over time' });
-    const hero = V.panel('Operator touches over time', 'a day', chart, V.legend(o.kinds));
+    const hero = csvOf(V.panel('Operator touches over time', 'a day', chart, V.legend(o.kinds)), 'Operator touches over time', ['Day', ...o.kinds.map(k => k.name), 'Tasks done'], o.days.map(d => [d.day, ...o.kinds.map(k => d.values[k.key] || 0), d.tasks || 0]));
     const who = V.panel('Who needs the Operator', 'asks and @mentions of the Operator',
         o.agents.length ? V.rankedBars(o.agents.slice(0, 8).map((g, i) => ({ name: g.name, value: g.need, i, text: `${g.asks} ${g.asks === 1 ? 'ask' : 'asks'} · ${g.toOperator} @${g.toOperator === 1 ? 'mention' : 'mentions'}` }))) : say('No agent asked or @mentioned the Operator in this period.'));
     const tr = D.autonomyTrend(o.days);
@@ -293,7 +306,7 @@ function drawInbox(m) {
         o.lastDay ? trendBody(V.dayPicker(o.days, m.day, dayTexts, pick), V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day }), say(D.inboxTrendWords(o))) : say(D.inboxTrendWords(o)));
     const series = [{ key: 'in_inbox', name: 'In the Inbox', recorded: true }, { key: 'in_chat', name: 'In a chat or terminal', recorded: true }];
     const rows = o.days.map(d => ({ day: d.day, label: d.label, values: { in_inbox: d.inbox, in_chat: d.chat } }));
-    const bars = V.panel('Actions per day', 'a day', V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series));
+    const bars = csvOf(V.panel('Actions per day', 'a day', V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
     out.push(trend, bars);
     const kinds = V.panel('By kind of action', 'what you did, and where', o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side' }) : say('No action in this period.'));
     const teams = V.panel('By team', 'where the Inbox is used', o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side' }) : say('No action in this period.'));
@@ -320,7 +333,7 @@ function drawComm(m) {
     ]);
     const kinds = [{ key: 'posts', name: 'Messages by agents' }, { key: 'cross', name: 'With other teams' }, { key: 'automated', name: 'Automated notices' }];
     const who = V.panel('Who talks to whom', 'an @mention is a message to that agent', c.names.length ? V.matrix(c.names, c.cells, { phone: phone() }) : say('No agent @mentioned another in this period.'));
-    const over = V.panel('Messages over time', 'a day', V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds));
+    const over = csvOf(V.panel('Messages over time', 'a day', V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds)), 'Messages over time', ['Day', ...kinds.map(k => k.name)], c.days.map(d => [d.day, ...kinds.map(k => d.values[k.key] || 0)]));
     const out = [kpis, who, over]; // stacked at every width: beside the grid the chart was 320 px and its axis text 4.6 px
     const pg = c.pairs;
     out.push(V.panel('Across teams', 'messages and goal requests, rows ask and columns are asked', !pg ? pendingNote('Traffic between teams is not in this read.')
@@ -336,6 +349,7 @@ function drawComm(m) {
 
 // A new team, a changed range or a refresh of the page reads again.
 document.addEventListener('cost-view-change', () => { for (const k of Object.keys(tabs)) tabs[k].stale = true; });
+document.addEventListener('cost-period-change', () => { for (const k of Object.keys(tabs)) tabs[k].stale = true; }); // the page bar's Period or Team: the open tab reads again when the page opens it (one read), what it shows stays meanwhile
 window.addEventListener('resize', () => { for (const k of Object.keys(tabs)) if (hosts[k] && hosts[k].isConnected && hosts[k].offsetParent) draw(k); });
 
 // A different computer was picked: what the three tabs hold belongs to the other one, so it is dropped and the open tabs read again (#15730).

@@ -173,7 +173,7 @@ function drawList() {
         { key: 'scripts', label: 'Scripts', width: '5rem', align: 'end', sort: true, sortValue: r => (r.has_scripts || r.not_reviewable ? 1 : 0), cell: r => (r.has_scripts ? 'yes' : r.not_reviewable ? 'files' : '-'), narrowHide: true },
         { key: 'updated', label: 'Updated', width: '7rem', fixed: true, sort: 'date', sortValue: r => r.decided_at || r.created_at, cell: r => DT.timeCell(r.decided_at || r.created_at) },
     ];
-    page.append(DT.dataTable({ label: `${FOLDER_LABEL[folder]}, ${shown.length}`, rows: shown, rowKey: r => r.id, rowName: r => r.name, state: tableState, columns, open: r => loadOne(r.id),
+    page.append(DT.dataTable({ rowModes: { kind: 'item', file: 'book', kindLabel: 'Skill' }, label: `${FOLDER_LABEL[folder]}, ${shown.length}`, rows: shown, rowKey: r => r.id, rowName: r => r.name, state: tableState, columns, open: r => loadOne(r.id),
         ...(isPhoneLayout() ? { bare: true, sortBar: false, mail: r => ({ lead: { node: el('span', 'material-icons skill-list-icon', 'auto_awesome'), name: r.name }, title: r.name, snippet: r.description, state: (STATUS[r.status] || [r.status])[0] + (r.pendingVersion && r.pendingVersion.id !== r.id ? ` · v${r.pendingVersion.version} waiting` : ''), time: DT.timeCell(r.decided_at || r.created_at).textContent, mark: r.pendingVersion ? 'attention' : undefined }) } : {}), // a phone's rows run edge to edge like the Inbox lists (#12957, the Operator's note on #12997): the shared mail row, no bordered box
         empty: { line: showStatus || folder || query ? 'No skill in this list.' : 'No skills yet.', hint: 'Ask an agent to write a skill, or import one from a source you trust.' } }).el);
     return page;
@@ -240,7 +240,7 @@ function drawDetail() {
     // the files: every one, with its size, kind and SHA-256
     const risky = files.filter(f => f.kind === 'script' || f.kind === 'not_reviewable');
     const fileSec = el('details', 'skills-section skills-developer'); fileSec.open = s.status === 'pending'; fileSec.append(el('summary', '', 'Files and developer details'), el('p', 'skills-note', `Digest ${s.digest}`));
-    fileSec.append(DT.dataTable({ label: `Files, ${files.length}`, rows: files, rowKey: f => f.path, rowName: f => f.path, columns: [
+    fileSec.append(DT.dataTable({ rowModes: { kind: 'item', file: 'book', kindLabel: 'Skill' }, label: `Files, ${files.length}`, rows: files, rowKey: f => f.path, rowName: f => f.path, columns: [
         { key: 'path', label: 'File', primary: true, width: 'grow', sort: true, cell: f => f.path },
         { key: 'size', label: 'Size', width: '5rem', align: 'end', sort: 'number', sortValue: f => f.size, cell: f => kb(f.size) },
         { key: 'kind', label: 'Kind', width: '9rem', sort: true, cell: f => ({ instructions: 'Instructions', script: 'Script', text: 'Text', not_reviewable: 'Not reviewable' })[f.kind] || f.kind },

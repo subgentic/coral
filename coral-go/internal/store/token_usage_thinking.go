@@ -45,6 +45,11 @@ func (s *TokenUsageStore) recordThinking(ctx context.Context, ex usageExecer, u 
 // GetUsageByThinking returns the usage of calls that recorded a thinking level, by agent type, model and level, from the hour since falls in
 // (the breakdown is kept by hour: a since inside an hour includes that whole hour). since "" is no lower bound.
 func (s *TokenUsageStore) GetUsageByThinking(ctx context.Context, since string) ([]ThinkingUsageSummary, error) {
+	return s.GetUsageByThinkingUntil(ctx, since, "")
+}
+
+// GetUsageByThinkingUntil is GetUsageByThinking for a window that ends at until (its hours before the hour until falls in; "" no end; task #24395).
+func (s *TokenUsageStore) GetUsageByThinkingUntil(ctx context.Context, since, until string) ([]ThinkingUsageSummary, error) {
 	out := []ThinkingUsageSummary{}
 	q := `SELECT agent_type, model, thinking,
 	        COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens,
@@ -53,9 +58,15 @@ func (s *TokenUsageStore) GetUsageByThinking(ctx context.Context, since string) 
 	        COALESCE(SUM(cost_usd), 0) AS cost_usd, COALESCE(SUM(n_calls), 0) AS n_calls
 	      FROM token_usage_thinking`
 	var args []any
+	var where []string
 	if len(since) >= 13 {
-		q += ` WHERE hour >= ?`
-		args = append(args, since[:13])
+		where, args = append(where, `hour >= ?`), append(args, since[:13])
+	}
+	if len(until) >= 13 {
+		where, args = append(where, `hour < ?`), append(args, until[:13])
+	}
+	if len(where) > 0 {
+		q += ` WHERE ` + strings.Join(where, ` AND `)
 	}
 	q += ` GROUP BY agent_type, model, thinking ORDER BY cost_usd DESC, agent_type, model, thinking`
 	err := s.db.Reader().SelectContext(ctx, &out, q, args...)

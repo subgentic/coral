@@ -1,0 +1,47 @@
+/* Interactive inline answers are expanded content, even in Compact. Hiding a
+   permission choice or an in-progress answer would remove the way to finish it. */
+.ir-list-modes .ir-mode-row .ir-cols { flex-wrap: wrap; }
+.ir-list-modes .ir-mode-row .ir-mode-details { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ir-list-modes .ir-mode-row .ir-col { min-width: 0; }
+.ir-list-modes { overflow-x: auto; }
+.ir-list-modes .ir-mode-row .ir-col[data-col=agent] { max-width: 100%; overflow: hidden; }
+/* Old per-page table rules only apply to the legacy table layout. */
+.tasks-rows.ir-list-modes .ir-side > .ir-agent { display: inline-flex; }
+.ir-list-modes .ir-mode-details > .ir-title-meta { display: inline-flex; align-items: baseline; min-width: 0; gap: 6px; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-list-modes .ir-mode-row > .ir-side { position: static; }
+    .ir-list-modes .ir-mode-row > .ir-side > .ir-time { top: 0; right: 2px; margin-top: 0; }
+    .ir-list-modes .ir-mode-row .ir-main > .ir-title > .ir-name .ir-id { display: inline; }
+}
+.ir-list-modes .ir-mode-namecell { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.ir-list-modes .ir-mode-namecell > .ir-name { flex: 1 1 100%; min-width: 0; }
+.ir-list-modes .ir-mode-namecell > :is(.ir-ver,.ir-title-meta) { font-size: var(--fs-ledger-meta); color: var(--text-secondary); }
+@media (min-width: 768px) and (pointer: fine) {
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell { flex-wrap: nowrap; }
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-name { flex: 1 1 auto; min-width: 0; }
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > :is(.ir-ver,.ir-title-meta) { display: inline-flex; flex: none; max-width: 40%; overflow: hidden; }
+}
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) {
+    display: flex; position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+    max-width: 55%; flex-wrap: nowrap; visibility: hidden; background: var(--ir-surface); z-index: 3;
+}
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row:is(:hover,:focus-within) .ir-choices:not(:has(input,textarea,select)) { visibility: visible; }
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:has(input,textarea,select),
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-body:has(:is(button,input,textarea,select)) { display: flex; grid-column: 3 / -1; grid-row: 2; flex-wrap: wrap; }
+@media (hover: none) {
+    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) { visibility: visible; }
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-list-modes .ir-mode-namecell > .ir-name { padding-block: 14px; margin-block: -14px; }
+    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) { position: static; transform: none; max-width: 100%; visibility: visible; }
+}
+
+.ir-list-modes .ir-mode-details > .ir-quote-line { flex: 1 1 100%; }
+
+@media (min-width: 768px) and (pointer: fine) {
+    :root:not([data-row-size=compact]) .ir-list-modes .ir-row.ir-mode-row > .ir-side > .ir-actions { right: 2px; }
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+    :root:not([data-row-size=compact]) .ir-list-modes .ir-mode-row .ir-choices > .ir-actions { margin-inline-end: 2px; }
+}

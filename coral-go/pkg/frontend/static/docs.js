@@ -133,7 +133,7 @@ registerGroupSource('docs', {
         if (!g) return null;
         if (!docTableStates.has(key)) docTableStates.set(key, DT.tableState());
         return { title: g.label, rows: g.docs, signature: JSON.stringify([docsQuery, g.docs.map(x => x.name)]),
-            node: () => DT.dataTable({
+            node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'book', kindLabel: 'Topic' },
                 label: `${g.label} topics, ${g.docs.length}`, rows: g.docs,
                 rowKey: d => d.name, rowName: titleOf, state: docTableStates.get(key),
                 open: d => selectDoc(d.name, { focusHeading: true }),

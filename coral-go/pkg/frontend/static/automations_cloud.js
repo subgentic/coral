@@ -71,7 +71,7 @@ function runFacts(run) {
     return facts([['Status', run.status], ['Started', dateOf(run.started_at || run.scheduled_at)], ['Finished', dateOf(run.finished_at)], ['Duration', run.duration_seconds == null ? '—' : `${Number(run.duration_seconds)} s`], ['Error code', run.error_code], ['Failed step', run.failed_step?.number], ['Output and error details', OMITTED], ['Files and working folder', OMITTED]]);
 }
 function runTable(rows, kind, openRun, withComputer) {
-    return DT.dataTable({ label: 'Runs', fold: 'labeled', rows, rowKey: r => `${r.kind || kind}-${r.id}`, rowName: r => itemName(r, kind), open: openRun,
+    return DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' }, label: 'Runs', fold: 'labeled', rows, rowKey: r => `${r.kind || kind}-${r.id}`, rowName: r => itemName(r, kind), open: openRun,
         columns: [
             { key: 'name', label: 'Run', primary: true, width: 'grow', cell: r => { const b = primary(`Run ${word(r.id)} · ${itemName(r, r.kind || kind)}`, () => openRun(r)); b.dataset.cloudRun = ''; return b; } },
             ...(withComputer ? [{ key: 'which', label: 'Computer', width: '9rem', cell: r => machineLabel(r._server) }] : []),
@@ -145,7 +145,7 @@ export async function openAutomationsRoute(request = {}) {
             if (['jobs', 'workflows'].includes(folder)) {
                 const rows = (data[folder] || []).filter(r => !query || String(r.name || '').toLowerCase().includes(query));
                 const open = r => { if (everyone) pickMachine(r._server); go({ view: 'automations', folder, id: pathId(r.id) }); };
-                panel.append(DT.dataTable({ label: names.get(folder), fold: 'labeled', rows, rowKey: r => r.id, rowName: r => String(r.name || ''), open,
+                panel.append(DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' }, label: names.get(folder), fold: 'labeled', rows, rowKey: r => r.id, rowName: r => String(r.name || ''), open,
                     columns: [
                         { key: 'name', label: folder === 'jobs' ? 'Job' : 'Workflow', primary: true, width: 'grow', cell: r => primary(String(r.name || ''), () => open(r)) },
                         ...(everyone ? [{ key: 'which', label: 'Computer', width: '9rem', cell: r => machineLabel(r._server) }] : []),

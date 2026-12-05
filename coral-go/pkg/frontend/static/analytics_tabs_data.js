@@ -2,8 +2,6 @@
  * (analytics_tabs.test.mjs). Counts stay counts: a figure the read did not send is null ("not recorded yet"), never zero. */
 
 export const METRICS = [['cost', 'Cost'], ['tokens', 'Tokens'], ['requests', 'Requests']];
-export const RANGES = [['7d', 'Last 7 days'], ['14d', 'Last 14 days'], ['30d', 'Last 30 days'], ['90d', 'Last 90 days']];
-export const daysOf = (range) => ({ '7d': 7, '14d': 14, '30d': 30, '90d': 90 }[range] || 14);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 2026-10-26 -> "Oct 26" (the day is a UTC day, as the reads count them). */
@@ -25,11 +23,14 @@ export function dayList(sinceDay, n) {
 
 /** What the daily time-series read of 2n days becomes: the n days now and the n before, the series ranked by the metric over the current days (the top 7, the rest as "Other"), one row a day, and the
  *  totals of both periods. `buckets` is the read's list (each with `series` when it was grouped). */
-export function usageModel(buckets, { days, metric, today }) {
-    const all = dayList(new Date(Date.parse(today + 'T00:00:00Z') - (2 * days - 1) * 86400000).toISOString().slice(0, 10), 2 * days);
+export function usageModel(buckets, { days, metric, today, step = 1 }) {
+    const n = step === 7 ? Math.ceil(days / 7) : days; // weeks (a Custom range over 92 days, task #24395): a row a Monday-to-Sunday week, as the route buckets them
+    const last = step === 7 ? weekStart(today) : today;
+    const all = step === 7 ? Array.from({ length: 2 * n }, (_, i) => new Date(Date.parse(last + 'T00:00:00Z') - (2 * n - 1 - i) * 7 * 86400000).toISOString().slice(0, 10))
+        : dayList(new Date(Date.parse(today + 'T00:00:00Z') - (2 * days - 1) * 86400000).toISOString().slice(0, 10), 2 * days);
     const byDay = new Map();
     for (const b of buckets || []) byDay.set(String(b.bucket).slice(0, 10), b);
-    const cur = all.slice(days), prev = all.slice(0, days);
+    const cur = all.slice(n), prev = all.slice(0, n);
     const sum = (list, f) => list.reduce((n, d) => n + f(byDay.get(d)), 0);
     const totals = (list) => ({
         cost: sum(list, b => valueOf(b, 'cost')), tokens: sum(list, b => valueOf(b, 'tokens')), requests: sum(list, b => valueOf(b, 'requests')),
@@ -57,6 +58,9 @@ export function usageModel(buckets, { days, metric, today }) {
     const busiest = rows.reduce((b, r) => (r.total > (b ? b.total : 0) ? r : b), null);
     return { series, rows, cur: totals(cur), prev: totals(prev), busiest, empty: !ordered.length && !rows.some(r => r.total > 0) };
 }
+
+/** The Monday (UTC) of the week a day is in: a week bucket's key. */
+export function weekStart(day) { const t = Date.parse(day + 'T00:00:00Z'), dow = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - dow * 86400000).toISOString().slice(0, 10); }
 
 /** The ranked list for one day: its series by value, with the share of the day. */
 export function dayRanking(row, series, metric) {
@@ -178,7 +182,8 @@ export const shareWords = v => (v == null ? 'no actions' : pct(v));
  *  say are left out and counted apart), the kinds of action by side, the teams, and where the Inbox's actions were taken. COUNTS ONLY: the read holds nothing else. */
 export function inboxModel(read) {
     const c = (read && read.counts) || {}, asked = Math.max(1, Number(read && read.days_asked) || 28);
-    const end = /^\d{4}-\d{2}-\d{2}/.test(String(read && read.generated_at)) ? read.generated_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const end = /^\d{4}-\d{2}-\d{2}$/.test(String(read && read.last_day)) ? read.last_day // a Custom range's last day (task #24395)
+        : /^\d{4}-\d{2}-\d{2}/.test(String(read && read.generated_at)) ? read.generated_at.slice(0, 10) : new Date().toISOString().slice(0, 10);
     const byDay = new Map((c.days || []).map(d => [d.day, d]));
     const all = [];
     for (let i = asked - 1; i >= 0; i--) {

@@ -72,6 +72,16 @@ func (h *LimitWaitsHandler) Read(w http.ResponseWriter, r *http.Request) {
 	now = now.In(loc)
 	until := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1) // the end of today, this computer's day
 	since := until.AddDate(0, 0, -days)
+	// a plain q, not r.URL.Query(): tools/gen_route_queries.py follows a call only when its arguments have no parentheses, and lists from and to for the tunnel through it (task #24395)
+	q := r.URL.Query()
+	win, werr := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace days
+	if werr != nil {
+		errBadRequest(w, werr.Error())
+		return
+	}
+	if win.Custom {
+		since, until, days = win.From.In(loc), win.To.In(loc), windowDays(win)
+	}
 	out := map[string]any{"days_asked": days, "team": team, "generated_at": now.UTC().Format(time.RFC3339), "tracking": false,
 		"totals": limitwaits.Totals{}, "rows": []limitwaits.Row{}, "waiting": 0, "teams": []string{}}
 	if st := h.store(); st != nil {

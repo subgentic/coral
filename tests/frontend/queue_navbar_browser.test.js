@@ -1,5 +1,5 @@
 // #18719 (the Operator, 2026-11-16: "It should have a navbar, with search and expand similar to all of our other panels"): the Queue tab has the app's left sidebar like Skills and Automations: the
-// navbar with one entry (Resources, a list that can grow), a search that filters the entries, the Hide/Show toggle, and a line that says why when nothing is queued. 1440, 1280 and 390 (the views are a strip on the page).
+// navbar with Resources and Spread across computers, a search that filters the entries, the Hide/Show toggle, and a line that says why when nothing is queued. 1440, 1280 and 390 (the views are a strip on the page).
 // Screenshots with CORAL_SCREENSHOT_DIR.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
             const g = await side();
             if (!g.pane || g.hidden) problems.push(w + ': the Queue tab has no left sidebar: ' + JSON.stringify(g));
             if (!g.search) problems.push(w + ': no search box in the sidebar');
-            if (g.items.length !== 1 || !/Resources/.test(g.items[0]) || g.current !== 1) problems.push(w + ': the navbar is not one current Resources entry: ' + JSON.stringify(g));
+            if (g.items.length !== 2 || !/Resources/.test(g.items[0]) || !/Spread across computers/.test(g.items[1]) || g.current !== 1) problems.push(w + ': the navbar does not show both views with Resources current: ' + JSON.stringify(g));
             if (!g.hide) problems.push(w + ': no Hide the sidebar button');
             await shot(`queue-${w}`);
         }
@@ -64,6 +64,6 @@ const { coralReady } = require('./helpers/wait');
         if (!ph.fits) problems.push('390: the page scrolls sideways');
         await shot('queue-390');
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS Queue navbar: left sidebar with Resources and search at 1440 and 1280, Hide, the empty state, the views strip at 390');
+        console.log('PASS Queue navbar: left sidebar with Resources, Spread across computers and search at 1440 and 1280, Hide, the empty state, the views strip at 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

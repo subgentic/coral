@@ -1,49 +1,80 @@
-// Task #24213: the Spread panel on the Queue tab (the top-level /queue page): this computer's boxes with the slots held now and the runs of the last 4 hours, and the three results in words, below the queue table.
-// It reads GET /api/resource-spread (stubbed). 1280 and 390, nothing sideways; a refused read draws no panel.
+// #24413: Resources and Spread have separate Queue views; routes survive reload and Back.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
+const sceneShots = require('./helpers/scene_shots');
 
 const SPREAD = { boxes: [
     { box: 'epoch-go', slots: 2, held: 1, runs: 14, test_runs: 12, by_kind: { 'go test': 9, 'node (CDP)': 3 } },
     { box: 'mac-heavy', slots: 2, held: 0, runs: 6, test_runs: 4, by_kind: { 'go test': 4 } }],
     boxes_used: 2, long_waits: [], fallbacks: [], setup_faults: 0, accepted_boxes: false, accepted_waits: true, accepted_falls: true, dropped: 0 };
 
+const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(window);
+    const queue = { resources: [{ name: 'mac-heavy', slots: 2, holders: [], queue: [] }] };
+    window.fetch = (u, o = {}) => {
+        const path = new URL(String(u), location.origin).pathname;
+        if (path === '/api/resource-spread') window.__spreadReads++;
+        if (path === '/api/resources' || path === '/api/resource-spread') return Promise.resolve(new Response(JSON.stringify(path === '/api/resources' ? queue : ${JSON.stringify(SPREAD)}), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        return real(u, o);
+    };
+})();`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const problems = [];
+    const problems = [], shot = sceneShots(Page, 'queue-views');
+    const searchVisible = () => ev(`[...document.querySelectorAll('#queue-search, .phone-bar-search')].some(e => e.getClientRects().length && !e.closest('[hidden]'))`);
+    const bottomNav = async label => assert.deepEqual(await ev(`(() => { const n = document.getElementById('phone-nav'), r = n?.getBoundingClientRect(); return n && getComputedStyle(n).visibility !== 'hidden' && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 ? [...n.querySelectorAll('.phone-nav-slot')].filter(e => e.getClientRects().length).map(e => e.querySelector('.phone-nav-label').textContent.trim()) : []; })()`), ['Agents', 'Inbox', 'Automations', 'Analytics'], label + ': four bottom tabs visible within the phone viewport');
+    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body .view-list, #queue-tab-body > h2')`, 'Queue drawn', 10000); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-        await ev(`(() => { const iso = ms => new Date(Date.now() + ms).toISOString(); window.__spreadStatus = 200;
-            const queue = { resources: [{ name: 'mac-heavy', slots: 1, machine: 'Mac', holders: [{ id: 1, agent: 'Backend Dev', note: 'go test ./...', granted_at: iso(-60000), lease_until: iso(1500000) }], queue: [] }] };
-            const R = window.fetch.bind(window);
-            window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
-                const ok = (b, s = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } }));
-                if (url.pathname === '/api/resources' && (!o.method || o.method === 'GET')) return ok(queue);
-                if (url.pathname === '/api/resource-spread') return window.__spreadStatus === 200 ? ok(${JSON.stringify(SPREAD)}) : ok({ error: 'no' }, window.__spreadStatus);
-                return R(u, o); };
-            return true; })()`);
-        await ev(`window.switchNavTab('queue'); true`);
-        await waitFor(`[...document.querySelectorAll('#queue-tab-body .queue-spread h3')].some(h => /Spread across computers/.test(h.textContent))`, 'the Spread panel on the Queue tab', 10000);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile });
-            await new Promise(r => setTimeout(r, 400)); // sleep-ok: the layout settles after the resize
-            const t = await ev(`(() => { const c = document.querySelector('#queue-tab-body .queue-spread'); return c ? c.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
-            if (!/epoch-go/.test(t) || !/1 of 2/.test(t) || !/go test 9, node \(CDP\) 3/.test(t)) problems.push(w + ': the boxes are not in the panel: ' + t.slice(0, 300));
-            if (!/Not met: Test commands ran on 2 computers \(the goal is 3 or more\)/.test(t)) problems.push(w + ': the first result is missing: ' + t.slice(0, 400));
-            if (!/Met: No wait over 5 minutes/.test(t)) problems.push(w + ': the second result is missing');
-            if (await ev(`document.documentElement.scrollWidth > window.innerWidth + 1`)) problems.push(w + ': the page scrolls sideways');
-            const below = await ev(`(() => { const tb = document.querySelector('#queue-tab-body .queue-tab-table'), c = document.querySelector('#queue-tab-body .queue-spread'); return !!tb && !!c && !!(tb.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); })()`);
-            if (!below) problems.push(w + ': the panel is not below the queue table');
-            if (process.env.CORAL_SCREENSHOT_DIR) { // the review's shots: the panel in view
-                await ev(`document.querySelector('#queue-tab-body .queue-spread').scrollIntoView({ block: 'center' }); true`);
-                await new Promise(r => setTimeout(r, 300)); // sleep-ok: the scroll settles
-                require('node:fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/queue-spread-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+            await open('/queue');
+            await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table')`, 'Resources table', 10000);
+            await ev(framesJs(2));
+            if (mobile) await bottomNav('Resources');
+            await shot(`resources-${w}`);
+            const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
+            const keys = await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`);
+            if (JSON.stringify(keys) !== JSON.stringify(['resources', 'spread'])) { problems.push(w + ': two view entries missing: ' + keys); continue; }
+            assert.equal(await ev(`document.querySelector('#queue-tab-body > h2').textContent`), 'Resources');
+            assert.equal(await searchVisible(), true, w + ': Resources has Search');
+            assert.equal(await ev(`window.__spreadReads`), 0, 'Resources does not fetch Spread');
+            assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-spread')`), false, 'Resources contains only its table');
+            await ev(`document.querySelector('${nav} button[data-key="spread"]').click(); true`);
+            await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread') && location.pathname + location.search === '/queue?view=spread'`, 'Spread view and route', 10000);
+            const t = await ev(`document.querySelector('#queue-tab-body .queue-spread').textContent`);
+            assert.match(t, /epoch-go/); assert.match(t, /1 of 2/); assert.match(t, /go test 9, node \(CDP\) 3/);
+            assert.match(t, /Not met: Test commands ran on 2 computers/); assert.match(t, /Met: No wait over 5 minutes/);
+            assert.equal(await ev(`document.querySelector('#queue-tab-body > h2').textContent`), 'Spread across computers');
+            assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-tab-table')`), false);
+            assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, 'no sideways page scroll');
+            await ev(framesJs(2));
+            if (mobile) await bottomNav('Spread');
+            await shot(`spread-${w}`);
+            if (await searchVisible()) problems.push(w + ': Spread has an ineffective Search');
+            await Page.reload(); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread')`, 'reload retains Spread', 10000);
+            await ev(framesJs(2));
+            if (await searchVisible()) problems.push(w + ': reload shows ineffective Search');
+            await ev(`document.querySelector('${nav} button[data-key="resources"]').click(); true`);
+            await waitFor(`location.pathname + location.search === '/queue' && !!document.querySelector('#queue-tab-body .queue-tab-table')`, 'Resources selected', 10000);
+            await ev(framesJs(2));
+            assert.equal(await searchVisible(), true, w + ': Resources restores Search');
+            await ev(`history.back(); true`);
+            await waitFor(`location.pathname + location.search === '/queue?view=spread' && !!document.querySelector('#queue-tab-body .queue-spread')`, 'Back retains Spread', 10000);
+            await ev(framesJs(2));
+            if (await searchVisible()) problems.push(w + ': Back to Spread restores ineffective Search');
+            if (!mobile) {
+                assert.deepEqual(await ev(`[...document.querySelectorAll('#sidebar-rail-queue button')].map(b => b.dataset.key)`), ['resources', 'spread']);
+                await ev(`document.querySelector('#sidebar-rail-queue button[data-key="resources"]').click(); true`);
+                await waitFor(`location.pathname + location.search === '/queue' && !!document.querySelector('#queue-tab-body .queue-tab-table')`, 'rail selects Resources', 10000);
             }
         }
+        await open('/queue?view=spread&view=spread');
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table')`, 'repeated view parameters select Resources', 10000);
+        assert.equal(await ev(`document.querySelector('#queue-tab-body > h2').textContent`), 'Resources');
+        assert.deepEqual(problems, []);
+        console.log('PASS Queue views: separate contents, desktop/phone navigation, rail, reload and Back');
     } finally { await client.close(); }
-    if (problems.length) { console.log('FAIL queue tab spread panel:\n - ' + problems.join('\n - ')); process.exitCode = 1; } else console.log('PASS queue tab spread panel: the boxes, the three results, below the table, 1280 and 390');
 })().catch(e => { console.error(e); process.exitCode = 1; });

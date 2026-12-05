@@ -14,7 +14,7 @@ function sync() {
 }
 function places() {
     const seen = new Set(), out = [];
-    for (const row of document.querySelectorAll('.ir-modes .ir-row')) {
+    for (const row of document.querySelectorAll('.ir-modes .ir-row, .dt-row-modes .dt-row, .dt-number-modes .dt-row')) {
         if (!row.getClientRects().length) continue;
         let sc = row.parentElement;
         while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
@@ -28,12 +28,12 @@ function places() {
 }
 function apply(next, save) {
     if (!['normal', 'compact'].includes(next) || next === choice()) return;
-    const anchors = places(), active = document.activeElement, focusedRow = active?.closest?.('.ir-row');
+    const anchors = places(), active = document.activeElement, focusedRow = active?.closest?.('.ir-row, .dt-row');
     root().setAttribute('data-row-size', next);
+    window.dispatchEvent(new window.CustomEvent('coral:row-size', { detail: { size: next } }));
     if (save) { if (next === 'normal') browserLocal.remove(KEY); else browserLocal.set(KEY, next); }
     for (const a of anchors) if (a.row.isConnected) a.sc.scrollTop += a.row.getBoundingClientRect().top - a.top;
-    if (focusedRow && active.isConnected && !active.getClientRects().length) (focusedRow.querySelector('.ir-name') || focusedRow).focus({ preventScroll: true });
-    window.dispatchEvent(new window.CustomEvent('coral:row-size', { detail: { size: next } }));
+    if (focusedRow && active.isConnected && !active.getClientRects().length) (focusedRow.querySelector('.ir-name, .dt-primary') || focusedRow).focus({ preventScroll: true });
 }
 window.addEventListener('coral:row-size', sync);
 window.addEventListener('sto' + 'rage', e => { if (e.key === KEY) apply(e.newValue === 'compact' ? 'compact' : 'normal', false); });

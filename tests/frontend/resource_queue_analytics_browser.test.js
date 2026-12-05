@@ -24,7 +24,7 @@ const BODY = () => ({
     const results = [];
     const run = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name); } catch (e) { results.push(false); console.log('FAIL ' + name + ': ' + (e && e.message)); process.exitCode = 1; } };
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim() || ''`);
-    const refresh = () => ev(`[...document.querySelectorAll('#cost-resource-queue select')][0].dispatchEvent(new Event('change', { bubbles: true })); true`);
+    const refresh = () => ev(`document.getElementById('cost-time-range').dispatchEvent(new Event('change', { bubbles: true })); true`); // the page bar's Period reads the tab again (task #24395)
     const set = body => ev(`window.__rq.body = ${JSON.stringify(body)}; true`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -37,6 +37,7 @@ const BODY = () => ({
                 if (p === '/api/analytics/resource-queue') { window.__reqs.push(p + url.search); return window.__rq.status === 200 ? ok(window.__rq.body) : ok({ error: 'no' }, window.__rq.status); }
                 return R(u, o); };
             return true; })()`);
+        await ev(`localStorage.setItem('coral-analytics-period', JSON.stringify({ key: 'week' })); true`); // Last 7 days in the page bar (task #24395: the tab has no Period of its own)
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 5`, 'the list of views', 10000);
         const open = () => ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /Resource queue/.test(b.textContent)).click(); true`);
@@ -158,6 +159,6 @@ const BODY = () => ({
                 require('node:fs').writeFileSync(`${process.env.RQ_SHOTS}-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', clip })).data, 'base64'));
             }
         });
-    } finally { await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-analytics-period'); true`).catch(() => {}); await client.close(); } // the page's Period is kept in this browser: leave none for the next suite
     if (results.some(r => !r)) process.exitCode = 1; else console.log('PASS resource queue analytics: the view, the before/after, the bars, the tables, the off states, a phone');
 })().catch(e => { console.error(e); process.exitCode = 1; });

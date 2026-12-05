@@ -27,6 +27,10 @@ const rows = () => [...document.querySelectorAll('#queue-tab-body tr[data-key]')
 // the route
 assert.deepEqual(R.parse ? R.parse('/queue') : null, { view: 'queue' }, '/queue is a route');
 assert.equal(R.parse('/queue/x'), null);
+assert.deepEqual(R.parse('/queue', '?view=spread'), { view: 'queue', query: '?view=spread' });
+assert.equal(R.build({ view: 'queue', query: '?view=spread' }), '/queue?view=spread');
+assert.deepEqual(R.parse('/queue', '?view=spread&view=spread'), { view: 'queue', query: '?view=spread&view=spread' });
+assert.deepEqual(R.parse('/queue', '?view=spread&view='), { view: 'queue', query: '?view=spread&view=' });
 assert.equal(R.build({ view: 'queue' }), '/queue');
 assert.ok(!R.HIDDEN_IN_CLOUD.includes('queue'), 'the Hub shows the queue (#19568): each computer keeps its own, read through the link');
 

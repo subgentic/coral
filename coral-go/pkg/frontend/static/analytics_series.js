@@ -18,8 +18,9 @@ export const METRICS = [
 export const METRIC_SLOT = { input_tokens: 0, output_tokens: 1, cache_read_tokens: 2, cache_write_tokens: 3, cost_usd: 0, num_requests: 0 }; // a metric's own colour when metrics are the lines
 export const GROUPS = { provider: 'provider', model: 'model', team: 'team', agent: 'agent' };
 export const TOP = 7;
-const STEP_MS = { '5m': 300000, '1h': 3600000, '1d': 86400000 };
-const STEP_WORD = { '5m': 'each 5 minutes', '1h': 'each hour', '1d': 'each day' };
+const STEP_MS = { '5m': 300000, '1h': 3600000, '1d': 86400000, '1w': 604800000 }; // a week (a Custom range over 92 days, task #24395) starts on a Monday, as the route's buckets do
+const STEP_WORD = { '5m': 'each 5 minutes', '1h': 'each hour', '1d': 'each day', '1w': 'each week' };
+const MONDAY_MS = 4 * 86400000; // 1970-01-05, the first Monday after the epoch: the week grid's origin
 
 const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 /** How much larger the axis text is drawn than its design size (200% text, a large-text setting): the margins grow with it so a label is not cut off (#13065). */
@@ -38,7 +39,7 @@ function thinTicks(s) {
 // ── pure: the axis and the series ───────────────────────────────────────
 
 /** The start of the bucket a time falls in, as the server writes it (UTC, on the interval's grid). */
-export function bucketStart(ms, interval) { const s = STEP_MS[interval] || STEP_MS['1h']; return Math.floor(ms / s) * s; }
+export function bucketStart(ms, interval) { const s = STEP_MS[interval] || STEP_MS['1h'], o = interval === '1w' ? MONDAY_MS : 0; return Math.floor((ms - o) / s) * s + o; }
 
 /** The bucket times from `from` to `to` (both inclusive), every step: a time with no usage is a zero, not a gap. At most 2000 points. */
 export function axis(fromMs, toMs, interval) {
@@ -127,7 +128,7 @@ const colorOf = line => (line.other ? 'var(--viz-other)' : `var(--viz-${((line.s
 
 export function timeLabel(ms, interval) {
     const d = new Date(ms);
-    if (interval === '1d') return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }); // a day bucket is a UTC day (the route's strftime): its date is the UTC one, not the browser's day of its start (#9511)
+    if (interval === '1d' || interval === '1w') return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }); // a day bucket is a UTC day (the route's strftime): its date is the UTC one, not the browser's day of its start (#9511)
     if (interval === '5m') return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     return d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric' });
 }
@@ -294,7 +295,10 @@ export function drawPanel(host, view, { tableTotal, redraw, phone, recheck }) {
 
 // ── the Overview: the change against the period before, and cost by team stacked ─────────────────────
 
-const PRIOR_WORD = { hour: 'the hour before', day: 'the prior 24 hours', week: 'the prior 7 days', month: 'the prior 30 days' };
+/** A period for noDataWords: 90 days and a Custom range are as long as a person picks (no "try a longer range"), like 30 days was (task #24395). */
+export const longest = period => (period === 'quarter' || period === 'custom' ? 'month' : period === 'month' ? 'week' : period);
+
+const PRIOR_WORD = { hour: 'the hour before', day: 'the prior 24 hours', week: 'the prior 7 days', fortnight: 'the prior 14 days', month: 'the prior 30 days', quarter: 'the prior 90 days' };
 export const priorWord = period => PRIOR_WORD[period] || PRIOR_WORD.day;
 
 /** What a figure did against the same stretch before it: "+12%" or "\u22123%", never a colour; '' when the stretch before had nothing to compare with (the comparison is said once, in the page's subtitle). */
@@ -355,7 +359,7 @@ export function drawOverviewPanel(host, { phone }) {
     if (st.error) { const e = el('p', 'empty-state', st.error); e.setAttribute('role', 'status'); host.append(e); return; }
     if (!st.data) return;
     const { buckets, interval, sinceMs, untilMs } = st.data;
-    if (!buckets.length || !st.ranked.length) { const e = el('p', 'empty-state', noDataWords(document.getElementById('cost-time-range')?.value)); e.setAttribute('role', 'status'); host.append(e); return; } // not a bare heading (Beta Tester, #9955): the same sentence as the tables below
+    if (!buckets.length || !st.ranked.length) { const e = el('p', 'empty-state', noDataWords(longest(document.getElementById('cost-time-range')?.value))); e.setAttribute('role', 'status'); host.append(e); return; } // not a bare heading (Beta Tester, #9955): the same sentence as the tables below
     const times = axis(sinceMs, untilMs, interval);
     const lines = buildSeries(buckets, assignLines(st.ranked, null), times, 'cost_usd', false);
     const card = el('div', 'viz-card');

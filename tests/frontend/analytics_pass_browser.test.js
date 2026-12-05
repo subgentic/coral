@@ -73,7 +73,7 @@ const { coralReady } = require('./helpers/wait');
         const empty = () => ev(`document.getElementById('cost-dashboard-view').textContent`);
         await waitFor(`/It appears once an agent has done some work/.test(document.getElementById('cost-dashboard-view').textContent)`, 'an empty-state line', 10000);
         assert.match(await empty(), /try a longer range/, 'a day with nothing says to try a longer range');
-        await ev(`(() => { const sel = document.getElementById('cost-time-range'); sel.value = 'month'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { const sel = document.getElementById('cost-time-range'); sel.value = 'quarter'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); // Last 90 days is the longest preset now (task #24395)
         await waitFor(`!/try a longer range/.test(document.getElementById('cost-dashboard-view').textContent)`, 'the longest range without the hint', 10000);
         assert.match(await empty(), /It appears once an agent has done some work\./, 'but still says what makes data appear');
         // 4. Tool and API calls (Coral's own routes) is under Advanced, and its 14-day keep is said in the range's words
@@ -86,7 +86,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await ev(`document.activeElement && document.activeElement.textContent.trim()`), 'Advanced', 'the keyboard stays on Advanced');
         await ev(`document.querySelector('#cost-nav-list [data-view="calls"]').click(); true`);
         await waitFor(`/last 14 days/.test(document.getElementById('call-metrics-summary').textContent)`, 'the calls say what they keep', 10000);
-        assert.match(await ev(`document.getElementById('call-metrics-summary').textContent`), /Calls are kept for 14 days, so this shows the last 14 days, not the last 30 days\./);
+        assert.match(await ev(`document.getElementById('call-metrics-summary').textContent`), /Calls are kept for 14 days, so this shows the last 14 days, not the last 90 days\./); // the Period is still Last 90 days from step 3 (task #24395)
         console.log('PASS analytics_pass');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

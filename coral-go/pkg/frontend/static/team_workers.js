@@ -55,7 +55,7 @@ const costWord = (w) => (w.cached ? 'Cached start' : 'Not cached');
 
 function table() {
     const menuItems = (w) => [{ label: 'Edit', run: () => openEditor(w) }, { label: 'Launch one now', run: () => launchNow(w) }, { label: 'Remove from this team', run: () => removeWorker(w) }];
-    return DT.dataTable({
+    return DT.dataTable({ rowModes: { kind: 'item', file: 'code' },
         label: `Workers, ${S.workers.length}`, rows: S.workers, rowKey: w => w.name, state: tableState,
         open: (w) => openEditor(w),
         columns: [
