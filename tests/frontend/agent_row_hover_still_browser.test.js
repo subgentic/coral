@@ -72,7 +72,23 @@ const { framesJs } = require('./helpers/wait');
                 }
             }
         }
+        // A touch screen has no hover: Wake and Sleep are in the row's ⋯ (agent_rows.css), never a shrunk button in the row; the ⋯ keeps its 44 px target (the tight button is for a mouse only; QA's SHOULD on task #24436).
+        for (const [w, mobile] of [[390, true], [1024, false]]) {
+            const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
+            await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
+            await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+            await ev(`(() => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = null; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
+            if (mobile) await ev(`import((window.__coralStatic || '/static/') + 'mobile.js').then(m => { m.syncMobileAgentList(); return true; })`);
+            const touch = `(() => { const li = document.querySelector('${list} .session-group-item[data-session-id="s1"]'); if (!li) return { coarse: matchMedia('(pointer: coarse)').matches, row: false };
+                const wake = [...li.querySelectorAll('.session-name-row > .btn')].filter(b => b.getClientRects().length).map(b => [b.dataset.mode, Math.round(b.getBoundingClientRect().height)]), k = li.querySelector('.sidebar-kebab-btn'), kb = k && k.getClientRects().length ? k.getBoundingClientRect() : null;
+                return { coarse: matchMedia('(pointer: coarse)').matches, row: true, wake, kebab: kb ? [Math.round(kb.width), Math.round(kb.height)] : null }; })()`;
+            try { await waitFor(`(r => r.coarse && r.row)(${touch})`, `${w} touch: the sleeping row`, 8000); } catch (e) { throw new Error(e.message + ' ' + JSON.stringify(await ev(touch))); }
+            const t = await ev(touch);
+            if (t.wake.some(([, h]) => h < 44)) found.push(`${w} touch: no row button under a 44 px target ${JSON.stringify(t.wake)}`);
+            if (!t.kebab || t.kebab[0] < 44 || t.kebab[1] < 44) found.push(`${w} touch: the ⋯ that holds Wake is a 44 px target ${JSON.stringify(t.kebab)}`);
+        }
+        await Emulation.setTouchEmulationEnabled({ enabled: false });
         if (found.length) { console.log(found.map(f => 'FAIL ' + f).join('\n')); throw new Error(found.length + ' rows move under the mouse'); }
-        console.log(`PASS ${measured} hovers: a sleeping row in the fold (selected and not), a sleeping row and an awake row keep their height, mark, name, model and task boxes under the mouse, Show model on and off, 1280 and 390, dark and light`);
+        console.log(`PASS ${measured} hovers, and on touch no row button under 44 px (Wake in the 44 px ⋯): a sleeping row in the fold (selected and not), a sleeping row and an awake row keep their height, mark, name, model and task boxes under the mouse, Show model on and off, 1280 and 390, dark and light`);
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e.stack || e.message); process.exit(1); });
