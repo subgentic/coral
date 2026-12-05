@@ -60,11 +60,13 @@ function syncPreparing(chat) {
     }
     const title = empty.querySelector('.chat-empty-title'), hint = empty.querySelector('.chat-empty-hint');
     if (title.textContent !== 'Your Orchestrator is getting ready…') title.textContent = 'Your Orchestrator is getting ready…';
-    let terminal = hint.querySelector('.first-team-terminal');
+    if (hint.textContent) hint.textContent = '';
+    // The empty-state timer rewrites hint text. Keep the focused link outside that node.
+    let terminal = empty.querySelector(':scope > .first-team-terminal');
     if (!terminal) {
         terminal = document.createElement('a'); terminal.className = 'first-team-terminal';
         terminal.textContent = 'See terminal…'; terminal.dataset.route = '';
-        hint.replaceChildren(terminal);
+        hint.after(terminal);
     }
     const href = build(liveRoute(sessionServer(state.currentSession), state.currentSession.session_id)) + '?view=terminal';
     if (terminal.getAttribute('href') !== href) terminal.setAttribute('href', href);
