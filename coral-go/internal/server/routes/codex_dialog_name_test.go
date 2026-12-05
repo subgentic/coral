@@ -23,7 +23,7 @@ func TestCodexTrustDialogIsNamedInPlainWords(t *testing.T) {
 		"  a model request. Continue only if you trust this folder.",
 	})
 	full := "  " + codexTrustParagraph
-	terminalWrapped := codexTrustScreen([]string{full[:80], full[80:160], full[160:240], full[240:]})
+	terminalWrapped := codexTrustScreen([]string{full[:80], full[80:160], full[160:]})
 	for name, screen := range map[string]string{"wrapped by Codex": codexWrapped, "wrapped by the terminal": terminalWrapped} {
 		t.Run(name, func(t *testing.T) {
 			raw, ok := parsePromptScreenFor("codex", screen)
