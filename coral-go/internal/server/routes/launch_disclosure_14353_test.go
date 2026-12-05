@@ -313,6 +313,7 @@ func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T)
 			assert.Contains(t, joined, "--permission-mode auto", "claude really runs in auto: %s", joined)
 		} else {
 			assert.Contains(t, joined, "never", "codex really runs in the mode Coral shows as Auto: %s", joined)
+			assert.Contains(t, joined, "sandbox_workspace_write.network_access=true", "codex's sandbox lets coral-board and coral-agent reach Coral on 127.0.0.1: %s", joined)
 		}
 		assert.NotContains(t, joined, "on-request", provider+" must not ask")
 	}
