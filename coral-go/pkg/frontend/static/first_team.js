@@ -115,7 +115,7 @@ function startsOn() {
 
 async function loadNotice() {
     if (notice || isCloud()) return;
-    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown')) draw(); } } catch { /* the launch itself says what went wrong */ }
+    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown') && !host.querySelector('.first-team-notice')) host.append(...noticeLine()); } } catch { /* the launch itself says what went wrong */ }
 }
 /** Pressing Launch is the person's reading of the notice: the existing acknowledgement is sent, and then the team launches (still one click). Returns an error line, or '' when the notice is answered or was never needed. */
 async function acknowledge() {
