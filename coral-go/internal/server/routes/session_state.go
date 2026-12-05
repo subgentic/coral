@@ -92,7 +92,9 @@ func (h *SessionsHandler) applyTranscriptState(input *SessionStateInput, events 
 		input.NeedsLogin, input.LoginReason = h.claudeLoginState(name, sessionID, workingDir, func() []store.AgentEvent { return events })
 	}
 	// No event at all, from hooks or the transcript: the CLI may still be on a prompt it draws at launch (#4543).
-	if len(input.Events) == 0 && !input.NeedsLogin && !input.Archived && !input.Sleeping {
+	// A sign-in terminal is not held by a prompt: its "Paste code here if prompted" is the person's own sign-in, which they opened and are looking at, so it raises no
+	// "needs your answer" toast or Needs you item (task #24408, beta walk #24155).
+	if len(input.Events) == 0 && !input.NeedsLogin && !input.Archived && !input.Sleeping && !isSigninTerminal(agentType, workingDir) {
 		input.StartupPrompt, input.StartupSummary = h.startupPromptState(name, agentType, sessionID)
 	} else if agentType == at.Codex && !input.NeedsLogin && !input.Archived && !input.Sleeping && !turnOpenIn(input.Events) {
 		// Codex's rate-limit notice comes after its hooks, on an idle agent: the screen says the agent is held behind it (#15485).

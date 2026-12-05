@@ -194,3 +194,29 @@ func TestStartupPromptSignalsComeFirst(t *testing.T) {
 	h.startupScreens.mu.Unlock()
 	assert.False(t, read, "no startup screen read while the events tell (Claude's login check, #3830, is its own)")
 }
+
+// A sign-in terminal shows its CLI's "Paste code here if prompted": that is the person's own sign-in, so it is not held by a startup prompt, and raises no
+// "needs your answer" toast or Needs you item (task #24408, beta walk #24155). The same screen in an ordinary terminal still holds it.
+func TestSigninTerminalIsNotHeldByAPrompt(t *testing.T) {
+	t.Setenv("CLAUDE_PROJECTS_DIR", t.TempDir())
+	screen := claudeUnnumbered(t, "apikey.txt")
+	for i, c := range []struct {
+		dir  string
+		held bool
+	}{{"/tmp/coral-data/sign-in", false}, {"/tmp/project", true}} {
+		server, h, mock, ss := setupSessionsTestServer(t)
+		_ = server
+		h.terminal = paneScreenTerminal{mock}
+		ctx := context.Background()
+		sid := fmt.Sprintf("eeeeeeee-2440-4000-8000-%012d", i)
+		name := naming.SessionName("terminal", sid)
+		mock.addSession(name, c.dir)
+		require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: sid, AgentType: "terminal", AgentName: "Claude Code sign-in", WorkingDir: c.dir}))
+		mock.mu.Lock()
+		mock.outputs[name] = screen
+		mock.mu.Unlock()
+		h.startupScreens = loginScreens{stampDecides: true}
+		st := h.deriveSingleSessionState(ctx, sid, 0)
+		assert.Equal(t, c.held, st.NeedsInput, "%s: held by a startup prompt", c.dir)
+	}
+}

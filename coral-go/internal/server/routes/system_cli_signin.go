@@ -15,6 +15,7 @@ import (
 	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/agentenv"
 	"github.com/subgentic/coral/internal/agentsignin"
+	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/executil"
 	"github.com/subgentic/coral/internal/opencode"
@@ -40,6 +41,11 @@ var signinNames = map[string]string{"claude": "Claude Code", "codex": "Codex", "
 // signinFolder is the folder every sign-in terminal runs in, under Coral's data folder: the agent list groups it as "sign-in", not as a folder named for the CLI (#24069: a "claude" group of data/claude).
 // OpenCode's credentials stay in Coral's own opencode folder: its command names that folder (opencode.XDGVars), whatever folder the terminal is in.
 const signinFolder = "sign-in"
+
+// isSigninTerminal says a session is a sign-in terminal: a plain Coral terminal in the sign-in folder (LaunchSigninTerminal is the only launch that puts one there).
+func isSigninTerminal(agentType, workingDir string) bool {
+	return agentType == at.Terminal && workingDir != "" && filepath.Base(filepath.Clean(workingDir)) == signinFolder
+}
 
 // signinStartGap is how often the same agent type's login may be started: once per gap, so a double-click or a script does not open two browsers.
 const signinStartGap = 10 * time.Second
