@@ -483,7 +483,7 @@
     .an-tiles > .an-tile:last-child:nth-child(odd):not(.an-tile-lead) { grid-column: 1 / -1; }
     .an-tile { min-height: 6.5rem; }
     .an-tile-l { height: 2rem; white-space: normal; align-items: flex-start; line-height: var(--lh-label); }
-    .an-tile-l .ainfo-btn.btn-xs::after { inset: -10px 0 -10px -21px; } /* the (i)'s 44 px touch area reaches over its label's words, not past the tile's edge (a label that overflowed by 10 px read as cut) */
+    .an-tile-l .ainfo-btn.btn-xs { margin-right: 10px; } /* the (i)'s 44 px touch area is the usual centred -10px one: the room for its right 10 px is the (i)'s own margin, so it does not reach past the tile's edge (a label that overflowed by 10 px read as cut; the tap-target test wants it centred, #24595) */
 }
 
 /* Every section is a card with the same header: title, info icon, and the section's own switch at the right. No title outside a card, none said twice. */
@@ -528,6 +528,10 @@
     .cost-header-actions > .cost-custom-range { grid-area: 2 / 1 / 3 / -1; justify-self: end; }
     .cost-header-actions > * { height: var(--control-height); min-height: var(--control-height); } /* 36 px: the page bar's controls (analytics_axes_controls) */
     .cost-header-actions .cost-date input { height: var(--control-height); }
+}
+@media (min-width: 768px) and (pointer: coarse) { /* a tablet's Period, Team, Refresh and Export CSV are 44 px (task #24595) */
+    .cost-header-actions { grid-template-rows: var(--control-touch-height, 44px) var(--control-touch-height, 44px); }
+    .cost-header-actions > *, .cost-header-actions .cost-date input { height: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); }
 }
 /* The tab's own Group by (Overview, Tokens per commit, Task time): the label beside its row of buttons */
 /* A card header's switch (Running total, Each hour): small pressed buttons, 44 px on a phone */
