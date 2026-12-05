@@ -408,21 +408,42 @@ func (c *Collector) base(ctx context.Context, root string) (string, string) {
 		if err != nil {
 			continue
 		}
-		sha := strings.TrimSpace(string(tip))
+		sha := lastLine(tip)
 		if !validSHA(sha) {
 			continue
 		}
 		name := strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/"), "refs/heads/")
 		if ref == "refs/remotes/origin/HEAD" {
-			if short, err := c.run(ctx, root, "rev-parse", "--abbrev-ref", "--end-of-options", ref); err == nil {
-				if s := strings.TrimSpace(string(short)); s != "" {
-					name = s
-				}
+			if s := c.shortName(ctx, root, ref); s != "" {
+				name = s
 			}
 		}
 		return cleanName(name), sha
 	}
 	return "", ""
+}
+
+// lastLine is the last non-empty line of git's output. rev-parse echoes --end-of-options as a line of its own before its answer (task #24460: the Branches heading read "Counted against --end-of-optionsorigin/main"),
+// on the git versions that do; the answer is always the last line.
+func lastLine(out []byte) string {
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}
+
+// shortName is ref (a refs/... name) as git shortens it, "" when git cannot or ref is not a refs/... name: a ref that starts with "-" is never passed to git.
+func (c *Collector) shortName(ctx context.Context, root, ref string) string {
+	if !strings.HasPrefix(ref, "refs/") {
+		return ""
+	}
+	out, err := c.run(ctx, root, "rev-parse", "--abbrev-ref", "--end-of-options", ref)
+	if err != nil {
+		return ""
+	}
+	s := lastLine(out)
+	if s == "--end-of-options" {
+		return ""
+	}
+	return s
 }
 
 // count is tip's numbers against base (both commit ids), kept until either moves.
