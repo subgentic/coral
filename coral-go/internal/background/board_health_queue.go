@@ -1,6 +1,8 @@
 package background
 
 import (
+	"regexp"
+
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
@@ -43,4 +45,28 @@ func (m *BoardHealthMonitor) inQueueWait(w board.RegisteredWait, target waitTarg
 		}
 	}
 	return false
+}
+
+// queuedWords are the words of a wait's reason by which an agent says its run is queued on a resource.
+var queuedWords = regexp.MustCompile(`(?i)\b(queued|in queue|in line|queue|slot|claim(ed)?|go-pool|cloud-pool|cdp-pool|mac-heavy|mac-light|epoch)\b`)
+
+// thinksItIsQueued says whether w is a wait of an agent that says its run is queued on a resource while it is in no line and holds no slot (task #24452: a refused or lost claim left two agents waiting 10 to 30
+// minutes, and the check named another agent as the one waited on). The check says so, rather than naming anybody. Without the resource lines it cannot tell, so it says nothing.
+func (m *BoardHealthMonitor) thinksItIsQueued(w board.RegisteredWait) bool {
+	if m.queue == nil || w.Reason == "" || !queuedWords.MatchString(w.Reason) {
+		return false
+	}
+	for _, st := range m.queue() {
+		for _, e := range st.Queue {
+			if board.SameIdentity(e.Agent, w.SubscriberID) {
+				return false
+			}
+		}
+		for _, h := range st.Holders {
+			if board.SameIdentity(h.Agent, w.SubscriberID) {
+				return false
+			}
+		}
+	}
+	return true
 }

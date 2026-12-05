@@ -34,6 +34,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
 
   resource list [--json]                          Every resource: slots, who holds them, the line in order
   resource status <name> [--json]                 One resource, and your place
+  resource status --mine                          Every line you are in and every slot you hold, or "You are in no line"
   resource info <name> [--json]                   What it is for: its description (what it runs, how to reach it, its rules) and the machine's stats now
   resource claim <name> [--wait] [--timeout 30m] [--note "why"] [--run -- <command>]
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
@@ -350,7 +351,48 @@ func resourceList(rest []string) {
 	}
 }
 
+// notQueued is the last line of a claim that ends without running its command (task #24452): an agent that read "queued" earlier must not go on believing it. It goes to stderr, and the exit is non-zero.
+func notQueued(reason string) {
+	fmt.Fprintln(os.Stderr, "Not queued any more: "+reason+". Run the claim again.")
+}
+
+// resourceMine says where the agent stands in every line and which slots it holds, or that it is in no line (task #24452).
+func resourceMine() {
+	data, status, err := resourceCall("GET", "", nil)
+	if err != nil || status != http.StatusOK {
+		resourceFail("Could not list the resources", err, status, data)
+		return
+	}
+	var out struct {
+		Resources []resView `json:"resources"`
+	}
+	_ = json.Unmarshal(data, &out)
+	me := resolveSubscriberID()
+	found := false
+	for _, v := range out.Resources {
+		for _, h := range v.Holders {
+			if strings.EqualFold(h.Agent, me) {
+				found = true
+				fmt.Printf("You hold a slot of %s (#%d)%s\n", plainText(v.Name), h.ID, plainText(taskWords(h)))
+			}
+		}
+		for _, q := range v.Queue {
+			if strings.EqualFold(q.Agent, me) {
+				found = true
+				fmt.Printf("You are number %d in line for %s (#%d)%s\n", q.Place, plainText(v.Name), q.ID, plainText(taskWords(q)))
+			}
+		}
+	}
+	if !found {
+		fmt.Println("You are in no line and hold no slot. A run you thought was queued is not: run the claim again.")
+	}
+}
+
 func resourceStatus(rest []string) {
+	if len(rest) == 1 && rest[0] == "--mine" {
+		resourceMine()
+		return
+	}
 	name := resourceName(rest, "status")
 	data, status, err := resourceCall("GET", "/"+name, nil)
 	if err != nil || status != http.StatusOK {
@@ -445,11 +487,13 @@ func resourceClaim(rest []string) {
 		data, status, err = resourceCall("POST", "/"+name+"/claim", body)
 		if status == http.StatusGone {
 			fmt.Fprintln(os.Stderr, "Your place in line for "+plainText(rest[0])+" was cancelled (released or removed): nothing was claimed and the command was not run.")
+			notQueued("your place in " + plainText(rest[0]) + " was cancelled")
 			exitFn(4)
 			return
 		}
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Lost the place in line for "+rest[0], err, status, data)
+			notQueued("the place in " + plainText(rest[0]) + " was lost")
 			return
 		}
 		res.Granted, res.Place = false, 0
@@ -495,6 +539,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	if invalid {
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 		fmt.Fprintln(os.Stderr, "Cannot verify the claimed machine against the named resource: nothing was run and this run's slot is given back. Retry after releasing any hold on another pool member.")
+		notQueued("the machine could not be checked, nothing ran")
 		exitFn(2)
 		return
 	}
@@ -508,6 +553,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	if remote && heavyMacOnly.MatchString(command) {
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 		fmt.Printf("%s is on another machine (%s) and this command is for this machine only (it names ~/.coral or port 8420): nothing was run and the slot is given back. Run it here, with a resource of this machine.\n", plainText(name), plainText(machine))
+		notQueued("this command is for this machine only, nothing ran")
 		exitFn(2)
 		return
 	}
@@ -598,6 +644,14 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	<-renewed
 	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 	fmt.Printf("%s given back (exit %d)\n", plainText(name), code)
+	switch {
+	case wasLost:
+		notQueued("the slot of " + plainText(name) + " was lost and the run stopped")
+	case remote && code == heavy.ExitRefused:
+		notQueued("the wrapper on " + plainText(machine) + " refused the run (exit " + strconv.Itoa(code) + ")")
+	case remote && code == heavy.ExitStalled:
+		notQueued("the run never started on " + plainText(machine))
+	}
 	if code != 0 {
 		exitFn(code)
 	}
