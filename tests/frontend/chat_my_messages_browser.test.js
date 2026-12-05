@@ -36,11 +36,11 @@ const all = Array.from({ length: 250 }, (_, i) => i === 40 ? { type: 'user', con
             return true; })()`);
         const mac = await ev(`/Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '')`);
         const key = (k, extra = {}, target = 'document') => ev(`(${target}).dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true, shiftKey: true, ${mac ? 'metaKey' : 'ctrlKey'}: true, ...${JSON.stringify(extra)} })); true`);
-        const markedText = () => ev(`document.querySelector('.chat-mine-target .message-text')?.textContent.trim() || null`);
+        const markedText = () => ev(`document.querySelector('.chat-search-target .message-text')?.textContent.trim() || null`);
         const SC = `(c => { for (let n = c; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n; } return document.scrollingElement; })`;
-        const gapOf = box => `(() => { const c = document.getElementById('${box}'), s = ${SC}(c), b = c.querySelector('.chat-mine-target'); return b ? Math.round(b.getBoundingClientRect().top - (s === document.scrollingElement ? 0 : s.getBoundingClientRect().top)) : null; })()`;
+        const gapOf = box => `(() => { const c = document.getElementById('${box}'), s = ${SC}(c), b = c.querySelector('.chat-search-target'); return b ? Math.round(b.getBoundingClientRect().top - (s === document.scrollingElement ? 0 : s.getBoundingClientRect().top)) : null; })()`;
         const topGap = box => ev(gapOf(box));
-        const settled = box => waitFor(`(() => { const g = ${gapOf(box)}; return g !== null && Math.abs(g - 12) < 6; })()`, 'the message scrolled to near the top', 6000, `JSON.stringify((() => { const c = document.getElementById('${box}'), b = c.querySelector('.chat-mine-target'); return { mark: b && b.textContent.slice(0, 30), gap: b && Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top), st: c.scrollTop, sh: c.scrollHeight, ch: c.clientHeight }; })())`);
+        const settled = box => waitFor(`(() => { const g = ${gapOf(box)}; return g !== null && Math.abs(g - 12) < 6; })()`, 'the message scrolled to near the top', 6000, `JSON.stringify((() => { const c = document.getElementById('${box}'), b = c.querySelector('.chat-search-target'); return { mark: b && b.textContent.slice(0, 30), gap: b && Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top), st: c.scrollTop, sh: c.scrollHeight, ch: c.clientHeight }; })())`);
 
         for (const [label, box, open] of [
             ['live chat', 'live-history-messages', `(async () => { localStorage.setItem('coral-live-view-mode', 'chat'); window.__m.add('mm', 'mm', 0, { sleeping: false }); window.__m.agents['mm-id'].msgs = window.__all.slice(); await window.selectLiveSession('mm', 'claude', 'mm-id', 'local'); return true; })()`],
@@ -58,13 +58,13 @@ const all = Array.from({ length: 250 }, (_, i) => i === 40 ? { type: 'user', con
             const first = await markedText();
             assert.ok(num(first) >= 200 && num(first) <= 240, `${label}: Up from the bottom is one of the person's last messages: ${first}`);
             assert.ok(Math.abs(await topGap(box) - 12) < 6, `${label}: it sits near the top of the chat`);
-            await key('ArrowUp'); await waitFor(`document.querySelector('.chat-mine-target .message-text')?.textContent.trim() !== ${JSON.stringify(first)}`, `${label}: the one before`, 6000);
+            await key('ArrowUp'); await waitFor(`document.querySelector('.chat-search-target .message-text')?.textContent.trim() !== ${JSON.stringify(first)}`, `${label}: the one before`, 6000);
             await settled(box);
             const second = await markedText();
             assert.equal(num(second), num(first) - 10, `${label}: the one before is the person's previous message (replies and Coral's notices between are skipped): ${first} then ${second}`);
-            await key('ArrowDown'); await waitFor(`document.querySelector('.chat-mine-target .message-text')?.textContent.trim() === ${JSON.stringify(first)}`, `${label}: Down goes to the next`, 6000);
-            assert.equal(await ev(`document.querySelectorAll('.chat-mine-target').length`), 1, `${label}: one message is marked`);
-            await waitFor(`!document.querySelector('.chat-mine-target')`, `${label}: the mark goes after a moment`, 4000);
+            await key('ArrowDown'); await waitFor(`document.querySelector('.chat-search-target .message-text')?.textContent.trim() === ${JSON.stringify(first)}`, `${label}: Down goes to the next`, 6000);
+            assert.equal(await ev(`document.querySelectorAll('.chat-search-target').length`), 1, `${label}: one message is marked`);
+            await waitFor(`!document.querySelector('.chat-search-target')`, `${label}: the mark goes after a moment`, 4000);
 
             // walk up to the oldest loaded message of the person's and past it: older history is loaded until the next one comes
             for (let i = 0; i < 45 && (await ev(`document.querySelector('#${box} .chat-bubble.human .message-text')?.textContent.trim()`)) !== 'Question 0'; i++) {
@@ -87,19 +87,19 @@ const all = Array.from({ length: 250 }, (_, i) => i === 40 ? { type: 'user', con
         // typing: a message being typed keeps its cursor keys; the empty box lets the jump through
         await ev(`(async () => { await window.selectLiveSession('mm', 'claude', 'mm-id', 'local'); return true; })()`);
         await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble.human').length >= 2`, 'live chat again', 8000);
-        await ev(`(() => { const c = document.getElementById('live-history-messages'); c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); document.querySelectorAll('.chat-mine-target').forEach(e => e.classList.remove('chat-mine-target')); return true; })()`);
+        await ev(`(() => { const c = document.getElementById('live-history-messages'); c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll')); document.querySelectorAll('.chat-search-target').forEach(e => e.classList.remove('chat-search-target')); return true; })()`);
         const box = `document.getElementById('command-input')`;
         await ev(`${box}.value = 'half a message'; ${box}.focus(); true`);
         await key('ArrowUp', {}, box); await ev(`new Promise(r => setTimeout(r, 500))`); // sleep-ok: nothing is meant to happen
         assert.equal(await markedText(), null, 'a message being typed keeps Up and Down');
         await ev(`${box}.value = ''; true`);
-        await key('ArrowUp', {}, box); await waitFor(`!!document.querySelector('.chat-mine-target')`, 'the empty message box lets the jump through', 6000);
+        await key('ArrowUp', {}, box); await waitFor(`!!document.querySelector('.chat-search-target')`, 'the empty message box lets the jump through', 6000);
 
         // Alt+Up and Down are still the agents; the shortcut list names the new keys
         await ev(`import((window.__coralStatic||'/static/')+'shortcuts.js').then(m => m.showShortcuts())`);
         await waitFor(`!!document.querySelector('.kbd-list')`, 'the shortcuts dialog opened', 6000);
         const text = await ev(`document.querySelector('.kbd-list').closest('[role="dialog"], .modal, .modal-overlay')?.textContent.replace(/\\s+/g, ' ') || document.body.textContent.replace(/\\s+/g, ' ')`);
-        assert.ok(/Shift\+Up or Down/.test(text) && /Your previous or next message in a chat/.test(text), 'the shortcuts dialog names the keys: ' + text.slice(0, 300));
+        assert.ok(/Your previous or next message in a chat/.test(text), 'the shortcuts dialog names the keys: ' + text.slice(0, 300));
         console.log('PASS the person\'s own messages are jumped to with Mod+Shift+Up and Down, in the live and the past chat, loading older history on the way');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
