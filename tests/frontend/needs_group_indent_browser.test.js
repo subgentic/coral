@@ -215,7 +215,9 @@ const team = 'indent-' + Date.now().toString(36);
                             nameL: L(nm),
                             nameR: Rgt(nm),
                             verL: L(ver),
-                            statusL: L(st),
+                            statusL: L(st?.querySelector('.chip:not(.ir-new)') || st), // the status chip: New has its own column before it (task #24523)
+                            newL: L(st?.querySelector('.chip.ir-new')),
+                            newR: Rgt(st?.querySelector('.chip.ir-new')),
                             statusR: Rgt(st),
                             pillR: Rgt(pill),
                             teamL: L(r.querySelector('.ir-team')),
@@ -254,6 +256,26 @@ const team = 'indent-' + Date.now().toString(36);
                     assert.ok(Math.abs(row.foldL - compactD2.goal.foldL) <= 1, `${at}Compact Fold column stays locked: ${JSON.stringify(compactD2)}`);
                 }
                 assert.ok(Math.abs(compactD2.goal.teamL - compactD2.headTeamL) <= 1 && Math.abs(compactD2.u0.teamL - compactD2.headTeamL) <= 1, `${at}Compact Team column stays locked: ${JSON.stringify(compactD2)}`);
+                // task #24523: New has its own column before Status (same x on every row, clear of the chip), and item rows under their team's goal show the team too.
+                const fresh = [compactD2.goal, compactD2.file2, compactD2.u0].filter(r => r.newL != null);
+                assert.ok(fresh.length >= 3, `${at}Compact rows carry New: ${JSON.stringify(compactD2)}`);
+                for (const row of fresh) {
+                    assert.ok(Math.abs(row.newL - fresh[0].newL) <= 1, `${at}Compact New sits at one x on every row: ${JSON.stringify(fresh)}`);
+                    assert.ok(row.newR <= compactD2.headStatusL - 8, `${at}Compact New ends before the Status column: ${JSON.stringify(row)}`);
+                }
+                assert.ok(compactD2.file2.teamL != null && Math.abs(compactD2.file2.teamL - compactD2.headTeamL) <= 1 && Math.abs(compactD2.task1.teamL - compactD2.headTeamL) <= 1, `${at}Compact item and task rows show their team: ${JSON.stringify(compactD2)}`);
+                // task #24523: a hovered goal row's Open goal sits in the time's place; the time gives way, no digit peeks out beside the button.
+                const gp = await ev(`(() => { const r = document.querySelector('${T} .nl-group-head.nl-goal .ir-name').getBoundingClientRect(); return { x: Math.round(r.left + 10), y: Math.round(r.top + r.height / 2) }; })()`);
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: gp.x, y: gp.y });
+                await ev(framesJs(3));
+                const hover = await ev(`(() => { const goal = document.querySelector('${T} .nl-group-head.nl-goal'), b = goal.querySelector('.ir-actions .btn'), t = goal.querySelector('.ir-time'); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { hovered: goal.matches(':hover'), btnVis: getComputedStyle(goal.querySelector('.ir-actions')).visibility, timeVis: getComputedStyle(t).visibility, overlap: br.left < tr.right && br.right > tr.left }; })()`);
+                assert.ok(hover.hovered && hover.btnVis === 'visible', `${at}Compact goal row shows Open goal on hover: ${JSON.stringify(hover)}`);
+                assert.ok(!hover.overlap || hover.timeVis === 'hidden', `${at}Compact Open goal never covers a visible time: ${JSON.stringify(hover)}`);
+                const ask = await ev(`(() => { const r = document.querySelector('${T} .nl-question'), b = r.querySelector('.nl-answer-only button'), t = r.querySelector('.ir-time'); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { btnVis: getComputedStyle(b).visibility, timeVis: getComputedStyle(t).visibility, overlap: br.left < tr.right && br.right > tr.left }; })()`);
+                assert.ok(ask.btnVis === 'visible' && (!ask.overlap || ask.timeVis === 'hidden'), `${at}Compact Answer never shows over a visible time: ${JSON.stringify(ask)}`);
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
+                await ev(framesJs(2));
+                assert.equal(await ev(`getComputedStyle(document.querySelector('${T} .nl-group-head.nl-goal .ir-time')).visibility`), 'visible', `${at}Compact goal time is back at rest`);
                 assert.ok(Math.abs(compactD2.task1.agentL - compactD2.headAgentL) <= 1 && Math.abs(compactD2.file2.agentL - compactD2.headAgentL) <= 1 && Math.abs(compactD2.u0.agentL - compactD2.headAgentL) <= 1, `${at}Compact Agent column stays locked: ${JSON.stringify(compactD2)}`);
 
                 // Show tasks Off in live Compact: depth-1 files align directly under goal title, right columns locked.
@@ -276,7 +298,7 @@ const team = 'indent-' + Date.now().toString(36);
                         u0SelL: L(u0.querySelector('[data-ir-ctl=select]')),
                         d1NameR: Rgt(d1.querySelector('.ir-name')),
                         d1VerL: L(d1.querySelector('.ir-ver')),
-                        d1StatusL: L(d1.querySelector('.ir-status')),
+                        d1StatusL: L(d1.querySelector('.ir-status > .chip:not(.ir-new)')),
                         headStatusL: L(head.querySelector('[data-col=status]')),
                         d1PillR: Rgt(d1.querySelector('.ir-status .chip:last-child')),
                         d1StatusR: Rgt(d1.querySelector('.ir-status')),
