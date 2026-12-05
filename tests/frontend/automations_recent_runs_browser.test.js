@@ -75,8 +75,9 @@ const STUB = `(() => {
             assert.deepEqual(await folderWords(mobile), mobile ? ['Running now (1)', 'Failed (2)', 'Recent runs (4)', 'Jobs (3)', 'Workflows (2)'] : ['Running now1', 'Failed2', 'Recent runs4', 'Jobs3', 'Workflows2'], `${at}Recent runs is a folder of Needs attention and counts the runs not opened`);
             assert.deepEqual(await rows(), ['watch-the-queue|Running|read', 'nightly-build-job|Failed|unread', 'nightly-build|Failed|unread', 'summarize-the-day|Passed|unread', 'review-pass|Passed|unread'],
                 `${at}every run newest first, the job's run once (the workflow run it made is left out), a dot on each finished run, none on the one still going`);
+            await waitFor(`!!document.querySelector('#group-table-view .dt-row-modes')`, `${at}the row-mode adapter is ready`);
             const cols = await ev(`[...document.querySelectorAll('#group-table-view table th')].filter(h => h.getClientRects().length).map(h => (h.querySelector('.dt-sort > span, .dt-head-text') || h).textContent.trim()).filter(Boolean)`);
-            assert.deepEqual(cols, mobile ? ['Run', 'Result'] : ['Run', 'Kind', 'Result', 'Started', 'Took'], `${at}the columns (a phone keeps the run, whole, and its result): ${JSON.stringify(cols)}`);
+            assert.deepEqual(cols, mobile ? [] : ['Run', 'Kind', 'Result', 'Started', 'Took'], `${at}the columns (Normal on a phone keeps the run and result within its row): ${JSON.stringify(cols)}`);
             if (!mobile) { // the table's default sizes (#9856): the run's name is at least 24 characters and nothing scrolls sideways, at 1280 and at 1024
                 for (const bw of [1280, 1024]) {
                     await Emulation.setDeviceMetricsOverride({ width: bw, height: h, deviceScaleFactor: 1, mobile: false }); await new Promise(r => setTimeout(r, 400)); // sleep-ok: the table follows its box

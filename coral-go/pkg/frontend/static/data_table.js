@@ -659,7 +659,7 @@ export function dataTable(cfg) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncFold).observe(box);
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
-    if (cfg.rowModes) ready.push(importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); }));
+    if (cfg.rowModes) importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); });
     if (ready.length) { box.hidden = true; Promise.all(ready).then(() => { box.hidden = false; syncFold(); }, () => { box.hidden = false; }); }
     return { el: box, bar, selectButton, eligible, selection: () => new Set(st.selected), clear, state: st };
 }

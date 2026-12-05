@@ -2,7 +2,7 @@
    cloned: interactive values and selection keep their original nodes. */
 .dt-row-modes .ir-native-title > .ir-kind { display: inline-flex; width: 20px; margin-right: 8px; vertical-align: middle; flex: none; }
 .dt-row-modes .ir-native-title .dt-primary { font-weight: var(--fw-strong); }
-.dt-row-modes:not(.dt-mode-normal) .ir-native-title > :is(.dt-primary, .dt-title-cell) { display: inline-flex; width: calc(100% - 28px); max-width: calc(100% - 28px); vertical-align: middle; }
+.dt-row-modes:not(.dt-mode-normal) .ir-native-title > :is(.dt-primary, .dt-title-cell, .dt-name-example) { display: inline-flex; width: calc(100% - 28px); max-width: calc(100% - 28px); vertical-align: middle; }
 .dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; box-sizing: border-box; padding-block: 3px; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) { overflow-x: clip; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-table,
@@ -64,3 +64,13 @@
 .dt-row-modes.dt-mode-normal.dt-mail-on .dt-mail-snippet { flex: 1 1 100%; white-space: normal; }
 .dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-open.dt-primary { padding: 10px 12px 10px 4px; min-height: 72px; box-sizing: border-box; }
 .dt-row-modes .ir-native-mail-state { align-self: flex-start; width: fit-content; }
+
+/* Normal exposes the same sort controls as the folded table, with their full
+   control styling rather than an unstyled select touching its label. */
+.dt-row-modes.dt-mode-normal > .dt-sortbar { flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px var(--table-pad-x); border-bottom: 1px solid var(--table-outer); font-size: var(--table-secondary-size); color: var(--table-secondary-color); }
+.dt-row-modes.dt-mode-normal > .dt-sortbar :is(select,.btn) { min-height: var(--table-touch); min-width: 0; max-width: 100%; margin: 0; padding: var(--table-control-pad-y) var(--table-control-pad-x); border: var(--table-track-border-w) solid var(--table-control-border); border-radius: var(--table-control-radius); background: var(--table-control-bg); color: var(--table-primary-color); font: inherit; }
+.dt-row-modes .ir-native-status .chip.ir-tone-neutral { color: var(--text-primary); background: var(--bg-tertiary); }
+.dt-row-modes:not(.dt-mode-normal) .chip { white-space: nowrap; }
+
+.dt-row-modes:not(.dt-mode-normal) .ir-native-title > .dt-name-example { flex-wrap: nowrap; padding-block: 0; }
+.dt-row-modes:not(.dt-mode-normal) .ir-native-title > .dt-name-example .dt-primary { min-width: 0; }
