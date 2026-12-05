@@ -68,8 +68,8 @@ const {BASE}=require('./test_base');
   await waitFor(`/Orchestrator of your team/.test(document.querySelector('#live-history-messages')?.textContent||'')`,'first chat restored after another agent',30000);
    }
   }
-  const ordinary=await ev(`(async()=>{const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js'),old=state.currentSession;try{state.currentSession={...old,session_id:'ordinary-chat'};const host=document.createElement('div');(await import(root+'chat_messages.js')).renderMessage({type:'user',content:'You were automatically joined to message board "ordinary".'},host);return !!host.querySelector('.chat-starting');}finally{state.currentSession=old;}})()`);
-  check(ordinary,'ordinary chats retain their starting-instructions note');
+  const ordinary=await ev(`(async()=>{const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js'),old=state.currentSession;try{state.currentSession={...old,session_id:'ordinary-chat'};const host=document.createElement('div');(await import(root+'chat_messages.js')).renderMessage({type:'user',content:'You were automatically joined to message board "ordinary".'},host);const empty=document.createElement('div');state.currentSession={...state.currentSession,starting:false,working:false,staleness_seconds:0};(await import(root+'chat_prompt_empty.js')).syncEmptyState(empty);return !!host.querySelector('.chat-starting') && empty.querySelector('.chat-empty-title')?.textContent==='Say hello to your agent';}finally{state.currentSession=old;}})()`);
+  check(ordinary,'ordinary chats retain their starting-instructions note and generic empty state');
   if(await ev(`!!document.querySelector('#first-team-ideas button')`)){
    await ev(`document.querySelector('#first-team-ideas button').click();true`);
    await waitFor(`!document.getElementById('first-team-ideas')`,'suggestions used');
