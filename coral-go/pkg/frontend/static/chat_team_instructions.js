@@ -1,3 +1,5 @@
+import { importOnce } from './import_once.js';
+const { isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 import { loadStyles } from './lazy_styles.js';
 import { makeBubble } from './chat_bubbles.js';
 import { appendContent } from './chat_content.js';
@@ -9,6 +11,11 @@ await loadStyles('chat_team_instructions.css');
 export const NUDGE_THEN_TYPED = /^(You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?)[ \t]*\r?\n+(\S[\s\S]*)$/;
 export function appendInstructions(msg, container) {
     const text = unwrapPastedContent(msg.content || '');
+    // This first chat begins with the Orchestrator's greeting. Its launch prompt
+    // and board bootstrap remain in the transcript, without becoming UI notes.
+    if (isFirstTeamChat() && msg.type === 'user' && msg.coral_notice !== false &&
+        (text.includes('You are the orchestrator of this team, and the person who launched it is new to Coral.') ||
+         /You were automatically joined to message board/.test(text))) return true;
     const mixed = msg.type === 'user' && msg.coral_notice !== false && NUDGE_THEN_TYPED.exec(text.trim());
     if (mixed && !isCoralNudge(mixed[2])) {
         appendCoralNotice(container, mixed[1], false);

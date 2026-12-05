@@ -204,6 +204,7 @@
 1	facts.js	cls ? ' ' + cls : ''
 1	facts.js	rows.join('')
 1	facts.js	value
+1	first_team.js	GUIDE_QUESTION
 1	folder_tags.js	available.map(t => `<span class="tag-dropdown-item" style="background:${escapeAttr(tagColor(t.color))}" data-o
 1	folder_tags.js	availableHtml
 1	folder_tags.js	createHtml

@@ -275,3 +275,64 @@ func TestAHubSignInThatIsNotTheOwnerCannotReadAcknowledgeOrClearTheNotice(t *tes
 	require.Equal(t, http.StatusOK, code, "%v", v)
 	assert.Equal(t, true, v["seen"], "the Hub owner may acknowledge it")
 }
+
+// Task #24470: the first team names Auto itself (the Operator 12-05: "the agents aren't launching into auto mode"). Naming auto is not naming the mode that asks, so Security's gate still holds the
+// launch until the notice is acknowledged (a 409, nothing started); after the acknowledgement the Orchestrator starts in Auto, in the command that really runs, for Claude and for Codex.
+func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T) {
+	d := newDiscRig(t)
+	fakeCodex := stubScript(t, filepath.Join(t.TempDir(), "mock-codex"), "#!/bin/sh\nexit 0\n")
+	require.NoError(t, d.rig.ss.SetSetting(context.Background(), agent.CLIPathSettingKey(at.Codex), fakeCodex))
+	dialog := withKind(callerDashCookie)
+	member := func(provider string) map[string]any { // what first_team.js launchBody sends: Auto as the CLI's own flags
+		flags := []string{"--permission-mode", "auto"}
+		if provider == at.Codex {
+			flags = []string{"--sandbox", "workspace-write", "-a", "never"}
+		}
+		return map[string]any{"name": "Orchestrator", "agent_type": provider, "flags": flags}
+	}
+	for _, provider := range []string{at.Claude, at.Codex} {
+		before := d.sent()
+		code, out := d.team(dialog, member(provider))
+		require.Equal(t, http.StatusConflict, code, "%s without the acknowledgement: %v", provider, out)
+		assert.Equal(t, launchDisclosureRequired, out["code"], provider)
+		assert.Equal(t, before, d.sent(), "%s: nothing started before the acknowledgement", provider)
+	}
+	code, _ := d.call(d.rig.h.AckLaunchDisclosure, "POST", "/x", map[string]string{"id": LaunchDisclosureID}, nil)
+	require.Equal(t, http.StatusOK, code)
+	for _, provider := range []string{at.Claude, at.Codex} {
+		before := d.sent()
+		code, out := d.team(dialog, member(provider))
+		require.Equal(t, http.StatusOK, code, "%s: %v", provider, out)
+		cmds := d.rig.term.sentCommands()
+		require.Greater(t, len(cmds), before, provider)
+		joined := ""
+		for _, c := range cmds[before:] {
+			joined += c + "\n"
+		}
+		if provider == at.Claude {
+			assert.Contains(t, joined, "--permission-mode auto", "claude really runs in auto: %s", joined)
+		} else {
+			assert.Contains(t, joined, "never", "codex really runs in the mode Coral shows as Auto: %s", joined)
+			assert.Contains(t, joined, "sandbox_workspace_write.network_access=true", "codex's sandbox lets coral-board and coral-agent reach Coral on 127.0.0.1: %s", joined)
+		}
+		assert.NotContains(t, joined, "on-request", provider+" must not ask")
+		// the stored session: the saved launch mode and flags the Info row and every Restart or Wake read back
+		all, err := d.rig.ss.GetAllLiveSessions(context.Background())
+		require.NoError(t, err)
+		found := false
+		for _, ls := range all {
+			if ls.AgentType != provider || ls.DisplayName == nil || *ls.DisplayName != "Orchestrator" {
+				continue
+			}
+			found = true
+			mode := ""
+			if ls.PermissionMode != nil {
+				mode = *ls.PermissionMode
+			}
+			t.Logf("%s stored: permission_mode=%q flags=%v", provider, mode, ls.Flags)
+			t.Logf("%s flags %v", provider, ls.Flags)
+			assert.Contains(t, []string{"auto"}, mode, provider+": the stored launch mode is Auto")
+		}
+		require.True(t, found, provider+": the Orchestrator was stored")
+	}
+}

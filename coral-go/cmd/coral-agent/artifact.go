@@ -20,14 +20,14 @@ import (
 	"github.com/subgentic/coral/internal/mediatype"
 )
 
-const artifactUsageText = `Usage: coral-agent artifact upload <file> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--goal N] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
+const artifactUsageText = `Usage: coral-agent artifact upload <file | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--goal N] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
        coral-agent artifact review <coral://artifacts/digest | file id> [--question TEXT]
        coral-agent artifact download <coral://artifacts/digest | file id | file id@version> [--output FILE] [--force]
        coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | ->
        coral-agent artifact comments <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash>
 Run coral-agent artifact upload --help, artifact review --help, artifact download --help, artifact reply --help or artifact comments --help for one of them.`
 
-const artifactUploadUsageText = `Usage: coral-agent artifact upload <file> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
+const artifactUploadUsageText = `Usage: coral-agent artifact upload <file | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
 
 An upload is linked to the task you have in progress (the reply says task_id, and this prints
 "Attached to task #N <title>"); the task's page and the team's Artifacts tab then list it. --task N links it to
@@ -57,6 +57,9 @@ scratch files "internal"; a file for other agents or for yourself (logs, patches
 --question "Approve this phone layout for the Goals list?"). Needs you shows it above the file; without one the tag is refused and
 nothing is stored. Test screenshots, logs and walk evidence are not for review: upload them without the tag and link them in your post.
 The tag is also refused for a file Needs you cannot show inline (it shows Markdown, HTML, an image, a PDF, a CSV or TSV table and other text).
+
+--coral-guide uploads Coral's own Getting started guide (getting-started.md, shipped inside Coral) in place of a file: a new team's
+Orchestrator sends it to the person for review under its Getting started tutorial goal.
 
 --goal N ties the file to that goal of your team (any upload). With no --goal and no task that has a goal, a file goes to the one active goal you drive; with none or several it is tied to no goal. Name the goal when you upload a goal's plan before any task.
 
@@ -158,15 +161,22 @@ func cmdArtifact(args []string) {
 		fmt.Fprintln(os.Stderr, artifactUsageText)
 		clierr.Exit1()
 	}
-	opts, err := splitOptions(args[1:], []string{"name", "media-type", "new-version-of", "task", "goal", "tag", "question", "kind", "note"}, []string{"no-task", "rename", "no-review"})
-	if err != nil || len(opts.Positional) != 1 {
+	opts, err := splitOptions(args[1:], []string{"name", "media-type", "new-version-of", "task", "goal", "tag", "question", "kind", "note"}, []string{"no-task", "rename", "no-review", "coral-guide"})
+	guide := opts.Bools["coral-guide"]
+	if err == nil && guide && len(opts.Positional) != 0 {
+		err = fmt.Errorf("give a file or --coral-guide, not both")
+	}
+	if err != nil || (!guide && len(opts.Positional) != 1) {
 		if err == nil {
 			err = fmt.Errorf("upload needs exactly one file")
 		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n%s\n", err, artifactUploadUsageText)
 		os.Exit(2)
 	}
-	file := opts.Positional[0]
+	file := coralGuideName // the guide is fetched just before the upload, once every option has been checked
+	if !guide {
+		file = opts.Positional[0]
+	}
 	task := opts.Values["task"]
 	if opts.Bools["no-task"] {
 		if task != "" {
@@ -195,10 +205,56 @@ func cmdArtifact(args []string) {
 		}
 		uploadGoal = g
 	}
-	if err := uploadArtifactFull(serverURL, file, name, mediaType, resolveSessionID(), opts.Values["new-version-of"], task, opts.All["tag"], opts.Values["question"], opts.Values["kind"], opts.Values["note"], opts.Bools["rename"], os.Stdout, os.Stderr); err != nil {
+	cleanup := func() {}
+	if guide {
+		path, done, gerr := fetchCoralGuide(serverURL)
+		if gerr != nil {
+			fmt.Fprintln(os.Stderr, gerr)
+			clierr.Exit1()
+		}
+		file, cleanup = path, done
+	}
+	err = uploadArtifactFull(serverURL, file, name, mediaType, resolveSessionID(), opts.Values["new-version-of"], task, opts.All["tag"], opts.Values["question"], opts.Values["kind"], opts.Values["note"], opts.Bools["rename"], os.Stdout, os.Stderr)
+	cleanup() // before any exit: os.Exit runs no deferred call
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		clierr.Exit1()
 	}
+}
+
+// coralGuideName is the guide's file name, and coralGuidePath where Coral serves it (welcome_items.js GUIDE_URL).
+const coralGuideName, coralGuidePath = "getting-started.md", "/static/guide/getting-started.md"
+
+// fetchCoralGuide copies the Getting started guide Coral ships inside its binary into a new temporary folder, so it uploads as an
+// ordinary file (task #24471: a new team's Orchestrator sends it for review; the agent needs no copy of its own and no curl).
+func fetchCoralGuide(serverURL string) (string, func(), error) {
+	wait := clierr.Timeout(time.Minute)
+	resp, err := (&http.Client{Timeout: wait}).Get(serverURL + coralGuidePath)
+	if err != nil {
+		return "", nil, clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return "", nil, errors.New("this Coral build carries no Getting started guide")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", nil, fmt.Errorf("Coral answered %s for its Getting started guide", resp.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20)) // the bytes as shipped: not cleaned as a JSON reply is
+	if err != nil {
+		return "", nil, err
+	}
+	dir, err := os.MkdirTemp("", "coral-guide-")
+	if err != nil {
+		return "", nil, err
+	}
+	done := func() { os.RemoveAll(dir) }
+	path := filepath.Join(dir, coralGuideName)
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		done()
+		return "", nil, err
+	}
+	return path, done, nil
 }
 
 // uploadArtifact streams file to Coral's artifact store and, on success, prints the coral:// reply

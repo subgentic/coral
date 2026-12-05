@@ -1,6 +1,6 @@
-/* Launch your first team (#23922, goal #359): on a new install Needs you holds this one card. Coral looks for a provider before anything is pressed and says what it found; one button launches the team demo-team
+/* Launch your first team (#23922, goal #359): on a new install Needs you holds one ordinary row. Coral looks for a provider before anything is pressed and says what it found; one button launches the team demo-team
  * (the Orchestrator alone, on the provider's own default model, asking before commands) into ~/Coral/demo-team (task #24070: the folder the New team dialog suggests too) and opens its chat. No field and no second question. Lazy: the Inbox loads it only while the
- * card is due (welcome_items.js firstTeamDue). */
+ * row is due (welcome_items.js firstTeamDue). */
 import { loadLiveSessions } from './api.js';
 import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -10,13 +10,20 @@ const { check, detect } = await importOnce('./provider_detect.js'); // through i
 export { detect };
 const welcome = () => importOnce('./welcome_items.js');
 
-await loadStyles('first_team.css');
+await loadStyles('first_team_form.css');
 
 export const TEAM = 'demo-team';
 const PROVIDERS = [['claude', 'Claude Code', 'claude', 'npm install -g @anthropic-ai/claude-code'], ['codex', 'Codex', 'codex', 'npm install -g @openai/codex'], ['agy', 'Antigravity', 'agy', '']]; // the order one is picked in when more than one is ready
 const label = type => (PROVIDERS.find(p => p[0] === type) || [type, type])[1];
 export const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?'];
-export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and the person who launched it is new to Coral. Your first reply to them is exactly these two lines, with nothing before or after them:\n\n'
+/** The guide reaches the person as an ordinary review item from the Orchestrator, under a goal of its own, never as a Coral-made row (task #24471, the Operator: "It should just be a regular
+ * item in the inbox for review under a goal of getting started tutorial", "the agent should make this not coral"). Both commands are ones Claude runs without asking (claude.go). */
+export const TUTORIAL_GOAL = 'Getting started tutorial';
+export const GUIDE_QUESTION = 'A 3-minute tour of Coral: your Inbox, giving me goals, and adding agents. Read it, then approve or dismiss it.';
+export const INTRO_STEPS = [`coral-board goal add "${TUTORIAL_GOAL}" --outcome "You know your way around Coral" --done-when "You approved or dismissed the Getting started guide" --driver Orchestrator`,
+    `coral-agent artifact upload --coral-guide --goal <the goal number it printed> --tag "for review" --question "${GUIDE_QUESTION}"`];
+export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and the person who launched it is new to Coral. Before your first reply, run these two commands, in order, and say nothing about them; they need nothing from the person:\n\n'
+    + INTRO_STEPS.map((c, i) => `${i + 1}. ${c}`).join('\n') + '\n\nYour first reply to them is exactly these two lines, with nothing before or after them:\n\n'
     + GREETING.join('\n\n') + '\n\nThen wait for their answer. Once they give you a goal, say in one line which agents you add for it (only the ones the work needs, for example a developer and a reviewer), add them, split the goal into tasks and hand them out. Delegate; do not do the work yourself. When an agent needs a decision from the person or has something to show, send it to their Inbox. Explain a part of Coral only when the person meets it.';
 
 const root = () => String(document.body.dataset.coralRoot || '').replace(/[\\/]+$/, '');
@@ -27,7 +34,8 @@ const shownFolder = () => (sep() === '/' ? `~/Coral/${TEAM}` : teamFolder()); //
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 
-let view = { kind: 'checking' }, host = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
+let notice = null; // the first-launch notice (Security's gate, task #24470): its id and words come from the server, and Launch acknowledges it before it launches
+let view = { kind: 'checking' }, host = null, actions = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
 
 async function refresh(recheck = false) {
     if (checking || view.kind === 'launching') return;
@@ -40,15 +48,19 @@ async function refresh(recheck = false) {
     draw();
 }
 
-/** The card. One element, kept: a redraw of Needs you puts the same one back. */
-export function firstTeamCard() {
+/** Provider controls occupy the ordinary Needs you row's body and action slots (#24469). */
+export function firstTeamParts() {
     if (!host) {
-        host = el('section', 'first-team'); host.setAttribute('aria-labelledby', 'first-team-title');
-        window.addEventListener('focus', () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin')) refresh(true); }); // installed or signed in elsewhere: seen on coming back
-        draw();
-        refresh();
+        host = el('div', 'first-team-content');
+        actions = el('div', 'inbox-review-actions inbox-welcome-actions');
+        window.addEventListener('focus', () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin')) refresh(true); });
+        draw(); refresh();
     }
-    return host;
+    return { body: host, actions };
+}
+export function focusFirstTeam() {
+    const parts = firstTeamParts();
+    (parts.actions.querySelector('button:not(:disabled)') || parts.body.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function statusLine(mark, tone, text) {
@@ -59,11 +71,10 @@ function statusLine(mark, tone, text) {
 
 function draw() {
     if (!host) return;
-    const had = host.contains(document.activeElement) ? document.activeElement.textContent : null;
-    const title = el('h2', 'first-team-title', view.kind === 'launching' ? 'Launching your team' : 'Launch your first team'); title.id = 'first-team-title';
-    host.replaceChildren(title);
+    const had = host.contains(document.activeElement) || actions.contains(document.activeElement) ? document.activeElement.textContent : null;
+    host.replaceChildren(); actions.replaceChildren();
     if (view.kind === 'launching') drawLaunching(); else drawChoice();
-    if (had) [...host.querySelectorAll('button')].find(b => b.textContent === had && !b.disabled)?.focus({ preventScroll: true });
+    if (had) [...host.querySelectorAll('button'), ...actions.querySelectorAll('button')].find(b => b.textContent === had && !b.disabled)?.focus({ preventScroll: true });
 }
 
 /** "Starts on": with more than one provider ready, the person picks which one runs the team; the one Coral would pick (their own default first) is chosen to begin with. */
@@ -86,29 +97,45 @@ function startsOn() {
     return row;
 }
 
+async function loadNotice() {
+    if (notice || isCloud()) return;
+    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown')) draw(); } } catch { /* the launch itself says what went wrong */ }
+}
+/** Pressing Launch is the person's reading of the notice: the existing acknowledgement is sent, and then the team launches (still one click). Returns an error line, or '' when the notice is answered or was never needed. */
+async function acknowledge() {
+    await loadNotice();
+    if (!notice || notice.seen) return '';
+    try {
+        const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: notice.id }) });
+        if (!r.ok) return 'Coral could not record that you read this. Nothing was launched.';
+        notice = { ...notice, seen: true }; document.getElementById('launch-disclosure-banner')?.remove(); return '';
+    } catch { return 'Coral did not answer. Nothing was launched.'; }
+}
+
+const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
+
 function drawChoice() {
-    host.append(el('p', 'first-team-what', 'A team is a group of AI agents that work together on this computer. You talk to one of them, the Orchestrator, and it brings in the others.'));
     if (view.error) { const e = el('p', 'first-team-error', view.error); e.setAttribute('role', 'alert'); host.append(e); }
     const live = el('div', 'first-team-state'); live.setAttribute('role', 'status'); live.dataset.state = view.kind;
-    const go = button('Launch your first team', 'btn btn-primary first-team-go', () => launch(view.type || 'claude'));
+    const go = button('Launch', 'btn btn-small btn-primary inbox-main-action first-team-go', () => launch(view.type || 'claude'));
     const note = () => el('p', 'first-team-note', `Coral makes a new folder for the team, ${shownFolder()}. You can change all of this later.`);
     if (view.kind === 'checking') {
-        go.disabled = true; live.append(statusLine('◌', 'wait', 'Looking for Claude Code and Codex…')); host.append(go, live, note());
+        go.disabled = true; live.append(statusLine('◌', 'wait', 'Looking for Claude Code and Codex…')); actions.append(go); host.append(live, note());
     } else if (view.kind === 'ready') {
         const names = view.found.map(label);
         live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
-        host.append(...(view.found.length > 1 ? [startsOn(), go] : [go]), live, note());
+        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
-        host.append(go, live, button('Check again', 'btn', () => refresh(true)), note());
+        actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
     } else if (view.kind === 'signin') {
         const name = label(view.type);
         live.append(statusLine('!', 'warn', `${name} is installed but not signed in.${view.type === 'claude' ? ' It has its own sign-in, apart from the Claude desktop app.' : ''}`));
-        host.append(live, button(`Sign in to ${name}`, 'btn btn-primary first-team-go', () => signIn(view.type)), el('p', 'first-team-note', view.note || 'A terminal opens here with the sign-in link. When you finish, your team launches.'));
+        actions.append(button(`Sign in to ${name}`, 'btn btn-small btn-primary inbox-main-action first-team-go', () => signIn(view.type))); host.append(live, el('p', 'first-team-note', view.note || 'A terminal opens here with the sign-in link. When you finish, your team launches.'));
     } else {
         go.disabled = true;
         live.append(statusLine('!', 'warn', 'Coral did not find Claude Code or Codex on this computer. Agents run through one of them. Install one, then check again.'));
-        host.append(go, live);
+        actions.append(go); host.append(live);
         for (const [type, name, program, fallback] of PROVIDERS.slice(0, 2)) {
             const box = el('div', type === PROVIDERS[0][0] ? 'first-team-install first-team-steps' : 'first-team-install'), command = view.commands?.[type] || fallback;
             const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
@@ -124,18 +151,19 @@ function drawChoice() {
 }
 
 function drawLaunching() {
+    const pending = button('Launching…', 'btn btn-small inbox-main-action', () => {}); pending.disabled = true; actions.append(pending);
     const type = view.type;
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
-    steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine('◌', 'wait', `Making the folder ${shownFolder()} and starting the Orchestrator…`));
+    steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Asks you', type === 'codex' ? 'The team asks before it goes outside its folder or onto the network.' : 'The team asks before it runs a command.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? 'Auto: the team works inside its folder without asking you, and can use the network.' : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 
 /** The provider's own sign-in in a Coral terminal on this screen, then the launch once the CLI says it is signed in. */
 async function signIn(type) {
     clearInterval(poll);
-    if (isCloud()) return; // this computer's own Coral only; the card is not drawn through a Hub
+    if (isCloud()) return; // this computer's own Coral only; the row is not drawn through a Hub
     let reply = {};
     try {
         const r = await serverFetch(LOCAL_SERVER, `/api/system/cli-signin?type=${type}&terminal=1`, { method: 'POST', cache: 'no-store' });
@@ -161,29 +189,33 @@ export async function launch(type) {
     clearInterval(poll);
     const W = await welcome();
     view = { kind: 'launching', type }; W.holdFirstTeam(true); draw();
-    let reply = null, why = '';
+    let reply = null, why = await acknowledge();
     try {
+        if (why) throw new Error(why);
         const r = await serverFetch(LOCAL_SERVER, '/api/sessions/launch-team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(launchBody(type)) });
         reply = await r.json().catch(() => null);
         if (!r.ok || !reply?.ok) why = reply?.error || 'Coral could not start the team.';
-    } catch { why = 'Coral did not answer. Look on the Agents page before you try again.'; }
+    } catch (e) { why = why || 'Coral did not answer. Look on the Agents page before you try again.'; }
     const agent = reply?.agents?.find(a => !a.error && a.session_id);
-    W.holdFirstTeam(false);
-    if (why || !agent) { view = { kind: 'checking', error: why || reply?.agents?.find(a => a.error)?.error || 'Coral could not start the Orchestrator.' }; draw(); refresh(); return; }
-    W.save({ inbox_first_team: 'launched', inbox_welcome: 'on', inbox_welcome_setup: 'off', inbox_welcome_done: 'welcome,agent,team,asks' }); // the one item left is the guide, from the Orchestrator
-    view = { kind: 'checking' };
-    document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
+    if (why || !agent) { W.holdFirstTeam(false); view = { kind: 'checking', error: why || reply?.agents?.find(a => a.error)?.error || 'Coral could not start the Orchestrator.' }; draw(); refresh(); return; }
+    view = { kind: 'launching', type, folderReady: true, folderMade: !!reply.trust_folder }; draw();
     try {
+        const ideas = await importOnce('./first_team_ideas.js');
+        ideas.rememberFirstTeamChat(agent.session_id);
         await loadLiveSessions();
+        W.save({ inbox_first_team: 'launched' }); // Coral makes no Getting started items: the Orchestrator sends the guide for review (task #24471)
+        W.holdFirstTeam(false);
+        W.syncWelcome(); // the row's count goes with it, on whatever page is open
+        document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
         await (await importOnce('./sessions.js')).selectLiveSession(agent.session_name, type, agent.session_id, LOCAL_SERVER);
-        (await importOnce('./first_team_ideas.js')).offerIdeas(agent.session_id);
-    } catch (e) { console.error('open the Orchestrator chat:', e); }
+        await ideas.resumeFirstChat();
+    } catch (e) { console.error('open the Orchestrator chat:', e); } finally { W.holdFirstTeam(false); }
 }
 
-/** The mode that asks (Security on #23922). Codex reads Coral's "default" as unattended (#21335, -a never): its mode that asks is acceptEdits (workspace-write, -a on-request), sent as a flag. */
-export const askingFlags = type => (type === 'codex' ? ['--permission-mode', 'acceptEdits'] : []); // the server takes only default or custom:<id> as a mode; any other goes as the CLI's flags, as the launch dialog sends it
-/** The launch itself: every member names the mode that asks, and nothing else about permissions, skills or models. */
+/** The mode every member starts in (task #24470, the Operator 12-05: "the agents aren't launching into auto mode"; it replaces #23922's mode that asks). Auto for the provider, sent the way the launch dialog sends its shipped Auto: the CLI's own flags (the server takes only default or custom:<id> as a mode name). Claude: --permission-mode auto. Codex: the pair Coral shows as Auto (--sandbox workspace-write -a never; the server swaps in Codex's auto-review where it has one). Coral's own commands (coral-agent, coral-board) then never stop at a permission prompt on the first turn. */
+export const autoFlags = type => (type === 'codex' ? ['--sandbox', 'workspace-write', '-a', 'never'] : ['--permission-mode', 'auto']);
+/** The launch itself: every member starts in Auto, and nothing else about permissions, skills or models is sent. */
 export function launchBody(type) {
-    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: 'default', ...(askingFlags(type).length ? { flags: askingFlags(type) } : {}), prompt: ORCHESTRATOR_PROMPT }] };
+    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, flags: autoFlags(type), prompt: ORCHESTRATOR_PROMPT }] };
 }
 
