@@ -23,7 +23,7 @@ const BASE = require('./test_base').BASE;
   await waitFor(`document.getElementById('settings-theme')?.getClientRects().length`, 'Theme control visible');
   assert.equal(await ev(`document.getElementById('settings-theme').closest('.settings-pane').dataset.title`),'Appearance');
   assert.deepEqual(await ev(`[...document.getElementById('settings-theme').options].slice(0,3).map(o=>o.textContent)`),['Dark','Light','System']);
-  for(const theme of ['light','dark','system']){ // nothing stored is Dark (#23847), so Light is the first change
+  for(const theme of ['dark','light','system']){ // nothing stored follows this browser's own choice (Light here, #24582), so Dark is the first change
    await ev(`{ const e=document.getElementById('settings-theme'); e.value='${theme}'; e.dispatchEvent(new Event('change',{bubbles:true})); } true`);
    await waitFor(`window.__appearanceSaves.some(s=>s.theme==='${theme}') && !document.getElementById('settings-theme').disabled`, 'Theme saved '+theme);
    assert.equal(await ev(`document.documentElement.dataset.theme`),theme==='system'?'light':theme);
