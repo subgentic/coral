@@ -30,7 +30,7 @@ const fixture=`(${function(){
   if(p==='/api/resources')return J({resources});
   if(p==='/api/skills')return J({skills:url.searchParams.has('status')?skills.filter(s=>s.status===url.searchParams.get('status')):skills});
   if(p==='/api/sessions/history/counts')return J({all:2,group:0,notes:0,active:0,starred:0,archived:0,by_agent_type:{claude:2},tags:[]});
-  if(p==='/api/sessions/history')return J({sessions,total:2,page:1,page_size:50});
+  if(p==='/api/sessions/history'){const rows=url.searchParams.get('type')==='group'?[{session_id:'board:row-rollout-preview',type:'group',title:'row-rollout-preview',board_label:'Row rollout preview',source_type:'board',message_count:4,subscriber_count:2,last_timestamp:ago(1)}]:sessions;return J({sessions:rows,total:rows.length,page:1,page_size:50});}
   if(/^\/api\/board\/[^/]+\/tasks\/1$/.test(p))return real(u,o).then(async r=>{const task=await r.json();return Response.json({...task,blocked_by:[{task_id:2,title:'Check the Settings dialog',status:'pending',assigned_to:'Backend Dev',satisfied:false}],follow_ups:[{id:3,title:'Review the filter',status:'pending',assigned_to:'Backend Dev'}]});});
   if(p.endsWith('/workers'))return J({workers:[{name:'UI reviewer',agent_type:'claude',runs_as:'Claude',role:'Reviewer',purpose:'Check layouts and keyboard behavior',cached:true}],max:12,launched:{}});
   if(p.endsWith('/knowledge'))return J({exists:true,index:'# Shared release knowledge\n\nKeep every view consistent.',index_updated_at:ago(2),agents:[{name:'Backend Dev',content:'# Testing notes\n\nRun the checks before review.',updated_at:ago(3)}]});
@@ -43,6 +43,7 @@ const fixture=`(${function(){
 module.exports=async function pages(h){
  const {Page,Emulation,ev,waitFor,install}=h,shot=require('./scene_shots')(Page,'row-pages'),before=process.env.CORAL_ROW_BEFORE==='1',team='row-rollout-preview',only=(process.env.CORAL_ROW_ONLY||'').split(',').filter(Boolean);
  const wanted=name=>!only.length||only.includes(name);
+ h.client.Runtime.consoleAPICalled(e=>{if(e.type==='error')console.error('Page error:',...(e.args||[]).map(a=>a.description||a.value));});
  await Page.addScriptToEvaluateOnNewDocument({source:fixture});
  const capture=async(name,selector,width)=>{
   if(!wanted(name))return;

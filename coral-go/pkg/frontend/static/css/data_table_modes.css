@@ -2,6 +2,7 @@
    cloned: interactive values and selection keep their original nodes. */
 .dt-row-modes .ir-native-title > .ir-kind { display: inline-flex; width: 20px; margin-right: 8px; vertical-align: middle; flex: none; }
 .dt-row-modes .ir-native-title .dt-primary { font-weight: var(--fw-strong); }
+.dt-row-modes:not(.dt-mode-normal) .ir-native-title > :is(.dt-primary, .dt-title-cell) { display: inline-flex; width: calc(100% - 28px); max-width: calc(100% - 28px); vertical-align: middle; }
 .dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; box-sizing: border-box; padding-block: 3px; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) { overflow-x: clip; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-table,
