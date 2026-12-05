@@ -7,6 +7,8 @@
 .artifact-table-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 6px; }
 .artifact-table-controls .btn { margin: 0; }
 .artifact-table-controls .btn[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.artifact-fact-strip { display: flex; gap: 5px; white-space: nowrap; overflow: hidden; align-items: center; }
+.artifact-fact-strip > :last-child { overflow: hidden; text-overflow: ellipsis; }
 .ia-table .ir-ver { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 5px; }
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell { position: relative; }
 .ia-table.ir-table .ir-row.artifact-child .ir-name-cell::before { content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 12px; border-left: 1px solid var(--ir-rail); }
@@ -93,6 +95,8 @@
 #group-table-view .inbox-folder-toolbar:has(.artifact-table-controls) { padding-bottom: 8px; }
 #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls).team-toolbar-selecting { min-height: var(--artifact-toolbar-height, 44px); }
 
+.artifact-fact-strip .ir-context { min-width: 0; overflow: hidden; }
+.artifact-fact-strip .ir-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-table.ir-table .artifact-goal-head > .ir-sel { align-self: start; padding-top: 14px; }
 .ia-table.ir-table .artifact-goal-head[data-ir-kind=goal]:has(> .ir-sel:empty) .ir-name-cell { margin-left: -25px; } /* no box on a goal's head (task #24167): its flag moves over the 16 px box column and the 9 px gap, in line with its files' boxes (the Operator's review) */
 /* Goal heads retain Team beside the driver; children inherit Team and have no track. */
@@ -172,15 +176,18 @@
 .ia-table.ir-narrow .ir-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
 .ia-table.ir-narrow .ir-row:has(.ir-more) > .ir-main { min-height: 34px; }
 @media (max-width: 767px), (pointer: coarse) { .ia-table .ir-side > .ir-team { overflow: clip; overflow-clip-margin: 12px; text-overflow: ellipsis; white-space: nowrap; display: block; } .ia-table .ir-team .team-label { display: inline; } } /* 'team · computer' ends in its own ellipsis on a phone and a touch tablet; the computer words are not in the link (#23703) */
-
-.ia-table.ir-narrow .ir-row.ir-mode-row .ir-time { position: absolute; top: 10px; right: 12px; }
-.ia-table.ir-narrow .ir-row.ir-mode-row .ir-more { top: auto; bottom: 0; right: 0; }
-.ia-table.ir-narrow .ir-row.ir-mode-row .ir-title { margin-right: 62px; }
-.ia-table.ir-narrow .ir-row.ir-mode-row .ir-agent { display: none; }
-.ia-table.ir-narrow .ir-row.ir-mode-row .ir-mode-details { padding-right: 0; margin-right: 44px; }
-
-/* One version value, with the approved mode's prefix, rather than two hidden labels. */
-.ir-artifact-version::before { content: 'version '; }
-@media (min-width: 768px) {
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-artifact-version::before { content: 'v'; }
-}
+/* Row size (task #24396): Normal is mock v4's columns with the Rows mock's second line under the name; Compact is the one dense line. The version moves into that line in Normal. */
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; padding-block: 8px; } /* the icon stays beside the name; the lines sit under the name */
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell > :is(.ia-normal-line, .ia-normal-quote) { grid-column: 2; padding-left: 0; }
+.ia-table .ia-normal-line, .ia-table .ia-normal-quote { padding-left: 28px; box-sizing: border-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-ledger-meta); color: var(--text-secondary); } /* wraps instead of an ellipsis, as every name and title does at large text sizes */
+.ia-table .ia-normal-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.ia-table .ia-normal-line .ir-link { font-size: inherit; }
+.ia-table .ia-normal-quote { color: var(--text-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-title .ir-ver { display: none; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-name-cell { padding-block: 0; }
+:root[data-row-size=compact] .ia-table :is(.ia-normal-line, .ia-normal-quote) { display: none; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-row:has(.ia-normal-line) .ir-title .ir-ver { display: inline; }
+/* Compact is one line: the row's actions float over its right end on hover and focus, as on the shared Compact rows, instead of taking a second line (task #24184's bar) */
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow { position: relative; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow:has(> .ir-side > .ir-actions > .btn:not(.ir-more)) { grid-template-rows: auto; padding-bottom: 0; }
+:root[data-row-size=compact] .ia-table.ir-table .ir-trow > .ir-side > .ir-actions { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); grid-row: 1; margin: 0; padding-left: 6px; background: var(--ir-surface); z-index: 2; }

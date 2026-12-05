@@ -30,7 +30,7 @@ const WORLD = `(() => {
     const check = (ok, what, detail) => { if (!ok) problems.push(what + (detail === undefined ? '' : ' ' + detail)); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile, theme] of [['1280 dark', 1280, 800, false, 'dark'], ['1280 light', 1280, 800, false, 'light'], ['390 dark', 390, 844, true, 'dark'], ['390 light', 390, 844, true, 'light']]) {
             const at = label + ': ';
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -42,14 +42,16 @@ const WORLD = `(() => {
             await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]').length === 4`, `${at}four rows`, 10000);
             await settle(300);
             const seenFn = `const seen = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';`;
-            check(await ev(`!![...document.querySelectorAll('.ia-table .ir-name')].find(n=>/lamp-schedule/.test(n.textContent))?.title.includes('Word document')`), `${at}Word document type remains in the filename tooltip`);
+            const kinds = await ev(`(() => { ${seenFn} return [...document.querySelectorAll('#group-table-view .ia-table .ir-row[data-key]')].map(r => [r.textContent.replace(/\\s+/g, ' '), (r.querySelector('[data-col=type]') || {}).textContent]); })()`);
+            const docx = kinds.find(k => /lamp-schedule/.test(k[0]));
+            check(docx && (mobile ? /Word document/.test(docx[0]) : (docx[1] || '').trim() === 'Word document'), `${at}a .docx's Type says Word document, not File (item 1)`, JSON.stringify(docx));
             const badge = () => ev(`(() => { ${seenFn} const b = document.querySelector('#group-table-view .list-bar-toggle .chip-count'); return { shown: seen(b), text: b ? b.textContent : null }; })()`);
             if (!mobile) {
                 // the beta tester pressed the column heads first: the sort they left is not the default
-                await ev(`document.querySelector('#group-table-view .ia-table .ir-head [data-col=name] .ir-sort').click(); true`);
+                await ev(`document.querySelector('#group-table-view .ia-table .ir-head [data-col=type] .ir-sort').click(); true`);
                 await settle(500);
                 await ev(`[...document.querySelectorAll('#group-table-view .artifact-table-controls button')].find(b => /^Group by/.test(b.textContent)).click(); true`);
-                await waitFor(`!!document.querySelector('#group-table-view .ia-table .artifact-goal-head') && /Group by: Goal/.test(document.querySelector('#group-table-view .artifact-table-controls').textContent)`, `${at}grouped by goal`, 8000);
+                await waitFor(`!!document.querySelector('#group-table-view .ia-table.ir-has-fold .artifact-goal-head') && /Group by: Goal/.test(document.querySelector('#group-table-view .artifact-table-controls').textContent)`, `${at}grouped by goal`, 8000);
                 await settle(300);
                 const b = await badge();
                 check(!b.shown, `${at}Group by Goal is not a filter: the Filters icon has no badge (item 8)`, JSON.stringify(b));

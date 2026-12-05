@@ -57,15 +57,15 @@ async function readJson(path) {
     return r.json();
 }
 
-/** Read the board's goals. A failed read keeps the last list on screen, marked "as of <time>". */
-export // Creation time is view metadata for the Age column; keep it out of the startup model bundle.
+// Creation time is view metadata for the Age column; keep it out of the startup model bundle.
 async function readGoalPage(path) {
     const data=await readJson(path), page=toGoalList(data), raw=Array.isArray(data)?data:Array.isArray(data?.goals)?data.goals:[];
     const dates=new Map(raw.map(g=>[Number(g.id),typeof (g.created_at??g.createdAt)==='string'?(g.created_at??g.createdAt):'']));
     for(const g of page.goals)g.createdAt=dates.get(g.id)||'';
     return page;
 }
-async function loadGoals() {
+/** Read the board's goals. A failed read keeps the last list on screen, marked "as of <time>". */
+export async function loadGoals() {
     if (!model.project) return;
     const project = model.project;
     model.loading = !model.goals.length;

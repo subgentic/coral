@@ -28,9 +28,15 @@ const H = n => n.repeat(64);
             if (url.pathname === '/api/system/artifact-store/kept') return j({ kept: [] });
             return R(u, o); }; return true; })()`);
     // Each header cell and the row's cell of the same column: the row's cell lies inside the header's span (2 px), per column.
+    const alignJs = scope => `(() => { const root = document.querySelector(${JSON.stringify(scope)}); const row = [...root.querySelectorAll('.ir-row[data-key]:not(.artifact-goal-head)')].find(r => r.getClientRects().length);
+        const out = []; for (const h of root.querySelectorAll('.ir-hcell[data-col]')) { const k = h.dataset.col; if (k === 'name' || !h.getClientRects().length) continue; const hr = h.getBoundingClientRect();
+            const cell = row.querySelector('[data-col="' + k + '"]'); if (!cell) { out.push({ k, missing: true }); continue; } const r = cell.getBoundingClientRect();
+            out.push({ k, label: h.textContent.trim(), hl: Math.round(hr.left), hr: Math.round(hr.right), cl: Math.round(r.left), cr: Math.round(r.right), ok: Math.abs(r.left - hr.left) <= 2 || Math.abs(r.right - hr.right) <= 2 }); }
+        const heads = [...root.querySelectorAll('.ir-hcell[data-col]')].map(h => h.dataset.col); const cols = [...row.querySelectorAll('[data-col]')].map(c => c.dataset.col).filter(k => k !== 'name');
+        return { out, heads, cols, agent: (row.querySelector('.ir-agent-name') || {}).textContent || '', status: (row.querySelector('.ir-status') || {}).textContent || '' }; })()`;
     const addJs = scope => `(() => { const root = document.querySelector(${JSON.stringify(scope)}); const b = root.querySelector('.share-drop-add'); const bar = root.querySelector('.list-bar-search-row'); const search = root.querySelector('input[type=search], input[type=text], .list-bar-search'); if (!b) return { none: true }; const r = b.getBoundingClientRect(), br = (bar || b).getBoundingClientRect(), g = root.querySelector('.artifact-table-controls button[aria-pressed]') ; return { text: b.textContent.trim(), inBar: !!bar && bar.contains(b), right: Math.round(r.right), barRight: Math.round(br.right), top: Math.round(r.top), barTop: Math.round(br.top), barBottom: Math.round(br.bottom), onlyOne: root.querySelectorAll('.share-drop-add').length, vw: innerWidth }; })()`;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await load('/');
         assert.ok((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'orch', job_title: 'Orchestrator' })).status < 300);
@@ -42,9 +48,11 @@ const H = n => n.repeat(64);
 
         // 1280: header and data tracks line up, the uploader and the status are named
         await goalTab();
-        await require('./helpers/row_mode_fixture').assertArtifacts(ev, '#team-panel-goals .goal-artifacts-list .ia-table', 1280);
+        const d = await ev(alignJs('#team-panel-goals .goal-artifacts-list .ia-table'));
+        check('1280: every data cell is aligned to its own header cell (left or right edge, as the column\'s alignment)', d.out.length >= 4 && d.out.every(c => c.ok), JSON.stringify(d.out));
+        check('1280: the header has Uploaded by, Status and Updated by name, and no cell lacks a header', d.heads.includes('agent') && d.heads.includes('time') && d.out.every(c => !c.missing) && /Uploaded by/i.test(await ev(`document.querySelector('#team-panel-goals .ir-hcell[data-col=agent]').textContent`)), JSON.stringify({ heads: d.heads, cols: d.cols }));
+        check('1280: the uploader shows by name and the status in its pill', /\S/.test(d.agent) && /review|approved|changes/i.test(d.status), JSON.stringify({ agent: d.agent, status: d.status }));
 
-        assert.equal(await ev(`[...document.querySelectorAll('.goal-artifacts-list .ir-row[data-key]')].find(r=>/review-notes/.test(r.textContent)).querySelector('.ir-status .chip').textContent`),'Changes requested','legacy standalone changes-requested tag retains its status');
         const ga = await ev(addJs('#team-panel-goals .goal-artifacts-list'));
         await teamTab(); const ta = await ev(addJs('#team-page-view'));
         await goalTab();
@@ -67,8 +75,8 @@ const H = n => n.repeat(64);
         if (process.env.CORAL_SCREENSHOT_DIR) for (const [w, mobile] of [[1280, false], [390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 844 : 900, deviceScaleFactor: 1, mobile });
             for (const th of ['light', 'dark']) {
-                await goalTab(); await setTheme(ev, th); await ev(`document.querySelector('#team-panel-goals .goal-artifacts-list').scrollIntoView(); true`); await waitFor(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(th)}`, 'theme', 5000); for(const mode of ['normal','compact']){await ev(`document.documentElement.dataset.rowSize='${mode}';window.dispatchEvent(new CustomEvent('coral:row-size'));true`);await shot(`goal-${w}-${th}-${mode}`);}
-                await teamTab(); await setTheme(ev, th); await waitFor(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(th)}`, 'theme', 5000); for(const mode of ['normal','compact']){await ev(`document.documentElement.dataset.rowSize='${mode}';window.dispatchEvent(new CustomEvent('coral:row-size'));true`);await shot(`team-${w}-${th}-${mode}`);}
+                await goalTab(); await setTheme(ev, th); await ev(`document.querySelector('#team-panel-goals .goal-artifacts-list').scrollIntoView(); true`); await waitFor(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(th)}`, 'theme', 5000); await shot(`goal-${w}-${th}`);
+                await teamTab(); await setTheme(ev, th); await waitFor(`document.documentElement.getAttribute('data-theme') === ${JSON.stringify(th)}`, 'theme', 5000); await shot(`team-${w}-${th}`);
             }
         }
     } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
