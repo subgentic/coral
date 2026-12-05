@@ -207,25 +207,24 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         await pick('team', 'mobile-agent-list-bar');
         await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum')`, 'the folded line on the phone', 6000);
         assert.equal(await ev(`document.querySelector('#mobile-agent-list .status-workers-sum').textContent.replace(/\\s+/g, ' ').trim()`), '3 working · 1 needs you · 1 ready');
-        const ph = await ev(`(() => { const row = document.querySelector('#mobile-agent-list .session-board-card .session-group-item'); return { button: !!document.querySelector('#mobile-agent-list .status-workers-toggle'), expanded: row.getAttribute('aria-expanded'), label: row.getAttribute('aria-label'), caret: !!document.querySelector('#mobile-agent-list .status-caret') }; })()`);
-        assert.ok(!ph.button && ph.expanded === 'false' && / 5 workers$/.test(ph.label) && !ph.caret, 'on the phone the orchestrator row has no fold button; the row carries aria-expanded: ' + JSON.stringify(ph));
+        const ph = await ev(`(() => { const row = document.querySelector('#mobile-agent-list .session-board-card .session-group-item'), sum = document.querySelector('#mobile-agent-list .status-workers-sum button'); return { button: !!document.querySelector('#mobile-agent-list .status-workers-toggle'), expanded: row.getAttribute('aria-expanded'), sum: sum && sum.getAttribute('aria-expanded'), sumLabel: sum && sum.getAttribute('aria-label'), caret: !!(sum && sum.querySelector('.status-caret')) }; })()`);
+        assert.ok(!ph.button && ph.expanded === null && ph.sum === 'false' && /^5 workers: /.test(ph.sumLabel || '') && ph.caret, 'on the phone the orchestrator row is not a fold control (task #24570); the line under it folds the workers and says so: ' + JSON.stringify(ph));
         await shot('team-phone-390');
-        // #22045 on the phone: a tap on the unselected Orchestrator row opens the agent; back on the list the row is highlighted, and a tap on it then opens or closes its workers (it does not open the agent again).
+        // task #24570 (overrides #22045 on the phone): a tap on the Orchestrator row always opens the agent, also when it is the selected row after Back.
         const PORCH = '#mobile-agent-list .session-board-card .session-group-item';
         const orchName = await ev(`document.querySelector('${PORCH}').dataset.name`);
         await click(`${PORCH} .session-label`);
         await waitFor(`!!(T.state.currentSession && T.state.currentSession.name === ${JSON.stringify(orchName)})`, 'a tap on the unselected row opens the Orchestrator', 6000);
         await ev(`window.mobileBack(); true`);
         await waitFor(`(() => { const r = document.querySelector('${PORCH}'); return !!r && r.getClientRects().length > 0 && r.classList.contains('active'); })()`, 'back on the list, the Orchestrator row is the selected one', 6000);
-        const hl = JSON.parse(await ev(`JSON.stringify((() => { const rows = [...document.querySelectorAll('#mobile-agent-list .session-group-item')].filter(r => r.getClientRects().length); const sel = rows.find(r => r.classList.contains('active')), other = rows.find(r => !r.classList.contains('active')); const look = r => r && (getComputedStyle(r).backgroundColor + '|' + getComputedStyle(r).boxShadow); return { expanded: sel && sel.getAttribute('aria-expanded'), sel: look(sel), other: look(other), rows: rows.length }; })())`));
-        assert.ok(hl.other && hl.sel !== hl.other && hl.expanded === 'false', 'the selected Orchestrator row looks different from an unselected one on the 390 list, so the next tap is not a surprise: ' + JSON.stringify(hl));
+        const hl = JSON.parse(await ev(`JSON.stringify((() => { const rows = [...document.querySelectorAll('#mobile-agent-list .session-group-item')].filter(r => r.getClientRects().length); const sel = rows.find(r => r.classList.contains('active')), other = rows.find(r => !r.classList.contains('active')); const look = r => r && (getComputedStyle(r).backgroundColor + '|' + getComputedStyle(r).boxShadow); return { sel: look(sel), other: look(other), rows: rows.length }; })())`));
+        assert.ok(hl.other && hl.sel !== hl.other, 'the selected Orchestrator row looks different from an unselected one on the 390 list: ' + JSON.stringify(hl));
         await shot('team-phone-390-selected');
         await click(`${PORCH} .session-label`);
-        await waitFor(`document.querySelectorAll('${PORCH}').length === 6`, 'a tap on the selected row opens its workers', 4000);
-        assert.deepEqual(await ev(`(() => { const r = document.querySelector('${PORCH}'); return [r.getAttribute('aria-expanded'), r.classList.contains('active'), r.getClientRects().length > 0]; })()`), ['true', true, true], 'the workers are open, the row stays selected and the list stays on screen');
-        await shot('team-phone-390-open');
-        await click(`${PORCH} .session-label`);
-        await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum')`, 'a second tap folds them again', 4000);
+        await waitFor(`getComputedStyle(document.getElementById('mobile-agent-list')).display === 'none'`, 'a tap on the selected row opens the Orchestrator again', 4000);
+        assert.deepEqual(await ev(`[T.state.currentSession && T.state.currentSession.name, document.querySelectorAll('${PORCH}').length]`), [orchName, 1], 'the selected row opens the agent and the workers stay folded');
+        await ev(`window.mobileBack(); true`);
+        await waitFor(`getComputedStyle(document.getElementById('mobile-agent-list')).display !== 'none' && !!document.querySelector('#mobile-agent-list .status-workers-sum')`, 'back on the list, still folded', 4000);
         // task #22409 on the phone: folded, no sleeping line under the team; a tap on the folded line opens the workers, and the line is a finger's target.
         await ev(NAP);
         await waitFor(`!!document.querySelector('#mobile-agent-list .status-workers-sum') && T.state.liveSessions.some(s => s.name === 'nap-412')`, 'phone: a sleeping worker joins the folded team', 4000);
@@ -234,9 +233,9 @@ const { settle, coralReady, framesJs } = require('./helpers/wait');
         const tall = await ev(`(() => { const b = document.querySelector('#mobile-agent-list .status-workers-sum button'); return b ? Math.round(b.getBoundingClientRect().height) : 0; })()`);
         assert.ok(sl.button === 'false' && sl.sleeping === 0 && tall >= 44, 'phone, folded: the line is a 44 px button and no sleeping line shows: ' + JSON.stringify({ ...sl, tall }));
         await click('#mobile-agent-list .status-workers-sum button');
-        await waitFor(`document.querySelector('${PORCH}').getAttribute('aria-expanded') === 'true' && !document.querySelector('#mobile-agent-list .status-workers-sum')`, 'phone: a tap on the folded line opens the workers', 4000);
+        await waitFor(`document.querySelectorAll('${PORCH}').length >= 6`, 'phone: a tap on the folded line opens the workers', 4000);
         sl = await sumLine('#mobile-agent-list');
-        assert.ok(!sl.sum && sl.sleeping >= 1 && sl.rows >= 6, 'phone, open: the workers and the sleeping one are back: ' + JSON.stringify(sl));
+        assert.ok(sl.sum && sl.button === 'true' && sl.sleeping >= 1 && sl.rows >= 6, 'phone, open: the workers and the sleeping one are back, and the line stays to fold them (task #24570): ' + JSON.stringify(sl));
         await shot('team-phone-390-sum-open');
         console.log('ok');
     } finally { await client.close(); }
