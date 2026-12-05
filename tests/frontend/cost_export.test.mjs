@@ -73,6 +73,14 @@ test('the chooser says the range and downloads the choice', async () => {
     assert.equal(got, 'goal');
     assert.equal(clicks.length, 1); assert.match(clicks[0], /^coral-cost-by-goal-week-\d{4}-\d{2}-\d{2}\.csv$/);
     assert.equal(document.getElementById('cost-export-modal'), null, 'the chooser closes');
+    x.openExportDialog({ period: 'week', team: '', model: async () => { throw new Error('Task costs unavailable'); } }); // a failed read says so, and the button comes back (#24406)
+    const bad = document.getElementById('cost-export-modal');
+    assert.equal(bad.querySelector('[role="alert"]').hidden, true, 'no message before the read fails');
+    const dl = [...bad.querySelectorAll('button')].find(b => b.textContent === 'Download CSV'); dl.click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(bad.querySelector('[role="alert"]').hidden, false); assert.match(bad.querySelector('[role="alert"]').textContent, /could not be read/);
+    assert.equal(dl.disabled, false); assert.equal(dl.textContent, 'Download CSV'); assert.ok(document.getElementById('cost-export-modal'), 'the chooser stays open to try again');
+    [...bad.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click();
     x.openExportDialog({ period: 'day', team: 'alpha', model: () => ({ csv: '' }) });
     assert.match(document.querySelector('.cost-export-note').textContent, /team alpha: that team's tasks/);
     [...document.querySelectorAll('#cost-export-modal button')].find(b => b.textContent === 'Cancel').click();

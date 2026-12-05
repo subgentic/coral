@@ -250,9 +250,12 @@ export function shownCallMetrics(rows) {
     return rows.filter(r => !own(r)); // never listed, even beside real calls: they grew with every refresh of this page (#7719)
 }
 
+let _callArgs = null; // the range the calls table last asked for, read when its view opens
 async function _refreshCallMetrics(period, hours) {
     const el = document.getElementById('call-metrics-summary');
     if (!el) return;
+    _callArgs = [period, hours];
+    if (state.analyticsView !== 'calls') return; // 26.7k nodes drawn while hidden (#24406): read and draw the table only when its view is on screen
     const label = (document.querySelector(`#cost-time-range option[value="${period}"]`)?.textContent || 'Last 24 hours').toLowerCase();
     const readServer = machineNow();
     try {
@@ -283,6 +286,8 @@ async function _refreshCallMetrics(period, hours) {
         ], ['calls']) }).el);
     } catch (e) { if (readServer !== machineNow()) return; emptyState(el, e.code === 'coral_too_old' ? e.message : 'Call metrics unavailable', 'empty-state'); }
 }
+
+document.addEventListener('cost-view-change', e => { if (e.detail === 'calls' && _callArgs) _refreshCallMetrics(..._callArgs); }); // the table is drawn when its view opens
 
 export function stopCostDashboard() {
     if (_costRefreshTimer) {
@@ -645,14 +650,32 @@ window.addEventListener('resize', () => { clearTimeout(_resizeTimer); _resizeTim
 let _callsPhone = null; // the calls table's layout when it was drawn: crossing the phone breakpoint reads it again (#9051)
 const _drawn = {}; // table -> the arguments it was drawn with and whether it was drawn for a phone: crossing the phone breakpoint draws it again (#9051)
 const PHONE_LEAD = { model: 'model', thinking: 'level' }; // the column By model and By thinking are about, kept on a phone beside Cost: the Provider column before it is only a filter (#8982)
+const PAGE_ROWS = 50, _shown = {}; // table -> how many rows a paged table draws
+/** The first n of rows in the order the table's sort puts them (a sort and a Show more then draw the rows the whole table would lead with). */
+function _topRows(rows, columns, sort, n) {
+    const c = columns.find(x => x.key === (sort && sort.key));
+    if (!c) return rows.slice(0, n);
+    const val = c.sortValue || (r => r[c.key]), dir = sort.dir === 'asc' ? 1 : -1;
+    return rows.map((r, i) => [val(r), i, r]).sort((a, b) => { const x = a[0], y = b[0]; const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? '')); return d ? d * dir : a[1] - b[1]; }).slice(0, n).map(a => a[2]);
+}
+function _rowsMore(table, shown, total) {
+    const bar = document.createElement('div'); bar.className = 'cost-task-more';
+    const note = document.createElement('span'); note.className = 'cost-note'; note.textContent = `Showing ${shown.toLocaleString()} of ${total.toLocaleString()} agents`; bar.append(note);
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'btn'; more.textContent = `Show ${Math.min(PAGE_ROWS, total - shown).toLocaleString()} more`;
+    more.addEventListener('click', () => { _shown[table] = shown + PAGE_ROWS; _rerender(table); });
+    bar.append(more);
+    return bar;
+}
+
 function _drawTable(container, table, columns, rows, empty, extra) {
     const st = _tables[table] || (_tables[table] = tableState());
     if (!st.sort) st.sort = { key: 'cost_usd', dir: 'desc' };
     _drawn[table] = { container, columns, rows, empty, extra, phone: isPhoneLayout() };
     if (!rows.length) { emptyState(container, empty || noDataWords(_period()), 'empty-state'); return; }
-    const t = dataTable({ label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
+    const paged = extra && extra.paged ? _topRows(rows, columns, st.sort, _shown[table] || PAGE_ROWS) : rows; // By agent: 5.2k nodes drawn for 300 rows (#24406): the first 50 by the table's own sort, Show more adds 50
+    const t = dataTable({ label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), ...extra, rows: paged }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
     container.replaceChildren(t.el);
-    const after = extra && extra.after && extra.after(); // a note and Show more under the table (By task, #24405)
+    const after = (extra && extra.after && extra.after()) || (extra && extra.paged && paged.length < rows.length ? _rowsMore(table, paged.length, rows.length) : null); // a note and Show more under the table (By task, #24405)
     if (after) container.append(after);
     if (SERIES_VIEWS[table]) _drawSeries(table); // the line under the chart compares its total with these rows
 }
@@ -745,7 +768,7 @@ function _renderAgentTable(rows) {
         _numCol('context_pct', 'Context used', r => (r.context_pct == null ? -1 : r.context_pct), () => '', { cell: r => (r.context_pct == null ? '–' : `${r.context_pct}%`), title: r => (r.context_pct == null ? 'Only a running agent has a context used' : `${r.context_pct}% of its model\'s context window`) }), // a running agent's, next to its cost (#10272)
         _tokCol('input_tokens', 'New input tokens'), _tokCol('output_tokens', 'Output'), ..._cacheCols(),
         { key: 'details', label: 'Details', tone: 'secondary', cell: r => { const b = dtLink('Charts', () => agentDetail.openAgent(r, document.getElementById('cost-time-range')?.value || 'day')); b.setAttribute('aria-label', `Charts for ${r.display_name || r.agent_name || 'agent'}`); return b; } }, // one agent over the range (#7930)
-    ], filtered, noDataWords(_period()), _seriesOpts('agent'));
+    ], filtered, noDataWords(_period()), { ..._seriesOpts('agent'), paged: true, onSort: () => { _shown.agent = PAGE_ROWS; _rerender('agent'); } });
 }
 
 // Cached tasks for click-to-detail
