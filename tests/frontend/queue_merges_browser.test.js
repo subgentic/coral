@@ -20,6 +20,11 @@ const BASE = require('./test_base').BASE;
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
    await ev(`import((window.__coralStatic||'/static/')+'queue_tab.js').then(m=>m.drawQueueTab());true`);
+   if(!process.env.MERGES_BASELINE){
+    assert.ok(await ev(`document.querySelector('.queue-merges .queue-merge-goal')?.getAttribute('aria-label').includes('Ship safely')`),'goal context names the linked goal');
+    assert.match(await ev(`document.querySelector('.queue-merges .dt-group-toggle').textContent`),/1 Landed/,'release group shows its stage count');
+    assert.ok(await ev(`!!document.querySelector('.queue-merges time[datetime="2026-12-05T12:00:00Z"]')`),'approval age carries the machine-readable timestamp');
+   }
    if(width===1280) assert.ok(await ev(`document.querySelector('.queue-merges td[data-key="stage"]').getBoundingClientRect().width>=180`),'stage keeps its readable width');
    if(width===390) assert.ok(await ev(`document.querySelector('.queue-merges .dt-mail-open').getBoundingClientRect().width>=280 && document.querySelector('.queue-merges .dt-mail-open').getBoundingClientRect().height<160`),'phone title keeps its row width');
    for(const theme of ['light','dark']){await setTheme(ev,theme);await shot(width+'-'+theme);assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),true,'no page overflow');}

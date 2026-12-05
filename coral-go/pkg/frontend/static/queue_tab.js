@@ -226,18 +226,39 @@ async function createMergesView() {
             if (kind === 'queue-merge-task') { const match = /^Task #\d+/.exec(main); if (match) value.replaceChildren(el('span', 'queue-merge-id', match[0]), main.slice(match[0].length)); }
             n.append(value); if (sub) n.append(el('div', 'queue-merge-meta', words(sub))); return n; };
         const proof = r => r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
-        const metadata = r => `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''} · ${r.approved_head?.slice(0, 10) || 'No commit named'}`;
+        const context = (r, withSHA = false) => {
+            const n = el('div', 'queue-merge-meta queue-merge-context', words(r.author || 'Unknown author'));
+            if (r.goal) {
+                n.append(' · ');
+                const g = el('button', 'queue-merge-goal', `Goal #${r.goal.id}`); g.type = 'button';
+                g.title = words(r.goal.title); g.setAttribute('aria-label', words(`Goal #${r.goal.id}: ${r.goal.title}`));
+                g.addEventListener('click', e => { e.stopPropagation(); importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(r.board, r.goal.id)); });
+                n.append(g);
+            }
+            if (withSHA) n.append(' · ', el('span', 'queue-merge-sha', r.approved_head?.slice(0, 10) || 'No commit named'));
+            return n;
+        };
+        const counts = list => ['waiting', 'landed', 'released', 'unknown'].map(key => {
+            const count = list.filter(r => stageKey(r) === key).length;
+            return count ? `${count} ${words(result.queue.definition?.stages?.[key] || defaults[key])}` : '';
+        }).filter(Boolean).join(' · ');
+        const taskCell = r => { const n = cell(`Task #${r.task_id}  ${r.title}`, '', 'queue-merge-task'); n.append(context(r)); return n; };
+        const stageCell = r => {
+            const n = cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`);
+            if (r.approved_at) { const age = el('time', 'queue-merge-meta', `Approved ${whenText(r.approved_at)}`); age.dateTime = r.approved_at; age.title = whenText(r.approved_at); n.append(age); }
+            return n;
+        };
         host.append(DT.dataTable({ label: 'Approved changes', rows, rowKey: r => `${r.board}:${r.task_id}:${r.approved_head}`, keepOrder: true, state: table, wrapMail: true,
-            groupBy: r => ({ key: group(r), heading: () => { const h = el('div', 'queue-merge-group'); h.append(el('strong', null, words(groupWords(r))), el('span', 'queue-merge-meta', `${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`)); return h; }, label: `${groupWords(r)}\n${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`, open: !folded.has(group(r)), onToggle: () => { const key = group(r); folded.has(key) ? folded.delete(key) : folded.add(key); changed(); } }), groupSorted: true,
+            groupBy: r => ({ key: group(r), heading: () => { const h = el('div', 'queue-merge-group'); h.append(el('strong', null, words(groupWords(r))), el('span', 'queue-merge-meta', counts(rows.filter(item => group(item) === group(r))))); return h; }, label: `${groupWords(r)}\n${counts(rows.filter(item => group(item) === group(r)))}`, open: !folded.has(group(r)), onToggle: () => { const key = group(r); folded.has(key) ? folded.delete(key) : folded.add(key); changed(); } }), groupSorted: true,
             empty: { line: all.length ? 'No change matches the search.' : 'No approved changes yet.', hint: 'A change appears after its task review is approved.' },
             columns: [
-                { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => cell(`Task #${r.task_id} · ${r.title}`, `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''}`, 'queue-merge-task') },
-                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', r.approved_at ? `Approved ${whenText(r.approved_at)}` : '', 'queue-merge-sha') },
-                { key: 'stage', label: column('stage'), width: '14rem', fixed: true, nowrap: false, cell: r => cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`) },
+                { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => taskCell(r) },
+                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', '', 'queue-merge-sha') },
+                { key: 'stage', label: column('stage'), width: '14rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
             ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
             detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: () => false, render: detail },
             decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', 'false'); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
-            mail: r => { const extra = el('span'); extra.append(cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`), el('span', 'queue-merge-meta', words(metadata(r)))); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
+            mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
         }).el);
     }
     return { pendingCount, viewName, start, draw };

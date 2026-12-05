@@ -34,3 +34,18 @@
 
 .queue-merge-id { color: var(--accent); }
 .queue-merge-group { font-size: var(--fs-lg); }
+
+/* #24580: task title and author/goal context follow the approved Merges mock. */
+.queue-merge-task, .queue-merge-stage { font-size: var(--fs-md); }
+.queue-merge-task { font-weight: var(--fw-strong); text-align: start; }
+.queue-merge-context { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 3px; }
+.queue-merge-goal { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-align: start; }
+.queue-merge-goal:hover { text-decoration: underline; }
+.queue-merge-goal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.queue-merge-group { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+@media (pointer: coarse), (max-width: 767px) {
+    .queue-merge-goal { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+.queue-merge-task .queue-merge-id { margin-inline-end: 6px; }
+.queue-merge-context .queue-merge-sha { font-size: inherit; }
