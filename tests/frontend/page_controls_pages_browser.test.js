@@ -1,0 +1,2 @@
+// Task #24554: Automations, Skills, Queue, Analytics and Docs have one filter control, the Needs you menu, and the Inbox's page-title style and place (Analytics' Group by is a view switch and keeps its segments). helpers/page_controls.js.
+require('./helpers/page_controls').run({ pages: ['automations-jobs', 'automations-workflows', 'skills', 'queue', 'queue-spread', 'analytics', 'docs'], team: false });
