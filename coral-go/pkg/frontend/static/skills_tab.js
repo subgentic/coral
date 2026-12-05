@@ -152,8 +152,9 @@ function drawList() {
     const importBtn = button('btn btn-primary team-tb-action', 'Import', () => input.click());
     importBtn.title = 'Import a skill: a .zip or a SKILL.md file'; importBtn.setAttribute('aria-label', 'Import a skill (a .zip or a SKILL.md file)');
     const folderHead = el('div', 'inbox-folder-head'); folderHead.append(title, count);
-    if (!cloud()) { const info = el('span', 'page-info'); info.append(I.infoButton('Skills')); folderHead.append(info); } // the intro, behind the icon (task #24527); a linked computer's list is read only and says so on the page
-    head.append(folderHead, ...(picker ? [picker] : []), sel, ...(cloud() ? [] : [importBtn, input]));
+    // the intro, behind the icon (task #24527); a linked computer's list is read only and says so on the page. The icon is the row's own item after the title, not inside it: a phone hides the title (the top bar says it) and the icon stays
+    const info = cloud() ? null : el('span', 'page-info'); if (info) info.append(I.infoButton('Skills'));
+    head.append(folderHead, ...(info ? [info] : []), ...(picker ? [picker] : []), sel, ...(cloud() ? [] : [importBtn, input]));
     PH.pageHeader(head, { idp: 'skills' });
     page.append(head);
     if (cloud() && computer()) page.append(el('p', 'skills-note', `This is ${computer() === 'local' ? 'this computer' : machineLabel(computer())}'s list, read only. Import, approve and remove a skill in that computer's own Coral.`));

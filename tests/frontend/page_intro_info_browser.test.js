@@ -17,7 +17,8 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
         const head = [...document.querySelectorAll('.page-header')].find(shown); if (!head) return { head: null };
         const hb = head.getBoundingClientRect(), view = head.parentElement;
         const intro = [...view.querySelectorAll('p')].filter(p => shown(p) && !p.closest('table,li,dialog,.modal,.dt-row,.page-header,[role=alert],.chat-bubble') && p.getBoundingClientRect().top >= hb.bottom - 2 && p.getBoundingClientRect().top < hb.bottom + 200 && p.textContent.trim().length > 30).map(p => ({ cls: p.className, text: p.textContent.trim().slice(0, 160) }));
-        const info = [...head.querySelectorAll('.ainfo-btn')].filter(shown).map(b => b.getAttribute('aria-label'));
+        const seen = b => { const r = b.getBoundingClientRect(); return r.width >= 16 && r.height >= 16 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ainfo-btn') === b; }; // on screen and on top, not clipped to a screen reader's 1 px
+        const info = [...head.querySelectorAll('.ainfo-btn')].filter(seen).map(b => b.getAttribute('aria-label'));
         return { head: head.querySelector('h1,h2')?.textContent.trim() || head.textContent.trim().slice(0, 60), intro, info }; })()`);
     try {
         await Page.enable(); await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });

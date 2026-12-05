@@ -21,3 +21,5 @@
     .ainfo-foot .btn { width: 100%; justify-content: center; min-height: 44px; }
 }
 .page-info { display: inline-flex; align-self: center; } /* the (i) after a page title and its count: a box its own height, centred on the row */
+.list-bar-search-row.gt-toolbar.page-header > .page-info { order: 1; flex: none; } /* in the page header's first row, right after the title (page_header.css orders the row) */
+.list-bar-search-row.gt-toolbar.page-header > .inbox-folder-head:has(+ .page-info) { flex: 0 1 auto; } /* the title takes its own width, so the (i) sits beside it and the actions keep the far right */
