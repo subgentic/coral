@@ -194,8 +194,9 @@ const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('bu
 
 /** The root is the single mode source. Phone layouts always keep the Normal arrangement. */
 function rowSize() { return !isPhoneLayout() && document.documentElement.getAttribute('data-row-size') === 'compact' ? 'compact' : 'normal'; }
-const MODE_COLUMNS = [{ key: 'name', width: 'minmax(0, 1fr)' }, { key: 'status', width: '114px' }, { key: 'team', width: '104px' }, { key: 'agent', width: '28px' }, { key: 'updated', width: '62px' }];
-const modeColumns = mode => mode?.columns || MODE_COLUMNS;
+const NEW_COLUMN = { key: 'new', label: '', width: '44px' }; // Compact: an unread row's dot and 'New' get their own narrow column before Status, so every status chip starts at one x (task #24523); its header is empty: the blue dot and word name themselves
+const MODE_COLUMNS = [{ key: 'name', width: 'minmax(0, 1fr)' }, NEW_COLUMN, { key: 'status', width: '114px' }, { key: 'team', width: '104px' }, { key: 'agent', width: '28px' }, { key: 'updated', width: '62px' }];
+const modeColumns = mode => { const columns = mode?.columns || MODE_COLUMNS, i = columns.findIndex(c => c.key === 'status'); if (mode?.adapter && i >= 0 && !columns.some(c => c.key === 'new')) columns.splice(i, 0, NEW_COLUMN); return columns; }; // an adapter list with a Status column (Needs you) gets the New column, in place, so its header, template and rows read the same list; a list that draws its own rows keeps its approved set (Goals' seven, task #24396)
 function modeField(node, key, columns, own = true) {
     if (!node) return;
     const i = columns.findIndex(c => c.key === key);
@@ -213,6 +214,7 @@ function modeRow(row, mode, model, phone) {
     if (progress || lines.length) { const detail = make('div', 'ir-mode-details'); detail.append(...(progress ? [progress] : []), ...lines); main.querySelector('.ir-title').after(detail); }
     for (const [selector, key] of [['.ir-title > .ir-name', 'name'], ['.ir-ver', 'version'], ['.ir-side > .ir-team', 'team'], ['.ir-side > .ir-agent', 'agent'], ['.ir-side > .ir-status', 'status'], ['.ir-side > .ir-time', 'updated'], ['.ir-side > .ir-star', 'star'], ['.ir-side > .ir-fold', 'fold']]) modeField(row.querySelector(selector), key === 'agent' && model.kind !== 'goal' && model.depth > 0 && mode.nestedAgentColumn ? mode.nestedAgentColumn : key, columns, own);
     row.querySelectorAll('.ir-col').forEach(n => modeField(n, n.dataset.col, columns, own));
+    const status = row.querySelector('.ir-side > .ir-status'), at = columns.findIndex(c => c.key === 'status'); if (status && columns[at - 1]?.key === 'new') { status.classList.add('ir-mode-newpair'); status.style.setProperty('--ir-mode-column', `${at + 2} / span 2`); } // the status cell spans New + Status; inside it New sits in the first track and the status chip in the second (task #24523)
     row.querySelectorAll('.ir-prog:not(.ir-cols)').forEach(n => { modeField(n, 'progress', columns, own); for (const text of [...n.childNodes].filter(c => c.nodeType === 3)) { const words = make('span', 'ir-mode-progress-words', text.textContent); text.replaceWith(words); } });
     // own: a list that drew its rows on the shared modes itself (Goals, Artifacts: task #24396). An adapter list (list_row_modes.js withRowModes)
     // keeps the arrangement its own suites pin: no title badges moved, no goal-number spans, no phone meta line (the rebase onto Rows 4, task #24443).
@@ -255,7 +257,7 @@ export function rowOf(m, x = {}) {
     let star = null;
     if (m.star) star = lite ? (m.star.on ? Object.assign(make('span', 'ir-star-mark', '★'), { title: 'Starred' }) : null) : parts.starButton(m.star, act);
     if (star && lite) { star.setAttribute('role', 'img'); star.setAttribute('aria-label', 'Starred'); }
-    const team = m.team && !m.inheritTeam ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null;
+    const team = m.team && (!m.inheritTeam || m.compactTeam) ? parts.teamNode(m.team) : table ? make('span', 'ir-team') : null; // a row under its goal's team says the team only in Compact, where an empty Team cell reads as missing (task #24523)
     if (refs.childElementCount) {
         const meta = make('span', 'ir-title-meta'); meta.append(refs);
         title.append(meta);
@@ -273,7 +275,7 @@ export function rowOf(m, x = {}) {
     if (refs.childElementCount) row.classList.add('ir-has-refs');
     if (m.fold && x.modes) { row.setAttribute('aria-expanded', String(!!m.fold.open)); row.setAttribute('aria-controls', m.fold.controls); }
     if (m.open || m.fold) row.classList.add('ir-opens'); // a click on it opens (or folds) it: the hand cursor says so (task #24162)
-    row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = team?.textContent || ''; row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
+    row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = (m.inheritTeam ? '' : team?.textContent) || ''; if (m.inheritTeam && m.compactTeam) side.querySelector(':scope > .ir-team')?.classList.add('ir-team-inherited'); row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
     if (table) {
         row.classList.add('ir-trow'); row.setAttribute('role', 'row'); main.setAttribute('role', 'none'); side.setAttribute('role', 'none');
