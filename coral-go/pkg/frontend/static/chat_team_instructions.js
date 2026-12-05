@@ -1,4 +1,5 @@
-import { isFirstTeamChat } from './first_team_chat_state.js';
+import { importOnce } from './import_once.js';
+const { isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 import { loadStyles } from './lazy_styles.js';
 import { makeBubble } from './chat_bubbles.js';
 import { appendContent } from './chat_content.js';

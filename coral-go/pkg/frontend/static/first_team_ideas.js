@@ -4,7 +4,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { toggleAgenticPanel } from './sidebar.js';
 import { loadStyles } from './lazy_styles.js';
-import { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } from './first_team_chat_state.js';
+const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
 let watch = null, headerWatch = null, generation = 0;

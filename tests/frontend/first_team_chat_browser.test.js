@@ -25,7 +25,7 @@ const {BASE}=require('./test_base');
   const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=process.platform==='win32'?original:path.join(temp,'claude');
   if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
   await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli_path_claude:${JSON.stringify(cli)},inbox_first_team:'on'})}).then(r=>r.ok)`);
-  await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';const {toggleAgenticPanel}=await import(root+'sidebar.js');toggleAgenticPanel(true);await(await import(root+'first_team.js')).launch('claude');})()`);
+  await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);await(await import(root+'first_team.js')).launch('claude');})()`);
   await waitFor(`!!document.querySelector('#live-history-messages .assistant') && /Orchestrator of your team/.test(document.querySelector('#live-history-messages').textContent)`,'mock Orchestrator greeting',40000);
   session=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`);
   const route=await ev('location.href');
