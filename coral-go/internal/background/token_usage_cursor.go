@@ -36,6 +36,7 @@ func (p *codexParser) line(line string) {
 				TotalTokenUsage struct {
 					InputTokens           int `json:"input_tokens"`
 					CachedInputTokens     int `json:"cached_input_tokens"`
+					CacheWriteTokens      int `json:"cache_write_input_tokens"` // the CLI's own count of tokens written to the prompt cache (0 today for OpenAI models, which do not bill a write)
 					OutputTokens          int `json:"output_tokens"`
 					ReasoningOutputTokens int `json:"reasoning_output_tokens"`
 					TotalTokens           int `json:"total_tokens"`
@@ -62,6 +63,7 @@ func (p *codexParser) line(line string) {
 			InputTokens:  tu.InputTokens,
 			OutputTokens: tu.OutputTokens + tu.ReasoningOutputTokens,
 			CachedInput:  tu.CachedInputTokens,
+			CacheWrite:   tu.CacheWriteTokens,
 			TotalTokens:  tu.TotalTokens,
 			Timestamp:    entry.Timestamp,
 			Model:        p.currentModel,

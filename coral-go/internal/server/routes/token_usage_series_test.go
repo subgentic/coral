@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -292,4 +293,55 @@ func TestTimeseriesReplyIsBoundedByTheRangeAndANamedIntervalIsHonoured(t *testin
 		return
 	}
 	assert.InDelta(t, sum(hourly), sum(all), 1e-9, "the coarser bucket loses no cost: the line still ends at the same total")
+}
+
+// Task #24397: Codex and Antigravity rows carry cache reads (and Codex writes when its CLI reports them); the summary, its provider rows and the series all return them, as they do for Claude.
+func TestCodexAndAgyCacheTokensReachTheSummaryAndTheSeries(t *testing.T) {
+	ts, r, _ := seriesRouter(t)
+	now := time.Now().UTC().Truncate(time.Hour).Add(-30 * time.Minute)
+	ms := "2006-01-02T15:04:05.000Z"
+	for i, u := range []store.TokenUsage{
+		{AgentType: "codex", Model: "gpt-5.4", InputTokens: 1000, CacheReadTokens: 900, CacheWriteTokens: 40},
+		{AgentType: "agy", Model: "gemini-4-neon-high", InputTokens: 100, CacheReadTokens: 5000},
+		{AgentType: "claude", Model: "claude-opus-5-5", InputTokens: 10, CacheReadTokens: 7, CacheWriteTokens: 3},
+	} {
+		u.SessionID, u.AgentName, u.Source, u.OutputTokens = fmt.Sprintf("s%d", i), fmt.Sprintf("n%d", i), "jsonl", 5
+		u.TotalTokens, u.RecordedAt = u.InputTokens+5, now.Add(time.Duration(i)*time.Minute).Format(ms)
+		require.NoError(t, ts.RecordUsage(t.Context(), &u))
+	}
+	since := "?since=" + url.QueryEscape(now.Add(-time.Hour).Format(ms))
+	var sum struct {
+		Totals      map[string]float64 `json:"totals"`
+		ByAgentType []map[string]any   `json:"by_agent_type"`
+	}
+	require.Equal(t, http.StatusOK, seriesGet(t, r, "/api/token-usage/summary"+since, false, &sum))
+	assert.EqualValues(t, 900+5000+7, sum.Totals["cache_read_tokens"])
+	assert.EqualValues(t, 40+3, sum.Totals["cache_write_tokens"])
+	byType := map[string]map[string]any{}
+	for _, row := range sum.ByAgentType {
+		byType[row["agent_type"].(string)] = row
+	}
+	assert.EqualValues(t, 900, byType["codex"]["cache_read_tokens"])
+	assert.EqualValues(t, 40, byType["codex"]["cache_write_tokens"])
+	assert.EqualValues(t, 5000, byType["agy"]["cache_read_tokens"])
+
+	var series struct {
+		Buckets []struct {
+			Series []struct {
+				Key        string  `json:"key"`
+				CacheRead  float64 `json:"cache_read_tokens"`
+				CacheWrite float64 `json:"cache_write_tokens"`
+			} `json:"series"`
+		} `json:"buckets"`
+	}
+	require.Equal(t, http.StatusOK, seriesGet(t, r, "/api/token-usage/timeseries"+since+"&interval=1h&group_by=provider", false, &series))
+	got := map[string][2]float64{}
+	for _, b := range series.Buckets {
+		for _, s := range b.Series {
+			v := got[s.Key]
+			got[s.Key] = [2]float64{v[0] + s.CacheRead, v[1] + s.CacheWrite}
+		}
+	}
+	assert.Equal(t, [2]float64{900, 40}, got["codex"])
+	assert.Equal(t, [2]float64{5000, 0}, got["agy"])
 }

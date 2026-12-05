@@ -409,3 +409,32 @@ func TestPollRecordsTheThinkingBreakdown(t *testing.T) {
 		assert.EqualValues(t, 30, got["xhigh"].ThinkingTokens, "the difference of the cumulative reasoning tokens")
 	})
 }
+
+// Task #24397: Codex's token_count carries the CLI's own cache-write count (cache_write_input_tokens, in total_token_usage). It is read, differenced like the cached reads, stored on the row and priced.
+func TestPollCodexSession_RecordsTheCacheWritesTheCLIReports(t *testing.T) {
+	db := setupTestDB(t)
+	const sid = "00000000-0000-0000-0000-0000000024c7"
+	ss, ls := registerForPoll(t, db, sid, "codex")
+	tokenCount := func(ts string, input, cached, written, output int) string {
+		return fmt.Sprintf(`{"timestamp":%q,"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":%d,"cached_input_tokens":%d,"cache_write_input_tokens":%d,"output_tokens":%d,"reasoning_output_tokens":0,"total_tokens":%d},"last_token_usage":{}}}}`,
+			ts, input, cached, written, output, input+output)
+	}
+	path := writeTestJSONL(t, strings.Join([]string{
+		`{"type":"session_meta","timestamp":"2026-12-04T10:00:00Z","payload":{}}`,
+		`{"type":"turn_context","timestamp":"2026-12-04T10:00:00Z","payload":{"model":"gpt-5.4"}}`,
+		tokenCount("2026-12-04T10:00:01Z", 1000, 400, 300, 10),
+		tokenCount("2026-12-04T10:00:02Z", 2500, 1400, 300, 30), // cumulative: +1500 input, +1000 cached, +0 written
+		tokenCount("2026-12-04T10:00:03Z", 3000, 1400, 800, 40), // +500 input, +0 cached, +500 written
+	}, "\n")+"\n")
+	poller := NewTokenPoller(ss, store.NewTokenUsageStore(db), time.Hour)
+	poller.sessionPaths[sid] = path
+	poller.pollCodexSession(context.Background(), ls)
+
+	var rows []struct {
+		Read  int `db:"cache_read_tokens"`
+		Write int `db:"cache_write_tokens"`
+	}
+	require.NoError(t, db.SelectContext(context.Background(), &rows, "SELECT cache_read_tokens, cache_write_tokens FROM token_usage WHERE session_id = ? ORDER BY recorded_at, id", sid))
+	require.Len(t, rows, 3)
+	assert.Equal(t, [][2]int{{400, 300}, {1000, 0}, {0, 500}}, [][2]int{{rows[0].Read, rows[0].Write}, {rows[1].Read, rows[1].Write}, {rows[2].Read, rows[2].Write}})
+}

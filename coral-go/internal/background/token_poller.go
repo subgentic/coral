@@ -165,13 +165,14 @@ func (p *TokenPoller) pollCodexSession(ctx context.Context, ls *store.LiveSessio
 		deltaInput := call.InputTokens - prev.Input
 		deltaOutput := call.OutputTokens - prev.Output
 		deltaCached := call.CachedInput - prev.Cached
+		deltaCacheWrite := call.CacheWrite - prev.CacheWrite
 		deltaTotal := call.TotalTokens - prev.Total
 
 		// Skip zero-delta entries (e.g. first token_count with all zeros)
 		if deltaInput == 0 && deltaOutput == 0 {
 			prev = cumulativeTokens{
 				Input: call.InputTokens, Output: call.OutputTokens,
-				Cached: call.CachedInput, Total: call.TotalTokens, Reasoning: call.Reasoning,
+				Cached: call.CachedInput, CacheWrite: call.CacheWrite, Total: call.TotalTokens, Reasoning: call.Reasoning,
 			}
 			continue
 		}
@@ -182,26 +183,27 @@ func (p *TokenPoller) pollCodexSession(ctx context.Context, ls *store.LiveSessio
 		if model == "" {
 			model = "gpt-5.4"
 		}
-		costUSD := estimateCost(model, deltaInput, deltaOutput, deltaCached, 0)
+		costUSD := estimateCost(model, deltaInput, deltaOutput, deltaCached, deltaCacheWrite)
 
 		record := &store.TokenUsage{
-			SessionID:       ls.SessionID,
-			AgentName:       agentName,
-			AgentType:       at.Codex,
-			TeamID:          ls.TeamID,
-			BoardName:       ls.BoardName,
-			InputTokens:     deltaInput,
-			OutputTokens:    deltaOutput,
-			CacheReadTokens: deltaCached,
-			TotalTokens:     deltaTotal,
-			CostUSD:         costUSD,
-			SessionStartAt:  sessionStartAt,
-			LastActivityAt:  call.Timestamp,
-			RecordedAt:      call.Timestamp,
-			Source:          "jsonl",
-			Model:           call.Model,
-			Thinking:        call.Effort,
-			ThinkingTokens:  call.Reasoning - prev.Reasoning,
+			SessionID:        ls.SessionID,
+			AgentName:        agentName,
+			AgentType:        at.Codex,
+			TeamID:           ls.TeamID,
+			BoardName:        ls.BoardName,
+			InputTokens:      deltaInput,
+			OutputTokens:     deltaOutput,
+			CacheReadTokens:  deltaCached,
+			CacheWriteTokens: deltaCacheWrite,
+			TotalTokens:      deltaTotal,
+			CostUSD:          costUSD,
+			SessionStartAt:   sessionStartAt,
+			LastActivityAt:   call.Timestamp,
+			RecordedAt:       call.Timestamp,
+			Source:           "jsonl",
+			Model:            call.Model,
+			Thinking:         call.Effort,
+			ThinkingTokens:   call.Reasoning - prev.Reasoning,
 		}
 
 		if err := p.usageStore.RecordUsage(ctx, record); err != nil {
@@ -220,7 +222,7 @@ func (p *TokenPoller) pollCodexSession(ctx context.Context, ls *store.LiveSessio
 		// Update cumulative tracking
 		prev = cumulativeTokens{
 			Input: call.InputTokens, Output: call.OutputTokens,
-			Cached: call.CachedInput, Total: call.TotalTokens, Reasoning: call.Reasoning,
+			Cached: call.CachedInput, CacheWrite: call.CacheWrite, Total: call.TotalTokens, Reasoning: call.Reasoning,
 		}
 	}
 
@@ -231,11 +233,12 @@ func (p *TokenPoller) pollCodexSession(ctx context.Context, ls *store.LiveSessio
 // codexUsageData holds token usage extracted from a Codex rollout file.
 // cumulativeTokens tracks the running cumulative totals for delta computation.
 type cumulativeTokens struct {
-	Input     int
-	Output    int
-	Cached    int
-	Total     int
-	Reasoning int
+	Input      int
+	Output     int
+	Cached     int
+	CacheWrite int
+	Total      int
+	Reasoning  int
 }
 
 // codexCallData represents a single API call's token delta.
@@ -243,6 +246,7 @@ type codexCallData struct {
 	InputTokens  int
 	OutputTokens int
 	CachedInput  int
+	CacheWrite   int
 	TotalTokens  int
 	Timestamp    string
 	Model        string

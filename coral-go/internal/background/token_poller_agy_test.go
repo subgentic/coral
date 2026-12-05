@@ -73,3 +73,12 @@ func TestPollAgySessionRecordsThePlannerResponseTokensOfItsLinkedConversation(t 
 	poller.pollAgySession(context.Background(), ls)
 	assert.Len(t, agyUsage(t, db, sid), 3, "nothing is recorded twice")
 }
+
+// Task #24397: an agy row is priced and filed under the model its own transcript row names, not only the session's last known model (live: 1050 rows had none).
+func TestAgyPlannerResponsesKeepTheModelTheRowNames(t *testing.T) {
+	var p agyParser
+	p.line(`{"step_index":95,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-04T05:54:57Z","model":"gemini-4-neon-high","input_tokens":2411,"cache_read_tokens":209082,"output_tokens":298}`)
+	calls := p.takeCalls()
+	require.Len(t, calls, 1)
+	assert.Equal(t, agyCallData{InputTokens: 2411, OutputTokens: 298, CacheReadTokens: 209082, Timestamp: "2026-12-04T05:54:57Z", Model: "gemini-4-neon-high"}, calls[0])
+}

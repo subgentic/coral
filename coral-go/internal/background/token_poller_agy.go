@@ -20,6 +20,7 @@ type agyCallData struct {
 	OutputTokens    int
 	CacheReadTokens int
 	Timestamp       string
+	Model           string // the model the transcript row names ("" when it names none)
 }
 
 type agyUsageData struct {
@@ -43,6 +44,7 @@ func (p *agyParser) line(line string) {
 		InputTokens     int    `json:"input_tokens"`
 		OutputTokens    int    `json:"output_tokens"`
 		CacheReadTokens int    `json:"cache_read_tokens"`
+		Model           string `json:"model"`
 	}
 	if err := json.Unmarshal([]byte(line), &entry); err != nil {
 		return
@@ -51,7 +53,7 @@ func (p *agyParser) line(line string) {
 		p.SessionStartAt = entry.CreatedAt
 	}
 	if entry.Type == "PLANNER_RESPONSE" && (entry.InputTokens > 0 || entry.OutputTokens > 0 || entry.CacheReadTokens > 0) {
-		p.Calls = append(p.Calls, agyCallData{InputTokens: entry.InputTokens, OutputTokens: entry.OutputTokens, CacheReadTokens: entry.CacheReadTokens, Timestamp: entry.CreatedAt})
+		p.Calls = append(p.Calls, agyCallData{InputTokens: entry.InputTokens, OutputTokens: entry.OutputTokens, CacheReadTokens: entry.CacheReadTokens, Timestamp: entry.CreatedAt, Model: entry.Model})
 	}
 }
 
@@ -99,6 +101,10 @@ func (p *TokenPoller) pollAgySession(ctx context.Context, ls *store.LiveSession)
 
 	var recs []*store.TokenUsage
 	for _, call := range newCalls {
+		model := model
+		if call.Model != "" {
+			model = call.Model // what the row says it ran on, over the session's last known model
+		}
 		recs = append(recs, &store.TokenUsage{
 			SessionID:       ls.SessionID,
 			AgentName:       agentName,
