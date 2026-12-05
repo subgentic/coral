@@ -188,7 +188,9 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         check(geoPhone.gap >= 11 && geoPhone.gap <= 13 && geoPhone.h >= 44, 'the suggestions sit 12px under the introduction and are 44px high at 390: ' + JSON.stringify(geoPhone));
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await ev(`document.querySelector('#first-team-ideas button').click(); true`);
-        check(await ev(`document.getElementById('command-input').value === 'Build a small to-do web app' && !document.getElementById('first-team-ideas')`), 'a suggestion fills the box, to send or change');
+        // a tap sends it, as Send does (task #24408, beta walk #24155: it only filled the box): the box is empty and the message is in the chat
+        const sent = await waitFor(`document.getElementById('command-input').value === '' && !document.getElementById('first-team-ideas') && [...document.querySelectorAll('#live-history-messages .pending-messages, #live-history-messages .chat-bubble.human')].some(m => m.textContent.includes('Build a small to-do web app'))`, 'a suggestion is sent', 8000).then(() => true, () => false);
+        check(sent, 'a suggestion is sent to the Orchestrator, not left in the box: ' + JSON.stringify(await ev(`({ box: document.getElementById('command-input').value, ideas: !!document.getElementById('first-team-ideas'), tail: [...document.querySelectorAll('#live-history-messages > *')].slice(-3).map(m => m.className + ': ' + m.textContent.slice(0, 60)) })`)));
         await ev(`const i = document.getElementById('command-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); true`);
         const saved = await ev(`fetch('/api/settings').then(r => r.json()).then(d => d.settings || d)`);
         check(saved.inbox_first_team === 'launched' && saved.inbox_welcome_done === 'welcome,agent,team,asks' && saved.inbox_welcome_setup === 'off', 'only the guide is left: ' + JSON.stringify([saved.inbox_first_team, saved.inbox_welcome_done, saved.inbox_welcome_setup]));

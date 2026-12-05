@@ -1,5 +1,6 @@
-/* The three suggestions under the Orchestrator's first message (#23922): a tap fills the message box, and the person sends it or changes it first. They go once one is tapped or the person has written to the
- * agent. Lazy: loaded by first_team.js after the launch. */
+/* The three suggestions under the Orchestrator's first message (#23922): a tap sends it to the Orchestrator, as Send does (task #24408, beta walk #24155: a tap only filled the box and the person waited
+ * for an answer that was never asked). They go once one is tapped or the person has written to the agent. Lazy: loaded by first_team.js after the launch. */
+import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
 
@@ -17,7 +18,7 @@ export async function offerIdeas(sessionId) {
     const back = () => { if (!row.isConnected && state.currentSession?.session_id === sessionId) document.getElementById('live-history-messages')?.append(row); }; // the chat is redrawn when its agent opens: the row goes straight back under the introduction, not up to 500 ms later
     for (const idea of IDEAS) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small'; b.textContent = idea;
-        b.addEventListener('click', () => { input.value = idea; input.dispatchEvent(new Event('input', { bubbles: true })); done(); input.focus(); });
+        b.addEventListener('click', () => { input.value = idea; input.dispatchEvent(new Event('input', { bubbles: true })); done(); input.focus(); importOnce('./controls.js').then(m => m.sendCommand()).catch(() => {}); });
         row.append(b);
     }
     chat.append(row); // a trailing row of the chat (chat_content.js): it stays under the introduction, 12px below it, as the mock draws
