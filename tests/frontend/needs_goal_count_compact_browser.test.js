@@ -87,6 +87,7 @@ const team = 'gcount-' + Date.now().toString(36);
             await ev(framesJs(4));
             for (const theme of ['dark', 'light']) {
                 await swapTheme(ev, theme); await ev(framesJs(3));
+                if (process.env.CORAL_SCREENSHOT_DIR) { require('fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/goal-count-${w}-${size}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
                 const heads = await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].map(h => { const n = h.querySelector('.ir-mode-note'), c = h.querySelector('.ir-context'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', nm = h.querySelector('.ir-name'), st = h.querySelector('.ir-side > .ir-status'), r = e => e.getBoundingClientRect();
                     return { title: nm.textContent.trim(), note: vis(n) ? n.textContent.trim() : '', ctx: vis(c) ? c.textContent.replace(/\\s+/g, ' ').trim() : '', sameLine: vis(n) ? Math.abs(r(n).top + r(n).height / 2 - (r(nm).top + r(nm).height / 2)) <= 6 : null, clear: vis(n) && st && vis(st) ? r(n).right <= r(st).left + 1 : null, h: Math.round(r(h).height), scroll: document.documentElement.scrollWidth - innerWidth }; })`);
                 assert.equal(heads.length, 2, `${at}${theme}: two goal heads`);
@@ -103,7 +104,6 @@ const team = 'gcount-' + Date.now().toString(36);
                     }
                     assert.ok(g.scroll <= 1, `${at}${theme}: no sideways scroll`);
                 }
-                if (process.env.CORAL_SCREENSHOT_DIR) { require('fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/goal-count-${w}-${size}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             }
             console.log(`PASS ${at}goal heads count what is to review`);
         }
