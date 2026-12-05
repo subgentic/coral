@@ -13,7 +13,7 @@ b PUT /api/artifacts/{id}/trust-preview
 # open for now (reads, review verdicts, cosmetic names, hub-only routes). A new route fails
 # TestAgentRouteCensus until it gets a line here: decide, then add it.
 b GET /api/automations/runs
-c GET /api/merges
+b GET /api/merges
 b GET /api/board/{project}/artifacts/{digest}/edit
 b GET /api/board/{project}/artifacts/{digest}/edit/send
 b CONNECT /api/remote/{server}/*
