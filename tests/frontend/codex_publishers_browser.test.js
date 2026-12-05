@@ -10,9 +10,9 @@ const writeCodex = require('./helpers/codex_hook_dialog');
 const BASE = require('./test_base').BASE;
 
 (async () => {
-    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const home = process.env.CODEX_HOME;
-    assert.ok(home && path.resolve(home).startsWith(path.resolve(fs.realpathSync.native(os.tmpdir())) + path.sep), 'runner-owned temporary CODEX_HOME required');
+    assert.ok(home && fs.realpathSync.native(home).startsWith(fs.realpathSync.native(os.tmpdir()) + path.sep), 'runner-owned temporary CODEX_HOME required');
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const config = path.join(home, 'config.toml'), original = fs.existsSync(config) ? fs.readFileSync(config) : null;
     const cache = path.join(home, 'plugins/cache/trusted-publisher-probe'), root = path.join(cache, 'demo/1.0');
     const cli = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-publisher-cli-')), work = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-publisher-work-'));
