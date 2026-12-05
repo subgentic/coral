@@ -34,7 +34,7 @@ const TOTALS = { proposed: 1, active: 7, blocked: 0, done: 91, dropped: 4 }; // 
         await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
         await waitFor(`document.querySelectorAll('.goal-decision-title').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gl-state-menu')`, 'the goals', 10000); await settle(500);
         const t = await titles();
-        check('Active lists every active goal, not the first page of them, then the backlog goal', t.length === 8 && t.slice(0, 7).every(x => /^Active goal/.test(x)) && t[7] === 'Proposed goal', JSON.stringify(t));
+        check('Active lists every active goal, not the first page of them, and no backlog goal (task #24446)', t.length === 7 && t.every(x => /^Active goal/.test(x)), JSON.stringify(t));
         await ev(`document.querySelector('.gl-state-menu>button').click(); true`);
         await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`, 'the State menu opens');
         await waitFor(`[...document.querySelectorAll('.gl-state-menu .gl-state-count')].every(n => /^\\d+$/.test(n.textContent))`, 'the counts arrive', 10000);
