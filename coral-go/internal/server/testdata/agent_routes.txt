@@ -18,6 +18,11 @@ a GET /api/merges/queues
 a GET /api/merges/queues/{id}
 a PATCH /api/merges/queues/{id}
 a POST /api/merges/queues
+a PATCH /api/merges/queues/{id}/batches/{n}
+a POST /api/merges/queues/{id}/batches
+a POST /api/merges/queues/{id}/batches/{n}/tasks
+a POST /api/merges/queues/{id}/order
+a POST /api/merges/queues/{id}/send-back
 b GET /api/board/{project}/artifacts/{digest}/edit
 b GET /api/board/{project}/artifacts/{digest}/edit/send
 b CONNECT /api/remote/{server}/*

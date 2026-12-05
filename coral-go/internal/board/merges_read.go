@@ -22,13 +22,14 @@ type ApprovedMerge struct {
 	Author     string
 	Reviewers  []MergeVerdict
 	ApprovedAt string
+	CreatedBy  string // who created the task (board_tasks.created_by)
 	Head       string // the commit the author submitted (task submit-review --head); "" when none was named
 }
 
 // ApprovedMerges lists the tasks of a board whose newest review round was approved, newest approval first, at most limit; more says there were others. A task sent back or rejected after an approval is not
 // listed (its newest round is not approved).
 func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (out []ApprovedMerge, more bool, err error) {
-	rows, err := s.reader().QueryxContext(ctx, `SELECT t.id, t.title, t.goal_id, t.completed_at, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
+	rows, err := s.reader().QueryxContext(ctx, `SELECT t.id, t.title, t.goal_id, t.completed_at, t.created_by, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
 		WHERE t.board_id = ? AND w.has_approved = 1 ORDER BY t.id DESC`, project)
 	if err != nil {
 		return nil, false, err
@@ -40,8 +41,8 @@ func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (
 		var title string
 		var goal *int64
 		var completedAt *string
-		var data string
-		if err := rows.Scan(&id, &title, &goal, &completedAt, &data); err != nil {
+		var createdBy, data string
+		if err := rows.Scan(&id, &title, &goal, &completedAt, &createdBy, &data); err != nil {
 			return nil, false, err
 		}
 		w, err := decodeWorkflow(data, true)
@@ -52,7 +53,7 @@ func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (
 		if round == nil {
 			continue
 		}
-		m := ApprovedMerge{Board: project, TaskID: id, Title: title, Author: w.OriginalAuthor, ApprovedAt: round.ConcludedAt, Head: strings.TrimSpace(w.SubmittedHead)}
+		m := ApprovedMerge{Board: project, TaskID: id, Title: title, Author: w.OriginalAuthor, CreatedBy: createdBy, ApprovedAt: round.ConcludedAt, Head: strings.TrimSpace(w.SubmittedHead)}
 		if goal != nil {
 			m.GoalID = *goal
 		}
