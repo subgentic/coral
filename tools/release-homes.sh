@@ -37,6 +37,11 @@ release_has_install_sh() {
   local v="${1#v}"; v="${v%%-*}"
   [ "$(printf '%s\n%s\n' 2.0.65 "$v" | sort -V | head -1)" = 2.0.65 ]
 }
+# release_has_mac_server VERSION  -> success when that release is expected to carry the signed Mac server tarballs (coral-darwin-{amd64,arm64}, #23910), from 2.1.27 on.
+release_has_mac_server() {
+  local v="${1#v}"; v="${v%%-*}"
+  [ "$(printf '%s\n%s\n' 2.1.27 "$v" | sort -V | head -1)" = 2.1.27 ]
+}
 release_has_stable_names() {
   local v="${1#v}"; v="${v%%-*}"
   [ "$(printf '%s\n%s\n' 1.4.130 "$v" | sort -V | head -1)" = 1.4.130 ]

@@ -49,4 +49,7 @@ for v in v1.4.130 1.4.131 v1.4.130-rc1 v1.5.0 v2.0.0 1.10.0; do if release_has_s
 # install.sh is a release asset from 2.0.65 on (#14097)
 for v in v2.0.64 2.0.9 v1.4.200 v2.0.64-rc1; do if release_has_install_sh "$v"; then eq "no install.sh expected for $v" yes no; else eq "no install.sh expected for $v" no no; fi; done
 for v in v2.0.65 2.0.66 v2.0.65-rc1 v2.1.0 2.0.100; do if release_has_install_sh "$v"; then eq "install.sh expected for $v" yes yes; else eq "install.sh expected for $v" no yes; fi; done
+# the Mac server tarballs are expected from 2.1.27 on (#23910, #23940)
+for v in v2.1.26 2.1.9 v2.0.100 v1.9.0 v2.1.26-rc1; do if release_has_mac_server "$v"; then eq "no Mac server tarballs expected for $v" yes no; else eq "no Mac server tarballs expected for $v" no no; fi; done
+for v in v2.1.27 2.1.29 v2.1.27-rc1 v2.2.0 v3.0.0 2.1.100; do if release_has_mac_server "$v"; then eq "Mac server tarballs expected for $v" yes yes; else eq "Mac server tarballs expected for $v" no yes; fi; done
 exit "$fail"

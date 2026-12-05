@@ -158,6 +158,12 @@ if [ -n "$meta" ]; then
   fi
   # install.sh (#14097), from 2.0.65 on: an asset of the release, so the public install line is the file this release built from
   if release_has_install_sh "$want_ver"; then need+=("install.sh"); fi
+  # the Mac server tarballs (#23910), from 2.1.27 on: versioned and stable names, each with its bundle; an older tag has none and still passes
+  if release_has_mac_server "$want_ver"; then
+    for arch in amd64 arm64; do
+      need+=("coral-darwin-$arch-$want_ver.tar.gz" "coral-darwin-$arch-$want_ver.tar.gz.sigstore.json" "coral-darwin-$arch.tar.gz" "coral-darwin-$arch.tar.gz.sigstore.json")
+    done
+  fi
   missing=""
   for n in "${need[@]}"; do has "$n" || missing="$missing $n"; done
   dmg="$(grep -E '^Coral\.v.*\.dmg$' <<<"$names" | head -1)"
@@ -255,7 +261,8 @@ if [ -n "$meta" ]; then
     fi
   else
     echo "  taking every asset from the release run's artifacts into $DL ..." >&2
-    if run_artifacts "$TAG" "$DL" coral-linux-amd64 coral-linux-arm64 coral-windows-msi coral-windows-portable coral-macos-dmg; then
+    mac_arts=(); if release_has_mac_server "$want_ver"; then mac_arts=(coral-macos-server-amd64 coral-macos-server-arm64); fi
+    if run_artifacts "$TAG" "$DL" coral-linux-amd64 coral-linux-arm64 coral-windows-msi coral-windows-portable coral-macos-dmg "${mac_arts[@]+"${mac_arts[@]}"}"; then
       # the stable-name copies (#5333) are made in the release job and kept as their own run artifact, from 1.4.130 on
       if release_has_stable_names "$want_ver" && ! run_artifacts "$TAG" "$DL" release-stable; then
         fail download "stable-name copies" "$(head -c 160 "$WORK/run.err") (the release-stable run artifact)"
@@ -315,8 +322,12 @@ fi
 if [ -f SHA256SUMS.txt ] && ! release_has_stable_names "$want_ver"; then
   skip alias "stable-name copies" "$want_ver is before 1.4.130: it has none"
 elif [ -f SHA256SUMS.txt ]; then
-  for pair in "coral-linux-amd64-$want_ver.tar.gz:coral-linux-amd64.tar.gz" "coral-linux-arm64-$want_ver.tar.gz:coral-linux-arm64.tar.gz" \
-              "Coral.v$want_ver.dmg:Coral.dmg" "Coral-$want_ver-x64.msi:Coral-x64.msi" "Coral-$want_ver-x64-portable.zip:Coral-x64-portable.zip"; do
+  pairs=("coral-linux-amd64-$want_ver.tar.gz:coral-linux-amd64.tar.gz" "coral-linux-arm64-$want_ver.tar.gz:coral-linux-arm64.tar.gz"
+         "Coral.v$want_ver.dmg:Coral.dmg" "Coral-$want_ver-x64.msi:Coral-x64.msi" "Coral-$want_ver-x64-portable.zip:Coral-x64-portable.zip")
+  if release_has_mac_server "$want_ver"; then
+    pairs+=("coral-darwin-amd64-$want_ver.tar.gz:coral-darwin-amd64.tar.gz" "coral-darwin-arm64-$want_ver.tar.gz:coral-darwin-arm64.tar.gz")
+  fi
+  for pair in "${pairs[@]}"; do
     ver="${pair%%:*}"; stable="${pair#*:}"
     if [ ! -f "$ver" ] || [ ! -f "$stable" ]; then fail alias "$stable" "the pair $ver and $stable is not both in the release"; continue; fi
     a="$(SHA "$ver")"; b="$(SHA "$stable")"
