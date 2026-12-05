@@ -28,10 +28,10 @@ import (
 // (so % and _ are ordinary characters), the rest are enum words, names compared for equality, and times.
 
 var teamArtifactParamNames = map[string]bool{"limit": true, "offset": true, "session_id": true,
-	"q": true, "kind": true, "origin": true, "by": true, "board": true, "kept": true, "starred": true, "task": true, "goal": true, "tag": true, "since": true, "until": true, "sort": true, "cursor": true, "versions": true, "read": true, "facets": true, "muted": true, "waiting": true, "starred_first": true, "digest": true}
+	"q": true, "kind": true, "origin": true, "by": true, "board": true, "kept": true, "starred": true, "task": true, "goal": true, "scope": true, "tag": true, "since": true, "until": true, "sort": true, "cursor": true, "versions": true, "read": true, "facets": true, "muted": true, "waiting": true, "starred_first": true, "digest": true}
 
 // teamArtifactQueryParams are the parameters that make the reply a query (the others are the list's original ones).
-var teamArtifactQueryParams = []string{"q", "kind", "origin", "by", "board", "kept", "starred", "task", "goal", "tag", "since", "until", "sort", "cursor", "versions", "read", "facets", "muted", "waiting", "starred_first", "digest"}
+var teamArtifactQueryParams = []string{"q", "kind", "origin", "by", "board", "kept", "starred", "task", "goal", "scope", "tag", "since", "until", "sort", "cursor", "versions", "read", "facets", "muted", "waiting", "starred_first", "digest"}
 
 var (
 	teamArtifactKinds   = []string{"image", "pdf", "text", "other"}
@@ -70,6 +70,7 @@ type teamArtifactQuery struct {
 	starredFirst bool            // starred_first=true (#13910): the starred series first, one row each at its newest version, then the rest in the sort; paged by position (the cursor carries it)
 	tags         []string        // any of these tags (#8583), normalised
 	goal         int64           // 0: any; a goal's number: only what the tasks that work toward it hold (#8579)
+	goalScope    bool            // scope=goal (task #24449): the goal is the list's whole, not a filter (a goal's own page): the unfiltered total and the tag counts are its files, not the team's
 	task         int64           // 0: any; a task's number: only what is attached to or linked to that task (#7739, the task page's Artifacts)
 	since        *time.Time
 	until        *time.Time
@@ -338,6 +339,14 @@ func parseTeamArtifactQuery(vals url.Values) (*teamArtifactQuery, error) {
 			return nil, taErr("goal must be a goal number")
 		}
 		q.goal = n
+	}
+	if v, ok, serr := taSingle("scope", vals["scope"]); serr != nil {
+		return nil, serr
+	} else if ok {
+		if v != "goal" || q.goal == 0 {
+			return nil, taErr("scope is goal, with a goal")
+		}
+		q.goalScope = true
 	}
 	if q.since, err = taTime("since", vals["since"]); err != nil {
 		return nil, err
@@ -1096,6 +1105,15 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 
 // queryTeamArtifacts answers a query over items (the collected, merged list). It writes the reply.
 func (h *BoardHandler) queryTeamArtifacts(w http.ResponseWriter, r *http.Request, project string, items []teamArtifact, truncated bool, limit, offset int, sessionFilter string, q *teamArtifactQuery, artifactsRev uint64) {
+	if q != nil && q.goalScope { // a goal's own page (task #24449): its files are the whole list, so All and the tag chips count them, as session_id makes them an agent's (a new slice: items is read-only)
+		scoped := make([]teamArtifact, 0, len(items))
+		for _, it := range items {
+			if it.GoalID != nil && *it.GoalID == q.goal {
+				scoped = append(scoped, it)
+			}
+		}
+		items = scoped
+	}
 	all := len(items)
 	if q != nil && q.collapse {
 		all = len(collapseVersions(items)) // the unfiltered total counts files, not versions (#11700)
