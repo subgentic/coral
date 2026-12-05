@@ -26,7 +26,7 @@ const TEAM = `qa-arch-${Date.now() % 100000}`;
             return R(u, o); }; return true; })()`);
         await openTeam(ev, waitFor, TEAM); await settle(500);
         await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
-        await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Orchestrator'))`, 'the agents are rows', 8000);
+        await waitFor(`!![...document.querySelectorAll('.team-agents-body .ir-row')].find(r => r.innerText.includes('Orchestrator'))`, 'the agents are rows', 8000);
         const rows = () => ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40))`);
         assert.ok(!(await rows()).some(t => /Backend Dev/.test(t)), 'an archived agent is not in the default list');
         assert.equal(await ev(`document.querySelector('.team-agents-body .goals-chip[data-filter=all]').textContent.trim()`), 'All 1', 'All excludes the archived agent'); // the Agents tab's own All chip: the Goals tab's chips (All N goals) stay in the page
