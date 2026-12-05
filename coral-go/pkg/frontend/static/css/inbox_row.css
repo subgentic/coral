@@ -295,6 +295,14 @@
 .ir-kind > .inbox-kind-icon { color: inherit; }
 .ir-status .chip.ir-new { color: var(--link-text); background: transparent; padding-inline: 0 2px; }
 .ir-side > .ir-team.ir-team-inherited { display: none; } /* shown only in Compact (task #24523) */
+.ir-title > .chip.ir-title-new { display: none; flex: none; align-self: center; margin-inline-start: 8px; color: var(--link-text); background: transparent; padding-inline: 0 2px; } /* task #24562: shown only in a desktop's Normal rows, below */
+.ir-title-new::after { content: 'New'; } /* drawn, not text: the title reads the same to tests, copy and a screen reader */
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
+    .ir-row:not(.ir-mode-phone) .ir-title > .chip.ir-title-new { display: inline-flex; }
+    .ir-row:not(.ir-mode-phone) .ir-status > .chip.ir-new { position: absolute; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Normal: New sits right after the title text, not at the far right by the status (the Operator, task #24562) */
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-title > .chip.ir-title-new { display: none; }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status > .chip.ir-new { position: static; overflow: visible; clip-path: none; } /* Compact keeps New in its own column (task #24523) */
+}
 .ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }
 
 /* #24205: one model and the same controls in two arrangements. Adapters opt in
