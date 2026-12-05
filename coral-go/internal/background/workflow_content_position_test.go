@@ -116,6 +116,25 @@ func TestContentTemplateInARunningPositionFailsTheStep(t *testing.T) {
 			assert.Contains(t, string(stderr), "only allowed as a plain argument")
 		})
 	}
+	// Accepted commands whose other words hold a backslash before a quote: on Windows sh once received them changed and ran the payload (#639).
+	for i, cmd := range []string{
+		`printf %s \\'x' {{prev_stdout_content}} > got.txt`,
+		`grep \\'s' /dev/null; printf %s {{prev_stdout_content}} > got.txt`,
+	} {
+		t.Run("elsewhere"+strconv.Itoa(i), func(t *testing.T) {
+			require.Empty(t, ContentTemplateProblem(cmd))
+			src := filepath.Join(t.TempDir(), "payload")
+			require.NoError(t, os.WriteFile(src, []byte("; touch PWNED; #"), 0o644))
+			_, repo, _ := runWorkflowSteps(t, []StepDef{
+				{Name: "produce", Type: "shell", Command: "cat '" + filepath.ToSlash(src) + "'"},
+				{Name: "use", Type: "shell", Command: cmd, ContinueOnFailure: true},
+			})
+			assert.NoFileExists(t, filepath.Join(repo, "PWNED"), "the payload ran a command")
+			got, err := os.ReadFile(filepath.Join(repo, "got.txt"))
+			require.NoError(t, err)
+			assert.Contains(t, string(got), "; touch PWNED; #", "the output arrived as data")
+		})
+	}
 	t.Run("plain", func(t *testing.T) {
 		src := filepath.Join(t.TempDir(), "payload")
 		require.NoError(t, os.WriteFile(src, []byte(payload), 0o644))
