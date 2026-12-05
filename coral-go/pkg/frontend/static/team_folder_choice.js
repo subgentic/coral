@@ -110,6 +110,7 @@ export function wireWhere(modal) {
         if (!e.target.closest?.('#btn-browse-team')) return;
         const d = dirInput(), p = document.getElementById('dir-browser-team'); if (!d || !p || p.style.display !== 'none') return;
         p._prev = { value: d.value, mode: teamWhereMode(), suggested: d.dataset.suggested, trust: d.dataset.trustChosen };
+        if (teamWhereMode() === 'new' && d.dataset.coralRoot) d.value = d.dataset.coralRoot; // ~/Coral/<name> is not on disk yet: the list opens at the home folder (no input event, so the mode stays; Cancel puts the path back)
     }, true);
 }
 
@@ -150,7 +151,7 @@ function browseWindow(panel, typed) {
         const full = pathEl.textContent.trim(), t = tilde(full), parts = t.split(/[\\/]+/).filter(Boolean), lead = /^[\\/]/.test(t) ? [t[0]] : [];
         const names = [...lead, ...parts];
         crumb.replaceChildren(...names.flatMap((n, i) => [...(i ? [el('i', null, '›')] : []), el(i === names.length - 1 ? 'b' : 'span', null, n)]));
-        crumb.title = full || 'Type a folder path';
+        crumb.title = full || 'Type a folder path'; crumb.scrollLeft = crumb.scrollWidth; // a deep path shows its end, the folder you are in
     };
     const side = el('div', 'dir-browser-side'), places = el('div', 'dir-browser-places'); side.append(places); bar.after(side);
     const foot = el('div', 'dir-browser-foot'), sel = el('div', 'dir-browser-selected'), cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
@@ -174,6 +175,7 @@ function browseWindow(panel, typed) {
             const p = e.querySelector('.dir-browser-recent-path'), t = tilde(e.dataset.dir);
             if (p && p.textContent.replace(/‎/g, '') !== t) p.textContent = t;
         }
+        const rr = side.querySelector('.dir-browser-recents'); if (rr) rr.hidden = !rr.querySelector('.dir-browser-recent'); // nothing left to offer: no empty RECENT heading
         markCurrent();
     }).observe(panel, { childList: true, subtree: true });
     new MutationObserver(() => { // open: the window over the dimmed step, the mock's frame (92% x 90% of a 592 x 520 dialog, 96% x 90% of a 640 high sheet on a phone), centred

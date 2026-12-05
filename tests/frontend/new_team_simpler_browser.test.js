@@ -31,7 +31,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`(() => { window.__launches = []; const real = window.fetch; const json = (b, st = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } }));
                 window.fetch = (u, o = {}) => { const p = new URL(String(u), location.href), m = o.method || 'GET';
                     if (p.pathname === '/api/sessions/launch-team' && m === 'POST') { window.__launches.push(JSON.parse(o.body)); return json({ agents: [{ name: 'Orchestrator', session_id: 's1' }] }); }
-                    if (p.pathname === '/api/filesystem/list' && (p.searchParams.get('path') || '').startsWith('/work/')) return json({ path: p.searchParams.get('path'), entries: [] });
+                    if (p.pathname === '/api/filesystem/list' && ((p.searchParams.get('path') || '').startsWith('/work/') || (window.__projects && (p.searchParams.get('path') || '').startsWith(window.__projects)))) return json({ path: p.searchParams.get('path'), entries: [] });
                     if (p.pathname === '/api/filesystem/list' && (p.searchParams.get('path') || '') === (document.getElementById('launch-team-dir') || {}).dataset?.coralRoot) return json({ path: p.searchParams.get('path'), entries: ['Desktop', 'Documents', 'Downloads', 'Projects', 'src'] });
                     if (p.pathname === '/api/filesystem/is-git') return json({ is_git: false });
                     if (p.pathname === '/api/filesystem/trust-probe') return json({ checked: true, files: { '.claude/settings.json': false, '.claude/settings.local.json': false, '.mcp.json': false, '.codex/config.toml': false } });
@@ -60,11 +60,18 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
             const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';
             assert.equal(await txt('#team-where-path'), where, at + 'the path follows the team name');
+            const sep = root.includes('\\') ? '\\' : '/', RH = root.replace(/[\\/]+$/, '') + sep + 'Projects' + sep + 'harbor-web', RN = root.replace(/[\\/]+$/, '') + sep + 'Projects' + sep + 'notes';
+            await ev(`window.__projects = ${JSON.stringify(root.replace(/[\\/]+$/, '') + sep + 'Projects')}; localStorage.setItem('coral-recent-dirs', JSON.stringify([${JSON.stringify(RH)}, ${JSON.stringify(RN)}])); true`); // recent folders under the home folder, as a person has them (shown as ~/Projects/...)
             // the recent folders are the picker's: by name with the path, the home folder not offered
-            await ev(`(() => { const d = document.getElementById('launch-team-dir'); d.value = d.dataset.coralRoot; d.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); // a folder to start from, so the list opens on real folders
             await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(500);
+            { // Browse straight from the default ~/Coral/<name> (not on disk yet) opens at the home folder: a list of folders, no 'access denied', the home shown as ~
+                const st = await ev(`(() => { const p = document.getElementById('dir-browser-team'), r = p.querySelector('.dir-browser-header'); const crumb = p.querySelector('.dir-browser-crumb'), li = [...p.querySelectorAll('.dir-browser-list > li')]; return { list: p.querySelector('.dir-browser-list').textContent, rows: li.length, selected: p.querySelector('.dir-browser-selected code').textContent, crumb: crumb.textContent, closeH: Math.round(p.querySelector('.dir-browser-title .btn-icon').getBoundingClientRect().height), rowH: li.length ? Math.round(li[0].getBoundingClientRect().height) : 0, upH: Math.round(p.querySelector('.dir-browser-upbtn').getBoundingClientRect().height) }; })()`);
+                assert.ok(st.rows > 0 && !/access denied/i.test(st.list), at + 'Browse from the default path lists the home folder: ' + JSON.stringify(st));
+                if (!root.includes('\\')) assert.ok(st.selected === '~' && st.crumb.trim() === '~', at + 'the home folder is ~ in the bar and in Selected: ' + JSON.stringify(st));
+                if (width === 390) assert.ok(st.closeH >= 44 && st.rowH >= 44 && st.upH >= 44, at + 'the phone targets are 44 px: ' + JSON.stringify(st));
+            }
             const recents = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(b => [b.querySelector('.dir-name').textContent, b.dataset.dir])`);
-            assert.deepEqual(recents, [['harbor-web', '/work/harbor-web'], ['notes', '/work/notes']], at + 'recent folders by name in Browse: ' + JSON.stringify(recents));
+            assert.deepEqual(recents, [['harbor-web', RH], ['notes', RN]], at + 'recent folders by name in Browse: ' + JSON.stringify(recents));
             assert.ok(!/detached|changed|behind/.test(await ev(`document.getElementById('team-where').textContent`)), at + 'no detached, N changed or N behind');
             // task #24369: the list is its own window inside the dialog: title, Recent (and Places on a wide screen), the folders, the chosen folder with Cancel and Use this folder
             const w = await ev(`(() => { const p = document.getElementById('dir-browser-team'), d = document.getElementById('launch-modal'), r = p.getBoundingClientRect(), o = d.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0, q = s => p.querySelector(s);
@@ -79,9 +86,19 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent:not([data-dir])').remove(); true`);
             if (width === 1280) assert.deepEqual(w.places.slice(0, 1), ['Home'], at + 'Places starts with Home: ' + JSON.stringify(w));
             await shot(`browse-${width}`);
+            { // standing in a recent folder under home: ~ > Projects > notes in the bar, ~/Projects/notes in Selected, that Recent row marked
+                await ev(`import((window.__coralStatic || '/static/') + 'browser.js').then(m => m.loadBrowserEntries(${JSON.stringify(RN)})).then(() => true)`); await settle(500);
+                const cur = await ev(`(() => { const p = document.getElementById('dir-browser-team'); return { crumb: p.querySelector('.dir-browser-crumb').textContent.replace(/\\s+/g, ' ').trim(), sel: p.querySelector('.dir-browser-selected code').textContent, now: [...p.querySelectorAll('.dir-browser-recent.is-current .dir-name')].map(e => e.textContent) }; })()`);
+                if (!root.includes('\\')) assert.deepEqual(cur, { crumb: '~›Projects›notes', sel: '~/Projects/notes', now: ['notes'] }, at + 'in a folder under home: ' + JSON.stringify(cur));
+                await shot(`browse-notes-${width}`);
+                await ev(`import((window.__coralStatic || '/static/') + 'browser.js').then(m => m.loadBrowserEntries(${JSON.stringify(RN.replace(/notes$/, 'deep' + sep + 'nested' + sep + 'folder-name-check'))})).then(() => true)`); await settle(500);
+                const deep = await ev(`(() => { const c = document.querySelector('#dir-browser-team .dir-browser-crumb'), b = c.querySelector('b'), r = c.getBoundingClientRect(), q = b.getBoundingClientRect(); return { last: b.textContent, shown: q.right <= r.right + 1 && q.left >= r.left - 1 }; })()`);
+                assert.deepEqual(deep, { last: 'folder-name-check', shown: true }, at + 'a deep path keeps its last folder in view: ' + JSON.stringify(deep));
+                await ev(`import((window.__coralStatic || '/static/') + 'browser.js').then(m => m.loadBrowserEntries(${JSON.stringify(RN)})).then(() => true)`); await settle(400);
+            }
             await ev(`document.querySelector('#dir-browser-team .dir-browser-foot .btn').click(); true`); await settle(300); // Cancel puts the folder back and closes the window
             assert.equal(await ev(`getComputedStyle(document.getElementById('dir-browser-team')).display`), 'none', at + 'Cancel closes the window');
-            assert.equal(await ev(`document.getElementById('launch-team-dir').value === document.getElementById('launch-team-dir').dataset.coralRoot`), true, at + 'Cancel leaves the folder as it was');
+            assert.equal(await ev(`(d => d.dataset.whereMode === 'new' && d.value.endsWith('harbor-web'))(document.getElementById('launch-team-dir'))`), true, at + 'Cancel leaves the folder as it was (the new ~/Coral/<name>)');
             await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(500);
             // the path bar is where a path is typed: pressing it shows the field with the path, Escape puts the bar back and leaves the window open
             await ev(`document.querySelector('#dir-browser-team .dir-browser-crumb').click(); true`); await settle(200);
@@ -91,7 +108,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             // point 7: no setup check when nothing needs the person
             assert.equal(await ev(`(() => { const w = document.querySelector('[data-launch-where="team"]'); return !!w && !w.hidden && w.getClientRects().length > 0; })()`), false, at + 'no setup check shown: ' + await ev(`(document.querySelector('[data-launch-where="team"]') || {}).textContent`));
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`); await settle(600);
-            assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/work/harbor-web');
+            assert.equal(await ev(`document.getElementById('launch-team-dir').value`), RH);
             assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ' + where + ' instead', at + 'the line after a folder is picked, with the way back');
             assert.equal(await ev(`(() => { const l = document.getElementById('launch-team-trust-line'); return !!l && l.getClientRects().length > 0 && l.textContent.trim() !== ''; })()`), false, at + 'no always-on warning line under the folder');
             await shot(`step1-project-${width}`);
@@ -99,7 +116,8 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
                 await ev(`window.__rs = []; (() => { const t0 = performance.now(), d = document.querySelector('#launch-modal .modal-content'), f = () => { const r = d.getBoundingClientRect(), h = d.querySelector('h2, .launch-wizard-title, [role=heading]'), q = h ? h.getBoundingClientRect() : { left: 0, top: 0 }; window.__rs.push([Math.round(performance.now() - t0), +r.left.toFixed(1), +r.top.toFixed(1), +r.width.toFixed(1), +r.height.toFixed(1), +(q.left - r.left).toFixed(1), +(q.top - r.top).toFixed(1)]); if (performance.now() - t0 < 700) requestAnimationFrame(f); }; window.__rsGo = () => requestAnimationFrame(f); })(); true`); // raf-ok: samples the resize frame by frame for the side-by-side (a screenshot run, the page is visible)
                 await ev(`window.__rsGo(); document.getElementById('launch-team-next').click(); true`);
                 for (let i = 0; i < 4; i++) { const { data } = await Page.captureScreenshot({ format: 'png', fromSurface: true }); fs.writeFileSync(path.join(shotDir, `resize-${width}-${i}.png`), Buffer.from(data, 'base64')); }
-                await settle(700); fs.writeFileSync(path.join(shotDir, `resize-${width}.json`), JSON.stringify(await ev(`window.__rs`)));
+                await settle(700); const rs = await ev(`window.__rs`); fs.writeFileSync(path.join(shotDir, `resize-${width}.json`), JSON.stringify(rs));
+                if (width === 390) assert.ok(rs.every(f => f[2] + f[4] >= 843), at + 'the phone sheet grows from the foot of the screen, its bottom edge never leaves it: ' + JSON.stringify(rs.filter(f => f[2] + f[4] < 843).slice(0, 2)));
                 await ev(`document.getElementById('launch-team-back') && document.getElementById('launch-team-back').click(); true`); await settle(500);
             }
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, at + 'Next goes to members', 8000); await settle(500);
