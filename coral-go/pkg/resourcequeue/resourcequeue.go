@@ -1110,6 +1110,39 @@ func (q *Queue) line(key string) []*Entry {
 	return w
 }
 
+// slotsOf are the slots a name stands for: a pool's members, a plain resource itself.
+func (q *Queue) slotsOf(key string) []string {
+	if r := q.res[key]; r != nil && len(r.Members) > 0 {
+		return r.Members
+	}
+	return []string{key}
+}
+
+// sharesSlots says two names can be granted the same slot: a pool and its member, two pools with a member in common, or the same name.
+func (q *Queue) sharesSlots(a, b string) bool {
+	for _, x := range q.slotsOf(a) {
+		for _, y := range q.slotsOf(b) {
+			if x == y {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// oneLine is the waiting for key's slots as ONE line, in the order they will be granted: the entries on key itself and on every name that shares a slot with it (a pool and its members' own lines), ranked by
+// one rule (task #24438). line is the entries of one name; this is what a person is told, so a pool's waiter and a hand claim on its member each see the whole queue for the Mac, not two lines that both say number 1.
+func (q *Queue) oneLine(key string) []*Entry {
+	var w []*Entry
+	for _, e := range q.entries {
+		if e.Waiting() && q.sharesSlots(e.Resource, key) {
+			w = append(w, e)
+		}
+	}
+	sort.SliceStable(w, func(i, j int) bool { return q.before(w[i], w[j]) })
+	return w
+}
+
 // held is how many slots of key are in use: the holds on it, and the holds of its pools that were granted this member.
 func (q *Queue) held(key string) int {
 	n := 0
@@ -1206,7 +1239,7 @@ func (q *Queue) resultOf(e *Entry) Result {
 	if !e.Waiting() {
 		return Result{Granted: true, Entry: *e}
 	}
-	for i, x := range q.line(e.Resource) {
+	for i, x := range q.oneLine(e.Resource) {
 		if x == e {
 			return Result{Place: i + 1, Entry: *e}
 		}
@@ -1229,7 +1262,7 @@ func (q *Queue) status(r *Resource) Status {
 		}
 	}
 	sort.Slice(st.Holders, func(i, j int) bool { return st.Holders[i].Granted.Before(st.Holders[j].Granted) })
-	for _, e := range q.line(r.Key) {
+	for _, e := range q.oneLine(r.Key) {
 		st.Queue = append(st.Queue, *e)
 	}
 	return st
