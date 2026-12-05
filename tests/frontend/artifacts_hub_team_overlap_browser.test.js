@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam, goTab } = require('./helpers/team_page');
-const { overJs } = require('./helpers/artifacts_overlap');
+const { overJs, controls } = require('./helpers/artifacts_overlap');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 const TEAM = `qa-hubov-${Date.now() % 100000}`;
@@ -26,7 +26,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
             if (url.pathname === '/api/system/artifact-store/kept') return j({ kept: [] });
             return R(u, o); }; return true; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + require('./helpers/row_mode_fixture').COMPACT });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile, touch] of [['1280', 1280, 900, false, false], ['1024 touch', 1024, 768, false, true], ['390', 390, 844, true, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: touch });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
@@ -36,8 +36,11 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
             const rest = await ev(overJs(scope));
             check(`${label}: the team's Artifacts rows (a populated status and the uploader's name) paint over no neighbour`, rest.length === 0, JSON.stringify(rest));
             await shot(`team-artifacts-hub-${label}-before-long`);
-            await require('./helpers/row_mode_fixture').assertArtifacts(ev, scope, w);
-
+            const seeded = await ev(`(() => { let n = 0; for (const e of document.querySelectorAll('${scope} .ir-row[data-key] .ir-agent-name')) { e.textContent = 'Orchestrator-of-the-enrichment-platform'; n++; } const rows = [...document.querySelectorAll('${scope} .ir-row[data-key]:not(.artifact-goal-head)')].filter(r => r.getClientRects().length); return { names: n, status: rows.filter(r => r.querySelector('.ir-status')?.textContent.trim()).length, once: rows.map(r => (r.textContent.match(/Orchestrator/g) || []).length) }; })()`);
+            await shot(`team-artifacts-hub-${label}`);
+            const over = await ev(overJs(scope));
+            check(`${label}: with a long uploader name and a populated status no cell paints over its neighbour, and the uploader shows once`, (mobile || seeded.names >= 2) && seeded.status >= 1 && seeded.once.every(n => n === (mobile ? 0 : 1) || n === 0) && over.length === 0, JSON.stringify({ seeded, over }));
+            if (!mobile) await controls(ev, check, label, scope); // a phone's strip has no team text or uploader name that can run over a neighbour (inbox_team_labels holds the 390 controls)
         }
     } finally { await removeBoards(ev, [TEAM]).catch(() => {}); await client.close(); }
     if (results.some(r => !r)) { console.error(`${results.filter(r => !r).length} of ${results.length} failed`); process.exit(1); }

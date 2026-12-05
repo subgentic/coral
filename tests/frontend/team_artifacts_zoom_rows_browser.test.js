@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{
- await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD + require('./helpers/row_mode_fixture').COMPACT});
+ await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
  for(const [width,height,mobile,zoom] of [[1280,800,false,1],[1280,800,false,2],[390,844,true,2]]){
  await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);

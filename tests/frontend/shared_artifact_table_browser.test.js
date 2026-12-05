@@ -42,7 +42,7 @@ const STUB = `(() => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
  const failures=[];
  try {
-  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD + require('./helpers/row_mode_fixture').COMPACT});
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for (const width of [1280,390]) { try {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    await Emulation.setTouchEmulationEnabled({enabled:width===390});
@@ -81,7 +81,7 @@ const STUB = `(() => {
     }
     if(surface==='team'){ // a team's list is the shared row table since task #22447 (616ad25940): .ir-row items with .ir-hcell heads, not a dt-table
      await waitFor(`document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key]').length===3`,'team artifact rows');
-     const tm=await ev(`(()=>{const asked=window.__req.filter(r=>r.kind==='board').map(r=>r.query.sort).pop(),h=document.querySelector('#artifact-surfaces-test .ir-hcell[data-col=name]');return {asked,sort:h?.querySelector('button')?.getAttribute('aria-label')?.split(', ').at(-1),first:document.querySelector('#artifact-surfaces-test .ir-row[data-key] .ir-name')?.textContent,folded:!!document.querySelector('#artifact-surfaces-test .dt-folded'),names:[...document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key] .ir-name')].map(n=>({cut:n.scrollWidth>n.clientWidth+1,ws:getComputedStyle(n).whiteSpace}))}})()`);
+     const tm=await ev(`(()=>{const asked=window.__req.filter(r=>r.kind==='board').map(r=>r.query.sort).pop(),h=document.querySelector('#artifact-surfaces-test .ir-hcell[data-col=name]');return {asked,sort:h&&h.getAttribute('aria-sort'),first:document.querySelector('#artifact-surfaces-test .ir-row[data-key] .ir-name')?.textContent,folded:!!document.querySelector('#artifact-surfaces-test .dt-folded'),names:[...document.querySelectorAll('#artifact-surfaces-test .ir-row[data-key] .ir-name')].map(n=>({cut:n.scrollWidth>n.clientWidth+1,ws:getComputedStyle(n).whiteSpace}))}})()`);
      assert.ok(tm.asked==='name_desc'&&(width===390||tm.sort==='descending'),width+': sort remembered across team and asked of the server (the shared table sorts by request; a phone has no header row): '+JSON.stringify(tm));
      assert.equal(tm.first,'charlie.txt',width+': team: '+JSON.stringify(tm));
      assert.ok(tm.names.every(n=>!n.cut&&(width===390||n.ws==='nowrap')),width+': team names are whole, one line on a desktop: '+JSON.stringify(tm));
