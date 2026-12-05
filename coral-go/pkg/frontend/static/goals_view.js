@@ -106,8 +106,8 @@ function keepFocus(col, redraw) {
     redraw();
     if (!held) return;
     const all = [...col.querySelectorAll('button, [tabindex]')];
-    const same = held.sortKey ? col.querySelector(`.ir-sort[data-ir-ctl="${CSS.escape(held.sortKey)}"], .dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : all.find(e => e.className === held.cls && e.textContent === held.text);
-    (same || col.querySelector('.goals-chip[aria-pressed="true"]') || (col.classList.contains('goals-detail-col') ? col : col.querySelector('#goals-detail-title')))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail
+    const same = held.sortKey ? col.querySelector(`.ir-sort[data-ir-ctl="${CSS.escape(held.sortKey)}"], .dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? (col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) || col.querySelector(`.filter-menu [data-filter="${CSS.escape(held.filter)}"]`)?.closest('.filter-menu')?.querySelector('.filter-menu-btn')) : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : all.find(e => e.className === held.cls && e.textContent === held.text);
+    (same || col.querySelector('.goals-chip[aria-pressed="true"]') || col.querySelector('.filter-menu-btn') || (col.classList.contains('goals-detail-col') ? col : col.querySelector('#goals-detail-title')))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail
 }
 
 const drawList = () => drawPage(); // the chips are above the list column: the keyboard is looked for in both
