@@ -8,3 +8,6 @@
 .chat-team-instructions { text-align: left; }
 .chat-team-instructions summary { cursor: pointer; }
 .chat-team-instructions pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+/* The first team chat starts with the Orchestrator's greeting (task #24499): the steps it ran before that greeting (a setup command) are not shown above it. A step after the greeting, a message
+   from the person, the button for older messages or an earlier session's chat ends that start, so a page that does not begin the chat hides nothing. */
+#live-history-messages.first-team-chat > :is(.work-group, .work-rollup):not(:is(.chat-bubble, .load-more-btn, .chat-earlier) ~ *) { display: none; }
