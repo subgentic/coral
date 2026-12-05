@@ -331,6 +331,7 @@
 @media (pointer:coarse), (hover:none), (max-width:767px) { .nl-question .nl-actions { visibility: visible; } }
 /* A question with no choices still offers Answer at rest. */
 .needs-ledger .nl-question .nl-actions.nl-answer-only { display: flex; visibility: visible; }
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) { :root[data-row-size=compact] .needs-ledger .ir-row.ir-mode-row:has(.nl-answer-only) .ir-time { visibility: hidden; } } /* Compact: the always-shown Answer sits in the time's place, so the time gives way instead of showing through (task #24523) */
 :root .needs-ledger .ir-kind > .material-icons.inbox-kind-icon { width: var(--icon-size); min-width: 0; height: 22px; border: 0; border-radius: 0; background: none; font-size: var(--icon-size); } /* another kind's icon (a skill, a goal done, a proposal) is the library's 18 px glyph, not the old 32 px tile over the title */
 /* a touch tablet (a coarse pointer at 768 px or wider) has no phone strip: each control on a row is still a 44 px target (touch_needs_tablet, #17694), with no row taller than at a mouse */
 @media (pointer:coarse) and (min-width:768px) {

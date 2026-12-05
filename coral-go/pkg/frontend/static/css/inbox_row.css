@@ -294,6 +294,7 @@
 .artifact-thumbnail svg [fill]:not([fill="none"]) { fill: currentColor; }
 .ir-kind > .inbox-kind-icon { color: inherit; }
 .ir-status .chip.ir-new { color: var(--link-text); background: transparent; padding-inline: 0 2px; }
+.ir-side > .ir-team.ir-team-inherited { display: none; } /* shown only in Compact (task #24523) */
 .ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }
 
 /* #24205: one model and the same controls in two arrangements. Adapters opt in
@@ -349,6 +350,11 @@
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-mode-field.ir-mode-omitted,
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head .ir-mode-field.ir-mode-omitted { display: none; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-name { font-size: var(--fs-base); font-weight: var(--fw-strong); }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; justify-self: stretch; justify-content: start; } /* New in its own column, the status chip in the next (task #24523) */
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair > .chip { grid-column: 2; grid-row: 1; justify-self: start; }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair > .chip.ir-new { grid-column: 1; }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-side > .ir-team.ir-team-inherited:not(.ir-mode-omitted) { display: inline-flex; }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row:is(:hover, :focus-within):has(.ir-actions > :not([hidden]), .ir-choices .btn:not([hidden])) .ir-time { visibility: hidden; } /* the row's button sits in the time's place while it shows, as on a touch screen: the time gives way instead of peeking out beside it (task #24523) */
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-id { order: -1; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-time,
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head [data-col=updated] { justify-self: end; }
