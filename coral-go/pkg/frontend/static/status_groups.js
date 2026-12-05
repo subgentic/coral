@@ -14,6 +14,7 @@ import { getListFilters } from './agent_filter.js';
 import { loadStyles } from './lazy_styles.js';
 import { isRowLineShown, inView } from './session_rows.js';
 import { state } from './state.js';
+import { isPhoneLayout } from './phone_layout.js';
 const { taskLabel } = await importOnce('./task_label.js');
 // Pinned agents (task #23895): pins.js is fetched only when there is a pin to draw (the pinned_agents setting is not empty), or when a row menu opens (kebab_keys.js) or Pin is chosen: a fresh install never requests it (task #23991).
 const pinsMod = () => { const v = state.settings.pinned_agents; if (!v || v === '[]') return null; const m = loadedModule('./pins.js'); if (!m) importOnce('./pins.js').then(redrawLiveList); return m; };
@@ -117,8 +118,9 @@ export function renderStatusGroups(sessions, renderRow) {
 registerActions({
     'status-fold': (el, event) => { event.stopPropagation(); const k = String(el.dataset.group || ''); if (!k) return; const m = foldedMap(); m[k] = !isFolded(k); write(FOLD, JSON.stringify(m)); redrawLiveList(); },
     // The orchestrator row (#22045): selected, it folds or opens its workers; not yet selected, it opens the agent as any row does (render.js's session-open).
+    // On a phone it always opens the agent (task #24570): the list and the chat are never on screen together, so the agent opened last stays selected after Back and a tap only folded the workers.
     'status-orch-open': (el, event) => {
-        if (el.classList.contains('active')) { event.stopPropagation(); const k = String(el.dataset.fold || ''), m = foldedMap(); m[k] = !isFolded(k); write(FOLD, JSON.stringify(m)); redrawLiveList(); return; }
+        if (el.classList.contains('active') && !isPhoneLayout()) { event.stopPropagation(); const k = String(el.dataset.fold || ''), m = foldedMap(); m[k] = !isFolded(k); write(FOLD, JSON.stringify(m)); redrawLiveList(); return; }
         const name = textOf(el.dataset.name), type = tokenOf(el.dataset.agentType);
         if (name && type) window.selectLiveSession(name, type, textOf(el.dataset.sessionId) || '', textOf(el.dataset.server) || '', { pointer: !!event && event.detail > 0, focusChat: !!event && event.detail === 0 });
     },
@@ -224,10 +226,16 @@ export function teamList(saved, board, drawRows, row) {
          n = g => workers.filter(s => groupOf(s) === g).length;
     const sum = [`${n('working')} working`, n('needs') ? `<span class="status-shape st-needs" aria-hidden="true"></span>${Number(n('needs'))} needs you` : '', `${n('idle')} ready`].filter(x => x && !x.startsWith('0 ')).join(' · ');
     let html = draw([orch]); // the orchestrator is the team's first row, whatever the grouping (with the Task box it is in neither split group)
-    if (fold) { const end = html.indexOf('>') + 1; html = html.slice(0, end).replace(/( aria-label="[^"]*)"/, `$1, ${Number(workers.length)} workers" aria-expanded="${escapeAttr(String(!folded))}"`).replace(' data-on-click="session-open"', ` data-on-click="status-orch-open" data-fold="${escapeAttr(key)}"`) + html.slice(end); } // no fold button (#22045): a click (or Enter) on the row once it is selected opens or closes its workers; the first click selects it
+    const phone = isPhoneLayout(); // a phone's orchestrator row opens the agent like any row (task #24570): the workers' line under it folds and opens them, so it stays while they are open
+    if (fold && !phone) { const end = html.indexOf('>') + 1; html = html.slice(0, end).replace(/( aria-label="[^"]*)"/, `$1, ${Number(workers.length)} workers" aria-expanded="${escapeAttr(String(!folded))}"`).replace(' data-on-click="session-open"', ` data-on-click="status-orch-open" data-fold="${escapeAttr(key)}"`) + html.slice(end); } // no fold button (#22045): a click (or Enter) on the row once it is selected opens or closes its workers; the first click selects it
     html += drawPinned(); // under the orchestrator, folded or not
+    const sumLabel = phone ? `${Number(workers.length)} workers: ${sum.replace(/<[^>]*>/g, '')}` : '';
+    const sumAria = phone ? ` aria-label="${escapeAttr(sumLabel)}"` : '';
+    const sumCaret = open => (phone ? `<span class="${escapeAttr(open ? 'status-caret open' : 'status-caret')}" aria-hidden="true"></span>` : '');
+    const sumLine = open => `<li class="status-workers-sum"><button type="button" class="row-btn" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(open))}"${sumAria}>${sumCaret(open)}${sum}</button></li>`;
+    if (fold && phone && !folded) html += sumLine(true); // a phone: the line folds the open workers (its row opens the agent, task #24570)
     if (task && !(fold && folded)) return html + split(rest);
-    if (folded) return html + `<li class="status-workers-sum"><button type="button" class="row-btn" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="false">${sum}</button></li>`; // the line opens the workers as the selected row does, by click or key; folded, the team's sleeping line waits with them (the Operator, task #22409)
+    if (folded) return html + sumLine(false); // the line opens the workers as the selected row does, by click or key; folded, the team's sleeping line waits with them (the Operator, task #22409)
     const done = arch.filter(x => x.board_project === board && doneToday(x)), dkey = 'd:' + board, dOpen = !isFolded(dkey);
     html += draw(workers);
     if (done.length) html += `<li class="status-workers-done"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(dkey)}" aria-expanded="${escapeAttr(String(dOpen))}"><span class="status-shape st-done" aria-hidden="true"></span><span class="status-name">${Number(done.length)} done today</span></button></li>` + (dOpen ? done.map(row).join('') : '');
