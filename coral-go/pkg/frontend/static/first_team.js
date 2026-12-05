@@ -149,7 +149,7 @@ function drawLaunching() {
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
     steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? 'Auto: the team works inside its folder without asking you.' : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? 'Auto: the team works inside its folder without asking you, and can use the network.' : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 

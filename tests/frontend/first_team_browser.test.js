@@ -102,7 +102,15 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
             await shot(`first-team-codex-${w}`);
+            // While the launch is on its way the row says what the team will be; Codex's Mode says Auto can use the network (Security on task #24470, task #24480). The launch request is held here until that is read.
+            await ev(`window.__heldFetch = window.fetch; window.fetch = (u, o) => String(u).includes('/api/sessions/launch-team') ? new Promise(r => { window.__releaseLaunch = () => r(window.__heldFetch(u, o)); }) : window.__heldFetch(u, o); true`);
             await button('Launch');
+            const facts = `[...document.querySelectorAll('.first-team-facts')].map(f => f.textContent).join(' ')`;
+            try { await waitFor(`!!window.__releaseLaunch && /Mode/.test(${facts})`, `${tag}: the launching facts`, 8000); } catch (e) { /* reported below */ }
+            const mode = await ev(facts);
+            await shot(`first-team-codex-launching-${w}`);
+            check(/Auto: the team works inside its folder without asking you, and can use the network\./.test(mode), `${tag}: Codex's Mode line says Auto can use the network (Security on task #24470, task #24480): ` + JSON.stringify(mode));
+            await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
             // none: how to install, and Check again finds it
