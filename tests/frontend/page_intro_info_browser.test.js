@@ -38,8 +38,8 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
         // The Skills text, unchanged, behind the icon: one modal, Escape closes it, focus goes back.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await ev(`window.switchNavTab('skills'); true`); await ev(framesJs(4));
-        const opened = await ev(`(() => { const b = document.querySelector('#skills-view .page-header .ainfo-btn'); if (!b) return null; b.focus(); b.click();
-            const m = document.querySelector('.ainfo-modal'); return m && { role: m.querySelector('[role=dialog]')?.getAttribute('role') || m.getAttribute('role'), title: m.querySelector('h3')?.textContent, body: [...m.querySelectorAll('.ainfo-body p')].map(p => p.textContent), inside: m.contains(document.activeElement) }; })()`);
+        await ev(`(() => { const b = document.querySelector('#skills-view .page-header .ainfo-btn'); if (b) { b.focus(); b.click(); } return true; })()`); await ev(framesJs(4)); // the dialog takes focus a frame after it opens
+        const opened = await ev(`(() => { const m = document.querySelector('.ainfo-modal'); return m && { role: m.querySelector('[role=dialog]')?.getAttribute('role') || m.getAttribute('role'), title: m.querySelector('h3')?.textContent, body: [...m.querySelectorAll('.ainfo-body p')].map(p => p.textContent), inside: m.contains(document.activeElement) }; })()`);
         check(!!opened && opened.title === 'Skills' && JSON.stringify(opened.body) === JSON.stringify(SKILLS_TEXT), 'the modal holds the Skills text, unchanged', opened);
         check(!!opened && opened.role === 'dialog' && opened.inside, 'it is a dialog and focus is in it', opened);
         for (const theme of ['light', 'dark']) { await require('./helpers/theme').swapTheme(ev, theme); await shot(`page-intro-skills-info-1280-${theme}`); }
