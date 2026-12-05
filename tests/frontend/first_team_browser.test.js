@@ -185,6 +185,11 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         const rows = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT working_dir FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim().split('\n').filter(Boolean);
         check(started.length === 1 && started[0].role === 'Orchestrator' && rows.length >= 1 && rows.every(d => /Coral[\/\\]demo-team$/.test(d)), 'one agent, the Orchestrator of demo-team, in ~/Coral/demo-team: ' + JSON.stringify(started));
         check(await ev(`T.state.currentSession && T.state.currentSession.session_id === ${JSON.stringify(started[0]?.id)}`), 'its chat is the one open');
+        // task #24470: the launched session itself, not the request: its stored mode is Auto, and the Info tab's mode row reads it as working without asking
+        const storedMode = require('./helpers/sqlite.js').sqliteText(require('node:path').join(process.env.CORAL_TEST_DATA_DIR, 'sessions.db'), `SELECT permission_mode FROM live_sessions WHERE session_id = '${String(started[0]?.id || '').replace(/[^0-9a-f-]/gi, '')}';`).trim();
+        check(storedMode === 'auto', 'the launched Orchestrator is stored in Auto: ' + JSON.stringify(storedMode));
+        await ev(`window.toggleAgenticPanel && window.toggleAgenticPanel(true); window.switchAgenticTab('info', 'top'); true`);
+        await waitFor(`document.getElementById('info-mode') && document.getElementById('info-mode').textContent === 'Works without asking'`, 'the Info tab mode row reads Auto (works without asking) for the launched Orchestrator', 15000);
         await waitFor(`document.querySelectorAll('#first-team-ideas button').length === 3`, 'the three suggestions in the chat', 10000);
         check(await ev(`JSON.stringify([...document.querySelectorAll('#first-team-ideas button')].map(b => b.textContent))`) === JSON.stringify(['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works']), 'the three suggestions');
         await shot('first-team-chat-1280');

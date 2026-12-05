@@ -316,5 +316,23 @@ func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T)
 			assert.Contains(t, joined, "sandbox_workspace_write.network_access=true", "codex's sandbox lets coral-board and coral-agent reach Coral on 127.0.0.1: %s", joined)
 		}
 		assert.NotContains(t, joined, "on-request", provider+" must not ask")
+		// the stored session: the saved launch mode and flags the Info row and every Restart or Wake read back
+		all, err := d.rig.ss.GetAllLiveSessions(context.Background())
+		require.NoError(t, err)
+		found := false
+		for _, ls := range all {
+			if ls.AgentType != provider || ls.DisplayName == nil || *ls.DisplayName != "Orchestrator" {
+				continue
+			}
+			found = true
+			mode := ""
+			if ls.PermissionMode != nil {
+				mode = *ls.PermissionMode
+			}
+			t.Logf("%s stored: permission_mode=%q flags=%v", provider, mode, ls.Flags)
+			t.Logf("%s flags %v", provider, ls.Flags)
+			assert.Contains(t, []string{"auto"}, mode, provider+": the stored launch mode is Auto")
+		}
+		require.True(t, found, provider+": the Orchestrator was stored")
 	}
 }
