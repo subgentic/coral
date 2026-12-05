@@ -23,14 +23,14 @@ const board = 'task-tb-' + Date.now().toString(36);
             await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length >= 3`, width + ': the task rows', 15000);
             const bar = await ev(`(() => { const row = document.querySelector('#team-panel-tasks .list-bar-search-row'), btn = row.querySelector('.team-tb-action'), pane = document.getElementById('team-panel-tasks').getBoundingClientRect(), r = btn.getBoundingClientRect();
                 const shown = e => !!e && e.getClientRects().length > 0;
-                return { btnLeft: Math.round(r.left), btnRight: Math.round(r.right), btnShown: shown(btn), paneRight: Math.round(pane.right), rowOver: row.scrollWidth - row.clientWidth, pills: shown(row.querySelector('.team-tb-pills')), select: shown(row.querySelector('.team-tb-select')), text: btn.textContent.trim() }; })()`);
+                return { btnLeft: Math.round(r.left), btnRight: Math.round(r.right), btnShown: shown(btn), paneRight: Math.round(pane.right), rowOver: row.scrollWidth - row.clientWidth, menu: shown(row.querySelector('.filter-menu')), pills: shown(row.querySelector('.team-tb-pills')) || shown(row.querySelector('.team-tb-select')), text: btn.textContent.trim() }; })()`);
             assert.ok(bar.btnShown && bar.text === '+ Task', width + ': New task (+ Task) is on the toolbar ' + JSON.stringify(bar));
             assert.ok(bar.btnRight <= bar.paneRight, width + ': New task is whole, not cut at the pane\'s right edge ' + JSON.stringify(bar));
             assert.ok(bar.rowOver <= 1, width + ': the toolbar row does not overflow sideways ' + JSON.stringify(bar));
-            assert.ok(bar.pills !== bar.select, width + ': the state choice is the pills or the select, not both nor neither ' + JSON.stringify(bar));
-            const names = await ev(`(() => { const g = document.querySelector('#team-panel-tasks .team-tb-pills'), s = document.querySelector('#team-panel-tasks .team-tb-select'); return { role: g.getAttribute('role'), label: g.getAttribute('aria-label'), selectLabel: s.getAttribute('aria-label') }; })()`);
-            assert.ok(names.role === 'group' && names.label && names.label === names.selectLabel, width + ': the pills are a named group (role group, the same name as the select) for a screen reader ' + JSON.stringify(names));
-            console.log(`PASS ${width}px: New task whole (right ${bar.btnRight} of ${bar.paneRight}), ${bar.pills ? 'the pills fit' : 'the select stands in'}`);
+            assert.ok(bar.menu && !bar.pills, width + ': the state choice is the one State menu (task #24554), no pills nor select ' + JSON.stringify(bar));
+            const names = await ev(`(() => { const b = document.querySelector('#team-panel-tasks .filter-menu-btn'), m = document.querySelector('#team-panel-tasks .filter-menu [role=menu]'); return { popup: b.getAttribute('aria-haspopup'), label: b.getAttribute('aria-label'), menuLabel: m.getAttribute('aria-label') }; })()`);
+            assert.ok(names.popup === 'menu' && /: Open$/.test(names.label || '') && !!names.menuLabel, width + ': the State menu is a named menu button that says its value, and its menu is named, for a screen reader ' + JSON.stringify(names));
+            console.log(`PASS ${width}px: New task whole (right ${bar.btnRight} of ${bar.paneRight}), the State menu in the row`);
         }
     } finally { await removeBoards(ev, [board]); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

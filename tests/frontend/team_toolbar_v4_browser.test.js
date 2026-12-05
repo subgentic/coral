@@ -34,33 +34,26 @@ const TEAM = `qa-tbv4-${Date.now() % 100000}`;
                     return { content: s.content, w: parseFloat(s.width), h: parseFloat(s.height), left: parseFloat(s.left), pad: parseFloat(getComputedStyle(q).paddingInlineStart), fieldH: r.height }; })()`);
                 assert.ok(icon.content === '""' && icon.w >= 8 && icon.h >= 8 && icon.left >= 0, `${at}the search field leads with the magnifier (task #22605's shared one): ${JSON.stringify(icon)}`);
                 assert.ok(icon.pad >= icon.left + icon.w + 4, `${at}the field's text starts past the magnifier: ${JSON.stringify(icon)}`);
-                // 32 px: the field, the pill strip and its pills.
-                const strip = await box(`${row} > .team-tb-pills > .goals-chips`), field = await box(`${row} .list-bar-search`), pill = await box(`${row} > .team-tb-pills .goals-chip`);
-                assert.ok(strip && field && Math.abs(strip.h - 32) < 0.5 && Math.abs(field.h - 32) < 0.5 && pill.h <= 32, `${at}the strip and the field are both 32 px: ${JSON.stringify({ strip, field, pill })}`);
-                assert.ok(Math.abs((strip.top + strip.bottom) - (field.top + field.bottom)) < 1, `${at}the strip and the field share a centre line`);
+                // 32 px: the field and the State menu's button (task #24554: the menu took the pill strip's place, at the strip's 32 px).
+                const strip = await box(`${row} > .filter-menu > .filter-menu-btn`), field = await box(`${row} .list-bar-search`);
+                assert.ok(strip && field && Math.abs(strip.h - 32) < 0.5 && Math.abs(field.h - 32) < 0.5, `${at}the State menu and the field are both 32 px: ${JSON.stringify({ strip, field })}`);
+                assert.ok(Math.abs((strip.top + strip.bottom) - (field.top + field.bottom)) < 1, `${at}the menu and the field share a centre line`);
             } else {
-                // task #22665 (mock v4): [All 3 ▾] is the All chip, the face of the transparent state select laid over it (44 px tall); [Working 2] is the one other pill, its ::after the 44 px target
-                const p = await ev(`(() => { const r = document.querySelector('${row}'), shown = e => !!e && e.getClientRects().length > 0, sel = r.querySelector('.team-tb-select'), pills = [...r.querySelectorAll('.team-tb-pills .goals-chip')].filter(shown), face = pills.find(e => e.dataset.filter === 'all'), work = pills.find(e => e.dataset.filter === 'working'), b = e => e.getBoundingClientRect();
-                    const p = { search: shown(r.querySelector('.list-bar-search-wrap')), select: sel ? sel.options[sel.selectedIndex].textContent : null, pills: pills.map(e => e.textContent.trim()),
-                        allFirst: !!face && !!work && b(face).right <= b(work).left + 1, add: getComputedStyle(document.getElementById('team-page-add-agent'), '::before').content, title: Math.round(document.getElementById('team-page-title').getBoundingClientRect().width),
-                        over: !!sel && !!face && Math.abs(b(sel).left - b(face).left) < 1 && Math.abs((b(sel).top + b(sel).bottom) - (b(face).top + b(face).bottom)) < 2 && b(sel).width >= b(face).width - 1,
-                        oneLine: !!face && !!work && Math.abs((b(face).top + b(face).bottom) - (b(work).top + b(work).bottom)) < 2, fits: r.scrollWidth <= r.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth + 1,
-                        hs: pills.map(e => Math.round(b(e).height)), selH: sel ? Math.round(b(sel).height) : 0, workTarget: work ? Math.round(b(work).height - 2 * parseFloat(getComputedStyle(work, '::after').top || 0)) : 0, selW: face ? Math.round(b(face).width) : 0,
-                        marked: face ? getComputedStyle(face).borderTopColor : null, workBorder: work ? getComputedStyle(work).borderTopColor : null }; p.tall = p.selH >= 44 && p.workTarget >= 44; return p; })()`);
+                // task #24554: the phone's Agents sub-bar is the one State menu ("Show: All", 44 px, inside the phone) in place of task #22665's [All 3 ▾] [Working 2]; picking Working shows the working agents
+                const p = await ev(`(() => { const r = document.querySelector('${row}'), shown = e => !!e && e.getClientRects().length > 0, w = r.querySelector('.filter-menu'), btn = w && w.querySelector('.filter-menu-btn'), b = e => e.getBoundingClientRect();
+                    return { search: shown(r.querySelector('.list-bar-search-wrap')), label: btn && btn.getAttribute('aria-label'), choices: w ? [...w.querySelectorAll('[role=menuitemcheckbox]')].map(i => i.querySelector('.more-item-label').textContent + ' ' + (i.querySelector('.menu-item-count')?.textContent || '')) : [],
+                        h: btn ? Math.round(b(btn).height) : 0, add: getComputedStyle(document.getElementById('team-page-add-agent'), '::before').content, title: Math.round(document.getElementById('team-page-title').getBoundingClientRect().width),
+                        fits: r.scrollWidth <= r.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth + 1, pills: !!r.querySelector('.team-tb-pills, .team-tb-select') }; })()`);
                 assert.equal(p.search, false, `${at}no search field in the phone's sub-bar (mock v4): ${JSON.stringify(p)}`);
-                assert.equal(p.select, 'All 3', `${at}[All 3 ▾] is the state select's choice: ${JSON.stringify(p)}`);
-                assert.deepEqual(p.pills, ['All 3', 'Working 2'], `${at}[All 3 ▾] then [Working 2], the two pills shown: ${JSON.stringify(p)}`);
-                assert.ok(p.allFirst && p.over, `${at}[All 3 ▾] comes first, then [Working 2], as the mock, and the select lies over the All chip: ${JSON.stringify(p)}`);
+                assert.ok(/: All$/.test(p.label || '') && !p.pills, `${at}the state is one menu that says All, no pills nor select: ${JSON.stringify(p)}`);
+                assert.ok(p.choices.includes('All 3') && p.choices.includes('Working 2'), `${at}its choices have their counts (All 3, Working 2): ${JSON.stringify(p)}`);
                 assert.ok(p.add === '"+ Agent"' && p.title >= 80, `${at}a 390 px phone's bar says + Agent in words and keeps the name (the compact + is for less room): ${JSON.stringify(p)}`);
-                assert.ok(p.selW > 0 && p.selW <= 120, `${at}[All 3 ▾] is a compact pill as wide as its words, not a wide box (mock v4): ${JSON.stringify(p)}`);
-                const accent = await ev(`(() => { const d = document.createElement('i'); d.style.color = 'var(--accent)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
-                assert.ok(p.marked === accent && p.workBorder !== accent, `${at}All is the view shown, so [All 3 ▾] is marked in the accent (Working is not pressed yet): ${JSON.stringify(p)}`);
-                assert.ok(p.oneLine && p.fits && p.tall, `${at}one line, inside the phone, 44 px touch targets: ${JSON.stringify(p)}`);
-                await ev(`document.querySelector('${row} > .team-tb-pills .goals-chip[data-filter="working"]').click(); true`);
+                assert.ok(p.fits && p.h >= 44, `${at}inside the phone, a 44 px touch target: ${JSON.stringify(p)}`);
+                await ev(`document.querySelector('${row} > .filter-menu [data-filter="working"]').click(); true`);
                 await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 2`, `${at}Working shows the two working agents`, 5000);
-                assert.equal(await ev(`document.querySelector('${row} > .team-tb-pills .goals-chip[data-filter="working"]').getAttribute('aria-pressed')`), 'true', `${at}Working is pressed`);
+                assert.equal(await ev(`document.querySelector('${row} > .filter-menu [data-filter="working"]').getAttribute('aria-checked')`), 'true', `${at}Working is ticked`);
             }
         }
-        console.log('PASS the team toolbar as mock v4: the magnifier in the search field, a 32 px strip on a computer, and a phone\'s Agents sub-bar [All 3 ▾] [Working 2] with no search field');
+        console.log('PASS the team toolbar: the magnifier in the search field, a 32 px State menu on a computer, and a phone\'s Agents sub-bar of one State menu with no search field (task #24554)');
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

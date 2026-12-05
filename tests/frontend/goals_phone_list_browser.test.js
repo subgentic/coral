@@ -66,10 +66,10 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`document.querySelectorAll('${P} .goal-decision-head').length >= 3`, at + 'the goal rows', 15000);
             await ev(framesJs(6));
             const m = await ev(`(() => { const t = document.querySelector('${P}'), box = t.querySelector('.goal-decision-list-rows'), r = e => e.getBoundingClientRect(), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-                const bar = t.querySelector('.team-toolbar-row'), search = bar.querySelector('.list-bar-search-wrap'), select = bar.querySelector('.team-tb-select'), add = bar.querySelector('.goals-new');
+                const bar = t.querySelector('.team-toolbar-row'), search = bar.querySelector('.list-bar-search-wrap'), select = bar.querySelector('.team-tb-filter') /* the one State menu (task #24554) */, add = bar.querySelector('.goals-new');
                 return { boxLeft: Math.round(r(box).left), boxW: Math.round(r(box).width), vw: innerWidth, radius: getComputedStyle(box).borderTopLeftRadius, sideBorder: getComputedStyle(box).borderLeftWidth,
                     checks: [...t.querySelectorAll('input[type=checkbox]')].filter(vis).length, selectBtn: [...t.querySelectorAll('button')].filter(b => vis(b) && /^Select$/.test(b.textContent.trim())).length,
-                    tops: [search, select, add].map(e => Math.round(r(e).top)), addW: Math.round(r(add).width), addLabel: add.getAttribute('aria-label'), addText: add.textContent.trim(), selectVisible: vis(select), pillsVisible: !![...bar.querySelectorAll('.team-tb-pills')].some(vis), rows: t.querySelectorAll('.goal-decision-head').length }; })()`);
+                    tops: [search, select, add].map(e => Math.round(r(e).top)), addW: Math.round(r(add).width), addLabel: add.getAttribute('aria-label'), addText: add.textContent.trim(), selectVisible: vis(select), pillsVisible: !![...bar.querySelectorAll('.team-tb-pills, .team-tb-select')].some(vis), rows: t.querySelectorAll('.goal-decision-head').length }; })()`);
             if (mobile) {
                 check(m.boxLeft >= 0 && m.boxW <= m.vw && m.boxW >= m.vw - 40, at + 'the shared rows fit the phone content width: ' + JSON.stringify(m));
                 check(m.rows === 3, at + 'exactly three shared goal heads: ' + m.rows);

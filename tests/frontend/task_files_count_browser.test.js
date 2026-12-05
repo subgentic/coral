@@ -33,8 +33,8 @@ const SHARED = 'coral://artifacts/' + 'c'.repeat(64);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
-            await waitFor(`!!document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]')`, 'the All filter', 15000);
-            await ev(`document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]').click(); true`); // the two completed tasks are in All
+            await waitFor(`!!document.querySelector('#team-panel-tasks .filter-menu [data-filter="all"]')`, 'the All filter', 15000);
+            await ev(`document.querySelector('#team-panel-tasks .filter-menu [data-filter="all"]').click(); true`); // the two completed tasks are in All
             await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 3`, 'the three tasks', 15000);
 
             console.log(`${at}the count on the rows that have artifacts`);
