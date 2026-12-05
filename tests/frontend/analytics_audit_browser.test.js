@@ -34,6 +34,7 @@ const CALLS = [{ operation: '/api/board/{project}/messages', call_type: 'api', a
         await coralReady(ev);
         await stub();
         await ev(`window.switchNavTab('tokens'); true`);
+        await ev(`import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => m.selectView('calls')).then(() => true)`); // the calls table is read and drawn only while its view is on screen (#24406)
         await waitFor(`['cost-by-provider', 'cost-by-model', 'cost-by-agent'].every(id => document.querySelectorAll('#' + id + ' tbody tr').length >= 2) && document.querySelectorAll('#call-metrics-summary tbody tr').length >= 1`, 'the tables');
     };
     const heads = id => ev(`[...document.querySelectorAll('#${id} thead th:not(.dt-check)')].map(th => th.textContent.replace(/[▲▼↑↓↕]|filter_list/g, '').trim())`);
