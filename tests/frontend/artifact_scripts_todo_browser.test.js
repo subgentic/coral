@@ -86,7 +86,6 @@ const HEX = crypto.createHash('sha256').update(TODO_HTML).digest('hex');
 
         // 2. trust, run scripts, the todo page loads and uses localStorage
         await click('.artifact-scripts-ask');
-        await click('.artifact-scripts-go');
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar', 10000);
         // wait for the todo page to be ready inside the sandboxed frame
         for (let i = 0; i < 200; i++) {
@@ -120,7 +119,8 @@ const HEX = crypto.createHash('sha256').update(TODO_HTML).digest('hex');
         const menuItem = await ev(`(() => { const item = document.querySelector('#artifact-viewer .artifact-viewer-scripts-item'); return item ? item.textContent.trim() : null; })()`);
         assert.equal(menuItem, 'Allow scripts', 'the menu offers Run scripts while they are off');
         await click('.artifact-viewer-scripts-item');
-        assert.ok(await q('.artifact-scripts-sure'), 'the menu opens the confirmation even with the notice hidden');
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the menu allows at once even with the notice hidden', 10000);
+        assert.ok(!(await q('.artifact-scripts-sure')), 'no confirmation opened');
 
         // cleanup
         await ev(`localStorage.removeItem('coral-test-todo-items'); true`);

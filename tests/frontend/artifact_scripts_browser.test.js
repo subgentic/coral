@@ -78,29 +78,18 @@ const OTHER = 'cd'.repeat(32);
             assert.equal(await frameText(false), 'idle', `${w}: no script ran in the plain preview`);
             await shot('scripts-offer-' + w);
 
-            // 2. the confirmation: the words, Cancel changes nothing
-            await click('.artifact-scripts-ask');
-            assert.ok(await q('.artifact-scripts-sure'), `${w}: the confirmation opens in place`);
-            assert.equal(await ev(`document.querySelectorAll('#artifact-viewer .artifact-scripts-sure').length`), 1, `${w}: exactly one confirmation`);
-            assert.equal((await text('.artifact-scripts-go')).trim(), 'Allow scripts', `${w}: the confirmation has a distinct decision label`);
-            assert.ok(!/disabled/.test(await text('.artifact-linked-notice')), `${w}: the banner does not say scripts are disabled above the question (#15324)`);
-            assert.equal((await ev(`(() => {const p=document.querySelector('.artifact-scripts-sure p').cloneNode(true); p.querySelector('.artifact-scripts-actions')?.remove(); return p.textContent;})()`)).trim(), 'This file can run scripts. They can draw and animate. Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file. Do not trust a file you would not open.', `${w}: the confirmation says what the design says`);
-            const banner = await ev(`(() => {const box=document.querySelector('.artifact-scripts-sure').getBoundingClientRect(), words=document.querySelector('.artifact-scripts-sure > p').getBoundingClientRect(), actions=document.querySelector('.artifact-scripts-actions').getBoundingClientRect(); return {right:Math.abs(actions.right-box.right), left:Math.abs(words.left-box.left), sameRow:Math.abs((words.top+words.bottom-actions.top-actions.bottom)/2)<2};})()`);
-            assert.ok(banner.right<=1 && banner.left<=1, `${w}: text left and actions right like the banner: `+JSON.stringify(banner));
-            if (w>=768) assert.ok(banner.sameRow, `${w}: text and buttons share the desktop row`);
-            assert.ok(await ev(`(() => {const b=document.querySelector('.artifact-scripts-actions').getBoundingClientRect(); return b.left>=0 && b.right<=innerWidth;})()`), `${w}: inline buttons fit the screen`);
-            await shot('scripts-confirm-' + w);
-            await click('.artifact-scripts-cancel');
-            assert.ok(!(await q('.artifact-scripts-sure')) && (await q('.artifact-scripts-ask')), `${w}: Cancel closes it and the offer is back`);
-            assert.deepEqual(await ev('window.__trustCalls.filter(c => !c.startsWith("GET"))'), [], `${w}: Cancel trusted nothing`);
+            // 2. one press allows (task #24409): the button's own hover says what Coral limits; there is no second question
+            assert.ok(/^This file can run scripts\. .*no web requests, no cookies, no files.*Do not trust a file you would not open\.$/.test(await ev(`document.querySelector('#artifact-viewer .artifact-scripts-ask').title`)), `${w}: the button says what Coral limits`);
+            assert.deepEqual(await ev('window.__trustCalls.filter(c => !c.startsWith("GET"))'), [], `${w}: nothing is trusted before the press`);
 
             // 3. Run scripts: this digest is trusted, the host runs the file, the bar is outside the frame
-            await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+            await click('.artifact-scripts-ask');
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, `${w}: the Scripts are on bar`, 10000);
-            assert.ok(/Preview only: styles and scripts from the folder are not loaded\./.test(await text('.artifact-scripts-bar')), `${w}: the bar says the preview is only a preview (#15324)`);
+            assert.ok(!(await q('.artifact-scripts-sure')) && !(await q('.artifact-scripts-go')), `${w}: one press allowed it: no second Allow scripts question (task #24409)`);
+            assert.ok(/Preview only: styles and scripts from the folder are not loaded\./.test(await text('.artifact-scripts-bar') + ' ' + await ev(`document.querySelector('#artifact-viewer .artifact-scripts-bar').title`)), `${w}: the bar says the preview is only a preview (#15324)`);
             assert.deepEqual(await ev('window.__trustCalls.filter(c => !c.startsWith("GET"))'), ['PUT ' + HEX], `${w}: exactly this digest was trusted`);
             const f = await ev(`(() => { const fr = document.querySelector('#artifact-viewer .artifact-linked-preview iframe'), bar = document.querySelector('#artifact-viewer .artifact-scripts-bar'), outer = fr.closest('.artifact-linked-preview'), viewport = fr.closest('.artifact-zoom-viewport');
-                return { sandbox: fr.getAttribute('sandbox'), allow: fr.getAttribute('allow'), ref: fr.getAttribute('referrerpolicy'), src: fr.getAttribute('src'), barOutside: !!viewport && viewport.parentElement === outer && bar.parentElement === outer && !fr.contains(bar) && !viewport.contains(bar) && !!(bar.compareDocumentPosition(viewport) & Node.DOCUMENT_POSITION_FOLLOWING), bar: bar.textContent,
+                return { sandbox: fr.getAttribute('sandbox'), allow: fr.getAttribute('allow'), ref: fr.getAttribute('referrerpolicy'), src: fr.getAttribute('src'), barOutside: !!viewport && viewport.parentElement === outer && bar.parentElement === outer && !fr.contains(bar) && !viewport.contains(bar) && !!(bar.compareDocumentPosition(viewport) & Node.DOCUMENT_POSITION_FOLLOWING), bar: bar.textContent + ' ' + (bar.title || ''),
                     off: !!bar.querySelector('.artifact-scripts-off'), plainBanner: !!document.querySelector('#artifact-viewer .artifact-linked-notice'), chipHidden: document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden }; })()`);
             assert.equal(f.sandbox, 'allow-scripts allow-forms', `${w}: the frame is sandboxed with allow-scripts and allow-forms (a page's own submit handler runs, task #23398) and nothing else`);
             assert.equal(f.allow, '', `${w}: no device or feature is allowed`);
@@ -138,12 +127,11 @@ const OTHER = 'cd'.repeat(32);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden`), false, `${w}: the Sandboxed chip is back with the plain banner`);
             assert.equal(await frameText(true), null, `${w}: no host frame is left running`);
 
-            // #14783: the same through the ⋯ menu: Run scripts… opens the one confirmation, and on, Turn off scripts turns them off
+            // #14783: the same through the ⋯ menu: Run scripts… allows at once, and on, Turn off scripts turns them off
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
             assert.equal((await text('.artifact-viewer-scripts-item')).trim(), 'Allow scripts', `${w}: the menu offers Run scripts… while they are off`);
             await click('.artifact-viewer-scripts-item');
-            assert.ok(await q('.artifact-scripts-sure'), `${w}: the menu item opens the same confirmation`);
-            await click('.artifact-scripts-go');
+            assert.ok(!(await q('.artifact-scripts-sure')), `${w}: the menu item allows at once, no confirmation`);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, `${w}: on through the menu`, 10000);
             assert.ok(await q('.artifact-viewer-scriptson'), `${w}: the chip shows`);
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
