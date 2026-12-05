@@ -167,6 +167,8 @@ async function createMergesView() {
     const { requestJson } = await importOnce('./request_json.js');
     const { el } = DT;
     let queues = [], queue = '', result = null, error = '', loading = false, generation = 0, changed = () => {};
+    const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
+    let team = '', yours = false;
     const table = DT.tableState();
     const folded = new Set();
     const words = value => markHidden(String(value || ''), { strict: true });
@@ -211,6 +213,10 @@ async function createMergesView() {
             for (const q of queues) { const o = el('option', null, words(q.name)); o.value = q.id; select.append(o); }
             select.value = queue; select.addEventListener('change', () => { queue = select.value; read(); }); label.append(select); bar.append(label);
         }
+        const teams = [...new Set((result?.rows || []).map(r => r.board))].sort();
+        if (team && !teams.includes(team)) team = '';
+        bar.append(FM.filterMenu('merges-team', { name: 'Team', items: [{ key: '', label: 'All' }, ...teams.map(key => ({ key, label: words(key) }))], current: team, onPick: key => { team = key; changed(); } }));
+        bar.append(toolbarToggle('Your requests', yours, on => { yours = on; changed(); }));
         const refresh = el('button', 'btn btn-small', loading ? 'Reading…' : 'Refresh'); refresh.type = 'button'; refresh.disabled = loading || isCloud(); refresh.addEventListener('click', read); bar.append(refresh); host.append(bar);
         const note = text => { const p = el('p', 'queue-tab-note', text); p.setAttribute('role', 'status'); host.append(p); return p; };
         if (loading) { note('Reading approved changes…'); return; }
@@ -219,7 +225,7 @@ async function createMergesView() {
         if (!result) return;
         if (!result.queue.repository.available) note(result.queue.repository.reason || 'The repository could not be read. Commit states are unknown.');
         if (result.capped) note('Showing the newest 200 approved changes. Older changes are not included.');
-        const all = result.rows || [], rows = all.filter(r => !query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query));
+        const all = result.rows || [], rows = all.filter(r => (!team || r.board === team) && (!yours || r.requested_by?.operator === true) && (!query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query)));
         const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`) + ' ' + ['waiting', 'landed', 'released', 'unknown'].map(key => `${all.filter(r => stageKey(r) === key).length} ${words(result.queue.definition?.stages?.[key] || defaults[key])}`).join(' · ')); host.insertBefore(summary, bar);
         const ranks = new Map((result.releases || []).map((g, i) => [`${g.state}:${g.version}`, i]));
         rows.sort((a, b) => (ranks.get(group(a)) ?? 999) - (ranks.get(group(b)) ?? 999));
