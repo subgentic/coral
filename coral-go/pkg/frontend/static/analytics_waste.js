@@ -24,7 +24,7 @@ export function wasteModel(data) {
 }
 
 export const WASTE_PAGE = 50; // the agents a first draw, and each Show more, adds (300 rows were 11,037 px, #24406)
-const state = { table: tableState(), seq: 0, shown: WASTE_PAGE };
+const state = { table: tableState(), seq: 0, shown: WASTE_PAGE, key: '' };
 const num = v => (v === null ? NOT_REPORTED : String(v));
 
 function say(host, text, role) {
@@ -82,7 +82,8 @@ export async function showWaste(host, period) {
     } catch { data = null; }
     if (mine !== state.seq) return;
     if (!data) { say(host, 'The waste figures could not be read. Refresh to try again.', 'status'); return; }
-    state.shown = WASTE_PAGE;
+    const key = `${period}|${team}`; // the 15 s refresh keeps the agents Show more added; a new range or team starts at the first page
+    if (key !== state.key) { state.key = key; state.shown = WASTE_PAGE; }
     const draw = () => host.replaceChildren(wasteCard(data, draw));
     draw();
 }
