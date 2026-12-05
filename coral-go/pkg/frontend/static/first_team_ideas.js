@@ -45,7 +45,7 @@ function decorateHeader() {
 // so ordinary chats and the startup graph need no first-team dependency.
 function syncPreparing(chat) {
     const row = state.liveSessions.find(s => s.session_id === state.currentSession?.session_id) || state.currentSession;
-    const preparing = isFirstTeamChat() && !row?.sleeping && !row?.not_started && !chat.querySelector('.assistant, .chat-needs-input');
+    const preparing = isFirstTeamChat() && !row?.sleeping && !row?.not_started && !chat.querySelector('.assistant, .chat-needs-input, .chat-load-error');
     let empty = chat.querySelector(':scope > .chat-empty');
     if (!preparing) {
         if (empty?.querySelector('.chat-empty-title')?.textContent === 'Your Orchestrator is getting ready…') empty.remove();
