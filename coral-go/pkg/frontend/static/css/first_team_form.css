@@ -10,7 +10,24 @@
 .first-team-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 10px; }
 .first-team-facts dd { margin:0; overflow-wrap:anywhere; }
 .first-team-error { color:var(--error); overflow-wrap:anywhere; }
-.first-team-command, .first-team-starts { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.first-team-command { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .first-team-command code { min-width:0; overflow-wrap:anywhere; }
 .first-team-install h3 { font-size:var(--fs-base); margin:0; }
 @media (max-width:600px) { .first-team-command { align-items:flex-start; flex-direction:column; } .first-team-content .btn { min-height:var(--control-touch-height,44px); } }
+/* "Start the team on" (task #24512): radio options, a circle with a dot and the name; the chosen one is a filled dot, never a filled button. */
+.first-team-starts { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; min-width:0; }
+.first-team-starts-label { color:var(--text-secondary); font-size:var(--fs-base); }
+.first-team-options { display:flex; flex-wrap:wrap; gap:4px 20px; }
+.first-team-content .first-team-option { display:inline-flex; align-items:center; gap:8px; min-height:30px; margin:0; padding:0 4px 0 0; border:0; border-radius:var(--radius-md); background:none; color:var(--text-primary); font:inherit; font-size:var(--fs-md); cursor:pointer; box-shadow:none; }
+.first-team-content .first-team-option:hover { background:none; color:var(--text-primary); }
+.first-team-content .first-team-option:hover .first-team-radio { border-color:var(--accent); }
+.first-team-content .first-team-option:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.first-team-radio { flex:none; box-sizing:border-box; width:16px; height:16px; border:1.5px solid var(--text-muted); border-radius:50%; display:inline-grid; place-items:center; }
+.first-team-option[aria-checked="true"] .first-team-radio { border-color:var(--accent); }
+.first-team-option[aria-checked="true"] .first-team-radio::after { content:""; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+@media (max-width:600px), (pointer:coarse) { .first-team-content .first-team-option { min-height:var(--control-touch-height,44px); } }
+/* Launch is the row's one primary button (task #24512; as a permission's Allow), and it sits under the text, at the left, at every width. */
+.needs-ledger .nl-actions .first-team-go:not(:disabled) { background:var(--accent-dim); border-color:var(--accent-dim); color:var(--text-on-accent); }
+.needs-ledger .nl-actions .first-team-go:not(:disabled):hover { background:color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); border-color:color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); color:var(--text-on-accent); }
+.needs-ledger .nl-actions .inbox-welcome-actions:has(> .first-team-go) { justify-content:flex-start; margin:0; }
+.needs-ledger .nl-actions .inbox-welcome-actions > .first-team-go { order:0; width:auto; padding-inline:16px; }
