@@ -1,5 +1,5 @@
 // Codex's hooks question (#6409, Security's #6408 rank 4, from the phone first-run walk #6383): a new Codex agent that Coral starts stops on "Hooks need review" until the person answers, and the first message was
-// written into a refusal (409 codex_hooks_review_pending). Now: the agent opens on that question (its card is the chat's content, not "No messages yet"), the box under it says "Answer Codex's question about Coral's hooks first"
+// written into a refusal (409 codex_hooks_review_pending). Now: the agent opens on that question (its card is the chat's content, not "No messages yet"), the box under it says "Answer Codex's hooks question first"
 // while it is open and has its own words back when it is answered (or for another agent), a message sent meanwhile is still refused by the server and the 409's words show as they did, nothing is answered for the person,
 // and the New Agent step says once, when Codex is chosen on this computer, that Codex will ask. At 1280 and 390 px. A stand-in terminal lives in the page's fetch (the server side is in human_send_test.go).
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
@@ -34,7 +34,7 @@ const HOOKS = { question: 'Hooks need review: 3 hooks are new or changed', optio
                     if (/\\/api\\/sessions\\/live\\/codex-q[^/?]*\\/chat\\?/.test(u)) return inner(url, opts).then(async r => { const d = await r.clone().json().catch(() => null); if (!d) return r;
                         if (window.__term.open) d.prompt_options = ${JSON.stringify(HOOKS)}; d.pending = null; return new Response(JSON.stringify(d), { status: r.status, headers: { 'content-type': 'application/json' } }); });
                     if (/\\/api\\/sessions\\/live\\/[^/?]+\\/send(?:\\?|$)/.test(u) && (opts.method || 'GET') === 'POST') { window.__term.sends++;
-                        return json(409, { code: 'codex_hooks_review_pending', error: "Answer Codex's question about Coral's hooks above first: your message was not sent. Trust them only if you want them to run outside Codex's sandbox.", not_sent: true }); }
+                        return json(409, { code: 'codex_hooks_review_pending', error: "Answer Codex's hooks question above first: your message was not sent. Trust them only if you want them to run outside Codex's sandbox.", not_sent: true }); }
                     return inner(url, opts);
                 };
                 return true; })()`);
@@ -45,7 +45,7 @@ const HOOKS = { question: 'Hooks need review: 3 hooks are new or changed', optio
             const open1 = await ev(`(() => ({ card: document.querySelector('#live-history-messages .chat-needs-input')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) || '', empty: !!document.querySelector('#live-history-messages .chat-empty'), ph: document.getElementById('command-input').placeholder }))()`);
             check(`${tag}: the agent opens on the question: its card shows the three choices, not "No messages yet"`, /Review hooks/.test(open1.card) && /Trust all and continue/.test(open1.card) && /Continue without trusting/.test(open1.card) && !open1.empty, JSON.stringify(open1));
             await waitFor(`/Answer Codex/.test(document.getElementById('command-input').placeholder)`, 'the box saying so', 6000);
-            const want = mobile ? "Answer Codex's hooks question first" : "Answer Codex's question about Coral's hooks first";
+            const want = "Answer Codex's hooks question first";
             check(`${tag}: the box says to answer it first`, (await ev(`document.getElementById('command-input').placeholder`)) === want, await ev(`document.getElementById('command-input').placeholder`));
 
             const hint = () => ev(`(() => { const h = document.getElementById('composer-hooks-hint'), i = document.getElementById('command-input'); const ids = (i.getAttribute('aria-describedby') || '').split(/\\s+/).filter(Boolean);
@@ -53,14 +53,14 @@ const HOOKS = { question: 'Hooks need review: 3 hooks are new or changed', optio
             const boxW = await ev(`document.getElementById('command-input').getBoundingClientRect().width / document.querySelector('.command-pane-body').getBoundingClientRect().width`);
             check(`${tag}: the box keeps its width beside the line (on a phone it was squeezed into a column)`, boxW >= 0.5, String(boxW));
             const hk = await hint();
-            check(`${tag}: the instruction is also a visible line, and the box is described by it (not the placeholder only)`, hk.shown && hk.text === "Answer Codex's question about Coral's hooks first" && hk.described.includes(hk.text), JSON.stringify(hk));
+            check(`${tag}: the instruction is also a visible line, and the box is described by it (not the placeholder only)`, hk.shown && hk.text === "Answer Codex's hooks question first" && hk.described.includes(hk.text), JSON.stringify(hk));
 
             // a message typed anyway is refused by the server and the refusal shows (the 409 stays); nothing was answered for the person
             await ev(`(() => { const i = document.getElementById('command-input'); i.value = 'hello'; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); return true; })()`);
             await ev(`document.getElementById('command-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); true`);
             await waitFor(`(document.getElementById('composer-error') && !document.getElementById('composer-error').hidden)`, 'the refusal', 6000);
             const sent = await ev(`({ sends: window.__term.sends, err: document.querySelector('#composer-error .composer-error-text').textContent, draft: document.getElementById('command-input').value })`);
-            check(`${tag}: a message sent meanwhile is refused (409) and its words show; the draft stays; no answer was sent`, sent.sends === 1 && /Answer Codex's question about Coral's hooks/.test(sent.err) && sent.draft === 'hello', JSON.stringify(sent));
+            check(`${tag}: a message sent meanwhile is refused (409) and its words show; the draft stays; no answer was sent`, sent.sends === 1 && /Answer Codex's hooks question/.test(sent.err) && sent.draft === 'hello', JSON.stringify(sent));
 
             // answered: the question goes from the screen, and the box has its own words back
             await ev(`window.__term.open = false; true`);
