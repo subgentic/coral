@@ -27,6 +27,8 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
                 name.before(cell); name.classList.remove('ir-mode-field');
                 for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); if (node !== name) cell.append(document.createTextNode(' ')); cell.append(node); }
                 if (m.modeNote) cell.dataset.note = m.modeNote; // a group head's count on its one Compact line, where its context line is not drawn (task #24519)
+                // the count is generated content: say it in the name's label too, so a screen reader hears it on the one-line row
+                if (m.modeNote) name.setAttribute('aria-label', `${name.getAttribute('aria-label') || name.textContent.trim()}, ${m.modeNote}`);
             }
             const id = result.row.querySelector('.ir-name > .ir-id');
             if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); }
