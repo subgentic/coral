@@ -21,3 +21,8 @@
     :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-mode-namecell { flex-wrap: wrap; }
     :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-mode-namecell > .ir-title-meta { flex: 1 0 100%; max-width: 100%; margin-left: 0; }
 }
+
+/* Operator #24559: descriptions stay one line, even with long goal names or messages. */
+:root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-title-meta .ir-refs { min-width: 0; overflow: hidden; white-space: nowrap; }
+:root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-goal-named { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-quote-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
