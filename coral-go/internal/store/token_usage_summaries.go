@@ -88,7 +88,7 @@ func (s *TokenUsageStore) GetUsageSummaryBoard(ctx context.Context, since string
 	var summaries []UsageSummary
 	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
 	query := `SELECT agent_type,
-	          COALESCE(SUM(input_tokens), 0) as input_tokens,
+	          COALESCE(SUM(` + newInputSQL + `), 0) as input_tokens,
 	          COALESCE(SUM(output_tokens), 0) as output_tokens,
 	          COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
 	          COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
@@ -119,7 +119,7 @@ func (s *TokenUsageStore) GetUsageSummaryByModelBoard(ctx context.Context, since
 	summaries := []ModelUsageSummary{}
 	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
 	query := `SELECT agent_type, COALESCE(model, '') as model,
-	          COALESCE(SUM(input_tokens), 0) as input_tokens,
+	          COALESCE(SUM(` + newInputSQL + `), 0) as input_tokens,
 	          COALESCE(SUM(output_tokens), 0) as output_tokens,
 	          COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
 	          COALESCE(SUM(cache_write_tokens), 0) as cache_write_tokens,
@@ -144,12 +144,21 @@ func (s *TokenUsageStore) GetUsageSummaryByAgent(ctx context.Context, since stri
 
 // GetUsageSummaryByAgentBoard is GetUsageSummaryByAgent for one board (the board a row was recorded on, else the session's own); board "" is every board (#7525).
 func (s *TokenUsageStore) GetUsageSummaryByAgentBoard(ctx context.Context, since, board string) ([]AgentUsageSummary, error) {
-	return s.GetUsageSummaryByAgentBoardUntil(ctx, since, "", board)
+	return s.usageSummaryByAgentBoard(ctx, since, "", board, false)
 }
 
 // GetUsageSummaryByAgentBoardUntil is GetUsageSummaryByAgentBoard for a window that ends: rows recorded at or after until (in the series' own form, 2006-01-02T15:04:05, which sorts before every
 // stamp of that second) are left out; until "" is no end (#8235).
+// Its input is as recorded (Spend's tokens are gross, and add up to its own total); the Cost table's By agent takes Codex's cached part out (task #24401).
 func (s *TokenUsageStore) GetUsageSummaryByAgentBoardUntil(ctx context.Context, since, until, board string) ([]AgentUsageSummary, error) {
+	return s.usageSummaryByAgentBoard(ctx, since, until, board, true)
+}
+
+func (s *TokenUsageStore) usageSummaryByAgentBoard(ctx context.Context, since, until, board string, gross bool) ([]AgentUsageSummary, error) {
+	inputExpr := newInputOf("t.")
+	if gross {
+		inputExpr = "t.input_tokens"
+	}
 	var summaries []AgentUsageSummary
 	rel, args := usageRelation(ctx, s.db.Reader(), since, until)
 	if until == "" { // no end: the summary does not look at when in its window a row was recorded
@@ -162,7 +171,7 @@ func (s *TokenUsageStore) GetUsageSummaryByAgentBoardUntil(ctx context.Context, 
 	          t.agent_type, COALESCE(NULLIF(t.board_name, ''), ls.board_name) as board_name,
 	          COALESCE(ls.agent_name, '') as folder,
 	          COALESCE(ls.working_dir, '') as working_dir,
-	          COALESCE(SUM(t.input_tokens), 0) as input_tokens,
+	          COALESCE(SUM(` + inputExpr + `), 0) as input_tokens,
 	          COALESCE(SUM(t.output_tokens), 0) as output_tokens,
 	          COALESCE(SUM(t.cache_read_tokens), 0) as cache_read_tokens,
 	          COALESCE(SUM(t.cache_write_tokens), 0) as cache_write_tokens,
@@ -233,7 +242,7 @@ func (s *TokenUsageStore) GetUsageSummaryByBranchBoard(ctx context.Context, sinc
 	          COALESCE(MAX(gs.pr_number), 0) as pr_number,
 	          COALESCE(MAX(gs.remote_url), '') as remote_url,
 	          COALESCE(MAX(t.board_name), '') as board_name,
-	          COALESCE(SUM(t.input_tokens), 0) as input_tokens,
+	          COALESCE(SUM(` + newInputOf("t.") + `), 0) as input_tokens,
 	          COALESCE(SUM(t.output_tokens), 0) as output_tokens,
 	          COALESCE(SUM(t.cache_read_tokens), 0) as cache_read_tokens,
 	          COALESCE(SUM(t.cache_write_tokens), 0) as cache_write_tokens,
@@ -299,7 +308,7 @@ func mergeCleanedBranches(in []BranchUsageSummary) []BranchUsageSummary {
 func (s *TokenUsageStore) GetUsageSummaryByBoard(ctx context.Context, since string) ([]BoardUsageSummary, error) {
 	rel, args := usageCoarseRelation(ctx, s.db.Reader(), since)
 	query := `SELECT COALESCE(NULLIF(t.board_name, ''), ls.board_name, '') as board_name,
-	          COALESCE(SUM(t.input_tokens), 0) as input_tokens,
+	          COALESCE(SUM(` + newInputOf("t.") + `), 0) as input_tokens,
 	          COALESCE(SUM(t.output_tokens), 0) as output_tokens,
 	          COALESCE(SUM(t.cache_read_tokens), 0) as cache_read_tokens,
 	          COALESCE(SUM(t.cache_write_tokens), 0) as cache_write_tokens,

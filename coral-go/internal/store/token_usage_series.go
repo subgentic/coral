@@ -111,7 +111,7 @@ func (s *TokenUsageStore) GetUsageTimeSeries(ctx context.Context, since string, 
 
 // GetUsageTimeSeriesBoard is GetUsageTimeSeries for one board (the board each row was recorded on); board "" is every board (#7525).
 func (s *TokenUsageStore) GetUsageTimeSeriesBoard(ctx context.Context, since string, interval string, board string) ([]TimeSeriesBucket, error) {
-	grouped, err := s.GetUsageTimeSeriesGrouped(ctx, TimeSeriesQuery{Since: since, Interval: interval, Board: board})
+	grouped, err := s.GetUsageTimeSeriesGrouped(ctx, TimeSeriesQuery{Since: since, Interval: interval, Board: board, GrossInput: true})
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +126,7 @@ func (s *TokenUsageStore) GetUsageTimeSeriesBoard(ctx context.Context, since str
 // otherwise); Board "" for every board; GroupBy "" for the one total series, or team, agent, provider or model for a series each.
 type TimeSeriesQuery struct {
 	Since, Until, Interval, Board, GroupBy string
+	GrossInput                             bool    // the input as recorded, Codex's cached part included: Spend's tokens add up with the agents' own, which are gross; the Cost chart takes the cache out (task #24401)
 	Team                                   *string // the page's Team select (#21037): the board a row names, else its session's; a team no row names gives no rows. Board is the older, exact-column filter
 }
 
@@ -188,9 +189,13 @@ func (s *TokenUsageStore) GetUsageTimeSeriesGrouped(ctx context.Context, q TimeS
 	} else {
 		rel, args = usageRelation(ctx, s.db.Reader(), q.Since, q.Until)
 	}
+	inputExpr := newInputOf("u.")
+	if q.GrossInput {
+		inputExpr = "u.input_tokens"
+	}
 	query := `SELECT ` + bucketExpr + ` AS bucket, ` + groupSQL + ` AS grp,
 	          COALESCE(SUM(cost_usd), 0) AS cost_usd,
-	          COALESCE(SUM(input_tokens), 0) AS input_tokens,
+	          COALESCE(SUM(` + inputExpr + `), 0) AS input_tokens,
 	          COALESCE(SUM(output_tokens), 0) AS output_tokens,
 	          COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
 	          COALESCE(SUM(cache_write_tokens), 0) AS cache_write_tokens,

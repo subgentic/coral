@@ -148,13 +148,18 @@ func (d *DB) refreshTokenUsageHour(ctx context.Context, hour string) error {
 // compared with since as text, so only a since in the rows' own layout has a hour that means the same in text and in time.
 var canonicalSince = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|\+00:00)$`)
 
-// usageCols are the columns of token_usage_all the Cost queries use.
 // newInputSQL is the new (uncached) input of a row, as the Cost views show it. Codex follows OpenAI's meaning: its input_tokens includes the cached tokens (stored that way, so the context
 // and the price math stay right), so the cached part is taken out at read time, or "New input tokens" counts cache as input and cache looks like nothing beside it (task #24401). Claude and
 // agy report the uncached input alone (an agy row has input far below its cache read). Old rows need no rewrite: the rule is the reading's.
 const newInputSQL = `CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END`
 
-const usageCols = `session_id, agent_name, agent_type, team_id, board_name, ` + newInputSQL + ` AS input_tokens, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl') AS source, model`
+// newInputOf is newInputSQL for a query that joins a table with columns of the same names (live_sessions has an agent_type), the usage rows being under the alias prefix p ("u.").
+func newInputOf(p string) string {
+	return "CASE WHEN " + p + "agent_type = 'codex' THEN MAX(" + p + "input_tokens - " + p + "cache_read_tokens, 0) ELSE " + p + "input_tokens END"
+}
+
+// usageCols are the columns of token_usage_all the Cost queries use.
+const usageCols = `session_id, agent_name, agent_type, team_id, board_name, input_tokens, output_tokens, total_tokens, cost_usd, cache_read_tokens, cache_write_tokens, COALESCE(source, 'jsonl') AS source, model`
 
 // usageRelation is the rows a Cost query reads, as a derived table with token_usage_all's columns that those queries use, and min_at and
 // max_at (the earliest and latest recorded_at a row stands for). since "" is no lower bound. It gives:

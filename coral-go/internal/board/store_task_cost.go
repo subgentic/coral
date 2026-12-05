@@ -38,7 +38,7 @@ func (s *Store) computeAndStoreTaskCost(ctx context.Context, project string, tas
 	}
 	err := s.sessionsDB.GetContext(ctx, &costs,
 		`SELECT COALESCE(SUM(cost_usd), 0) AS cost_usd,
-		        COALESCE(SUM(input_tokens), 0) AS input_tokens,
+		        COALESCE(SUM(CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END), 0) AS input_tokens,
 		        COALESCE(SUM(output_tokens), 0) AS output_tokens,
 		        COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
 		        COALESCE(SUM(cache_write_tokens), 0) AS cache_write_tokens
@@ -107,7 +107,7 @@ func (s *Store) GetTaskLiveCost(ctx context.Context, project string, taskID int6
 	}
 	err := s.sessionsDB.GetContext(ctx, &costs,
 		`SELECT COALESCE(SUM(cost_usd), 0) AS cost_usd,
-		        COALESCE(SUM(input_tokens), 0) AS input_tokens,
+		        COALESCE(SUM(CASE WHEN agent_type = 'codex' THEN MAX(input_tokens - cache_read_tokens, 0) ELSE input_tokens END), 0) AS input_tokens,
 		        COALESCE(SUM(output_tokens), 0) AS output_tokens,
 		        COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
 		        COALESCE(SUM(cache_write_tokens), 0) AS cache_write_tokens,
