@@ -41,6 +41,9 @@ func (h *SessionsHandler) startupPromptState(name, agentType, sessionID string) 
 		question := ""
 		if s, ok := parsePromptScreen(screen); ok {
 			question = s.Question
+			if agentType == "codex" && codexHookReview(s) {
+				question = codexHooksReviewSummary()
+			}
 		}
 		return true, reason + "\x00" + question
 	})
@@ -93,7 +96,7 @@ func (h *SessionsHandler) rateLimitNoticeState(name, agentType, sessionID string
 		case ptymanager.CodexRateLimitNoticeOnScreen(screen):
 			return true, rateLimitNoticeSummary
 		case ptymanager.CodexHooksReviewOnScreen(screen): // a restart that changed a hook: the agent has events, so the no-event startup read never looks (#21427)
-			return true, hooksReviewSummary
+			return true, codexHooksReviewSummary()
 		case ptymanager.CodexHooksBrowserOnScreen(screen): // "Review hooks" was taken in the terminal: the browser holds the agent until Esc (task #23578)
 			return true, hooksBrowserSummary
 		case ptymanager.CodexFullAccessConfirmOnScreen(screen): // the second dialog of Codex's own /permissions: Full Access (#21677)

@@ -211,7 +211,7 @@ var (
 	errSendNotConfirmed = &errHumanSend{"not_confirmed", "The agent didn't confirm your message: it may not have been sent. Check its terminal before sending it again."}
 	// An agent whose hook programs are gone (the app it started from was replaced) takes the message but cannot say so: said plainly, not as "may not have been sent" (#6089).
 	errSendHooksGone   = &errHumanSend{"hooks_unreachable", "Coral can't reach this agent's hooks, so it can't tell whether your message arrived. Check the agent's terminal. To fix this, reopen Coral or restart the agent."}
-	errSendHooksReview = &errHumanSend{"codex_hooks_review_pending", "Answer Codex's question about Coral's hooks above first: your message was not sent. Trust them only if you want them to run outside Codex's sandbox."}
+	errSendHooksReview = &errHumanSend{"codex_hooks_review_pending", "Answer Codex's hooks question above first: your message was not sent. Trust them only if you want them to run outside Codex's sandbox."}
 	errSendFullAccess  = &errHumanSend{"codex_full_access_pending", "Answer Codex's Enable full access question above first: your message was not sent. Full access lets the agent change any file and use the network without asking."}
 	errSendBusy        = &errHumanSend{"agent_busy", "Other messages to this agent are still being sent: yours was not sent. Try again in a moment."}
 	// An agent whose CLI has exited and left its pane at a plain shell (Hermes after a first-use setup that failed): the message would be typed into the shell and run as a command (#12425).

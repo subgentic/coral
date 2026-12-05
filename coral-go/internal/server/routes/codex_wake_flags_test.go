@@ -2,9 +2,12 @@ package routes
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/agent"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -95,6 +98,46 @@ func TestWakeOfACodexAgentWithNoSavedSessionStartsANewOne(t *testing.T) {
 				assert.NotContains(t, cmd, " resume ", "a new agent, not a resume of nothing")
 			}
 			assert.Contains(t, cmd, "--sandbox workspace-write -a never", "the permission mode is kept either way")
+		})
+	}
+}
+
+// A real saved-session wake must preserve per-launch trust, not merely the
+// provider's direct command-builder path. Only Coral's configured hashes pass.
+func TestWakeCodexSavedSessionIncludesHookTrustWhenEnabled(t *testing.T) {
+	previousProbe := agent.CodexVersionProbe
+	t.Cleanup(func() { agent.CodexVersionProbe = previousProbe; agent.SetCodexHookTrust(nil) })
+	agent.CodexVersionProbe = func(string) string { return "0.173.0" }
+	for _, enabled := range []bool{true, false} {
+		t.Run(map[bool]string{true: "trusted", false: "switch off"}[enabled], func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("CODEX_HOME", home)
+			tools := t.TempDir()
+			tool := "coral-hook-agentic-state"
+			if runtime.GOOS == "windows" {
+				tool += ".exe"
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(tools, tool), nil, 0700))
+			t.Setenv(agent.HookDirEnv, tools)
+			_, h, term, ss := setupSessionsTestServer(t)
+			agent.SetCodexHookTrust(func() bool { return enabled })
+			const id = "33333333-2222-3333-4444-555555523919"
+			dir := filepath.Join(home, "sessions", "2026", "12", "03")
+			require.NoError(t, os.MkdirAll(dir, 0700))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "rollout-2026-12-03T07-00-00-"+id+".jsonl"), []byte(`{"type":"session_meta"}`+"\n"), 0600))
+			ctx := context.Background()
+			require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: id, AgentType: "codex", AgentName: "coral-go", WorkingDir: t.TempDir()}))
+			require.NoError(t, ss.SetSessionSleeping(ctx, id, true))
+			req := dropAt2(httptest.NewRequest(http.MethodPost, "/api/sessions/live/"+id+"/wake", nil), map[string]string{"sessionID": id})
+			rec := httptest.NewRecorder()
+			h.WakeSession(rec, req)
+			require.Contains(t, rec.Body.String(), `"ok":true`)
+			cmds := term.sentCommands()
+			require.NotEmpty(t, cmds)
+			cmd := cmds[len(cmds)-1]
+			require.Contains(t, cmd, " resume "+id)
+			require.Equal(t, enabled, strings.Contains(cmd, "trusted_hash="), "wake follows the trust switch")
+			require.NotContains(t, cmd, "dangerously-bypass-hook-trust")
 		})
 	}
 }

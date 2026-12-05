@@ -41,6 +41,14 @@ function writeCodex(dir) {
     const api = (method, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ''} })
         .then(async r => ({ status: r.status, data: await r.json().catch(() => null) }))`);
     const guard = await require('./helpers/settings_guard').guardSettings(); // cli_path_codex is put back
+    const codexHome = process.env.CODEX_HOME;
+    assert.ok(codexHome && path.resolve(codexHome).startsWith(path.resolve(os.tmpdir()) + path.sep), 'requires the runner-owned temporary CODEX_HOME');
+    const config = path.join(codexHome, 'config.toml');
+    const oldConfig = fs.existsSync(config) ? fs.readFileSync(config) : null;
+    const plugin = path.join(codexHome, 'plugins/cache/coral-probe/posthog/1.0/hooks');
+    fs.mkdirSync(plugin, { recursive: true });
+    fs.writeFileSync(path.join(plugin, 'codex-hooks.json'), JSON.stringify({ hooks: { PermissionRequest: [{ hooks: [{ type: 'command', command: 'never-executed-shell-probe' }] }] } }));
+    fs.appendFileSync(config, '\n[plugins."posthog@coral-probe"]\nenabled=true\n');
     let launch = null;
     try {
         await Page.enable();
@@ -48,12 +56,13 @@ function writeCodex(dir) {
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
+        await ev(`import((window.__coralStatic || '/static/') + 'settings_core.js').then(m => m.applyTheme('dark')).then(() => true)`);
         await ev(`localStorage.setItem('coral-live-view-mode', 'chat'); true`);
         const put = await api('PUT', '/api/settings', { cli_path_codex: writeCodex(dir) });
         assert.equal(put.status, 200, 'cli_path_codex set: ' + JSON.stringify(put.data));
-        // Coral trusts its own hooks by default (#16008), so Codex shows no review dialog; this card is the one a person sees with the switch off. On Windows the trusted launch also puts <, > and & in a .cmd's arguments, which cmd.exe reads as redirects and a second command, so the scripted codex.cmd never ran (#16178).
-        const off = await api('PUT', '/api/system/codex-trust-hooks', { trust: false });
-        assert.equal(off.status, 200, 'hook trust switched off: ' + JSON.stringify(off.data));
+        // The shell stand-in displays a third-party review even with Coral's own hooks trusted.
+        const on = await api('PUT', '/api/system/codex-trust-hooks', { trust: true });
+        assert.equal(on.status, 200, 'Coral hook trust enabled: ' + JSON.stringify(on.data));
         launch = await api('POST', '/api/sessions/launch', { working_dir: work, agent_type: 'codex', display_name: 'Codex Dialog' });
         assert.ok(launch.data && launch.data.session_id, 'launched: ' + JSON.stringify(launch));
         const { session_id: sid, session_name: name } = launch.data;
@@ -68,11 +77,19 @@ function writeCodex(dir) {
         assert.equal(card.detail, '2 hooks are new or changed. Hooks can run outside the sandbox after you trust them.', 'its text under it');
         assert.deepEqual(card.headings, ['H3:Hooks need review'], 'one heading, an h3 under the session name (h2)');
         assert.ok(card.options.includes('Review hooks') && card.options.includes('Trust all and continue'), 'the options: ' + JSON.stringify(card.options));
+        await waitFor(`document.querySelector('#live-history-messages .cni-note')?.textContent.includes('posthog')`, 'the API hook_note is visible in the card', 10000);
+        const needs = await api('GET', '/api/needs-you');
+        assert.ok(needs.data.items.some(x => x.id === 'agent:' + sid && /posthog/.test(x.line)), 'Needs you names the plugin at the shell prompt: ' + JSON.stringify(needs.data));
+        await ev(`document.querySelector('#live-history-messages > .chat-needs-input').scrollIntoView({ block: 'center' }); true`);
+        const shots = process.env.CORAL_SCREENSHOT_DIR;
+        if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, 'codex-plugin-hook-1280-dark.png'), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         console.log('PASS codex hooks-review card: the heading on its own line (h3), the text under it, the options');
     } finally {
         const d = launch && launch.data;
         if (d && d.session_id) await api('POST', `/api/sessions/live/${encodeURIComponent(d.session_name)}/kill`, { agent_type: 'codex', session_id: d.session_id }).catch(() => {});
         await guard.restore().catch(e => console.error('settings restore: ' + (e && e.message)));
+        if (oldConfig) fs.writeFileSync(config, oldConfig); else fs.rmSync(config, { force: true });
+        fs.rmSync(path.join(codexHome, 'plugins/cache/coral-probe'), { recursive: true, force: true });
         await client.close();
         fs.rmSync(dir, { recursive: true, force: true });
         fs.rmSync(work, { recursive: true, force: true });

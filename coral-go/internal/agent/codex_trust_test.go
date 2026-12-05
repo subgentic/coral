@@ -1,6 +1,9 @@
 package agent
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -97,5 +100,65 @@ func TestCodexTrustMatchesWhat0172Accepted(t *testing.T) {
 	for _, event := range events {
 		assert.Equal(t, accepted[event], codexHookTrustHash(event, command), event)
 		assert.Contains(t, flag, "'"+codexHookStateKey("darwin", event)+"'={trusted_hash=\""+accepted[event]+"\"}", event)
+	}
+}
+
+func TestCodexWakeAndRestartCarryTheLaunchHookTrust(t *testing.T) {
+	withHookTool(t)
+	previousProbe := CodexVersionProbe
+	t.Cleanup(func() { CodexVersionProbe = previousProbe; codexTrustSwitch.Store(nil) })
+	CodexVersionProbe = func(string) string { return "0.173.0" }
+	for _, enabled := range []bool{true, false} {
+		SetCodexHookTrust(func() bool { return enabled })
+		for _, params := range []LaunchParams{
+			{SessionID: "trust-launch"},
+			{SessionID: "trust-wake", ResumeSessionID: "saved-thread", NoStartPrompt: true},
+			{SessionID: "trust-restart", RestartNote: "\n\nContinue your assigned task."},
+		} {
+			cmd, err := (&CodexAgent{}).LaunchCommand(params)
+			require.NoError(t, err)
+			command, ok := ResolvePowerShellHookCommand("coral-hook-agentic-state")
+			require.True(t, ok)
+			if enabled {
+				for _, event := range codexHookEventsFor("0.173.0") {
+					require.Contains(t, cmd, codexHookTrustHash(event, command), params.SessionID)
+				}
+			} else {
+				require.NotContains(t, cmd, "trusted_hash", params.SessionID)
+			}
+			require.NotContains(t, cmd, "dangerously-bypass-hook-trust")
+		}
+	}
+}
+
+// An app update may move its tools. Every new launch/resume must hash the
+// command it actually installs rather than retain the old app's path/hash.
+func TestCodexResumeTrustRecomputedAfterAppToolsMove(t *testing.T) {
+	withHookTool(t)
+	previousProbe := CodexVersionProbe
+	t.Cleanup(func() { CodexVersionProbe = previousProbe; codexTrustSwitch.Store(nil) })
+	CodexVersionProbe = func(string) string { return "0.174.0" }
+	SetCodexHookTrust(func() bool { return true })
+	before, ok := ResolvePowerShellHookCommand("coral-hook-agentic-state")
+	require.True(t, ok)
+	dir := t.TempDir()
+	tool := "coral-hook-agentic-state"
+	if runtime.GOOS == "windows" {
+		tool += ".exe"
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, tool), nil, 0700))
+	t.Setenv(HookDirEnv, dir)
+	after, ok := ResolvePowerShellHookCommand("coral-hook-agentic-state")
+	require.True(t, ok)
+	require.NotEqual(t, before, after)
+	for _, resume := range []string{"", "saved-thread"} {
+		cmd, err := (&CodexAgent{}).LaunchCommand(LaunchParams{SessionID: "moved-app", ResumeSessionID: resume})
+		require.NoError(t, err)
+		for _, event := range codexHookEventsFor("0.174.0") {
+			require.Contains(t, cmd, codexHookTrustHash(event, after))
+			require.NotContains(t, cmd, codexHookTrustHash(event, before))
+		}
+		require.NotContains(t, cmd, "posthog")
+		require.NotContains(t, cmd, "bypass-hook-trust")
 	}
 }

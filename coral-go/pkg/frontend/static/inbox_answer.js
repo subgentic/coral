@@ -94,7 +94,8 @@ async function readAsk(s) {
     const po = reply.prompt_options;
     const onlyReject = !!(po && po.only_reject) || !!(reply.pending && reply.pending.input && reply.pending.input.only_reject === true);
     const unreadable = !!(po && po.unreadable) || !!(reply.pending && reply.pending.input && reply.pending.input.unreadable === true);
-    const none = { ask: '', picks: [], onlyReject, unreadable };
+    const hookNote = stepClean(po && po.hook_note).slice(0, 600);
+    const none = { ask: '', picks: [], onlyReject, unreadable, hookNote };
     if (unreadable) return none; // not read in full: no answer of any kind on a row, and none of the request drawn as if it were the request (#15501)
     if (!po || po.multi) return none;
     if ((po.review || []).length) { // the last step of a multi-question dialog, "Ready to submit your answers?": the row can take it, since a Submit sends only what the person already chose (#11981)
@@ -125,7 +126,7 @@ async function readAsk(s) {
     const autoBlockAt = permission && typeof po.auto_block_at === 'string' ? po.auto_block_at : ''; // when Claude Code's own timer blocks the request by itself (#15140)
     const targetNote = permission && typeof po.target_note === 'string' ? stepClean(po.target_note).slice(0, 240) : '';
     const tool = permission && typeof po.title === 'string' ? (stepClean(po.title).match(/^(bash|shell|sh|zsh|powershell|pwsh|cmd|terminal) command$/i) || [])[1] || '' : ''; // the agent's own name for the tool ('Bash command'): the row's title echoes only a fixed list of shell words; any other name an MCP tool or a prompt chose is 'a command' (#20001, Security)
-    return picks.length >= 1 && picks.length <= MAX_CHOICES ? { ask: String(po.ask_id || ''), picks, onlyReject, held, question: stepClean(po.question).slice(0, 120), target, targetNote, autoBlockAt, tool } : { ...none, target, targetNote, autoBlockAt, tool };
+    return picks.length >= 1 && picks.length <= MAX_CHOICES ? { ask: String(po.ask_id || ''), picks, onlyReject, held, hookNote, question: stepClean(po.question).slice(0, 120), target, targetNote, autoBlockAt, tool } : { ...none, target, targetNote, autoBlockAt, tool };
 }
 
 /** The agent's whole question for a row's Show all (#14637): what the chat card says, as one clean line, up to 4096 characters; '' when the read is refused or the agent asks nothing now. Read on the click only. */

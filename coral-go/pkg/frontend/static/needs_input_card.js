@@ -221,7 +221,7 @@ function needsInputHtml(info, session) {
     const refuses = o => o.kind === "reject" || (o.kind !== "allow_once" && o.kind !== "allow_always" && REFUSAL_WORDS.test(String(o.label || ""))); // the server's parsed kind decides; the words only where it has none
     const onlyReject = info.kind === "permission" && (inp.only_reject === true || info.screen?.only_reject === true);
     if (onlyReject && info.screen) info = { ...info, screen: { ...info.screen, options: (info.screen.options || []).filter(refuses) } };
-    const onlyRejectNote = String(inp.note || info.screen?.note || "");
+    const onlyRejectNote = String(inp.note || info.screen?.note || info.screen?.po?.hook_note || "");
     const screen = info.screen || {};
     const onScreen = (screen.options || []).length > 0;
     const screenQuestion = onScreen ? (screen.question || "") : "";
@@ -229,7 +229,7 @@ function needsInputHtml(info, session) {
     const name = agentDisplayName(session);
     let kicker = KICKERS[info.kind] || "Needs your input";
     let question = "";
-    let context = "";
+    let context = (onlyReject || screen.po?.hook_note) && onlyRejectNote ? `<div class="cni-context-text cni-note" role="note">${escapeHtml(onlyRejectNote)}</div>` : "";
     let descriptions = {};
 
     let fullLabels = {};
@@ -273,7 +273,6 @@ function needsInputHtml(info, session) {
         const more = typeof inp.more_patterns === "string" ? inp.more_patterns : ""; // "and 2 more patterns": the count of the ones the server did not list (opencode, #11395)
         const screenTarget = info.screen && typeof info.screen.target === "string" ? info.screen.target : ""; // the lines above the screen's question, where the CLI shows what it asks (Codex, agy, Gemini send no tool input)
         const target = markHidden(inp.command || inp.file_path || inp.path || inp.url || inp.query || inp.pattern || patterns.join("\n") || screenTarget || "", { strict: true });
-        if (onlyReject && onlyRejectNote) context += `<div class="cni-context-text cni-note" role="note">${escapeHtml(onlyRejectNote)}</div>`; // why only Reject is offered, in the server's words
         if (inp.description && inp.command) context += `<div class="cni-context-text">${escapeHtml(inp.description)}</div>`;
         // The whole request, as text, wrapped, in a box that scrolls (a keyboard can scroll it once it is long enough to): a command cut short or hidden off to the side is one the person cannot judge (#11395).
         if (target) context += `<pre class="cni-target"${target.length > 160 ? ` tabindex="0" role="region" aria-label="The whole request, scrollable"` : ""}><code>${escapeHtml(target)}</code></pre>`;
