@@ -72,6 +72,11 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await shot(`browse-${width}`);
             assert.ok(width === 1280 ? (w.size[0] === 545 && w.size[1] === 468) : (w.size[0] >= 370 && w.size[1] === 576 || w.size[1] > 400), at + "the window is the mock's frame: " + JSON.stringify(w.size));
             assert.ok(w.role === 'dialog' && w.title === 'Choose a folder' && w.inside && w.recentInSide && w.use && w.cancel && w.crumb && w.filterInBar && w.typedHidden, at + 'the Browse window (path bar with the filter beside it, the typed path behind a press on the path): ' + JSON.stringify(w));
+            // a Recent row with no data-dir (nothing a person can pick) is skipped by the home-folder filter, not a thrown error, and the real rows stay
+            await ev(`window.__errs = []; window.addEventListener('error', e => window.__errs.push(e.message)); const r = document.createElement('div'); r.className = 'dir-browser-recent'; r.textContent = 'no folder'; document.querySelector('#dir-browser-team .dir-browser-recent').parentElement.append(r); true`); await settle(300);
+            assert.deepEqual(await ev(`window.__errs`), [], at + 'a Recent row with no data-dir throws nothing');
+            assert.ok(await ev(`document.querySelectorAll('#dir-browser-team .dir-browser-recent[data-dir]').length`) >= 1, at + 'the recent folders stay beside it');
+            await ev(`document.querySelector('#dir-browser-team .dir-browser-recent:not([data-dir])').remove(); true`);
             if (width === 1280) assert.deepEqual(w.places.slice(0, 1), ['Home'], at + 'Places starts with Home: ' + JSON.stringify(w));
             await shot(`browse-${width}`);
             await ev(`document.querySelector('#dir-browser-team .dir-browser-foot .btn').click(); true`); await settle(300); // Cancel puts the folder back and closes the window
