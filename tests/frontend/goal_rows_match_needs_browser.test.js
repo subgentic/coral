@@ -22,6 +22,15 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         const name = r.querySelector('.ir-title > .ir-name'), words = name.querySelector('.goal-decision-title, .ir-mode-title') || name, cs = getComputedStyle(words), path = r.querySelector('.ir-kind svg path, .ir-kind-goal path');
         const id = [...r.querySelectorAll('.ir-id')].find(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim());
         return { color: cs.color, weight: cs.fontWeight, size: cs.fontSize, fill: path ? getComputedStyle(path).fill : '', stroke: path ? getComputedStyle(path).stroke : '', id: id ? id.textContent.trim() : '', height: Math.round(r.getBoundingClientRect().height) }; })()`);
+    // Where a goal's parts start (left edges, px): the goal's flag and title, its first question row's icon and words, and its Done when line. A question row is the first row after the head
+    // (in the goal's body when bodySel names it) whose words start with "Question".
+    const indent = (sel, bodySel) => ev(`(() => { const heads = [...document.querySelectorAll(${JSON.stringify(sel)})].filter(r => r.getClientRects().length); const h = heads[0]; if (!h) return null;
+        const L = e => e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().left) : null, text = e => e && (e.querySelector('.goal-decision-title, .ir-mode-title') || e);
+        const flag = L(h.querySelector('.ir-kind svg, .ir-kind')), title = L(text(h.querySelector('.ir-title > .ir-name')));
+        let q = null, brief = null; const scope = ${JSON.stringify(bodySel)} ? h.parentElement.querySelector(${JSON.stringify(bodySel || '')}) : null;
+        const after = scope ? [...scope.querySelectorAll('.ir-row, .ir-brief')] : (() => { const out = []; let n = h.nextElementSibling; while (n && !n.matches(${JSON.stringify(sel)})) { out.push(...(n.matches('.ir-row, .ir-brief') ? [n] : []), ...n.querySelectorAll('.ir-row, .ir-brief')); n = n.nextElementSibling; } return out; })();
+        for (const r of after) { if (!r.getClientRects().length) continue; if (r.matches('.ir-brief') && brief == null) { const s = r.querySelector('strong'); brief = L(s || r); } if (!q && r.matches('.ir-row') && /^Question/.test((r.querySelector('.ir-title')?.textContent || '').trim())) q = r; }
+        return { flag, title, qIcon: q ? L(q.querySelector('.ir-kind svg, .ir-kind .material-icons, .ir-kind')) : null, qTitle: q ? L(q.querySelector('.ir-title > .ir-name')) : null, brief, depth: q ? q.dataset.depth : null, step: q ? getComputedStyle(q).getPropertyValue('--ir-step') : null, pad: q ? getComputedStyle(q).paddingLeft : null, cls: q ? q.className : null, hpad: getComputedStyle(h).paddingLeft, hgrid: getComputedStyle(h).gridTemplateColumns, qgrid: q ? getComputedStyle(q).gridTemplateColumns : null, hkind: (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(h.querySelector('.ir-kind')), qkind: q ? (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(q.querySelector('.ir-kind')) : null, hsel: (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(h.querySelector('.ir-sel')) }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `['coral.inbox.tab', 'coral-inbox-group-mode', 'coral-inbox-needs-filters', 'coral-inbox-goals-filters'].forEach(k => localStorage.removeItem(k));` });
@@ -53,6 +62,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('#group-table-view .needs-ledger .nl-group-head.nl-goal').length >= 3`, `${label}: the Needs you goal heads`, 15000); await settle(400);
             const needs = await look('#group-table-view .needs-ledger .nl-group-head.nl-goal');
+            const needsIndent = await indent('#group-table-view .needs-ledger .nl-group-head.nl-goal', null);
             await shot(`goal-rows-needs-${slug}`);
             // the Goals list, Active picked (the default)
             await ev(`import((window.__coralStatic || '/static/') + 'inbox_sidebar.js').then(m => m.openInboxGroup('goals')).then(() => true)`);
@@ -68,6 +78,12 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 check(`${label}: no goal number is drawn, as on Needs you`, !goal.id && !needs.id, JSON.stringify({ goals: goal.id, needs: needs.id }));
                 check(`${label}: the row is as tall as a Needs you goal head`, Math.abs(goal.height - needs.height) <= 4, `${goal.height} vs Needs you ${needs.height}`);
             }
+            // the question under a goal is indented, as in Needs you (the Operator's review of task #24522: "not seeing a proper indentation for the question"): its icon and its words start under
+            // the goal's title, not under the goal's flag, and the Done when line starts there too.
+            const gi = await indent('#group-table-view .goal-decision-head', '.goal-decision-body');
+            check(`${label}: the question's icon starts under the goal's title, not its flag`, !!gi && gi.qIcon >= gi.title - 6, JSON.stringify(gi));
+            check(`${label}: the question's words start right of the goal's title, as in Needs you`, !!gi && !!needsIndent && gi.qTitle - gi.title >= 16 && Math.abs((gi.qTitle - gi.title) - (needsIndent.qTitle - needsIndent.title)) <= 40, JSON.stringify({ goals: gi, needs: needsIndent }));
+            check(`${label}: Done when starts under the goal's title`, !!gi && gi.brief != null && gi.brief >= gi.title - 6, JSON.stringify(gi));
             const shown = await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-head')].filter(r => r.getClientRects().length).length`);
             const count = await ev(`(() => { const e = [...document.querySelectorAll('#group-table-view *')].find(e => e.children.length === 0 && /\\d+ goals? · \\d+ active/.test(e.textContent)); return e ? e.textContent.trim() : ''; })()`);
             check(`${label}: the header counts the rows shown`, count === `${shown} goals · ${shown} active`, `"${count}" over ${shown} rows`);

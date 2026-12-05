@@ -93,3 +93,12 @@ button.goal-section { cursor: pointer; }
 .goal-decision-tracker .empty-state { padding: 56px 16px; text-align: center; align-items: center; }
 .goal-decision-tracker .empty-state-line { max-width: 420px; margin: 0 auto 14px; }
 .ir-row.ir-mode-phone.gl-goal-row .ir-mode-phone-meta { gap: 8px; } /* its state and team spaced as a Needs you head's (task #24522) */
+/* A goal's own rows (its Done when, tasks, questions and files) are indented under it as a Needs you goal's questions are (the Operator's review of task #24522: "not seeing a proper indentation for the question"):
+   one step is the row's icon column, so a child's icon starts under the goal's title on a phone too (where the list's step is 16 px). In Compact the rows keep one column grid (#24443: the status,
+   tasks and team columns line up across a goal and its rows), so the indent is inside the row: the icon and the words move in by the depth, and Done when starts with them (the row's 12 px and
+   the grid's empty first column's 12 px gap, then the step). */
+.ir-modes:not(.ir-list-modes) .goal-decision-body { --ir-step: 28px; }
+@media (min-width: 768px) {
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row > .ir-kind, :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row .ir-title > .ir-name { margin-inline-start: calc(var(--ir-depth, 0) * var(--ir-step)); }
+    :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body > .ir-brief { padding-inline-start: calc(24px + var(--ir-depth, 1) * var(--ir-step)); }
+}
