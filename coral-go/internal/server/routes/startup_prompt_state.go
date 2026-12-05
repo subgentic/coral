@@ -41,6 +41,9 @@ func (h *SessionsHandler) startupPromptState(name, agentType, sessionID string) 
 		question := ""
 		if s, ok := parsePromptScreen(screen); ok {
 			question = s.Question
+			if name := codexDialogName(s); agentType == "codex" && name != "" {
+				question = name // the agent's row names the dialog as its chat card does (task #24510)
+			}
 		}
 		return true, reason + "\x00" + question
 	})
