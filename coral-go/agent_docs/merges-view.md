@@ -24,4 +24,23 @@ coral-board merges edit <id> [same options]
 
 Only the Operator, or an Orchestrator, can list, show, create or edit (a queue's view carries other teams' task titles), and an Orchestrator does so only when the Operator asked for a queue: do not create one on your own. The folder must be in a repository a team's agents work in; Coral stores that repository's root. An Orchestrator's queue takes its own team's tasks only (none named means its own); only the Operator adds other teams. Each create or edit is posted to the teams the queue covers, with who did it. `edit` changes what you name and leaves the rest; `--stage waiting=` (an empty word) puts that word back to its default, and `--teams ""` means every team again.
 
-API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`. None of them goes through Coral Hub.
+## The batch record (for the agent that lands changes)
+
+Git and the review rounds cannot say what order changes go in, which batch a change was tested in, or why one was sent back. The landing agent (DevOps) records that, so the Merges view can show it. A queue holds **batches**: number 1, 2, 3, each with a state (`building`, `testing`, `passed`, `failed`, `landed`), the **tested head** and the CI **run**.
+
+```
+coral-board merges batch start <queue> [--run REF]            # opens the next batch
+coral-board merges batch add <queue> <batch> <task...> [--base SHA]   # tasks in the order they should land; --base is the commit they were submitted on
+coral-board merges batch tested <queue> <batch> --head SHA [--run REF] [--result pass|fail|testing] [--note TEXT]
+coral-board merges batch landed <queue> <batch>               # only a passed batch lands
+coral-board merges send-back <queue> <task> --reason TEXT     # a task leaves the queue, with why
+coral-board merges order <queue> <task...>                    # these tasks first, in this order
+```
+
+A flow: `batch start`, `batch add` the approved tasks, `batch tested --result testing --head <sha> --run <link>` when the run starts, `--result pass` or `fail` when it ends, `batch landed` after the merge. A task that goes red is sent back with `send-back`; adding it to a later batch clears that. Landing itself is never typed: the row's `landed` still comes from git.
+
+Who may write: the Operator, an Orchestrator of a team the queue covers, or an agent the queue lists as a mover (`--movers`) that is on a covered team. Tasks must be on a covered team's board (the Operator may name any). Each start, test result, landing and send-back is posted to the teams the queue covers.
+
+In `GET /api/merges` each row also has: `place` (1-based place in the queue: ordered tasks first, then oldest approval first; null when sent back), `batch` (`number`, `state`, `tested_head`, `run`, `result`, `note`; null when in none), `base`, `sent_back` (`reason`, `by`, `at`; null otherwise) and `requested_by` (`name` of the task's creator and whether that is the Operator). A task that was sent back is listed even though its review round is no longer approved (at most 50 such rows). The queue carries `batches` (the last 50) with their `task_ids`.
+
+API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. None of them goes through Coral Hub.

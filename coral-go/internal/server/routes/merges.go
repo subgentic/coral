@@ -5,6 +5,7 @@ import (
 	"github.com/subgentic/coral/internal/gitutil"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -62,6 +63,27 @@ type mergesRelease struct {
 	Version string `json:"version,omitempty"`
 }
 
+// mergesRequester is who asked for the task: its creator, and whether that is the Operator (the Merges view's Your requests filter).
+type mergesRequester struct {
+	Name     string `json:"name"`
+	Operator bool   `json:"operator"`
+}
+
+type mergesBatchRef struct {
+	Number     int    `json:"number"`
+	State      string `json:"state"`
+	TestedHead string `json:"tested_head"`
+	Run        string `json:"run"`
+	Result     string `json:"result"` // pass, fail, testing or "" (not tested yet)
+	Note       string `json:"note"`
+}
+
+type mergesSentBack struct {
+	Reason string `json:"reason"`
+	By     string `json:"by"`
+	At     string `json:"at"`
+}
+
 type mergesRow struct {
 	TaskID       int64                `json:"task_id"`
 	Title        string               `json:"title"`
@@ -73,6 +95,11 @@ type mergesRow struct {
 	ApprovedHead string               `json:"approved_head"`
 	Landed       mergesLanded         `json:"landed"`
 	Release      mergesRelease        `json:"release"`
+	RequestedBy  mergesRequester      `json:"requested_by"`
+	Place        *int                 `json:"place"`     // 1-based place in the queue; null for a task sent back
+	Batch        *mergesBatchRef      `json:"batch"`     // the batch it is in, with its tested head and run; null when in none
+	Base         string               `json:"base"`      // the commit it was submitted on, when the landing agent recorded it
+	SentBack     *mergesSentBack      `json:"sent_back"` // set when it was sent back out of the queue
 }
 
 // Merges answers GET /api/merges?queue=<id>: the queue's definition and its rows, from every team it covers. No queue exists until the Operator asks for one: then queue is null and queues empty. Without ?queue the
@@ -134,20 +161,146 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			next = landedcommits.NextVersion(t)
 		}
 	}
+	entries, err := h.bs.MergeEntriesOf(ctx0, q.ID)
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	batches, err := h.bs.MergeBatchesOf(ctx0, q.ID)
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	byTask := map[int64]board.MergeEntry{}
+	for _, e := range entries {
+		byTask[e.TaskID] = e
+	}
+	byNumber := map[int]board.MergeBatch{}
+	for _, b := range batches {
+		byNumber[b.Number] = b
+	}
 	rows := make([]mergesRow, 0, len(approved))
+	have := map[int64]bool{}
 	for _, m := range approved {
-		row := mergesRow{TaskID: m.TaskID, Title: m.Title, Board: m.Board, Author: m.Author, Reviewers: m.Reviewers, ApprovedAt: m.ApprovedAt, ApprovedHead: m.Head}
+		have[m.TaskID] = true
+		row := mergesRow{TaskID: m.TaskID, Title: m.Title, Board: m.Board, Author: m.Author, Reviewers: m.Reviewers, ApprovedAt: m.ApprovedAt, ApprovedHead: m.Head,
+			RequestedBy: requester(m.CreatedBy)}
 		if row.Reviewers == nil {
 			row.Reviewers = []board.MergeVerdict{}
 		}
 		if m.GoalID != 0 {
 			row.Goal = &mergesGoal{ID: m.GoalID, Title: m.GoalTitle}
 		}
+		if e, ok := byTask[m.TaskID]; ok {
+			applyEntry(&row, e, byNumber, m.ApprovedAt)
+		}
 		h.classify(ctx, &row, repo, root, ref, next)
 		rows = append(rows, row)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams}, "queues": list,
-		"next_version": next, "releases": mergesGroups(rows), "rows": rows, "capped": capped})
+	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
+	var backIDs []int64
+	for _, e := range entries {
+		if e.SentBack && !have[e.TaskID] && slices.Contains(teams, e.Board) && len(backIDs) < MergesMaxSentBack {
+			backIDs = append(backIDs, e.TaskID)
+		}
+	}
+	if len(backIDs) > 0 {
+		briefs, err := h.bs.MergeTaskBriefs(ctx0, backIDs)
+		if err != nil {
+			errInternalServer(w, err.Error())
+			return
+		}
+		for _, id := range backIDs {
+			t, ok := briefs[id]
+			if !ok {
+				continue
+			}
+			row := mergesRow{TaskID: id, Title: t.Title, Board: t.Board, Author: t.Author, Reviewers: []board.MergeVerdict{}, RequestedBy: requester(t.CreatedBy),
+				Landed: mergesLanded{State: landedcommits.No}, Release: mergesRelease{State: "none"}}
+			if t.GoalID != 0 {
+				row.Goal = &mergesGoal{ID: t.GoalID, Title: t.GoalTitle}
+			}
+			applyEntry(&row, byTask[id], byNumber, "")
+			rows = append(rows, row)
+		}
+	}
+	setPlaces(rows, byTask)
+	queued := make([]mergesRow, 0, len(rows))
+	for _, r := range rows {
+		if r.SentBack == nil {
+			queued = append(queued, r)
+		}
+	}
+	if batches == nil {
+		batches = []board.MergeBatch{}
+	}
+	if len(batches) > MergesMaxBatches {
+		batches = batches[len(batches)-MergesMaxBatches:]
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches}, "queues": list,
+		"next_version": next, "releases": mergesGroups(queued), "rows": rows, "capped": capped})
+}
+
+// MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.
+const (
+	MergesMaxSentBack = 50
+	MergesMaxBatches  = 50
+)
+
+func requester(createdBy string) mergesRequester {
+	return mergesRequester{Name: createdBy, Operator: board.IsOperatorName(createdBy)}
+}
+
+func batchResult(state string) string {
+	switch state {
+	case "passed", "landed":
+		return "pass"
+	case "failed":
+		return "fail"
+	case "testing":
+		return "testing"
+	}
+	return ""
+}
+
+// applyEntry puts the record's batch, base and sent-back onto a row. A send-back older than the task's latest approval is history: the task was approved again.
+func applyEntry(row *mergesRow, e board.MergeEntry, byNumber map[int]board.MergeBatch, approvedAt string) {
+	row.Base = e.Base
+	if b, ok := byNumber[e.Batch]; ok && e.Batch > 0 {
+		row.Batch = &mergesBatchRef{Number: b.Number, State: b.State, TestedHead: b.TestedHead, Run: b.Run, Result: batchResult(b.State), Note: b.Note}
+	}
+	if e.SentBack && (approvedAt == "" || e.SentBackAt >= approvedAt) {
+		row.SentBack = &mergesSentBack{Reason: e.Reason, By: e.SentBackBy, At: e.SentBackAt}
+		row.Batch = nil
+	}
+}
+
+// setPlaces numbers the queued rows: those the landing agent ordered first, by their place, then the rest oldest approval first. A task sent back has no place.
+func setPlaces(rows []mergesRow, byTask map[int64]board.MergeEntry) {
+	var idx []int
+	for i := range rows {
+		if rows[i].SentBack == nil {
+			idx = append(idx, i)
+		}
+	}
+	sort.SliceStable(idx, func(a, b int) bool {
+		ra, rb := rows[idx[a]], rows[idx[b]]
+		pa, pb := byTask[ra.TaskID].Place, byTask[rb.TaskID].Place
+		switch {
+		case pa > 0 && pb > 0:
+			return pa < pb
+		case pa > 0 != (pb > 0):
+			return pa > 0
+		}
+		if ra.ApprovedAt != rb.ApprovedAt {
+			return ra.ApprovedAt < rb.ApprovedAt
+		}
+		return ra.TaskID < rb.TaskID
+	})
+	for n, i := range idx {
+		p := n + 1
+		rows[i].Place = &p
+	}
 }
 
 type mergesQueueRef struct {
@@ -158,8 +311,9 @@ type mergesQueueRef struct {
 // mergesQueue is the queue as the view reads it: its stored definition, the repository as git found it, and the teams whose approved tasks the rows come from.
 type mergesQueue struct {
 	board.MergeQueue
-	Repository   mergesRepo `json:"repository"`
-	CoveredTeams []string   `json:"covered_teams"`
+	Repository   mergesRepo         `json:"repository"`
+	CoveredTeams []string           `json:"covered_teams"`
+	Batches      []board.MergeBatch `json:"batches"`
 }
 
 // teams are the teams whose approved tasks feed the queue: the ones it names, else every team with a live agent working in the queue's repository.

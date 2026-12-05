@@ -63,7 +63,7 @@ func checkKnownFlags(args []string) error {
 			spec.Positional = -1 // claim --run -- <command>: everything after -- is the command (#18488)
 		}
 	case "merges":
-		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage"}, Positional: 2}
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage", "--run", "--base", "--head", "--result", "--note", "--reason"}, Positional: 210}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":

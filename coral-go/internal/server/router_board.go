@@ -384,6 +384,11 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.Get("/api/merges/queues/{id}", mergesHandler(s).ShowQueue)                                                     //
 	r.Post("/api/merges/queues", mergesHandler(s).CreateQueue)                                                       // create and edit: the Operator or a registered Orchestrator
 	r.Patch("/api/merges/queues/{id}", mergesHandler(s).EditQueue)
+	r.Post("/api/merges/queues/{id}/batches", mergesHandler(s).StartBatch)           // the durable batch record (#24581): the Operator, an Orchestrator of a covered team, or a named mover
+	r.Post("/api/merges/queues/{id}/batches/{n}/tasks", mergesHandler(s).AddToBatch) //
+	r.Patch("/api/merges/queues/{id}/batches/{n}", mergesHandler(s).EditBatch)       //
+	r.Post("/api/merges/queues/{id}/send-back", mergesHandler(s).SendBack)           //
+	r.Post("/api/merges/queues/{id}/order", mergesHandler(s).Order)                  //
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/cancel", boardHandler.CancelTaskByID)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}", boardHandler.UpdateTask)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}/amend", boardHandler.AmendTask)
