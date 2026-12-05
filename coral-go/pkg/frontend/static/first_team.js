@@ -112,6 +112,9 @@ async function acknowledge() {
     } catch { return 'Coral did not answer. Nothing was launched.'; }
 }
 
+/** Before Launch, on Codex only: Auto lets it use the network (task #24500, the Codex beta walk #24156; the words of the Mode line after the click, task #24480). */
+const CODEX_AUTO = 'Auto: the team works inside its folder without asking you, and can use the network.';
+const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
 function drawChoice() {
@@ -124,7 +127,7 @@ function drawChoice() {
     } else if (view.kind === 'ready') {
         const names = view.found.map(label);
         live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
-        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, note(), ...noticeLine());
+        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, ...codexLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
@@ -156,7 +159,7 @@ function drawLaunching() {
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
     steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? 'Auto: the team works inside its folder without asking you, and can use the network.' : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? CODEX_AUTO : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 

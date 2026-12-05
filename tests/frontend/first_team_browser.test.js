@@ -86,12 +86,14 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await key('End'); await key('Home'); await key('ArrowLeft');
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: Home, End and ArrowLeft move it too`);
             check(JSON.stringify((await radios()).map(r => r[1])) === '["false","true"]', `${tag}: picking Codex chooses it`);
+            check(/can use the network/.test(await text()), `${tag}: with Codex chosen, the row says Auto can use the network before Launch (task #24500)`);
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
             check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never']), `${tag}: the member is Codex, in Auto, as its flags (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
+            check(!/can use the network/.test(await text()), `${tag}: with Claude Code chosen, no Codex network line (task #24500)`);
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
             check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && (await ev(`window.__launched`)).agents[0].flags.join(' ') === '--permission-mode auto', `${tag}: the member is Claude Code, in Auto`);
@@ -103,6 +105,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             // only Codex
             await load({ codex: 'in' });
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
+            check(/Codex starts in Auto: the team works inside its folder without asking you, and can use the network\./.test(await text()), `${tag}: before Launch, Codex's row says Auto can use the network (task #24500): ` + await text());
             await shot(`first-team-codex-${w}`);
             // While the launch is on its way the row says what the team will be; Codex's Mode says Auto can use the network (Security on task #24470, task #24480). The launch request is held here until that is read.
             await ev(`window.__heldFetch = window.fetch; window.fetch = (u, o) => String(u).includes('/api/sessions/launch-team') ? new Promise(r => { window.__releaseLaunch = () => r(window.__heldFetch(u, o)); }) : window.__heldFetch(u, o); true`);
