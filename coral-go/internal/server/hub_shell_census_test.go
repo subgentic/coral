@@ -51,6 +51,7 @@ type shellNever struct {
 
 // shellNeverRoutes: a never route one script calls, with what it does today. The key is "script METHOD route" with {} for a variable segment.
 var shellNeverRoutes = map[string]shellNever{
+	"codex_publisher_trust.js PUT /api/system/codex-trust-hooks":           {bExplains, `throw new Error\(data\.error \|\| 'Could not save trusted publishers'\)`, "Always trust and Remove trust change this computer's own Codex trust, a person-only route that is never tunneled; a refusal reaches the person as the server's words in a toast (#24504)", 0},
 	"artifact_sharing.js GET /api/artifacts/{}/reveal":                     {bLocal, `opts.server !== 'local' \|\| isCloud\(\)`, "the viewer asks this computer's local-human capability only for its own file outside the Hub; a refusal leaves Share hidden (#23712)", 0},
 	"artifact_sharing.js POST /api/artifacts/{}/reveal":                    {bLocal, `opts.server !== 'local' \|\| isCloud\(\)`, "Finder is offered only after local-human capability; the POST is independently person-gated, never tunneled, and failure is said in a toast (#23712)", 0},
 	"agent_reminders_entry.js GET /api/reminders":                          {bLocal, `!isCloud\(\) && isLocalServer\(sessionServer\(s\)\)`, "the header shortcut is hidden for Hub-served pages, remote agents and history before reading; only this computer reads its own local reminders. Failed reads retain the shortcut with no count; its section reports availability when opened (#23505)", 0},
