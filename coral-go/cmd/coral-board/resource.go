@@ -642,7 +642,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	code = heavyFinalCode(code, wasLost)
 	cancelRun() // the run is over: stop the renewer and wait for a renew already sent, so none lands after the release (it did on a slow Windows runner)
 	<-renewed
-	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
+	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID, "exit_code": code}) // the exit code goes with it: an agent parked on its run is woken with it (#24452)
 	fmt.Printf("%s given back (exit %d)\n", plainText(name), code)
 	switch {
 	case wasLost:

@@ -69,3 +69,20 @@ func TestStatusMineSaysWhereTheAgentStandsOrThatItIsInNoLine(t *testing.T) {
 		t.Fatalf("other agents' places are not listed: %q", out)
 	}
 }
+
+func TestAFinishedRunSaysHowItEndedWhenItGivesTheSlotBack(t *testing.T) {
+	s := &resStub{grantAt: 1}
+	runResource(t, s, "claim", "mac-heavy", "--run", "--", "exit 3")
+	found := false
+	for i, r := range s.reqs {
+		if r == "POST /api/resources/mac-heavy/release" {
+			found = true
+			if code, _ := s.bodies[i]["exit_code"].(float64); code != 3 {
+				t.Fatalf("release body: %v", s.bodies[i])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no release: %v", s.reqs)
+	}
+}
