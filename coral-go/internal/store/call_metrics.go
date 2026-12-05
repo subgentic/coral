@@ -361,7 +361,9 @@ func IsInternalRemotePath(method, path string) bool {
 }
 
 // CallMetricSummary first writes queued metrics so the summary includes
-// every request recorded so far.
+// every request recorded so far. The raw rows are grouped by their own columns before the join to the
+// live sessions, so the join runs once per distinct (operation, session) and not once per row: on a
+// computer with 426,000 rows in a day it was 2 s (#24406).
 func (s *DB) CallMetricSummary(ctx context.Context, since time.Time) ([]CallMetricSummary, error) {
 	if err := s.FlushCallMetrics(ctx); err != nil {
 		return nil, err
@@ -374,14 +376,19 @@ func (s *DB) CallMetricSummary(ctx context.Context, since time.Time) ([]CallMetr
 		SUM(calls) AS calls, SUM(errors) AS errors,
 		CASE WHEN SUM(duration_n) > 0 THEN CAST(SUM(duration_sum_ms) AS REAL) / SUM(duration_n) ELSE 0 END AS avg_duration_ms
 		FROM (
-			SELECT cm.operation, cm.call_type,
-				COALESCE(NULLIF(ls.display_name, ''), cm.agent_name, '') AS agent_name,
-				COALESCE(NULLIF(cm.board_name, ''), ls.board_name, '') AS board_name,
-				1 AS calls, cm.is_error AS errors,
-				COALESCE(cm.duration_ms, 0) AS duration_sum_ms,
-				CASE WHEN cm.duration_ms IS NULL THEN 0 ELSE 1 END AS duration_n
-			FROM call_metrics cm LEFT JOIN live_sessions ls ON ls.session_id = cm.session_id
-			WHERE cm.created_at >= ? AND cm.operation NOT IN (?, ?, ?)
+			SELECT g.operation, g.call_type,
+				COALESCE(NULLIF(ls.display_name, ''), g.agent_name, '') AS agent_name,
+				COALESCE(NULLIF(g.board_name, ''), ls.board_name, '') AS board_name,
+				g.calls, g.errors, g.duration_sum_ms, g.duration_n
+			FROM (
+				SELECT cm.operation, cm.call_type, cm.session_id, cm.agent_name, cm.board_name,
+					COUNT(*) AS calls, SUM(cm.is_error) AS errors,
+					SUM(COALESCE(cm.duration_ms, 0)) AS duration_sum_ms,
+					SUM(CASE WHEN cm.duration_ms IS NULL THEN 0 ELSE 1 END) AS duration_n
+				FROM call_metrics cm
+				WHERE cm.created_at >= ? AND cm.operation NOT IN (?, ?, ?)
+				GROUP BY cm.operation, cm.call_type, cm.session_id, cm.agent_name, cm.board_name
+			) g LEFT JOIN live_sessions ls ON ls.session_id = g.session_id
 			UNION ALL
 			SELECT h.operation, h.call_type,
 				COALESCE(NULLIF(ls.display_name, ''), h.agent_name) AS agent_name,

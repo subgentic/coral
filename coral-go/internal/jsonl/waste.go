@@ -2,6 +2,7 @@ package jsonl
 
 import (
 	"bufio"
+	"container/list"
 	"encoding/json"
 	"os"
 	"sync"
@@ -37,12 +38,65 @@ type wasteFile struct {
 	compactions []time.Time // the manual ones
 }
 
-var wasteCache = struct {
-	sync.Mutex
-	m map[string]*wasteFile
-}{m: map[string]*wasteFile{}}
+// wasteCache keeps the parsed transcripts, least recently used out first (task #24406). It was 512 entries wiped whole when full, so a computer with about 630 sessions re-read every transcript on every read of the Waste
+// card (605 ms). It is bounded by entries and by the calls held (a long transcript has thousands), so it grows with the sessions, not without limit.
+var wasteCache = newWasteLRU(wasteCacheMax, wasteCacheCalls)
 
-const wasteCacheMax = 512
+const (
+	wasteCacheMax   = 4096    // transcripts kept
+	wasteCacheCalls = 4000000 // calls kept in all (about 40 bytes each: 160 MB at the most)
+)
+
+type wasteLRU struct {
+	sync.Mutex
+	maxEntries, maxCalls int
+	calls                int
+	order                *list.List // front is the most recently used
+	m                    map[string]*list.Element
+}
+
+type wasteEntry struct {
+	path string
+	file *wasteFile
+}
+
+func newWasteLRU(maxEntries, maxCalls int) *wasteLRU {
+	return &wasteLRU{maxEntries: maxEntries, maxCalls: maxCalls, order: list.New(), m: map[string]*list.Element{}}
+}
+
+// get returns the file kept for path and marks it used.
+func (c *wasteLRU) get(path string) *wasteFile {
+	c.Lock()
+	defer c.Unlock()
+	if e, ok := c.m[path]; ok {
+		c.order.MoveToFront(e)
+		return e.Value.(*wasteEntry).file
+	}
+	return nil
+}
+
+// put keeps wf for path and drops the least recently used until the bounds hold again. A file larger than the whole call budget is not kept (it would empty the cache for nothing).
+func (c *wasteLRU) put(path string, wf *wasteFile) {
+	c.Lock()
+	defer c.Unlock()
+	if e, ok := c.m[path]; ok {
+		c.calls -= len(e.Value.(*wasteEntry).file.calls)
+		c.order.Remove(e)
+		delete(c.m, path)
+	}
+	if len(wf.calls) > c.maxCalls {
+		return
+	}
+	c.m[path] = c.order.PushFront(&wasteEntry{path: path, file: wf})
+	c.calls += len(wf.calls)
+	for (len(c.m) > c.maxEntries || c.calls > c.maxCalls) && c.order.Len() > 1 {
+		last := c.order.Back()
+		old := last.Value.(*wasteEntry)
+		c.calls -= len(old.file.calls)
+		delete(c.m, old.path)
+		c.order.Remove(last)
+	}
+}
 
 // Waste reads the agent's Claude transcript for the calls and compactions in [from, to). ok is false for another agent type or a session with no transcript: no figures, never zeros. The parsed file is
 // kept by its size and modification time, so an unchanged transcript is not read again.
@@ -58,21 +112,14 @@ func (r *SessionReader) Waste(sessionID, workingDir, agentType string, from, to 
 	if err != nil || !fi.Mode().IsRegular() {
 		return Waste{}, false
 	}
-	wasteCache.Lock()
-	wf := wasteCache.m[path]
-	wasteCache.Unlock()
+	wf := wasteCache.get(path)
 	if wf == nil || wf.size != fi.Size() || wf.mtime != fi.ModTime().UnixNano() {
 		wf = readWasteFile(path, agentType)
 		if wf == nil {
 			return Waste{}, false
 		}
 		wf.size, wf.mtime = fi.Size(), fi.ModTime().UnixNano()
-		wasteCache.Lock()
-		if len(wasteCache.m) >= wasteCacheMax {
-			wasteCache.m = map[string]*wasteFile{}
-		}
-		wasteCache.m[path] = wf
-		wasteCache.Unlock()
+		wasteCache.put(path, wf)
 	}
 	var w Waste
 	for i := 1; i < len(wf.calls); i++ {
