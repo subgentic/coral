@@ -19,7 +19,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         T(14, 'Settings forms 6 to 9', 'completed', { assigned_to: 'Orchestrator', completed_by: 'Orchestrator', worked_by: 'Data Science & Dashboarding', reviewers: ['QA Engineer'] }),
         T(15, 'Write the release notes', 'completed', { assigned_to: 'Backend Dev', completed_by: 'Backend Dev', worked_by: 'Backend Dev' })];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [tag, w, h, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
