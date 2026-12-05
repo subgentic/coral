@@ -36,7 +36,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
     const httpApi = async (method, p, body, headers = {}) => { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
     const api = (method, p, body) => ev(`fetch(${JSON.stringify(p)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,data:await r.json().catch(()=>null)}))`);
     const problems = [];
-    let original, agent, standIn, dir = '';
+    let original, agent, standIn, dir = '', fileHex = '';
     const board = 'text-size-' + Date.now();
     const screen = async (width, height, mobile) => { await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile }); };
     const go = async p => { await Page.navigate({ url: BASE + p }); await Page.loadEventFired(); await coralReady(); };
@@ -105,6 +105,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
         const text = '# Getting started with Coral\n\nThis guide takes a new user from an empty computer to a first finished request. Each step says what to press and what to expect.\n\n## Install\n\nDownload the app and open it.\n';
         const up = await httpApi('POST', `/api/agent/artifacts?session_id=${standIn.sid}&tag=for+review&question=Is+this+guide+ready+to+publish%3F`, text, { 'X-Coral-Session-Token': standIn.token, 'Content-Type': 'application/octet-stream', 'X-Artifact-Name': 'onboarding-getting-started-guide-draft.md', 'X-Artifact-Media-Type': 'text/markdown' });
         assert.equal(up.status, 201, JSON.stringify(up));
+        fileHex = require('node:crypto').createHash('sha256').update(text).digest('hex'); // the file is deleted at the end: a file left for review fills the next suites' Needs you on a shared server (task #24376: needs_tablet waited for 'You’re all caught up' behind it)
         const goal = await api('POST', `/api/board/${board}/goals`, { subscriber_id: 'Operator', title: 'New users finish a first request from the getting started guide without help', outcome: 'A guide', done_when: 'Three new users finish' });
         assert.equal(goal.status, 201, JSON.stringify(goal));
         await api('PATCH', `/api/board/${board}/goals/${goal.data.id}`, { subscriber_id: 'Operator', state: 'active' });
@@ -215,6 +216,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
         await ev(`localStorage.removeItem('coral-text-size'); true`).catch(() => {});
         if (agent) await api('POST', `/api/sessions/live/${encodeURIComponent(agent.session_name || agent.name)}/kill`, { session_id: agent.session_id, agent_type: 'claude' }).catch(() => {});
         if (standIn) await standIn.stop().catch(() => {});
+        if (fileHex) await api('DELETE', `/api/artifacts/${fileHex}`).catch(() => {});
         if (original) await api('PUT', '/api/settings', { cli_path_claude: original.cli_path_claude }).catch(() => {});
         await require('./helpers/board_cleanup').removeBoards(ev, [board]).catch(() => {});
         await client.close(); if (dir) fs.rmSync(dir, { recursive: true, force: true });
