@@ -140,23 +140,20 @@
 .dir-browser-foot .btn { min-height: 36px; }
 @media (pointer: coarse) { .dir-browser-place, .dir-browser-foot .btn, .dir-browser-upbtn, #dir-browser-team .dir-browser-search, .dir-browser-crumb { min-height: 44px; } .dir-browser-upbtn { width: 44px; height: 44px; } }
 @media (max-width: 600px) { /* a phone: Recent above the folders, the filter on its own line, the footer's buttons side by side under the chosen folder */
-    #dir-browser-team.dir-browser-window { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
-    #dir-browser-team.dir-browser-window { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+    #dir-browser-team.dir-browser-window { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
     #dir-browser-team.dir-browser-window > * { flex: none; } /* one scroll for Recent and Folders (mock v4); the title, toolbar and footer stay put */
     .dir-browser-title { position: sticky; top: 0; z-index: 2; min-height: 52px; box-sizing: border-box; }
     .dir-browser-title .btn-icon { min-height: 44px; }
-    #dir-browser-team .dir-browser-header { position: sticky; top: 52px; z-index: 2; }
-    .dir-browser-foot { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
+    #dir-browser-team .dir-browser-header { position: sticky; top: 52px; z-index: 2; align-items: stretch; }
+    .dir-browser-foot { position: sticky; bottom: 0; z-index: 2; margin-top: auto; flex-wrap: wrap; }
     .dir-browser-side { border-right: 0; overflow: visible; max-height: none; padding-bottom: 0; background: var(--bg-primary); }
     #dir-browser-team .dir-browser-list { overflow: visible; }
     #dir-browser-team .dir-browser-list > li { min-height: 44px; }
     .dir-browser-places { display: none; }
-    #dir-browser-team .dir-browser-header { align-items: stretch; }
     .dir-browser-upbtn, .dir-browser-crumb, #dir-browser-team .dir-browser-typed { min-height: 44px; }
     .dir-browser-upbtn { width: 44px; height: 44px; }
     #dir-browser-team .dir-browser-search { order: 5; flex: 1 1 100%; width: 100%; min-height: 44px; }
     #dir-browser-team .dir-browser-list::before { content: "Folders"; display: block; padding: 8px 8px 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0; color: var(--text-muted); }
-    .dir-browser-foot { flex-wrap: wrap; }
     .dir-browser-selected { flex: 1 1 100%; }
     .dir-browser-foot .btn { flex: 1; min-height: 44px; }
 }
