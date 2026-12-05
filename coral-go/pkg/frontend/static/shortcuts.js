@@ -8,18 +8,17 @@ import { isMacTabKey, isTerminalToggleKey, tabKeysOn } from './terminal_leave_ke
 export const shortcutList = (mac = onMac()) => {
     const c = mac ? 'Cmd+' : 'Ctrl+', o = mac ? 'Option' : 'Alt';
     return [[mac ? 'Cmd+Option+N' : 'Alt+N', 'New agent', 'Navigation'], [`${c}P or ${c}K`, 'Jump to an agent, chat, team or goal', 'Navigation'], [`${c}Shift+P or F1`, 'The command list', 'Navigation'], [`${c},`, 'Settings', 'Navigation'], [`${c}B`, 'Show or hide the sidebar', 'Navigation'],
-        [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
-        ['?', 'Show these shortcuts', 'Dialogs'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Stop a reply (empty message box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search'], [`${c}Shift+Up or Down`, 'Previous or next message you sent in a chat (from an empty message box too)', 'Chat']];
+        [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal and back to the chat, from either", 'Navigation'],
+        ['?', 'Show these shortcuts', 'Dialogs'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line', 'Chat'], ['Escape', 'Stop a reply (empty box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
 };
 
 const typing = t => !!t && t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="dialog"], .modal');
-// The chat's message box is the one field Alt+N works in (#10253: a person typing a message could not reach New agent from the keyboard) where Alt+N types nothing: not on a Mac, where Option+N is the tilde dead key
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 const inMessageBox = t => t instanceof Element && t.id === 'command-input';
 const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="dialog"]')].some(d => d.getClientRects().length > 0 && getComputedStyle(d).display !== 'none');
 
 
-const navKeys = () => importOnce('./nav_keys.js'); // the keys that move about (tabs, agents, teams, Search all chats), loaded on first use: the start bundle does not carry them
+const navKeys = () => importOnce('./nav_keys.js'); // tabs, agents, teams, Search all chats: lazy
 // Cmd+1 to 9 open the top tabs (task #23249) in the Coral app and an installed app window only: in a browser tab they are the browser's own tab keys, left to it.
 
 export function showShortcuts() { return importOnce('./shortcut_dialog.js').then(m => m.showShortcuts()); }
@@ -59,9 +58,7 @@ export function wireShortcuts() {
             if (!dialogOpen()) { e.preventDefault(); toggleTerminal(); }
             return;
         }
-        // The person's own messages in a chat (task #24560): Cmd/Ctrl+Shift+Up and Down, since Alt+Up and Down are the agents; from the message box only while it is empty, so a message being typed keeps its cursor keys
-        if (cmd && e.shiftKey && !e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && (!typing(e.target) || (inMessageBox(e.target) && !e.target.value.trim()))) return to(() => importOnce('./chat_my_messages.js').then(m => m.jumpMine(e.key === 'ArrowDown' ? 1 : -1)));
-        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing(e.target)) return to(() => navKeys().then(m => { const d = e.key === 'ArrowDown' ? 1 : -1; return e.shiftKey ? m.moveTeam(d) : m.moveAgent(d); }));
+        if (/^Arrow[UD]/.test(e.key) && (e.altKey && !e.ctrlKey && !e.metaKey ? !typing(e.target) : cmd && e.shiftKey && (!typing(e.target) || inMessageBox(e.target) && !e.target.value))) return to(() => navKeys().then(m => m.moveBy(e)));
         if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && tabKeysOn() && !(isMacTabKey(e) ? e.target.closest?.('[role="dialog"], .modal') : typing(e.target)) && !dialogOpen()) { e.preventDefault(); return navKeys().then(m => m.openTab(+e.key)); } // on a Mac from a field and the terminal too (task #23277); Ctrl+digit elsewhere not while typing, where a terminal program may want it
         if (e.altKey && (e.ctrlKey !== e.metaKey) && !e.shiftKey && e.code === 'KeyN' && onMac()) { // Cmd+Option+N (the key a Mac's list shows) and Ctrl+Option+N // Ctrl+Option+N: on a Mac the one way from the message box, since Option+N there is the tilde dead key (#10253); from a terminal or a dialog it does nothing, as Alt+N
             if (dialogOpen() || (typing(e.target) && !inMessageBox(e.target))) return;

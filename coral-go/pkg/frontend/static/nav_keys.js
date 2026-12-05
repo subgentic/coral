@@ -67,3 +67,10 @@ export function moveTeam(by) {
     const at = teams.indexOf(state.selectedTeam || (state.currentSession && sessionTeamKey(state.currentSession)) || '');
     if (teams.length) window.openTeamPage(teams[(at + by + teams.length) % teams.length], { tab: state.lastTeamTab || 'goals' });
 }
+
+/** The arrow keys the start-path handler in shortcuts.js hands over: Alt/Option+Down or Up is the next or previous agent (with Shift the team); Cmd/Ctrl+Shift+Down or Up goes to your next or previous message in the chat (#24560). It stays small there: that file is on the start path. */
+export const moveBy = e => {
+    const d = e.key === 'ArrowDown' ? 1 : -1;
+    if (!e.altKey) return importOnce('./chat_my_messages.js').then(m => m.jumpMine(e.key));
+    return e.shiftKey ? moveTeam(d) : moveAgent(d);
+};

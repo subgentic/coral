@@ -96,8 +96,10 @@ const all = Array.from({ length: 250 }, (_, i) => i === 40 ? { type: 'user', con
         await key('ArrowUp', {}, box); await waitFor(`!!document.querySelector('.chat-mine-target')`, 'the empty message box lets the jump through', 6000);
 
         // Alt+Up and Down are still the agents; the shortcut list names the new keys
-        const list = await ev(`import((window.__coralStatic||'/static/')+'shortcuts.js').then(m => m.shortcutList(${mac}).map(r => r.join(' | ')))`);
-        assert.ok(list.some(r => /Shift\+Up or Down \| Previous or next message you sent/.test(r)), 'the shortcuts list names the keys: ' + JSON.stringify(list));
+        await ev(`import((window.__coralStatic||'/static/')+'shortcuts.js').then(m => m.showShortcuts())`);
+        await waitFor(`!!document.querySelector('.kbd-list')`, 'the shortcuts dialog opened', 6000);
+        const text = await ev(`document.querySelector('.kbd-list').closest('[role="dialog"], .modal, .modal-overlay')?.textContent.replace(/\\s+/g, ' ') || document.body.textContent.replace(/\\s+/g, ' ')`);
+        assert.ok(/Shift\+Up or Down/.test(text) && /Your previous or next message in a chat/.test(text), 'the shortcuts dialog names the keys: ' + text.slice(0, 300));
         console.log('PASS the person\'s own messages are jumped to with Mod+Shift+Up and Down, in the live and the past chat, loading older history on the way');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

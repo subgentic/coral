@@ -3,7 +3,6 @@
  * the server records (coral_notice), as a notice and not as a bubble), so agent replies, tool output and board notices are skipped. Where the one before is on an older page, older history is loaded until it comes or
  * there is no more. The message is scrolled to near the top of the chat and marked for a moment. The place is where the view is (the last bubble above the top edge), so it needs no state to forget when the view is scrolled. */
 import { chatHasOlder, loadMoreHistory } from './live_history.js';
-import { historyHasEarlier, loadEarlierHistory } from './history_pages.js';
 
 const MINE = '.chat-bubble.human';
 const GAP = 12;      // px the message is left below the top edge
@@ -42,10 +41,10 @@ export function pick(c, dir) {
 
 let timer = 0, flip = false;
 function mark(b) {
-    for (const old of document.querySelectorAll('.chat-mine-target')) old.classList.remove('chat-mine-target');
-    b.classList.add('chat-mine-target');
+    for (const old of document.querySelectorAll('.chat-search-target')) old.classList.remove('chat-search-target');
+    b.classList.add('chat-search-target');
     clearTimeout(timer);
-    timer = setTimeout(() => b.classList.remove('chat-mine-target'), MARK_MS); // timer-ok: one mark at a time, replaced by the next jump
+    timer = setTimeout(() => b.classList.remove('chat-search-target'), MARK_MS); // timer-ok: one mark at a time, replaced by the next jump
 }
 
 function say(c, b) {
@@ -56,14 +55,16 @@ function say(c, b) {
     el.textContent = `Your message ${n} of ${list.length}: ${text}` + (flip ? '' : ' ');
 }
 
-const hasEarlier = c => c.id === 'live-history-messages' ? chatHasOlder() : historyHasEarlier();
+// A past chat shows its "Load earlier messages" button while older pages are unloaded: the page's own control, so history_pages.js (on the start path) stays as it is.
+const earlierButton = c => c.querySelector(':scope > .history-load-earlier');
+const hasEarlier = c => c.id === 'live-history-messages' ? chatHasOlder() : !!earlierButton(c);
 
 /** Load older history until the chat has a message of the person's before `ref` (the one jumped to last) or, with no ref, above the view; or until there is no older page. */
 async function loadUntilEarlier(c, ref) {
     const have = () => ref ? mine(c).indexOf(ref) > 0 : !!pick(c, -1);
     for (let i = 0; i < MAX_PAGES && hasEarlier(c) && !have(); i++) {
         const before = c.scrollHeight;
-        await (c.id === 'live-history-messages' ? loadMoreHistory() : loadEarlierHistory());
+        await (c.id === 'live-history-messages' ? loadMoreHistory() : earlierButton(c).click());
         if (c.scrollHeight === before) await new Promise(r => setTimeout(r, 100)); // timer-ok: a page already loading: wait for it
     }
 }
@@ -74,7 +75,8 @@ const CHAIN_MS = 1500;
 
 let busy = false;
 /** Go to the person's previous (dir -1) or next (dir 1) message in the chat on screen. Resolves the bubble it went to, or null. */
-export async function jumpMine(dir) {
+export async function jumpMine(key) {
+    const dir = key === 'ArrowDown' ? 1 : -1;
     const c = visibleChat();
     if (!c || busy) return null;
     busy = true;
